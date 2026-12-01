@@ -1,6 +1,6 @@
 ---
 spec: deployment-state
-version: "1.10"
+version: "1.11"
 schema_id: deployment.state::1.0
 status: normative
 supersedes: null
@@ -49,7 +49,7 @@ A **state-backed platform** is one whose deployer addresses the remote rule by a
 | `graylog` ([graylog-1.0](platforms/graylog-1.0.md)) | Event definition `id` returned by `POST /api/events/definitions` | **Shard** |
 | `exabeam` ([exabeam-1.0](platforms/exabeam-1.0.md)) | Correlation rule `id` returned by `POST /correlation-rules/v2/rules` | **Shard** |
 | `google_secops` ([google-secops-1.0](platforms/google-secops-1.0.md)) | Rule id, the last segment of the `name` returned by `rules.create` | **Shard** |
-| `microsoft_defender` ([microsoft-defender-1.0](platforms/microsoft-defender-1.0.md)) | Graph detection-rule `id` is `metadata.uuid` | None |
+| `microsoft_defender` ([microsoft-defender-1.0](platforms/microsoft-defender-1.0.md)) | Graph detection-rule `id` is `opentide-` and `metadata.uuid` | None |
 | `sentinel` | Analytics rule id is `metadata.uuid` | None |
 | `splunk` | The saved search; no vendor-assigned id | None |
 | `harfanglab` | Sigma id and YARA meta `id` are `metadata.uuid` | None |
@@ -318,6 +318,7 @@ Fixtures: [fixtures/deployment/valid/](../fixtures/deployment/valid/) and [fixtu
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.11 | 2026-12-01 | The Microsoft Defender detection-rule `id` is `opentide-` and `metadata.uuid` ([microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#rule-id) 1.2, [opentide#1886](https://github.com/opentidehq/opentide/issues/1886)). Still no shard. Schema id unchanged. |
 | 1.10 | 2026-11-25 | Microsoft Defender for Endpoint (`defender_for_endpoint`) is removed and is no longer state-backed. Its replacement, [`microsoft_defender`](platforms/microsoft-defender-1.0.md), addresses the Defender rule by `metadata.uuid` and keeps no shard. The shard has no Defender key: a `defender_for_endpoint` entry now fails `deployment_state_platform`, and `migrate-state` stores only SentinelOne and CrowdStrike ids ([RFC 0021](../rfcs/0021-defender-graph-beta-detection-rules.md)). The shard JSON Schema drops `defender_for_endpoint`. Schema id unchanged. |
 | 1.9 | 2026-11-24 | CI requirement 8: the generated production job passes `--prune` on its `RELEASE` dry run and deploy unless it was generated with `--no-prune`, which the file's header records (opentide#1855). Schema id unchanged. |
 | 1.8 | 2026-11-24 | Orphan shards are reported by `deploy` and retired by `deploy --prune` on a `RELEASE` run ([deployment 1.4](deployment.md#retiring-deleted-rules), opentide#1713). Schema id unchanged. |

@@ -24,6 +24,7 @@ from object_fixtures import (
     DEFENDER_ENTITIES,
     DEFENDER_GROUPING,
     DEFENDER_ISOLATION_TYPES,
+    DEFENDER_REQUIRED_IDENTIFIERS,
     EXPECTED_INVALID_CODES,
     defender_duration_hours,
     load_vocabularies,
@@ -44,6 +45,8 @@ SNAPSHOT = GOLDEN / "graph-beta-properties.json"
 SECTIONS = ["Summary", "Requirements", "Definition", "Relationships", "Defaults & overrides", "Examples", "History"]
 SCHEMA = "platform::microsoft_defender::1.0"
 BASE = "https://graph.microsoft.com/beta/security/rules/detectionRules"
+RULE_ID_PREFIX = "opentide-"
+RULE_MINIMAL = FIXTURES / "platforms" / "microsoft-defender-minimal.yaml"
 
 CONSTRAINTS = [
     "microsoft_defender_schema",
@@ -54,6 +57,7 @@ CONSTRAINTS = [
     "microsoft_defender_custom_details",
     "microsoft_defender_entity_kind",
     "microsoft_defender_entity_mapping",
+    "microsoft_defender_entity_identifier",
     "microsoft_defender_action_kind",
     "microsoft_defender_action_target",
     "microsoft_defender_isolation_type",
@@ -61,8 +65,21 @@ CONSTRAINTS = [
     "microsoft_defender_scope",
     "microsoft_defender_incident",
 ]
-ADVISORIES = ["microsoft_defender_no_entities"]
-DIAGNOSTICS = ["microsoft_defender_rule_absent"]
+ADVISORIES = [
+    "microsoft_defender_no_entities",
+    "microsoft_defender_impacted_asset_identifier",
+    "microsoft_defender_custom_details_limit",
+    "microsoft_defender_placeholder_limit",
+]
+QUERY_CHECKS = [
+    ("microsoft_defender_column_not_in_output", "error"),
+    ("microsoft_defender_required_columns", "error"),
+    ("microsoft_defender_column_type", "warning"),
+    ("microsoft_defender_unprojected_output", "note"),
+    ("microsoft_defender_nrt_query", "warning"),
+    ("microsoft_defender_xdr_schedule", "warning"),
+]
+DIAGNOSTICS = ["microsoft_defender_rule_absent", "microsoft_defender_rule_conflict"]
 
 STATUS = {"PREVIEW": "enabled", "RELEASE": "enabled", "UNIVERSAL": "enabled", "DISABLEMENT": "disabled"}
 TACTICS = [
@@ -180,6 +197,11 @@ def tactics(ids: list[str], attack: dict[str, dict[str, Any]]) -> list[dict[str,
     return out
 
 
+def rule_id(rule: dict[str, Any]) -> str:
+    """specs/platforms/microsoft-defender-1.0.md#rule-id."""
+    return RULE_ID_PREFIX + rule["metadata"]["uuid"].lower()
+
+
 def _duration(value: str) -> str:
     """specs/platforms/microsoft-defender-1.0.md#schedule-defenderschedule."""
     if value == "NRT":
@@ -202,7 +224,7 @@ def body(
     alert = block.get("alert") or {}
     out: dict[str, Any] = {}
     if create:
-        out["id"] = rule["metadata"]["uuid"].lower()
+        out["id"] = rule_id(rule)
     out["displayName"] = block.get("name") or rule["name"]
     out["description"] = rule["description"]
     out["status"] = STATUS[strategy]
@@ -233,8 +255,8 @@ def body(
             template["entityMappings"] = mappings
     if alert.get("custom_details"):
         template["customDetails"] = dict(alert["custom_details"])
-    if alert.get("grouping"):
-        template["eventGroupingKind"] = {"alert_per_event": "alertPerEvent", "single_alert": "singleAlert"}[alert["grouping"]]
+    # Always sent, as Graph's default when unset: Graph's update keeps what the request leaves out (#1891).
+    template["eventGroupingKind"] = DEFENDER_GROUPING[alert.get("grouping") or "alert_per_event"]
 
     action: dict[str, Any] = {"alertTemplate": template}
     if block.get("actions"):
@@ -244,8 +266,8 @@ def body(
         }
     if block.get("scope"):
         action["organizationalScope"] = {"deviceGroups": list(block["scope"]["device_groups"])}
-    if block.get("incident"):
-        action["incidentConfiguration"] = {"isExcludedFromIncidentCorrelation": block["incident"]["exclude_from_correlation"]}
+    exclude = bool((block.get("incident") or {}).get("exclude_from_correlation"))
+    action["incidentConfiguration"] = {"isExcludedFromIncidentCorrelation": exclude}
     out["detectionAction"] = action
     return out
 
@@ -273,7 +295,7 @@ class SpecShapeTests(unittest.TestCase):
         self.assertEqual(meta["spec"], "platform-microsoft-defender")
         self.assertEqual(meta["schema_id"], SCHEMA)
         self.assertEqual(meta["status"], "normative")
-        self.assertEqual(meta["version"], "1.1")
+        self.assertEqual(meta["version"], "1.2")
         self.assertEqual(meta["supersedes"], "null")
         for needle in ("defender_for_endpoint", "defender-for-endpoint", "legacy binding", "opentide migrate"):
             self.assertNotIn(needle, text)
@@ -313,10 +335,33 @@ class SpecShapeTests(unittest.TestCase):
         self.assertEqual(re.findall(r"^\| `([a-z_]+)` \|", _section(text, "Constraints"), flags=re.MULTILINE), CONSTRAINTS)
         self.assertEqual(re.findall(r"^\| `([a-z_]+)` \|", _section(text, "Advisories"), flags=re.MULTILINE), ADVISORIES)
         self.assertEqual(re.findall(r"^\| `([a-z_]+)` \|", _section(text, "Diagnostics"), flags=re.MULTILINE), DIAGNOSTICS)
-        for code in CONSTRAINTS + ADVISORIES + DIAGNOSTICS:
+        self.assertEqual(re.findall(r"^\| `([a-z_]+)` \| (\w+) \|", _section(text, "Query checks"), flags=re.MULTILINE), QUERY_CHECKS)
+        for code in CONSTRAINTS + ADVISORIES + DIAGNOSTICS + [code for code, _ in QUERY_CHECKS]:
             self.assertTrue(code.startswith("microsoft_defender_"), code)
         validation = _read(ROOT / "specs" / "validation.md")
-        self.assertIn("| `microsoft_defender_no_entities` | warning | Microsoft Defender:", validation)
+        for code in ADVISORIES:
+            self.assertIn(f"| `{code}` | warning | Microsoft Defender:", validation)
+        self.assertIn("microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#query-checks)", validation)
+
+    def test_entity_identifiers(self) -> None:
+        """The Entity identifiers table: one row per kind, in the entities table's order; only observed or
+        documented rules are required, and they are the checker's."""
+        section = _section(_read(SPEC), "Entity identifiers")
+        rows = re.findall(r"^\| ([a-z_]+) \| (.+?) \| (observed|documented|one field|unprobed) \| (.+) \|$", section, flags=re.MULTILINE)
+        self.assertEqual([r[0] for r in rows], list(DEFENDER_ENTITIES))
+        required = {}
+        for kind, cell, source, assets in rows:
+            fields = re.findall(r"`([a-z_]+)` \(`(\w+)`, `(\w+)`\)", cell)
+            self.assertEqual(bool(fields), source in ("observed", "documented"), kind)
+            for field, identifier, graph in fields:
+                self.assertEqual(DEFENDER_ENTITIES[kind][1][field], graph, kind)
+            if fields:
+                required[kind] = tuple((field, identifier) for field, identifier, _ in fields)
+            for field in re.findall(r"`([a-z_]+)`", assets):
+                self.assertIn(field, DEFENDER_ENTITIES[kind][1], kind)
+            self.assertEqual(assets != "—", kind in ("hosts", "accounts"), kind)
+        self.assertEqual(required, DEFENDER_REQUIRED_IDENTIFIERS)
+        self.assertEqual(required, {"registry_values": (("key", "RegKey"),)})
 
     def test_entity_table_is_the_checker_table(self) -> None:
         section = _section(_read(SPEC), "`entities` (DefenderEntities)")
@@ -446,16 +491,42 @@ class GoldenTests(unittest.TestCase):
 
     def test_update_is_create_without_id(self) -> None:
         golden = self._golden("rule-microsoft-defender.update.api.json")
-        uuid = self.rule["metadata"]["uuid"]
-        self.assertEqual((golden["method"], golden["url"]), ("PATCH", f"{BASE}/{uuid}"))
+        self.assertEqual((golden["method"], golden["url"]), ("PATCH", f"{BASE}/{rule_id(self.rule)}"))
         self.assertEqual(golden["body"], body(self.rule, "RELEASE", self.attack, create=False))
         self.assertNotIn("id", golden["body"])
 
     def test_disable(self) -> None:
         golden = self._golden("rule-microsoft-defender.disable.api.json")
-        self.assertEqual(golden["method"], "PATCH")
+        self.assertEqual((golden["method"], golden["url"]), ("PATCH", f"{BASE}/{rule_id(self.rule)}"))
         self.assertEqual(golden["body"]["status"], "disabled")
         self.assertEqual(golden["body"], body(self.rule, "DISABLEMENT", self.attack, create=False))
+
+    def test_rule_id(self) -> None:
+        """opentide#1886: Graph refuses a rule id that does not begin with a letter."""
+        golden = self._golden("rule-microsoft-defender.create.api.json")
+        self.assertEqual(golden["body"]["id"], "opentide-00000000-0000-4000-8003-0000000000d0")
+        upper = {"metadata": {"uuid": "8F3C4A7E-1B2D-4C3E-9F0A-1234567890AB"}}
+        self.assertEqual(rule_id(upper), "opentide-8f3c4a7e-1b2d-4c3e-9f0a-1234567890ab")
+        self.assertEqual(len(rule_id(upper)), 45)
+
+    def test_minimal_update_sends_the_defaults(self) -> None:
+        """opentide#1891: an unset grouping or incident is sent as Graph's default, never left out."""
+        rule = _load(RULE_MINIMAL)
+        block = rule["configurations"]["microsoft_defender"]
+        self.assertNotIn("incident", block)
+        self.assertNotIn("grouping", block.get("alert") or {})
+        golden = self._golden("rule-microsoft-defender-minimal.update.api.json")
+        self.assertEqual((golden["method"], golden["url"]), ("PATCH", f"{BASE}/{rule_id(rule)}"))
+        self.assertEqual(golden["body"], body(rule, "RELEASE", self.attack, create=False))
+        action = golden["body"]["detectionAction"]
+        self.assertEqual(action["alertTemplate"]["eventGroupingKind"], "alertPerEvent")
+        self.assertEqual(action["incidentConfiguration"], {"isExcludedFromIncidentCorrelation": False})
+        self.assertNotIn("lookback", golden["body"]["schedule"])
+        for key in ("automatedActions", "organizationalScope"):
+            self.assertNotIn(key, action)
+        self.assertNotIn("customDetails", action["alertTemplate"])
+        spec_minimal = re.search(r"```yaml\n(.*?)```", _read(SPEC).split("**Minimal block.**", 1)[1], flags=re.S).group(1)
+        self.assertEqual(yaml.safe_load(spec_minimal)["configurations"], rule["configurations"])
 
     def test_tactics_of_the_example(self) -> None:
         derived = tactics(["T1059.001", "T1078.004"], self.attack)
@@ -474,10 +545,16 @@ class GoldenTests(unittest.TestCase):
         plain = json.loads(json.dumps(self.rule))
         block = plain["configurations"]["microsoft_defender"]
         del block["schedule"]["lookback"], block["alert"]["grouping"], block["incident"]
+        # Without the three keys, the only beta-only properties are the two always sent as defaults.
+        always = {("alertTemplate", "eventGroupingKind"), ("detectionAction", "incidentConfiguration")}
         for parent, key in _walk(body(plain, "RELEASE", self.attack, create=True)):
+            if (parent, key) in always or parent == "incidentConfiguration":
+                continue
             if parent in V1_PROPERTIES:
                 self.assertIn(key, V1_PROPERTIES[parent], (parent, key))
             self.assertNotIn((parent, key), BETA_ONLY)
+        self.assertTrue(always <= set(_walk(body(plain, "RELEASE", self.attack, create=True))))
+        self.assertIn("no request is a v1.0 request", _section(_read(SPEC), "Beta-only properties", "####"))
 
 
 class CompleteBlockTests(unittest.TestCase):
@@ -556,11 +633,12 @@ class CheckerTests(unittest.TestCase):
 
     def test_fixtures(self) -> None:
         vocabs = load_vocabularies(ROOT / "vocabularies")
-        for path in (RULE, RULE_COMPLETE):
+        for path in (RULE, RULE_COMPLETE, RULE_MINIMAL):
             self.assertEqual(validate_fixture_file(path, vocabs), [], path.name)
         for name in (
             "rule-microsoft-defender-lookback-nrt.yaml", "rule-microsoft-defender-entity-field.yaml",
             "rule-microsoft-defender-action-target.yaml", "rule-microsoft-defender-unknown-key.yaml",
+            "rule-microsoft-defender-registry-key.yaml",
         ):
             self.assertIn(EXPECTED_INVALID_CODES[name], _codes(validate_fixture_file(FIXTURES / "invalid" / name, vocabs)), name)
 
@@ -577,6 +655,7 @@ class CheckerTests(unittest.TestCase):
             (self._block(entities={"devices": [{"device_id": "DeviceId"}]}), "microsoft_defender_entity_kind"),
             (self._block(entities={"hosts": [{}]}), "microsoft_defender_entity_mapping"),
             (self._block(entities={"hosts": [{"device_id": " "}]}), "microsoft_defender_column"),
+            (self._block(entities={"registry_values": [{"value_name": "RegistryValueName"}]}), "microsoft_defender_entity_identifier"),
             (self._block(actions={"quarantine": [{"device_id": "DeviceId"}]}), "microsoft_defender_action_kind"),
             (self._block(actions={"block_files": [{"device_groups": []}]}), "microsoft_defender_action_target"),
             (self._block(actions={"isolate_devices": [{}]}), "microsoft_defender_action_target"),
@@ -594,6 +673,8 @@ class CheckerTests(unittest.TestCase):
             self._block(schedule={"frequency": "2H", "lookback": "30D"}),
             self._block(actions={"isolate_devices": [{"device_id": "DeviceId", "isolation_type": "selective"}]}),
             self._block(actions={"block_files": [{"sha1": "SHA1"}]}),
+            self._block(entities={"registry_values": [{"key": "RegistryKey"}]}),
+            self._block(entities={"accounts": [{"name": "AccountName"}]}),  # an advisory, not a constraint
             {"query": "DeviceEvents", "schedule": {"frequency": "NRT"}},
         ):
             self.assertEqual(validate_microsoft_defender_block(ok), [], ok)
@@ -602,7 +683,7 @@ class CheckerTests(unittest.TestCase):
 class IndexTests(unittest.TestCase):
     def test_rows(self) -> None:
         specs = _read(ROOT / "SPECS.md")
-        self.assertIn("| Microsoft Defender platform | 1.1 | `platform::microsoft_defender::1.0` | normative | [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md) |", specs)
+        self.assertIn("| Microsoft Defender platform | 1.2 | `platform::microsoft_defender::1.0` | normative | [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md) |", specs)
         self.assertIn("| Defender for Endpoint platform (removed) | 1.4 | `platform::defender_for_endpoint::1.0` | deprecated | [specs/platforms/defender-for-endpoint-1.0.md](specs/platforms/defender-for-endpoint-1.0.md) |", specs)
         index = _read(PLATFORMS / "index.md")
         self.assertIn("| `microsoft_defender` | `platform::microsoft_defender::1.0` | [microsoft-defender-1.0.md](microsoft-defender-1.0.md) |", index)
@@ -617,9 +698,10 @@ class IndexTests(unittest.TestCase):
             self.assertIn("| `microsoft_defender` | MicrosoftDefenderConfig | `platform::microsoft_defender::1.0` |", _read(ROOT / "specs" / "objects" / name))
         changelog = _read(ROOT / "CHANGELOG.md")
         for heading in (
-            "## platform-microsoft-defender 1.1", "## platform-defender-for-endpoint 1.4", "## deployment-state 1.10",
-            "## deployment 1.5", "## platforms 1.11", "## validation 1.16", "## workspace 1.6", "## visibility 1.2",
-            "## platform-microsoft-defender 1.0",
+            "## platform-microsoft-defender 1.2", "## platform-microsoft-defender 1.1", "## platform-defender-for-endpoint 1.4",
+            "## deployment-state 1.11", "## deployment-state 1.10", "## deployment 1.6", "## deployment 1.5",
+            "## platforms 1.12", "## platforms 1.11", "## validation 1.17", "## validation 1.16", "## workspace 1.6",
+            "## visibility 1.2", "## platform-microsoft-defender 1.0",
         ):
             self.assertIn(heading, changelog)
         self.assertNotIn("platform-defender-for-endpoint 2.0", changelog)
@@ -637,7 +719,7 @@ class IndexTests(unittest.TestCase):
         schema = json.loads(_read(ROOT / "schemas" / "deployment.state.1.0.schema.json"))
         self.assertNotIn("defender_for_endpoint", schema["properties"]["platforms"]["properties"])
         self.assertNotIn("microsoft_defender", schema["properties"]["platforms"]["properties"])
-        self.assertIn("| `microsoft_defender` ([microsoft-defender-1.0](platforms/microsoft-defender-1.0.md)) | Graph detection-rule `id` is `metadata.uuid` | None |", state)
+        self.assertIn("| `microsoft_defender` ([microsoft-defender-1.0](platforms/microsoft-defender-1.0.md)) | Graph detection-rule `id` is `opentide-` and `metadata.uuid` | None |", state)
         self.assertIn("**Superseded in part:** for Microsoft Defender for Endpoint by [RFC 0021]", _read(ROOT / "rfcs" / "0010-deployment-external-ids.md"))
         self.assertNotIn("like Defender for Endpoint", _read(PLATFORMS / "exabeam-1.0.md"))
 
