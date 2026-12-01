@@ -1,6 +1,6 @@
 ---
 spec: deployment
-version: "1.5"
+version: "1.6"
 schema_id: null
 status: normative
 supersedes: null
@@ -111,7 +111,7 @@ A **retirable rule** is a rule that `opentide deploy` deployed earlier, whose ob
 | Platform | Retirement |
 |----------|------------|
 | Platforms that keep ids | Delete of the id the binding records; on success the binding is removed as for `DELETION` |
-| Microsoft Defender | Delete of the detection rule whose id is the UUID |
+| Microsoft Defender | Delete of the detection rule whose id is `opentide-` and the UUID ([rule id](platforms/microsoft-defender-1.0.md#rule-id)) |
 | Sentinel | Delete of the analytics rule named by the UUID |
 | Elastic | Delete of the detection rule whose `rule_id` is the UUID |
 | HarfangLab | Delete of the UUID at the endpoint of the deleted block's kind |
@@ -179,6 +179,7 @@ Default rule status in fixtures: `STAGING` — see [fixtures/valid/rule-1.0.yaml
 | 1.0 | 2026-06-25 | Initial spec from opentide `deployment.toml` |
 | 1.1 | 2026-10-16 | Vendor-assigned rule ids: update, disablement, and deletion on Defender for Endpoint, SentinelOne, and CrowdStrike use the binding in [deployment state](deployment-state.md); creates require a destination that is not ignored and a run that can persist state; `external_id_missing` is a warning ([RFC 0010](../rfcs/0010-deployment-external-ids.md)). |
 | 1.2 | 2026-10-19 | `opentide deploy` selects only rule files placed directly in the configured rules directory; a rule file in a subfolder is not deployed ([specifications#16](https://github.com/opentidehq/specifications/pull/16)). |
+| 1.6 | 2026-12-01 | A deleted `microsoft_defender` rule is retired by its [rule id](platforms/microsoft-defender-1.0.md#rule-id), `opentide-` and the uuid, as Graph refuses an id that begins with a digit ([opentide#1886](https://github.com/opentidehq/opentide/issues/1886)). |
 | 1.5 | 2026-11-25 | Microsoft Defender for Endpoint (`defender_for_endpoint`) is removed. Its replacement, [`microsoft_defender`](platforms/microsoft-defender-1.0.md), addresses the Defender rule by `metadata.uuid`, needs no binding, and is retired by uuid when its rule file is deleted ([RFC 0021](../rfcs/0021-defender-graph-beta-detection-rules.md)). |
 | 1.4 | 2026-11-24 | [Retiring deleted rules](#retiring-deleted-rules): a deploy reports rules whose file was deleted (`retirable`) and, with `--prune` on a `RELEASE` run, deletes them from the tenants they reached (opentide#1713, opentide#1849). Additive: without `--prune` nothing is sent. |
 | 1.3 | 2026-10-20 | `UNIVERSAL` joins the strategy table. opentide already accepts it for a status `strategy`; the spec did not list it. Additive. The `deployment_state_unpersisted` condition names a run by its strategies, not a deployment plan. |

@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.16"
+version: "1.17"
 schema_id: null
 status: normative
 supersedes: null
@@ -100,12 +100,15 @@ A platform spec MAY list advisories: conditions that validation SHOULD report as
 | `google_secops_live_frequency_unavailable` | warning | Google SecOps: `run_frequency: LIVE` on a rule with two or more event variables, which deploy refuses (`LIVE` is for single-event rules) |
 | `harfanglab_yara_context` | warning | HarfangLab: a YARA rule's meta `context` is not a comma-joined list of `file`, `memory`, `file.pe`, `file.elf`, `file.macho` |
 | `microsoft_defender_no_entities` | warning | Microsoft Defender: the block maps no entity |
+| `microsoft_defender_impacted_asset_identifier` | warning | Microsoft Defender: a `hosts` or `accounts` mapping sets no strong identifier of its device or user |
+| `microsoft_defender_custom_details_limit` | warning | Microsoft Defender: more than 20 custom details, or names past 4 KB |
+| `microsoft_defender_placeholder_limit` | warning | Microsoft Defender: more than three `{{Column}}` columns in the alert title or description |
 
 The conditions and their reasons are in [elastic-1.0](platforms/elastic-1.0.md#advisories), [sysdig-1.0](platforms/sysdig-1.0.md#advisories), [bitdefender-1.0](platforms/bitdefender-1.0.md#advisories), [graylog-1.0](platforms/graylog-1.0.md#advisories), [google-secops-1.0](platforms/google-secops-1.0.md#advisories), [microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#advisories), and [harfanglab-1.0](platforms/harfanglab-1.0.md#yara-profile).
 
 ### Language diagnostics
 
-A language spec MAY define diagnostics with stable codes. Its errors fail static validation like a constraint code. Its warnings are reported like advisories and never set `VALIDATION_ERROR_RAISED`. The Graylog dialect of the Lucene engine adds `graylog_leading_wildcard`, `graylog_regex_unsupported`, and `graylog_open_range` (errors) and `graylog_regex_operator`, `graylog_regex_quote`, `graylog_double_backslash`, and `graylog_analyzed_field` (warnings) ([graylog-1.0](platforms/graylog-1.0.md#query-diagnostics)). The YARA codes are in [yara-1.0](languages/yara-1.0.md#diagnostics): every `yara_*` error fails the rule (`yara_x_only_syntax` among them, under a profile that refuses YARA-X-only syntax), and the warnings are `yara_slow_pattern`, `yara_entrypoint_deprecated`, `yara_suspicious_expression`, `yara_module_unconfirmed`, and `yara_meta_missing`. `yara_x_incompatible` is retired and never reported. The Exabeam Query Language codes are in [exabeam-1.0](languages/exabeam-1.0.md#diagnostics): every `exabeam_*` language error fails the rule, and its warnings are `exabeam_mixed_boolean`, `exabeam_implicit_and`, `exabeam_single_group`, `exabeam_pipe_misuse`, `exabeam_wildcard_in_phrase`, `exabeam_unquoted_value`, `exabeam_legacy_regex`, `exabeam_unknown_field`, `exabeam_string_field_number`, and `exabeam_unknown_value`. The YARA-L codes are in [yara-l-1.0](languages/yara-l-1.0.md#diagnostics): every `yaral_*` error fails the rule, and the warnings are `yaral_deprecated_field`, `yaral_unfiltered_event`, `yaral_leading_wildcard_regex`, `yaral_reference_list_deprecated`, and `yaral_string_escape`.
+A language spec MAY define diagnostics with stable codes. Its errors fail static validation like a constraint code. Its warnings are reported like advisories and never set `VALIDATION_ERROR_RAISED`. The Graylog dialect of the Lucene engine adds `graylog_leading_wildcard`, `graylog_regex_unsupported`, and `graylog_open_range` (errors) and `graylog_regex_operator`, `graylog_regex_quote`, `graylog_double_backslash`, and `graylog_analyzed_field` (warnings) ([graylog-1.0](platforms/graylog-1.0.md#query-diagnostics)). The YARA codes are in [yara-1.0](languages/yara-1.0.md#diagnostics): every `yara_*` error fails the rule (`yara_x_only_syntax` among them, under a profile that refuses YARA-X-only syntax), and the warnings are `yara_slow_pattern`, `yara_entrypoint_deprecated`, `yara_suspicious_expression`, `yara_module_unconfirmed`, and `yara_meta_missing`. `yara_x_incompatible` is retired and never reported. A Microsoft Defender block is also checked against its query's inferred output: `microsoft_defender_column_not_in_output` and `microsoft_defender_required_columns` (errors), `microsoft_defender_column_type`, `microsoft_defender_nrt_query`, and `microsoft_defender_xdr_schedule` (warnings), and `microsoft_defender_unprojected_output` (a note, which never fails a run) ([microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#query-checks)). The Exabeam Query Language codes are in [exabeam-1.0](languages/exabeam-1.0.md#diagnostics): every `exabeam_*` language error fails the rule, and its warnings are `exabeam_mixed_boolean`, `exabeam_implicit_and`, `exabeam_single_group`, `exabeam_pipe_misuse`, `exabeam_wildcard_in_phrase`, `exabeam_unquoted_value`, `exabeam_legacy_regex`, `exabeam_unknown_field`, `exabeam_string_field_number`, and `exabeam_unknown_value`. The YARA-L codes are in [yara-l-1.0](languages/yara-l-1.0.md#diagnostics): every `yaral_*` error fails the rule, and the warnings are `yaral_deprecated_field`, `yaral_unfiltered_event`, `yaral_leading_wildcard_regex`, `yaral_reference_list_deprecated`, and `yaral_string_escape`.
 
 ### Query validation
 
@@ -191,6 +194,7 @@ This repository’s CI (`scripts/object_fixtures.py`) is **not** `opentide valid
 | [fixtures/invalid/rule-microsoft-defender-entity-field.yaml](../fixtures/invalid/rule-microsoft-defender-entity-field.yaml) | `microsoft_defender_entity_mapping` |
 | [fixtures/invalid/rule-microsoft-defender-action-target.yaml](../fixtures/invalid/rule-microsoft-defender-action-target.yaml) | `microsoft_defender_action_target` |
 | [fixtures/invalid/rule-microsoft-defender-unknown-key.yaml](../fixtures/invalid/rule-microsoft-defender-unknown-key.yaml) | `unknown_field` |
+| [fixtures/invalid/rule-microsoft-defender-registry-key.yaml](../fixtures/invalid/rule-microsoft-defender-registry-key.yaml) | `microsoft_defender_entity_identifier` |
 | [fixtures/sharing/invalid/unknown-distribution.toml](../fixtures/sharing/invalid/unknown-distribution.toml) | `unknown_key` |
 | [fixtures/sharing/invalid/legacy-targets-table.toml](../fixtures/sharing/invalid/legacy-targets-table.toml) | `unknown_key` |
 | [fixtures/sharing/invalid/duplicate-name.toml](../fixtures/sharing/invalid/duplicate-name.toml) | `duplicate_name` |
@@ -290,6 +294,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.17 | 2026-12-01 | Microsoft Defender advisories `microsoft_defender_impacted_asset_identifier`, `microsoft_defender_custom_details_limit`, and `microsoft_defender_placeholder_limit`, and the checks of a Defender block against its query's output ([microsoft-defender-1.0](platforms/microsoft-defender-1.0.md) 1.2). The fixture checker applies `microsoft_defender_entity_identifier`. |
 | 1.16 | 2026-11-25 | `microsoft_defender` replaces `defender_for_endpoint` in the `--live` allowlist; advisory `microsoft_defender_no_entities` ([microsoft-defender-1.0](platforms/microsoft-defender-1.0.md), [RFC 0021](../rfcs/0021-defender-graph-beta-detection-rules.md)). The fixture checker applies the Microsoft Defender constraint codes. |
 | 1.15 | 2026-11-16 | YARA is YARA-X 1.x ([yara-1.0](languages/yara-1.0.md) 1.6, [RFC 0020](../rfcs/0020-yara-x-reference-language.md)): `yara_x_only_syntax` joins the YARA errors and `yara_x_incompatible` leaves the warnings, retired. The fixture checker applies `yara_unknown_module` to `yara.signature`. |
 | 1.14 | 2026-11-13 | `exabeam_unknown_value` joins the Exabeam Query Language warnings ([exabeam-1.0](languages/exabeam-1.0.md#diagnostics), version 1.1). |

@@ -1,6 +1,6 @@
 ---
 spec: platform-microsoft-defender
-version: "1.1"
+version: "1.2"
 schema_id: platform::microsoft_defender::1.0
 status: normative
 supersedes: null
@@ -12,7 +12,7 @@ supersedes: null
 
 `configurations.microsoft_defender` is a Microsoft Defender XDR custom detection rule. opentide's contract is the Microsoft Graph **beta** custom detection API, `https://graph.microsoft.com/beta/security/rules/detectionRules`. The block models every writable property of that API ([Beta API coverage](#beta-api-coverage)). The detection text is KQL (advanced hunting). Query validation is supported.
 
-The Defender rule id is the rule's `metadata.uuid`. Graph takes a client-provided `id` on create, so opentide addresses the rule as Sentinel and Elastic do, and keeps no Defender id in [deployment state](../deployment-state.md). The proposal is [RFC 0021](../../rfcs/0021-defender-graph-beta-detection-rules.md).
+The Defender rule id is `opentide-` followed by the rule's lowercase canonical `metadata.uuid` (`opentide-8f3c4a7e-1b2d-4c3e-9f0a-1234567890ab`). Graph takes a client-provided `id` on create, so opentide addresses the rule as Sentinel and Elastic do, and keeps no Defender id in [deployment state](../deployment-state.md). The prefix is there because Graph refuses a rule id that begins with a digit, and a uuid begins with one ten times in sixteen ([opentide#1886](https://github.com/opentidehq/opentide/issues/1886)). The proposal is [RFC 0021](../../rfcs/0021-defender-graph-beta-detection-rules.md).
 
 Shared fields are defined in [platforms](index.md#shared-platform-block).
 
@@ -23,8 +23,9 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 - Unknown keys MUST fail static validation, at any level of the block.
 - The block MUST NOT contain `rule_id`, `rule_id_bundle`, or `rule_id::<tenant>`. Each fails `external_id_in_rule` ([External rule ids](index.md#external-rule-ids)).
 - Static validation MUST reject a block that breaks a [constraint](#constraints), under its code. Every value a Graph beta enum lists for a modelled property, other than the `unknownFutureValue` sentinel, MUST be accepted.
-- Deploy MUST address the Defender rule by the lowercase canonical `metadata.uuid`: the create body's `id` and the `{id}` of every update and delete. Deploy MUST NOT read, write, or create a binding in deployment state.
-- Deploy MUST send the [beta-only](#beta-only-properties) properties only when their key is set, and MUST NOT send a deprecated Graph property.
+- Validation SHOULD report the [advisories](#advisories) and the [query checks](#query-checks) under their codes. A warning or a note never rejects the rule.
+- Deploy MUST address the Defender rule by its [rule id](#rule-id), `opentide-` and the lowercase canonical `metadata.uuid`: the create body's `id` and the `{id}` of every update, disable, and delete. Deploy MUST NOT address a rule under any other id, and MUST NOT read, write, or create a binding in deployment state.
+- Deploy MUST send `schedule.lookback` only when its key is set. It MUST always send `alertTemplate.eventGroupingKind` and `detectionAction.incidentConfiguration`, as Graph's defaults when their key is unset ([Request body](#request-body)). It MUST NOT send a deprecated Graph property.
 - Deploy MUST derive the alert's MITRE tactics from its techniques through the bundled `att&ck` vocabulary ([ATT&CK](#attck)). There is no key that sets tactics.
 - Every writable property of the beta API MUST be modelled by a key of this block or listed in [Beta properties not modelled](#beta-properties-not-modelled), with its reason.
 - A tenant's `[tenants.setup]` MUST hold `tenant_id`, `client_id`, and `client_secret`, and MAY hold `ssl`. Any other setup key MUST fail configuration load ([Tenant setup](#tenant-setup)).
@@ -58,7 +59,8 @@ The beta docs state few constraints. Each constraint below is marked with where 
 | `lookback` | string | optional | null | `schedule.lookback` | **Beta-only.** `<n>H` or `<n>D`. Omitted, Defender derives the lookback from the frequency. |
 
 - **Graph:** `frequency` is an ISO 8601 duration, and near real time is a zero frequency. `lookback` "must be at least **frequency**" and is "not supported for near-real-time rules with a zero frequency".
-- **Graph, unstated:** which frequencies Defender accepts, and the largest lookback. Static validation does not limit them; Defender's answer at deploy does ([RFC 0021](../../rfcs/0021-defender-graph-beta-detection-rules.md#unresolved-questions), question 7). The frequencies Defender has offered are `NRT`, `1H`, `3H`, `12H`, and `24H`.
+- **Graph, unstated:** which frequencies Graph accepts, and the largest lookback. Static validation does not limit them; Defender's answer at deploy does ([RFC 0021](../../rfcs/0021-defender-graph-beta-detection-rules.md#unresolved-questions), question 7).
+- **Defender docs:** Microsoft's [custom detection rules](https://learn.microsoft.com/en-us/defender-xdr/custom-detection-rules) page (read 2026-11-30) says a rule runs every 24 hours, 12 hours, 3 hours, or hour, or continuously (NRT), and that a custom frequency "is available if the rule is based only on data that is ingested to Microsoft Sentinel". For a rule that includes Defender XDR data, "a fixed lookback period is applied depending on the rule frequency": 30 days at `24H`, 48 hours at `12H`, 12 hours at `3H`, and four hours at `1H`. Whether Graph refuses or ignores another value is not documented, so a query that reads a Defender XDR table gets the warning `microsoft_defender_xdr_schedule` for any other frequency or lookback, and a continuous rule's query gets `microsoft_defender_nrt_query` where it breaks the page's NRT conditions ([Query checks](#query-checks)).
 - **opentide:** the `<n>H` and `<n>D` shorthand. It is sent as an ISO 8601 duration:
 
 | Written | Sent |
@@ -83,7 +85,9 @@ The beta docs state few constraints. Each constraint below is marked with where 
 
 - **Graph:** `alertTemplate.severity` is `informational`, `low`, `medium`, or `high`. `eventGroupingKind` is `alertPerEvent` or `singleAlert`; its `unknownFutureValue` is not a request value ("Don't use `unknownFutureValue` in requests").
 - **opentide:** `severity` takes opentide's severity names, `Critical` included, and maps them onto Graph's four.
+- **opentide:** with no `grouping`, deploy sends `eventGroupingKind: alertPerEvent`, the kind Graph documents as the default, so a `grouping` removed from the block returns the rule to one alert per event ([Request body](#request-body)).
 - **Graph, unstated:** limits on custom details (how many, which names). A `custom_details` name is a non-blank string (**opentide**), and a value is a [column name](#column-names).
+- **Defender docs:** the [custom detection rules](https://learn.microsoft.com/en-us/defender-xdr/custom-detection-rules) page (read 2026-11-26) says "Each rule is limited to up to 20 key-value pairs of custom details", that the details and their values in one alert are limited to 4 KB, past which "the whole custom details array is dropped from the alert", and that a dynamic `title` or `description` can "reference up to three columns in each field" as `{{Column}}`. Graph's answer past these limits is not documented, so they are advisories: `microsoft_defender_custom_details_limit` and `microsoft_defender_placeholder_limit` ([Advisories](#advisories)).
 
 ### ATT&CK
 
@@ -118,7 +122,7 @@ There is no `alert.tactics` key. Graph nests techniques inside tactics, and the 
 
 ### Column names
 
-Every value that names a result column (entity mappings, action targets, custom details) is the column as the query's output spells it (`DeviceId`), and is sent verbatim. Deploy MUST NOT change its case. The docs say only that it is the "name of the detection query column". Static validation requires a non-blank string (`microsoft_defender_column`); whether the column exists in the query's output is checked by Defender at deploy.
+Every value that names a result column (entity mappings, action targets, custom details) is the column as the query's output spells it (`DeviceId`), and is sent verbatim. Deploy MUST NOT change its case. The docs say only that it is the "name of the detection query column". A `{{Column}}` placeholder in `alert.title` or `alert.description` also names a result column. Static validation requires a non-blank string (`microsoft_defender_column`). Whether the column exists in the query's output is checked offline, when the query's output can be inferred, by `microsoft_defender_column_not_in_output` ([Query checks](#query-checks)), and by Defender at deploy.
 
 ### `entities` (DefenderEntities)
 
@@ -148,8 +152,37 @@ A field's YAML key is its Graph property without the `Column` suffix, in snake_c
 
 These are all seventeen kinds of Graph's `entityMappingConfiguration`. Defender for Endpoint tables yield hosts, accounts, files, processes, ips, urls, and registry values. The other kinds come from the Defender for Office 365, Identity, and Cloud Apps tables that the same custom detection reads.
 
-- **Graph, unstated:** which fields a mapping needs to resolve an entity, whether a rule needs one mapping, and which kinds a tenant without the other Defender products surfaces ([question 6](../../rfcs/0021-defender-graph-beta-detection-rules.md#unresolved-questions)). Static validation does not require any particular field.
+- **Graph, unstated:** which fields a mapping needs to resolve an entity, whether a rule needs one mapping, and which kinds a tenant without the other Defender products surfaces ([question 6](../../rfcs/0021-defender-graph-beta-detection-rules.md#unresolved-questions)). Static validation requires only the fields Graph has been seen to require, or documents ([Entity identifiers](#entity-identifiers)).
 - **opentide:** a mapping has at least one field, because an empty mapping maps nothing. A block with no mapping gets the advisory `microsoft_defender_no_entities`.
+
+### Entity identifiers
+
+What Graph requires of each kind's mapping beyond one of its fields, and, for the impacted assets (`hosts`, `accounts`), the fields that identify the device or user. Graph checks a rule's mappings when it creates the rule and each time it enables it, but not on an update to a disabled rule; whether it checks a rule created disabled is not confirmed. So a disabled rule with a mapping Graph refuses can sit in the tenant and fail on the deploy that enables it ([opentide#1884](https://github.com/opentidehq/opentide/issues/1884)).
+
+A required field is enforced, as `microsoft_defender_entity_identifier` (an error), only when Graph has been seen to refuse a mapping without it (**observed**) or the docs state it (**documented**): an error that blocks a deploy Graph would accept is worse than a missed one. **One field**: the kind has one field, which every mapping names already. **Unprobed**: nothing published or observed says Graph requires more than one of the kind's fields, so there is no rule until a tenant probe records one. The sources were last checked on 2026-11-26.
+
+| Kind | Required field (Graph identifier, property) | Source | Impacted-asset identifiers |
+|------|---------------------------------------------|--------|----------------------------|
+| hosts | none | unprobed | `device_id` (`DeviceId`); `name` (`DeviceName`, `RemoteDeviceName`); `netbios_name` + `nt_domain`; `netbios_name` + `dns_domain` |
+| accounts | none | unprobed | `aad_user_id` (`AccountObjectId`); `sid` (`AccountSid`, `InitiatingProcessAccountSid`); `upn` (`AccountUpn`, `InitiatingProcessAccountUpn`); `name` + `upn_suffix`; `name` + `nt_domain`; `name` + `dns_domain` |
+| mailboxes | none | one field | — |
+| files | none | unprobed | — |
+| processes | none | unprobed | — |
+| ips | none | unprobed | — |
+| urls | none | one field | — |
+| dns | none | unprobed | — |
+| registry_values | `key` (`RegKey`, `keyColumn`) | observed | — |
+| mail_messages | none | unprobed | — |
+| mail_clusters | none | unprobed | — |
+| cloud_applications | none | unprobed | — |
+| oauth_applications | none | one field | — |
+| security_groups | none | unprobed | — |
+| azure_resources | none | one field | — |
+| amazon_resources | none | one field | — |
+| google_cloud_resources | none | one field | — |
+
+- **Graph, observed:** a `registryValues` mapping that sets `valueNameColumn` and no `keyColumn` was refused at deploy on a production tenant: "HTTP 400 · Entity mapping for type 'RegistryValue' does not include a required identifier. Supported identifiers: RegKey | Name" ([opentide#1884](https://github.com/opentidehq/opentide/issues/1884)). Microsoft Sentinel's [entity reference](https://learn.microsoft.com/en-us/azure/sentinel/entities-reference) agrees: a registry value's strong identifier is Key + Name, and Name without Key is weak. So a `registry_values` mapping MUST set `key`.
+- **Defender docs, advised:** an impacted-asset identifier is one of the result columns the custom detection rule wizard maps to an impacted device or user by itself, each "a strong identifier for an impacted asset" ([custom detection rules](https://learn.microsoft.com/en-us/defender-xdr/custom-detection-rules), the columns in brackets), or a strong combination of Sentinel's [entity reference](https://learn.microsoft.com/en-us/azure/sentinel/entities-reference) (`+`, every field set). Neither page says Graph refuses a mapping that sets none, so such a mapping gets the warning `microsoft_defender_impacted_asset_identifier`, never an error ([Advisories](#advisories)).
 
 ### `actions` (DefenderActions)
 
@@ -199,6 +232,8 @@ With no `scope`, `organizationalScope` is not sent and the rule applies to every
 |-------|------|----------|-------|-------------|
 | `exclude_from_correlation` | boolean | yes | `detectionAction.incidentConfiguration.isExcludedFromIncidentCorrelation` | `true`: each alert opens its own single-alert incident. `false`: alerts may be correlated with related alerts (Defender's default). |
 
+With no `incident`, deploy sends `isExcludedFromIncidentCorrelation: false`, Graph's default, so an `incident` removed from the block returns the rule to correlated alerts ([Request body](#request-body)).
+
 ### `exclusions[]` (DefenderExclusion)
 
 Same shape and tenant matching as Sentinel exclusions. See [sentinel-1.0.md](sentinel-1.0.md#exclusions-sentinelexclusion).
@@ -224,13 +259,13 @@ Three modelled properties exist in beta only:
 | `alert.grouping` | `detectionAction.alertTemplate.eventGroupingKind` |
 | `incident` | `detectionAction.incidentConfiguration` |
 
-For information: every other property the block sends also exists, with the same name and shape, in Graph v1.0. A block that sets none of these three keys is therefore also a valid v1.0 request. opentide does not target v1.0.
+For information: every other property the block sends also exists, with the same name and shape, in Graph v1.0. Deploy sends `eventGroupingKind` and `incidentConfiguration` even when their key is unset ([Request body](#request-body)), so no request is a v1.0 request. opentide does not target v1.0.
 
 #### Beta properties not modelled
 
 | Graph property | Reason |
 |----------------|--------|
-| `detectionRule.id` | Set by deploy: `metadata.uuid`. |
+| `detectionRule.id` | Set by deploy: the [rule id](#rule-id), `opentide-` and `metadata.uuid`. |
 | `detectionRule.displayName` | Set by deploy: block `name`, else rule `name`. |
 | `detectionRule.description` | Set by deploy: rule `description`. |
 | `detectionRule.status` | Set by deploy: from the [deployment status](#deployment-status). |
@@ -278,6 +313,7 @@ Static validation MUST reject a block that breaks any of these, and report the c
 | `microsoft_defender_custom_details` | `alert.custom_details` is a map of non-blank names to strings. | `alert.custom_details` |
 | `microsoft_defender_entity_kind` | Every key of `entities` is a kind in the [entities](#entities-defenderentities) table. | `entities.<kind>` |
 | `microsoft_defender_entity_mapping` | Every kind holds a list; every mapping is a map with at least one field, and every field is one of its kind's fields. | `entities.<kind>.<N>` |
+| `microsoft_defender_entity_identifier` | Every mapping sets each field its kind requires ([Entity identifiers](#entity-identifiers)): a `registry_values` mapping sets `key` (Graph identifier `RegKey`, sent as `keyColumn`; Graph's). A field set to a blank column is `microsoft_defender_column`'s, not a missing one. | `entities.<kind>.<N>` |
 | `microsoft_defender_action_kind` | Every key of `actions` is an action in the [actions](#actions-defenderactions) table. | `actions.<action>` |
 | `microsoft_defender_action_target` | Every action holds a non-empty list; every target is a map with at least one field and only its action's fields; `device_groups` is a non-empty list of non-blank names. | `actions.<action>.<N>` |
 | `microsoft_defender_isolation_type` | `isolation_type` is `full` or `selective` (Graph's `isolationType`). | `actions.isolate_devices.<N>.isolation_type` |
@@ -292,6 +328,33 @@ Advisories are [warnings](../validation.md#platform-advisories): validation repo
 | Code | When | Why |
 |------|------|-----|
 | `microsoft_defender_no_entities` | The block maps no entity (`entities` unset, empty, or every kind empty). | The alert names no device, user, or mailbox, so it cannot be triaged or acted on by entity. |
+| `microsoft_defender_impacted_asset_identifier` | A `hosts` or `accounts` mapping names only its kind's fields and sets none of the asset's [identifiers](#entity-identifiers) (an account's `name` alone, a host's `dns_domain` alone). On `entities.<kind>.<N>`. | The mapping may not tell Defender which device or user the alert is about. |
+| `microsoft_defender_custom_details_limit` | `alert.custom_details` has more than 20 details, or its names alone take more than 4 KB (4096 bytes). On `alert.custom_details`. | Defender documents at most 20 details per rule, and drops every custom detail from an alert whose details and values exceed 4 KB. The values are the query's results, known only when the rule runs. |
+| `microsoft_defender_placeholder_limit` | `alert.title` or `alert.description` references more than three distinct columns as `{{Column}}` (an identifier between the braces, no space). On the field. | Defender documents at most three columns per field. |
+
+A block whose `entities` breaks a constraint gets no `microsoft_defender_no_entities`, and a mapping that breaks `microsoft_defender_entity_mapping` no `microsoft_defender_impacted_asset_identifier`: the constraint's finding says more. `opentide validate --strict` reports the last three advisories without failing on them, until a tenant test shows what Graph does; it fails on `microsoft_defender_no_entities`, as on any other warning.
+
+### Query checks
+
+The block is also checked against what its query returns. The analysis engine infers the query's output offline, with no tenant: the columns after the query's last operator. When it cannot infer the output (a table or function it does not know, an `evaluate` plugin, several tabular statements), it reports nothing. Column names compare as KQL's do, case-sensitively. These findings go with the block's query: the `queries` check of `opentide validate` and `opentide lint`, and the editor, report them.
+
+| Code | Severity | On | When |
+|------|----------|----|------|
+| `microsoft_defender_column_not_in_output` | error | the field | A [column](#column-names) the block names (an entity field, an action column, a custom detail value, a `{{Column}}` placeholder of `alert.title` or `alert.description`) is not a column of the query's output. The message names the output column it most likely means. When the query ends without setting its columns (no `project`, `summarize`, `distinct`, or `count` after which every column is known), the output is its tables' documented columns, which a table may outgrow, and only a near miss of one is reported. |
+| `microsoft_defender_required_columns` | error | `query`, at its last operator | The output, with every column known, lacks a column a custom detection needs for the Defender XDR tables the query names: `Timestamp`; `DeviceId` and `ReportId` for a device table (`DeviceProcessEvents`, ...); `ObservationId` for an observation table; `ReportId` for the other Defender XDR tables but `AlertEvidence` and `AlertInfo`; and, unless the query reads a device table, a column that identifies the impacted asset (`AccountUpn`, `RecipientEmailAddress`, `DeviceName`, ...). Offline, only when the query names one of those tables: without one, the table family, and so the columns, are unknown. `opentide validate query --live` checks the same columns on what the tenant returns. |
+| `microsoft_defender_column_type` | warning | the field | An entity field or action column is mapped from an output column whose type the engine knows is `dynamic`, `datetime`, `bool`, or `timespan`, none of which holds an identifier, a name, or an address. A number may (`ApplicationId`), and is not reported. |
+| `microsoft_defender_unprojected_output` | note | `query`, at its last operator | The output has columns that nothing in the block names and a custom detection does not require. Defender derives entity mappings of its own from a rule's result columns, beyond the ones the block declares; they are stored on the rule, deploy never sees them, and Graph can later refuse them when the rule is enabled. The finding suggests the `\| project` to end the query with. |
+| `microsoft_defender_nrt_query` | warning | the query text that breaks the condition | `schedule.frequency` is `NRT`, and the query breaks a condition Microsoft documents for a continuous query: it references a second table or one off the near real-time list, uses `join`, `union`, or `externaldata`, has a comment, or reads `EmailEvents`' `LatestDeliveryLocation` or `LatestDeliveryAction`. |
+| `microsoft_defender_xdr_schedule` | warning | `schedule.frequency` or `schedule.lookback` | The query reads a Defender XDR table, and `frequency` is not `NRT`, `1H`, `3H`, `12H`, or `24H` (`1D` is `24H`), or `lookback` is not the one Defender applies to the frequency (`4H`, `12H`, `48H`, `30D`) ([`schedule`](#schedule-defenderschedule)). A query that names no Defender XDR table may read Microsoft Sentinel data only, whose frequency and lookback are free, so nothing is judged. |
+
+`opentide validate` fails on the two errors. `microsoft_defender_nrt_query` and `microsoft_defender_xdr_schedule` are reported by `opentide lint` and the editor, not by `opentide validate`. `opentide validate --strict` does not fail on `microsoft_defender_column_type`, which `opentide lint --strict` fails on, as on every warning. A note never fails a run.
+
+### Rule id
+
+The Defender rule id of a rule is `opentide-` followed by its `metadata.uuid`, canonical and lower-cased: `opentide-8f3c4a7e-1b2d-4c3e-9f0a-1234567890ab`, 45 characters. Every request that names a rule takes its id from here: the create body's `id`, and the `{id}` of the update, the disable, the delete, `--prune`, and the dry run's `api_request`.
+
+- **Graph, observed:** Graph refuses a rule id that does not begin with a letter (HTTP 400), and a uuid begins with a digit ten times in sixteen. The bare uuid, which this spec gave before 1.2, failed most creates ([opentide#1886](https://github.com/opentidehq/opentide/issues/1886)).
+- **opentide:** the prefix keeps the id a function of `metadata.uuid` alone, so the platform still needs no deployment state. A rule on the tenant under any other id (the bare uuid of opentide 1.0.0, a 0.x id, one created by hand) is not addressed: deploy does not update, disable, or delete it. If it holds the rule's display name or alert title, the create fails with `microsoft_defender_rule_conflict` ([Deploy](#deploy)). `opentide generate extract` imports a remote rule under its own `metadata.uuid` only when its id is exactly the one this section gives that uuid.
 
 ### Request body
 
@@ -299,18 +362,20 @@ Create and update send the same body. Create adds `id`; update omits it.
 
 | Graph property | Value |
 |----------------|-------|
-| `id` | lowercase canonical `metadata.uuid` (create only) |
+| `id` | the [rule id](#rule-id): `opentide-` and the lowercase canonical `metadata.uuid` (create only) |
 | `displayName` | block `name`, else rule `name` |
 | `description` | rule `description` |
 | `status` | from the [deployment status](#deployment-status) |
 | `queryCondition.queryText` | `query` compiled with the tenant's matching `exclusions` |
 | `schedule` | [`schedule`](#schedule-defenderschedule) |
-| `detectionAction.alertTemplate` | [`alert`](#alert-defenderalert) with its defaults, `tactics` ([ATT&CK](#attck)), and `entityMappings` ([`entities`](#entities-defenderentities)) |
+| `detectionAction.alertTemplate` | [`alert`](#alert-defenderalert) with its defaults, `tactics` ([ATT&CK](#attck)), and `entityMappings` ([`entities`](#entities-defenderentities)). `eventGroupingKind` is always sent: `alertPerEvent` when `alert.grouping` is unset |
 | `detectionAction.automatedActions` | [`actions`](#actions-defenderactions), when set |
 | `detectionAction.organizationalScope` | [`scope`](#scope-defenderscope), when set |
-| `detectionAction.incidentConfiguration` | [`incident`](#incident-defenderincident), when set |
+| `detectionAction.incidentConfiguration` | [`incident`](#incident-defenderincident), always sent: `{"isExcludedFromIncidentCorrelation": false}` when `incident` is unset |
 
-A property whose key is unset is omitted, never sent as `null`. The deprecated Graph properties in [Beta properties not modelled](#beta-properties-not-modelled) MUST NOT be sent.
+A property whose key is unset is omitted, never sent as `null`, with two exceptions: `eventGroupingKind` and `incidentConfiguration`, whose defaults Graph documents (`alertPerEvent`, "the default when omitted"; `isExcludedFromIncidentCorrelation` `false`). Graph's update keeps a property the request leaves out ("Existing properties that aren't included in the request body maintain their previous values"; for `isExcludedFromIncidentCorrelation`, "A `null` or omitted value leaves the existing setting unchanged"), so a rule whose block once set `alert.grouping: single_alert` or `incident.exclude_from_correlation: true` would keep it on the tenant after the key was removed. Deploy therefore sends both as their defaults when the block sets neither, and a removed key returns the rule to the default ([opentide#1891](https://github.com/opentidehq/opentide/issues/1891)).
+
+The other keys a block can remove (`schedule.lookback`, `alert.custom_details`, `scope.device_groups`, an `entities` kind, an `actions` kind) are still omitted when unset. How Graph reads an empty value for them, and whether its `PATCH` merges nested objects, is untested ([RFC 0021](../../rfcs/0021-defender-graph-beta-detection-rules.md#unresolved-questions), question 3, and the tenant test's check 3), so they are not sent until a tenant test shows it. The deprecated Graph properties in [Beta properties not modelled](#beta-properties-not-modelled) MUST NOT be sent.
 
 The goldens for the fixture rules are under [fixtures/platforms/microsoft-defender/](../../fixtures/platforms/microsoft-defender/).
 
@@ -369,20 +434,21 @@ There is no URL key: the endpoint is fixed. `[tenants.parameters] device_groups`
 
 ### Deploy
 
-Per rule and per tenant the run selected, with `{base}` = `https://graph.microsoft.com/beta/security/rules/detectionRules` and `{uuid}` the lowercase canonical `metadata.uuid`:
+Per rule and per tenant the run selected, with `{base}` = `https://graph.microsoft.com/beta/security/rules/detectionRules` and `{id}` the [rule id](#rule-id), `opentide-` and the lowercase canonical `metadata.uuid`:
 
 | Strategy | Calls | Result |
 |----------|-------|--------|
-| `PREVIEW`, `RELEASE`, `UNIVERSAL` | `PATCH {base}/{uuid}` with the body. On `404`, `POST {base}` with the body and `id`. | `update`, or `create` after a `404`. |
-| `DISABLEMENT` | `PATCH {base}/{uuid}` with the body (`status: disabled`). On `404`, no create. | `update`; `skipped` with `microsoft_defender_rule_absent` after a `404`. |
-| `DELETION` | `DELETE {base}/{uuid}`. | `delete` on `204`; `skipped` ("already gone") on `404`. |
+| `PREVIEW`, `RELEASE`, `UNIVERSAL` | `PATCH {base}/{id}` with the body. On `404`, `POST {base}` with the body and `id`. | `update`, or `create` after a `404`. |
+| `DISABLEMENT` | `PATCH {base}/{id}` with the body (`status: disabled`). On `404`, no create. | `update`; `skipped` with `microsoft_defender_rule_absent` after a `404`. |
+| `DELETION` | `DELETE {base}/{id}`. | `delete` on `204`; `skipped` ("already gone") on `404`. |
 | `INERT` | none | not deployed |
 
 - A `POST` answered `409` means the rule exists (a concurrent run created it). Deploy MUST send the `PATCH` once more and MUST NOT retry the `POST`.
+- Graph also answers `409` when another rule holds the display name or the alert title ("A detection rule with this name, title, or rule ID already exists."), and keeps both reserved for a disabled rule too. When the `PATCH` sent after the `409` answers `404`, no rule has the id, so the `409` was such a rule: most often one an earlier opentide release created (under the bare uuid in 1.0.0, or in 0.x), or one created by hand. Deploy MUST then fail the rule on that tenant with `microsoft_defender_rule_conflict` and Graph's message, and MUST NOT retry. Any other answer to that `PATCH` is handled as the first `PATCH`'s would be.
 - Any other non-2xx answer fails that rule on that tenant. Deploy continues with other tenants and rules and exits 1.
 - A `404` on `PATCH` is the only signal that the rule is absent. Deploy MUST NOT list remote rules or match display names to find it.
 - No create needs deployment state, so `deployment_state_ignored` and `deployment_state_unpersisted` never refuse a `microsoft_defender` create. A dry run makes no call and shows the call it would make first.
-- `--prune` retires a deleted `microsoft_defender` rule by `DELETE {base}/{uuid}`, as Sentinel and Elastic do ([deployment.md](../deployment.md#retiring-deleted-rules)).
+- `--prune` retires a deleted `microsoft_defender` rule by `DELETE {base}/{id}`, as Sentinel and Elastic do ([deployment.md](../deployment.md#retiring-deleted-rules)).
 
 #### Errors and retries
 
@@ -397,7 +463,7 @@ Per rule and per tenant the run selected, with `{base}` = `https://graph.microso
 |--------|---------------|---------------|------------------------|
 | Plan (text) | `create or update` | `disable` | `delete` |
 | `--json` `changes[].action` | `upsert` | `disable` | `delete` |
-| Dry run `api_request` | the `PATCH {base}/{uuid}` with its body | the same, `status: disabled` | the `DELETE {base}/{uuid}` |
+| Dry run `api_request` | the `PATCH {base}/{id}` with its body | the same, `status: disabled` | the `DELETE {base}/{id}` |
 | Real run | `created` or `updated` | `disabled`, or skipped (`microsoft_defender_rule_absent`) | `deleted`, or skipped ("already gone") |
 
 A dry run makes no call and shows only the first request: the `POST` a `404` leads to is not shown. Whether an active rule is created or updated is known only from Graph's answer.
@@ -406,7 +472,8 @@ A dry run makes no call and shows only the first request: the `POST` a `404` lea
 
 | Code | Level | Raised by | Meaning |
 |------|-------|-----------|---------|
-| `microsoft_defender_rule_absent` | warning | deploy | `DISABLEMENT` found no rule with the uuid on the tenant. Nothing is created. |
+| `microsoft_defender_rule_absent` | warning | deploy | `DISABLEMENT` found no rule with the rule id on the tenant. Nothing is created. |
+| `microsoft_defender_rule_conflict` | error | deploy | Graph answered a create `409` and no rule has the rule id: another rule most likely holds the display name or the alert title ([Deploy](#deploy)). The rule fails on that tenant; delete that rule in the Defender portal, or rename both its name and its alert title, then deploy again. |
 
 Every code carries the platform identifier, `microsoft_defender_`, as every other platform's codes do (`google_secops_`, `bitdefender_`).
 
@@ -434,8 +501,8 @@ Every code carries the platform identifier, `microsoft_defender_`, as every othe
 | `alert.severity` | `response.alert_severity`, else `Medium`, at deploy |
 | `alert.techniques` | the techniques of the rule's objective |
 | `schedule.lookback` | not sent: Defender derives it from the frequency |
-| `alert.grouping` | not sent: one alert per event |
-| `incident` | not sent: alerts may be correlated |
+| `alert.grouping` | `alert_per_event`, sent as `eventGroupingKind: alertPerEvent` |
+| `incident` | `exclude_from_correlation: false`, sent as `isExcludedFromIncidentCorrelation: false`: alerts may be correlated |
 | `scope` | not sent: every device |
 | Graph API | beta, always |
 
@@ -661,12 +728,14 @@ Fixtures:
 
 - [fixtures/platforms/microsoft-defender.yaml](../../fixtures/platforms/microsoft-defender.yaml): the first example, plus a `processes` mapping and a `block_files` action.
 - [fixtures/platforms/microsoft-defender-complete.yaml](../../fixtures/platforms/microsoft-defender-complete.yaml): the complete block. A test fails when a key of the field tables is missing from it.
-- [fixtures/platforms/microsoft-defender/](../../fixtures/platforms/microsoft-defender/): the create, update, and disable bodies, the complete block's create body, and the beta property snapshot.
-- Invalid: [rule-microsoft-defender-lookback-nrt.yaml](../../fixtures/invalid/rule-microsoft-defender-lookback-nrt.yaml) (`microsoft_defender_lookback`), [rule-microsoft-defender-entity-field.yaml](../../fixtures/invalid/rule-microsoft-defender-entity-field.yaml) (`microsoft_defender_entity_mapping`), [rule-microsoft-defender-action-target.yaml](../../fixtures/invalid/rule-microsoft-defender-action-target.yaml) (`microsoft_defender_action_target`), [rule-microsoft-defender-unknown-key.yaml](../../fixtures/invalid/rule-microsoft-defender-unknown-key.yaml) (`unknown_field`).
+- [fixtures/platforms/microsoft-defender-minimal.yaml](../../fixtures/platforms/microsoft-defender-minimal.yaml): the minimal block above, which sets neither `alert.grouping` nor `incident`.
+- [fixtures/platforms/microsoft-defender/](../../fixtures/platforms/microsoft-defender/): the create, update, and disable bodies, the complete block's create body, the minimal block's update body (with `eventGroupingKind` and `incidentConfiguration` sent as Graph's defaults), and the beta property snapshot.
+- Invalid: [rule-microsoft-defender-lookback-nrt.yaml](../../fixtures/invalid/rule-microsoft-defender-lookback-nrt.yaml) (`microsoft_defender_lookback`), [rule-microsoft-defender-entity-field.yaml](../../fixtures/invalid/rule-microsoft-defender-entity-field.yaml) (`microsoft_defender_entity_mapping`), [rule-microsoft-defender-action-target.yaml](../../fixtures/invalid/rule-microsoft-defender-action-target.yaml) (`microsoft_defender_action_target`), [rule-microsoft-defender-unknown-key.yaml](../../fixtures/invalid/rule-microsoft-defender-unknown-key.yaml) (`unknown_field`), [rule-microsoft-defender-registry-key.yaml](../../fixtures/invalid/rule-microsoft-defender-registry-key.yaml) (`microsoft_defender_entity_identifier`).
 
 ## History
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.2 | 2026-12-01 | What opentide 1.1 learned on tenants ([opentide#1895](https://github.com/opentidehq/opentide/issues/1895)). The Defender rule id is `opentide-` and the lowercase canonical `metadata.uuid`, because Graph refuses an id that begins with a digit ([opentide#1886](https://github.com/opentidehq/opentide/issues/1886)); a rule under another id is not addressed, and a create blocked by another rule's display name or alert title fails with `microsoft_defender_rule_conflict`. New constraint `microsoft_defender_entity_identifier`: a `registry_values` mapping sets `key` (observed, [opentide#1884](https://github.com/opentidehq/opentide/issues/1884)), with every kind's evidence in [Entity identifiers](#entity-identifiers). New advisories `microsoft_defender_impacted_asset_identifier`, `microsoft_defender_custom_details_limit`, and `microsoft_defender_placeholder_limit` ([opentide#1890](https://github.com/opentidehq/opentide/issues/1890)). [Query checks](#query-checks) of the block against its query's output ([opentide#1885](https://github.com/opentidehq/opentide/issues/1885), [opentide#1890](https://github.com/opentidehq/opentide/issues/1890)). An unset `alert.grouping` or `incident` is sent as Graph's default (`alertPerEvent`, `false`), not omitted ([opentide#1891](https://github.com/opentidehq/opentide/issues/1891), [#112](https://github.com/opentidehq/specifications/issues/112)). The goldens' URL and create `id` change; a minimal fixture and its update golden, and an invalid fixture, are added. Schema id unchanged. |
 | 1.1 | 2026-11-25 | Tenant setup (`tenant_id`, `client_id`, `client_secret`, `ssl`; unknown keys fail), the app registration's Graph permissions, sign-in, and the tenant check; errors and retries (`PATCH` and `POST` never resent after a transient answer); the plan, dry run, and `--json` rows; a minimal example. Written down from the deployer RFC 0021 describes; no block or request change. Schema id unchanged. |
 | 1.0 | 2026-11-25 | `platform::microsoft_defender::1.0`: Microsoft Defender custom detection rules on the Microsoft Graph beta custom detection contract ([RFC 0021](../../rfcs/0021-defender-graph-beta-detection-rules.md)). Every writable beta property is modelled, or listed as not modelled with its reason, and checked against a snapshot of the docs. The keys: `schedule` (an ISO 8601 frequency, and a beta lookback), `alert` (tactics derived from techniques, custom details, beta event grouping), `entities` (seventeen entity kinds), `actions` (sixteen automated actions), `scope.device_groups`, and beta `incident`. `status` follows the deployment status. Constraints are those the Graph docs state, plus marked opentide shape rules. The Defender rule id is `metadata.uuid`; no deployment state. |

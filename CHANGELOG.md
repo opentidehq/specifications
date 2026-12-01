@@ -143,6 +143,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - `responders.vocab.toml` is retired. It shipped with `keys = []` while `response.responders` was pinned to it, so every authored value failed validation and no instance could fix it (vocabularies are not locally extensible). The alert handling team is per-organisation configuration: the field is free text defaulted from `[deployment] default_responders` (opentide#507).
 - Initial catalog of 36 bundled vocabularies copied from opentide.
 
+## deployment 1.6
+
+- `--prune` retires a deleted `microsoft_defender` rule by its rule id, `opentide-` and the uuid ([platform-microsoft-defender 1.2](specs/platforms/microsoft-defender-1.0.md#rule-id), [opentide#1886](https://github.com/opentidehq/opentide/issues/1886)).
+
 ## deployment 1.5
 
 - Defender for Endpoint is removed. `microsoft_defender` addresses the Defender rule by `metadata.uuid`: no binding is needed to create, update, disable, or delete, and `--prune` retires a deleted rule by uuid ([RFC 0021](rfcs/0021-defender-graph-beta-detection-rules.md)).
@@ -167,6 +171,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 ## deployment 1.0
 
 - Initial normative spec bootstrapped from opentide `deployment.toml`.
+
+## deployment-state 1.11
+
+- The Microsoft Defender detection-rule `id` is `opentide-` and `metadata.uuid` ([platform-microsoft-defender 1.2](specs/platforms/microsoft-defender-1.0.md#rule-id), [opentide#1886](https://github.com/opentidehq/opentide/issues/1886)). Still no shard. Schema id unchanged.
 
 ## deployment-state 1.10
 
@@ -223,6 +231,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 ## metaschema-keywords 1.0
 
 - Initial normative spec bootstrapped from opentide `generation/schema_pipeline.py`.
+
+## platforms 1.12
+
+- The Microsoft Defender detection-rule id is `opentide-` and `metadata.uuid` ([platform-microsoft-defender 1.2](specs/platforms/microsoft-defender-1.0.md#rule-id), [opentide#1886](https://github.com/opentidehq/opentide/issues/1886)). Still no stored id.
 
 ## platforms 1.11
 
@@ -314,6 +326,16 @@ Per-spec change history. Breaking changes require a new spec file version and an
 ## platform-defender-for-endpoint 1.0
 
 - `platform::defender_for_endpoint::1.0`. KQL custom detection: `query`, `alert.category`, `impacted_entities`, `scheduling` (`NRT`, `1H`, `3H`, `12H`, `24H`), response actions, and exclusions. Registry load requires `scope`.
+
+## platform-microsoft-defender 1.2
+
+- The Defender rule id is `opentide-` and the lowercase canonical `metadata.uuid` (`opentide-8f3c4a7e-…`): Graph refuses a rule id that begins with a digit, which most uuids do ([opentide#1886](https://github.com/opentidehq/opentide/issues/1886)). Every request that names a rule uses it; a rule under any other id (opentide 1.0.0's bare uuid) is not addressed. The goldens' URL and create `id` change. Still no deployment state.
+- Deploy failure `microsoft_defender_rule_conflict`: a create Graph answers `409` while no rule has the id, because another rule holds the display name or the alert title (Graph keeps them reserved for a disabled rule too).
+- New constraint `microsoft_defender_entity_identifier` (error, on `entities.<kind>.<N>`): a `registry_values` mapping sets `key` (Graph identifier `RegKey`, sent as `keyColumn`). Graph refuses such a mapping when it creates or enables a rule ([opentide#1884](https://github.com/opentidehq/opentide/issues/1884)). The new Entity identifiers table gives every kind's required fields, their evidence, and the impacted-asset identifiers of `hosts` and `accounts`. New invalid fixture `rule-microsoft-defender-registry-key.yaml`.
+- New advisories (warnings): `microsoft_defender_impacted_asset_identifier`, a `hosts` or `accounts` mapping with no strong identifier ([opentide#1884](https://github.com/opentidehq/opentide/issues/1884)); `microsoft_defender_custom_details_limit` and `microsoft_defender_placeholder_limit`, the limits Microsoft's custom detection docs state ([opentide#1890](https://github.com/opentidehq/opentide/issues/1890)). `opentide validate --strict` reports them without failing.
+- Query checks of the block against its query's inferred output ([opentide#1885](https://github.com/opentidehq/opentide/issues/1885)): `microsoft_defender_column_not_in_output` and `microsoft_defender_required_columns` (errors), `microsoft_defender_column_type` (warning), `microsoft_defender_unprojected_output` (note); and, from `opentide lint`, `microsoft_defender_nrt_query` and `microsoft_defender_xdr_schedule` (warnings: Microsoft's documented NRT conditions, and the fixed frequencies and lookbacks of a rule on Defender XDR data, [opentide#1890](https://github.com/opentidehq/opentide/issues/1890)).
+- `alertTemplate.eventGroupingKind` and `detectionAction.incidentConfiguration` are always sent, as `alertPerEvent` and `isExcludedFromIncidentCorrelation: false` when `alert.grouping` or `incident` is unset: Graph's update keeps what the request leaves out, so a removed key used to stay on the tenant ([opentide#1891](https://github.com/opentidehq/opentide/issues/1891), [#112](https://github.com/opentidehq/specifications/issues/112)). The other removable keys are still omitted. New fixture `microsoft-defender-minimal.yaml` and its update golden.
+- [RFC 0021](rfcs/0021-defender-graph-beta-detection-rules.md) amended to match. Schema id unchanged.
 
 ## platform-microsoft-defender 1.1
 
@@ -540,6 +562,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Publishing organisation from the block override, otherwise `metadata.organisation.uuid`. An object with neither fails. No fallback to the API key's organisation.
 - Distribution derived from `metadata.tlp`. `max_tlp = "red"` shares TLP:RED. No sharing groups, file mode, title prefix, or extra tags in 1.0.
 - `content_hash` is the SHA-256 of the verbatim UTF-8 object document, lowercase hex.
+
+## validation 1.17
+
+- Microsoft Defender advisories `microsoft_defender_impacted_asset_identifier`, `microsoft_defender_custom_details_limit`, and `microsoft_defender_placeholder_limit`, and the checks of a Defender block against its query's output ([platform-microsoft-defender 1.2](specs/platforms/microsoft-defender-1.0.md#query-checks)). The fixture checker applies `microsoft_defender_entity_identifier`.
 
 ## validation 1.16
 

@@ -1857,6 +1857,11 @@ DEFENDER_ENTITIES: dict[str, tuple[str, dict[str, str]]] = {
     "amazon_resources": ("amazonResources", {"amazon_resource_id": "amazonResourceIdColumn"}),
     "google_cloud_resources": ("googleCloudResources", {"full_resource_name": "fullResourceNameColumn"}),
 }
+# entity kind -> ((field, Graph identifier), ...) every mapping must set: the observed or documented rules of
+# specs/platforms/microsoft-defender-1.0.md#entity-identifiers (microsoft_defender_entity_identifier).
+DEFENDER_REQUIRED_IDENTIFIERS: dict[str, tuple[tuple[str, str], ...]] = {
+    "registry_values": (("key", "RegKey"),),
+}
 _DEVICE = {"device_id": "deviceIdColumn"}
 _FILE = {"sha1": "sha1Column", "sha256": "sha256Column", "device_groups": "deviceGroupNames"}
 _EMAIL = {"network_message_id": "networkMessageIdColumn", "recipient": "recipientColumn"}
@@ -1971,6 +1976,9 @@ def validate_microsoft_defender_block(block: dict[str, Any]) -> list[CheckError]
                     continue
                 for name, column in mapping.items():
                     errors.extend(_defender_column(column, f"{mpath}.{name}"))
+                for required, identifier in DEFENDER_REQUIRED_IDENTIFIERS.get(kind, ()):
+                    if required not in mapping:
+                        errors.append(CheckError("microsoft_defender_entity_identifier", f"a {kind} mapping sets {required} (Graph identifier {identifier})", mpath))
 
     actions = block.get("actions")
     if isinstance(actions, dict):
@@ -2137,4 +2145,5 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "rule-microsoft-defender-entity-field.yaml": "microsoft_defender_entity_mapping",
     "rule-microsoft-defender-action-target.yaml": "microsoft_defender_action_target",
     "rule-microsoft-defender-unknown-key.yaml": "unknown_field",
+    "rule-microsoft-defender-registry-key.yaml": "microsoft_defender_entity_identifier",
 }

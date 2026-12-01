@@ -1,6 +1,6 @@
 ---
 spec: platforms
-version: "1.11"
+version: "1.12"
 schema_id: null
 status: normative
 supersedes: null
@@ -160,7 +160,7 @@ Platform blocks MUST NOT contain vendor-assigned external identifiers. SentinelO
 | Platform | How deploy addresses the remote rule | Where a vendor id lives |
 |----------|--------------------------------------|-------------------------|
 | `sentinel` | `metadata.uuid` is the analytics rule id | Nowhere |
-| `microsoft_defender` | `metadata.uuid` is the Graph detection-rule id | Nowhere |
+| `microsoft_defender` | `opentide-` and `metadata.uuid` is the Graph detection-rule id ([rule id](microsoft-defender-1.0.md#rule-id)) | Nowhere |
 | `splunk` | The saved search | Nowhere |
 | `sentinel_one` | SentinelOne-assigned STAR rule id | `.opentide/states/deployment/<uuid>.json` |
 | `carbon_black_cloud` | `metadata.uuid` on the IOC; title on the report | Nowhere |
@@ -243,6 +243,7 @@ Vocabulary files are not platform configuration. See [configuration.md](../confi
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.12 | 2026-12-01 | The Microsoft Defender detection-rule id is `opentide-` and `metadata.uuid` ([microsoft-defender-1.0](microsoft-defender-1.0.md#rule-id) 1.2), as Graph refuses an id that begins with a digit ([opentide#1886](https://github.com/opentidehq/opentide/issues/1886)). Still no stored id. |
 | 1.11 | 2026-11-25 | Microsoft Defender (`microsoft_defender`, [microsoft-defender-1.0](microsoft-defender-1.0.md), [RFC 0021](../../rfcs/0021-defender-graph-beta-detection-rules.md)) replaces Microsoft Defender for Endpoint (`defender_for_endpoint`), which is removed. It is a KQL custom detection on the Microsoft Graph beta API, in the `--live` allowlist, addressed by `metadata.uuid` with no stored id. A `defender_for_endpoint` block is an unknown key. |
 | 1.10 | 2026-11-12 | Google Security Operations joins the matrix as the thirteenth platform ([google-secops-1.0](google-secops-1.0.md), [RFC 0019](../../rfcs/0019-google-secops-yara-l.md)): YARA-L 2.0 rules through the Chronicle API v1; live query validation with `verifyRuleText` (in the `--live` allowlist) and offline YARA-L checks ([yara-l-1.0](../languages/yara-l-1.0.md)); the rule id lives in deployment state. |
 | 1.9 | 2026-11-12 | Exabeam New-Scale SIEM joins the matrix as the twelfth platform ([exabeam-1.0](exabeam-1.0.md), [RFC 0018](../../rfcs/0018-exabeam-platform.md)): correlation rules through the Correlation Rules API; in the `--live` allowlist for each sequence filter, through Exabeam Search; the [Exabeam Query Language](../languages/exabeam-1.0.md) is checked offline; the rule UUID lives in deployment state. |
