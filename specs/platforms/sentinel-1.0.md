@@ -135,7 +135,7 @@ Applied at deploy for the target tenant. An exclusion with no `tenant`, or with 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `uuid` | string | yes | Sentinel alert-rule template name. |
-| `version` | string | yes | Template version. |
+| `version` | string | yes | Version of the alert-rule template the rule follows. |
 
 ### `trigger` (SentinelTrigger)
 
