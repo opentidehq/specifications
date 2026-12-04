@@ -59,6 +59,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## rule 1.1
 
+- `configurations.datadog` (`DatadogConfig`, `platform::datadog::1.0`, [specs/platforms/datadog-1.0.md](specs/platforms/datadog-1.0.md)) is added, and a `system: datadog` hunt is in the Datadog search syntax ([RFC 0022](rfcs/0022-datadog-cloud-siem-platform.md)). Additive; `schema_id` stays `rule::1.1`.
 - `configurations.microsoft_defender` (`MicrosoftDefenderConfig`, `platform::microsoft_defender::1.0`, [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md)) replaces `configurations.defender_for_endpoint`, which is removed and is now an unknown key ([RFC 0021](rfcs/0021-defender-graph-beta-detection-rules.md)). `schema_id` stays `rule::1.1`.
 - `configurations.exabeam` (`ExabeamConfig`, `platform::exabeam::1.0`, [specs/platforms/exabeam-1.0.md](specs/platforms/exabeam-1.0.md)) is added, and a `system: exabeam` hunt is in the Exabeam Query Language ([RFC 0018](rfcs/0018-exabeam-platform.md)). Additive; `schema_id` stays `rule::1.1`.
 - `configurations.google_secops` (`GoogleSecopsConfig`, `platform::google_secops::1.0`, [specs/platforms/google-secops-1.0.md](specs/platforms/google-secops-1.0.md)) is added ([RFC 0019](rfcs/0019-google-secops-yara-l.md)). A hunt with `system: google_secops` is a YARA-L search. Additive; `schema_id` stays `rule::1.1`. New fixture `fixtures/valid/rule-google-secops-spray-1.0.yaml`.
@@ -75,6 +76,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## rule 1.0
 
+- `configurations.datadog` (`DatadogConfig`, `platform::datadog::1.0`, [specs/platforms/datadog-1.0.md](specs/platforms/datadog-1.0.md)) is added, and a `system: datadog` hunt is in the Datadog search syntax ([RFC 0022](rfcs/0022-datadog-cloud-siem-platform.md)). Additive; `schema_id` stays `rule::1.0`.
 - `configurations.microsoft_defender` (`MicrosoftDefenderConfig`, `platform::microsoft_defender::1.0`, [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md)) replaces `configurations.defender_for_endpoint`, which is removed and is now an unknown key ([RFC 0021](rfcs/0021-defender-graph-beta-detection-rules.md)). `schema_id` stays `rule::1.0`.
 - `configurations.exabeam` (`ExabeamConfig`, `platform::exabeam::1.0`, [specs/platforms/exabeam-1.0.md](specs/platforms/exabeam-1.0.md)) is added, and a `system: exabeam` hunt is in the Exabeam Query Language ([RFC 0018](rfcs/0018-exabeam-platform.md)). Additive; `schema_id` stays `rule::1.0`.
 - `configurations.google_secops` (`GoogleSecopsConfig`, `platform::google_secops::1.0`, [specs/platforms/google-secops-1.0.md](specs/platforms/google-secops-1.0.md)) is added ([RFC 0019](rfcs/0019-google-secops-yara-l.md)). Additive; `schema_id` stays `rule::1.0`.
@@ -172,6 +174,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Initial normative spec bootstrapped from opentide `deployment.toml`.
 
+## deployment-state 1.12
+
+- `datadog` is state-backed: the Datadog detection rule id, verbatim, under `platforms.datadog.<tenant>` ([RFC 0022](rfcs/0022-datadog-cloud-siem-platform.md)). The shard JSON Schema maps `datadog` to `verbatimTenants`. Schema id unchanged.
+
 ## deployment-state 1.11
 
 - The Microsoft Defender detection-rule `id` is `opentide-` and `metadata.uuid` ([platform-microsoft-defender 1.2](specs/platforms/microsoft-defender-1.0.md#rule-id), [opentide#1886](https://github.com/opentidehq/opentide/issues/1886)). Still no shard. Schema id unchanged.
@@ -231,6 +237,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 ## metaschema-keywords 1.0
 
 - Initial normative spec bootstrapped from opentide `generation/schema_pipeline.py`.
+
+## platforms 1.13
+
+- Datadog Cloud SIEM joins the matrix as the fourteenth platform ([specs/platforms/datadog-1.0.md](specs/platforms/datadog-1.0.md), [RFC 0022](rfcs/0022-datadog-cloud-siem-platform.md)), as opentide 1.2.0 shipped it: `log_detection` rules through the v2 Security Monitoring API, live validation of the whole rule, offline checks of the Datadog search syntax, and the rule id in deployment state.
 
 ## platforms 1.12
 
@@ -438,6 +448,14 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Initial field contract for `platform::sysdig::1.0` ([RFC 0014](rfcs/0014-sysdig-falco-platform.md), [specifications#8](https://github.com/opentidehq/specifications/issues/8)): a Falco condition with exceptions and private macros and lists, expanded at deploy; or a tuning of an existing rule (`append_to_rule`). Derived name, `desc`, `priority`, tags, and output. Deployed through the Sysdig Secure API only. The Falco language, exception rules, and list expansion follow libsinsp and Falco's rule loader exactly. Nine constraint codes and one advisory, `sysdig_list_self_reference`; list definition order follows Falco (a list may name a later list). Fixtures under `fixtures/platforms/sysdig/` (the API bodies) and `fixtures/valid/rule-sysdig-*.yaml`.
 
+## platform-datadog 1.0
+
+- Initial field contract ([RFC 0022](rfcs/0022-datadog-cloud-siem-platform.md)), written to the behaviour opentide 1.2.0 shipped: one `log_detection` rule per block; `threshold`, `new_value`, `anomaly`, and `impossible_travel`; queries with a measure, cases with a condition grammar, the `detection` and `signal` groups; derived name, severity, message, and tags; preview without notifications; validation before every write, updates only on drift with the rule's `version`; the rule id in deployment state; `--live` through the validation endpoint and Logs Search. Ten constraint codes with one invalid fixture each; a fixture tenant and request goldens under `fixtures/platforms/datadog/`, the create goldens equal to opentide 1.2.0's dry run.
+
+## language-datadog 1.0
+
+- New language spec, [specs/languages/datadog-1.0.md](specs/languages/datadog-1.0.md) ([RFC 0022](rfcs/0022-datadog-cloud-siem-platform.md)), recording what opentide 1.2.0 implements: the Datadog search syntax (language id `datadog`, `.datadog` files), its grammar with AND binding tighter than OR (unverified on Cloud SIEM, [opentide#1918](https://github.com/opentidehq/opentide/issues/1918)), `rule` and `search` profiles, 16 stable `datadog_*` diagnostics (5 errors, `datadog_range` also a warning for mixed brackets; 10 warnings; the hint `datadog_unknown_attribute`), highlighting on the existing HighlightSpec captures, and the attribute, source and template-variable catalogues, none of which makes a finding. Conformance queries under `fixtures/languages/datadog/`, checked by `scripts/test_language_datadog.py`.
+
 ## platform-google-secops 1.4
 
 - The block table names its model (`GoogleSecopsConfig`), so opentide's `spec-fields` check reads it. The `severity`, `priority`, `alerting`, and `run_frequency` descriptions state their defaults, as the Default column does.
@@ -570,6 +588,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Publishing organisation from the block override, otherwise `metadata.organisation.uuid`. An object with neither fails. No fallback to the API key's organisation.
 - Distribution derived from `metadata.tlp`. `max_tlp = "red"` shares TLP:RED. No sharing groups, file mode, title prefix, or extra tags in 1.0.
 - `content_hash` is the SHA-256 of the verbatim UTF-8 object document, lowercase hex.
+
+## validation 1.18
+
+- Datadog Cloud SIEM: `datadog` joins the `--live` allowlist; advisories `datadog_condition_mixed` and `datadog_message_template`; the Datadog search syntax diagnostics ([RFC 0022](rfcs/0022-datadog-cloud-siem-platform.md)). The fixture checker applies the Datadog constraint codes.
 
 ## validation 1.17
 

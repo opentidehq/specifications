@@ -1,0 +1,1 @@
+(source:okta OR source:auth0) @evt.outcome:(FAILURE OR DENY) @usr.email:*@example.com

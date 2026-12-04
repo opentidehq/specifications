@@ -1,0 +1,22 @@
+# A tag with upper case, which Datadog lowers.
+# Expected constraint code: datadog_tag.
+name: Datadog upper-case tag
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000129
+  schema: rule::1.0
+  version: 1
+  created: "2026-11-26"
+  modified: "2026-11-26"
+  tlp: clear
+  author: Detection Engineering
+description: |
+  A tag with upper case, which Datadog lowers.
+configurations:
+  datadog:
+    schema: platform::datadog::1.0
+    status: STAGING
+    queries:
+      - query: source:okta @evt.outcome:FAILURE
+    cases:
+      - condition: a > 5
+    tags: ["Team:Identity"]

@@ -1,0 +1,18 @@
+# The tenant the fixtures/valid/rule-datadog-*.yaml rules deploy to, and
+# whose request bodies are the *.api.json files beside this one.
+[platform]
+enabled = true
+name = "Datadog Cloud SIEM"
+description = "Datadog Cloud SIEM detection rules."
+
+[[tenants]]
+name = "datadog-eu"
+description = "Datadog Cloud SIEM, EU1 site"
+strategies = ["RELEASE"]
+[tenants.setup]
+site = "datadoghq.eu"
+api_key = "$DD_API_KEY"
+app_key = "$DD_APP_KEY"
+tags = ["managed-by:opentide"]
+[tenants.setup.notifications]
+soc = "@slack-soc-alerts"

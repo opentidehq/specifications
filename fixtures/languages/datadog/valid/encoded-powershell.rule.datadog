@@ -1,0 +1,3 @@
+source:windows.events @evt.id:4688
+@Event.EventData.Data.NewProcessName:(*\\powershell.exe OR *\\pwsh.exe)
+@Event.EventData.Data.CommandLine:(*\-enc* OR *\-EncodedCommand*)

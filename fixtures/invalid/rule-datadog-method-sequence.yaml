@@ -1,0 +1,23 @@
+# A sequence rule, which platform::datadog::1.0 leaves to 1.x.
+# Expected constraint code: datadog_method_unsupported.
+name: Datadog sequence method
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000120
+  schema: rule::1.0
+  version: 1
+  created: "2026-11-26"
+  modified: "2026-11-26"
+  tlp: clear
+  author: Detection Engineering
+description: |
+  A sequence rule, which platform::datadog::1.0 leaves to 1.x.
+configurations:
+  datadog:
+    schema: platform::datadog::1.0
+    status: STAGING
+    queries:
+      - query: source:okta @evt.outcome:FAILURE
+    detection:
+      method: sequence
+    cases:
+      - condition: a > 5

@@ -1,0 +1,55 @@
+{
+  "method": "POST",
+  "path": "/api/v2/security_monitoring/rules",
+  "body": {
+    "name": "Okta login from a new country",
+    "type": "log_detection",
+    "isEnabled": true,
+    "queries": [
+      {
+        "query": "source:okta @evt.name:user.session.start @evt.outcome:SUCCESS",
+        "dataSource": "logs",
+        "aggregation": "new_value",
+        "groupByFields": [
+          "@usr.email"
+        ],
+        "distinctFields": [],
+        "metrics": [
+          "@network.client.geoip.country.name"
+        ]
+      }
+    ],
+    "cases": [
+      {
+        "name": "",
+        "status": "medium",
+        "notifications": []
+      }
+    ],
+    "options": {
+      "detectionMethod": "new_value",
+      "evaluationWindow": 300,
+      "keepAlive": 3600,
+      "maxSignalDuration": 86400,
+      "decreaseCriticalityBasedOnEnv": false,
+      "newValueOptions": {
+        "forgetAfter": 30,
+        "learningMethod": "duration",
+        "learningDuration": 7
+      }
+    },
+    "hasExtendedTitle": false,
+    "message": "## Goal\nA user logs in to Okta from a country not seen for them in the last\nthirty days.\n\n## Strategy\n- Query `a` searches logs: `source:okta @evt.name:user.session.start @evt.outcome:SUCCESS`\n- Detection method: new_value, over a 5m window.\n- A case.",
+    "tags": [
+      "source:okta",
+      "tactic:ta0001-initial-access",
+      "tactic:ta0003-persistence",
+      "tactic:ta0004-privilege-escalation",
+      "tactic:ta0005-stealth",
+      "technique:t1078-valid-accounts",
+      "security:attack",
+      "opentide_uuid:00000000-0000-4000-8003-000000000111",
+      "managed-by:opentide"
+    ]
+  }
+}

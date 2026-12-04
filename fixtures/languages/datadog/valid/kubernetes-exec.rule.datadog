@@ -1,0 +1,2 @@
+source:kubernetes.audit @objectRef.subresource:exec
+@usr.id:system\:serviceaccount\:* @http.status_code:{199 TO 300}

@@ -26,7 +26,8 @@
         "bitdefender": { "$ref": "#/$defs/objectIdTenants" },
         "google_secops": { "$ref": "#/$defs/secopsRuleTenants" },
         "graylog": { "$ref": "#/$defs/objectIdTenants" },
-        "exabeam": { "$ref": "#/$defs/uuidTenants" }
+        "exabeam": { "$ref": "#/$defs/uuidTenants" },
+        "datadog": { "$ref": "#/$defs/verbatimTenants" }
       }
     }
   },

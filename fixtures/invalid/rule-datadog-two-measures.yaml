@@ -1,0 +1,23 @@
+# One query that sets both count_distinct and sum.
+# Expected constraint code: datadog_measure.
+name: Datadog two measures
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000124
+  schema: rule::1.0
+  version: 1
+  created: "2026-11-26"
+  modified: "2026-11-26"
+  tlp: clear
+  author: Detection Engineering
+description: |
+  One query that sets both count_distinct and sum.
+configurations:
+  datadog:
+    schema: platform::datadog::1.0
+    status: STAGING
+    queries:
+      - query: source:okta @evt.outcome:FAILURE
+        count_distinct: "@usr.email"
+        sum: "@duration"
+    cases:
+      - condition: a > 5

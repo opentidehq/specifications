@@ -1,0 +1,24 @@
+# An anomaly bucket on a threshold rule.
+# Expected constraint code: datadog_detection_option.
+name: Datadog bucket on threshold
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000125
+  schema: rule::1.0
+  version: 1
+  created: "2026-11-26"
+  modified: "2026-11-26"
+  tlp: clear
+  author: Detection Engineering
+description: |
+  An anomaly bucket on a threshold rule.
+configurations:
+  datadog:
+    schema: platform::datadog::1.0
+    status: STAGING
+    queries:
+      - query: source:okta @evt.outcome:FAILURE
+    detection:
+      method: threshold
+      bucket: 5m
+    cases:
+      - condition: a > 5

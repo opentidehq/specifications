@@ -1,0 +1,56 @@
+{
+  "method": "POST",
+  "path": "/api/v2/security_monitoring/rules",
+  "body": {
+    "name": "Impossible travel between Okta logins",
+    "type": "log_detection",
+    "isEnabled": true,
+    "queries": [
+      {
+        "name": "a",
+        "query": "source:okta @evt.name:user.session.start @evt.outcome:SUCCESS",
+        "dataSource": "logs",
+        "aggregation": "geo_data",
+        "groupByFields": [
+          "@usr.email"
+        ],
+        "distinctFields": [],
+        "metrics": [
+          "@network.client.geoip"
+        ]
+      }
+    ],
+    "cases": [
+      {
+        "name": "",
+        "status": "high",
+        "notifications": []
+      }
+    ],
+    "options": {
+      "detectionMethod": "impossible_travel",
+      "evaluationWindow": 300,
+      "keepAlive": 3600,
+      "maxSignalDuration": 86400,
+      "decreaseCriticalityBasedOnEnv": false,
+      "impossibleTravelOptions": {
+        "baselineUserLocations": true,
+        "baselineUserLocationsDuration": 7,
+        "detectIpTransition": true
+      }
+    },
+    "hasExtendedTitle": false,
+    "message": "## Goal\nOne user logs in to Okta from two places too far apart to travel\nbetween in the time between the logins.\n\n## Strategy\n- Query `a` searches logs: `source:okta @evt.name:user.session.start @evt.outcome:SUCCESS`\n- Detection method: impossible_travel, over a 5m window.\n- A case.",
+    "tags": [
+      "source:okta",
+      "tactic:ta0001-initial-access",
+      "tactic:ta0003-persistence",
+      "tactic:ta0004-privilege-escalation",
+      "tactic:ta0005-stealth",
+      "technique:t1078-valid-accounts",
+      "security:attack",
+      "opentide_uuid:00000000-0000-4000-8003-000000000113",
+      "managed-by:opentide"
+    ]
+  }
+}

@@ -21,7 +21,7 @@ RULE_FIXTURE_DIRS = (
     ROOT / "fixtures" / "cross-object",
 )
 
-STATE_PLATFORMS = ("bitdefender", "crowdstrike", "exabeam", "google_secops", "graylog", "sentinel_one", "sysdig")
+STATE_PLATFORMS = ("bitdefender", "crowdstrike", "datadog", "exabeam", "google_secops", "graylog", "sentinel_one", "sysdig")
 LEGACY_MAP_KEYS = ("rule_id", "rule_id_bundle")
 LEGACY_TENANT_PREFIX = "rule_id::"
 

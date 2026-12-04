@@ -1,0 +1,49 @@
+{
+  "method": "POST",
+  "path": "/api/v2/security_monitoring/rules",
+  "body": {
+    "name": "Password spraying against Okta",
+    "type": "log_detection",
+    "isEnabled": true,
+    "queries": [
+      {
+        "name": "failures",
+        "query": "source:okta @evt.outcome:FAILURE",
+        "dataSource": "logs",
+        "aggregation": "cardinality",
+        "groupByFields": [
+          "@network.client.ip"
+        ],
+        "distinctFields": [
+          "@usr.email"
+        ]
+      }
+    ],
+    "cases": [
+      {
+        "name": "",
+        "status": "high",
+        "condition": "failures > 20",
+        "notifications": []
+      }
+    ],
+    "options": {
+      "detectionMethod": "threshold",
+      "evaluationWindow": 600,
+      "keepAlive": 3600,
+      "maxSignalDuration": 86400,
+      "decreaseCriticalityBasedOnEnv": false
+    },
+    "hasExtendedTitle": false,
+    "message": "## Goal\nOne address fails to log in to Okta as more than twenty different\nusers within ten minutes.\n\n## Strategy\n- Query `failures` searches logs: `source:okta @evt.outcome:FAILURE`\n- Detection method: threshold, over a 10m window.\n- A case: `failures > 20`",
+    "tags": [
+      "source:okta",
+      "tactic:ta0006-credential-access",
+      "technique:t1110-brute-force",
+      "security:attack",
+      "opentide_uuid:00000000-0000-4000-8003-000000000114",
+      "managed-by:opentide",
+      "opentide_strategy:preview"
+    ]
+  }
+}

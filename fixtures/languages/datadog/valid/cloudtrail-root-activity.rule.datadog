@@ -1,0 +1,2 @@
+source:cloudtrail @userIdentity.type:Root -@evt.name:(ConsoleLogin OR GetSessionToken)
+@userIdentity.invokedBy:* NOT (@readOnly:true)

@@ -1,0 +1,51 @@
+{
+  "method": "POST",
+  "path": "/api/v2/security_monitoring/rules",
+  "body": {
+    "name": "Unusual volume of denied AWS API calls",
+    "type": "log_detection",
+    "isEnabled": true,
+    "queries": [
+      {
+        "name": "denied",
+        "query": "source:cloudtrail @error.kind:AccessDenied",
+        "dataSource": "logs",
+        "aggregation": "count",
+        "groupByFields": [
+          "@userIdentity.arn"
+        ],
+        "distinctFields": []
+      }
+    ],
+    "cases": [
+      {
+        "name": "",
+        "status": "low",
+        "condition": "denied > 0.995",
+        "notifications": []
+      }
+    ],
+    "options": {
+      "detectionMethod": "anomaly_detection",
+      "evaluationWindow": 900,
+      "keepAlive": 3600,
+      "maxSignalDuration": 86400,
+      "decreaseCriticalityBasedOnEnv": false,
+      "anomalyDetectionOptions": {
+        "bucketDuration": 900,
+        "learningDuration": 168,
+        "detectionTolerance": 3
+      }
+    },
+    "hasExtendedTitle": false,
+    "message": "## Goal\nOne AWS role is denied more API calls than in 99.5% of its past\nfifteen-minute periods.\n\n## Strategy\n- Query `denied` searches logs: `source:cloudtrail @error.kind:AccessDenied`\n- Detection method: anomaly, over a 15m window.\n- A case: `denied > 0.995`",
+    "tags": [
+      "source:cloudtrail",
+      "tactic:ta0007-discovery",
+      "technique:t1580-cloud-infrastructure-discovery",
+      "security:attack",
+      "opentide_uuid:00000000-0000-4000-8003-000000000112",
+      "managed-by:opentide"
+    ]
+  }
+}
