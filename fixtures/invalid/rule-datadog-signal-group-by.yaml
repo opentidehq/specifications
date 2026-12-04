@@ -1,0 +1,24 @@
+# Signals grouped by a field no query groups by.
+# Expected constraint code: datadog_signal_group_by.
+name: Datadog signal group_by
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000126
+  schema: rule::1.0
+  version: 1
+  created: "2026-11-26"
+  modified: "2026-11-26"
+  tlp: clear
+  author: Detection Engineering
+description: |
+  Signals grouped by a field no query groups by.
+configurations:
+  datadog:
+    schema: platform::datadog::1.0
+    status: STAGING
+    queries:
+      - query: source:okta @evt.outcome:FAILURE
+        group_by: ["@usr.email"]
+    cases:
+      - condition: a > 5
+    signal:
+      group_by: ["@usr.id"]

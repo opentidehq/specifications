@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.17"
+version: "1.18"
 schema_id: null
 status: normative
 supersedes: null
@@ -98,6 +98,8 @@ A platform spec MAY list advisories: conditions that validation SHOULD report as
 | `google_secops_risk_score_missing` | warning | Google SecOps: `outcome` assigns no `$risk_score`, so every detection gets the instance's default score |
 | `google_secops_rule_id_literal` | warning | Google SecOps: `events` or `condition` compares `detection.detection.rule_id` with a literal `ru_…` id, which differs per tenant |
 | `google_secops_live_frequency_unavailable` | warning | Google SecOps: `run_frequency: LIVE` on a rule with two or more event variables, which deploy refuses (`LIVE` is for single-event rules) |
+| `datadog_condition_mixed` | warning | Datadog: a case's condition joins comparisons with both `&&` and `\|\|`, whose precedence Datadog does not document |
+| `datadog_message_template` | warning | Datadog: `message` holds a conditional or helper template tag that Datadog's template-variable list does not name |
 | `harfanglab_yara_context` | warning | HarfangLab: a YARA rule's meta `context` is not a comma-joined list of `file`, `memory`, `file.pe`, `file.elf`, `file.macho` |
 | `microsoft_defender_no_entities` | warning | Microsoft Defender: the block maps no entity |
 | `microsoft_defender_impacted_asset_identifier` | warning | Microsoft Defender: a `hosts` or `accounts` mapping sets no strong identifier of its device or user |
@@ -108,13 +110,13 @@ The conditions and their reasons are in [elastic-1.0](platforms/elastic-1.0.md#a
 
 ### Language diagnostics
 
-A language spec MAY define diagnostics with stable codes. Its errors fail static validation like a constraint code. Its warnings are reported like advisories and never set `VALIDATION_ERROR_RAISED`. The Graylog dialect of the Lucene engine adds `graylog_leading_wildcard`, `graylog_regex_unsupported`, and `graylog_open_range` (errors) and `graylog_regex_operator`, `graylog_regex_quote`, `graylog_double_backslash`, and `graylog_analyzed_field` (warnings) ([graylog-1.0](platforms/graylog-1.0.md#query-diagnostics)). The YARA codes are in [yara-1.0](languages/yara-1.0.md#diagnostics): every `yara_*` error fails the rule (`yara_x_only_syntax` among them, under a profile that refuses YARA-X-only syntax), and the warnings are `yara_slow_pattern`, `yara_entrypoint_deprecated`, `yara_suspicious_expression`, `yara_module_unconfirmed`, and `yara_meta_missing`. `yara_x_incompatible` is retired and never reported. A Microsoft Defender block is also checked against its query's inferred output: `microsoft_defender_column_not_in_output` and `microsoft_defender_required_columns` (errors), `microsoft_defender_column_type`, `microsoft_defender_nrt_query`, and `microsoft_defender_xdr_schedule` (warnings), and `microsoft_defender_unprojected_output` (a note, which never fails a run) ([microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#query-checks)). The Exabeam Query Language codes are in [exabeam-1.0](languages/exabeam-1.0.md#diagnostics): every `exabeam_*` language error fails the rule, and its warnings are `exabeam_mixed_boolean`, `exabeam_implicit_and`, `exabeam_single_group`, `exabeam_pipe_misuse`, `exabeam_wildcard_in_phrase`, `exabeam_unquoted_value`, `exabeam_legacy_regex`, `exabeam_unknown_field`, `exabeam_string_field_number`, and `exabeam_unknown_value`. The YARA-L codes are in [yara-l-1.0](languages/yara-l-1.0.md#diagnostics): every `yaral_*` error fails the rule, and the warnings are `yaral_deprecated_field`, `yaral_unfiltered_event`, `yaral_leading_wildcard_regex`, `yaral_reference_list_deprecated`, and `yaral_string_escape`.
+A language spec MAY define diagnostics with stable codes. Its errors fail static validation like a constraint code. Its warnings are reported like advisories and never set `VALIDATION_ERROR_RAISED`. The Graylog dialect of the Lucene engine adds `graylog_leading_wildcard`, `graylog_regex_unsupported`, and `graylog_open_range` (errors) and `graylog_regex_operator`, `graylog_regex_quote`, `graylog_double_backslash`, and `graylog_analyzed_field` (warnings) ([graylog-1.0](platforms/graylog-1.0.md#query-diagnostics)). The YARA codes are in [yara-1.0](languages/yara-1.0.md#diagnostics): every `yara_*` error fails the rule (`yara_x_only_syntax` among them, under a profile that refuses YARA-X-only syntax), and the warnings are `yara_slow_pattern`, `yara_entrypoint_deprecated`, `yara_suspicious_expression`, `yara_module_unconfirmed`, and `yara_meta_missing`. `yara_x_incompatible` is retired and never reported. A Microsoft Defender block is also checked against its query's inferred output: `microsoft_defender_column_not_in_output` and `microsoft_defender_required_columns` (errors), `microsoft_defender_column_type`, `microsoft_defender_nrt_query`, and `microsoft_defender_xdr_schedule` (warnings), and `microsoft_defender_unprojected_output` (a note, which never fails a run) ([microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#query-checks)). The Exabeam Query Language codes are in [exabeam-1.0](languages/exabeam-1.0.md#diagnostics): every `exabeam_*` language error fails the rule, and its warnings are `exabeam_mixed_boolean`, `exabeam_implicit_and`, `exabeam_single_group`, `exabeam_pipe_misuse`, `exabeam_wildcard_in_phrase`, `exabeam_unquoted_value`, `exabeam_legacy_regex`, `exabeam_unknown_field`, `exabeam_string_field_number`, and `exabeam_unknown_value`. The YARA-L codes are in [yara-l-1.0](languages/yara-l-1.0.md#diagnostics): every `yaral_*` error fails the rule, and the warnings are `yaral_deprecated_field`, `yaral_unfiltered_event`, `yaral_leading_wildcard_regex`, `yaral_reference_list_deprecated`, and `yaral_string_escape`. The Datadog search syntax codes are in [datadog-1.0](languages/datadog-1.0.md#diagnostics): every `datadog_*` language error fails the rule, the warnings are `datadog_mixed_boolean`, `datadog_lowercase_operator`, `datadog_curly_quote`, `datadog_wildcard_in_phrase`, `datadog_unescaped_colon`, `datadog_symbol_operator`, `datadog_detached_operator`, `datadog_full_text_in_rule`, `datadog_calculated_field_in_rule`, `datadog_pipelines_only`, and the mixed-bracket form of `datadog_range`, and `datadog_unknown_attribute` is a hint.
 
 ### Query validation
 
 Commands: `opentide validate query` (offline, the default) and `opentide validate query --platform <id> --live` (the tenant check).
 
-**Offline**, the analysis engine parses each query in its platform's language, with no tenant, credentials, or network. It is the `queries` check of `opentide validate` on its own, and it also takes a query file (`.kql`, `.spl`, `.yar`, ...). A platform with no offline parser (`sentinel_one`) refuses offline and names `--live`. HarfangLab and Bitdefender YARA (`.yar`, `.yara`), Google SecOps YARA-L (`.yaral`, `.yl2`), the Sysdig Falco condition, Graylog queries (`.lucene` under `--platform graylog`, the Graylog dialect), and the Exabeam Query Language (sequence queries, `system: exabeam` hunts, `.exabeam` files) are checked offline.
+**Offline**, the analysis engine parses each query in its platform's language, with no tenant, credentials, or network. It is the `queries` check of `opentide validate` on its own, and it also takes a query file (`.kql`, `.spl`, `.yar`, ...). A platform with no offline parser (`sentinel_one`) refuses offline and names `--live`. HarfangLab and Bitdefender YARA (`.yar`, `.yara`), Google SecOps YARA-L (`.yaral`, `.yl2`), the Sysdig Falco condition, Graylog queries (`.lucene` under `--platform graylog`, the Graylog dialect), the Exabeam Query Language (sequence queries, `system: exabeam` hunts, `.exabeam` files), and the Datadog search syntax (rule queries, `system: datadog` hunts, `.datadog` files) are checked offline.
 
 **`--live`** sends a platform's rule queries to its tenants. The table is the `--live` allowlist:
 
@@ -133,6 +135,7 @@ Commands: `opentide validate query` (offline, the default) and `opentide validat
 | `bitdefender` | no. Constraints, criteria, and YARA are checked offline by `opentide validate` ([bitdefender-1.0](platforms/bitdefender-1.0.md#query-validation)) |
 | `graylog` | yes: `POST /api/search/validate`, on Graylog 6.3 to 7.2 ([graylog-1.0](platforms/graylog-1.0.md#query-validation)) |
 | `exabeam` | yes, the filter only: Exabeam Search over the last 15 minutes; the rule's condition is checked offline ([exabeam-1.0](platforms/exabeam-1.0.md#query-validation)) |
+| `datadog` | yes: `POST /api/v2/security_monitoring/rules/validation` checks the whole compiled rule and creates nothing; a search goes to Logs Search over the last minute ([datadog-1.0](platforms/datadog-1.0.md#query-validation)) |
 
 `--live` requires platform credentials and enabled configuration, and validates deployed or planned rule queries against the live platform API. `crowdstrike`, `harfanglab`, `sysdig`, and `bitdefender` report `supported: false` for `--live` ([platforms](platforms/index.md#query-validation-platforms)) and MUST NOT report a pass. An offline check MUST NOT be reported as a tenant check. Elastic's query language (KQL, Lucene, EQL, or ES|QL) comes from each rule's block: its `type`, and `language` for the types that take one.
 
@@ -195,6 +198,16 @@ This repository’s CI (`scripts/object_fixtures.py`) is **not** `opentide valid
 | [fixtures/invalid/rule-microsoft-defender-action-target.yaml](../fixtures/invalid/rule-microsoft-defender-action-target.yaml) | `microsoft_defender_action_target` |
 | [fixtures/invalid/rule-microsoft-defender-unknown-key.yaml](../fixtures/invalid/rule-microsoft-defender-unknown-key.yaml) | `unknown_field` |
 | [fixtures/invalid/rule-microsoft-defender-registry-key.yaml](../fixtures/invalid/rule-microsoft-defender-registry-key.yaml) | `microsoft_defender_entity_identifier` |
+| [fixtures/invalid/rule-datadog-method-sequence.yaml](../fixtures/invalid/rule-datadog-method-sequence.yaml) | `datadog_method_unsupported` |
+| [fixtures/invalid/rule-datadog-window.yaml](../fixtures/invalid/rule-datadog-window.yaml) | `datadog_duration` |
+| [fixtures/invalid/rule-datadog-window-order.yaml](../fixtures/invalid/rule-datadog-window-order.yaml) | `datadog_window_order` |
+| [fixtures/invalid/rule-datadog-query-name.yaml](../fixtures/invalid/rule-datadog-query-name.yaml) | `datadog_query_name` |
+| [fixtures/invalid/rule-datadog-two-measures.yaml](../fixtures/invalid/rule-datadog-two-measures.yaml) | `datadog_measure` |
+| [fixtures/invalid/rule-datadog-bucket-threshold.yaml](../fixtures/invalid/rule-datadog-bucket-threshold.yaml) | `datadog_detection_option` |
+| [fixtures/invalid/rule-datadog-signal-group-by.yaml](../fixtures/invalid/rule-datadog-signal-group-by.yaml) | `datadog_signal_group_by` |
+| [fixtures/invalid/rule-datadog-condition-order.yaml](../fixtures/invalid/rule-datadog-condition-order.yaml) | `datadog_condition` |
+| [fixtures/invalid/rule-datadog-severity.yaml](../fixtures/invalid/rule-datadog-severity.yaml) | `datadog_severity` |
+| [fixtures/invalid/rule-datadog-tag-case.yaml](../fixtures/invalid/rule-datadog-tag-case.yaml) | `datadog_tag` |
 | [fixtures/sharing/invalid/unknown-distribution.toml](../fixtures/sharing/invalid/unknown-distribution.toml) | `unknown_key` |
 | [fixtures/sharing/invalid/legacy-targets-table.toml](../fixtures/sharing/invalid/legacy-targets-table.toml) | `unknown_key` |
 | [fixtures/sharing/invalid/duplicate-name.toml](../fixtures/sharing/invalid/duplicate-name.toml) | `duplicate_name` |
@@ -294,6 +307,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.18 | 2026-12-04 | Datadog Cloud SIEM: `datadog` joins the `--live` allowlist (the rule validation endpoint, and Logs Search for a search); advisories `datadog_condition_mixed` and `datadog_message_template`; the Datadog search syntax diagnostics ([datadog-1.0](platforms/datadog-1.0.md), [RFC 0022](../rfcs/0022-datadog-cloud-siem-platform.md)). The fixture checker applies the Datadog constraint codes. |
 | 1.17 | 2026-12-01 | Microsoft Defender advisories `microsoft_defender_impacted_asset_identifier`, `microsoft_defender_custom_details_limit`, and `microsoft_defender_placeholder_limit`, and the checks of a Defender block against its query's output ([microsoft-defender-1.0](platforms/microsoft-defender-1.0.md) 1.2). The fixture checker applies `microsoft_defender_entity_identifier`. |
 | 1.16 | 2026-11-25 | `microsoft_defender` replaces `defender_for_endpoint` in the `--live` allowlist; advisory `microsoft_defender_no_entities` ([microsoft-defender-1.0](platforms/microsoft-defender-1.0.md), [RFC 0021](../rfcs/0021-defender-graph-beta-detection-rules.md)). The fixture checker applies the Microsoft Defender constraint codes. |
 | 1.15 | 2026-11-16 | YARA is YARA-X 1.x ([yara-1.0](languages/yara-1.0.md) 1.6, [RFC 0020](../rfcs/0020-yara-x-reference-language.md)): `yara_x_only_syntax` joins the YARA errors and `yara_x_incompatible` leaves the warnings, retired. The fixture checker applies `yara_unknown_module` to `yara.signature`. |

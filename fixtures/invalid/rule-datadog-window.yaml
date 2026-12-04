@@ -1,0 +1,23 @@
+# An evaluation window of seven minutes, which Datadog does not offer.
+# Expected constraint code: datadog_duration.
+name: Datadog seven-minute window
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000121
+  schema: rule::1.0
+  version: 1
+  created: "2026-11-26"
+  modified: "2026-11-26"
+  tlp: clear
+  author: Detection Engineering
+description: |
+  An evaluation window of seven minutes, which Datadog does not offer.
+configurations:
+  datadog:
+    schema: platform::datadog::1.0
+    status: STAGING
+    queries:
+      - query: source:okta @evt.outcome:FAILURE
+    detection:
+      window: 7m
+    cases:
+      - condition: a > 5

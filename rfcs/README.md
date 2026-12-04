@@ -38,6 +38,7 @@ An RFC that adds or reworks a platform also follows the [platform-rfc skill](htt
 | [0019](0019-google-secops-yara-l.md) | Google Security Operations and the YARA-L language | accepted |
 | [0020](0020-yara-x-reference-language.md) | YARA-X 1.x is the reference YARA language | accepted |
 | [0021](0021-defender-graph-beta-detection-rules.md) | Microsoft Defender on the Graph beta custom detection contract | accepted |
+| [0022](0022-datadog-cloud-siem-platform.md) | Datadog Cloud SIEM and the Datadog search syntax | accepted |
 
 ## Numbering
 

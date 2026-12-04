@@ -1,0 +1,24 @@
+name: Datadog detection rule block
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000115
+  schema: rule::1.0
+  version: 1
+  created: "2026-11-26"
+  modified: "2026-11-26"
+  tlp: clear
+  author: Detection Engineering
+description: |
+  Datadog Cloud SIEM detection rule: the smallest block that deploys, a
+  threshold rule with one query and one case.
+status: STAGING
+severity: Medium
+response:
+  alert_severity: Medium
+configurations:
+  datadog:
+    schema: platform::datadog::1.0
+    status: PRODUCTION
+    queries:
+      - query: source:cloudtrail @evt.name:ConsoleLogin @evt.outcome:Failure
+    cases:
+      - condition: a > 5

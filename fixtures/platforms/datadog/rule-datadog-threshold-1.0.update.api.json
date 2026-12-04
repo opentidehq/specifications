@@ -1,0 +1,64 @@
+{
+  "method": "PUT",
+  "path": "/api/v2/security_monitoring/rules/q7x-2mf-k9d",
+  "body": {
+    "name": "Okta brute force followed by a successful login",
+    "isEnabled": true,
+    "queries": [
+      {
+        "name": "failed",
+        "query": "source:okta @evt.name:user.session.start @evt.outcome:FAILURE",
+        "dataSource": "logs",
+        "aggregation": "count",
+        "groupByFields": [
+          "@usr.email"
+        ],
+        "distinctFields": [],
+        "hasOptionalGroupByFields": false
+      },
+      {
+        "name": "success",
+        "query": "source:okta @evt.name:user.session.start @evt.outcome:SUCCESS",
+        "dataSource": "logs",
+        "aggregation": "count",
+        "groupByFields": [
+          "@usr.email"
+        ],
+        "distinctFields": [],
+        "hasOptionalGroupByFields": false
+      }
+    ],
+    "cases": [
+      {
+        "name": "brute force then success",
+        "status": "high",
+        "condition": "failed > 10 && success > 0",
+        "notifications": [
+          "@slack-soc-alerts"
+        ]
+      }
+    ],
+    "options": {
+      "detectionMethod": "threshold",
+      "evaluationWindow": 300,
+      "keepAlive": 3600,
+      "maxSignalDuration": 86400,
+      "decreaseCriticalityBasedOnEnv": true
+    },
+    "groupSignalsBy": [
+      "@usr.email"
+    ],
+    "hasExtendedTitle": true,
+    "message": "{{@usr.email}} failed to log in {{events_matched_per_query.failed}} times, then succeeded.",
+    "tags": [
+      "team:identity",
+      "source:okta",
+      "tactic:ta0006-credential-access",
+      "technique:t1110-brute-force",
+      "security:attack",
+      "opentide_uuid:00000000-0000-4000-8003-000000000110",
+      "managed-by:opentide"
+    ],
+    "version": 3
+  }
+}

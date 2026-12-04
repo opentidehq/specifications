@@ -7,6 +7,9 @@
     "crowdstrike": {
       "falcon-prod": "c5e1b2a0e4c84f0a9d3b7e6a1c8f0d22"
     },
+    "datadog": {
+      "datadog-eu": "q7x-2mf-k9d"
+    },
     "exabeam": {
       "exabeam-eu": "016dbc1d-a727-43df-a143-9546dcc81a5a"
     },

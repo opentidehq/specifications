@@ -297,6 +297,22 @@ def _check_fixtures() -> list[str]:
         FIXTURES / "platforms" / "exabeam" / "rule-exabeam-sequence-1.0.create.api.json",
         FIXTURES / "valid" / "rule-exabeam-threshold-1.0.yaml",
         FIXTURES / "valid" / "rule-exabeam-sequence-1.0.yaml",
+        FIXTURES / "platforms" / "datadog.yaml",
+        FIXTURES / "platforms" / "datadog" / "tenant.toml",
+        FIXTURES / "platforms" / "datadog" / "rule-datadog-threshold-1.0.create.api.json",
+        FIXTURES / "platforms" / "datadog" / "rule-datadog-threshold-1.0.update.api.json",
+        FIXTURES / "platforms" / "datadog" / "rule-datadog-threshold-1.0.disable.api.json",
+        FIXTURES / "platforms" / "datadog" / "rule-datadog-threshold-1.0.validate.api.json",
+        FIXTURES / "platforms" / "datadog" / "rule-datadog-threshold-1.0.search.api.json",
+        FIXTURES / "platforms" / "datadog" / "rule-datadog-count-distinct-1.0.create.api.json",
+        FIXTURES / "platforms" / "datadog" / "rule-datadog-new-value-1.0.create.api.json",
+        FIXTURES / "platforms" / "datadog" / "rule-datadog-anomaly-1.0.create.api.json",
+        FIXTURES / "platforms" / "datadog" / "rule-datadog-impossible-travel-1.0.create.api.json",
+        FIXTURES / "valid" / "rule-datadog-threshold-1.0.yaml",
+        FIXTURES / "valid" / "rule-datadog-count-distinct-1.0.yaml",
+        FIXTURES / "valid" / "rule-datadog-new-value-1.0.yaml",
+        FIXTURES / "valid" / "rule-datadog-anomaly-1.0.yaml",
+        FIXTURES / "valid" / "rule-datadog-impossible-travel-1.0.yaml",
     ]
     for path in required:
         if not path.is_file():

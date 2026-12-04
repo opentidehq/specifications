@@ -1,0 +1,8 @@
+{
+  "method": "PUT",
+  "path": "/api/v2/security_monitoring/rules/q7x-2mf-k9d",
+  "body": {
+    "isEnabled": false,
+    "version": 3
+  }
+}

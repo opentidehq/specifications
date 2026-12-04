@@ -1,0 +1,1 @@
+source:windows.events @Event.EventData.Data.CommandLine:"*sekurlsa*"

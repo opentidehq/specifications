@@ -1,6 +1,6 @@
 ---
 spec: platforms
-version: "1.12"
+version: "1.13"
 schema_id: null
 status: normative
 supersedes: null
@@ -10,7 +10,7 @@ supersedes: null
 
 ## Summary
 
-opentide ships thirteen detection platform integrations. Each platform has bundled TOML configuration, a deployer, an optional query validator, and a typed rule block under `configurations.<platform>`.
+opentide ships fourteen detection platform integrations. Each platform has bundled TOML configuration, a deployer, an optional query validator, and a typed rule block under `configurations.<platform>`.
 
 The block's schema identifier is `platform::<identifier>::1.0`. This page is the capability matrix and the shared block. The field contract for each block is its own spec:
 
@@ -29,6 +29,7 @@ The block's schema identifier is `platform::<identifier>::1.0`. This page is the
 | `graylog` | `platform::graylog::1.0` | [graylog-1.0.md](graylog-1.0.md) |
 | `exabeam` | `platform::exabeam::1.0` | [exabeam-1.0.md](exabeam-1.0.md) |
 | `google_secops` | `platform::google_secops::1.0` | [google-secops-1.0.md](google-secops-1.0.md) |
+| `datadog` | `platform::datadog::1.0` | [datadog-1.0.md](datadog-1.0.md) |
 
 These specs describe the blocks as the engine accepts them today, including every optional key. Generated JSON Schema is a build artifact. Where it disagrees with this page or a platform spec, the spec wins. opentide's usage and SDK pages link here. They do not restate the keys. Change a field here first; the implementation follows.
 
@@ -41,7 +42,7 @@ These specs describe the blocks as the engine accepts them today, including ever
 - A typed block SHOULD set `schema` to `platform::<identifier>::1.0`. Implementations MUST accept a missing `schema` and MUST accept a legacy identifier (`sentinel::2.4`, `splunk::2.0`, `splunk::3.0`, `carbon_black_cloud::3.0`, and the same shape for the other platforms). The identifier is not a closed enum.
 - Unknown keys on a block MUST fail static validation. The model forbids them.
 - A block MUST NOT carry a vendor-assigned external id. `rule_id`, `rule_id_bundle`, and `rule_id::<tenant>` at the root of any block, on every platform, MUST fail with `external_id_in_rule` ([External rule ids](#external-rule-ids)).
-- Registry load is stricter or looser depending on the platform. Microsoft Defender, Splunk, Carbon Black, Elastic, Sysdig, Bitdefender, Graylog, Exabeam, and Google SecOps pass leftover keys on the block into the model, so an unknown key at the block root fails load as well. The Splunk loader still drops unknown keys inside `scheduling` other than `type`, `expires`, `schedule`, and `timerange`. Sentinel, SentinelOne, CrowdStrike, and HarfangLab drop keys the loader does not map, so those keys pass load and fail `opentide validate`. The [Splunk](splunk-1.0.md) aliases and Defender's `quarantine_files` alias are mapped before that check.
+- Registry load is stricter or looser depending on the platform. Microsoft Defender, Splunk, Carbon Black, Elastic, Sysdig, Bitdefender, Graylog, Exabeam, Google SecOps, and Datadog pass leftover keys on the block into the model, so an unknown key at the block root fails load as well. The Splunk loader still drops unknown keys inside `scheduling` other than `type`, `expires`, `schedule`, and `timerange`. Sentinel, SentinelOne, CrowdStrike, and HarfangLab drop keys the loader does not map, so those keys pass load and fail `opentide validate`. The [Splunk](splunk-1.0.md) aliases and Defender's `quarantine_files` alias are mapped before that check.
 - In every field table, **optional** means the key may be omitted at static validation. A later sentence in that platform spec names the keys deploy or registry load still require.
 - `query`, where the platform spec marks it required, MUST be a string and MUST NOT be empty or whitespace.
 - Static validation (`opentide validate`) MUST enforce the **Required** column of each platform spec. It MUST NOT require a field only because generated JSON Schema lists it.
@@ -70,6 +71,7 @@ These specs describe the blocks as the engine accepts them today, including ever
 | `graylog` | Graylog | yes* | yes‖ | Graylog search syntax, with an aggregation condition | [graylog-1.0](graylog-1.0.md) |
 | `exabeam` | Exabeam New-Scale SIEM | yes* | yes‖‖ | Exabeam Query Language | [exabeam-1.0](exabeam-1.0.md) |
 | `google_secops` | Google Security Operations (SIEM) | yes* | yes†† | YARA-L 2.0 | [google-secops-1.0](google-secops-1.0.md) |
+| `datadog` | Datadog Cloud SIEM | yes* | yes‖‖‖ | Datadog search syntax | [datadog-1.0](datadog-1.0.md) |
 
 \* Deploy requires a loaded deployer entry point and `enabled: true` in workspace configuration.
 
@@ -85,13 +87,15 @@ These specs describe the blocks as the engine accepts them today, including ever
 
 †† Live through `verifyRuleText`, Google's compiler, which creates and runs nothing. The analysis engine also checks YARA-L offline against the [YARA-L language](../languages/yara-l-1.0.md) ([google-secops-1.0](google-secops-1.0.md#query-validation)).
 
+‖‖‖ Live through the rule validation endpoint (`POST /api/v2/security_monitoring/rules/validation`), which checks the whole compiled rule and creates nothing, and a search through Logs Search. The analysis engine checks every query offline against the [Datadog search syntax](../languages/datadog-1.0.md) ([datadog-1.0](datadog-1.0.md#query-validation)).
+
 § HarfangLab has no rule preview. The analysis engine checks YARA offline against the [YARA language](../languages/yara-1.0.md) in `opentide validate` and in editors. Sigma is not checked.
 
 ### Query validation platforms
 
 `opentide validate query` supports:
 
-`sentinel`, `microsoft_defender`, `splunk`, `sentinel_one`, `carbon_black_cloud`, `elastic`, `graylog`, `exabeam`, `google_secops`
+`sentinel`, `microsoft_defender`, `splunk`, `sentinel_one`, `carbon_black_cloud`, `elastic`, `graylog`, `exabeam`, `google_secops`, `datadog`
 
 This is the `--live` allowlist: a tenant check, `opentide validate query --live`. Without `--live`, `validate query` checks offline with the analysis engine, in each platform's language that the engine parses ([validation](../validation.md#query-validation)).
 
@@ -115,6 +119,7 @@ This is the static-validation bar. Deploy adds the constraints in each platform 
 | `graylog` | `status` and `query`. Every block also meets the [Graylog constraints](graylog-1.0.md#constraints) |
 | `exabeam` | `status`, and `sequences` (each with `query`); `correlation` with two or more sequences. Every block also meets the [Exabeam constraints](exabeam-1.0.md#constraints), and every query the [Exabeam Query Language](../languages/exabeam-1.0.md) (profile `rule`) |
 | `google_secops` | `status`, `events`, and `condition`, and `match` with two or more event variables. The sections pass the [YARA-L language](../languages/yara-l-1.0.md) checks, and the block meets the [Google SecOps constraints](google-secops-1.0.md#constraints) |
+| `datadog` | `status`, `queries` (each with `query`), and `cases`. Every block also meets the [Datadog constraints](datadog-1.0.md#constraints), and every query the [Datadog search syntax](../languages/datadog-1.0.md) (profile `rule`) |
 | `elastic` | `type`, `status`, and `query` (except for `machine_learning`), plus the type object: `threshold`, `new_terms`, `threat`, or `machine_learning` for those types. Every block also meets the [Elastic constraints](elastic-1.0.md#constraints) |
 
 ### Shared platform block
@@ -126,7 +131,7 @@ Every block includes these fields. Platform specs do not repeat them except wher
 | `enabled` | `enabled` | boolean | optional | `false` | When `true`, the block is active for deploy. A rule with no enabled block is still valid. |
 | `name` | `name` | string | optional | `""` | Platform-specific rule name. Empty means the deployer uses the rule `name`, where that platform has a name field. |
 | `platform_schema` | `schema` | string | optional | null | Schema identifier. Canonical value: `platform::<identifier>::1.0`. Templates emit it. Validation does not require it. |
-| `status` | `status` | string | optional | null | Deployment status for this block. When set, it MUST be a status name from [deployment.md](../deployment.md). `DISABLEMENT` disables an existing rule; `DELETION` removes it. Other strategies deploy it enabled. Required on `elastic` ([elastic-1.0](elastic-1.0.md)), `sysdig` ([sysdig-1.0](sysdig-1.0.md)), `bitdefender` ([bitdefender-1.0](bitdefender-1.0.md)), `graylog` ([graylog-1.0](graylog-1.0.md)), `exabeam` ([exabeam-1.0](exabeam-1.0.md)), and `google_secops` ([google-secops-1.0](google-secops-1.0.md)). |
+| `status` | `status` | string | optional | null | Deployment status for this block. When set, it MUST be a status name from [deployment.md](../deployment.md). `DISABLEMENT` disables an existing rule; `DELETION` removes it. Other strategies deploy it enabled. Required on `elastic` ([elastic-1.0](elastic-1.0.md)), `sysdig` ([sysdig-1.0](sysdig-1.0.md)), `bitdefender` ([bitdefender-1.0](bitdefender-1.0.md)), `graylog` ([graylog-1.0](graylog-1.0.md)), `exabeam` ([exabeam-1.0](exabeam-1.0.md)), `google_secops` ([google-secops-1.0](google-secops-1.0.md)), and `datadog` ([datadog-1.0](datadog-1.0.md)). |
 | `flags` | `flags` | list[string] | optional | null | Free-form flags. Splunk modifiers may match on them. |
 | `tenants` | `tenants` | list[string] | optional | null | Tenant names this block targets. Empty or omitted means every tenant the run reaches. |
 | `contributors` | `contributors` | list[string] | optional | null | People credited on the platform rule. CrowdStrike joins them into the rule comment. |
@@ -155,7 +160,7 @@ All bundled platforms default to `enabled = false`. Enable one by setting `enabl
 
 ### External rule ids
 
-Platform blocks MUST NOT contain vendor-assigned external identifiers. SentinelOne, CrowdStrike, Sysdig, Bitdefender, Graylog, Exabeam, and Google SecOps use the committed deployment-state shard defined in [deployment-state.md](../deployment-state.md). Microsoft Defender, Sentinel, HarfangLab, and Elastic use `metadata.uuid`; Carbon Black Cloud uses `metadata.uuid` for the IOC and the title for the report; Splunk uses its saved-search identity.
+Platform blocks MUST NOT contain vendor-assigned external identifiers. SentinelOne, CrowdStrike, Sysdig, Bitdefender, Graylog, Exabeam, Google SecOps, and Datadog use the committed deployment-state shard defined in [deployment-state.md](../deployment-state.md). Microsoft Defender, Sentinel, HarfangLab, and Elastic use `metadata.uuid`; Carbon Black Cloud uses `metadata.uuid` for the IOC and the title for the report; Splunk uses its saved-search identity.
 
 | Platform | How deploy addresses the remote rule | Where a vendor id lives |
 |----------|--------------------------------------|-------------------------|
@@ -172,10 +177,11 @@ Platform blocks MUST NOT contain vendor-assigned external identifiers. SentinelO
 | `graylog` | Graylog-assigned event definition id (24 hex) | `.opentide/states/deployment/<uuid>.json` |
 | `exabeam` | Exabeam-assigned correlation rule id (UUID) | `.opentide/states/deployment/<uuid>.json` |
 | `google_secops` | Google-assigned rule id (`ru_<uuid>`) | `.opentide/states/deployment/<uuid>.json` |
+| `datadog` | Datadog-assigned detection rule id (verbatim text) | `.opentide/states/deployment/<uuid>.json` |
 
 Elastic Security ([elastic-1.0](elastic-1.0.md), [RFC 0007](../../rfcs/0007-elastic-security-platform.md)) addresses every rule by `metadata.uuid`. Elastic never stores an external id: Kibana's internal `id` is not recorded in a block or in deployment state.
 
-`rule_id`, `rule_id_bundle`, and `rule_id::<tenant>` are legacy keys from before [RFC 0010](../../rfcs/0010-deployment-external-ids.md). Static validation and every deploy path MUST reject them with `external_id_in_rule`, on every platform block, whether or not a shard also holds the id. No loader folds them into a field. `opentide deploy migrate-state` moves SentinelOne and CrowdStrike values into shards (Sysdig, Bitdefender, Graylog, Exabeam, and Google SecOps never had a legacy key) and removes the keys from every other platform with an `external_id_unused` warning.
+`rule_id`, `rule_id_bundle`, and `rule_id::<tenant>` are legacy keys from before [RFC 0010](../../rfcs/0010-deployment-external-ids.md). Static validation and every deploy path MUST reject them with `external_id_in_rule`, on every platform block, whether or not a shard also holds the id. No loader folds them into a field. `opentide deploy migrate-state` moves SentinelOne and CrowdStrike values into shards (Sysdig, Bitdefender, Graylog, Exabeam, Google SecOps, and Datadog never had a legacy key) and removes the keys from every other platform with an `external_id_unused` warning.
 
 ### Generated schema drift
 
@@ -208,6 +214,7 @@ Splunk extras also name `threshold`, `throttling`, and `security_domain` on the 
 | `graylog` | `platform::graylog::1.0` |
 | `exabeam` | `platform::exabeam::1.0` |
 | `google_secops` | `platform::google_secops::1.0` |
+| `datadog` | `platform::datadog::1.0` |
 
 ### Entry points
 
@@ -219,7 +226,7 @@ Deployers register via `opentide.platforms` entry points. Validators load from `
 - [configuration.md](../configuration.md) — platform TOML merge
 - [deployment.md](../deployment.md) — `status` strategies
 - [validation.md](../validation.md) — `validate` and `validate query`
-- [deployment-state.md](../deployment-state.md) — where SentinelOne, CrowdStrike, Sysdig, Bitdefender, Graylog, Exabeam, and Google SecOps ids live
+- [deployment-state.md](../deployment-state.md) — where SentinelOne, CrowdStrike, Sysdig, Bitdefender, Graylog, Exabeam, Google SecOps, and Datadog ids live
 - [metaschema-keywords.md](../metaschema-keywords.md) — `tide.config.systems::enabled`, `recomposition`
 - Platform specs linked in the [Summary](#summary)
 
@@ -229,7 +236,7 @@ Deployers register via `opentide.platforms` entry points. Validators load from `
 |---------|---------|----------|
 | Platform enabled | `false` in bundled TOML | `.opentide/configurations/platforms/<id>.toml` |
 | Block `enabled` | `false` | Per-block YAML |
-| Block `status` | null (rule-level status still applies to the rule). Required on `elastic`, `sysdig`, `bitdefender`, `graylog`, `exabeam`, and `google_secops`, with no default. | Per-block YAML |
+| Block `status` | null (rule-level status still applies to the rule). Required on `elastic`, `sysdig`, `bitdefender`, `graylog`, `exabeam`, `google_secops`, and `datadog`, with no default. | Per-block YAML |
 | Block `schema` | omitted | Templates write `platform::<identifier>::1.0` |
 
 Vocabulary files are not platform configuration. See [configuration.md](../configuration.md).
@@ -243,6 +250,7 @@ Vocabulary files are not platform configuration. See [configuration.md](../confi
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.13 | 2026-12-04 | Datadog Cloud SIEM joins the matrix as the fourteenth platform ([datadog-1.0](datadog-1.0.md), [RFC 0022](../../rfcs/0022-datadog-cloud-siem-platform.md)), as opentide 1.2.0 shipped it: `log_detection` rules through the v2 Security Monitoring API; live validation of the whole rule (in the `--live` allowlist) and offline checks of the [Datadog search syntax](../languages/datadog-1.0.md); the rule id lives in deployment state. |
 | 1.12 | 2026-12-01 | The Microsoft Defender detection-rule id is `opentide-` and `metadata.uuid` ([microsoft-defender-1.0](microsoft-defender-1.0.md#rule-id) 1.2), as Graph refuses an id that begins with a digit ([opentide#1886](https://github.com/opentidehq/opentide/issues/1886)). Still no stored id. |
 | 1.11 | 2026-11-25 | Microsoft Defender (`microsoft_defender`, [microsoft-defender-1.0](microsoft-defender-1.0.md), [RFC 0021](../../rfcs/0021-defender-graph-beta-detection-rules.md)) replaces Microsoft Defender for Endpoint (`defender_for_endpoint`), which is removed. It is a KQL custom detection on the Microsoft Graph beta API, in the `--live` allowlist, addressed by `metadata.uuid` with no stored id. A `defender_for_endpoint` block is an unknown key. |
 | 1.10 | 2026-11-12 | Google Security Operations joins the matrix as the thirteenth platform ([google-secops-1.0](google-secops-1.0.md), [RFC 0019](../../rfcs/0019-google-secops-yara-l.md)): YARA-L 2.0 rules through the Chronicle API v1; live query validation with `verifyRuleText` (in the `--live` allowlist) and offline YARA-L checks ([yara-l-1.0](../languages/yara-l-1.0.md)); the rule id lives in deployment state. |

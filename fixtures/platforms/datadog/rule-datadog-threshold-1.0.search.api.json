@@ -1,0 +1,15 @@
+{
+  "method": "POST",
+  "path": "/api/v2/logs/events/search",
+  "body": {
+    "filter": {
+      "query": "source:okta @evt.name:user.session.start @evt.outcome:FAILURE",
+      "from": "2026-11-26T11:59:00Z",
+      "to": "2026-11-26T12:00:00Z"
+    },
+    "page": {
+      "limit": 1
+    },
+    "sort": "-timestamp"
+  }
+}

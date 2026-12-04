@@ -1,0 +1,29 @@
+name: Impossible travel between Okta logins
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000113
+  schema: rule::1.0
+  version: 1
+  created: "2026-11-26"
+  modified: "2026-11-26"
+  tlp: clear
+  author: Detection Engineering
+description: |
+  One user logs in to Okta from two places too far apart to travel
+  between in the time between the logins.
+techniques:
+  - T1078
+response:
+  alert_severity: High
+configurations:
+  datadog:
+    schema: platform::datadog::1.0
+    status: PRODUCTION
+    queries:
+      - query: source:okta @evt.name:user.session.start @evt.outcome:SUCCESS
+        group_by: ["@usr.email"]
+    detection:
+      method: impossible_travel
+      learning: 7d
+      detect_ip_transitions: true
+    cases:
+      - severity: high

@@ -1,0 +1,25 @@
+# A one-hour window with a signal kept alive for thirty minutes.
+# Expected constraint code: datadog_window_order.
+name: Datadog window longer than keep alive
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000122
+  schema: rule::1.0
+  version: 1
+  created: "2026-11-26"
+  modified: "2026-11-26"
+  tlp: clear
+  author: Detection Engineering
+description: |
+  A one-hour window with a signal kept alive for thirty minutes.
+configurations:
+  datadog:
+    schema: platform::datadog::1.0
+    status: STAGING
+    queries:
+      - query: source:okta @evt.outcome:FAILURE
+    detection:
+      window: 1h
+    cases:
+      - condition: a > 5
+    signal:
+      keep_alive: 30m

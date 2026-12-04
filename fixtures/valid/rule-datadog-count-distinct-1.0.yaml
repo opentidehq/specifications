@@ -1,0 +1,30 @@
+name: Password spraying against Okta
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000114
+  schema: rule::1.0
+  version: 1
+  created: "2026-11-26"
+  modified: "2026-11-26"
+  tlp: clear
+  author: Detection Engineering
+description: |
+  One address fails to log in to Okta as more than twenty different
+  users within ten minutes.
+techniques:
+  - T1110.003
+response:
+  alert_severity: High
+configurations:
+  datadog:
+    schema: platform::datadog::1.0
+    status: STAGING
+    queries:
+      - name: failures
+        query: source:okta @evt.outcome:FAILURE
+        group_by: ["@network.client.ip"]
+        count_distinct: "@usr.email"
+    detection:
+      window: 10m
+    cases:
+      - condition: failures > 20
+        notify: [soc]

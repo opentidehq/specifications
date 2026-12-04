@@ -1,0 +1,22 @@
+# A case severity outside Datadog's five.
+# Expected constraint code: datadog_severity.
+name: Datadog severity
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000128
+  schema: rule::1.0
+  version: 1
+  created: "2026-11-26"
+  modified: "2026-11-26"
+  tlp: clear
+  author: Detection Engineering
+description: |
+  A case severity outside Datadog's five.
+configurations:
+  datadog:
+    schema: platform::datadog::1.0
+    status: STAGING
+    queries:
+      - query: source:okta @evt.outcome:FAILURE
+    cases:
+      - condition: a > 5
+        severity: urgent

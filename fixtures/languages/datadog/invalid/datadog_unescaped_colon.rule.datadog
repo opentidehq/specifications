@@ -1,0 +1,1 @@
+source:kubernetes.audit @usr.id:system:serviceaccount:kube-system:default

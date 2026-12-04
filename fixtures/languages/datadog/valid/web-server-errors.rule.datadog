@@ -1,0 +1,2 @@
+source:nginx service:(web-store OR checkout) @http.status_code:[500 TO 599]
+@duration:>=2s -@http.url_details.path:\/healthz*

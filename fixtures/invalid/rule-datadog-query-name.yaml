@@ -1,0 +1,24 @@
+# A query name with upper case and a hyphen.
+# Expected constraint code: datadog_query_name.
+name: Datadog query name
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000123
+  schema: rule::1.0
+  version: 1
+  created: "2026-11-26"
+  modified: "2026-11-26"
+  tlp: clear
+  author: Detection Engineering
+description: |
+  A query name with upper case and a hyphen.
+configurations:
+  datadog:
+    schema: platform::datadog::1.0
+    status: STAGING
+    queries:
+      - name: Failed-Logins
+        query: source:okta @evt.outcome:FAILURE
+    cases:
+      - severity: high
+    detection:
+      method: impossible_travel

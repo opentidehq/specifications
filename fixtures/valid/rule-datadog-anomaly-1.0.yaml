@@ -1,0 +1,32 @@
+name: Unusual volume of denied AWS API calls
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000112
+  schema: rule::1.0
+  version: 1
+  created: "2026-11-26"
+  modified: "2026-11-26"
+  tlp: clear
+  author: Detection Engineering
+description: |
+  One AWS role is denied more API calls than in 99.5% of its past
+  fifteen-minute periods.
+techniques:
+  - T1580
+response:
+  alert_severity: Low
+configurations:
+  datadog:
+    schema: platform::datadog::1.0
+    status: PRODUCTION
+    queries:
+      - name: denied
+        query: source:cloudtrail @error.kind:AccessDenied
+        group_by: ["@userIdentity.arn"]
+    detection:
+      method: anomaly
+      window: 15m
+      bucket: 15m
+      learning: 7d
+      tolerance: 3
+    cases:
+      - condition: denied > 0.995

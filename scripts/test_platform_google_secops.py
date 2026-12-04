@@ -378,10 +378,10 @@ class GoldenTests(unittest.TestCase):
 class ListingTests(unittest.TestCase):
     def test_platform_index(self) -> None:
         text = _read(INDEX)
-        self.assertIn("opentide ships thirteen detection platform integrations.", text)
+        self.assertIn("opentide ships fourteen detection platform integrations.", text)
         self.assertIn("| `google_secops` | `platform::google_secops::1.0` | [google-secops-1.0.md](google-secops-1.0.md) |", text)
         self.assertIn("| `google_secops` | Google Security Operations (SIEM) | yes* | yes†† | YARA-L 2.0 |", text)
-        self.assertIn("`elastic`, `graylog`, `exabeam`, `google_secops`\n", text)
+        self.assertIn("`elastic`, `graylog`, `exabeam`, `google_secops`, `datadog`\n", text)
         self.assertIn("| `google_secops` | yes:", _read(ROOT / "specs" / "validation.md"))
 
     def test_spec_index_and_llms(self) -> None:
