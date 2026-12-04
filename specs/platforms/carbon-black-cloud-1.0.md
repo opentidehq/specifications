@@ -1,6 +1,6 @@
 ---
 spec: platform-carbon-black-cloud
-version: "1.1"
+version: "1.2"
 schema_id: platform::carbon_black_cloud::1.0
 status: normative
 supersedes: null
@@ -26,12 +26,12 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 
 ## Definition
 
-### Block
+### Block (CarbonBlackConfig)
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `query` | string | yes | — | Lucene query. Multiline in YAML. Deploy joins lines with spaces. |
-| `organizations` | list[string] | optional | null | Accepted, including the loader alias `organization`. The current deployer targets the tenant the run selects and does not filter on this list. |
+| `organizations` | list[string] | optional | null | Accepted. The current deployer targets the tenant the run selects and does not filter on this list. |
 | `watchlist` | string | optional | null | Watchlist name. Deploy uses the tenant watchlist when omitted. The watchlist must already exist. |
 | `report` | string | optional | null | Report title. Deploy uses the Tide rule `name` when omitted. |
 | `tags` | list[string] | optional | null | Extra report tags, appended after the tags opentide always writes. |
@@ -108,3 +108,4 @@ Fixture: [fixtures/platforms/carbon-black-cloud.yaml](../../fixtures/platforms/c
 |---------|------|-------|
 | 1.0 | 2026-09-30 | Initial field contract from the Carbon Black configuration model, loader, and deployer. |
 | 1.1 | 2026-10-16 | `rule_id_bundle` is removed. Legacy external-id keys fail `external_id_in_rule`, and migration removes them as `external_id_unused` ([RFC 0010](../../rfcs/0010-deployment-external-ids.md)). Identity stays `metadata.uuid` for the IOC and the title for the report. Schema id unchanged. |
+| 1.2 | 2026-12-04 | The block table names its model (`CarbonBlackConfig`), so opentide's field descriptions are checked against it. `organizations` has no `organization` alias: opentide refuses that key as an unknown field. Schema id unchanged. |

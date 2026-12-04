@@ -374,6 +374,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - `platform::sentinel_one::1.0`. STAR rule: `Single Event` or `Correlation`, optional response and details.
 
+## platform-carbon-black-cloud 1.2
+
+- The block table names its model (`CarbonBlackConfig`), so opentide's `spec-fields` check reads it. `organizations` has no `organization` alias: opentide refuses that key.
+
 ## platform-carbon-black-cloud 1.1
 
 - `rule_id_bundle` removed. Legacy external-id keys fail `external_id_in_rule`; migration removes them as `external_id_unused`. Identity is unchanged: `metadata.uuid` for the IOC, the title for the report ([RFC 0010](rfcs/0010-deployment-external-ids.md)). Schema id unchanged.
@@ -451,6 +455,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 ## language-datadog 1.0
 
 - New language spec, [specs/languages/datadog-1.0.md](specs/languages/datadog-1.0.md) ([RFC 0022](rfcs/0022-datadog-cloud-siem-platform.md)), recording what opentide 1.2.0 implements: the Datadog search syntax (language id `datadog`, `.datadog` files), its grammar with AND binding tighter than OR (unverified on Cloud SIEM, [opentide#1918](https://github.com/opentidehq/opentide/issues/1918)), `rule` and `search` profiles, 16 stable `datadog_*` diagnostics (5 errors, `datadog_range` also a warning for mixed brackets; 10 warnings; the hint `datadog_unknown_attribute`), highlighting on the existing HighlightSpec captures, and the attribute, source and template-variable catalogues, none of which makes a finding. Conformance queries under `fixtures/languages/datadog/`, checked by `scripts/test_language_datadog.py`.
+
+## platform-google-secops 1.4
+
+- The block table names its model (`GoogleSecopsConfig`), so opentide's `spec-fields` check reads it. The `severity`, `priority`, `alerting`, and `run_frequency` descriptions state their defaults, as the Default column does.
 
 ## platform-google-secops 1.3
 
