@@ -364,6 +364,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - `platform::sentinel_one::1.0`. STAR rule: `Single Event` or `Correlation`, optional response and details.
 
+## platform-carbon-black-cloud 1.2
+
+- The block table names its model (`CarbonBlackConfig`), so opentide's `spec-fields` check reads it. `organizations` has no `organization` alias: opentide refuses that key.
+
 ## platform-carbon-black-cloud 1.1
 
 - `rule_id_bundle` removed. Legacy external-id keys fail `external_id_in_rule`; migration removes them as `external_id_unused`. Identity is unchanged: `metadata.uuid` for the IOC, the title for the report ([RFC 0010](rfcs/0010-deployment-external-ids.md)). Schema id unchanged.
@@ -433,6 +437,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 ## platform-sysdig 1.0
 
 - Initial field contract for `platform::sysdig::1.0` ([RFC 0014](rfcs/0014-sysdig-falco-platform.md), [specifications#8](https://github.com/opentidehq/specifications/issues/8)): a Falco condition with exceptions and private macros and lists, expanded at deploy; or a tuning of an existing rule (`append_to_rule`). Derived name, `desc`, `priority`, tags, and output. Deployed through the Sysdig Secure API only. The Falco language, exception rules, and list expansion follow libsinsp and Falco's rule loader exactly. Nine constraint codes and one advisory, `sysdig_list_self_reference`; list definition order follows Falco (a list may name a later list). Fixtures under `fixtures/platforms/sysdig/` (the API bodies) and `fixtures/valid/rule-sysdig-*.yaml`.
+
+## platform-google-secops 1.4
+
+- The block table names its model (`GoogleSecopsConfig`), so opentide's `spec-fields` check reads it. The `severity`, `priority`, `alerting`, and `run_frequency` descriptions state their defaults, as the Default column does.
 
 ## platform-google-secops 1.3
 
