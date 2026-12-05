@@ -5,7 +5,7 @@
 - **Author:** opentide maintainers
 - **Status:** draft
 - **Created:** 2026-12-04
-- **Issue:** to be opened (spec-change) before review
+- **Issue:** [opentidehq/specifications#120](https://github.com/opentidehq/specifications/issues/120)
 - **Related:** [RFC 0021](0021-defender-graph-beta-detection-rules.md) (Defender `exclusions`), [RFC 0007](0007-elastic-security-platform.md) (Elastic `exceptions`), [RFC 0014](0014-sysdig-falco-platform.md) (Falco `exceptions`), [RFC 0016](0016-bitdefender-gravityzone-platform.md) (GravityZone exclusion rules refused), [RFC 0013](0013-visibility-logsource-is-a-dataset.md) (log source columns), [RFC 0023](0023-backtesting-and-alert-budgets.md) (exceptions with a mandatory expiry; per-tenant backtests), [RFC 0005](0005-sharing-system.md) (what sharing exports)
 - **Implementation:** opentidehq/opentide, to be tracked once accepted: the shared exclusion model in `opentide-schema`, the per-language compilers in `opentide-compile`, the native writers in `opentide-connectors`, `opentide exclusions`, MCP `list_exclusions`
 
