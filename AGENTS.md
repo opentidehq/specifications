@@ -100,6 +100,25 @@ Sections (fixed order): Summary, Requirements, Definition, Relationships, Defaul
 
 Canonical `.vocab.toml` files live here. opentide copies them at build into `data/vocabulary/`. Sync direction: **specifications → opentide**. Document the interface in [specs/vocabularies/format.md](specs/vocabularies/format.md).
 
+## Design artifacts
+
+Any page, deck, diagram or design artifact made for opentide (an RFC's design summary, a release
+page, an explainer) uses the **opentide design system**: the Claude artifact titled `opentide`
+(Design System type, slug `1e1a298c-b234-45f3-9fd7-534078cace67`), unified from opentidehq/website,
+explorer and presentations. Read its `project/README.md`, `project/alignment.md`,
+`project/tokens.json` and `project/components/bundle.css` before writing, and build on them:
+
+- Tokens under their own names (`--tide-ink`, `--tide-accent`, `--radius-panel`, …), generated from
+  `tokens.json`, and the component classes of `bundle.css` verbatim (`.tide-panel`, `.tide-code`,
+  `.tide-tag`, `.tide-segment`, `.tide-section-label`, `.tide-pill`, `.tide-btn-*`).
+- **Light = white + Reflex Blue, dark = black + EU Yellow**, both through `tide-accent`; never yellow
+  on white. Real artefacts (YAML, queries, JSON) sit on deep-tide code panels in both themes.
+- Inter for prose, JetBrains Mono for machine text and labels; no display font. Chapters alternate
+  `tide-bg` and `tide-band` under a lowercase mono section label (`02 — the ontology`).
+- Write *opentide* in lowercase, headings as plain statements in sentence case, no emoji, no
+  uppercase tracked eyebrows, no coloured left-border cards; label sample content *illustrative*
+  and cite the source in the footer.
+
 ## Issue and PR templates
 
 - Issues: [.github/ISSUE_TEMPLATE/spec-change.yml](.github/ISSUE_TEMPLATE/spec-change.yml)
