@@ -7,7 +7,7 @@
 - **Created:** 2026-12-03, first drafted in opentidehq/opentide as `docs/internal/rfc-backtest-alert-budgets.md` ([opentide#2568](https://github.com/opentidehq/opentide/pull/2568), closed in favour of this RFC)
 - **Revised:** 2026-12-04, after a full review: a simpler `backtest.toml`, corrected platform facts, and the implementation detail moved to an appendix ([Appendix C](#appendix-c-changes-from-the-first-draft))
 - **Issue:** [opentidehq/specifications#118](https://github.com/opentidehq/specifications/issues/118)
-- **PR:** [opentidehq/specifications#119](https://github.com/opentidehq/specifications/pull/119) (first draft), [opentidehq/specifications#120](https://github.com/opentidehq/specifications/pull/120) (revision)
+- **PR:** [opentidehq/specifications#119](https://github.com/opentidehq/specifications/pull/119) (first draft), [opentidehq/specifications#122](https://github.com/opentidehq/specifications/pull/122) (revision)
 - **Related:** [RFC 0010](0010-deployment-external-ids.md) (deployment state, which calibration reads), the platform RFCs [0007](0007-elastic-security-platform.md), [0014](0014-sysdig-falco-platform.md) to [0019](0019-google-secops-yara-l.md), [0021](0021-defender-graph-beta-detection-rules.md) and [0022](0022-datadog-cloud-siem-platform.md) (the blocks whose schedules and alert models this reads)
 - **Implementation:** opentidehq/opentide, to be tracked once accepted: the `opentide backtest` command, MCP `backtest_rule`, SDK `Connection.backtest`
 
