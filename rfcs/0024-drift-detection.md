@@ -6,6 +6,7 @@
 - **Status:** draft
 - **Created:** 2026-12-09
 - **Issue:** [opentidehq/specifications#123](https://github.com/opentidehq/specifications/issues/123)
+- **PR:** [#124](https://github.com/opentidehq/specifications/pull/124)
 - **Related:** [RFC 0010](0010-deployment-external-ids.md) (deployment state: the vendor ids drift reads), [RFC 0023](0023-backtesting-and-alert-budgets.md) (backtesting: the other read-only tenant check, and the CI conventions this shares), the platform RFCs [0007](0007-elastic-security-platform.md), [0014](0014-sysdig-falco-platform.md) to [0019](0019-google-secops-yara-l.md), [0021](0021-defender-graph-beta-detection-rules.md) and [0022](0022-datadog-cloud-siem-platform.md) (the blocks drift compiles and reads back)
 - **Implementation:** a prototype on opentidehq/opentide branch `claude/charming-newton-j36p29`, named `opentide hygiene` there: the command, the JSON and Markdown reports, `setup ci --hygiene`, and read-backs for Sentinel, Elastic and Datadog. This RFC renames it `opentide drift`.
 
