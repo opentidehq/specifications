@@ -40,6 +40,7 @@ An RFC that adds or reworks a platform also follows the [platform-rfc skill](htt
 | [0021](0021-defender-graph-beta-detection-rules.md) | Microsoft Defender on the Graph beta custom detection contract | accepted |
 | [0022](0022-datadog-cloud-siem-platform.md) | Datadog Cloud SIEM and the Datadog search syntax | accepted |
 | [0023](0023-backtesting-and-alert-budgets.md) | Backtesting and alert budgets | draft |
+| [0024](0024-drift-detection.md) | Drift detection: reconciling tenants with the repository | draft |
 
 ## Numbering
 
