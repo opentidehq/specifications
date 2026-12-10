@@ -1,12 +1,12 @@
 ---
 spec: platform-sysdig
 version: "1.2"
-schema_id: platform::sysdig::1.0
+schema_id: platform::sysdig::1.1
 status: normative
 supersedes: sysdig-1.0.md
 ---
 
-# Sysdig Secure (`platform::sysdig::1.0`)
+# Sysdig Secure (`platform::sysdig::1.1`)
 
 ## Summary
 
@@ -18,7 +18,7 @@ A block either defines a new Falco rule (`condition`) or tunes an existing one (
 
 Sysdig assigns every rule an integer id at create time. Deployment state keeps that id, and the ids of the policies deploy added the rule to ([Deployment state](#deployment-state)). Every deploy reconciles the rule's policy membership against that record.
 
-This document supersedes [sysdig-1.0](sysdig-1.0.md), which was written without a tenant. The block keeps its schema id, `platform::sysdig::1.0`; the shapes it no longer accepts (policy names, `aws_cloudtrail`, a rule in no policy) are refused with a hint to run `opentide migrate` ([Upgrade from 1.0](#upgrade-from-10)). The corrections, and the live observations behind them, are in [RFC 0028](../../rfcs/0028-sysdig-live-tenant-corrections.md). Shared fields are defined in [platforms](index.md#shared-platform-block). The 1.0 design and its alternatives are in [RFC 0014](../../rfcs/0014-sysdig-falco-platform.md).
+This revision replaces [sysdig-1.0](sysdig-1.0.md), which was written without a tenant. A block that still declares `platform::sysdig::1.0` is read under this revision's rules; the 1.0 shapes it no longer accepts (policy names, `aws_cloudtrail`, a rule in no policy) are refused with a hint to run `opentide migrate` ([Upgrade from 1.0](#upgrade-from-10)). The corrections, and the live observations behind them, are in [RFC 0028](../../rfcs/0028-sysdig-live-tenant-corrections.md). Shared fields are defined in [platforms](index.md#shared-platform-block). The 1.0 design and its alternatives are in [RFC 0014](../../rfcs/0014-sysdig-falco-platform.md).
 
 ## Requirements
 
@@ -110,17 +110,19 @@ A Sysdig policy has a **type**, and a policy runs only rules of the sources its 
 
 | `source` | Policy type | Custom rules | Field reference | Default output |
 |----------|-------------|--------------|-----------------|----------------|
-| `syscall` | `falco` | yes | libsinsp's syscall fields; `eventSource=syscall` (302 fields) | [syscall](#output) |
+| `syscall` | `falco` | yes | libsinsp's syscall fields (`proc.`, `evt.`, `fd.`, `container.`, `k8s.`, …); `eventSource=syscall` (302 fields) | [syscall](#output) |
 | `observation` | `falco` | **no**: managed-only | none public (`obs.occurs[…]`, `obs.link[…]`) | — |
-| `awscloudtrail` | `awscloudtrail` | yes | Sysdig `aws-cloudtrail/`; `eventSource=awscloudtrail` (96) | [awscloudtrail](#output) |
-| `azure_platformlogs` | `azure_platformlogs` | yes | Sysdig `azure/`; `eventSource=azure_platformlogs` | the rule name |
-| `azure_entra` | `azure_entra` | yes | Sysdig `entra/`; `eventSource=azure_entra` (96) | the rule name |
-| `gcp_auditlog` | `gcp_auditlog` | yes | Sysdig `gcp-audit/`; `eventSource=gcp_auditlog` | the rule name |
-| `k8s_audit` | `k8s_audit` | yes | Sysdig `kube-audit/`; `eventSource=k8s_audit` (81) | [k8s_audit](#output) |
-| `okta` | `okta` | yes | Sysdig `okta/`; `eventSource=okta` (70) | the rule name |
-| `github` | `github` | yes | Sysdig `github/`; `eventSource=github` (41) | the rule name |
-| `windows` | `windows` | yes | `eventSource=windows` (154); validated by the Windows agent | the rule name |
-| `guardduty` | `guardduty` | yes | Sysdig `guardduty/`; `eventSource=guardduty` (105) | the rule name |
+| `awscloudtrail` | `awscloudtrail` | yes | Sysdig `aws-cloudtrail/`: `ct.`, `s3.`, `ec2.`, `ecr.`, `iam.`, `aws.`; `eventSource=awscloudtrail` (96) | [awscloudtrail](#output) |
+| `azure_platformlogs` | `azure_platformlogs` | yes | Sysdig `azure/`: `azure.`, with `jevt.value[/ptr]`; `eventSource=azure_platformlogs` | the rule name |
+| `azure_entra` | `azure_entra` | yes | Sysdig `entra/`: `entra.`; `eventSource=azure_entra` (96) | the rule name |
+| `gcp_auditlog` | `gcp_auditlog` | yes | Sysdig `gcp-audit/`: `gcp.`; `eventSource=gcp_auditlog` | the rule name |
+| `k8s_audit` | `k8s_audit` | yes | Sysdig `kube-audit/`: `ka.`, `k8s.`; `eventSource=k8s_audit` (81) | [k8s_audit](#output) |
+| `okta` | `okta` | yes | Sysdig `okta/`: `okta.`; `eventSource=okta` (70) | the rule name |
+| `github` | `github` | yes | Sysdig `github/`: `github.`; `eventSource=github` (41) | the rule name |
+| `windows` | `windows` | yes, validated by the Windows agent | `eventSource=windows` (154) | the rule name |
+| `guardduty` | `guardduty` | yes | Sysdig `guardduty/`: `guardduty.`; `eventSource=guardduty` (105) | the rule name |
+
+Every agentless source also takes the JSON classes `json.` and `jevt.`.
 
 *Field reference* names the page of Sysdig's [Falco Reference Library](https://docs.sysdig.com/en/sysdig-secure/falco-reference-library/) for the source, and the `eventSource` value of the tenant's field reference, `GET /api/settings/falco/filters?eventSource=<source>`, which answers each field's `name`, `description`, `type`, `operators`, and `modifierOperators` (field counts on 10 December 2026). The field catalogue the engine checks a block against is that reference; an unknown `eventSource` answers the union of every source's fields, so the engine MUST NOT use it to check a source outside the registry.
 
@@ -424,7 +426,7 @@ A run that stops between steps 2 and 5 reports `sysdig_deploy_partial` with the 
 Sysdig refuses to delete a rule that a policy holds (`400`, `still being used by policies`). For `DELETION`, for `--prune` of an orphan shard, and for step 4 of a replacement, deploy:
 
 1. reads the rule's name (`GET /api/secure/rules/{id}`; a `404` ends here, and the binding is removed);
-2. leaves every policy of the tenant's policy list whose `ruleNames` holds that name, whether or not state records it;
+2. leaves every policy of the tenant's policy list whose `ruleNames` holds that name, whether or not state records it, Sysdig-managed policies included;
 3. sends `DELETE /api/secure/rules/{id}`, then removes the binding.
 
 A `400 still being used by policies` at step 3 (a policy joined it after the list was read) fails with `sysdig_rule_in_use`, and the binding stays. A tuning skips step 2: the policies that hold its name hold the tuned rule.
@@ -453,7 +455,7 @@ The binding under `platforms.sysdig.<tenant>` ([deployment-state](../deployment-
 {"id": "20482", "policies": [103]}
 ```
 
-A binding written by sysdig-1.0 is a bare id string. Readers MUST accept it as `{id, policies: unknown}`: the next reconcile treats the desired policies as recorded, so it only joins and leaves none, reports every other policy that holds the rule as `sysdig_policy_unrecorded`, and writes the object form. Writers MUST write the object form.
+A binding written by sysdig-1.0 is a bare id string. Readers MUST accept it as `{id, policies: unknown}` (`opentide migrate` with tenant access rewrites it first): the next reconcile treats the desired policies as recorded, so it only joins and leaves none, reports every other policy that holds the rule as `sysdig_policy_unrecorded`, and writes the object form. Writers MUST write the object form.
 
 #### Plan, dry run, and `--json`
 
@@ -509,7 +511,7 @@ Engine codes on a Sysdig block ([Falco language](#falco-language)):
 
 ### Upgrade from 1.0
 
-The schema id stays `platform::sysdig::1.0`, but this revision is **breaking for users**: three 1.0 shapes are refused, each with a hint to run `opentide migrate`:
+A block that declares `platform::sysdig::1.0` is read under this revision's rules: 1.0 blocks are not a second deploy path, because 1.0's deploy rules are what this revision corrects. Most 1.0 blocks mean the same under 1.1; these 1.0 shapes are refused, each with a hint to run `opentide migrate`:
 
 | 1.0 shape | Code |
 |-----------|------|
@@ -518,15 +520,14 @@ The schema id stays `platform::sysdig::1.0`, but this revision is **breaking for
 | `source: aws_cloudtrail` (or another source outside the registry) | `sysdig_source_unknown` |
 | A new rule with no policy, on the block or the tenant | `sysdig_policy_required` |
 
-A 1.0 block that names no policy by name, uses a registry source, and resolves to a policy needs nothing.
-
 `opentide migrate` rewrites blocks and tenant files once, and never writes to the tenant. It needs `--live` or a committed [snapshot](#tenant-snapshot) to resolve policy names:
 
-1. A tenant's `policies = ["Name", …]` becomes `[tenants.setup.policies]`, keyed by type, of `{ id, name }`. Each name is resolved by name and type, the type being the matched policy's own `type`. A name that matches more than one policy is ambiguous: the file is left unchanged and the ambiguity reported. A name that matches none is reported the same way.
-2. A block's `policies: ["Name"]` becomes integer ids, each with `# Name` as a trailing comment, resolved by name and by the policy type of the block's source on each tenant the block deploys to; different ids on two tenants are ambiguous, as above.
-3. `source: aws_cloudtrail` becomes `awscloudtrail`.
+1. Each Sysdig block's `schema` becomes `platform::sysdig::1.1`, and `source: aws_cloudtrail` becomes `awscloudtrail`.
+2. A tenant's `policies = ["Name", …]` becomes `[tenants.setup.policies]`, keyed by type, of `{ id, name }`. Each name is resolved by name and type, the type being the matched policy's own `type`. A name that matches more than one policy is ambiguous: the file is left unchanged and the ambiguity reported. A name that matches none is reported the same way.
+3. A block's `policies: ["Name"]` becomes integer ids, each with `# Name` as a trailing comment, resolved by name and by the policy type of the block's source on each tenant the block deploys to; different ids on two tenants are ambiguous, as above.
+4. With tenant access, each 1.0 binding becomes `{id, policies}`, recording the resolved 1.0 policies that hold the rule now. Without it, the binding reads as `{id, policies: unknown}` ([Deployment state](#deployment-state)).
 
-Offline with no snapshot, migrate rewrites the source and nothing about policies, and says why. Deployment state needs no migration: a 1.0 binding reads as `{id, policies: unknown}` ([Deployment state](#deployment-state)).
+Offline with no snapshot, migrate rewrites the schema and the source and nothing about policies, and says why. A rule with no policy needs a policy chosen by a person: migrate reports it.
 
 ## Relationships
 
@@ -536,7 +537,7 @@ Offline with no snapshot, migrate rewrites the source and nothing about policies
 - [workspace.md](../workspace.md) — `.opentide/catalogs/`
 - [rule-1.0.md](../objects/rule-1.0.md), [rule-1.1.md](../objects/rule-1.1.md) — `response.alert_severity`, `detection_model`, `description`
 - [validation.md](../validation.md) — static validation and query validation
-- [sysdig-1.0](sysdig-1.0.md) — the document this supersedes
+- [sysdig-1.0](sysdig-1.0.md) — the revision this replaces
 - [RFC 0028](../../rfcs/0028-sysdig-live-tenant-corrections.md) — the live observations and the design of this revision; [RFC 0014](../../rfcs/0014-sysdig-falco-platform.md) — the 1.0 design
 
 ## Defaults & overrides
@@ -558,7 +559,7 @@ A new rule, converted from the Falco default rule *Terminal shell in container* 
 configurations:
   sysdig:
     enabled: true
-    schema: platform::sysdig::1.0
+    schema: platform::sysdig::1.1
     status: STAGING
     name: Terminal shell in container (opentide)
     condition: >
@@ -587,7 +588,7 @@ A tuning of the same default rule, which joins no policy:
 configurations:
   sysdig:
     enabled: true
-    schema: platform::sysdig::1.0
+    schema: platform::sysdig::1.1
     status: PRODUCTION
     append_to_rule: Terminal shell in container
     condition: and not proc.pname in (ci_runners)
@@ -619,4 +620,4 @@ The 1.0 fixtures ([rule-sysdig-1.0.yaml](../../fixtures/valid/rule-sysdig-1.0.ya
 
 | Version | Date | Notes |
 |---------|------|-------|
-| 1.2 | 2026-12-10 | Supersedes [sysdig-1.0](sysdig-1.0.md); schema id unchanged, breaking for users ([Upgrade from 1.0](#upgrade-from-10)). Corrected from a live Sysdig Secure SaaS tenant (EU3, 10 December 2026) ([RFC 0028](../../rfcs/0028-sysdig-live-tenant-corrections.md), [specifications#132](https://github.com/opentidehq/specifications/issues/132)): policies by integer id; the tenant's `policies` keyed by policy type; a new rule needs a policy; Sysdig-managed policies are never joined; the source registry with its field reference (`aws_cloudtrail` refused for `awscloudtrail`, `observation` managed-only); membership reconciled against deployment state, which records the policy ids; a rename is a replacement; delete and prune leave every holding policy first; preflight; write safety; the tenant snapshot (`opentide sync sysdig`); `opentide migrate`. |
+| 1.2 | 2026-12-10 | `platform::sysdig::1.1`, replacing [sysdig-1.0](sysdig-1.0.md); a `platform::sysdig::1.0` block is read under it ([Upgrade from 1.0](#upgrade-from-10)). Corrected from a live Sysdig Secure SaaS tenant (EU3, 10 December 2026) ([RFC 0028](../../rfcs/0028-sysdig-live-tenant-corrections.md), [specifications#132](https://github.com/opentidehq/specifications/issues/132)): policies by integer id; the tenant's `policies` keyed by policy type; a new rule needs a policy; Sysdig-managed policies are never joined; the source registry with its field reference (`aws_cloudtrail` refused for `awscloudtrail`, `observation` managed-only); membership reconciled against deployment state, which records the policy ids; a rename is a replacement; delete and prune leave every holding policy first; preflight; write safety; the tenant snapshot (`opentide sync sysdig`); `opentide migrate`. |

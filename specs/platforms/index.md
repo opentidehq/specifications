@@ -24,7 +24,7 @@ The block's schema identifier is `platform::<identifier>::1.0`. This page is the
 | `crowdstrike` | `platform::crowdstrike::1.0` | [crowdstrike-1.0.md](crowdstrike-1.0.md) |
 | `harfanglab` | `platform::harfanglab::1.0` | [harfanglab-1.0.md](harfanglab-1.0.md) |
 | `elastic` | `platform::elastic::1.0` | [elastic-1.0.md](elastic-1.0.md) |
-| `sysdig` | `platform::sysdig::1.0` | [sysdig-1.1.md](sysdig-1.1.md) (supersedes [sysdig-1.0.md](sysdig-1.0.md)) |
+| `sysdig` | `platform::sysdig::1.1` | [sysdig-1.1.md](sysdig-1.1.md) (replaces [sysdig-1.0.md](sysdig-1.0.md), deprecated) |
 | `bitdefender` | `platform::bitdefender::1.0` | [bitdefender-1.0.md](bitdefender-1.0.md) |
 | `graylog` | `platform::graylog::1.0` | [graylog-1.0.md](graylog-1.0.md) |
 | `exabeam` | `platform::exabeam::1.0` | [exabeam-1.0.md](exabeam-1.0.md) |
@@ -39,7 +39,7 @@ These specs describe the blocks as the engine accepts them today, including ever
 - A platform MUST be marked `enabled: true` in merged configuration to appear in `enabled_systems()`.
 - Deploy and validate capabilities MUST be reported honestly. A platform without a query validator MUST NOT claim query validation support.
 - CrowdStrike, HarfangLab, Sysdig, and Bitdefender MUST NOT advertise query validation (`can_validate: false`). Sysdig's Falco condition ([sysdig-1.1](sysdig-1.1.md#query-validation)) and HarfangLab's YARA ([harfanglab-1.0](harfanglab-1.0.md#query-validation), [yara-1.0](../languages/yara-1.0.md)) are checked offline by `opentide validate`, which is not query validation.
-- A typed block SHOULD set `schema` to `platform::<identifier>::1.0`. Implementations MUST accept a missing `schema` and MUST accept a legacy identifier (`sentinel::2.4`, `splunk::2.0`, `splunk::3.0`, `carbon_black_cloud::3.0`, and the same shape for the other platforms). The identifier is not a closed enum.
+- A typed block SHOULD set `schema` to `platform::<identifier>::1.0`, or, for Sysdig, `platform::sysdig::1.1` ([sysdig-1.1](sysdig-1.1.md#upgrade-from-10)). Implementations MUST accept a missing `schema` and MUST accept a legacy identifier (`sentinel::2.4`, `splunk::2.0`, `splunk::3.0`, `carbon_black_cloud::3.0`, and the same shape for the other platforms). The identifier is not a closed enum.
 - Unknown keys on a block MUST fail static validation. The model forbids them.
 - A block MUST NOT carry a vendor-assigned external id. `rule_id`, `rule_id_bundle`, and `rule_id::<tenant>` at the root of any block, on every platform, MUST fail with `external_id_in_rule` ([External rule ids](#external-rule-ids)).
 - Registry load is stricter or looser depending on the platform. Microsoft Defender, Splunk, Carbon Black, Elastic, Sysdig, Bitdefender, Graylog, Exabeam, Google SecOps, and Datadog pass leftover keys on the block into the model, so an unknown key at the block root fails load as well. The Splunk loader still drops unknown keys inside `scheduling` other than `type`, `expires`, `schedule`, and `timerange`. Sentinel, SentinelOne, CrowdStrike, and HarfangLab drop keys the loader does not map, so those keys pass load and fail `opentide validate`. The [Splunk](splunk-1.0.md) aliases and Defender's `quarantine_files` alias are mapped before that check.
@@ -209,7 +209,7 @@ Splunk extras also name `threshold`, `throttling`, and `security_domain` on the 
 | `harfanglab` | `harfanglab::2.0` |
 | `carbon_black_cloud` | `carbon_black_cloud::3.0` |
 | `elastic` | `elastic::1.0` |
-| `sysdig` | `platform::sysdig::1.0` |
+| `sysdig` | `platform::sysdig::1.1` |
 | `bitdefender` | `platform::bitdefender::1.0` |
 | `graylog` | `platform::graylog::1.0` |
 | `exabeam` | `platform::exabeam::1.0` |
@@ -250,7 +250,7 @@ Vocabulary files are not platform configuration. See [configuration.md](../confi
 
 | Version | Date | Notes |
 |---------|------|-------|
-| 1.15 | 2026-12-10 | The Sysdig spec is [sysdig-1.1](sysdig-1.1.md), which supersedes [sysdig-1.0](sysdig-1.0.md) ([RFC 0028](../../rfcs/0028-sysdig-live-tenant-corrections.md)): policies by id, a source registry, membership reconciled against deployment state. Schema id unchanged, `platform::sysdig::1.0`. |
+| 1.15 | 2026-12-10 | Sysdig moves to `platform::sysdig::1.1` ([sysdig-1.1](sysdig-1.1.md), [RFC 0028](../../rfcs/0028-sysdig-live-tenant-corrections.md)): policies by id, a source registry, membership reconciled against deployment state. A block that declares `platform::sysdig::1.0` is read under 1.1's rules; [sysdig-1.0](sysdig-1.0.md) is deprecated. |
 | 1.13 | 2026-12-04 | Datadog Cloud SIEM joins the matrix as the fourteenth platform ([datadog-1.0](datadog-1.0.md), [RFC 0022](../../rfcs/0022-datadog-cloud-siem-platform.md)), as opentide 1.2.0 shipped it: `log_detection` rules through the v2 Security Monitoring API; live validation of the whole rule (in the `--live` allowlist) and offline checks of the [Datadog search syntax](../languages/datadog-1.0.md); the rule id lives in deployment state. |
 | 1.12 | 2026-12-01 | The Microsoft Defender detection-rule id is `opentide-` and `metadata.uuid` ([microsoft-defender-1.0](microsoft-defender-1.0.md#rule-id) 1.2), as Graph refuses an id that begins with a digit ([opentide#1886](https://github.com/opentidehq/opentide/issues/1886)). Still no stored id. |
 | 1.11 | 2026-11-25 | Microsoft Defender (`microsoft_defender`, [microsoft-defender-1.0](microsoft-defender-1.0.md), [RFC 0021](../../rfcs/0021-defender-graph-beta-detection-rules.md)) replaces Microsoft Defender for Endpoint (`defender_for_endpoint`), which is removed. It is a KQL custom detection on the Microsoft Graph beta API, in the `--live` allowlist, addressed by `metadata.uuid` with no stored id. A `defender_for_endpoint` block is an unknown key. |
