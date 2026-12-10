@@ -356,6 +356,12 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - `platform::defender_for_endpoint::1.0`. KQL custom detection: `query`, `alert.category`, `impacted_entities`, `scheduling` (`NRT`, `1H`, `3H`, `12H`, `24H`), response actions, and exclusions. Registry load requires `scope`.
 
+## platform-microsoft-defender 1.3
+
+- Deploy reads the stored rule before it writes ([opentide#3404](https://github.com/opentidehq/opentide/issues/3404)). It sends `GET {base}/{id}` first. A rule the tenant already holds as the body has it is not written and is reported `unchanged`. A write names the paths that differed (`changed` on `microsoft_defender_rule_updated`), so a change someone made on the tenant is visible before the deploy replaces it. A `404` on the `GET` leads to the create, as a `404` on the `PATCH` did. The new Stored rule comparison section says what is compared: durations by their seconds (`P1D` is `PT24H`), and the members Graph writes itself are ignored. New fixture `rule-microsoft-defender.get.api.json`, the update golden as Graph stores it.
+- New section, Properties the beta docs do not list: `detectionRule.contentProvenance`, which a tenant returns and the Graph beta reference does not document ([opentide#3426](https://github.com/opentidehq/opentide/issues/3426)). Deploy never sends it, and the comparison ignores it.
+- [RFC 0021](rfcs/0021-defender-graph-beta-detection-rules.md) amended. No block or request body change. Schema id unchanged.
+
 ## platform-microsoft-defender 1.2
 
 - The Defender rule id is `opentide-` and the lowercase canonical `metadata.uuid` (`opentide-8f3c4a7e-…`): Graph refuses a rule id that begins with a digit, which most uuids do ([opentide#1886](https://github.com/opentidehq/opentide/issues/1886)). Every request that names a rule uses it; a rule under any other id (opentide 1.0.0's bare uuid) is not addressed. The goldens' URL and create `id` change. Still no deployment state.
