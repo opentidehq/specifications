@@ -312,13 +312,13 @@ Editors complete a policy by name from the [snapshot](#tenant-snapshot), offerin
 
 | File | Content | Source |
 |------|---------|--------|
-| `meta.json` | `tenant`, `url`, and `taken` (UTC, RFC 3339) | — |
+| `meta.json` | `tenant`, `url`, and `taken` (UTC, RFC 3339): when a sync last changed one of the other files | — |
 | `policies.json` | Per policy: `id`, `name`, `type`, `managed`, `enabled`, sorted by `id` | `GET /api/v2/policies` |
 | `rules.json` | Per rule name: `name`, `source` (`syscall` when absent), `ids` (every rule of that name), and `tunings` (the ids among them with `details.append: true`), sorted by `name` | `GET /api/secure/rules/summaries`, then `groups?name=` |
 | `macros.json` | Per macro: `name`, `condition`, sorted by `name` | `GET /api/secure/falco/macros/summaries`, then `groups?name=` |
 | `lists.json` | Per list: `name`, `items`, sorted by `name` | `GET /api/secure/falco/lists/summaries`, then `groups?name=` |
 
-Each file is UTF-8 JSON with sorted keys, two-space indentation, and one trailing newline, so a re-sync of an unchanged tenant changes only `taken`. `sync` paces its calls by the `X-Ratelimit-*` headers: a tenant with 1,302 rule names, 905 macros, and 385 lists needs more calls than one rate-limit window allows.
+Each file is UTF-8 JSON with sorted keys, two-space indentation, and one trailing newline. A sync MUST write `meta.json` only when another file of the snapshot changed, so a re-sync of an unchanged tenant writes nothing and leaves no diff to commit. `sync` paces its calls by the `X-Ratelimit-*` headers: a tenant with 1,302 rule names, 905 macros, and 385 lists needs more calls than one rate-limit window allows.
 
 The snapshot is the source of the offline policy and name checks:
 
