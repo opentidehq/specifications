@@ -13,7 +13,7 @@ description: |
   A rule in no policy never runs.
 configurations:
   sysdig:
-    schema: platform::sysdig::1.1
+    schema: platform::sysdig::1.0
     status: STAGING
     condition: proc.name = nc
     policies: []

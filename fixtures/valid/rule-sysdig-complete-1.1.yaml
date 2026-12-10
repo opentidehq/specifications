@@ -1,4 +1,4 @@
-# Every key platform::sysdig::1.1 defines for a new rule, filled in (illustrative).
+# Every key sysdig-1.1 defines for a new rule, filled in (illustrative).
 # Converted from the Falco default rule "Terminal shell in container"
 # (falcosecurity/rules, rules/falco_rules.yaml, Apache-2.0), and renamed:
 # Sysdig already has a rule of that name, and rule names are unique on a tenant.
@@ -21,7 +21,7 @@ response:
 configurations:
   sysdig:
     enabled: true
-    schema: platform::sysdig::1.1
+    schema: platform::sysdig::1.0
     status: STAGING
     name: Terminal shell in container (opentide)
     flags: [container]

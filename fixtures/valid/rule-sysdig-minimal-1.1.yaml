@@ -1,4 +1,4 @@
-# The smallest platform::sysdig::1.1 block. Its policies come from the
+# The smallest platform::sysdig::1.0 block. Its policies come from the
 # tenant setup: tenants.setup.policies.falco, the policy type of syscall.
 name: Netcat started
 metadata:
@@ -15,6 +15,6 @@ response:
   alert_severity: Medium
 configurations:
   sysdig:
-    schema: platform::sysdig::1.1
+    schema: platform::sysdig::1.0
     status: PRODUCTION
     condition: evt.type in (execve, execveat) and evt.dir = < and proc.name = nc

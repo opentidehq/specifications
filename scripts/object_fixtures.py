@@ -701,10 +701,9 @@ def _sysdig_policies(policies: Any, path: str) -> list[CheckError]:
 
 
 def validate_sysdig_block(block: dict[str, Any]) -> list[CheckError]:
-    """The platform::sysdig::1.1 constraint codes that need no Falco parser or tenant.
+    """The platform::sysdig::1.0 constraint codes that need no Falco parser or tenant.
 
-    specs/platforms/sysdig-1.1.md#constraints, applied to every Sysdig block:
-    a block that still declares platform::sysdig::1.0 is read under 1.1. `sysdig_definition_order` and
+    specs/platforms/sysdig-1.1.md#constraints (spec 1.2, which supersedes sysdig-1.0.md). `sysdig_definition_order` and
     `sysdig_list_in_value` need the Falco tokenizer and are left to opentide.
     """
     errors: list[CheckError] = []

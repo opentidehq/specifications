@@ -14,7 +14,7 @@ description: |
   Observation rules are Sysdig's own.
 configurations:
   sysdig:
-    schema: platform::sysdig::1.1
+    schema: platform::sysdig::1.0
     status: STAGING
     source: observation
     condition: proc.name = nc
