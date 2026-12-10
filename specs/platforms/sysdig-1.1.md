@@ -471,7 +471,7 @@ The comparison, for the write check and for [unchanged rules](#unchanged-rules):
 | `details.exceptions` | absent equals `[]`; each exception by `name`, `fields`, `comps`, and `values`, an absent `comps` or `values` equal to its default |
 | `details.minimumEngineVersion` | absent equals unset |
 
-Not compared: what the answer adds (`id`, `version`, `origin`, `versionId`, `filename`, `createdOn`, `modifiedOn`, `details.description`, `details.condition.components`, `publishedBys`). A key the body leaves out is not compared.
+Not compared: what the answer adds (`id`, `version`, `origin`, `versionId`, `filename`, `createdOn`, `modifiedOn`, `details.description`, `details.condition.components`, `publishedBys`). `details.exceptions` and `details.minimumEngineVersion` are always compared, absent meaning `[]` and unset on either side: a block that drops its last exception or its minimum engine version changes the rule, and MUST be sent a `PUT`. Otherwise, a key that the body's kind never sends is not compared: a tuning's `details.output`, `details.priority`, and `details.source`.
 
 Batching agent updates: deploy MAY send each rule and policy write with `?skipPolicyV2Msg=true` and then one `POST /api/v2/policies/actions?action=forwardPolicyV2Msg` per tenant run, as Sysdig's Terraform provider does. It is a MAY until it is confirmed on a tenant. When used, the forward MUST be sent whenever at least one write of the run landed, a failed run included; a forward that fails is the warning `sysdig_forward_failed`, and the changes reach agents only at their next policy sync, which is not confirmed live either.
 
