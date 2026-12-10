@@ -56,6 +56,26 @@ def _block(**keys: Any) -> dict[str, Any]:
     return {"enabled": True, "schema": "platform::sysdig::1.1", "status": "STAGING", **keys}
 
 
+def _normalised(rule: dict[str, Any], sent: dict[str, Any]) -> dict[str, Any]:
+    """specs/platforms/sysdig-1.1.md#write-safety: the keys sent, normalised as the table says."""
+    details = rule.get("details", {})
+    out: dict[str, Any] = {
+        "name": rule.get("name", "").rstrip(),
+        "description": rule.get("description", "").rstrip(),
+        "tags": set(rule.get("tags", [])),
+        "append": details.get("append"),
+        "ruleType": details.get("ruleType"),
+        "source": details.get("source", "syscall"),
+        "condition": details.get("condition", {}).get("condition", "").rstrip(),
+        "output": details.get("output", "").rstrip(),
+        "priority": {"informational": "info"}.get(details.get("priority", "").lower(), details.get("priority", "").lower()),
+        "exceptions": details.get("exceptions") or [],
+        "minimumEngineVersion": details.get("minimumEngineVersion"),
+    }
+    keys = set(sent) | {f"details.{k}" for k in sent.get("details", {})}
+    return {k: v for k, v in out.items() if k in keys or f"details.{k}" in keys}
+
+
 def _constraint_codes(text: str) -> list[str]:
     section = text[text.index("### Constraints") : text.index("### Falco language")]
     return re.findall(r"^\| `(sysdig_[a-z_]+)` \|", section, flags=re.MULTILINE)
@@ -137,6 +157,12 @@ class SpecContentTests(unittest.TestCase):
                 "sysdig_deploy_partial",
                 "sysdig_rule_recreated",
                 "sysdig_rule_missing",
+                "sysdig_create_unconfirmed",
+                "sysdig_rule_invalid",
+                "sysdig_tenant_unauthorized",
+                "sysdig_tenant_unreachable",
+                "sysdig_request_failed",
+                "sysdig_forward_failed",
             ],
         )
 
@@ -164,8 +190,8 @@ class ListingTests(unittest.TestCase):
 
     def test_spec_index_and_llms(self) -> None:
         specs = _read(ROOT / "SPECS.md")
-        self.assertIn("| 1.2 | `platform::sysdig::1.1` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |", specs)
-        self.assertIn("| 1.1 | `platform::sysdig::1.0` | deprecated | [specs/platforms/sysdig-1.0.md](specs/platforms/sysdig-1.0.md) |", specs)
+        self.assertIn("| 1.3 | `platform::sysdig::1.1` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |", specs)
+        self.assertIn("| 1.2 | `platform::sysdig::1.0` | deprecated | [specs/platforms/sysdig-1.0.md](specs/platforms/sysdig-1.0.md) |", specs)
         self.assertIn("specs/platforms/sysdig-1.1.md (schema_id: platform::sysdig::1.1)", _read(ROOT / "llms.txt"))
         readme = _read(ROOT / "rfcs" / "README.md")
         self.assertIn("[0014](0014-sysdig-falco-platform.md)", readme)
@@ -245,12 +271,16 @@ class CheckerTests(unittest.TestCase):
         for value in SYSDIG_SOURCES:
             expected = {"sysdig_source_managed_only"} if value == "observation" else set()
             self.assertEqual(_codes(validate_sysdig_block(_block(condition="a", source=value))), expected, value)
-        for value in ("aws_cloudtrail", "my_plugin2", "Syscall", "k8s-audit", "", "awscloudtrail_stateful", "malware", 3):
+        for value in ("aws_cloudtrail", "my_plugin2", "Syscall", "k8s-audit", "", "awscloudtrail_stateful", "malware", 3, ["x"], {"a": 1}):
             self.assertEqual(
                 _codes(validate_sysdig_block(_block(condition="a", source=value))), {"sysdig_source_unknown"}, value
             )
         (error,) = validate_sysdig_block(_block(condition="a", source="aws_cloudtrail"))
         self.assertIn("awscloudtrail", error.message)
+
+    def test_tuning_with_empty_policies(self) -> None:
+        block = _block(append_to_rule="X", condition="and not a", policies=[])
+        self.assertIn("sysdig_tuning_keys", _codes(validate_sysdig_block(block)))
 
     def test_policies(self) -> None:
         for value in ([101], [101, 103], [1]):
@@ -341,6 +371,7 @@ class GoldenTests(unittest.TestCase):
                 "policy-103.get.json",
                 "rule-sysdig-1.0.api.json",
                 "rule-sysdig-complete-1.1.create.api.json",
+                "rule-sysdig-complete-1.1.get.json",
                 "rule-sysdig-complete-1.1.join.api.json",
                 "rule-sysdig-complete-1.1.update.api.json",
                 "rule-sysdig-minimal-1.1.create.api.json",
@@ -421,10 +452,21 @@ class GoldenTests(unittest.TestCase):
         expected["rules"].append({"ruleName": name, "enabled": True})
         self.assertEqual(request["body"], expected)
 
+    def test_write_check_normalises_the_answer(self) -> None:
+        """B1: a recorded GET answer (no `source` for syscall, upper-case priority, trailing newline,
+        tags reordered) equals the update golden after the spec's normalisation."""
+        sent = self._golden("rule-sysdig-complete-1.1.update.api.json")["body"]
+        held = self._golden("rule-sysdig-complete-1.1.get.json")
+        self.assertNotIn("source", held["details"])
+        self.assertEqual(_normalised(held, sent), _normalised(sent, sent))
+        changed = json.loads(json.dumps(held))
+        changed["details"]["output"] = "something else"
+        self.assertNotEqual(_normalised(changed, sent), _normalised(sent, sent))
+
     def test_minimal_create(self) -> None:
         rule = self._rule("rule-sysdig-minimal-1.1")
         block = rule["configurations"]["sysdig"]
-        self.assertEqual(set(block), {"schema", "status", "condition"})
+        self.assertEqual(set(block), {"enabled", "schema", "status", "condition"})
         body = self._golden("rule-sysdig-minimal-1.1.create.api.json")["body"]
         self.assertEqual(body["name"], rule["name"])
         self.assertEqual(body["tags"], ["maturity_stable", *self.tenant["tags"]])

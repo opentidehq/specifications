@@ -25,6 +25,7 @@
     "sysdig": {
       "sysdig-eu3": {
         "id": "20482",
+        "name": "Terminal shell in container (opentide)",
         "policies": [
           103
         ]

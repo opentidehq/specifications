@@ -7,11 +7,11 @@
 - **Status:** accepted
 - **Created:** 2026-12-10
 - **Accepted:** 2026-12-10. The normative text is:
-  - [specs/platforms/sysdig-1.1.md](../specs/platforms/sysdig-1.1.md) 1.2 (`platform::sysdig::1.1`), which replaces [specs/platforms/sysdig-1.0.md](../specs/platforms/sysdig-1.0.md), now deprecated;
+  - [specs/platforms/sysdig-1.1.md](../specs/platforms/sysdig-1.1.md) 1.3 (`platform::sysdig::1.1`), which replaces [specs/platforms/sysdig-1.0.md](../specs/platforms/sysdig-1.0.md), now deprecated at 1.2;
   - [specs/deployment-state.md](../specs/deployment-state.md) 1.13 (the Sysdig binding);
   - [specs/platforms/index.md](../specs/platforms/index.md) 1.15, [specs/validation.md](../specs/validation.md) 1.20, [specs/workspace.md](../specs/workspace.md) 1.7.
 - **Issue:** [#132](https://github.com/opentidehq/specifications/issues/132)
-- **Implementation:** epic [opentidehq/opentide#3459](https://github.com/opentidehq/opentide/issues/3459), with its sub-issues [#3446](https://github.com/opentidehq/opentide/issues/3446) to [#3458](https://github.com/opentidehq/opentide/issues/3458); the opentidehq/skills companion is [#3458](https://github.com/opentidehq/opentide/issues/3458).
+- **Implementation:** epic [opentidehq/opentide#3459](https://github.com/opentidehq/opentide/issues/3459), with its sub-issues [#3446](https://github.com/opentidehq/opentide/issues/3446) to [#3457](https://github.com/opentidehq/opentide/issues/3457), and the opentidehq/skills companion [#3458](https://github.com/opentidehq/opentide/issues/3458).
 - **Related:** [RFC 0014](0014-sysdig-falco-platform.md) (the 1.0 design, whose Policies research and rule identity this corrects), [RFC 0010](0010-deployment-external-ids.md) (deployment state), [RFC 0027](0027-datadog-live-tenant-corrections.md) (the same exercise for Datadog).
 - **Supersedes in part:** RFC 0014's "Policies" research and its decision that deploy adds a rule to policies by name and never removes it from one.
 
@@ -26,9 +26,9 @@ Sysdig 1.0 ([RFC 0014](0014-sysdig-falco-platform.md)) was written from Sysdig's
 5. `aws_cloudtrail`, the source name 1.0 lists, is accepted by Sysdig and never run;
 6. Sysdig applies a policy `PUT` with a stale `version` (a lost update) and drops a rule `PUT` with one while answering `200`.
 
-This RFC introduces `platform::sysdig::1.1` (display name **Sysdig Secure**, identifier `sysdig`) in [specs/platforms/sysdig-1.1.md](../specs/platforms/sysdig-1.1.md). Deploy still goes through the Sysdig Secure runtime API, `/api/secure/rules` for the rule and `/api/v2/policies` for its policies, never the Public (Next-Gen) API, which has no custom rule or policy write. The identity model is unchanged, a Sysdig-assigned integer rule id in deployment state, but the binding now also records the policy ids deploy added the rule to, so that every deploy can reconcile membership.
+This RFC introduces `platform::sysdig::1.1` (display name **Sysdig Secure**, identifier `sysdig`) in [specs/platforms/sysdig-1.1.md](../specs/platforms/sysdig-1.1.md). Deploy still goes through the Sysdig Secure runtime API, `/api/secure/rules` for the rule and `/api/v2/policies` for its policies, never the Public (Next-Gen) API, which has no custom rule or policy write. The identity model is unchanged, a Sysdig-assigned integer rule id in deployment state, but the binding now also records the rule's name and the policy ids deploy recorded for it, so that every deploy can reconcile membership and a dry run can see a rename.
 
-The change is **breaking**: block `policies` change from names to integer ids, the tenant's `policies` from a list to a table keyed by policy type, `aws_cloudtrail` is refused, and so is a rule with no policy. Each refusal carries a hint to run `opentide migrate`. A `platform::sysdig::1.0` block without those shapes keeps validating and deploying unchanged, under 1.1's rules.
+The change is **breaking**: block `policies` change from names to integer ids, the tenant's `policies` from a list to a table keyed by policy type, `aws_cloudtrail` is refused, and so is a rule with no policy. Each refusal carries a hint to run `opentide migrate`; [§12](#12-upgrade) lists them, with three more that need an edit by hand. A `platform::sysdig::1.0` block without those shapes keeps validating, but deploys under 1.1's rules: membership is reconciled, a rename is a replacement, and a delete first leaves every holding policy.
 
 ## Motivation
 
@@ -75,7 +75,7 @@ Sysdig does not document `/api/secure/rules` or `/api/v2/policies` in its own pu
 | Base URL | The region's Secure URL; EU3 is `https://app.eu3.sysdig.com` (missing from 1.0's list) |
 | Authentication | `Authorization: Bearer <api_token>`, a Sysdig Secure API token |
 | Least privilege | A role that can read and write custom rules and edit runtime policies on the team that owns the policies (Advanced User or Admin among the default roles) |
-| Error shape | `400` with a message (`still being used by policies`, `refers to a rule that does not exist`); `404` for a missing id |
+| Error shape | `400` with a message (`still being used by policies`, `refers to a rule that does not exist`, `can not be created in or modified by individual updates`, `filter_check called with nonexistent field`); `404` for a missing id; `409` for a stale `version` in Sysdig's reference (`[ibm]`), `200` on the tenant |
 | Rate limit | 1,000 requests per window per token, reported in `X-Ratelimit-*` headers; `429` says "retry in 5 seconds" |
 | Dry run | None. `?dryRun=true` on `POST /api/secure/rules` still creates the rule |
 
@@ -92,6 +92,8 @@ Sysdig does not document `/api/secure/rules` or `/api/v2/policies` in its own pu
 | `GET /api/v2/policies` | Preflight, holders, snapshot | A bare array of every policy, each with every rule name |
 | `GET`, `PUT /api/v2/policies/{id}` | Join and leave | `{id, name, type, version, origin, templateId, ruleNames, rules: [{ruleName, enabled, …}], scope, severity, actions, notificationChannelIds, …}` |
 | `GET /api/secure/falco/macros/summaries`, `…/lists/summaries`, `…/groups?name=` | Snapshot | Names, then the definition per name |
+| `GET /api/settings/falco/filters?eventSource=` | Field catalogue, generated into opentide | Per field: `name`, `description`, `type`, `operators`, `modifierOperators` ([V23](#live-findings)) |
+| `POST /api/v2/policies/actions?action=forwardPolicyV2Msg` | Batched agent update (MAY) | — (`[tf]`; writes then carry `?skipPolicyV2Msg=true`) |
 
 ### Live findings
 
@@ -133,14 +135,14 @@ Sysdig does not document `/api/secure/rules` or `/api/v2/policies` in its own pu
 
 ### Reproducing
 
-The read-only findings (V6 to V8, V11, V13, V15 to V17) need only `GET`s with a Secure API token:
+The read-only findings (V6 to V8, V11, V13, V15 to V17, V23, V24) need only `GET`s with a Secure API token:
 
 ```sh
 curl -s -H "Authorization: Bearer $SYSDIG_SECURE_API_TOKEN" "$SYSDIG_URL/api/v2/policies" | jq 'group_by(.type) | map({type: .[0].type, n: length})'
 curl -s -H "Authorization: Bearer $SYSDIG_SECURE_API_TOKEN" "$SYSDIG_URL/api/secure/rules/summaries" | jq 'group_by(.source) | map({source: .[0].source, n: length})'
 ```
 
-The write findings (V1 to V5, V9, V10, V12, V14, V18 to V20) need a scratch rule and a scratch policy; the [test plan](#test-plan) lists each probe.
+The write findings (V1 to V5, V9, V10, V12, V14, V18 to V22) need a scratch rule and a scratch policy; the [test plan](#test-plan) lists each probe.
 
 ## Detailed design
 
@@ -215,6 +217,7 @@ configurations:
 ```yaml
 configurations:
   sysdig:
+    enabled: true
     schema: platform::sysdig::1.1
     status: PRODUCTION
     condition: evt.type in (execve, execveat) and evt.dir = < and proc.name = nc
@@ -276,6 +279,12 @@ Every code the block, the tenant setup, or a deploy can raise. Constraints are e
 | `sysdig_deploy_partial` | error | opentide | some of a rule's writes landed and some did not; lists both | partial deploy | a replacement stopped before its delete | live |
 | `sysdig_rule_recreated` | warning | opentide | the bound rule was gone and was created again | recreated | a rule deleted in the console | live |
 | `sysdig_rule_missing` | warning | opentide | the bound rule was gone on `DISABLEMENT` | binding removed | a rule deleted in the console | live |
+| `sysdig_create_unconfirmed` | error | opentide | a create with no answer or a `5xx`; not resent | create unconfirmed | a timeout on `POST` | live |
+| `sysdig_rule_invalid` | error | Sysdig, [V18](#live-findings), [V21](#live-findings) | a `400` from server-side validation on a rule write | Sysdig's message | `filter_check called with nonexistent field` | live |
+| `sysdig_tenant_unauthorized` | error | Sysdig | `401` or `403`; the tenant stops | token refused | a revoked token | live |
+| `sysdig_tenant_unreachable` | error | opentide | DNS, TLS, timeout; the tenant stops | unreachable | a wrong `url` | live |
+| `sysdig_request_failed` | error | Sysdig | any other answer | status and message | a `500` on a policy `PUT` | live |
+| `sysdig_forward_failed` | warning | `[tf]` | the batched `forwardPolicyV2Msg` failed (MAY) | agents update at their next sync | a `500` on the forward | live |
 
 Engine codes on a Sysdig block. The first three are opentide's existing Falco codes, with the severity a Sysdig block gives them. `falco_modifier_unsupported` is new: `falco_operator_type` reports an operator that a field's type refuses, while this is a modifier that a source refuses, so the two would not share a fix-it.
 
@@ -299,16 +308,16 @@ The source registry is new, and closed. It is what Sysdig's own 1,302 rules use 
 | `syscall` | `falco` | yes | libsinsp syscall fields; `eventSource=syscall` (302) |
 | `observation` | `falco` | **no**, managed-only ([V22](#live-findings)) | none public (`obs.occurs[…]`, `obs.link[…]`) |
 | `awscloudtrail` | `awscloudtrail` | yes | Sysdig `aws-cloudtrail/`: `ct.`, `s3.`, `ec2.`, `ecr.`, `iam.`, `aws.`; `eventSource=awscloudtrail` (96) |
-| `azure_platformlogs` | `azure_platformlogs` | yes | Sysdig `azure/`: `azure.`, with `jevt.value[/ptr]`; `eventSource=azure_platformlogs` |
+| `azure_platformlogs` | `azure_platformlogs` | yes | Sysdig `azure/`: `azure.`, with `jevt.value[/ptr]`; `eventSource=azure_platformlogs` (5; docs 17) |
 | `azure_entra` | `azure_entra` | yes | Sysdig `entra/`: `entra.`; `eventSource=azure_entra` (96) |
-| `gcp_auditlog` | `gcp_auditlog` | yes | Sysdig `gcp-audit/`: `gcp.`; `eventSource=gcp_auditlog` |
+| `gcp_auditlog` | `gcp_auditlog` | yes | Sysdig `gcp-audit/`: `gcp.`; `eventSource=gcp_auditlog` (6; docs 25) |
 | `k8s_audit` | `k8s_audit` | yes | Sysdig `kube-audit/`: `ka.`, `k8s.`; `eventSource=k8s_audit` (81) |
 | `okta` | `okta` | yes | Sysdig `okta/`: `okta.`; `eventSource=okta` (70) |
 | `github` | `github` | yes | Sysdig `github/`: `github.`; `eventSource=github` (41) |
 | `windows` | `windows` | yes ([V21](#live-findings)) | `eventSource=windows` (154) |
 | `guardduty` | `guardduty` | yes | Sysdig `guardduty/`: `guardduty.`; `eventSource=guardduty` (105) |
 
-Every agentless source also takes the JSON classes `json.` and `jevt.`. 1.0's catalogue named the upstream plugins' prefixes; the served lists above add `iam.` and `aws.` for CloudTrail, `k8s.` for `k8s_audit`, and the Sysdig-only sources. The docs pages are those of Sysdig's Falco Reference Library; `eventSource` is the parameter of `GET /api/settings/falco/filters`, with the field counts of 10 December 2026. An unknown `eventSource` answers the union of every source's 1,023 fields, so it cannot check a source outside the registry. `awscloudtrail_stateful` is AWS Behavioral Analytics (stateful rules of `/api/policies/v3/statefulRules`) and `malware` is hashes and YARA: neither holds a Falco rule ([V16](#live-findings)), and no source joins them.
+Every agentless source also takes the JSON classes `json.` and `jevt.`. The offline field lists are generated, dated, from `GET /api/settings/falco/filters?eventSource=` and the docs pages into opentide's bundled `data/catalogs/sysdig/`; the tenant serves only 5 fields for `azure_platformlogs` and 6 for `gcp_auditlog`, so the docs pages fill those two (17 and 25 fields). The same lists give each field's `modifierOperators`, which `falco_modifier_unsupported` follows. 1.0's catalogue named the upstream plugins' prefixes; the served lists above add `iam.` and `aws.` for CloudTrail, `k8s.` for `k8s_audit`, and the Sysdig-only sources. The docs pages are those of Sysdig's Falco Reference Library; `eventSource` is the parameter of `GET /api/settings/falco/filters`, with the field counts of 10 December 2026. An unknown `eventSource` answers the union of every source's 1,023 fields, so it cannot check a source outside the registry. `awscloudtrail_stateful` is AWS Behavioral Analytics (stateful rules of `/api/policies/v3/statefulRules`) and `malware` is hashes and YARA: neither holds a Falco rule ([V16](#live-findings)), and no source joins them.
 
 ### 7. Request
 
@@ -429,7 +438,7 @@ Then, for policy 103, `GET /api/v2/policies/103` (answered by [policy-103.get.js
 }
 ```
 
-Deployment state then holds `{"id": "20482", "policies": [103]}` for the tenant. A later deploy reads `GET /api/secure/rules/20482` (here `version` 3) and, when the name read is the block's, sends the update ([golden](../fixtures/platforms/sysdig/rule-sysdig-complete-1.1.update.api.json)); its answer must carry a `version` above 3 and the body sent:
+Deployment state then holds `{"id": "20482", "name": "Terminal shell in container (opentide)", "policies": [103]}` for the tenant. A later deploy reads `GET /api/secure/rules/20482` (here `version` 3) and, when the name read is the block's, sends the update ([golden](../fixtures/platforms/sysdig/rule-sysdig-complete-1.1.update.api.json)); its answer must carry a `version` above 3 and the body sent:
 
 ```json
 {
@@ -489,7 +498,7 @@ The other calls of the lifecycle:
 |------|------|------|
 | Preflight, once per tenant run | `GET /api/v2/policies` | — |
 | Preflight, before a create | `GET /api/secure/rules/groups?name=Terminal%20shell%20in%20container%20(opentide)` | — |
-| Agent update (SHOULD, unconfirmed live) | each write above with `?skipPolicyV2Msg=true`, then one `POST /api/v2/policies/actions?action=forwardPolicyV2Msg` per tenant run | — |
+| Agent update (MAY, unconfirmed live) | each write above with `?skipPolicyV2Msg=true`, then one `POST /api/v2/policies/actions?action=forwardPolicyV2Msg` per tenant run | — |
 | Leave | `GET`, then `PUT /api/v2/policies/{id}`, then `GET` | the policy as read, without the name in `ruleNames` and `rules` |
 | Disable | the update, then a leave per recorded and desired policy | as above |
 | Delete | `GET /api/secure/rules/20482`, a leave per policy whose `ruleNames` holds the name, `DELETE /api/secure/rules/20482` | — |
@@ -522,7 +531,7 @@ awscloudtrail = [{ id = 102, name = "opentide AWS detections" }]
 | `tags` | list[string] | no | `[]` | Added to every rule |
 | `ssl` | bool | yes | — | TLS verification |
 
-The type keys select the entry for a rule through its source: a `syscall` or `observation` rule joins `falco`'s ids, an `awscloudtrail` rule `awscloudtrail`'s. A block's `policies` replace the entry; they are not merged with it. The 1.0 form, `policies = ["opentide managed detections"]`, fails with `sysdig_policy_name` and the hint to run `opentide migrate`.
+The type keys select the entry for a rule through its source: a `syscall` rule joins `falco`'s ids, an `awscloudtrail` rule `awscloudtrail`'s. A block's `policies` replace the entry; they are not merged with it. The 1.0 form, `policies = ["opentide managed detections"]`, fails with `sysdig_policy_name` and the hint to run `opentide migrate`.
 
 The token needs a role that reads and writes custom rules and edits runtime policies on the owning team. `opentide doctor --live` reads `GET /api/v2/policies` and checks each setup policy: it exists, has the type it is keyed under, is not Sysdig-managed, and carries the label's name (`sysdig_policy_renamed`, a warning).
 
@@ -533,31 +542,57 @@ Per rule and tenant, after the [deploy decisions](../specs/deployment-state.md#d
 | Status strategy | Binding | Calls |
 |-----------------|---------|-------|
 | `INERT` | any | none |
-| `PREVIEW`, `RELEASE`, `UNIVERSAL` | none | preflight (policies, name); `POST` the rule; write `{id, policies: []}`; reconcile |
-| `PREVIEW`, `RELEASE`, `UNIVERSAL` | present | `GET` the rule; a different name means a replacement; else preflight (policies), `PUT` with the `version` read, the write check, reconcile |
-| `DISABLEMENT` | present | the update; leave every recorded and every desired policy; record `policies: []`. A tuning is deleted and its binding removed |
-| `DELETION` | present | delete: `GET` the name, leave every holding policy, `DELETE`, remove the binding |
+| `PREVIEW`, `RELEASE`, `UNIVERSAL` | none | preflight (policies, name); `POST` the rule; write `{id, name, policies: []}`; reconcile |
+| `PREVIEW`, `RELEASE`, `UNIVERSAL` | present | finish a pending replacement; `GET` the rule; a different name means a replacement; else preflight (policies), no `PUT` when [unchanged](#unchanged-rules), else `PUT` with the `version` read and the write check; reconcile |
+| `DISABLEMENT` | present | the update; leave every policy in recorded ∪ desired; record `policies: []`; warn for any other holder, where the rule still runs ([Disable](#disable)). A tuning is deleted and its binding removed |
+| `DELETION` | present | delete: `replaces` first, then `id`; leave every holding policy, `DELETE`, remove the binding |
 | `DISABLEMENT`, `DELETION` | none | `external_id_missing`, no request |
 
 | Vendor answer | Result |
 |---------------|--------|
 | `GET` rule `404`, strategy `PREVIEW`, `RELEASE`, `UNIVERSAL` | create again (`sysdig_rule_recreated`), replace the binding |
 | `GET` rule `404`, `DISABLEMENT` | remove the binding (`sysdig_rule_missing`) |
-| `DELETE` `404` | success, binding removed |
+| `DELETE` `404` | success |
+| `GET` or `PUT` of a policy `404` during a leave | the policy was deleted in the console: counts as left |
 | `DELETE` `400 still being used by policies` | `sysdig_rule_in_use`, binding kept |
+| `POST` with no answer, or a `5xx` | `sysdig_create_unconfirmed`, not resent: Sysdig may have created it |
+| `400` from server-side validation on a rule write | `sysdig_rule_invalid`, with Sysdig's message ([V18](#live-findings), [V21](#live-findings)) |
+| `401`, `403` | `sysdig_tenant_unauthorized`; the tenant stops |
+| DNS, TLS, timeout | `sysdig_tenant_unreachable`; the tenant stops |
 | `429` | retried after `Retry-After`, else `X-RateLimit-Reset`, else 5 seconds, up to 3 retries, then `sysdig_rate_limited` |
 | `409` on a `PUT` | a policy: read and write once more, then `sysdig_policy_write_conflict`; a rule: `sysdig_rule_write_dropped` |
+| `502`, `503`, `504` or no connection on a `GET` or `DELETE` | resent on the shared retry policy; a `POST` or `PUT` is sent once |
+| Any other answer | `sysdig_request_failed`, with the status and message |
 | Some writes landed, a later one failed | `sysdig_deploy_partial`, listing both; the next deploy finishes |
+
+The spec reads a refusal's `message` and matches only three texts, as substrings: `still being used by policies`, `refers to a rule that does not exist`, and `can not be created in or modified by individual updates`. A reworded message falls through to `sysdig_rule_invalid` or `sysdig_request_failed`, never to success.
+
+#### Unchanged rules
+
+The rule Sysdig holds is compared with the compiled body after the write check's normalisation, and an unchanged rule is sent no `PUT`. Without it every deploy would raise every rule's `version`, push policies to agents, and spend the shared 1,000-request window. The normalisation is a table of fields ([sysdig-1.1](../specs/platforms/sysdig-1.1.md#write-safety)):
+
+| Compared | Normalisation |
+|----------|---------------|
+| `name`, `description` | text, trailing white space ignored |
+| `tags` | a set |
+| `details.append`, `details.ruleType` | as sent |
+| `details.source` | absent equals `syscall`: Sysdig stores a `syscall` rule without `source` ([V15](#live-findings)), though create and update send it |
+| `details.condition.condition`, `details.output` | text, trailing white space ignored |
+| `details.priority` | case-insensitive (Sysdig answers upper case); `info` equals `informational` |
+| `details.exceptions` | absent equals `[]`; each by `name`, `fields`, `comps`, `values` |
+| `details.minimumEngineVersion` | absent equals unset |
+
+Not compared: `id`, `version`, `origin`, `versionId`, `filename`, timestamps, `details.description`, `details.condition.components`, and any key the body leaves out. [rule-sysdig-complete-1.1.get.json](../fixtures/platforms/sysdig/rule-sysdig-complete-1.1.get.json), the complete rule as Sysdig answers it, equals the update golden after this normalisation (a test).
 
 #### Reconcile
 
 With `desired` the block's `policies`, else the tenant's for the source's type, and `recorded` the ids state holds:
 
 1. join each policy in `desired` that lacks the rule;
-2. leave each policy in `recorded` that is not in `desired`;
+2. leave each policy in `recorded` that is not in `desired` (a `404` counts as left);
 3. record `desired`.
 
-A policy that holds the rule and is in neither set was joined by a person (or by 1.0): deploy leaves it and warns `sysdig_policy_unrecorded`. Moving a rule from policy 101 to 103 is one deploy: join 103, leave 101, record `[103]`.
+`desired` is recorded whole: a policy that already held the rule by hand and becomes desired is adopted, and a later change of `policies` that drops it leaves it. A policy that holds the rule and is in neither set was joined by a person (or by 1.0): deploy leaves it and warns `sysdig_policy_unrecorded`. Moving a rule from policy 101 to 103 is one deploy: join 103, leave 101, record `[103]`.
 
 ```mermaid
 sequenceDiagram
@@ -574,8 +609,12 @@ sequenceDiagram
     D->>S: GET /api/v2/policies/101
     D->>S: PUT /api/v2/policies/101 (ruleNames - name)
     D->>S: GET /api/v2/policies/101 (name absent)
-    D->>T: platforms.sysdig.sysdig-eu3 = {id 20482, policies [103]}
+    D->>T: platforms.sysdig.sysdig-eu3 = {id 20482, name, policies [103]}
 ```
+
+#### Disable
+
+Sysdig has no disabled flag on a rule; a rule in no policy does not run. `DISABLEMENT` leaves every policy in recorded ∪ desired: the one case besides a delete in which deploy removes the rule from a policy state does not record (a desired policy that held it by hand). A holder in neither set keeps the rule, which still runs there, and `sysdig_policy_unrecorded` says so. Setting `rules[].enabled: false` in each holding policy is the [alternative](#alternatives) considered.
 
 #### Replacement
 
@@ -584,25 +623,25 @@ A rename cannot be an update ([V3](#live-findings)). When the name read differs 
 | Step | Call | State after |
 |------|------|-------------|
 | 1 | preflight for the new name and the desired policies | unchanged |
-| 2 | `POST` the rule under the new name | `{id: new, policies: [], replaces: old}` |
-| 3 | join each desired policy | `{id: new, policies: desired, replaces: old}` |
-| 4 | leave every policy whose `ruleNames` holds the old name | unchanged |
-| 5 | `DELETE` the old rule | `{id: new, policies: desired}` |
+| 2 | `POST` the rule under the new name | `{id: new, name: new, policies: [], replaces: old}` |
+| 3 | join every desired policy and read each back | `{id: new, name: new, policies: desired, replaces: old}` |
+| 4 | only once every join of step 3 landed: leave every policy whose `ruleNames` holds the old name | unchanged |
+| 5 | `DELETE` the old rule | `{id: new, name: new, policies: desired}` |
 
-`replaces` keeps the old id while it is still a live rule: a run that stops between steps 2 and 5 reports `sysdig_deploy_partial` and leaves both ids in the shard, and the next deploy finishes steps 4 and 5 first. This is the pending marker the implementation issues leave to the spec: recording the new id only at the end would leave a live rule with no binding if the run stopped after the create. Memberships of the old rule that state did not record are not carried over; step 4 reports them with `sysdig_policy_unrecorded`.
+**Invariant: a detection is never in zero policies.** Steps 4 and 5 run only after every join of step 3 has landed and been read back; a failed join keeps the old rule running in its policies, keeps `replaces`, and reports `sysdig_deploy_partial`. A binding that carries `replaces` makes the next deploy resume first: preflight and step 3 again (joining whatever desired policy still lacks the new rule), and only then steps 4 and 5. `replaces` is the pending marker the implementation issues leave to the spec: recording the new id only at the end would leave a live rule with no binding if the run stopped after the create. Memberships of the old rule that state did not record are not carried over; step 4 reports them with `sysdig_policy_unrecorded`.
 
 #### Delete and prune
 
-Sysdig refuses to delete a held rule ([V5](#live-findings)), and a hand-made membership would otherwise block `DELETION` and `--prune` forever. So the delete leaves every policy whose `ruleNames` holds the rule's name, recorded or not, Sysdig-managed or not (one policy list per tenant run), and only then deletes; a `404` on the delete counts as success. An orphan shard has no block, so `--prune` reads the name with `GET /api/secure/rules/{id}`. A tuning skips the leave step: the name it carries is the tuned rule's.
+Sysdig refuses to delete a held rule ([V5](#live-findings)), and a hand-made membership would otherwise block `DELETION` and `--prune` forever. So the delete leaves every policy whose `ruleNames` holds the rule's name, recorded or not, Sysdig-managed or not (one policy list per tenant run; a `404` counts as left), and only then deletes; a `404` on the delete counts as success. The name comes from the binding, so `--prune` of an orphan needs no `GET` (a 1.0 binding, which has none, is read). A binding with `replaces` retires that rule first, then `id`, so pruning the orphan of an unfinished replacement leaves no rule running. A tuning skips the leave step: the name it carries is the tuned rule's.
 
 #### Write safety
 
 | Rule | Finding |
 |------|---------|
-| Read a policy with `GET /api/v2/policies/{id}` just before its `PUT`, send its `version`, read it back, and check the join or leave; once more on a miss or a `409`, then `sysdig_policy_write_conflict` | [V10](#live-findings), `[ibm]` |
-| Check a rule `PUT`'s answer for a higher `version` and the body sent; a `409` or a miss is `sysdig_rule_write_dropped` | [V2](#live-findings), `[ibm]` |
+| Read a policy with `GET /api/v2/policies/{id}` just before its `PUT`, send its `version`, read it back, and check the join or leave; once more on a miss or a `409`, then `sysdig_policy_write_conflict`. A policy already as wanted is not written | [V10](#live-findings), `[ibm]` |
+| Check a rule `PUT`'s answer for a higher `version` and, after the normalisation above, the rule sent; a `409` or a miss is `sysdig_rule_write_dropped` | [V2](#live-findings), `[ibm]` |
 | Retry `429` on every method, `GET`, `POST`, `PUT`, and `DELETE` alike, after `Retry-After`, `X-RateLimit-Reset`, or 5 seconds, up to 3 times | [V20](#live-findings), `[tf]` |
-| SHOULD batch agent updates: `?skipPolicyV2Msg=true` on each write, then one `forwardPolicyV2Msg` per tenant run | `[tf]`; not confirmed live |
+| MAY batch agent updates: `?skipPolicyV2Msg=true` on each write, then one `forwardPolicyV2Msg` per tenant run, sent whenever a write landed, a failed run included; a failed forward is `sysdig_forward_failed` (warning), and agents pick the changes up at their next policy sync | `[tf]`; not confirmed live ([question 9](#unresolved-questions)) |
 | List policies at most once per tenant run | [V6](#live-findings) |
 
 The read-before-write narrows the lost-update window to the time between a `GET` and its `PUT`; it cannot close it, because the tenant does not check `version` on a policy, although Sysdig's reference says it answers `409` ([Drawbacks](#drawbacks)).
@@ -610,14 +649,24 @@ The read-before-write narrows the lost-update window to the time between a `GET`
 #### Deployment state
 
 ```json
-{"id": "20482", "policies": [103]}
+{"id": "20482", "name": "Terminal shell in container (opentide)", "policies": [103]}
 ```
 
-`id` is the rule id as a canonical decimal string, `policies` the ids deploy added the rule to (ascending, distinct), and `replaces` the id a replacement is retiring. A 1.0 binding, a bare id string, reads as `{id, policies: unknown}`: the first reconcile treats the desired set as recorded, so it only joins, warns `sysdig_policy_unrecorded` for every other holder, and writes the object form.
+`id` is the rule id as a canonical decimal string, `name` the rule's name as deployed, `policies` the ids deploy recorded as desired that still hold the rule (ascending, distinct), and `replaces` the id a replacement is retiring. A 1.0 binding, a bare id string, reads as `{id, name: unknown, policies: unknown}`: the first reconcile treats the desired set as recorded, so it only joins, warns `sysdig_policy_unrecorded` for every other holder, and writes the object form.
 
 #### Plan, dry run, and `--json`
 
-A dry run sends nothing (deployment state forbids vendor calls in a dry run): it prints the rule body and the joins and leaves computed from state and the desired policies, and `replace` with both names for a rename. With a [snapshot](#10-query-validation-and-the-tenant-snapshot) it also runs the offline policy checks. `deploy --json` adds per rule and tenant `policies.join`, `policies.leave`, `policies.unrecorded`, and `replaces`. `--prune` retires orphan shards through the delete sequence above, on a `RELEASE` run as [deployment](../specs/deployment.md) requires.
+A dry run sends nothing (deployment state forbids vendor calls in a dry run): it prints the rule body and the joins and leaves computed from state and the desired policies, and `replace` with both names when the binding's `name` differs from the block's. A 1.0 binding has no name, so its dry run shows `update`; and a dry run cannot see which desired policies a person already joined, so its joins are those not recorded. With a [snapshot](#10-query-validation-and-the-tenant-snapshot) it also runs the offline policy checks. `deploy --json` adds per rule and tenant `policies.join`, `policies.leave`, `policies.unrecorded`, and `replaces`. `--prune` retires orphan shards through the delete sequence above, on a `RELEASE` run as [deployment](../specs/deployment.md) requires.
+
+#### Agent versions
+
+| Engine | Version (EU3, 2026-12-10) | Validates |
+|--------|---------------------------|-----------|
+| Linux agent | 14.8.2 | `syscall` rules on create |
+| Windows agent | 1.3.0 | `windows` rules |
+| falcocloud | 0.1.5 | agentless sources |
+
+The engine's catalogue targets these versions; syntax that needs a newer libsinsp is the warning `falco_newer_syntax`. `minimum_engine_version` is sent as `details.minimumEngineVersion` for Sysdig to compare with each agent; opentide does not check it.
 
 ### 10. Query validation and the tenant snapshot
 
@@ -628,7 +677,7 @@ A dry run sends nothing (deployment state forbids vendor calls in a dry run): it
 | `opentide validate query --live` | `supported: false`: there is no dry run ([V19](#live-findings)) |
 | `opentide query` | no |
 
-`opentide sync sysdig [--tenant <name>] [--check]` writes `.opentide/catalogs/sysdig/<tenant>/` (`meta.json`, `policies.json`, `rules.json`, `macros.json`, `lists.json`), deterministic and sorted, two-space JSON, committed by the user; `--check` writes nothing and fails when the tenant has moved on. The editor completes policies by name from it, offering only types that fit the block's source, and inserts the id with `# name`. It is the source for offline policy and macro checks. Validation resolves a bare macro or list name from the block, then the snapshot, then the bundled upstream Falco set, and reports a name none defines as `falco_unknown_macro` or `falco_unknown_list`, an error with a snapshot and a warning without: with 905 macros and 385 lists on the tenant against 379 and 141 upstream ([V17](#live-findings)), the bundled set alone would warn on most of Sysdig's names. From the snapshot, validation reports `sysdig_policy_type_mismatch` and `sysdig_policy_managed` as errors, and `sysdig_policy_missing`, `sysdig_policy_renamed`, and `sysdig_rule_name_taken` as warnings, since the snapshot may be older than the tenant. Sync paces itself by the `X-Ratelimit-*` headers: reading every definition takes more calls than one window allows.
+`opentide sync sysdig [--tenant <name>] [--check]` writes `.opentide/catalogs/sysdig/<tenant>/` (`meta.json`, `policies.json`, `rules.json` with each name's `ids` and `tunings`, `macros.json`, `lists.json`), deterministic and sorted, two-space JSON, committed by the user; `--check` writes nothing and fails when the tenant has moved on. The editor completes policies by name from it, offering only types that fit the block's source, and inserts the id with `# name`. It is the source for offline policy and macro checks. Validation resolves a bare macro or list name from the block, then the snapshot, then the bundled upstream Falco set, and reports a name none defines as `falco_unknown_macro` or `falco_unknown_list`, an error with a snapshot and a warning without: with 905 macros and 385 lists on the tenant against 379 and 141 upstream ([V17](#live-findings)), the bundled set alone would warn on most of Sysdig's names. From the snapshot, validation reports `sysdig_policy_type_mismatch` and `sysdig_policy_managed` as errors, and `sysdig_policy_missing`, `sysdig_policy_renamed`, and `sysdig_rule_name_taken` as warnings, since the snapshot may be older than the tenant. The name check uses `rules.json`'s ids: a name is taken when it is held by an id that is neither a tuning nor the one bound in state, so a deployed rule does not clash with itself. Sync paces itself by the `X-Ratelimit-*` headers: reading every definition takes more calls than one window allows.
 
 ### 11. Fixtures
 
@@ -648,35 +697,27 @@ A dry run sends nothing (deployment state forbids vendor calls in a dry run): it
 
 ### 12. Upgrade
 
-A block that declares `platform::sysdig::1.0` is read under 1.1's rules. The change is **breaking**: these 1.0 shapes are refused, each with a hint to run `opentide migrate`:
+A block that declares `platform::sysdig::1.0` is read under 1.1's rules. The change is **breaking**. These 1.0 shapes are refused, the first four with a hint to run `opentide migrate`:
 
 | 1.0 shape | Code |
 |-----------|------|
 | Block `policies` given as names | `sysdig_policy_name` |
 | Tenant `policies = ["Name", …]` | `sysdig_policy_name` |
-| `source: aws_cloudtrail` | `sysdig_source_unknown`, fix-it `awscloudtrail` |
+| `source: aws_cloudtrail`, or another source outside the registry | `sysdig_source_unknown`, fix-it `awscloudtrail` for the first |
 | A new rule with no policy, on the block or the tenant | `sysdig_policy_required` |
+| `source: observation` (1.0 accepted any source name) | `sysdig_source_managed_only` |
+| `anyof`, `allof`, or `oneof` under `syscall` or `windows` | `falco_modifier_unsupported` |
+| A macro or list neither the block nor Falco defines, once a snapshot is committed | `falco_unknown_macro`, `falco_unknown_list` (error; a warning without a snapshot) |
 
-A 1.0 block without them needs nothing. `opentide migrate` moves a workspace forward once, with `--live` or a committed snapshot to resolve policy names. It never writes to the tenant:
+Deploy also changes for every block: membership is reconciled, a rename is a replacement, and a delete first leaves every holding policy.
+
+`opentide migrate` moves a workspace forward once, with `--live` or a committed snapshot to resolve policy names. It never writes to the tenant:
 
 1. Each Sysdig block's `schema` becomes `platform::sysdig::1.1`; `source: aws_cloudtrail` becomes `awscloudtrail`.
 2. A tenant's `policies = ["Name", …]` becomes `[tenants.setup.policies]`, keyed by type, of `{ id, name }`. Each name is resolved by name and type, the type being the matched policy's own. A name that matches more than one policy is ambiguous, and so is one that matches none: the file is left unchanged and the problem reported.
 3. A block's `policies: ["Name"]` becomes integer ids with `# Name` comments, resolved by name and the policy type of the block's source on each tenant the block deploys to; different ids on two tenants are ambiguous, as above.
-4. With tenant access, each 1.0 binding becomes `{id, policies}`, recording the resolved 1.0 policies that hold the rule now. Without it, the binding reads as `policies: unknown` ([§9](#9-deploy-lifecycle)).
 
-Offline with no snapshot, migrate rewrites the schema and the source and nothing about policies, and says why. A rule with no policy needs a policy chosen by a person: migrate reports it.
-
-Before and after, on a block:
-
-```yaml
-# 1.0
-policies: [opentide runtime detections]
-# 1.1, after opentide migrate
-policies:
-- 101  # opentide runtime detections
-```
-
-In the tenant setup, `policies = ["opentide runtime detections", "opentide AWS detections"]` becomes the `[tenants.setup.policies]` table of [§8](#8-tenant-setup). A 1.0 CloudTrail rule already deployed with `aws_cloudtrail` is updated on the next deploy; if Sysdig keeps the old source, the write check reports `sysdig_rule_write_dropped` ([question 4](#unresolved-questions)).
+Deployment state needs no migration: a 1.0 binding reads as `{id, name: unknown, policies: unknown}` ([§9](#9-deploy-lifecycle)). Offline with no snapshot, migrate rewrites the schema and the source and nothing about policies, and says why. A rule with no policy, an `observation` rule, and a modifier under `syscall` need a person.
 
 ### Implementation notes
 
@@ -712,6 +753,7 @@ In the tenant setup, `policies = ["opentide runtime detections", "opentide AWS d
 | Keep 1.0's rule: never remove a rule from a policy | A moved rule keeps alerting from its old policy, and delete and prune fail forever ([V5](#live-findings)) |
 | Remove the rule from every policy that is not desired | Destroys memberships people made in the console; deploy would fight the SOC's own tuning |
 | Record policy names in deployment state | Names change; ids do not |
+| Disable by setting `rules[].enabled: false` in each holding policy | It edits memberships a person made, and a rule that looks joined everywhere is harder to read than one in no policy |
 | Rename in place with a `PUT` | Sysdig keeps the old name ([V3](#live-findings)) |
 | Create and own a policy per tenant | A policy carries scope, actions, and notification channels: it is the SOC's configuration, not one detection's ([RFC 0014](0014-sysdig-falco-platform.md#policies)) |
 | A tenant setting that allows joining Sysdig-managed policies | Sysdig's docs and provider agree a managed policy cannot take added rules ([V11](#live-findings)) |
@@ -729,7 +771,7 @@ In the tenant setup, `policies = ["opentide runtime detections", "opentide AWS d
 6. **Whether a policy's `type` can change.** *Position:* it cannot (not observed, and the console offers no way); offline `sysdig_policy_type_mismatch` is an error.
 7. **The rate-limit window's length.** *Position:* `Retry-After`, else `X-RateLimit-Reset`, else 5 seconds as the `429` says, up to 3 retries.
 8. **`observation` fields.** Sysdig's observation rules use `obs.occurs[…]` and `obs.link[…]`, which no public document describes. *Position:* custom observation rules are refused (`sysdig_source_managed_only`), so the block never needs them; a tuning of an observation rule is checked without a field catalogue.
-9. **Batched agent updates.** Whether `?skipPolicyV2Msg=true` plus one `forwardPolicyV2Msg` per run behaves on the tenant as in the Terraform provider. *Position:* SHOULD, until confirmed live.
+9. **Batched agent updates.** Whether `?skipPolicyV2Msg=true` plus one `forwardPolicyV2Msg` per run behaves on the tenant as in the Terraform provider, and whether agents pick up an unforwarded change at their next policy sync. *Position:* MAY, until confirmed live; when used, the forward is sent whenever a write landed, and a failed forward is the warning `sysdig_forward_failed`.
 10. **A stale `version`: `200` or `409`?** The tenant answers `200` (rule dropped, policy applied); Sysdig's reference documents `409`. *Position:* both are handled; the read-back and the write check catch the `200` case.
 
 ## Test plan
@@ -742,9 +784,10 @@ In the tenant setup, `policies = ["opentide runtime detections", "opentide AWS d
   3. V10: `PUT` policy A twice with the same `version`; read it back.
   4. V12 and V14: join a `syscall` rule to the `awscloudtrail` policy; create an `aws_cloudtrail` rule and look for it in the summaries.
   5. V20: send `GET /api/v2/policies` in a burst and read the `429`.
-  6. End to end: deploy the complete fixture to A; change its `policies` to B and deploy (joined B, left A, state `[B]`); add it back to A by hand and deploy (`sysdig_policy_unrecorded`, A kept); rename it and deploy (replacement, old id deleted); set `DISABLEMENT` (in no recorded policy); set `DELETION` (A left, rule deleted); deploy, delete the YAML, and `deploy --prune`.
-  7. V21, V22, V23: create a `windows` rule with a field typo; create an `observation` rule; read `GET /api/settings/falco/filters?eventSource=` for each source.
-  8. Questions 4, 5, 9, 10: `PUT` an `aws_cloudtrail` rule with `awscloudtrail`; delete a tuning of a rule a policy holds; deploy with `skipPolicyV2Msg` and check the agents' policy version; `PUT` a rule and a policy with a stale `version` and note `200` or `409`.
+  6. Replacement and prune: rename a rule and stop the run after its create; deploy again and confirm the joins are re-checked before the old rule leaves; repeat, delete the YAML, and `deploy --prune` (both rules gone).
+  7. End to end: deploy the complete fixture to A; change its `policies` to B and deploy (joined B, left A, state `[B]`); add it back to A by hand and deploy (`sysdig_policy_unrecorded`, A kept); rename it and deploy (replacement, old id deleted); set `DISABLEMENT` (in no recorded policy); set `DELETION` (A left, rule deleted); deploy, delete the YAML, and `deploy --prune`.
+  8. V21, V22, V23: create a `windows` rule with a field typo; create an `observation` rule; read `GET /api/settings/falco/filters?eventSource=` for each source.
+  9. Questions 4, 5, 9, 10: `PUT` an `aws_cloudtrail` rule with `awscloudtrail`; delete a tuning of a rule a policy holds; deploy with `skipPolicyV2Msg` and check the agents' policy version; `PUT` a rule and a policy with a stale `version` and note `200` or `409`.
 
 ## References
 

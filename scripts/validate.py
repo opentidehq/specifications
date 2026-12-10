@@ -285,6 +285,7 @@ def _check_fixtures() -> list[str]:
         FIXTURES / "platforms" / "sysdig" / "rule-sysdig-tuning-1.0.api.json",
         FIXTURES / "platforms" / "sysdig" / "tenant.toml",
         FIXTURES / "platforms" / "sysdig" / "policy-103.get.json",
+        FIXTURES / "platforms" / "sysdig" / "rule-sysdig-complete-1.1.get.json",
         FIXTURES / "platforms" / "sysdig" / "rule-sysdig-complete-1.1.create.api.json",
         FIXTURES / "platforms" / "sysdig" / "rule-sysdig-complete-1.1.update.api.json",
         FIXTURES / "platforms" / "sysdig" / "rule-sysdig-complete-1.1.join.api.json",

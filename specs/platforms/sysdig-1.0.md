@@ -1,6 +1,6 @@
 ---
 spec: platform-sysdig
-version: "1.1"
+version: "1.2"
 schema_id: platform::sysdig::1.0
 status: deprecated
 supersedes: null
@@ -360,7 +360,7 @@ Fixtures: [fixtures/platforms/sysdig.yaml](../../fixtures/platforms/sysdig.yaml)
 
 | Version | Date | Notes |
 |---------|------|-------|
-| 1.1 | 2026-12-10 | Deprecated, replaced by [sysdig-1.1](sysdig-1.1.md) ([RFC 0028](../../rfcs/0028-sysdig-live-tenant-corrections.md)). The policy-membership requirement points to 1.1's reconcile. Field contract unchanged. |
+| 1.2 | 2026-12-10 | Deprecated, replaced by [sysdig-1.1](sysdig-1.1.md) (`platform::sysdig::1.1`, [RFC 0028](../../rfcs/0028-sysdig-live-tenant-corrections.md)). The policy-membership requirement points to 1.1's reconcile. Field contract unchanged. |
 | 1.1 | 2026-11-10 | Query validation: `--live` is `supported: false`; without `--live`, `validate query` checks the Falco condition offline ([validation 1.9](../validation.md#query-validation)). Schema id unchanged. |
 | 1.0 | 2026-11-03 | Before merge: configured over the API only (no rules-file delivery; `minimum_engine_version`); the Falco language, exception rules, and list expansion follow libsinsp and Falco's rule loader exactly; `sysdig_definition_order` (macros) and `sysdig_list_in_value` replace `sysdig_definition_cycle`; a list may name a later list, as in Falco, and a list naming itself is the `sysdig_list_self_reference` advisory. |
 | 1.0 | 2026-11-02 | Initial field contract ([RFC 0014](../../rfcs/0014-sysdig-falco-platform.md), [specifications#8](https://github.com/opentidehq/specifications/issues/8)). |

@@ -724,7 +724,12 @@ def validate_sysdig_block(block: dict[str, Any]) -> list[CheckError]:
                     f"{base}.append_to_rule",
                 )
             )
-        set_keys = [key for key in _SYSDIG_TUNING_FORBIDDEN if block.get(key) not in (None, "", [])]
+        # `policies` counts as set even when empty: a tuning joins no policy.
+        set_keys = [
+            key
+            for key in _SYSDIG_TUNING_FORBIDDEN
+            if (key == "policies" and block.get(key) is not None) or block.get(key) not in (None, "", [])
+        ]
         if set_keys:
             errors.append(
                 CheckError(
@@ -737,7 +742,9 @@ def validate_sysdig_block(block: dict[str, Any]) -> list[CheckError]:
     if priority is not None and (not isinstance(priority, str) or priority.upper() not in _SYSDIG_PRIORITIES):
         errors.append(CheckError("sysdig_priority", f"{priority!r} is not a Falco priority", f"{base}.priority"))
     source = block.get("source")
-    if source in SYSDIG_MANAGED_ONLY_SOURCES:
+    if source is not None and not isinstance(source, str):
+        errors.append(CheckError("sysdig_source_unknown", f"{source!r} is not a Sysdig source", f"{base}.source"))
+    elif source in SYSDIG_MANAGED_ONLY_SOURCES:
         errors.append(
             CheckError("sysdig_source_managed_only", f"Sysdig refuses custom {source!r} rules", f"{base}.source")
         )

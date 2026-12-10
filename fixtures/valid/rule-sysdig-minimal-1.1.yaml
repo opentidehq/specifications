@@ -15,6 +15,7 @@ response:
   alert_severity: Medium
 configurations:
   sysdig:
+    enabled: true
     schema: platform::sysdig::1.1
     status: PRODUCTION
     condition: evt.type in (execve, execveat) and evt.dir = < and proc.name = nc
