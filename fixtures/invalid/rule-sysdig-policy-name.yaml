@@ -1,0 +1,18 @@
+# sysdig_policy_name: a policy given by name, as sysdig-1.0 took it.
+# Expected constraint codes: sysdig_policy_name.
+name: Policy named by its name
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000142
+  schema: rule::1.0
+  version: 1
+  created: '2026-12-10'
+  modified: '2026-12-10'
+  tlp: clear
+description: |
+  Policies are named by their Sysdig id; opentide migrate resolves names.
+configurations:
+  sysdig:
+    schema: platform::sysdig::1.1
+    status: STAGING
+    condition: proc.name = nc
+    policies: [opentide runtime detections]

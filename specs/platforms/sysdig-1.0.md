@@ -2,11 +2,15 @@
 spec: platform-sysdig
 version: "1.1"
 schema_id: platform::sysdig::1.0
-status: normative
+status: deprecated
 supersedes: null
 ---
 
 # Sysdig Secure (`platform::sysdig::1.0`)
+
+<Callout type="warning">
+**Deprecated.** Replaced by [sysdig-1.1](sysdig-1.1.md) (`platform::sysdig::1.1`), which corrects this revision from a live tenant ([RFC 0028](../../rfcs/0028-sysdig-live-tenant-corrections.md)). A block that declares `platform::sysdig::1.0` is validated and deployed under 1.1's rules; `opentide migrate` moves it forward. This file is kept as a record.
+</Callout>
 
 ## Summary
 
@@ -38,7 +42,7 @@ Deploy:
 - Requests MUST carry `Authorization: Bearer <api_token>`. Deploy MUST NOT call the Sysdig Public (Next-Gen) API for rules: it has no custom Falco rule or policy write.
 - Sysdig is state-backed. Deploy MUST follow the [deploy decisions](../deployment-state.md#deploy-decisions) of deployment state, storing the Sysdig rule id under `platforms.sysdig.<tenant>`. Deploy MUST NOT find a rule by listing remote rules or matching names.
 - Deploy MUST NOT create or delete a Sysdig policy. A named policy that does not exist fails the rule with `sysdig_policy_missing`.
-- Deploy MUST NOT remove a rule from a policy the block or the tenant does not name.
+- Superseded by [sysdig-1.1](sysdig-1.1.md#reconcile): every deploy adds the rule to each desired policy that lacks it and removes it from each policy deployment state records that is no longer desired; it leaves alone a policy state does not record, except to delete the rule, when it first leaves every policy that holds it.
 - Deploy MUST NOT write to the rule file.
 
 Query validation:
@@ -356,6 +360,7 @@ Fixtures: [fixtures/platforms/sysdig.yaml](../../fixtures/platforms/sysdig.yaml)
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.1 | 2026-12-10 | Deprecated, replaced by [sysdig-1.1](sysdig-1.1.md) ([RFC 0028](../../rfcs/0028-sysdig-live-tenant-corrections.md)). The policy-membership requirement points to 1.1's reconcile. Field contract unchanged. |
 | 1.1 | 2026-11-10 | Query validation: `--live` is `supported: false`; without `--live`, `validate query` checks the Falco condition offline ([validation 1.9](../validation.md#query-validation)). Schema id unchanged. |
 | 1.0 | 2026-11-03 | Before merge: configured over the API only (no rules-file delivery; `minimum_engine_version`); the Falco language, exception rules, and list expansion follow libsinsp and Falco's rule loader exactly; `sysdig_definition_order` (macros) and `sysdig_list_in_value` replace `sysdig_definition_cycle`; a list may name a later list, as in Falco, and a list naming itself is the `sysdig_list_self_reference` advisory. |
 | 1.0 | 2026-11-02 | Initial field contract ([RFC 0014](../../rfcs/0014-sysdig-falco-platform.md), [specifications#8](https://github.com/opentidehq/specifications/issues/8)). |

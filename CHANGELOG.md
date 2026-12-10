@@ -91,6 +91,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - `detection_model` may name `objective::1.0` or `objective::1.1`. Indirect coverage comes from `reuse` ([RFC 0011](rfcs/0011-signal-reuse.md)).
 - Initial normative spec bootstrapped from opentide `models/rule.py` (exemplar template).
 
+## workspace 1.7
+
+- `.opentide/catalogs/sysdig/<tenant>/`, the Sysdig tenant snapshot `opentide sync sysdig` writes ([RFC 0028](rfcs/0028-sysdig-live-tenant-corrections.md)).
+
 ## workspace 1.6
 
 - The deployment-state directory no longer lists Defender for Endpoint, which is removed; `microsoft_defender` keeps no shard ([RFC 0021](rfcs/0021-defender-graph-beta-detection-rules.md)).
@@ -189,6 +193,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Initial normative spec bootstrapped from opentide `deployment.toml`.
 
+## deployment-state 1.13
+
+- A Sysdig binding is `{id, policies, replaces?}`: the rule id, the policy ids deploy added the rule to, and the rule a replacement is retiring. The bare id sysdig-1.0 wrote still reads, as policies unknown ([RFC 0028](rfcs/0028-sysdig-live-tenant-corrections.md)). The shard JSON Schema gains `sysdigTenants`.
+
 ## deployment-state 1.12
 
 - `datadog` is state-backed: the Datadog detection rule id, verbatim, under `platforms.datadog.<tenant>` ([RFC 0022](rfcs/0022-datadog-cloud-siem-platform.md)). The shard JSON Schema maps `datadog` to `verbatimTenants`. Schema id unchanged.
@@ -252,6 +260,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 ## metaschema-keywords 1.0
 
 - Initial normative spec bootstrapped from opentide `generation/schema_pipeline.py`.
+
+## platforms 1.15
+
+- Sysdig moves to `platform::sysdig::1.1`; a block that declares `platform::sysdig::1.0` is read under 1.1 ([RFC 0028](rfcs/0028-sysdig-live-tenant-corrections.md)).
 
 ## platforms 1.14
 
@@ -469,6 +481,11 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Live query validation through Kibana rule preview, and the Elasticsearch checks (ES|QL pre-flight, aggregation, timestamp, and indicator match fields) before every deploy. No offline check.
 - Fixtures `fixtures/valid/rule-elastic-1.0.yaml`, `fixtures/invalid/rule-elastic-esql-index.yaml`, and `fixtures/platforms/elastic.yaml`.
 
+## platform-sysdig 1.2
+
+- `platform::sysdig::1.1` in [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md), corrected from a live Sysdig Secure SaaS tenant (EU3, 10 December 2026) ([RFC 0028](rfcs/0028-sysdig-live-tenant-corrections.md), [#132](https://github.com/opentidehq/specifications/issues/132)). Breaking: block `policies` are Sysdig policy ids (integers), and the tenant's `policies` is a table keyed by policy type of `{ id, name }` entries, `name` a label (`sysdig_policy_renamed` when it differs); policy names fail with `sysdig_policy_name` and a hint to run `opentide migrate`. A new rule needs a policy (`sysdig_policy_required`). A closed source registry of eleven sources, each with its policy type and field catalogue; `aws_cloudtrail` fails `sysdig_source_unknown` with the fix-it `awscloudtrail`, replacing `sysdig_source`. Deploy reconciles policy membership against the policy ids deployment state records, replaces a renamed rule, leaves every holding policy before a delete or prune, runs a preflight (policy exists, type fits, not Sysdig-managed unless `allow_managed_policies`, name free), reads each policy before and after its `PUT`, checks every rule `PUT`'s answer, and retries `429` on every method. `opentide sync sysdig` writes a committed tenant snapshot for offline policy, name, macro, and list checks. A `platform::sysdig::1.0` block is read under 1.1. Fixtures: the complete and minimal blocks, the tenant, a policy as read, the create, update, and join goldens, and four invalid fixtures.
+- [specs/platforms/sysdig-1.0.md](specs/platforms/sysdig-1.0.md) is deprecated; its policy-membership requirement points to 1.1's reconcile.
+
 ## platform-sysdig 1.1
 
 - `--live` is `supported: false`; without `--live`, `validate query` checks the Falco condition offline. Schema id unchanged.
@@ -625,6 +642,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Publishing organisation from the block override, otherwise `metadata.organisation.uuid`. An object with neither fails. No fallback to the API key's organisation.
 - Distribution derived from `metadata.tlp`. `max_tlp = "red"` shares TLP:RED. No sharing groups, file mode, title prefix, or extra tags in 1.0.
 - `content_hash` is the SHA-256 of the verbatim UTF-8 object document, lowercase hex.
+
+## validation 1.20
+
+- The fixture checker applies the Sysdig 1.1 constraints `sysdig_source_unknown`, `sysdig_policy_name`, `sysdig_policy_id`, and `sysdig_policy_required`, with one invalid fixture each ([RFC 0028](rfcs/0028-sysdig-live-tenant-corrections.md)).
 
 ## validation 1.19
 

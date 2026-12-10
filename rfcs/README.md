@@ -44,6 +44,7 @@ An RFC that adds or reworks a platform also follows the [platform-rfc skill](htt
 | [0025](0025-exclusions-on-every-platform.md) | Exclusions on every platform | draft |
 | [0026](0026-typed-tenant-modifiers.md) | Typed tenant modifiers | accepted |
 | [0027](0027-datadog-live-tenant-corrections.md) | Datadog 1.0 corrections from a live organisation | accepted |
+| [0028](0028-sysdig-live-tenant-corrections.md) | Sysdig 1.1, corrected from a live tenant | accepted |
 
 ## Numbering
 

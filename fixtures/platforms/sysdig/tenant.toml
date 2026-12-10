@@ -1,0 +1,23 @@
+# A Sysdig tenant for platform::sysdig::1.1 (illustrative ids).
+[platform]
+enabled = true
+identifier = "sysdig"
+name = "Sysdig Secure"
+subschema = "Sysdig Secure"
+description = "Falco rules for Sysdig Secure runtime threat detection."
+flags = []
+
+[[tenants]]
+name = "sysdig-eu3"
+description = "Sysdig Secure SaaS, EU3"
+strategies = ["PREVIEW", "RELEASE"]
+[tenants.setup]
+ssl = true
+url = "https://app.eu3.sysdig.com"
+api_token = "$SYSDIG_SECURE_API_TOKEN"
+tags = ["managed_by_opentide"]
+allow_managed_policies = false
+
+[tenants.setup.policies]
+falco = [{ id = 101, name = "opentide runtime detections" }]
+awscloudtrail = [{ id = 102, name = "opentide AWS detections" }]

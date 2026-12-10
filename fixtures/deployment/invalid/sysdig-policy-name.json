@@ -1,0 +1,14 @@
+{
+  "object_uuid": "00000000-0000-4000-8003-000000000010",
+  "platforms": {
+    "sysdig": {
+      "sysdig-eu3": {
+        "id": "20482",
+        "policies": [
+          "opentide container detections"
+        ]
+      }
+    }
+  },
+  "schema": "deployment.state::1.0"
+}

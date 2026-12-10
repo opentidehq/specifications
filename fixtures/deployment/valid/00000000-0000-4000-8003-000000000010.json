@@ -23,7 +23,12 @@
       "s1-prod": "4242"
     },
     "sysdig": {
-      "sysdig-prod": "20482"
+      "sysdig-eu3": {
+        "id": "20482",
+        "policies": [
+          103
+        ]
+      }
     }
   },
   "schema": "deployment.state::1.0"

@@ -108,6 +108,36 @@ class ShardReaderTests(unittest.TestCase):
         for platform, value in (("sysdig", 12345), ("crowdstrike", 7), ("sentinel_one", None)):
             self.assertEqual(_codes(_shard({platform: {"t": value}})), {"deployment_state_shape"})
 
+    def test_sysdig_binding_object(self) -> None:
+        """sysdig-1.1: {id, policies, replaces?}; the bare 1.0 id still reads (policies unknown)."""
+        for value in (
+            "20482",
+            {"id": "20482", "policies": []},
+            {"id": "20482", "policies": [101, 103]},
+            {"id": "20490", "policies": [103], "replaces": "20482"},
+        ):
+            self.assertEqual(_codes(_shard({"sysdig": {"t": value}})), set(), value)
+        for value in (
+            {"id": "20482"},
+            {"policies": [103]},
+            {"id": 20482, "policies": [103]},
+            {"id": "020482", "policies": [103]},
+            {"id": "20482", "policies": ["opentide container detections"]},
+            {"id": "20482", "policies": [0]},
+            {"id": "20482", "policies": [103, 103]},
+            {"id": "20482", "policies": [103], "name": "x"},
+            {"id": "20482", "policies": [103], "replaces": 20480},
+        ):
+            self.assertEqual(_codes(_shard({"sysdig": {"t": value}})), {"deployment_state_shape"}, value)
+
+    def test_sysdig_writers_write_sorted_objects(self) -> None:
+        def text(binding: object) -> str:
+            return render(_shard({"sysdig": {"t": binding}}))
+
+        self.assertEqual(writer_problems(text({"id": "1", "policies": [101, 103]})), [])
+        self.assertTrue(writer_problems(text({"id": "1", "policies": [103, 101]})))
+        self.assertTrue(writer_problems(text("1")))
+
     def test_crowdstrike_is_verbatim_but_not_blank(self) -> None:
         self.assertEqual(_codes(_shard({"crowdstrike": {"t": "00ab"}})), set())
         for value in ("", "   "):

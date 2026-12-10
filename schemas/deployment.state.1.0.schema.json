@@ -22,7 +22,7 @@
       "properties": {
         "sentinel_one": { "$ref": "#/$defs/decimalTenants" },
         "crowdstrike": { "$ref": "#/$defs/verbatimTenants" },
-        "sysdig": { "$ref": "#/$defs/decimalTenants" },
+        "sysdig": { "$ref": "#/$defs/sysdigTenants" },
         "bitdefender": { "$ref": "#/$defs/objectIdTenants" },
         "google_secops": { "$ref": "#/$defs/secopsRuleTenants" },
         "graylog": { "$ref": "#/$defs/objectIdTenants" },
@@ -45,6 +45,31 @@
         "type": "string",
         "pattern": "^(?:0|[1-9][0-9]*)$"
       }
+    },
+    "sysdigTenants": {
+      "type": "object",
+      "description": "Tenant name to a Sysdig binding (specs/platforms/sysdig-1.1.md#deployment-state): an object with the rule id, the policy ids deploy added the rule to, and the id of a rule a replacement is retiring; or the bare rule id sysdig-1.0 wrote, which readers take as policies unknown.",
+      "propertyNames": { "$ref": "#/$defs/tenantName" },
+      "additionalProperties": {
+        "oneOf": [
+          { "$ref": "#/$defs/decimalId" },
+          {
+            "type": "object",
+            "required": ["id", "policies"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "$ref": "#/$defs/decimalId" },
+              "policies": { "type": "array", "uniqueItems": true, "items": { "type": "integer", "minimum": 1 } },
+              "replaces": { "$ref": "#/$defs/decimalId" }
+            }
+          }
+        ]
+      }
+    },
+    "decimalId": {
+      "type": "string",
+      "description": "Canonical decimal integer (no sign, no leading zero), as a string.",
+      "pattern": "^(?:0|[1-9][0-9]*)$"
     },
     "objectIdTenants": {
       "type": "object",

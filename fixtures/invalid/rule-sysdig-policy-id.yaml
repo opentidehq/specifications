@@ -1,0 +1,18 @@
+# sysdig_policy_id: a policy id that is not a positive integer, and one given twice.
+# Expected constraint codes: sysdig_policy_id.
+name: Policy ids that are not ids
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000143
+  schema: rule::1.0
+  version: 1
+  created: '2026-12-10'
+  modified: '2026-12-10'
+  tlp: clear
+description: |
+  A Sysdig policy id is a positive integer, listed once.
+configurations:
+  sysdig:
+    schema: platform::sysdig::1.1
+    status: STAGING
+    condition: proc.name = nc
+    policies: [0, 101, 101]

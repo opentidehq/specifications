@@ -1,0 +1,44 @@
+{
+  "method": "PUT",
+  "path": "/api/v2/policies/103",
+  "body": {
+    "actions": [],
+    "alertId": 107180,
+    "alertVersion": 1,
+    "createdOn": 1796000000000,
+    "description": "Container rules deployed by opentide.",
+    "enabled": true,
+    "id": 103,
+    "isDefault": false,
+    "modifiedOn": 1796000000000,
+    "name": "opentide container detections",
+    "notificationChannelIds": [],
+    "origin": "Secure UI",
+    "ruleNames": [
+      "Reverse shell from a web server (opentide)",
+      "Terminal shell in container (opentide)"
+    ],
+    "rules": [
+      {
+        "createdOn": "2026-12-10T08:00:00.000000Z",
+        "enabled": true,
+        "modifiedOn": "2026-12-10T08:00:00.000000Z",
+        "ruleCreatedOn": "2026-12-10T07:59:58.000000Z",
+        "ruleModifiedOn": "2026-12-10T07:59:58.000000Z",
+        "ruleName": "Reverse shell from a web server (opentide)"
+      },
+      {
+        "ruleName": "Terminal shell in container (opentide)",
+        "enabled": true
+      }
+    ],
+    "scope": null,
+    "severity": 0,
+    "teamId": 1000,
+    "templateId": 0,
+    "templateVersion": "",
+    "type": "falco",
+    "version": 4,
+    "versionId": "0.0.0"
+  }
+}
