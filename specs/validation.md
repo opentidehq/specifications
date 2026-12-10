@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.19"
+version: "1.20"
 schema_id: null
 status: normative
 supersedes: null
@@ -106,7 +106,7 @@ A platform spec MAY list advisories: conditions that validation SHOULD report as
 | `microsoft_defender_custom_details_limit` | warning | Microsoft Defender: more than 20 custom details, or names past 4 KB |
 | `microsoft_defender_placeholder_limit` | warning | Microsoft Defender: more than three `{{Column}}` columns in the alert title or description |
 
-The conditions and their reasons are in [elastic-1.0](platforms/elastic-1.0.md#advisories), [sysdig-1.0](platforms/sysdig-1.0.md#advisories), [bitdefender-1.0](platforms/bitdefender-1.0.md#advisories), [graylog-1.0](platforms/graylog-1.0.md#advisories), [google-secops-1.0](platforms/google-secops-1.0.md#advisories), [microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#advisories), and [harfanglab-1.0](platforms/harfanglab-1.0.md#yara-profile).
+The conditions and their reasons are in [elastic-1.0](platforms/elastic-1.0.md#advisories), [sysdig-1.1](platforms/sysdig-1.1.md#diagnostics), [bitdefender-1.0](platforms/bitdefender-1.0.md#advisories), [graylog-1.0](platforms/graylog-1.0.md#advisories), [google-secops-1.0](platforms/google-secops-1.0.md#advisories), [microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#advisories), and [harfanglab-1.0](platforms/harfanglab-1.0.md#yara-profile).
 
 ### Language diagnostics
 
@@ -131,7 +131,7 @@ Commands: `opentide validate query` (offline, the default) and `opentide validat
 | `google_secops` | yes: `verifyRuleText` compiles the assembled rule and creates nothing ([google-secops-1.0](platforms/google-secops-1.0.md#query-validation)). YARA-L is also checked offline |
 | `crowdstrike` | no |
 | `harfanglab` | no. YARA is checked offline ([harfanglab-1.0](platforms/harfanglab-1.0.md#query-validation)) |
-| `sysdig` | no. The Falco condition is checked offline ([sysdig-1.0](platforms/sysdig-1.0.md#query-validation)) |
+| `sysdig` | no. The Falco condition is checked offline ([sysdig-1.1](platforms/sysdig-1.1.md#query-validation)) |
 | `bitdefender` | no. Constraints, criteria, and YARA are checked offline by `opentide validate` ([bitdefender-1.0](platforms/bitdefender-1.0.md#query-validation)) |
 | `graylog` | yes: `POST /api/search/validate`, on Graylog 6.3 to 7.2 ([graylog-1.0](platforms/graylog-1.0.md#query-validation)) |
 | `exabeam` | yes, the filter only: Exabeam Search over the last 15 minutes; the rule's condition is checked offline ([exabeam-1.0](platforms/exabeam-1.0.md#query-validation)) |
@@ -170,6 +170,11 @@ This repository’s CI (`scripts/object_fixtures.py`) is **not** `opentide valid
 | [fixtures/invalid/rule-elastic-esql-index.yaml](../fixtures/invalid/rule-elastic-esql-index.yaml) | `esql_source` (also `language` and `suppression_shape`) |
 | [fixtures/invalid/rule-search-language.yaml](../fixtures/invalid/rule-search-language.yaml) | `search_language` |
 | [fixtures/invalid/rule-sysdig-tuning-output.yaml](../fixtures/invalid/rule-sysdig-tuning-output.yaml) | `sysdig_tuning_keys` (also `sysdig_exception_shape`) |
+| [fixtures/invalid/rule-sysdig-policy-name.yaml](../fixtures/invalid/rule-sysdig-policy-name.yaml) | `sysdig_policy_name` |
+| [fixtures/invalid/rule-sysdig-policy-id.yaml](../fixtures/invalid/rule-sysdig-policy-id.yaml) | `sysdig_policy_id` |
+| [fixtures/invalid/rule-sysdig-policies-empty.yaml](../fixtures/invalid/rule-sysdig-policies-empty.yaml) | `sysdig_policy_required` |
+| [fixtures/invalid/rule-sysdig-source-unknown.yaml](../fixtures/invalid/rule-sysdig-source-unknown.yaml) | `sysdig_source_unknown` |
+| [fixtures/invalid/rule-sysdig-source-observation.yaml](../fixtures/invalid/rule-sysdig-source-observation.yaml) | `sysdig_source_managed_only` |
 | [fixtures/invalid/rule-harfanglab-sigma-and-yara.yaml](../fixtures/invalid/rule-harfanglab-sigma-and-yara.yaml) | `harfanglab_rule_kind` |
 | [fixtures/invalid/rule-harfanglab-yara-both-forms.yaml](../fixtures/invalid/rule-harfanglab-yara-both-forms.yaml) | `harfanglab_yara_form` |
 | [fixtures/invalid/rule-harfanglab-yara-include.yaml](../fixtures/invalid/rule-harfanglab-yara-include.yaml) | `yara_include` |
@@ -243,7 +248,7 @@ Sharing fixtures (`scripts/sharing_fixtures.py`) also prove the merge rule: [ove
 
 On a rule's `configurations.elastic` block the checker applies three of the [Elastic constraint codes](platforms/elastic-1.0.md#constraints), the ones the invalid Elastic fixture exercises: `language`, `esql_source`, and `suppression_shape`. They are the platform's own codes, so the checker and `opentide validate` report the same name. The other Elastic codes, and every other platform block, are left to opentide.
 
-On a rule's `configurations.sysdig` block the checker applies the [Sysdig constraint codes](platforms/sysdig-1.0.md#constraints) that need no Falco parser: `sysdig_rule_shape`, `sysdig_tuning_keys`, `sysdig_priority`, `sysdig_source`, `sysdig_exception_shape`, `sysdig_definition_name`, and `sysdig_definition_duplicate`. `sysdig_definition_order` and `sysdig_list_in_value` need the Falco tokenizer and are left to opentide.
+On a rule's `configurations.sysdig` block the checker applies the [Sysdig constraint codes](platforms/sysdig-1.1.md#constraints) that need no Falco parser or tenant, to every Sysdig block, whatever its declared revision: `sysdig_rule_shape`, `sysdig_tuning_keys`, `sysdig_priority`, `sysdig_source_unknown`, `sysdig_source_managed_only`, `sysdig_policy_name`, `sysdig_policy_id`, `sysdig_policy_required` (an empty list), `sysdig_exception_shape`, `sysdig_definition_name`, and `sysdig_definition_duplicate`. `sysdig_definition_order` and `sysdig_list_in_value` need the Falco tokenizer and are left to opentide.
 
 On a rule's `configurations.bitdefender` block the checker applies the [Bitdefender constraint codes](platforms/bitdefender-1.0.md#constraints) that need only the spec's EDR field table: `bitdefender_rule_kind`, `bitdefender_target`, `bitdefender_criterion_shape`, `bitdefender_criterion_field` (for `process`, `file`, `connection`, and `registry`), `bitdefender_criterion_relation`, `bitdefender_criterion_value`, `bitdefender_action_scope`, `bitdefender_targets_shape`, `bitdefender_severity`, `bitdefender_yara_ascii`, and `bitdefender_yara_size`, plus the parser-free YARA codes on `yara.signature`. `bitdefender_criteria_combination` and the workspace check `bitdefender_name_duplicate` are left to opentide.
 
@@ -308,6 +313,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.20 | 2026-12-10 | Sysdig 1.1 ([sysdig-1.1](platforms/sysdig-1.1.md), [RFC 0028](../rfcs/0028-sysdig-live-tenant-corrections.md)): the fixture checker applies `sysdig_source_unknown` (replacing `sysdig_source`), `sysdig_source_managed_only`, `sysdig_policy_name`, `sysdig_policy_id`, and `sysdig_policy_required`, with one invalid fixture each. |
 | 1.19 | 2026-12-10 | Datadog 1.1 ([RFC 0027](../rfcs/0027-datadog-live-tenant-corrections.md)): the language's new codes and changed severities, the constraint `datadog_case_name`, `datadog_condition_mixed` judged per group, and the tag fixture renamed `rule-datadog-tag.yaml`. |
 | 1.18 | 2026-12-04 | Datadog Cloud SIEM: `datadog` joins the `--live` allowlist (the rule validation endpoint, and Logs Search for a search); advisories `datadog_condition_mixed` and `datadog_message_template`; the Datadog search syntax diagnostics ([datadog-1.0](platforms/datadog-1.0.md), [RFC 0022](../rfcs/0022-datadog-cloud-siem-platform.md)). The fixture checker applies the Datadog constraint codes. |
 | 1.17 | 2026-12-01 | Microsoft Defender advisories `microsoft_defender_impacted_asset_identifier`, `microsoft_defender_custom_details_limit`, and `microsoft_defender_placeholder_limit`, and the checks of a Defender block against its query's output ([microsoft-defender-1.0](platforms/microsoft-defender-1.0.md) 1.2). The fixture checker applies `microsoft_defender_entity_identifier`. |

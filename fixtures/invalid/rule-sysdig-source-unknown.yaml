@@ -1,0 +1,19 @@
+# sysdig_source_unknown: aws_cloudtrail, the upstream Falco name. Sysdig accepts
+# such a rule, never runs it, and hides it; its source is awscloudtrail.
+# Expected constraint codes: sysdig_source_unknown.
+name: Root console login
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000145
+  schema: rule::1.0
+  version: 1
+  created: '2026-12-10'
+  modified: '2026-12-10'
+  tlp: clear
+description: |
+  The AWS root user signed in to the console.
+configurations:
+  sysdig:
+    schema: platform::sysdig::1.1
+    status: STAGING
+    source: aws_cloudtrail
+    condition: ct.name = ConsoleLogin and ct.user.identitytype = Root

@@ -1,0 +1,19 @@
+# sysdig_policy_required: an empty policies list. Sysdig runs a rule only
+# through a policy.
+# Expected constraint codes: sysdig_policy_required.
+name: Rule in no policy
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000144
+  schema: rule::1.0
+  version: 1
+  created: '2026-12-10'
+  modified: '2026-12-10'
+  tlp: clear
+description: |
+  A rule in no policy never runs.
+configurations:
+  sysdig:
+    schema: platform::sysdig::1.1
+    status: STAGING
+    condition: proc.name = nc
+    policies: []

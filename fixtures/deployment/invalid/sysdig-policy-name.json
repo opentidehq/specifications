@@ -1,0 +1,15 @@
+{
+  "object_uuid": "00000000-0000-4000-8003-000000000010",
+  "platforms": {
+    "sysdig": {
+      "sysdig-eu3": {
+        "id": "20482",
+        "name": "Terminal shell in container (opentide)",
+        "policies": [
+          "opentide container detections"
+        ]
+      }
+    }
+  },
+  "schema": "deployment.state::1.0"
+}
