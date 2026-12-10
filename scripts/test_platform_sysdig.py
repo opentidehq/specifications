@@ -53,7 +53,7 @@ def _codes(errors: list[Any]) -> set[str]:
 
 
 def _block(**keys: Any) -> dict[str, Any]:
-    return {"enabled": True, "schema": "platform::sysdig::1.0", "status": "STAGING", **keys}
+    return {"enabled": True, "schema": "platform::sysdig::1.1", "status": "STAGING", **keys}
 
 
 def _constraint_codes(text: str) -> list[str]:
@@ -64,7 +64,7 @@ def _constraint_codes(text: str) -> list[str]:
 class SpecShapeTests(unittest.TestCase):
     def test_frontmatter_and_sections(self) -> None:
         text = _read(SPEC)
-        self.assertIn("schema_id: platform::sysdig::1.0", text)
+        self.assertIn("schema_id: platform::sysdig::1.1", text)
         self.assertIn("status: normative", text)
         self.assertIn("supersedes: sysdig-1.0.md", text)
         headings = re.findall(r"^## (.+)$", text, flags=re.MULTILINE)
@@ -143,7 +143,7 @@ class SpecContentTests(unittest.TestCase):
     def test_reconcile_replaces_the_1_0_membership_rule(self) -> None:
         old = _read(SPEC_1_0)
         self.assertIn("status: deprecated", old)
-        self.assertIn("**Superseded**", old)
+        self.assertIn("**Deprecated.**", old)
         self.assertNotIn("Deploy MUST NOT remove a rule from a policy the block or the tenant does not name.", old)
         self.assertIn("sysdig-1.1.md#reconcile", old)
         self.assertIn("**Reconcile.**", _read(SPEC))
@@ -158,15 +158,15 @@ class ListingTests(unittest.TestCase):
     def test_platform_index(self) -> None:
         text = _read(INDEX)
         self.assertIn("opentide ships fourteen detection platform integrations.", text)
-        self.assertIn("| `sysdig` | `platform::sysdig::1.0` | [sysdig-1.1.md](sysdig-1.1.md)", text)
+        self.assertIn("| `sysdig` | `platform::sysdig::1.1` | [sysdig-1.1.md](sysdig-1.1.md)", text)
         self.assertIn("| `sysdig` | Sysdig Secure | yes* | **no**‡ | Falco condition | [sysdig-1.1](sysdig-1.1.md) |", text)
         self.assertIn("Excluded from `--live`: `crowdstrike`, `harfanglab`, `sysdig`, `bitdefender`.", text)
 
     def test_spec_index_and_llms(self) -> None:
         specs = _read(ROOT / "SPECS.md")
-        self.assertIn("| 1.2 | `platform::sysdig::1.0` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |", specs)
+        self.assertIn("| 1.2 | `platform::sysdig::1.1` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |", specs)
         self.assertIn("| 1.1 | `platform::sysdig::1.0` | deprecated | [specs/platforms/sysdig-1.0.md](specs/platforms/sysdig-1.0.md) |", specs)
-        self.assertIn("specs/platforms/sysdig-1.1.md (schema_id: platform::sysdig::1.0)", _read(ROOT / "llms.txt"))
+        self.assertIn("specs/platforms/sysdig-1.1.md (schema_id: platform::sysdig::1.1)", _read(ROOT / "llms.txt"))
         readme = _read(ROOT / "rfcs" / "README.md")
         self.assertIn("[0014](0014-sysdig-falco-platform.md)", readme)
         self.assertIn("[0028](0028-sysdig-live-tenant-corrections.md)", readme)
@@ -174,7 +174,7 @@ class ListingTests(unittest.TestCase):
     def test_rule_specs_list_the_block(self) -> None:
         for name in ("rule-1.0.md", "rule-1.1.md"):
             text = _read(ROOT / "specs" / "objects" / name)
-            self.assertIn("| `sysdig` | SysdigConfig | `platform::sysdig::1.0` | [sysdig-1.1.md]", text)
+            self.assertIn("| `sysdig` | SysdigConfig | `platform::sysdig::1.1` | [sysdig-1.1.md]", text)
 
     def test_validation_excludes_sysdig(self) -> None:
         self.assertIn("| `sysdig` | no.", _read(ROOT / "specs" / "validation.md"))

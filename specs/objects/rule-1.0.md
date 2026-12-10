@@ -109,7 +109,7 @@ Typed optional blocks keyed by platform identifier:
 | `harfanglab` | HarfangLabConfig | `platform::harfanglab::1.0` | [harfanglab-1.0.md](../platforms/harfanglab-1.0.md) |
 | `carbon_black_cloud` | CarbonBlackConfig | `platform::carbon_black_cloud::1.0` | [carbon-black-cloud-1.0.md](../platforms/carbon-black-cloud-1.0.md) |
 | `elastic` | ElasticConfig | `platform::elastic::1.0` | [elastic-1.0.md](../platforms/elastic-1.0.md) |
-| `sysdig` | SysdigConfig | `platform::sysdig::1.0` | [sysdig-1.1.md](../platforms/sysdig-1.1.md) (supersedes [sysdig-1.0.md](../platforms/sysdig-1.0.md)) |
+| `sysdig` | SysdigConfig | `platform::sysdig::1.1` | [sysdig-1.1.md](../platforms/sysdig-1.1.md) (replaces [sysdig-1.0.md](../platforms/sysdig-1.0.md)) |
 | `bitdefender` | BitdefenderConfig | `platform::bitdefender::1.0` | [bitdefender-1.0.md](../platforms/bitdefender-1.0.md) |
 | `graylog` | GraylogConfig | `platform::graylog::1.0` | [graylog-1.0.md](../platforms/graylog-1.0.md) |
 | `exabeam` | ExabeamConfig | `platform::exabeam::1.0` | [exabeam-1.0.md](../platforms/exabeam-1.0.md) |
@@ -198,7 +198,7 @@ configurations:
 
 | Version | Date | Notes |
 |---------|------|-------|
-| 1.0 | 2026-12-10 | `configurations.sysdig` follows [sysdig-1.1.md](../platforms/sysdig-1.1.md) ([RFC 0028](../../rfcs/0028-sysdig-live-tenant-corrections.md)): `policies` are Sysdig policy ids, and `source` is one of the Sysdig sources custom rules may use. The block's schema stays `platform::sysdig::1.0`; `schema_id` unchanged. |
+| 1.0 | 2026-12-10 | `configurations.sysdig` is `platform::sysdig::1.1` ([sysdig-1.1.md](../platforms/sysdig-1.1.md), [RFC 0028](../../rfcs/0028-sysdig-live-tenant-corrections.md)): `policies` are Sysdig policy ids, and `source` is one of the Sysdig sources custom rules may use. A block that declares `platform::sysdig::1.0` is read under 1.1. `schema_id` unchanged. |
 | 1.0 | 2026-12-04 | `configurations.datadog` (`DatadogConfig`, `platform::datadog::1.0`, [datadog-1.0.md](../platforms/datadog-1.0.md)) is added, and a `system: datadog` hunt is in the Datadog search syntax ([RFC 0022](../../rfcs/0022-datadog-cloud-siem-platform.md)). Additive: every existing rule stays valid, and `schema_id` stays `rule::1.0`. |
 | 1.0 | 2026-11-25 | `configurations.microsoft_defender` (`MicrosoftDefenderConfig`, `platform::microsoft_defender::1.0`, [microsoft-defender-1.0.md](../platforms/microsoft-defender-1.0.md)) replaces `configurations.defender_for_endpoint`, which is removed and is now an unknown key ([RFC 0021](../../rfcs/0021-defender-graph-beta-detection-rules.md)). `schema_id` stays `rule::1.0`. |
 | 1.0 | 2026-11-12 | `configurations.exabeam` (`ExabeamConfig`, `platform::exabeam::1.0`, [exabeam-1.0.md](../platforms/exabeam-1.0.md)) is added, and a `system: exabeam` hunt is in the Exabeam Query Language ([RFC 0018](../../rfcs/0018-exabeam-platform.md)). Additive: every existing rule stays valid, and `schema_id` stays `rule::1.0`. |
