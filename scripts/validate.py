@@ -221,6 +221,7 @@ def _check_fixtures() -> list[str]:
         FIXTURES / "invalid" / "rule-sysdig-policy-id.yaml",
         FIXTURES / "invalid" / "rule-sysdig-policies-empty.yaml",
         FIXTURES / "invalid" / "rule-sysdig-source-unknown.yaml",
+        FIXTURES / "invalid" / "rule-sysdig-source-observation.yaml",
         FIXTURES / "valid" / "rule-1.1-search-language.yaml",
         FIXTURES / "valid" / "rule-1.0-search-language.yaml",
         FIXTURES / "invalid" / "rule-search-language.yaml",

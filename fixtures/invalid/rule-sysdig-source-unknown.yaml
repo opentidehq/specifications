@@ -13,7 +13,7 @@ description: |
   The AWS root user signed in to the console.
 configurations:
   sysdig:
-    schema: platform::sysdig::1.1
+    schema: platform::sysdig::1.0
     status: STAGING
     source: aws_cloudtrail
     condition: ct.name = ConsoleLogin and ct.user.identitytype = Root

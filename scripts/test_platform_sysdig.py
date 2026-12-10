@@ -53,7 +53,7 @@ def _codes(errors: list[Any]) -> set[str]:
 
 
 def _block(**keys: Any) -> dict[str, Any]:
-    return {"enabled": True, "schema": "platform::sysdig::1.1", "status": "STAGING", **keys}
+    return {"enabled": True, "schema": "platform::sysdig::1.0", "status": "STAGING", **keys}
 
 
 def _constraint_codes(text: str) -> list[str]:
@@ -64,7 +64,7 @@ def _constraint_codes(text: str) -> list[str]:
 class SpecShapeTests(unittest.TestCase):
     def test_frontmatter_and_sections(self) -> None:
         text = _read(SPEC)
-        self.assertIn("schema_id: platform::sysdig::1.1", text)
+        self.assertIn("schema_id: platform::sysdig::1.0", text)
         self.assertIn("status: normative", text)
         self.assertIn("supersedes: sysdig-1.0.md", text)
         headings = re.findall(r"^## (.+)$", text, flags=re.MULTILINE)
@@ -78,6 +78,7 @@ class SpecShapeTests(unittest.TestCase):
                 "sysdig_tuning_keys",
                 "sysdig_priority",
                 "sysdig_source_unknown",
+                "sysdig_source_managed_only",
                 "sysdig_policy_name",
                 "sysdig_policy_id",
                 "sysdig_policy_required",
@@ -120,6 +121,7 @@ class SpecContentTests(unittest.TestCase):
             [code for code, _ in codes],
             [
                 "sysdig_tenant_policies",
+                "sysdig_source_managed_only",
                 "sysdig_policy_name",
                 "sysdig_policy_required",
                 "sysdig_policy_missing",
@@ -132,6 +134,7 @@ class SpecContentTests(unittest.TestCase):
                 "sysdig_policy_write_conflict",
                 "sysdig_rule_in_use",
                 "sysdig_rate_limited",
+                "sysdig_deploy_partial",
                 "sysdig_rule_recreated",
                 "sysdig_rule_missing",
             ],
@@ -140,6 +143,7 @@ class SpecContentTests(unittest.TestCase):
     def test_reconcile_replaces_the_1_0_membership_rule(self) -> None:
         old = _read(SPEC_1_0)
         self.assertIn("status: deprecated", old)
+        self.assertIn("**Superseded**", old)
         self.assertNotIn("Deploy MUST NOT remove a rule from a policy the block or the tenant does not name.", old)
         self.assertIn("sysdig-1.1.md#reconcile", old)
         self.assertIn("**Reconcile.**", _read(SPEC))
@@ -154,15 +158,15 @@ class ListingTests(unittest.TestCase):
     def test_platform_index(self) -> None:
         text = _read(INDEX)
         self.assertIn("opentide ships fourteen detection platform integrations.", text)
-        self.assertIn("| `sysdig` | `platform::sysdig::1.1` | [sysdig-1.1.md](sysdig-1.1.md)", text)
+        self.assertIn("| `sysdig` | `platform::sysdig::1.0` | [sysdig-1.1.md](sysdig-1.1.md)", text)
         self.assertIn("| `sysdig` | Sysdig Secure | yes* | **no**‡ | Falco condition | [sysdig-1.1](sysdig-1.1.md) |", text)
         self.assertIn("Excluded from `--live`: `crowdstrike`, `harfanglab`, `sysdig`, `bitdefender`.", text)
 
     def test_spec_index_and_llms(self) -> None:
         specs = _read(ROOT / "SPECS.md")
-        self.assertIn("| 1.2 | `platform::sysdig::1.1` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |", specs)
+        self.assertIn("| 1.2 | `platform::sysdig::1.0` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |", specs)
         self.assertIn("| 1.1 | `platform::sysdig::1.0` | deprecated | [specs/platforms/sysdig-1.0.md](specs/platforms/sysdig-1.0.md) |", specs)
-        self.assertIn("specs/platforms/sysdig-1.1.md (schema_id: platform::sysdig::1.1)", _read(ROOT / "llms.txt"))
+        self.assertIn("specs/platforms/sysdig-1.1.md (schema_id: platform::sysdig::1.0)", _read(ROOT / "llms.txt"))
         readme = _read(ROOT / "rfcs" / "README.md")
         self.assertIn("[0014](0014-sysdig-falco-platform.md)", readme)
         self.assertIn("[0028](0028-sysdig-live-tenant-corrections.md)", readme)
@@ -170,7 +174,7 @@ class ListingTests(unittest.TestCase):
     def test_rule_specs_list_the_block(self) -> None:
         for name in ("rule-1.0.md", "rule-1.1.md"):
             text = _read(ROOT / "specs" / "objects" / name)
-            self.assertIn("| `sysdig` | SysdigConfig | `platform::sysdig::1.1` |", text)
+            self.assertIn("| `sysdig` | SysdigConfig | `platform::sysdig::1.0` | [sysdig-1.1.md]", text)
 
     def test_validation_excludes_sysdig(self) -> None:
         self.assertIn("| `sysdig` | no.", _read(ROOT / "specs" / "validation.md"))
@@ -209,6 +213,7 @@ class CheckerTests(unittest.TestCase):
             ("rule-sysdig-policy-id.yaml", "sysdig_policy_id"),
             ("rule-sysdig-policies-empty.yaml", "sysdig_policy_required"),
             ("rule-sysdig-source-unknown.yaml", "sysdig_source_unknown"),
+            ("rule-sysdig-source-observation.yaml", "sysdig_source_managed_only"),
         ):
             with self.subTest(name=name):
                 path = FIXTURES / "invalid" / name
@@ -238,7 +243,8 @@ class CheckerTests(unittest.TestCase):
 
     def test_source_registry(self) -> None:
         for value in SYSDIG_SOURCES:
-            self.assertEqual(_codes(validate_sysdig_block(_block(condition="a", source=value))), set(), value)
+            expected = {"sysdig_source_managed_only"} if value == "observation" else set()
+            self.assertEqual(_codes(validate_sysdig_block(_block(condition="a", source=value))), expected, value)
         for value in ("aws_cloudtrail", "my_plugin2", "Syscall", "k8s-audit", "", "awscloudtrail_stateful", "malware", 3):
             self.assertEqual(
                 _codes(validate_sysdig_block(_block(condition="a", source=value))), {"sysdig_source_unknown"}, value
@@ -353,7 +359,7 @@ class GoldenTests(unittest.TestCase):
                 self.assertLessEqual(set(entry), {"id", "name"})
                 self.assertIsInstance(entry["id"], int)
                 self.assertGreaterEqual(entry["id"], 1)
-        self.assertIs(self.tenant["allow_managed_policies"], False)
+        self.assertNotIn("allow_managed_policies", self.tenant)
 
     def test_complete_create(self) -> None:
         rule = self._rule("rule-sysdig-complete-1.1")

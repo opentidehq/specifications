@@ -629,6 +629,8 @@ SYSDIG_SOURCES: dict[str, str] = {
     "guardduty": "guardduty",
 }
 _SYSDIG_SOURCE_FIXITS = {"aws_cloudtrail": "awscloudtrail"}
+# Sources only Sysdig-managed rules may use: Sysdig refuses a custom rule (400).
+SYSDIG_MANAGED_ONLY_SOURCES = frozenset({"observation"})
 
 
 def _blank(value: Any) -> bool:
@@ -699,10 +701,9 @@ def _sysdig_policies(policies: Any, path: str) -> list[CheckError]:
 
 
 def validate_sysdig_block(block: dict[str, Any]) -> list[CheckError]:
-    """The platform::sysdig::1.1 constraint codes that need no Falco parser or tenant.
+    """The platform::sysdig::1.0 constraint codes that need no Falco parser or tenant.
 
-    specs/platforms/sysdig-1.1.md#constraints, applied to every Sysdig block:
-    a block that still declares platform::sysdig::1.0 is read under 1.1. `sysdig_definition_order` and
+    specs/platforms/sysdig-1.1.md#constraints (spec 1.2, which supersedes sysdig-1.0.md). `sysdig_definition_order` and
     `sysdig_list_in_value` need the Falco tokenizer and are left to opentide.
     """
     errors: list[CheckError] = []
@@ -735,7 +736,11 @@ def validate_sysdig_block(block: dict[str, Any]) -> list[CheckError]:
     if priority is not None and (not isinstance(priority, str) or priority.upper() not in _SYSDIG_PRIORITIES):
         errors.append(CheckError("sysdig_priority", f"{priority!r} is not a Falco priority", f"{base}.priority"))
     source = block.get("source")
-    if source is not None and source not in SYSDIG_SOURCES:
+    if source in SYSDIG_MANAGED_ONLY_SOURCES:
+        errors.append(
+            CheckError("sysdig_source_managed_only", f"Sysdig refuses custom {source!r} rules", f"{base}.source")
+        )
+    elif source is not None and source not in SYSDIG_SOURCES:
         fixit = _SYSDIG_SOURCE_FIXITS.get(source) if isinstance(source, str) else None
         hint = f"; Sysdig's name is {fixit!r}" if fixit else ""
         errors.append(CheckError("sysdig_source_unknown", f"{source!r} is not a Sysdig source{hint}", f"{base}.source"))
@@ -2603,6 +2608,7 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "rule-sysdig-policy-id.yaml": "sysdig_policy_id",
     "rule-sysdig-policies-empty.yaml": "sysdig_policy_required",
     "rule-sysdig-source-unknown.yaml": "sysdig_source_unknown",
+    "rule-sysdig-source-observation.yaml": "sysdig_source_managed_only",
     "rule-harfanglab-sigma-and-yara.yaml": "harfanglab_rule_kind",
     "rule-harfanglab-yara-both-forms.yaml": "harfanglab_yara_form",
     "rule-harfanglab-yara-include.yaml": "yara_include",
