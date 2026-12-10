@@ -356,6 +356,11 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - `platform::defender_for_endpoint::1.0`. KQL custom detection: `query`, `alert.category`, `impacted_entities`, `scheduling` (`NRT`, `1H`, `3H`, `12H`, `24H`), response actions, and exclusions. Registry load requires `scope`.
 
+## platform-microsoft-defender 1.4
+
+- The Request body says which form an update takes ([#129](https://github.com/opentidehq/specifications/issues/129)). Since [opentide#1891](https://github.com/opentidehq/opentide/issues/1891), an update sends an explicit value for every property a key of the block can remove, so a `PATCH` resets what the block no longer sets: `[]` for every unset entity kind and automated action, `customDetails: {}`, `organizationalScope.deviceGroups: []`, and, for a query that reads a Defender XDR table, the lookback Defender applies to the frequency (`PT4H` at `PT1H`). A create still omits them. New subsection, Unset keys.
+- `rule-microsoft-defender.update.api.json`, `rule-microsoft-defender-minimal.update.api.json`, and `rule-microsoft-defender.disable.api.json` carry these values, and equal what opentide sends. The stored rule comparison is unchanged: a member the stored rule lacks matches an empty value sent. Block and schema id unchanged.
+
 ## platform-microsoft-defender 1.3
 
 - Deploy reads the stored rule before it writes ([opentide#3404](https://github.com/opentidehq/opentide/issues/3404)). It sends `GET {base}/{id}` first. A rule the tenant already holds as the body has it is not written and is reported `unchanged`. A write names the paths that differed (`changed` on `microsoft_defender_rule_updated`), so a change someone made on the tenant is visible before the deploy replaces it. A `404` on the `GET` leads to the create, as a `404` on the `PATCH` did. The new Stored rule comparison section says what is compared: durations by their seconds (`P1D` is `PT24H`), and the members Graph writes itself are ignored. New fixture `rule-microsoft-defender.get.api.json`, the update golden as Graph stores it.
