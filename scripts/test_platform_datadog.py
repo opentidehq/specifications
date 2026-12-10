@@ -583,6 +583,7 @@ class CheckerTests(unittest.TestCase):
         self.assertEqual(check(detection=new_value, queries=[{"query": "x", "name": "x", "new_value": ["@a"]}], cases=[{}]), [])
         self.assertEqual(check(detection={**new_value, "window": "5m"}, queries=[{"query": "x", "new_value": ["@a"]}], cases=[{}]), [("datadog_detection_option", "detection.window")])
         self.assertEqual(check(detection=new_value, queries=[{"query": "x", "new_value": ["@a"]}], cases=[{"condition": "a > 1"}]), [("datadog_condition", "cases[0].condition")])
+        self.assertEqual(check(detection={"method": "impossible_travel"}, queries=[{"query": "x"}], cases=[{"condition": "a > 1"}]), [("datadog_condition", "cases[0].condition")])
         self.assertEqual(check(detection=new_value, queries=[{"query": "x", "new_value": ["@a"]}], cases=[{}], signal={"keep_alive": 0, "max_duration": 0}), [])
         self.assertEqual(check(detection={**new_value, "learning": "7d", "forget_after": "1d"}, queries=[{"query": "x", "new_value": ["@a"]}], cases=[{}]), [("datadog_detection_option", "detection.forget_after")])
         self.assertEqual(check(detection={**new_value, "learning_threshold": 1}, queries=[{"query": "x", "new_value": ["@a"]}], cases=[{}]), [])

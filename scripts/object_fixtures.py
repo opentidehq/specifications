@@ -2088,8 +2088,8 @@ def validate_datadog_block(block: dict[str, Any]) -> list[CheckError]:
             if method == "threshold":
                 errors.append(CheckError("datadog_condition", "method: threshold needs a condition on every case", path))
             continue
-        if method == "new_value":
-            errors.append(CheckError("datadog_condition", "method: new_value takes no condition", f"{path}.condition"))
+        if method in ("new_value", "impossible_travel"):
+            errors.append(CheckError("datadog_condition", f"method: {method} takes no condition", f"{path}.condition"))
             continue
         any_condition = True
         if not isinstance(case["condition"], str):

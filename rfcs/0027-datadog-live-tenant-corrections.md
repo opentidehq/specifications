@@ -49,7 +49,7 @@ Every statement below was recorded against a live organisation through `POST /ap
 |---|---|---|---|
 | `a OR b c` | accepted | accepted | AND binds tighter than OR, written or implied |
 | `!@a:x`, `a && b`, `a \|\| b` | accepted | accepted | operators; lower-case `and`, `or`, `not` are words |
-| `a&&b` (no spaces) | accepted | accepted | one term, not `a AND b` |
+| `alpha&&beta`, `alpha\|\|beta`, `@a:y&&x` (no spaces) | accepted | accepted | `&&` between free-text words is AND; `\|\|` glued is part of the term; `&&` glued to a value is part of the value |
 | `@a:x&&@b:y` | 400 | 400 | — (the second `:` in the value) |
 | `*:term` | 400 (`The syntax *: is not supported here`) | accepted | — |
 | `@url:http://x:8080/y` (second unescaped colon) | 400 | 400 | `\:` escapes it |
@@ -68,7 +68,7 @@ Every statement below was recorded against a live organisation through `POST /ap
 | `learningMethod: threshold` | accepted with `learningThreshold` 0 or 1 only (`Authorized values are [0, 1]`) |
 | Anomaly `evaluationWindow` | any allowed window passes validation; every new anomaly rule is stored with 1800 |
 | Anomaly cases | a case without `condition` is accepted; percentiles 0.95, 0.99, 0.995, 0.999 only |
-| Impossible travel | `metrics` may name any field; `baselineUserLocations` without a duration is accepted; window 0 is accepted |
+| Impossible travel | `metrics` may name any field; `baselineUserLocations` without a duration is accepted; window 0 is accepted; a case `condition` is 400 `This detection method requires a case without a condition`, as under `new_value` |
 | Conditions | accepted: parentheses, `a > b`, unspaced `a>1&&b>1`, one upper-case `THEN`; refused: lower-case `then`, two `THEN`s, `THEN` with window 0, `==`, `!=`, `!`, decimals, negatives, a bare name, an unknown query |
 | Every query used | 400 `Query b must be used at least once in a case` |
 | Case names | with more than one case, an empty or blank name is 400 `Case name cannot be empty when there are multiple cases`, a repeated one `Case name must be unique`; one unnamed case is accepted |
