@@ -27,7 +27,7 @@
     ],
     "options": {
       "detectionMethod": "anomaly_detection",
-      "evaluationWindow": 900,
+      "evaluationWindow": 1800,
       "keepAlive": 3600,
       "maxSignalDuration": 86400,
       "decreaseCriticalityBasedOnEnv": false,
@@ -38,7 +38,7 @@
       }
     },
     "hasExtendedTitle": false,
-    "message": "## Goal\nOne AWS role is denied more API calls than in 99.5% of its past\nfifteen-minute periods.\n\n## Strategy\n- Query `denied` searches logs: `source:cloudtrail @error.kind:AccessDenied`\n- Detection method: anomaly, over a 15m window.\n- A case: `denied > 0.995`",
+    "message": "## Goal\nOne AWS role is denied more API calls than in 99.5% of its past\nfifteen-minute periods.\n\n## Strategy\n- Query `denied` searches logs: `source:cloudtrail @error.kind:AccessDenied`\n- Detection method: anomaly, over a 30m window.\n- A case: `denied > 0.995`",
     "tags": [
       "source:cloudtrail",
       "tactic:ta0007-discovery",

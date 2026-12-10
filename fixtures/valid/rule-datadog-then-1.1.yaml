@@ -1,0 +1,39 @@
+name: Okta brute force, then a login from another account
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000130
+  schema: rule::1.0
+  version: 1
+  created: "2026-12-10"
+  modified: "2026-12-10"
+  tlp: clear
+  author: Detection Engineering
+description: |
+  Many failed Okta logins for a user, or denied MFA pushes, then a
+  successful login for the same user within the window.
+techniques:
+  - T1110
+response:
+  alert_severity: High
+configurations:
+  datadog:
+    schema: platform::datadog::1.0
+    status: PRODUCTION
+    queries:
+      - name: failed
+        query: source:okta @evt.name:user.session.start @evt.outcome:FAILURE
+        group_by: ["@usr.email"]
+      - name: denied
+        query: source:okta @evt.name:user.authentication.auth_via_mfa @outcome.reason:"User rejected Okta push verify"
+        group_by: ["@usr.email"]
+      - name: success
+        query: source:okta @evt.name:user.session.start @evt.outcome:SUCCESS
+        group_by: ["@usr.email"]
+    detection:
+      window: 30m
+    cases:
+      - name: brute force then success
+        condition: (failed > 10 || denied > 3) THEN success > 0
+      - name: more failures than successes
+        severity: low
+        condition: failed > success
+    tags: ["Team:Identity"]

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Consistency tests for specs/languages/datadog-1.0.md and fixtures/languages/datadog/.
 
-There is no reference checker here: the spec records what opentide 1.2.0 implements, and its
+There is no reference checker here: the spec records what opentide implements, and its
 fixtures were proved with that release (see the spec's Examples). The tests tie the spec's
 diagnostics table, its fixtures and its examples to one another. With OPENTIDE set to an
 opentide binary, they also run its offline check on every fixture.
@@ -33,15 +33,20 @@ CODES = {
     "datadog_lowercase_operator": "warning",
     "datadog_curly_quote": "warning",
     "datadog_wildcard_in_phrase": "warning",
-    "datadog_unescaped_colon": "warning",
+    "datadog_unescaped_colon": "error",
     "datadog_symbol_operator": "warning",
     "datadog_detached_operator": "warning",
-    "datadog_full_text_in_rule": "warning",
+    "datadog_full_text_in_rule": "error",
+    "datadog_comparison_without_colon": "error",
+    "datadog_duration_in_rule": "warning",
+    "datadog_cidr_as_value": "warning",
+    "datadog_slash_regex": "warning",
+    "datadog_or_free_text": "warning",
     "datadog_calculated_field_in_rule": "warning",
     "datadog_pipelines_only": "warning",
     "datadog_unknown_attribute": "hint",
 }
-RULE_ONLY = {"datadog_full_text_in_rule", "datadog_calculated_field_in_rule"}
+RULE_ONLY = {"datadog_full_text_in_rule", "datadog_calculated_field_in_rule", "datadog_duration_in_rule", "datadog_cidr_as_value"}
 # Invalid fixtures that show the warning form of an error code: mixed range brackets.
 WARNING_FORM = {"datadog_range.search.datadog"}
 # The HighlightSpec legend, opentide's highlights/spec.toml (0.3.3).
@@ -83,7 +88,7 @@ def _diagnostic_rows() -> list[list[str]]:
 class SpecShapeTests(unittest.TestCase):
     def test_frontmatter(self) -> None:
         front = _read(SPEC).split("---", 2)[1]
-        for line in ("spec: language-datadog", 'version: "1.0"', "schema_id: null", "status: normative", "supersedes: null"):
+        for line in ("spec: language-datadog", 'version: "1.1"', "schema_id: null", "status: normative", "supersedes: null"):
             self.assertIn(f"\n{line}\n", front)
 
     def test_sections_in_order(self) -> None:
@@ -95,8 +100,8 @@ class SpecShapeTests(unittest.TestCase):
         for profile in PROFILES:
             self.assertIn(f"| `{profile}` |", _section(text, "### Profiles", "### Lexical structure"))
 
-    def test_unverified_behaviour_names_the_probes(self) -> None:
-        section = _section(_read(SPEC), "### Unverified behaviour", "### Catalogues")
+    def test_recorded_behaviour_names_the_probes(self) -> None:
+        section = _section(_read(SPEC), "### Behaviour recorded on a tenant", "### Catalogues")
         self.assertIn("opentidehq/opentide#1918", section)
         self.assertIn("open question 2", section)
 

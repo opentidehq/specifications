@@ -1755,10 +1755,13 @@ DATADOG_BLOCK_KEYS = frozenset(
     }
 )
 DATADOG_QUERY_KEYS = frozenset(
-    {"query", "name", "from", "group_by", "keep_missing_groups", "count_distinct", "sum", "max", "new_value"}
+    {"query", "name", "from", "group_by", "keep_missing_groups", "count_distinct", "sum", "max", "new_value", "location"}
 )
 DATADOG_DETECTION_KEYS = frozenset(
-    {"method", "window", "learning", "forget_after", "bucket", "tolerance", "detect_ip_transitions"}
+    {
+        "method", "window", "learning", "learning_threshold", "forget_after", "bucket", "tolerance",
+        "baseline_user_locations", "detect_ip_transitions",
+    }
 )
 DATADOG_CASE_KEYS = frozenset({"name", "condition", "severity", "notify"})
 DATADOG_SIGNAL_KEYS = frozenset(
@@ -1770,20 +1773,27 @@ DATADOG_WINDOWS = {
 }
 DATADOG_BUCKETS = {"5m": 300, "10m": 600, "15m": 900, "30m": 1800, "1h": 3600, "3h": 10800}
 DATADOG_ANOMALY_LEARNING = {"1h": 1, "6h": 6, "12h": 12, "1d": 24, "2d": 48, "7d": 168, "14d": 336}
+DATADOG_ANOMALY_WINDOW = "30m"
+DATADOG_ANOMALY_PERCENTILES = ("0.95", "0.99", "0.995", "0.999")
+DATADOG_LEARNING_THRESHOLDS = (0, 1)
+DATADOG_LOCATION = "@network.client.geoip"
 DATADOG_METHODS = ("threshold", "new_value", "anomaly", "impossible_travel")
 DATADOG_METHOD_KEYS = {
     "threshold": (),
-    "new_value": ("learning", "forget_after"),
+    "new_value": ("learning", "learning_threshold", "forget_after"),
     "anomaly": ("learning", "bucket", "tolerance"),
-    "impossible_travel": ("learning", "detect_ip_transitions"),
+    "impossible_travel": ("learning", "baseline_user_locations", "detect_ip_transitions"),
 }
-DATADOG_METHOD_OPTIONS = ("learning", "forget_after", "bucket", "tolerance", "detect_ip_transitions")
+DATADOG_METHOD_OPTIONS = (
+    "learning", "learning_threshold", "forget_after", "bucket", "tolerance", "baseline_user_locations", "detect_ip_transitions",
+)
 DATADOG_MEASURES = ("count_distinct", "sum", "max", "new_value")
 DATADOG_SEVERITIES = ("info", "low", "medium", "high", "critical")
 DATADOG_SOURCES = ("logs", "audit", "events", "signals")
 DATADOG_DEFAULTS = {"method": "threshold", "window": "5m", "keep_alive": "1h", "max_duration": "1d", "new_value_learning": "1d"}
 DATADOG_QUERY_NAME = re.compile(r"[a-z][a-z0-9_]*\Z")
-_DATADOG_CONDITION_TOKEN = re.compile(r"\s*(?:(&&|\|\|)|(>=|<=|>|<)|([0-9][0-9.]*)|([A-Za-z0-9_]+)|(\S))")
+DATADOG_TAG = re.compile(r"[A-Za-z0-9][A-Za-z0-9_\-:./]*\Z")
+_DATADOG_CONDITION_TOKEN = re.compile(r"\s*(?:(&&|\|\|)|(>=|<=|>|<)|([0-9][0-9.]*)|([A-Za-z0-9_]+)|([()])|(\S))")
 _DATADOG_NUMBER = re.compile(r"[0-9]+(?:\.[0-9]+)?\Z")
 
 
@@ -1817,21 +1827,22 @@ def datadog_query_names(block: dict[str, Any]) -> list[str]:
 
 
 def datadog_tag_problem(tag: str) -> str | None:
-    """Why Datadog would refuse or rewrite a tag, if it would."""
+    """Why Datadog would refuse a tag, if it would (specs/platforms/datadog-1.0.md#constraints): case is kept."""
     if len(tag) > 200:
         return f"{tag[:24]!r} is {len(tag)} characters, more than 200"
-    if not (tag[:1].isascii() and tag[:1].islower()):
-        return f"{tag!r} does not start with a lower-case letter"
-    if any(ch.isupper() for ch in tag):
-        return f"{tag!r} has upper case, which Datadog lowers: write it in lower case"
-    bad = next((ch for ch in tag if not (("a" <= ch <= "z") or ch.isdigit() and ch.isascii() or ch in "_-:./")), None)
-    if bad is not None:
-        return f"{tag!r} holds {bad!r}, which Datadog rewrites: use a-z, 0-9, _, -, :, . or /"
+    if not DATADOG_TAG.match(tag):
+        return f"{tag!r} does not start with a letter or a digit, or holds a character other than ASCII letters, digits, _, -, :, . or /"
+    if tag.endswith(":"):
+        return f"{tag!r} ends with ':': give the key its value"
     return None
 
 
 def parse_datadog_condition(text: str) -> tuple[list[tuple[str, str, str]], list[str]]:
-    """specs/platforms/datadog-1.0.md#the-condition-grammar: (comparisons, logical operators), or ValueError."""
+    """specs/platforms/datadog-1.0.md#the-condition-grammar: (comparisons, operators), or ValueError.
+
+    Each comparison is (query, operator, right side: a number or a query name). Each operator is
+    `&&`, `||` or `THEN`, with `(` and `)` kept in place so a caller can tell the groups apart.
+    """
     tokens: list[tuple[str, str]] = []
     at = 0
     while at < len(text):
@@ -1839,34 +1850,102 @@ def parse_datadog_condition(text: str) -> tuple[list[tuple[str, str, str]], list
         if match is None:  # only trailing whitespace is left
             break
         at = match.end()
-        logic, compare, number, word, other = match.groups()
+        logic, compare, number, word, paren, other = match.groups()
         if other is not None:
-            if other in "()":
-                raise ValueError("Datadog does not document parentheses in a condition")
             raise ValueError(f"unexpected {other!r}")
-        kind = "logic" if logic else "compare" if compare else "number" if number else "word"
+        kind = (
+            "logic" if logic else "compare" if compare else "number" if number
+            else "paren" if paren else "then" if word == "THEN" else "word"
+        )
         tokens.append((kind, match.group(match.lastindex or 0)))
     comparisons: list[tuple[str, str, str]] = []
     operators: list[str] = []
+    depth = 0
+    thens = 0
     index = 0
-    while True:
-        part = tokens[index : index + 3]
-        if [kind for kind, _ in part] != ["word", "compare", "number"]:
-            if part and part[0][0] == "number":
-                raise ValueError("the query name comes first: a > 3, not 3 < a")
-            raise ValueError("a comparison is a query name, >, >=, < or <=, and a number")
-        if not DATADOG_QUERY_NAME.match(part[0][1]):
-            raise ValueError(f"{part[0][1]!r} is not a query name")
-        if not _DATADOG_NUMBER.match(part[2][1]):
-            raise ValueError(f"{part[2][1]!r} is not a number")
-        comparisons.append((part[0][1], part[1][1], part[2][1]))
-        index += 3
-        if index == len(tokens):
-            return comparisons, operators
-        if tokens[index][0] != "logic":
-            raise ValueError("comparisons are joined by && or ||")
-        operators.append(tokens[index][1])
+    expect_operand = True
+    while index < len(tokens):
+        kind, value = tokens[index]
+        if expect_operand:
+            if kind == "paren" and value == "(":
+                depth += 1
+                operators.append("(")
+                index += 1
+                continue
+            part = tokens[index : index + 3]
+            if [k for k, _ in part][:2] != ["word", "compare"] or len(part) < 3 or part[2][0] not in ("number", "word"):
+                if part and part[0][0] == "number":
+                    raise ValueError("the query name comes first: a > 3, not 3 < a")
+                raise ValueError("a comparison is a query name, >, >=, < or <=, and a number or a query name")
+            for k, v in (part[0], part[2]):
+                if k == "word" and not DATADOG_QUERY_NAME.match(v):
+                    raise ValueError(f"{v!r} is not a query name")
+                if k == "number" and not _DATADOG_NUMBER.match(v):
+                    raise ValueError(f"{v!r} is not a number")
+            comparisons.append((part[0][1], part[1][1], part[2][1]))
+            index += 3
+            expect_operand = False
+            continue
+        if kind == "paren" and value == ")":
+            if depth == 0:
+                raise ValueError("a ) closes no (")
+            depth -= 1
+            operators.append(")")
+            index += 1
+            continue
+        if kind == "logic":
+            operators.append(value)
+        elif kind == "then":
+            if depth:
+                raise ValueError("THEN orders two whole conditions, not inside parentheses")
+            thens += 1
+            if thens > 1:
+                raise ValueError("a condition holds at most one THEN")
+            operators.append("THEN")
+        else:
+            raise ValueError("comparisons are joined by &&, || or one THEN (upper case)")
         index += 1
+        expect_operand = True
+    if expect_operand:
+        raise ValueError("the condition ends where a comparison is expected")
+    if depth:
+        raise ValueError("a ( is not closed")
+    return comparisons, operators
+
+
+def datadog_condition_mixed(operators: list[str]) -> bool:
+    """Whether one group (between a pair of parentheses, or either side of THEN) uses both && and ||."""
+    stack: list[set[str]] = [set()]
+    for operator in operators:
+        if operator == "(":
+            stack.append(set())
+        elif operator == ")":
+            if {"&&", "||"} <= stack.pop():
+                return True
+        elif operator == "THEN":
+            if {"&&", "||"} <= stack[-1]:
+                return True
+            stack[-1] = set()
+        else:
+            stack[-1].add(operator)
+    return any({"&&", "||"} <= group for group in stack)
+
+
+def _datadog_method_window(detection: dict[str, Any], method: str | None, base: str, errors: list[CheckError]) -> int | None:
+    """The window as Datadog holds it: None under new_value (it has none), 30 minutes under anomaly."""
+    written = detection.get("window")
+    if method == "new_value":
+        if written is not None:
+            errors.append(CheckError("datadog_detection_option", "method: new_value has no window: remove it", f"{base}.detection.window"))
+        return None
+    if written is None:
+        return DATADOG_WINDOWS[DATADOG_ANOMALY_WINDOW if method == "anomaly" else DATADOG_DEFAULTS["window"]]
+    window = datadog_window(written)
+    if window is None:
+        errors.append(CheckError("datadog_duration", f"window is one of {', '.join(DATADOG_WINDOWS)}", f"{base}.detection.window"))
+    elif method == "anomaly" and window != DATADOG_WINDOWS[DATADOG_ANOMALY_WINDOW]:
+        errors.append(CheckError("datadog_duration", "under anomaly, window is 30m: Datadog stores it whatever is sent", f"{base}.detection.window"))
+    return DATADOG_WINDOWS[DATADOG_ANOMALY_WINDOW] if method == "anomaly" else window
 
 
 def validate_datadog_block(block: dict[str, Any]) -> list[CheckError]:
@@ -1900,9 +1979,7 @@ def validate_datadog_block(block: dict[str, Any]) -> list[CheckError]:
                 f"{base}.detection.method",
             )
         )
-    window = datadog_window(detection.get("window", DATADOG_DEFAULTS["window"]))
-    if window is None:
-        errors.append(CheckError("datadog_duration", f"window is one of {', '.join(DATADOG_WINDOWS)}", f"{base}.detection.window"))
+    window = _datadog_method_window(detection, method, base, errors)
     if method is not None:
         takes = DATADOG_METHOD_KEYS[method]
         for key in detection:
@@ -1918,16 +1995,27 @@ def validate_datadog_block(block: dict[str, Any]) -> list[CheckError]:
             if not ok:
                 errors.append(CheckError("datadog_duration", f"learning is not a {method} learning duration", f"{base}.detection.learning"))
         if method == "new_value":
-            if "forget_after" not in detection:
+            forget = detection.get("forget_after")
+            if forget is None:
                 errors.append(CheckError("datadog_detection_option", "method: new_value needs forget_after, 1d to 30d", f"{base}.detection"))
-            elif datadog_days(detection["forget_after"], 1) is None:
+            elif datadog_days(forget, 1) is None:
                 errors.append(CheckError("datadog_duration", "forget_after is 1d to 30d, in whole days", f"{base}.detection.forget_after"))
+            elif (learned := datadog_days(detection.get("learning"), 0)) is not None and datadog_days(forget, 1) < learned:  # type: ignore[operator]
+                errors.append(CheckError("datadog_detection_option", "forget_after is shorter than learning", f"{base}.detection.forget_after"))
+            if "learning_threshold" in detection:
+                threshold = detection["learning_threshold"]
+                if isinstance(threshold, bool) or threshold not in DATADOG_LEARNING_THRESHOLDS:
+                    errors.append(CheckError("datadog_detection_option", "learning_threshold is 0 or 1", f"{base}.detection.learning_threshold"))
+                elif "learning" in detection:
+                    errors.append(CheckError("datadog_detection_option", "learning and learning_threshold are exclusive", f"{base}.detection.learning_threshold"))
         if method == "anomaly":
             if "bucket" in detection and detection["bucket"] not in DATADOG_BUCKETS:
                 errors.append(CheckError("datadog_duration", "bucket is 5m, 10m, 15m, 30m, 1h or 3h", f"{base}.detection.bucket"))
             tolerance = detection.get("tolerance")
             if "tolerance" in detection and (isinstance(tolerance, bool) or not isinstance(tolerance, int) or not 1 <= tolerance <= 5):
                 errors.append(CheckError("datadog_detection_option", "tolerance is a whole number, 1 to 5", f"{base}.detection.tolerance"))
+        if method == "impossible_travel" and "learning" in detection and detection.get("baseline_user_locations") is False:
+            errors.append(CheckError("datadog_detection_option", "learning is the baseline's duration; baseline_user_locations: false turns it off", f"{base}.detection.learning"))
 
     # queries
     names = datadog_query_names(block)
@@ -1949,11 +2037,8 @@ def validate_datadog_block(block: dict[str, Any]) -> list[CheckError]:
         if isinstance(group_by, list):
             grouped.update(item for item in group_by if isinstance(item, str))
         new_value = query.get("new_value")
-        if "name" in query:
-            if not isinstance(query["name"], str) or not DATADOG_QUERY_NAME.match(query["name"]):
-                errors.append(CheckError("datadog_query_name", f"{query['name']!r} is not a query name: [a-z][a-z0-9_]*", f"{path}.name"))
-            elif new_value is not None:
-                errors.append(CheckError("datadog_query_name", "a new_value query takes no name", f"{path}.name"))
+        if "name" in query and (not isinstance(query["name"], str) or not DATADOG_QUERY_NAME.match(query["name"])):
+            errors.append(CheckError("datadog_query_name", f"{query['name']!r} is not a query name: [a-z][a-z0-9_]*", f"{path}.name"))
         name = names[index]
         if name in seen:
             errors.append(CheckError("datadog_query_name", f"two queries go by the name {name!r}", f"{path}.name" if "name" in query else path))
@@ -1969,9 +2054,19 @@ def validate_datadog_block(block: dict[str, Any]) -> list[CheckError]:
             errors.append(CheckError("datadog_measure", "new_value lists one to 5 fields", f"{path}.new_value"))
         if method == "impossible_travel" and measures:
             errors.append(CheckError("datadog_measure", "impossible_travel measures the distance itself: remove the measure", f"{path}.{measures[0]}"))
+        if "location" in query:
+            location = query["location"]
+            if method is not None and method != "impossible_travel":
+                errors.append(CheckError("datadog_measure", f"location goes with method: impossible_travel, not {method}", f"{path}.location"))
+            elif not isinstance(location, str) or not location.strip():
+                errors.append(CheckError("datadog_measure", "location names a field", f"{path}.location"))
 
     # cases
     cases = block.get("cases") if isinstance(block.get("cases"), list) else []
+    used: set[str] = set()
+    every_condition_read = True
+    any_condition = False
+    case_names: set[str] = set()
     for index, case in enumerate(cases):
         path = f"{base}.cases[{index}]"
         if not isinstance(case, dict):
@@ -1979,40 +2074,81 @@ def validate_datadog_block(block: dict[str, Any]) -> list[CheckError]:
             continue
         case = _present(case)
         errors.extend(_unknown_keys(case, DATADOG_CASE_KEYS, path))
+        if len(cases) > 1:
+            label = case.get("name")
+            if not isinstance(label, str) or not label.strip():
+                errors.append(CheckError("datadog_case_name", "a rule with several cases names each one", f"{path}.name" if "name" in case else path))
+            elif label in case_names:
+                errors.append(CheckError("datadog_case_name", f"two cases go by the name {label!r}", f"{path}.name"))
+            else:
+                case_names.add(label)
         if "severity" in case and case["severity"] not in DATADOG_SEVERITIES:
             errors.append(CheckError("datadog_severity", f"{case['severity']!r} is not {', '.join(DATADOG_SEVERITIES)}", f"{path}.severity"))
         if "condition" not in case:
-            if method in ("threshold", "anomaly"):
-                errors.append(CheckError("datadog_condition", f"method: {method} needs a condition on every case", path))
+            if method == "threshold":
+                errors.append(CheckError("datadog_condition", "method: threshold needs a condition on every case", path))
             continue
+        if method == "new_value":
+            errors.append(CheckError("datadog_condition", "method: new_value takes no condition", f"{path}.condition"))
+            continue
+        any_condition = True
         if not isinstance(case["condition"], str):
+            every_condition_read = False
             errors.append(CheckError("datadog_condition", "a condition is a string", f"{path}.condition"))
             continue
         try:
-            comparisons, _ = parse_datadog_condition(case["condition"])
+            comparisons, operators = parse_datadog_condition(case["condition"])
         except ValueError as exc:
+            every_condition_read = False
             errors.append(CheckError("datadog_condition", f"the condition does not parse: {exc}", f"{path}.condition"))
             continue
-        for name, op, number in comparisons:
-            if name not in names:
-                errors.append(CheckError("datadog_condition", f"{name!r} names no query: the queries are {', '.join(names)}", f"{path}.condition"))
+        for query, op, right in comparisons:
+            right_is_query = not right[:1].isdigit()
+            for read in (query, right) if right_is_query else (query,):
+                if read not in names:
+                    every_condition_read = False
+                    errors.append(CheckError("datadog_condition", f"{read!r} names no query: the queries are {', '.join(names)}", f"{path}.condition"))
+                used.add(read)
             if method == "anomaly":
                 if op in ("<", "<="):
                     errors.append(CheckError("datadog_condition", f"{op} is documented for threshold rules only", f"{path}.condition"))
-                if not 0 < float(number) < 1:
-                    errors.append(CheckError("datadog_condition", f"under anomaly, {name} is a percentile between 0 and 1", f"{path}.condition"))
+                if right_is_query or not any(abs(float(right) - float(p)) < 1e-9 for p in DATADOG_ANOMALY_PERCENTILES):
+                    errors.append(CheckError("datadog_condition", f"under anomaly, {query} is compared with 0.95, 0.99, 0.995 or 0.999", f"{path}.condition"))
+            elif method == "threshold" and not right_is_query and "." in right:
+                errors.append(CheckError("datadog_condition", f"under threshold, {query} is compared with a whole number", f"{path}.condition"))
+        if "THEN" in operators and window == 0:
+            errors.append(CheckError("datadog_condition", "THEN is refused when detection.window is 0", f"{path}.condition"))
+    if any_condition and every_condition_read and method in ("threshold", "anomaly"):
+        for index, query in enumerate(queries):
+            if names[index] not in used:
+                named = isinstance(query, dict) and "name" in query
+                errors.append(
+                    CheckError("datadog_condition", f"no case's condition uses the query {names[index]!r}", f"{base}.queries[{index}].name" if named else f"{base}.queries[{index}]")
+                )
 
     # signal
     signal = block.get("signal")
     signal = _present(signal) if isinstance(signal, dict) else {}
     errors.extend(_unknown_keys(signal, DATADOG_SIGNAL_KEYS, f"{base}.signal"))
+    seconds: dict[str, int | None] = {}
     for key in ("keep_alive", "max_duration"):
-        seconds = datadog_window(signal.get(key, DATADOG_DEFAULTS[key]))
-        if seconds is None:
+        seconds[key] = datadog_window(signal.get(key, DATADOG_DEFAULTS[key]))
+        if seconds[key] is None:
             errors.append(CheckError("datadog_duration", f"{key} is one of {', '.join(DATADOG_WINDOWS)}", f"{base}.signal.{key}"))
-        elif window is not None and seconds < window:
-            at = f"{base}.signal.{key}" if key in signal else f"{base}.detection.window"
-            errors.append(CheckError("datadog_window_order", f"detection.window is longer than signal.{key}", at))
+    order: dict[str, str] = {}
+    for key in ("keep_alive", "max_duration"):
+        at = f"{base}.signal.{key}" if key in signal else f"{base}.detection.window"
+        value = seconds[key]
+        if value is None:
+            continue
+        if method == "threshold" and window == 0 and value != 0:
+            order.setdefault(at, f"a threshold window of 0 keeps no signal open: signal.{key} is 0 with it")
+        elif window is not None and not (method == "threshold" and window == 0) and value < window:
+            order.setdefault(at, f"detection.window is longer than signal.{key}")
+    if seconds["keep_alive"] is not None and seconds["max_duration"] is not None and seconds["max_duration"] < seconds["keep_alive"]:
+        at = f"{base}.signal.max_duration" if "max_duration" in signal or "keep_alive" not in signal else f"{base}.signal.keep_alive"
+        order.setdefault(at, "signal.max_duration is shorter than signal.keep_alive")
+    errors.extend(CheckError("datadog_window_order", message, at) for at, message in order.items())
     for index, field in enumerate(signal.get("group_by") or []):
         if isinstance(field, str) and field not in grouped:
             errors.append(CheckError("datadog_signal_group_by", f"{field!r} is in no query's group_by", f"{base}.signal.group_by[{index}]"))
@@ -2037,9 +2173,13 @@ def datadog_advisories(block: dict[str, Any]) -> list[CheckError]:
             _, operators = parse_datadog_condition(condition)
         except ValueError:
             continue
-        if "&&" in operators and "||" in operators:
+        if datadog_condition_mixed(operators):
             found.append(
-                CheckError("datadog_condition_mixed", "the condition mixes && and ||, whose precedence Datadog does not document", f"configurations.datadog.cases[{index}].condition")
+                CheckError(
+                    "datadog_condition_mixed",
+                    "one group of the condition mixes && and ||, whose precedence Datadog does not document",
+                    f"configurations.datadog.cases[{index}].condition",
+                )
             )
     return found
 
@@ -2455,5 +2595,6 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "rule-datadog-signal-group-by.yaml": "datadog_signal_group_by",
     "rule-datadog-condition-order.yaml": "datadog_condition",
     "rule-datadog-severity.yaml": "datadog_severity",
-    "rule-datadog-tag-case.yaml": "datadog_tag",
+    "rule-datadog-case-name.yaml": "datadog_case_name",
+    "rule-datadog-tag.yaml": "datadog_tag",
 }

@@ -1,0 +1,56 @@
+{
+  "method": "POST",
+  "path": "/api/v2/security_monitoring/rules",
+  "body": {
+    "name": "Okta login from a new ASN",
+    "type": "log_detection",
+    "isEnabled": true,
+    "queries": [
+      {
+        "name": "asn",
+        "query": "source:okta @evt.name:user.session.start @evt.outcome:SUCCESS",
+        "dataSource": "logs",
+        "aggregation": "new_value",
+        "groupByFields": [
+          "@usr.email"
+        ],
+        "distinctFields": [],
+        "metrics": [
+          "@network.client.geoip.as.domain"
+        ]
+      }
+    ],
+    "cases": [
+      {
+        "name": "",
+        "status": "medium",
+        "notifications": []
+      }
+    ],
+    "options": {
+      "detectionMethod": "new_value",
+      "evaluationWindow": 0,
+      "keepAlive": 0,
+      "maxSignalDuration": 0,
+      "decreaseCriticalityBasedOnEnv": false,
+      "newValueOptions": {
+        "forgetAfter": 30,
+        "learningMethod": "threshold",
+        "learningThreshold": 1
+      }
+    },
+    "hasExtendedTitle": false,
+    "message": "## Goal\nA user logs in to Okta from an autonomous system not seen for them,\nonce one value has been learned.\n\n## Strategy\n- Query `asn` searches logs: `source:okta @evt.name:user.session.start @evt.outcome:SUCCESS`\n- Detection method: new_value.\n- A case.",
+    "tags": [
+      "source:okta",
+      "tactic:ta0001-initial-access",
+      "tactic:ta0003-persistence",
+      "tactic:ta0004-privilege-escalation",
+      "tactic:ta0005-stealth",
+      "technique:t1078-valid-accounts",
+      "security:attack",
+      "opentide_uuid:00000000-0000-4000-8003-000000000131",
+      "managed-by:opentide"
+    ]
+  }
+}
