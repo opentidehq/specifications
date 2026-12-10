@@ -42,6 +42,7 @@ An RFC that adds or reworks a platform also follows the [platform-rfc skill](htt
 | [0023](0023-backtesting-and-alert-budgets.md) | Backtesting and alert budgets | draft |
 | [0024](0024-drift-detection.md) | Drift detection: reconciling tenants with the repository | draft |
 | [0025](0025-exclusions-on-every-platform.md) | Exclusions on every platform | draft |
+| [0026](0026-typed-tenant-modifiers.md) | Typed tenant modifiers | accepted |
 
 ## Numbering
 

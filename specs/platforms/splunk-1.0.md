@@ -1,6 +1,6 @@
 ---
 spec: platform-splunk
-version: "1.0"
+version: "1.1"
 schema_id: platform::splunk::1.0
 status: normative
 supersedes: null
@@ -39,7 +39,7 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 | `trigger` | [SplunkTrigger](#trigger-splunktrigger) | optional | null | Alert threshold, severity, and throttling. |
 | `actions` | [SplunkActions](#actions-splunkactions) | optional | null | Notable, risk, and email actions. |
 | `correlation_search` | boolean | optional | null | Force the Enterprise Security correlation-search action on or off. `null` follows the tenant. |
-| `advanced` | map[string, any] | optional | null | Extra `savedsearches.conf` keys, stringified at deploy. Hidden from templates. Generated schema marks the field deprecated in favour of the nested blocks. |
+| `advanced` | map[string, any] | optional | null | Extra `savedsearches.conf` keys, stringified at deploy. Hidden from templates. Generated schema marks the field deprecated in favour of the nested blocks. A [modifier](../modifiers.md) writes a key that no field sets here: `advanced."alert.expires"`. |
 | `search` | string | optional | null | Legacy v2 search string. Hidden from templates. Kept after it is copied to `query`. |
 | `cron_schedule` | string | optional | null | Legacy v2 cron. Hidden from templates. Kept after it is copied into `scheduling.schedule.cron`. |
 
@@ -104,7 +104,11 @@ An unmapped value is sent as `3`.
 
 ### `actions` (SplunkActions)
 
-Notable and risk are sent only when the tenant has Enterprise Security enabled. Email is always eligible. A tenant modifier may still clear the allowed action list.
+Notable and risk are sent only when the tenant has Enterprise Security enabled. Email is always eligible.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `allowed` | list[string] | optional | The actions of the tenant's `actions_enabled` (its `default_actions` included) this rule may trigger. Unset: every one. `[]`: none. A name the tenant does not enable is ignored. A [modifier](../modifiers.md) sets it to narrow a rule's actions by status, flag or tenant. |
 
 #### `actions.notable`
 
@@ -180,13 +184,14 @@ The saved-search description is the Tide rule `description`. `response.responder
 | `DELETION` | Handled by deploy's removal path for the saved search |
 | any other | Saved search enabled |
 
-Tenant modifiers in `splunk.toml` overlay `savedsearches.conf` keys after the block is compiled. Default modifiers fill gaps. Status, tenant, and flag modifiers overwrite.
+Tenant modifiers in `splunk.toml` edit the block before it is compiled, as on every platform ([modifiers](../modifiers.md)). Splunk has no overlay of its own: a `savedsearches.conf` key is a path under `advanced`, gap-filling is `fill`, and the 1.2.0 `allowed_actions` is `actions.allowed`.
 
 ## Relationships
 
 - [platforms](index.md) — shared fields
 - [rule-1.0.md](../objects/rule-1.0.md) — parent object
 - [configuration.md](../configuration.md) — tenant `correlation_searches`, `frequency_scheduling`, `actions_enabled`
+- [modifiers.md](../modifiers.md) — tenant `[[modifiers]]`, which edit this block per tenant
 - [validation.md](../validation.md) — SPL query validation
 
 ## Defaults & overrides
@@ -251,3 +256,4 @@ Fixtures: [fixtures/platforms/splunk.yaml](../../fixtures/platforms/splunk.yaml)
 | Version | Date | Notes |
 |---------|------|-------|
 | 1.0 | 2026-09-30 | Initial field contract, including the splunk::2.x normalisation the engine already applies. |
+| 1.1 | 2026-12-10 | Optional `actions.allowed`. Tenant modifiers edit the block through [modifiers](../modifiers.md); Splunk's own `savedsearches.conf` overlay, its gap-filling defaults and `allowed_actions` are removed ([RFC 0026](../../rfcs/0026-typed-tenant-modifiers.md)). `schema_id` stays `platform::splunk::1.0`. |

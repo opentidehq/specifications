@@ -16,6 +16,7 @@
 - specs/metadata.md
 - specs/workspace.md
 - specs/configuration.md
+- specs/modifiers.md (tenant [[modifiers]]: guard, set/fill/prefix/suffix/unset, paths, per-tenant validation, codes)
 - specs/deployment.md
 - specs/deployment-state.md (schema_id: deployment.state::1.0)
 - specs/metaschema-keywords.md
