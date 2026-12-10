@@ -113,17 +113,17 @@ A Sysdig policy has a **type**, and a policy runs only rules of the sources its 
 |----------|-------------|--------------|-----------------|----------------|
 | `syscall` | `falco` | yes | libsinsp's syscall fields (`proc.`, `evt.`, `fd.`, `container.`, `k8s.`, …); `eventSource=syscall` (302 fields) | [syscall](#output) |
 | `observation` | `falco` | **no**: managed-only | none public (`obs.occurs[…]`, `obs.link[…]`) | — |
-| `awscloudtrail` | `awscloudtrail` | yes | Sysdig `aws-cloudtrail/`: `ct.`, `s3.`, `ec2.`, `ecr.`, `iam.`, `aws.`; `eventSource=awscloudtrail` (96) | [awscloudtrail](#output) |
+| `awscloudtrail` | `awscloudtrail` | yes | Sysdig `aws-cloudtrail/`: `ct.`, `s3.`, `ec2.`, `ecr.`, `iam.`; `eventSource=awscloudtrail` (96 entries, 94 distinct names: `iam.role` and `iam.policy` are served twice) | [awscloudtrail](#output) |
 | `azure_platformlogs` | `azure_platformlogs` | yes | Sysdig `azure/`: `azure.`, with `jevt.value[/ptr]`; `eventSource=azure_platformlogs` (5; the docs page lists 17) | the rule name |
 | `azure_entra` | `azure_entra` | yes | Sysdig `entra/`: `entra.`; `eventSource=azure_entra` (96) | the rule name |
 | `gcp_auditlog` | `gcp_auditlog` | yes | Sysdig `gcp-audit/`: `gcp.`; `eventSource=gcp_auditlog` (6; the docs page lists 25) | the rule name |
-| `k8s_audit` | `k8s_audit` | yes | Sysdig `kube-audit/`: `ka.`, `k8s.`; `eventSource=k8s_audit` (81) | [k8s_audit](#output) |
+| `k8s_audit` | `k8s_audit` | yes | Sysdig `kube-audit/`: `ka.`; `eventSource=k8s_audit` (81; no `k8s.` field) | [k8s_audit](#output) |
 | `okta` | `okta` | yes | Sysdig `okta/`: `okta.`; `eventSource=okta` (70) | the rule name |
 | `github` | `github` | yes | Sysdig `github/`: `github.`; `eventSource=github` (41) | the rule name |
 | `windows` | `windows` | yes, validated by the Windows agent | `eventSource=windows` (154) | the rule name |
 | `guardduty` | `guardduty` | yes | Sysdig `guardduty/`: `guardduty.`; `eventSource=guardduty` (105) | the rule name |
 
-Every agentless source also takes the JSON classes `json.` and `jevt.`.
+Every agentless source also takes the JSON classes `json.` and `jevt.`. The ten `aws.` fields are served only for `aws_cloudtrail`, a source Sysdig never runs, so no source of the registry has them. A field list served with a name twice counts that name once.
 
 *Field reference* names the page of Sysdig's [Falco Reference Library](https://docs.sysdig.com/en/sysdig-secure/falco-reference-library/) for the source, and the `eventSource` value of the tenant's field reference, `GET /api/settings/falco/filters?eventSource=<source>`, which answers each field's `name`, `description`, `type`, `operators`, and `modifierOperators` (field counts on 10 December 2026). The field catalogue the engine checks a block against offline is generated from that reference and from the docs pages, dated, into opentide's bundled `data/catalogs/sysdig/`, one file per source; a snapshot adds no fields. The tenant serves only 5 fields for `azure_platformlogs` and 6 for `gcp_auditlog` (10 December 2026), so the docs pages fill those two (17 and 25 fields). An unknown `eventSource` answers the union of every source's fields (1,023), so the generator MUST NOT use it for a source outside the registry. The same reference gives each field's `modifierOperators`, from which the engine checks `anyof`, `allof`, and `oneof` ([Falco language](#falco-language)).
 
