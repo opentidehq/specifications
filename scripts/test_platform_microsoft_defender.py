@@ -79,7 +79,7 @@ QUERY_CHECKS = [
     ("microsoft_defender_nrt_query", "warning"),
     ("microsoft_defender_xdr_schedule", "warning"),
 ]
-DIAGNOSTICS = ["microsoft_defender_rule_absent", "microsoft_defender_rule_conflict"]
+DIAGNOSTICS = ["microsoft_defender_rule_absent", "microsoft_defender_rule_unread", "microsoft_defender_rule_conflict"]
 
 STATUS = {"PREVIEW": "enabled", "RELEASE": "enabled", "UNIVERSAL": "enabled", "DISABLEMENT": "disabled"}
 TACTICS = [
@@ -313,7 +313,7 @@ class SpecShapeTests(unittest.TestCase):
         self.assertEqual(meta["spec"], "platform-microsoft-defender")
         self.assertEqual(meta["schema_id"], SCHEMA)
         self.assertEqual(meta["status"], "normative")
-        self.assertEqual(meta["version"], "1.4")
+        self.assertEqual(meta["version"], "1.5")
         self.assertEqual(meta["supersedes"], "null")
         for needle in ("defender_for_endpoint", "defender-for-endpoint", "legacy binding", "opentide migrate"):
             self.assertNotIn(needle, text)
@@ -738,6 +738,57 @@ class StoredRuleTests(unittest.TestCase):
             self.assertIn(prop, SERVER_MEMBERS[""])
 
 
+class DryRunTests(unittest.TestCase):
+    """The Dry run section (1.5, opentide#3437): reads only, and the outcome of each answer."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.spec = _read(SPEC)
+        cls.section = _section(cls.spec, "Dry run", "####")
+
+    def test_a_dry_run_never_writes(self) -> None:
+        self.assertIn("MUST NOT send a write (`PATCH`, `POST`, or `DELETE`)", self.section)
+        self.assertIn("sends `GET {base}/{id}` for each rule", self.section)
+        self.assertIn("Without credentials", self.section)
+        self.assertIn("makes no call", self.section)
+        self.assertIn("each rule is read by its id", self.section)
+
+    def test_each_answer_has_its_outcome(self) -> None:
+        rows = re.findall(r"^  \| (`?[^|]+?`?(?:, [^|]+)?) \| ([^|]+) \| ([^|]+) \|$", self.section, flags=re.MULTILINE)
+        self.assertEqual(
+            [tuple(cell.strip() for cell in row) for row in rows if row[0].startswith("`")],
+            [
+                ("`404`", "`create`", "`absent` (a real run warns `microsoft_defender_rule_absent`)"),
+                ("`200`, the stored rule is the body", "`unchanged`", "`unchanged`"),
+                ("`200`, the stored rule differs", "`update`, with `changed`", "`disable`, with `changed`"),
+            ],
+        )
+
+    def test_the_outcomes_are_in_the_plan_table(self) -> None:
+        table = _section(self.spec, "Plan, dry run, and `--json`", "####")
+        self.assertIn(
+            "| Dry run with credentials, `--json` `changes[].outcome` | `create`, `update`, or `unchanged` | "
+            "`disable`, `unchanged`, or `absent` | not read |",
+            table,
+        )
+
+    def test_a_failed_read_is_a_warning(self) -> None:
+        self.assertIn("warns `microsoft_defender_rule_unread`", self.section)
+        self.assertIn("does not fail the dry run", self.section)
+        diagnostics = _section(self.spec, "Diagnostics")
+        self.assertIn("| `microsoft_defender_rule_unread` | warning | deploy `--dry-run` |", diagnostics)
+
+    def test_the_read_is_retried(self) -> None:
+        self.assertIn("[Errors and retries](#errors-and-retries)", self.section)
+        retries = _section(self.spec, "Errors and retries", "####")
+        self.assertIn("retried for `GET` and `DELETE` only", retries)
+
+    def test_history_names_the_issue(self) -> None:
+        history = _section(self.spec, "History", "##")
+        self.assertRegex(history, r"\| 1\.5 \| \d{4}-\d{2}-\d{2} \| A \[dry run\]\(#dry-run\)")
+        self.assertIn("opentide#3437", history)
+
+
 class CompleteBlockTests(unittest.TestCase):
     """The complete block: every key of every field table, in the spec's Examples and in the fixture."""
 
@@ -864,7 +915,7 @@ class CheckerTests(unittest.TestCase):
 class IndexTests(unittest.TestCase):
     def test_rows(self) -> None:
         specs = _read(ROOT / "SPECS.md")
-        self.assertIn("| Microsoft Defender platform | 1.4 | `platform::microsoft_defender::1.0` | normative | [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md) |", specs)
+        self.assertIn("| Microsoft Defender platform | 1.5 | `platform::microsoft_defender::1.0` | normative | [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md) |", specs)
         self.assertIn("| Defender for Endpoint platform (removed) | 1.4 | `platform::defender_for_endpoint::1.0` | deprecated | [specs/platforms/defender-for-endpoint-1.0.md](specs/platforms/defender-for-endpoint-1.0.md) |", specs)
         index = _read(PLATFORMS / "index.md")
         self.assertIn("| `microsoft_defender` | `platform::microsoft_defender::1.0` | [microsoft-defender-1.0.md](microsoft-defender-1.0.md) |", index)

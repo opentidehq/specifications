@@ -1,6 +1,6 @@
 ---
 spec: platform-microsoft-defender
-version: "1.4"
+version: "1.5"
 schema_id: platform::microsoft_defender::1.0
 status: normative
 supersedes: null
@@ -475,7 +475,7 @@ Per rule and per tenant the run selected, with `{base}` = `https://graph.microso
 - Graph also answers `409` when another rule holds the display name or the alert title ("A detection rule with this name, title, or rule ID already exists."), and keeps both reserved for a disabled rule too. When the `PATCH` sent after the `409` answers `404`, no rule has the id, so the `409` was such a rule: most often one an earlier opentide release created (under the bare uuid in 1.0.0, or in 0.x), or one created by hand. Deploy MUST then fail the rule on that tenant with `microsoft_defender_rule_conflict` and Graph's message, and MUST NOT retry. Any other answer to that `PATCH` is handled as the first `PATCH`'s would be.
 - Any other non-2xx answer fails that rule on that tenant. Deploy continues with other tenants and rules and exits 1.
 - A `404` on the `GET {base}/{id}` or the `PATCH` is the only signal that the rule is absent. Deploy MUST NOT list remote rules or match display names to find it.
-- No create needs deployment state, so `deployment_state_ignored` and `deployment_state_unpersisted` never refuse a `microsoft_defender` create. A dry run makes no call and shows the write it would make ([Plan, dry run, and `--json`](#plan-dry-run-and---json)).
+- No create needs deployment state, so `deployment_state_ignored` and `deployment_state_unpersisted` never refuse a `microsoft_defender` create. A dry run writes nothing: with the tenant's credentials it sends only the `GET`, without them it makes no call ([Dry run](#dry-run)).
 - `--prune` retires a deleted `microsoft_defender` rule by `DELETE {base}/{id}`, as Sentinel and Elastic do ([deployment.md](../deployment.md#retiring-deleted-rules)).
 
 #### Errors and retries
@@ -492,9 +492,29 @@ Per rule and per tenant the run selected, with `{base}` = `https://graph.microso
 | Plan (text) | `create or update` | `disable` | `delete` |
 | `--json` `changes[].action` | `upsert` | `disable` | `delete` |
 | Dry run `api_request` | the `PATCH {base}/{id}` with its body | the same, `status: disabled` | the `DELETE {base}/{id}` |
+| Dry run with credentials, `--json` `changes[].outcome` | `create`, `update`, or `unchanged` | `disable`, `unchanged`, or `absent` | not read |
+| Dry run with credentials, plan (text) | `create`, `update`, or `unchanged`; an update's row adds `changes <changed>` | `disable`, `unchanged`, or `absent`; a disable's row adds `changes <changed>` | `delete` |
 | Real run | `created`, `updated`, or `unchanged` | `disabled`, `unchanged`, or skipped (`microsoft_defender_rule_absent`) | `deleted`, or skipped ("already gone") |
 
-A dry run makes no call and shows the write it would make: the `PATCH`, which a real run sends only when the stored rule differs. The `GET` before it and the `POST` a `404` leads to are not shown. Whether an active rule is created, updated, or unchanged is known only from Graph's answers.
+`api_request` is always the write a real run would make: the `PATCH`, which a real run sends only when the stored rule differs. The `POST` a `404` leads to is not shown.
+
+#### Dry run
+
+`opentide deploy --dry-run` MUST NOT send a write (`PATCH`, `POST`, or `DELETE`) to any tenant. What else it sends depends on the tenant's credentials:
+
+- **Without credentials** (any `$NAME` the tenant's `setup` names is unset), the dry run makes no call. Its plan shows the action and `api_request` of each rule, with no `outcome`, and its warnings name the unset variables.
+- **With credentials** (every `$NAME` the tenant's `setup` names is set), the dry run signs in once per tenant and sends `GET {base}/{id}` for each rule of an active status or a `DISABLEMENT` the plan sends to that tenant, one at a time in plan order. It compares the answer with the rule's update body as [Deploy](#deploy) does ([Stored rule comparison](#stored-rule-comparison)) and reports, per rule and tenant, what a real run would do:
+
+  | Answer to the `GET` | Active status | `DISABLEMENT` |
+  |---------------------|---------------|---------------|
+  | `404` | `create` | `absent` (a real run warns `microsoft_defender_rule_absent`) |
+  | `200`, the stored rule is the body | `unchanged` | `unchanged` |
+  | `200`, the stored rule differs | `update`, with `changed` | `disable`, with `changed` |
+
+  `changed` lists the paths a write would replace, in Graph's names, as the real run's `microsoft_defender_rule_updated` event does: `--json` gives them as a list on the rule's `changes[]` row, and the plan (text) on the rule's row (`changes schedule.frequency, detectionAction.alertTemplate.entityMappings`). A `DELETION`, and a rule `--prune` retires, are not read.
+- The `GET` is retried as [Errors and retries](#errors-and-retries) says: it is idempotent. A read that fails (a sign-in Entra ID refuses, a connection that could not be made, or any answer other than `200` or `404`) writes nothing and does not fail the dry run: the rule's row keeps its action with no `outcome`, and the dry run warns `microsoft_defender_rule_unread` with the tenant, the rule id, and Graph's status and message. A failed sign-in warns once for the tenant, and none of its rules is read.
+- The plan's counts (`summary`, the outcome line) stay those of the actions: an `unchanged` rule is still counted as the plan's `upsert` or `disable`.
+- The reads need the permission the deploy has (`CustomDetection.ReadWrite.All`). Deploy MUST NOT list the tenant's rules to answer a dry run: each rule is read by its id.
 
 #### Stored rule comparison
 
@@ -515,6 +535,7 @@ Anything else counts as a difference, so a value the comparison cannot read lead
 | Code | Level | Raised by | Meaning |
 |------|-------|-----------|---------|
 | `microsoft_defender_rule_absent` | warning | deploy | `DISABLEMENT` found no rule with the rule id on the tenant. Nothing is created. |
+| `microsoft_defender_rule_unread` | warning | deploy `--dry-run` | A dry run with credentials could not read the rule on the tenant (a refused sign-in, no connection, or an answer other than `200` or `404` to its `GET`): the plan shows the write without what it would change ([Dry run](#dry-run)). Nothing is written, and the dry run does not fail. |
 | `microsoft_defender_rule_conflict` | error | deploy | Graph answered a create `409` and no rule has the rule id: another rule most likely holds the display name or the alert title ([Deploy](#deploy)). The rule fails on that tenant; delete that rule in the Defender portal, or rename both its name and its alert title, then deploy again. |
 
 Every code carries the platform identifier, `microsoft_defender_`, as every other platform's codes do (`google_secops_`, `bitdefender_`).
@@ -778,6 +799,7 @@ Fixtures:
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.5 | 2026-12-10 | A [dry run](#dry-run) with the tenant's credentials reads each rule it would write ([opentide#3437](https://github.com/opentidehq/opentide/issues/3437)): `GET {base}/{id}` only, never a write, and reports `create`, `update` or `disable` with the paths that differ (`changed`), `unchanged`, or `absent` per rule and tenant, from the [stored rule comparison](#stored-rule-comparison) deploy uses. Without credentials a dry run still makes no call. A read that fails warns `microsoft_defender_rule_unread` and leaves the rule's plan as it was. No block or request body change. Schema id unchanged. |
 | 1.4 | 2026-12-10 | An update sends an explicit value for every property a key of the block can remove, as opentide does since [opentide#1891](https://github.com/opentidehq/opentide/issues/1891): `[]` for every unset entity kind and automated action, `customDetails: {}`, `organizationalScope: {"deviceGroups": []}`, and, for a query that reads a Defender XDR table, the lookback Defender applies to the frequency. A create still omits them. New subsection [Unset keys](#unset-keys); the Requirements, the `entities`, `actions`, `scope`, and `schedule` sections, and Defaults & overrides say the same. The update and disable goldens now carry these values, as opentide sends them ([#129](https://github.com/opentidehq/specifications/issues/129)). Block and schema id unchanged. |
 | 1.3 | 2026-12-10 | Deploy reads before it writes ([opentide#3404](https://github.com/opentidehq/opentide/issues/3404)): `GET {base}/{id}` first; a rule the tenant already holds as the body has it is not written and is reported `unchanged`; a write names the paths that differed (`changed`), so a change made on the tenant is seen before the deploy replaces it. The [stored rule comparison](#stored-rule-comparison) ignores the members Graph writes itself and reads durations by their seconds. A `404` on the `GET` is the absent rule. New [Properties the beta docs do not list](#properties-the-beta-docs-do-not-list): `detectionRule.contentProvenance` ([opentide#3426](https://github.com/opentidehq/opentide/issues/3426)). New fixture `rule-microsoft-defender.get.api.json`. No block or request body change. Schema id unchanged. |
 | 1.2 | 2026-12-01 | What opentide 1.1 learned on tenants ([opentide#1895](https://github.com/opentidehq/opentide/issues/1895)). The Defender rule id is `opentide-` and the lowercase canonical `metadata.uuid`, because Graph refuses an id that begins with a digit ([opentide#1886](https://github.com/opentidehq/opentide/issues/1886)); a rule under another id is not addressed, and a create blocked by another rule's display name or alert title fails with `microsoft_defender_rule_conflict`. New constraint `microsoft_defender_entity_identifier`: a `registry_values` mapping sets `key` (observed, [opentide#1884](https://github.com/opentidehq/opentide/issues/1884)), with every kind's evidence in [Entity identifiers](#entity-identifiers). New advisories `microsoft_defender_impacted_asset_identifier`, `microsoft_defender_custom_details_limit`, and `microsoft_defender_placeholder_limit` ([opentide#1890](https://github.com/opentidehq/opentide/issues/1890)). [Query checks](#query-checks) of the block against its query's output ([opentide#1885](https://github.com/opentidehq/opentide/issues/1885), [opentide#1890](https://github.com/opentidehq/opentide/issues/1890)). An unset `alert.grouping` or `incident` is sent as Graph's default (`alertPerEvent`, `false`), not omitted ([opentide#1891](https://github.com/opentidehq/opentide/issues/1891), [#112](https://github.com/opentidehq/specifications/issues/112)). The goldens' URL and create `id` change; a minimal fixture and its update golden, and an invalid fixture, are added. Schema id unchanged. |
