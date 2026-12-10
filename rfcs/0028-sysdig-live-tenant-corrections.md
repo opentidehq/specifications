@@ -121,7 +121,7 @@ Sysdig does not document `/api/secure/rules` or `/api/v2/policies` in its own pu
 | V20 | `429` on a burst | `[live]` | `X-Ratelimit-*` headers; the message says to retry in 5 seconds |
 | V21 | `source: windows` custom rules are accepted and validated | `[live]` | Validated by Windows agent 1.3.0; a field typo is `400` `filter_check called with nonexistent field` |
 | V22 | `source: observation` custom rules are refused | `[live]` | `400` `Rules with a source=observation can not be created in or modified by individual updates`; only Sysdig-managed policies hold them |
-| V23 | The tenant serves a field reference per source | `[live]` | `GET /api/settings/falco/filters?eventSource=<source>` answers `name`, `description`, `type`, `operators`, `modifierOperators` per field: `syscall` 302, `awscloudtrail` 96, `azure_entra` 96, `guardduty` 105, `k8s_audit` 81, `okta` 70, `github` 41, `windows` 154; an unknown source answers the union, 1,023 |
+| V23 | The tenant serves a field reference per source | `[live]` | `GET /api/settings/falco/filters?eventSource=<source>` answers `name`, `description`, `type`, `operators`, `modifierOperators` per field: `syscall` 302, `awscloudtrail` 96, `azure_entra` 96, `guardduty` 105, `k8s_audit` 81, `okta` 70, `github` 41, `windows` 154, `azure_platformlogs` 5, `gcp_auditlog` 6 (whose docs pages list 17 and 25); an unknown source answers the union, 1,023 |
 | V24 | Sysdig's own rules use undocumented event types | `[live-read]` | `evt.type` values such as `dns` |
 
 ### What the tenant leaves open
@@ -623,16 +623,23 @@ A rename cannot be an update ([V3](#live-findings)). When the name read differs 
 | Step | Call | State after |
 |------|------|-------------|
 | 1 | preflight for the new name and the desired policies | unchanged |
-| 2 | `POST` the rule under the new name | `{id: new, name: new, policies: [], replaces: old}` |
-| 3 | join every desired policy and read each back | `{id: new, name: new, policies: desired, replaces: old}` |
-| 4 | only once every join of step 3 landed: leave every policy whose `ruleNames` holds the old name | unchanged |
-| 5 | `DELETE` the old rule | `{id: new, name: new, policies: desired}` |
+| 2 | `POST` the rule under the new name | `{id: new, name: new, policies: [], replaces: old, replaces_name: old name}` |
+| 3 | join every desired policy and read each back | `{id: new, name: new, policies: desired, replaces: old, replaces_name: old name}` |
+| 4 | only once every join of step 3 landed: retire the old rule, first leaving every policy whose `ruleNames` holds `replaces_name` | unchanged |
+| 5 | `DELETE` the old rule | `{id: new, name: new, policies: desired}` (`replaces` and `replaces_name` dropped) |
 
 **Invariant: a detection is never in zero policies.** Steps 4 and 5 run only after every join of step 3 has landed and been read back; a failed join keeps the old rule running in its policies, keeps `replaces`, and reports `sysdig_deploy_partial`. A binding that carries `replaces` makes the next deploy resume first: preflight and step 3 again (joining whatever desired policy still lacks the new rule), and only then steps 4 and 5. `replaces` is the pending marker the implementation issues leave to the spec: recording the new id only at the end would leave a live rule with no binding if the run stopped after the create. Memberships of the old rule that state did not record are not carried over; step 4 reports them with `sysdig_policy_unrecorded`.
 
 #### Delete and prune
 
-Sysdig refuses to delete a held rule ([V5](#live-findings)), and a hand-made membership would otherwise block `DELETION` and `--prune` forever. So the delete leaves every policy whose `ruleNames` holds the rule's name, recorded or not, Sysdig-managed or not (one policy list per tenant run; a `404` counts as left), and only then deletes; a `404` on the delete counts as success. The name comes from the binding, so `--prune` of an orphan needs no `GET` (a 1.0 binding, which has none, is read). A binding with `replaces` retires that rule first, then `id`, so pruning the orphan of an unfinished replacement leaves no rule running. A tuning skips the leave step: the name it carries is the tuned rule's.
+Sysdig refuses to delete a held rule ([V5](#live-findings)), and a hand-made membership would otherwise block `DELETION` and `--prune` forever. The spec has two procedures:
+
+| Procedure | Steps | Used by |
+|-----------|-------|---------|
+| Retire one rule (an id and its name) | leave every policy whose `ruleNames` holds the name, recorded or not, Sysdig-managed or not (a `404` counts as left; a tuning skips this); then `DELETE` the id (a `404` counts as deleted) | a replacement's steps 4 and 5, for the old rule only |
+| Delete the binding | retire `replaces` under `replaces_name`, when present; retire `id` under `name`; remove the binding | `DELETION`, `--prune` |
+
+The names come from the binding, so `--prune` of an orphan needs no `GET`; a binding without them (a 1.0 binding, or `replaces` without `replaces_name`) reads the name with `GET /api/secure/rules/{id}`. Retiring `replaces` first, under its own name, means pruning the orphan of an unfinished replacement leaves no rule running. One policy list per tenant run serves every retire.
 
 #### Write safety
 
@@ -652,7 +659,7 @@ The read-before-write narrows the lost-update window to the time between a `GET`
 {"id": "20482", "name": "Terminal shell in container (opentide)", "policies": [103]}
 ```
 
-`id` is the rule id as a canonical decimal string, `name` the rule's name as deployed, `policies` the ids deploy recorded as desired that still hold the rule (ascending, distinct), and `replaces` the id a replacement is retiring. A 1.0 binding, a bare id string, reads as `{id, name: unknown, policies: unknown}`: the first reconcile treats the desired set as recorded, so it only joins, warns `sysdig_policy_unrecorded` for every other holder, and writes the object form.
+`id` is the rule id as a canonical decimal string, `name` the rule's name as deployed, `policies` the ids deploy recorded as desired that still hold the rule (ascending, distinct), and `replaces` and `replaces_name` the id and name of the rule a replacement is retiring. A 1.0 binding, a bare id string, reads as `{id, name: unknown, policies: unknown}`: the first reconcile treats the desired set as recorded, so it only joins, warns `sysdig_policy_unrecorded` for every other holder, and writes the object form.
 
 #### Plan, dry run, and `--json`
 
@@ -687,6 +694,7 @@ The engine's catalogue targets these versions; syntax that needs a newer libsins
 | [rule-sysdig-minimal-1.1.yaml](../fixtures/valid/rule-sysdig-minimal-1.1.yaml) | The smallest block; equal to [§3](#3-minimal-block) | `RfcTests`, `GoldenTests.test_minimal_create` |
 | [tenant.toml](../fixtures/platforms/sysdig/tenant.toml) | Type-keyed `policies`; equal to [§8](#8-tenant-setup) | `GoldenTests.test_tenant_policies_are_keyed_by_policy_type`, `RfcTests` |
 | [policy-103.get.json](../fixtures/platforms/sysdig/policy-103.get.json) | A policy as read (illustrative values, the tenant's keys) | `GoldenTests.test_complete_join` |
+| [rule-sysdig-complete-1.1.get.json](../fixtures/platforms/sysdig/rule-sysdig-complete-1.1.get.json) | The complete rule as Sysdig answers it; equal to the update after normalisation | `GoldenTests.test_write_check_normalises_the_answer` |
 | `rule-sysdig-complete-1.1.{create,update,join}.api.json` | The three requests of [§7](#7-request), derived from the fixtures | `GoldenTests`, `RfcTests.test_requests_equal_the_goldens` |
 | [rule-sysdig-minimal-1.1.create.api.json](../fixtures/platforms/sysdig/rule-sysdig-minimal-1.1.create.api.json) | The default output and tags | `GoldenTests.test_minimal_create` |
 | [rule-sysdig-policy-name.yaml](../fixtures/invalid/rule-sysdig-policy-name.yaml), [-policy-id](../fixtures/invalid/rule-sysdig-policy-id.yaml), [-policies-empty](../fixtures/invalid/rule-sysdig-policies-empty.yaml), [-source-unknown](../fixtures/invalid/rule-sysdig-source-unknown.yaml), [-source-observation](../fixtures/invalid/rule-sysdig-source-observation.yaml) | One code each, named on the first line | `CheckerTests.test_invalid_fixture_codes` |
@@ -714,8 +722,8 @@ Deploy also changes for every block: membership is reconciled, a rename is a rep
 `opentide migrate` moves a workspace forward once, with `--live` or a committed snapshot to resolve policy names. It never writes to the tenant:
 
 1. Each Sysdig block's `schema` becomes `platform::sysdig::1.1`; `source: aws_cloudtrail` becomes `awscloudtrail`.
-2. A tenant's `policies = ["Name", …]` becomes `[tenants.setup.policies]`, keyed by type, of `{ id, name }`. Each name is resolved by name and type, the type being the matched policy's own. A name that matches more than one policy is ambiguous, and so is one that matches none: the file is left unchanged and the problem reported.
-3. A block's `policies: ["Name"]` becomes integer ids with `# Name` comments, resolved by name and the policy type of the block's source on each tenant the block deploys to; different ids on two tenants are ambiguous, as above.
+2. A tenant's `policies = ["Name", …]` becomes `[tenants.setup.policies]`, keyed by type, of `{ id, name }`. Each match goes under its own `type`, so a name that matches in several types yields one entry per type, each reported; a Sysdig-managed match is skipped and reported. Only a duplicate (two matches within one type) or an unresolved name (no match) leaves the file unchanged.
+3. A block's `policies: ["Name"]` becomes integer ids with `# Name` comments, resolved by name and the policy type of the block's source on each tenant the block deploys to. Different ids on two tenants are a conflict, and no match is unresolved: either leaves the file unchanged.
 
 Deployment state needs no migration: a 1.0 binding reads as `{id, name: unknown, policies: unknown}` ([§9](#9-deploy-lifecycle)). Offline with no snapshot, migrate rewrites the schema and the source and nothing about policies, and says why. A rule with no policy, an `observation` rule, and a modifier under `syscall` need a person.
 

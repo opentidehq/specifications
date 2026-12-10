@@ -61,8 +61,10 @@
               "id": { "$ref": "#/$defs/decimalId" },
               "name": { "type": "string", "pattern": "\\S" },
               "policies": { "type": "array", "uniqueItems": true, "items": { "type": "integer", "minimum": 1 } },
-              "replaces": { "$ref": "#/$defs/decimalId" }
-            }
+              "replaces": { "$ref": "#/$defs/decimalId" },
+              "replaces_name": { "type": "string", "pattern": "\\S" }
+            },
+            "dependentRequired": { "replaces": ["replaces_name"], "replaces_name": ["replaces"] }
           }
         ]
       }

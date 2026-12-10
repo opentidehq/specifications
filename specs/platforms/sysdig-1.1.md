@@ -48,7 +48,7 @@ Deploy:
 - Deploy MUST NOT create or delete a Sysdig policy, and MUST address a policy by id only. Before any create it MUST run the [preflight](#preflight).
 - A new rule MUST be in at least one policy after deploy: its resolved policies MUST NOT be empty (`sysdig_policy_required`). A tuning is exempt: it never joins a policy.
 - **Reconcile.** Every deploy of a rule MUST add it to each desired policy that lacks it, and MUST remove it from each policy that deployment state records and that is no longer desired. Deploy MUST NOT remove the rule from a policy that state does not record, except to delete the rule and, under `DISABLEMENT`, from a desired policy ([Reconcile](#reconcile), [Disable](#disable)).
-- A change of the Falco rule name MUST be deployed as a [replacement](#replacement): Sysdig keeps a rule's name on update. A detection MUST never be left in zero policies: the old rule leaves its policies only after every join of the new rule has landed.
+- A change of the Falco rule name MUST be deployed as a [replacement](#replacement): Sysdig keeps a rule's name on update. In a replacement, the detection MUST never be left in zero policies: the old rule leaves its policies only after every join of the new rule has landed.
 - An [unchanged rule](#unchanged-rules) MUST NOT be sent a `PUT`.
 - Before it deletes a rule, deploy MUST remove it from every policy whose `ruleNames` holds it ([Delete and prune](#delete-and-prune)).
 - Deploy MUST follow the [write safety](#write-safety) rules: read each policy just before its `PUT` and read it back after; check a rule `PUT`'s answer; retry `429` on every method; list policies at most once per tenant run.
@@ -392,7 +392,7 @@ A failed check fails the rule on that tenant before any write.
 | `INERT` | any | none |
 | `PREVIEW`, `RELEASE`, `UNIVERSAL` | none | Preflight. `POST /api/secure/rules`; the returned `id` and the name are recorded with no policies. Then [reconcile](#reconcile). |
 | `PREVIEW`, `RELEASE`, `UNIVERSAL` | present | Finish a pending [replacement](#replacement) first. `GET /api/secure/rules/{id}`. When the name read differs from the block's, a replacement. Otherwise preflight; when the rule is [unchanged](#unchanged-rules), no `PUT`; else `PUT /api/secure/rules/{id}` with the `version` read and the [write check](#write-safety). Then [reconcile](#reconcile). |
-| `DISABLEMENT` | present | The rule is updated as above. Then it leaves every policy in `recorded` ∪ `desired`, and the record keeps no policy ([Disable](#disable)). A tuning is deleted instead, and its binding removed. |
+| `DISABLEMENT` | present | A pending [replacement](#replacement) is finished first, as above. The rule is updated as above. Then it leaves every policy in `recorded` ∪ `desired`, and the record keeps no policy ([Disable](#disable)). A tuning is deleted instead, and its binding removed. |
 | `DELETION` | present | [Delete](#delete-and-prune). |
 | `DISABLEMENT`, `DELETION` | none | `external_id_missing` (warning), no request. |
 
@@ -423,10 +423,10 @@ Sysdig has no disabled flag on a rule; a rule in no policy does not run. `DISABL
 Sysdig keeps a rule's name on update: a `PUT` with a new name answers `200`, raises `version`, and keeps the old name. When the block's Falco rule name (or a tuning's `append_to_rule`) differs from the name read, deploy replaces the rule:
 
 1. Preflight for the new name and the desired policies.
-2. `POST /api/secure/rules` with the new name. The binding becomes `{id: <new>, name: <new name>, policies: [], replaces: <old>}`.
+2. `POST /api/secure/rules` with the new name. The binding becomes `{id: <new>, name: <new name>, policies: [], replaces: <old id>, replaces_name: <old name>}`.
 3. Join the new rule to every desired policy, read each back, and record them.
-4. Leave every policy whose `ruleNames` holds the old name (not for a tuning).
-5. `DELETE /api/secure/rules/<old>`, then drop `replaces` from the binding.
+4. [Retire](#delete-and-prune) the old rule, step 1: leave every policy whose `ruleNames` holds `replaces_name` (not for a tuning).
+5. Retire it, step 2: `DELETE /api/secure/rules/<replaces>`. Then drop `replaces` and `replaces_name` from the binding.
 
 **Invariant: a detection is never in zero policies.** Steps 4 and 5 MUST run only after every join of step 3 has landed and been read back. When a join fails, the old rule keeps running in its policies, the binding keeps `replaces`, and the run reports `sysdig_deploy_partial`.
 
@@ -434,13 +434,20 @@ A binding that carries `replaces` makes the next deploy resume before anything e
 
 #### Delete and prune
 
-Sysdig refuses to delete a rule that a policy holds (`400`, `still being used by policies`). For `DELETION`, for `--prune` of an orphan shard, and for step 4 of a replacement, deploy, for the binding's `replaces` first when it has one and then for its `id`:
+Sysdig refuses to delete a rule that a policy holds (`400`, `still being used by policies`). Two procedures cover it.
 
-1. takes the rule's name from the binding (a 1.0 binding has none: `GET /api/secure/rules/{id}`, where a `404` ends here, and the binding is removed);
-2. leaves every policy of the tenant's policy list whose `ruleNames` holds that name, whether or not state records it, Sysdig-managed policies included; a policy that answers `404` counts as left;
-3. sends `DELETE /api/secure/rules/{id}`; a `404` counts as deleted. When both rules are gone, the binding is removed.
+**Retire one rule** (an id and its name):
 
-A `400 still being used by policies` at step 3 (a policy joined it after the list was read) fails with `sysdig_rule_in_use`, and the binding stays. A tuning skips step 2: the policies that hold its name hold the tuned rule. Retiring `replaces` first means a pruned orphan from an unfinished replacement leaves no rule running.
+1. leave every policy of the tenant's policy list whose `ruleNames` holds that name, whether or not state records it, Sysdig-managed policies included; a policy that answers `404` counts as left. A tuning skips this step: the policies that hold its name hold the tuned rule;
+2. send `DELETE /api/secure/rules/{id}`; a `404` counts as deleted.
+
+**Delete the binding**, for `DELETION` and for `--prune` of an orphan shard:
+
+1. when the binding has `replaces`, retire that rule under `replaces_name` (a binding without `replaces_name` reads it with `GET /api/secure/rules/{replaces}`; a `404` means it is gone);
+2. retire the rule `id` under the binding's `name` (a 1.0 binding, which has no name, reads it with `GET /api/secure/rules/{id}`; a `404` means it is gone);
+3. remove the binding.
+
+A replacement's steps 4 and 5 retire the old rule only. A `400 still being used by policies` on a `DELETE` (a policy joined the rule after the list was read) fails with `sysdig_rule_in_use`, and the binding stays as it was before that retire. Retiring `replaces` first means a pruned orphan from an unfinished replacement leaves no rule running.
 
 #### Write safety
 
@@ -483,7 +490,7 @@ Sysdig answers a refusal with a JSON body whose `message` (else `errors[].messag
 | Message | Meaning | Code |
 |---------|---------|------|
 | `still being used by policies` | `DELETE` of a held rule | `sysdig_rule_in_use` |
-| `refers to a rule that does not exist` | a policy `PUT` joining a rule of another source | `sysdig_policy_type_mismatch` |
+| `refers to a rule that does not exist` | a policy `PUT` joining a rule of another source, or a rule deleted meanwhile | `sysdig_policy_type_mismatch`, whose message names both causes |
 | `can not be created in or modified by individual updates` | a custom `observation` rule | `sysdig_source_managed_only` |
 
 Any other `400` on a rule write is `sysdig_rule_invalid` with the message as given. Matching on text is fragile: a message Sysdig rewords falls through to `sysdig_rule_invalid` or `sysdig_request_failed`, never to success.
@@ -508,6 +515,7 @@ The binding under `platforms.sysdig.<tenant>` ([deployment-state](../deployment-
 | `name` | string | yes | The rule's name as deployed (a tuning's `append_to_rule`), so a dry run can see a rename and a delete needs no `GET`. |
 | `policies` | list[integer] | yes | The policies deploy recorded as desired and that still hold the rule, ascending, distinct ([Reconcile](#reconcile)). Empty for a tuning and for a disabled rule. |
 | `replaces` | string | no | The id of the rule a [replacement](#replacement) is retiring, until it is deleted. |
+| `replaces_name` | string | with `replaces` | That rule's name, recorded at the replacement's create, so the retire leaves the right policies. |
 
 ```json
 {"id": "20482", "name": "Terminal shell in container (opentide)", "policies": [103]}
@@ -592,8 +600,8 @@ Deploy changes for every block, whatever it declares: membership is reconciled a
 `opentide migrate` rewrites blocks and tenant files once, and never writes to the tenant. It needs `--live` or a committed [snapshot](#tenant-snapshot) to resolve policy names:
 
 1. Each Sysdig block's `schema` becomes `platform::sysdig::1.1`, and `source: aws_cloudtrail` becomes `awscloudtrail`.
-2. A tenant's `policies = ["Name", …]` becomes `[tenants.setup.policies]`, keyed by type, of `{ id, name }`. Each name is resolved by name and type, the type being the matched policy's own `type`. A name that matches more than one policy is ambiguous: the file is left unchanged and the ambiguity reported. A name that matches none is reported the same way.
-3. A block's `policies: ["Name"]` becomes integer ids, each with `# Name` as a trailing comment, resolved by name and by the policy type of the block's source on each tenant the block deploys to; different ids on two tenants are ambiguous, as above.
+2. A tenant's `policies = ["Name", …]` becomes `[tenants.setup.policies]`, keyed by type, of `{ id, name }`. Each name is resolved against the tenant's policies by name; each match goes under its own `type`, so a name that matches in several types yields one entry per type, each reported. A Sysdig-managed match is skipped and reported. Only two cases leave the file unchanged: two matches of one name within one type (a duplicate), and a name with no match (unresolved).
+3. A block's `policies: ["Name"]` becomes integer ids, each with `# Name` as a trailing comment, resolved by name and by the policy type of the block's source on each tenant the block deploys to. A name that resolves to different ids on two tenants is a conflict, and a name with no match is unresolved: either leaves the file unchanged.
 
 Deployment state needs no migration: a 1.0 binding reads as `{id, name: unknown, policies: unknown}` ([Deployment state](#deployment-state)). Offline with no snapshot, migrate rewrites the schema and the source and nothing about policies, and says why. A rule with no policy needs a policy chosen by a person: migrate reports it.
 

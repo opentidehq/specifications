@@ -195,7 +195,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## deployment-state 1.13
 
-- A Sysdig binding is `{id, name, policies, replaces?}`: the rule id, its deployed name, the policy ids deploy recorded, and the rule a replacement is retiring. The bare id sysdig-1.0 wrote still reads, as policies unknown ([RFC 0028](rfcs/0028-sysdig-live-tenant-corrections.md)). The shard JSON Schema gains `sysdigTenants`.
+- A Sysdig binding is `{id, name, policies, replaces?, replaces_name?}`: the rule id, its deployed name, the policy ids deploy recorded, and the rule a replacement is retiring with its name. The bare id sysdig-1.0 wrote still reads, as name and policies unknown ([RFC 0028](rfcs/0028-sysdig-live-tenant-corrections.md)). The shard JSON Schema gains `sysdigTenants`.
 
 ## deployment-state 1.12
 
