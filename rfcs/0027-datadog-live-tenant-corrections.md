@@ -72,7 +72,7 @@ Every statement below was recorded against a live organisation through `POST /ap
 | Conditions | accepted: parentheses, `a > b`, unspaced `a>1&&b>1`, one upper-case `THEN`; refused: lower-case `then`, two `THEN`s, `THEN` with window 0, `==`, `!=`, `!`, decimals, negatives, a bare name, an unknown query |
 | Every query used | 400 `Query b must be used at least once in a case` |
 | Case names | with more than one case, an empty or blank name is 400 `Case name cannot be empty when there are multiple cases`, a repeated one `Case name must be unique`; one unnamed case is accepted |
-| Tags | case is kept on the rule (signals lower-case it); refused: a space, `env:`, `:x`, over 200 characters, non-ASCII |
+| Tags | case is kept on the rule (signals lower-case it); refused: a space, `env:`, `:x`, over 200 characters, non-ASCII. `security:` tags are the rule's categories, and may combine: of Datadog's 1,056 rules, 921 carry `security:attack` alone, 30 `security:attack` with another category, 19 another category alone (compliance, anomaly, threat-intel, malware, PUA) and 91 none; opentide derived `security:attack` for the 19 as well |
 | Errors | 400 `{"error":{"code","message","details":[{"code","message","target"}]}}`; a stale `version` on update is 409 `ConcurrentModification`; Cloud SIEM not activated is 403 with every scope granted |
 
 ## Detailed design
@@ -179,7 +179,7 @@ The language's codes, in [specs/languages/datadog-1.0.md](../specs/languages/dat
 
 ### 6. Derived fields
 
-The derived name, severity, message, and tags are as in 1.0, but for the message's strategy line: `- Detection method: new_value.` for `new_value`, which has no window, and a `30m` window for `anomaly`.
+The derived name, severity, message, and tags are as in 1.0, but for the message's strategy line: `- Detection method: new_value.` for `new_value`, which has no window, and a `30m` window for `anomaly`. The derived `security:attack` tag is left out when a block tag already names a `security:` category.
 
 ### 7. Request
 

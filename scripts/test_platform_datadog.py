@@ -186,7 +186,9 @@ def derived_tags(rule: dict[str, Any], block: dict[str, Any], attack: dict[str, 
     stages = {"stealth" if s == "defense evasion" else "privilege escalation" if s == "priviledge escalation" else s for s in stages}
     tags += [f"tactic:{tid.lower()}-{slug(name)}" for name, tid in TACTICS if name.lower() in stages]
     tags += technique_tags
-    tags += ["security:attack", f"opentide_uuid:{rule['metadata']['uuid'].lower()}"]
+    if not any(tag[:9].lower() == "security:" for tag in block.get("tags") or []):
+        tags.append("security:attack")
+    tags.append(f"opentide_uuid:{rule['metadata']['uuid'].lower()}")
     return tags
 
 
@@ -461,6 +463,11 @@ class GoldenTests(unittest.TestCase):
             derived_tags(threshold, threshold["configurations"]["datadog"], attack)[:3],
             ["source:okta", "tactic:ta0006-credential-access", "technique:t1110-brute-force"],
         )
+        block = threshold["configurations"]["datadog"]
+        self.assertIn("security:attack", derived_tags(threshold, block, attack))
+        for named in ("security:compliance", "Security:Threat-Intel"):
+            self.assertNotIn("security:attack", derived_tags(threshold, {**block, "tags": [named]}, attack))
+        self.assertIn("security:attack", derived_tags(threshold, {**block, "tags": ["securityteam:x"]}, attack))
         self.assertEqual(plain_sources(["(source:cloudtrail OR source:Okta) -source:gcp"]), ["cloudtrail", "okta"])
         self.assertEqual(plain_sources(["source:web* @x:source:y", "source:(a OR b)"]), [])
         self.assertEqual(plain_sources(["NOT source:gcp source:aws"]), ["aws"])
