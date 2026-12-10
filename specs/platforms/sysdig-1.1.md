@@ -32,8 +32,8 @@ Static validation (`opentide validate`) and registry load:
 - Unknown keys MUST fail, at the block root and inside every object in the field tables.
 - Legacy external-id keys (`rule_id`, `rule_id_bundle`, `rule_id::<tenant>`) at the block root MUST fail with `external_id_in_rule` ([External rule ids](index.md#external-rule-ids)). Registry load drops those keys and passes every other key to the model.
 - Field names in `condition`, `macros[].condition`, `output`, and `exceptions[].fields` name Falco fields. A field the [field catalogue](#source-registry) does not have for the block's `source` is an error, because Falco refuses to load the rule; a source without a public field reference (`observation`, reachable only through a tuning) is a warning, once per block ([Falco language](#falco-language)).
-- `condition` and `macros[].condition` SHOULD be checked offline by the analysis engine, as the KQL, SPL, and Lucene blocks are. A Falco syntax error is an error. On Sysdig, the modifiers `anyof`, `allof`, and `oneof` are an error under `syscall` and `windows` (`falco_modifier_unsupported`): Sysdig documents them for agentless sources only. An `evt.type` value the catalogue does not know is a warning (`falco_evt_type_unknown`), because Sysdig's own rules use undocumented ones such as `dns`.
-- A bare name in a condition that the block does not define MUST be resolved in this order: the block's own macros and lists, then the tenant's [snapshot](#tenant-snapshot) when one is committed, then the bundled Falco default macros and lists. A name none of them defines is `falco_macro_undefined` or `falco_list_undefined`: an error when a snapshot is committed, a warning without one.
+- `condition` and `macros[].condition` SHOULD be checked offline by the analysis engine, as the KQL, SPL, and Lucene blocks are. A Falco syntax error is an error. On Sysdig, the modifiers `anyof`, `allof`, and `oneof` are an error under `syscall` and `windows` (`falco_modifier_unsupported`): Sysdig documents them for agentless sources only. An `evt.type` value the catalogue does not know is `falco_unknown_event`, whose severity is per platform: a warning under a Sysdig block, because Sysdig's own rules use undocumented event types such as `dns`.
+- A bare name in a condition that the block does not define MUST be resolved in this order: the block's own macros and lists, then the tenant's [snapshot](#tenant-snapshot) when one is committed, then the bundled Falco default macros and lists. A name none of them defines is `falco_unknown_macro` or `falco_unknown_list`: an error when a snapshot is committed, a warning without one.
 - With a tenant configured, validation MUST resolve each new rule's policies ([Policy resolution](#policy-resolution)) and MUST report `sysdig_policy_required` when the result is empty. With a committed snapshot it MUST also report `sysdig_policy_type_mismatch` and `sysdig_policy_managed` offline, and SHOULD report `sysdig_policy_missing` and `sysdig_policy_renamed` as warnings. `opentide validate --live` reads the tenant and reports `sysdig_policy_missing` and `sysdig_rule_name_taken` as errors.
 
 Configuration load:
@@ -110,17 +110,19 @@ A Sysdig policy has a **type**, and a policy runs only rules of the sources its 
 
 | `source` | Policy type | Custom rules | Field reference | Default output |
 |----------|-------------|--------------|-----------------|----------------|
-| `syscall` | `falco` | yes | libsinsp's syscall fields; `eventSource=syscall` (302 fields) | [syscall](#output) |
+| `syscall` | `falco` | yes | libsinsp's syscall fields (`proc.`, `evt.`, `fd.`, `container.`, `k8s.`, …); `eventSource=syscall` (302 fields) | [syscall](#output) |
 | `observation` | `falco` | **no**: managed-only | none public (`obs.occurs[…]`, `obs.link[…]`) | — |
-| `awscloudtrail` | `awscloudtrail` | yes | Sysdig `aws-cloudtrail/`; `eventSource=awscloudtrail` (96) | [awscloudtrail](#output) |
-| `azure_platformlogs` | `azure_platformlogs` | yes | Sysdig `azure/`; `eventSource=azure_platformlogs` | the rule name |
-| `azure_entra` | `azure_entra` | yes | Sysdig `entra/`; `eventSource=azure_entra` (96) | the rule name |
-| `gcp_auditlog` | `gcp_auditlog` | yes | Sysdig `gcp-audit/`; `eventSource=gcp_auditlog` | the rule name |
-| `k8s_audit` | `k8s_audit` | yes | Sysdig `kube-audit/`; `eventSource=k8s_audit` (81) | [k8s_audit](#output) |
-| `okta` | `okta` | yes | Sysdig `okta/`; `eventSource=okta` (70) | the rule name |
-| `github` | `github` | yes | Sysdig `github/`; `eventSource=github` (41) | the rule name |
+| `awscloudtrail` | `awscloudtrail` | yes | Sysdig `aws-cloudtrail/`: `ct.`, `s3.`, `ec2.`, `ecr.`, `iam.`, `aws.`; `eventSource=awscloudtrail` (96) | [awscloudtrail](#output) |
+| `azure_platformlogs` | `azure_platformlogs` | yes | Sysdig `azure/`: `azure.`, with `jevt.value[/ptr]`; `eventSource=azure_platformlogs` | the rule name |
+| `azure_entra` | `azure_entra` | yes | Sysdig `entra/`: `entra.`; `eventSource=azure_entra` (96) | the rule name |
+| `gcp_auditlog` | `gcp_auditlog` | yes | Sysdig `gcp-audit/`: `gcp.`; `eventSource=gcp_auditlog` | the rule name |
+| `k8s_audit` | `k8s_audit` | yes | Sysdig `kube-audit/`: `ka.`, `k8s.`; `eventSource=k8s_audit` (81) | [k8s_audit](#output) |
+| `okta` | `okta` | yes | Sysdig `okta/`: `okta.`; `eventSource=okta` (70) | the rule name |
+| `github` | `github` | yes | Sysdig `github/`: `github.`; `eventSource=github` (41) | the rule name |
 | `windows` | `windows` | yes | `eventSource=windows` (154); validated by the Windows agent | the rule name |
-| `guardduty` | `guardduty` | yes | Sysdig `guardduty/`; `eventSource=guardduty` (105) | the rule name |
+| `guardduty` | `guardduty` | yes | Sysdig `guardduty/`: `guardduty.`; `eventSource=guardduty` (105) | the rule name |
+
+Every agentless source also takes the JSON classes `json.` and `jevt.`.
 
 *Field reference* names the page of Sysdig's [Falco Reference Library](https://docs.sysdig.com/en/sysdig-secure/falco-reference-library/) for the source, and the `eventSource` value of the tenant's field reference, `GET /api/settings/falco/filters?eventSource=<source>`, which answers each field's `name`, `description`, `type`, `operators`, and `modifierOperators` (field counts on 10 December 2026). The field catalogue the engine checks a block against is that reference; an unknown `eventSource` answers the union of every source's fields, so the engine MUST NOT use it to check a source outside the registry.
 
@@ -321,7 +323,7 @@ The snapshot is the source of the offline policy and name checks:
 
 | Check | Without a snapshot | With a snapshot |
 |-------|--------------------|-----------------|
-| Bare macro or list name | block, then the bundled Falco defaults; otherwise `falco_macro_undefined` or `falco_list_undefined`, warning | block, then the snapshot, then the bundled Falco defaults; otherwise the same codes, error |
+| Bare macro or list name | block, then the bundled Falco defaults; otherwise `falco_unknown_macro` or `falco_unknown_list`, warning | block, then the snapshot, then the bundled Falco defaults; otherwise the same codes, error |
 | Policy id exists | not checked | `sysdig_policy_missing`, warning (the snapshot may predate the policy) |
 | Policy type fits the source | not checked | `sysdig_policy_type_mismatch`, error |
 | Policy is Sysdig-managed | not checked | `sysdig_policy_managed`, error |
@@ -489,14 +491,14 @@ Configuration, snapshot, and deploy codes:
 | `sysdig_rule_recreated` | warning | The bound rule was gone (`404`) and was created again. |
 | `sysdig_rule_missing` | warning | The bound rule was gone (`404`) on a `DISABLEMENT`; the binding is removed. |
 
-Engine codes on a Sysdig block ([Falco language](#falco-language)):
+Engine codes on a Sysdig block ([Falco language](#falco-language)). They are opentide's existing Falco codes, with the severity a Sysdig block gives them; `falco_modifier_unsupported` is new, because `falco_operator_type` reports an operator a field's type refuses, not a modifier a source refuses:
 
 | Code | Level | When |
 |------|-------|------|
-| `falco_macro_undefined` | error with a snapshot, warning without | A bare name in a condition position that neither the block, the snapshot, nor the bundled Falco defaults define as a macro. |
-| `falco_list_undefined` | error with a snapshot, warning without | The same for a list name in a value position. |
+| `falco_unknown_macro` | error with a snapshot, warning without | A bare name in a condition position that neither the block, the snapshot, nor the bundled Falco defaults define as a macro. |
+| `falco_unknown_list` | error with a snapshot, warning without | The same for a list name in a value position. |
 | `falco_modifier_unsupported` | error | `anyof`, `allof`, or `oneof` under `syscall` or `windows`; Sysdig documents the modifiers for agentless sources only. |
-| `falco_evt_type_unknown` | warning | An `evt.type` value the catalogue does not know; Sysdig's own rules use undocumented ones (`dns`). |
+| `falco_unknown_event` | warning under Sysdig (per platform) | An `evt.type` value the catalogue does not know; Sysdig's own rules use undocumented ones (`dns`). |
 
 ### Query validation
 

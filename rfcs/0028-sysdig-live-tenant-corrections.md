@@ -277,14 +277,14 @@ Every code the block, the tenant setup, or a deploy can raise. Constraints are e
 | `sysdig_rule_recreated` | warning | opentide | the bound rule was gone and was created again | recreated | a rule deleted in the console | live |
 | `sysdig_rule_missing` | warning | opentide | the bound rule was gone on `DISABLEMENT` | binding removed | a rule deleted in the console | live |
 
-Engine codes on a Sysdig block:
+Engine codes on a Sysdig block. The first three are opentide's existing Falco codes, with the severity a Sysdig block gives them. `falco_modifier_unsupported` is new: `falco_operator_type` reports an operator that a field's type refuses, while this is a modifier that a source refuses, so the two would not share a fix-it.
 
 | Code | Level | Source | Trigger | Message gist | Failing example | Fixture |
 |------|-------|--------|---------|--------------|-----------------|---------|
-| `falco_macro_undefined` | error with a snapshot, warning without | opentide | a bare macro name the block, the snapshot, and the bundled defaults lack | undefined macro | `and not my_macro` | engine |
-| `falco_list_undefined` | error with a snapshot, warning without | opentide | the same for a list | undefined list | `proc.name in (my_list)` | engine |
+| `falco_unknown_macro` | error with a snapshot, warning without | opentide | a bare macro name the block, the snapshot, and the bundled defaults lack | undefined macro | `and not my_macro` | engine |
+| `falco_unknown_list` | error with a snapshot, warning without | opentide | the same for a list | undefined list | `proc.name in (my_list)` | engine |
 | `falco_modifier_unsupported` | error | `[docs]` | `anyof`, `allof`, `oneof` under `syscall` or `windows` | agentless sources only | `proc.name startswith anyof (ba, zs)` | engine |
-| `falco_evt_type_unknown` | warning | [V24](#live-findings) | an `evt.type` the catalogue lacks | unknown event type | `evt.type = dns` | engine |
+| `falco_unknown_event` | warning under Sysdig (severity per platform) | [V24](#live-findings) | an `evt.type` the catalogue lacks | unknown event type | `evt.type = dns` | engine |
 
 Generic codes the block can raise: `external_id_in_rule`, `external_id_missing`, the `deployment_state_*` codes, and the engine's Falco diagnostics ([sysdig-1.1](../specs/platforms/sysdig-1.1.md#falco-language)).
 
@@ -298,17 +298,17 @@ The source registry is new, and closed. It is what Sysdig's own 1,302 rules use 
 |--------|-------------|--------------|-----------------|
 | `syscall` | `falco` | yes | libsinsp syscall fields; `eventSource=syscall` (302) |
 | `observation` | `falco` | **no**, managed-only ([V22](#live-findings)) | none public (`obs.occurs[…]`, `obs.link[…]`) |
-| `awscloudtrail` | `awscloudtrail` | yes | Sysdig `aws-cloudtrail/`; `eventSource=awscloudtrail` (96) |
-| `azure_platformlogs` | `azure_platformlogs` | yes | Sysdig `azure/`; `eventSource=azure_platformlogs` |
-| `azure_entra` | `azure_entra` | yes | Sysdig `entra/`; `eventSource=azure_entra` (96) |
-| `gcp_auditlog` | `gcp_auditlog` | yes | Sysdig `gcp-audit/`; `eventSource=gcp_auditlog` |
-| `k8s_audit` | `k8s_audit` | yes | Sysdig `kube-audit/`; `eventSource=k8s_audit` (81) |
-| `okta` | `okta` | yes | Sysdig `okta/`; `eventSource=okta` (70) |
-| `github` | `github` | yes | Sysdig `github/`; `eventSource=github` (41) |
+| `awscloudtrail` | `awscloudtrail` | yes | Sysdig `aws-cloudtrail/`: `ct.`, `s3.`, `ec2.`, `ecr.`, `iam.`, `aws.`; `eventSource=awscloudtrail` (96) |
+| `azure_platformlogs` | `azure_platformlogs` | yes | Sysdig `azure/`: `azure.`, with `jevt.value[/ptr]`; `eventSource=azure_platformlogs` |
+| `azure_entra` | `azure_entra` | yes | Sysdig `entra/`: `entra.`; `eventSource=azure_entra` (96) |
+| `gcp_auditlog` | `gcp_auditlog` | yes | Sysdig `gcp-audit/`: `gcp.`; `eventSource=gcp_auditlog` |
+| `k8s_audit` | `k8s_audit` | yes | Sysdig `kube-audit/`: `ka.`, `k8s.`; `eventSource=k8s_audit` (81) |
+| `okta` | `okta` | yes | Sysdig `okta/`: `okta.`; `eventSource=okta` (70) |
+| `github` | `github` | yes | Sysdig `github/`: `github.`; `eventSource=github` (41) |
 | `windows` | `windows` | yes ([V21](#live-findings)) | `eventSource=windows` (154) |
-| `guardduty` | `guardduty` | yes | Sysdig `guardduty/`; `eventSource=guardduty` (105) |
+| `guardduty` | `guardduty` | yes | Sysdig `guardduty/`: `guardduty.`; `eventSource=guardduty` (105) |
 
-The docs pages are those of Sysdig's Falco Reference Library; `eventSource` is the parameter of `GET /api/settings/falco/filters`, with the field counts of 10 December 2026. An unknown `eventSource` answers the union of every source's 1,023 fields, so it cannot check a source outside the registry. `awscloudtrail_stateful` is AWS Behavioral Analytics (stateful rules of `/api/policies/v3/statefulRules`) and `malware` is hashes and YARA: neither holds a Falco rule ([V16](#live-findings)), and no source joins them.
+Every agentless source also takes the JSON classes `json.` and `jevt.`; the served lists add `iam.` and `aws.` for CloudTrail and `k8s.` for `k8s_audit` to the upstream plugins' prefixes. The docs pages are those of Sysdig's Falco Reference Library; `eventSource` is the parameter of `GET /api/settings/falco/filters`, with the field counts of 10 December 2026. An unknown `eventSource` answers the union of every source's 1,023 fields, so it cannot check a source outside the registry. `awscloudtrail_stateful` is AWS Behavioral Analytics (stateful rules of `/api/policies/v3/statefulRules`) and `malware` is hashes and YARA: neither holds a Falco rule ([V16](#live-findings)), and no source joins them.
 
 ### 7. Request
 
@@ -628,7 +628,7 @@ A dry run sends nothing (deployment state forbids vendor calls in a dry run): it
 | `opentide validate query --live` | `supported: false`: there is no dry run ([V19](#live-findings)) |
 | `opentide query` | no |
 
-`opentide sync sysdig [--tenant <name>] [--check]` writes `.opentide/catalogs/sysdig/<tenant>/` (`meta.json`, `policies.json`, `rules.json`, `macros.json`, `lists.json`), deterministic and sorted, two-space JSON, committed by the user; `--check` writes nothing and fails when the tenant has moved on. The editor completes policies by name from it, offering only types that fit the block's source, and inserts the id with `# name`. It is the source for offline policy and macro checks. Validation resolves a bare macro or list name from the block, then the snapshot, then the bundled upstream Falco set, and reports a name none defines as `falco_macro_undefined` or `falco_list_undefined`, an error with a snapshot and a warning without: with 905 macros and 385 lists on the tenant against 379 and 141 upstream ([V17](#live-findings)), the bundled set alone would warn on most of Sysdig's names. From the snapshot, validation reports `sysdig_policy_type_mismatch` and `sysdig_policy_managed` as errors, and `sysdig_policy_missing`, `sysdig_policy_renamed`, and `sysdig_rule_name_taken` as warnings, since the snapshot may be older than the tenant. Sync paces itself by the `X-Ratelimit-*` headers: reading every definition takes more calls than one window allows.
+`opentide sync sysdig [--tenant <name>] [--check]` writes `.opentide/catalogs/sysdig/<tenant>/` (`meta.json`, `policies.json`, `rules.json`, `macros.json`, `lists.json`), deterministic and sorted, two-space JSON, committed by the user; `--check` writes nothing and fails when the tenant has moved on. The editor completes policies by name from it, offering only types that fit the block's source, and inserts the id with `# name`. It is the source for offline policy and macro checks. Validation resolves a bare macro or list name from the block, then the snapshot, then the bundled upstream Falco set, and reports a name none defines as `falco_unknown_macro` or `falco_unknown_list`, an error with a snapshot and a warning without: with 905 macros and 385 lists on the tenant against 379 and 141 upstream ([V17](#live-findings)), the bundled set alone would warn on most of Sysdig's names. From the snapshot, validation reports `sysdig_policy_type_mismatch` and `sysdig_policy_managed` as errors, and `sysdig_policy_missing`, `sysdig_policy_renamed`, and `sysdig_rule_name_taken` as warnings, since the snapshot may be older than the tenant. Sync paces itself by the `X-Ratelimit-*` headers: reading every definition takes more calls than one window allows.
 
 ### 11. Fixtures
 
