@@ -477,9 +477,17 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Initial field contract for `platform::sysdig::1.0` ([RFC 0014](rfcs/0014-sysdig-falco-platform.md), [specifications#8](https://github.com/opentidehq/specifications/issues/8)): a Falco condition with exceptions and private macros and lists, expanded at deploy; or a tuning of an existing rule (`append_to_rule`). Derived name, `desc`, `priority`, tags, and output. Deployed through the Sysdig Secure API only. The Falco language, exception rules, and list expansion follow libsinsp and Falco's rule loader exactly. Nine constraint codes and one advisory, `sysdig_list_self_reference`; list definition order follows Falco (a list may name a later list). Fixtures under `fixtures/platforms/sysdig/` (the API bodies) and `fixtures/valid/rule-sysdig-*.yaml`.
 
+## platform-datadog 1.1
+
+- Corrected to what a live Cloud SIEM organisation accepts, refuses, and stores ([RFC 0027](rfcs/0027-datadog-live-tenant-corrections.md), [#127](https://github.com/opentidehq/specifications/issues/127)). Tags keep their case. Conditions take parentheses, a query on the right of a comparison, and one upper-case `THEN`; `threshold` numbers are whole, `anomaly` percentiles are `0.95`, `0.99`, `0.995`, or `0.999`, an `anomaly` case may have no condition, a `new_value` case has none, and every query is used by some condition. `new_value` has no window and sends `evaluationWindow: 0`, and its query may be named; the `anomaly` window is `30m`, the one Datadog stores. New keys `queries[].location`, `detection.learning_threshold`, and `detection.baseline_user_locations`. `datadog_window_order` also orders `keep_alive` and `max_duration`, and the new constraint `datadog_case_name` names every case of a block with several. A stale `version` is `409`; deploy reads Datadog's three error bodies; the drift compare fills in Datadog's method defaults and skips the anomaly window; `--live` checks a `.datadog` file on Logs Search. Schema id unchanged. Three valid fixtures with create goldens; the tag fixture is now `rule-datadog-tag.yaml`.
+
 ## platform-datadog 1.0
 
 - Initial field contract ([RFC 0022](rfcs/0022-datadog-cloud-siem-platform.md)), written to the behaviour opentide 1.2.0 shipped: one `log_detection` rule per block; `threshold`, `new_value`, `anomaly`, and `impossible_travel`; queries with a measure, cases with a condition grammar, the `detection` and `signal` groups; derived name, severity, message, and tags; preview without notifications; validation before every write, updates only on drift with the rule's `version`; the rule id in deployment state; `--live` through the validation endpoint and Logs Search. Ten constraint codes with one invalid fixture each; a fixture tenant and request goldens under `fixtures/platforms/datadog/`, the create goldens equal to opentide 1.2.0's dry run.
+
+## language-datadog 1.1
+
+- Settled by the tenant probes of [opentide#1918](https://github.com/opentidehq/opentide/issues/1918) ([RFC 0027](rfcs/0027-datadog-live-tenant-corrections.md)): AND binds tighter than OR in rules and Logs Search; `&&`, `||`, and `!` are operators; `<` and `>` inside a term are literal. Profiles follow their API: `datadog_full_text_in_rule` and `datadog_unescaped_colon` become errors (but a value group of `tags`), and an open range bound is an error under `search`. New codes: `datadog_comparison_without_colon` (error), `datadog_duration_in_rule`, `datadog_cidr_as_value`, `datadog_slash_regex`, and `datadog_or_free_text` (warnings), for forms Datadog accepts and never matches. 21 codes, one invalid fixture each.
 
 ## language-datadog 1.0
 
@@ -617,6 +625,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Publishing organisation from the block override, otherwise `metadata.organisation.uuid`. An object with neither fails. No fallback to the API key's organisation.
 - Distribution derived from `metadata.tlp`. `max_tlp = "red"` shares TLP:RED. No sharing groups, file mode, title prefix, or extra tags in 1.0.
 - `content_hash` is the SHA-256 of the verbatim UTF-8 object document, lowercase hex.
+
+## validation 1.19
+
+- Datadog 1.1 ([RFC 0027](rfcs/0027-datadog-live-tenant-corrections.md)): the Datadog search syntax's new codes and changed severities, `datadog_condition_mixed` judged per group, and the tag fixture renamed `rule-datadog-tag.yaml`.
 
 ## validation 1.18
 

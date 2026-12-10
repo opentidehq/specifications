@@ -1,0 +1,73 @@
+{
+  "method": "POST",
+  "path": "/api/v2/security_monitoring/rules",
+  "body": {
+    "name": "Okta brute force, then a login from another account",
+    "type": "log_detection",
+    "isEnabled": true,
+    "queries": [
+      {
+        "name": "failed",
+        "query": "source:okta @evt.name:user.session.start @evt.outcome:FAILURE",
+        "dataSource": "logs",
+        "aggregation": "count",
+        "groupByFields": [
+          "@usr.email"
+        ],
+        "distinctFields": []
+      },
+      {
+        "name": "denied",
+        "query": "source:okta @evt.name:user.authentication.auth_via_mfa @outcome.reason:\"User rejected Okta push verify\"",
+        "dataSource": "logs",
+        "aggregation": "count",
+        "groupByFields": [
+          "@usr.email"
+        ],
+        "distinctFields": []
+      },
+      {
+        "name": "success",
+        "query": "source:okta @evt.name:user.session.start @evt.outcome:SUCCESS",
+        "dataSource": "logs",
+        "aggregation": "count",
+        "groupByFields": [
+          "@usr.email"
+        ],
+        "distinctFields": []
+      }
+    ],
+    "cases": [
+      {
+        "name": "brute force then success",
+        "status": "high",
+        "condition": "(failed > 10 || denied > 3) THEN success > 0",
+        "notifications": []
+      },
+      {
+        "name": "more failures than successes",
+        "status": "low",
+        "condition": "failed > success",
+        "notifications": []
+      }
+    ],
+    "options": {
+      "detectionMethod": "threshold",
+      "evaluationWindow": 1800,
+      "keepAlive": 3600,
+      "maxSignalDuration": 86400,
+      "decreaseCriticalityBasedOnEnv": false
+    },
+    "hasExtendedTitle": false,
+    "message": "## Goal\nMany failed Okta logins for a user, or denied MFA pushes, then a\nsuccessful login for the same user within the window.\n\n## Strategy\n- Query `failed` searches logs: `source:okta @evt.name:user.session.start @evt.outcome:FAILURE`\n- Query `denied` searches logs: `source:okta @evt.name:user.authentication.auth_via_mfa @outcome.reason:\"User rejected Okta push verify\"`\n- Query `success` searches logs: `source:okta @evt.name:user.session.start @evt.outcome:SUCCESS`\n- Detection method: threshold, over a 30m window.\n- brute force then success: `(failed > 10 || denied > 3) THEN success > 0`\n- more failures than successes: `failed > success`",
+    "tags": [
+      "Team:Identity",
+      "source:okta",
+      "tactic:ta0006-credential-access",
+      "technique:t1110-brute-force",
+      "security:attack",
+      "opentide_uuid:00000000-0000-4000-8003-000000000130",
+      "managed-by:opentide"
+    ]
+  }
+}

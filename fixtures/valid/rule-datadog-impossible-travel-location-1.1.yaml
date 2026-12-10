@@ -1,0 +1,29 @@
+name: Okta impossible travel on the client address
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000132
+  schema: rule::1.0
+  version: 1
+  created: "2026-12-10"
+  modified: "2026-12-10"
+  tlp: clear
+  author: Detection Engineering
+description: |
+  Two Okta logins of one user from places too far apart for the time
+  between them, located from the client address.
+techniques:
+  - T1078.004
+response:
+  alert_severity: High
+configurations:
+  datadog:
+    schema: platform::datadog::1.0
+    status: PRODUCTION
+    queries:
+      - query: source:okta @evt.name:user.session.start @evt.outcome:SUCCESS
+        group_by: ["@usr.email"]
+        location: "@network.client.ip"
+    detection:
+      method: impossible_travel
+      baseline_user_locations: true
+    cases:
+      - severity: high

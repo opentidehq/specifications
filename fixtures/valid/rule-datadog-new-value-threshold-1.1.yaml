@@ -1,0 +1,34 @@
+name: Okta login from a new ASN
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000131
+  schema: rule::1.0
+  version: 1
+  created: "2026-12-10"
+  modified: "2026-12-10"
+  tlp: clear
+  author: Detection Engineering
+description: |
+  A user logs in to Okta from an autonomous system not seen for them,
+  once one value has been learned.
+techniques:
+  - T1078.004
+response:
+  alert_severity: Medium
+configurations:
+  datadog:
+    schema: platform::datadog::1.0
+    status: PRODUCTION
+    queries:
+      - name: asn
+        query: source:okta @evt.name:user.session.start @evt.outcome:SUCCESS
+        group_by: ["@usr.email"]
+        new_value: ["@network.client.geoip.as.domain"]
+    detection:
+      method: new_value
+      learning_threshold: 1
+      forget_after: 30d
+    cases:
+      - severity: medium
+    signal:
+      keep_alive: 0
+      max_duration: 0

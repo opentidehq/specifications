@@ -77,6 +77,7 @@ CONSTRAINTS = [
     "datadog_signal_group_by",
     "datadog_condition",
     "datadog_severity",
+    "datadog_case_name",
     "datadog_tag",
 ]
 ADVISORIES = ["datadog_condition_mixed", "datadog_message_template"]
@@ -111,6 +112,9 @@ GOLDENS = {
     "rule-datadog-new-value-1.0.create.api.json": ("rule-datadog-new-value-1.0.yaml", "create"),
     "rule-datadog-anomaly-1.0.create.api.json": ("rule-datadog-anomaly-1.0.yaml", "create"),
     "rule-datadog-impossible-travel-1.0.create.api.json": ("rule-datadog-impossible-travel-1.0.yaml", "create"),
+    "rule-datadog-then-1.1.create.api.json": ("rule-datadog-then-1.1.yaml", "create"),
+    "rule-datadog-new-value-threshold-1.1.create.api.json": ("rule-datadog-new-value-threshold-1.1.yaml", "create"),
+    "rule-datadog-impossible-travel-location-1.1.create.api.json": ("rule-datadog-impossible-travel-location-1.1.yaml", "create"),
 }
 LIVE_GOLDEN = "rule-datadog-threshold-1.0.search.api.json"
 # specs/deployment.md, the bundled statuses the fixtures use.
@@ -182,7 +186,9 @@ def derived_tags(rule: dict[str, Any], block: dict[str, Any], attack: dict[str, 
     stages = {"stealth" if s == "defense evasion" else "privilege escalation" if s == "priviledge escalation" else s for s in stages}
     tags += [f"tactic:{tid.lower()}-{slug(name)}" for name, tid in TACTICS if name.lower() in stages]
     tags += technique_tags
-    tags += ["security:attack", f"opentide_uuid:{rule['metadata']['uuid'].lower()}"]
+    if not any(tag[:9].lower() == "security:" for tag in block.get("tags") or []):
+        tags.append("security:attack")
+    tags.append(f"opentide_uuid:{rule['metadata']['uuid'].lower()}")
     return tags
 
 
@@ -199,7 +205,11 @@ def derived_message(rule: dict[str, Any], block: dict[str, Any]) -> str:
         name = query.get("name") or datadog_query_name(index)
         text = escape_template(query["query"].strip()).replace("`", "'")
         lines.append(f"- Query `{name}` searches {query.get('from', 'logs')}: `{text}`")
-    lines.append(f"- Detection method: {method}, over a {window} window.")
+    if method == "new_value":
+        lines.append(f"- Detection method: {method}.")
+    else:
+        shown = "30m" if method == "anomaly" else window
+        lines.append(f"- Detection method: {method}, over a {shown} window.")
     for case in block["cases"]:
         label = escape_template(case.get("name") or "A case")
         lines.append(f"- {label}: `{escape_template(case['condition'].strip())}`" if case.get("condition") else f"- {label}.")
@@ -214,14 +224,16 @@ def derived_message(rule: dict[str, Any], block: dict[str, Any]) -> str:
 
 def compile_query(index: int, query: dict[str, Any], method: str) -> dict[str, Any]:
     out: dict[str, Any] = {}
-    if query.get("new_value") is None:
-        out["name"] = query.get("name") or datadog_query_name(index)
+    if query.get("name"):
+        out["name"] = query["name"]
+    elif query.get("new_value") is None:
+        out["name"] = datadog_query_name(index)
     out["query"] = query["query"].strip()
     source = query.get("from", "logs")
     out["dataSource"] = "security_signals" if source == "signals" else source
     metrics = distinct = None
     if method == "impossible_travel":
-        aggregation, metrics = "geo_data", ["@network.client.geoip"]
+        aggregation, metrics = "geo_data", [(query.get("location") or "@network.client.geoip").strip()]
     elif query.get("new_value") is not None:
         aggregation, metrics = "new_value", list(query["new_value"])
     elif query.get("count_distinct"):
@@ -248,18 +260,25 @@ def compile_options(block: dict[str, Any]) -> dict[str, Any]:
     method = detection.get("method", "threshold")
     options: dict[str, Any] = {
         "detectionMethod": "anomaly_detection" if method == "anomaly" else method,
-        "evaluationWindow": DATADOG_WINDOWS[str(detection.get("window", "5m"))],
+        "evaluationWindow": 0 if method == "new_value" else DATADOG_WINDOWS["30m" if method == "anomaly" else str(detection.get("window", "5m"))],
         "keepAlive": DATADOG_WINDOWS[str(signal.get("keep_alive", "1h"))],
         "maxSignalDuration": DATADOG_WINDOWS[str(signal.get("max_duration", "1d"))],
         "decreaseCriticalityBasedOnEnv": signal.get("downgrade_non_production") is True,
     }
     learning = detection.get("learning")
     if method == "new_value":
-        options["newValueOptions"] = {
-            "forgetAfter": datadog_days(detection["forget_after"], 1),
-            "learningMethod": "duration",
-            "learningDuration": datadog_days(learning or "1d", 0),
-        }
+        if detection.get("learning_threshold") is not None:
+            options["newValueOptions"] = {
+                "forgetAfter": datadog_days(detection["forget_after"], 1),
+                "learningMethod": "threshold",
+                "learningThreshold": detection["learning_threshold"],
+            }
+        else:
+            options["newValueOptions"] = {
+                "forgetAfter": datadog_days(detection["forget_after"], 1),
+                "learningMethod": "duration",
+                "learningDuration": datadog_days(learning or "1d", 0),
+            }
     elif method == "anomaly":
         anomaly: dict[str, Any] = {}
         if detection.get("bucket"):
@@ -270,7 +289,8 @@ def compile_options(block: dict[str, Any]) -> dict[str, Any]:
             anomaly["detectionTolerance"] = detection["tolerance"]
         options["anomalyDetectionOptions"] = anomaly
     elif method == "impossible_travel":
-        travel: dict[str, Any] = {"baselineUserLocations": learning is not None}
+        baseline = detection.get("baseline_user_locations")
+        travel: dict[str, Any] = {"baselineUserLocations": learning is not None if baseline is None else baseline is True}
         if learning is not None:
             travel["baselineUserLocationsDuration"] = datadog_days(learning, 1)
         if detection.get("detect_ip_transitions") is True:
@@ -443,6 +463,11 @@ class GoldenTests(unittest.TestCase):
             derived_tags(threshold, threshold["configurations"]["datadog"], attack)[:3],
             ["source:okta", "tactic:ta0006-credential-access", "technique:t1110-brute-force"],
         )
+        block = threshold["configurations"]["datadog"]
+        self.assertIn("security:attack", derived_tags(threshold, block, attack))
+        for named in ("security:compliance", "Security:Threat-Intel"):
+            self.assertNotIn("security:attack", derived_tags(threshold, {**block, "tags": [named]}, attack))
+        self.assertIn("security:attack", derived_tags(threshold, {**block, "tags": ["securityteam:x"]}, attack))
         self.assertEqual(plain_sources(["(source:cloudtrail OR source:Okta) -source:gcp"]), ["cloudtrail", "okta"])
         self.assertEqual(plain_sources(["source:web* @x:source:y", "source:(a OR b)"]), [])
         self.assertEqual(plain_sources(["NOT source:gcp source:aws"]), ["aws"])
@@ -484,7 +509,7 @@ class GoldenTests(unittest.TestCase):
             defined = set(re.findall(r"^\| `(\w+)` \|", table, flags=re.MULTILINE))
             with self.subTest(table=heading):
                 # Measures and method settings are one per query or method: the other fixtures carry them.
-                missing = defined - keys - {"count_distinct", "sum", "max", "new_value"}
+                missing = defined - keys - {"count_distinct", "sum", "max", "new_value", "location"}
                 self.assertEqual(missing, set())
 
 
@@ -552,7 +577,9 @@ class CheckerTests(unittest.TestCase):
             return [(e.code, e.path.removeprefix("configurations.datadog.")) for e in validate_datadog_block(block)]
 
         self.assertEqual(check(), [])
-        self.assertEqual(check(detection={"window": 0}), [])
+        self.assertEqual(check(detection={"window": 0}), [("datadog_window_order", "detection.window")])
+        self.assertEqual(check(detection={"window": 0}, signal={"keep_alive": 0, "max_duration": 0}), [])
+        self.assertEqual(check(signal={"keep_alive": "1d", "max_duration": "1h"}), [("datadog_window_order", "signal.max_duration")])
         self.assertEqual(check(detection={"window": "1d"}), [("datadog_window_order", "detection.window")])
         self.assertEqual(check(detection={"window": "2h"}, signal={"keep_alive": "1h"}), [("datadog_window_order", "signal.keep_alive")])
         self.assertEqual(check(signal={"max_duration": "45m"}), [("datadog_duration", "signal.max_duration")])
@@ -560,7 +587,15 @@ class CheckerTests(unittest.TestCase):
         self.assertEqual(check(queries=[{"query": "x", "name": "b"}, {"query": "y"}], cases=[{"condition": "b > 1"}]), [("datadog_query_name", "queries[1]")])
         new_value = {"method": "new_value", "forget_after": "30d"}
         self.assertEqual(check(detection=new_value, queries=[{"query": "x", "new_value": ["@a"]}], cases=[{}]), [])
-        self.assertEqual(check(detection=new_value, queries=[{"query": "x", "name": "x", "new_value": ["@a"]}], cases=[{}]), [("datadog_query_name", "queries[0].name")])
+        self.assertEqual(check(detection=new_value, queries=[{"query": "x", "name": "x", "new_value": ["@a"]}], cases=[{}]), [])
+        self.assertEqual(check(detection={**new_value, "window": "5m"}, queries=[{"query": "x", "new_value": ["@a"]}], cases=[{}]), [("datadog_detection_option", "detection.window")])
+        self.assertEqual(check(detection=new_value, queries=[{"query": "x", "new_value": ["@a"]}], cases=[{"condition": "a > 1"}]), [("datadog_condition", "cases[0].condition")])
+        self.assertEqual(check(detection={"method": "impossible_travel"}, queries=[{"query": "x"}], cases=[{"condition": "a > 1"}]), [("datadog_condition", "cases[0].condition")])
+        self.assertEqual(check(detection=new_value, queries=[{"query": "x", "new_value": ["@a"]}], cases=[{}], signal={"keep_alive": 0, "max_duration": 0}), [])
+        self.assertEqual(check(detection={**new_value, "learning": "7d", "forget_after": "1d"}, queries=[{"query": "x", "new_value": ["@a"]}], cases=[{}]), [("datadog_detection_option", "detection.forget_after")])
+        self.assertEqual(check(detection={**new_value, "learning_threshold": 1}, queries=[{"query": "x", "new_value": ["@a"]}], cases=[{}]), [])
+        self.assertEqual(check(detection={**new_value, "learning_threshold": 2}, queries=[{"query": "x", "new_value": ["@a"]}], cases=[{}]), [("datadog_detection_option", "detection.learning_threshold")])
+        self.assertEqual(check(detection={**new_value, "learning_threshold": 0, "learning": "1d"}, queries=[{"query": "x", "new_value": ["@a"]}], cases=[{}]), [("datadog_detection_option", "detection.learning_threshold")])
         self.assertEqual(check(detection=new_value, queries=[{"query": "x"}], cases=[{}]), [("datadog_measure", "queries[0]")])
         self.assertEqual(check(detection=new_value, queries=[{"query": "x", "new_value": list("abcdef")}], cases=[{}]), [("datadog_measure", "queries[0].new_value")])
         self.assertEqual(check(detection={"method": "new_value"}, queries=[{"query": "x", "new_value": ["@a"]}], cases=[{}]), [("datadog_detection_option", "detection")])
@@ -569,17 +604,35 @@ class CheckerTests(unittest.TestCase):
         anomaly = {"method": "anomaly", "bucket": "15m", "learning": "7d", "tolerance": 3}
         self.assertEqual(check(detection=anomaly, cases=[{"condition": "a > 0.995"}]), [])
         self.assertEqual(check(detection=anomaly, cases=[{"condition": "a > 5"}]), [("datadog_condition", "cases[0].condition")])
-        self.assertEqual(check(detection=anomaly, cases=[{"condition": "a < 0.5"}]), [("datadog_condition", "cases[0].condition")])
-        self.assertEqual(check(detection={**anomaly, "tolerance": 9}, cases=[{"condition": "a > 0.9"}]), [("datadog_detection_option", "detection.tolerance")])
-        self.assertEqual(check(detection={**anomaly, "bucket": "2h"}, cases=[{"condition": "a > 0.9"}]), [("datadog_duration", "detection.bucket")])
-        self.assertEqual(check(detection={"method": "anomaly"}, cases=[{}]), [("datadog_condition", "cases[0]")])
+        self.assertEqual(check(detection=anomaly, cases=[{"condition": "a < 0.99"}]), [("datadog_condition", "cases[0].condition")])
+        self.assertEqual(check(detection={**anomaly, "tolerance": 9}, cases=[{"condition": "a > 0.99"}]), [("datadog_detection_option", "detection.tolerance")])
+        self.assertEqual(check(detection={**anomaly, "bucket": "2h"}, cases=[{"condition": "a > 0.99"}]), [("datadog_duration", "detection.bucket")])
+        self.assertEqual(check(detection={"method": "anomaly"}, cases=[{}]), [])
+        self.assertEqual(check(detection={**anomaly, "window": "15m"}, cases=[{"condition": "a > 0.99"}]), [("datadog_duration", "detection.window")])
+        self.assertEqual(check(detection={**anomaly, "window": "30m"}, cases=[{"condition": "a > 0.99"}]), [])
+        self.assertEqual(check(detection=anomaly, cases=[{"condition": "a > 0.9"}]), [("datadog_condition", "cases[0].condition")])
         travel = {"method": "impossible_travel"}
         self.assertEqual(check(detection=travel, cases=[{}]), [])
         self.assertEqual(check(detection={**travel, "learning": "0d"}, cases=[{}]), [("datadog_duration", "detection.learning")])
         self.assertEqual(check(detection=travel, queries=[{"query": "x", "max": "@n"}], cases=[{}]), [("datadog_measure", "queries[0].max")])
+        self.assertEqual(check(detection=travel, queries=[{"query": "x", "location": "@network.client.ip"}], cases=[{}]), [])
+        self.assertEqual(check(queries=[{"query": "x", "location": "@network.client.ip"}]), [("datadog_measure", "queries[0].location")])
+        self.assertEqual(check(detection={**travel, "baseline_user_locations": True}, cases=[{}]), [])
+        self.assertEqual(check(detection={**travel, "baseline_user_locations": False, "learning": "7d"}, cases=[{}]), [("datadog_detection_option", "detection.learning")])
         self.assertEqual(check(cases=[{"condition": "b > 1"}]), [("datadog_condition", "cases[0].condition")])
-        self.assertEqual(check(cases=[{"condition": "(a > 1)"}]), [("datadog_condition", "cases[0].condition")])
-        self.assertEqual(check(tags=["team:identity", "1st", "a b", "x" * 201]), [("datadog_tag", "tags[1]"), ("datadog_tag", "tags[2]"), ("datadog_tag", "tags[3]")])
+        self.assertEqual(check(cases=[{"condition": "(a > 1)"}]), [])
+        self.assertEqual(check(cases=[{"condition": "a > 1"}, {"name": "b", "condition": "a > 2"}]), [("datadog_case_name", "cases[0]")])
+        self.assertEqual(check(cases=[{"name": "x", "condition": "a > 1"}, {"name": "x", "condition": "a > 2"}]), [("datadog_case_name", "cases[1].name")])
+        self.assertEqual(check(cases=[{"name": " ", "condition": "a > 1"}, {"name": "y", "condition": "a > 2"}]), [("datadog_case_name", "cases[0].name")])
+        self.assertEqual(check(cases=[{"condition": "a > 1.5"}]), [("datadog_condition", "cases[0].condition")])
+        self.assertEqual(check(detection={"window": 0}, signal={"keep_alive": 0, "max_duration": 0}, queries=[{"query": "x"}, {"query": "y"}], cases=[{"condition": "a > 1 THEN b > 1"}]), [("datadog_condition", "cases[0].condition")])
+        self.assertEqual(check(queries=[{"query": "x"}, {"query": "y"}], cases=[{"condition": "a > b"}]), [])
+        self.assertEqual(check(queries=[{"query": "x"}, {"query": "y", "name": "unused"}]), [("datadog_condition", "queries[1].name")])
+        self.assertEqual(check(queries=[{"query": "x"}, {"query": "y"}]), [("datadog_condition", "queries[1]")])
+        self.assertEqual(
+            check(tags=["team:identity", "1st", "Team:SecOps", "a b", "x" * 201, "env:", ":x", "é:x"]),
+            [("datadog_tag", f"tags[{n}]") for n in (3, 4, 5, 6, 7)],
+        )
         self.assertEqual(check(signal={"group_by": ["@usr.email"]}, queries=[{"query": "x", "group_by": ["@usr.email"]}]), [])
         self.assertEqual(check(thresold=1), [("unknown_field", "thresold")])
         self.assertEqual(check(cases=[{"condition": "a > 5", "status": "high"}]), [("unknown_field", "cases[0].status")])
@@ -588,13 +641,29 @@ class CheckerTests(unittest.TestCase):
     def test_condition_grammar(self) -> None:
         self.assertEqual(parse_datadog_condition("failed > 10 && success > 0"), ([("failed", ">", "10"), ("success", ">", "0")], ["&&"]))
         self.assertEqual(parse_datadog_condition("a >= 0.995"), ([("a", ">=", "0.995")], []))
-        for bad in ("3 < a", "a = 1", "a > 1 &&", "A > 1", "a > 1.", "a > 1 b > 2", "(a > 1)", ""):
+        self.assertEqual(parse_datadog_condition("(a > 1 || b > c) && a > 2"), ([("a", ">", "1"), ("b", ">", "c"), ("a", ">", "2")], ["(", "||", ")", "&&"]))
+        self.assertEqual(parse_datadog_condition("a > 4 THEN b > 0"), ([("a", ">", "4"), ("b", ">", "0")], ["THEN"]))
+        for bad in (
+            "3 < a", "a = 1", "a == 1", "a != 1", "a > 1 &&", "A > 1", "a > 1.", "a > 1 b > 2", "", "a > -1", "a > 1e3",
+            "a > 1 then b > 1", "a > 1 THEN b > 1 THEN a > 2", "(a > 1 THEN b > 1)", "(a > 1", "a > 1)", "a > 1 and b > 1", "!(a > 1)",
+        ):
             with self.subTest(condition=bad), self.assertRaises(ValueError):
                 parse_datadog_condition(bad)
 
     def test_advisories(self) -> None:
-        mixed = {"cases": [{"condition": "a > 1 || b > 1 && c > 1"}, {"condition": "a > 1 && b > 1"}]}
-        self.assertEqual([(e.code, e.path) for e in datadog_advisories(mixed)], [("datadog_condition_mixed", "configurations.datadog.cases[0].condition")])
+        mixed = {
+            "cases": [
+                {"condition": "a > 1 || b > 1 && c > 1"},
+                {"condition": "a > 1 && b > 1"},
+                {"condition": "(a > 1 || b > 1) && c > 1"},
+                {"condition": "a > 1 || b > 1 THEN c > 1 && a > 2"},
+                {"condition": "(a > 1 || b > 1 && c > 1)"},
+            ]
+        }
+        self.assertEqual(
+            [(e.code, e.path) for e in datadog_advisories(mixed)],
+            [("datadog_condition_mixed", f"configurations.datadog.cases[{n}].condition") for n in (0, 4)],
+        )
 
 
 if __name__ == "__main__":

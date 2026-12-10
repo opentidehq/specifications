@@ -28,7 +28,7 @@
     ],
     "options": {
       "detectionMethod": "new_value",
-      "evaluationWindow": 300,
+      "evaluationWindow": 0,
       "keepAlive": 3600,
       "maxSignalDuration": 86400,
       "decreaseCriticalityBasedOnEnv": false,
@@ -39,7 +39,7 @@
       }
     },
     "hasExtendedTitle": false,
-    "message": "## Goal\nA user logs in to Okta from a country not seen for them in the last\nthirty days.\n\n## Strategy\n- Query `a` searches logs: `source:okta @evt.name:user.session.start @evt.outcome:SUCCESS`\n- Detection method: new_value, over a 5m window.\n- A case.",
+    "message": "## Goal\nA user logs in to Okta from a country not seen for them in the last\nthirty days.\n\n## Strategy\n- Query `a` searches logs: `source:okta @evt.name:user.session.start @evt.outcome:SUCCESS`\n- Detection method: new_value.\n- A case.",
     "tags": [
       "source:okta",
       "tactic:ta0001-initial-access",

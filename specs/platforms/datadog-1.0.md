@@ -1,6 +1,6 @@
 ---
 spec: platform-datadog
-version: "1.0"
+version: "1.1"
 schema_id: platform::datadog::1.0
 status: normative
 supersedes: null
@@ -18,7 +18,7 @@ Datadog assigns every rule an id at create time. That id is kept in [deployment 
 
 1.0 offers four detection methods: `threshold`, `new_value`, `anomaly`, and `impossible_travel`. Sequence rules, third-party rules, and the other rule types (`workload_security`, `application_security`, `signal_correlation`) are not part of 1.0; Datadog no longer accepts new `signal_correlation` rules.
 
-Shared fields are defined in [platforms](index.md#shared-platform-block). Research, sources, and alternatives are in [RFC 0022](../../rfcs/0022-datadog-cloud-siem-platform.md). It follows Datadog's published API reference and the 3,229 queries Datadog publishes. Where neither settles a behaviour, the spec takes the reading that cannot lose or duplicate a rule, and the [RFC](../../rfcs/0022-datadog-cloud-siem-platform.md#unresolved-questions) records it.
+Shared fields are defined in [platforms](index.md#shared-platform-block). Research, sources, and alternatives are in [RFC 0022](../../rfcs/0022-datadog-cloud-siem-platform.md); 1.1 corrects 1.0 to what a live organisation answered ([RFC 0027](../../rfcs/0027-datadog-live-tenant-corrections.md)). It follows Datadog's published API reference and the 3,229 queries Datadog publishes. Where neither settles a behaviour, the spec takes the reading that cannot lose or duplicate a rule, and the [RFC](../../rfcs/0022-datadog-cloud-siem-platform.md#unresolved-questions) records it.
 
 ## Requirements
 
@@ -55,7 +55,7 @@ Query validation:
 | `cases` | list[[DatadogCase](#cases-datadogcase)] | yes | — | One or more cases, tested in order: the first that matches creates or updates the signal. |
 | `signal` | [DatadogSignal](#signal-datadogsignal) | optional | see the table | What happens to the signal: grouping, how long it stays open, how it reads. |
 | `message` | string | optional | [derived](#message) | The signal's message: Markdown with Datadog template variables. Default: derived from the rule's description and response. |
-| `tags` | list[string] | optional | `[]` | Datadog tags, added to the derived ones: lower case, such as `team:identity`. |
+| `tags` | list[string] | optional | `[]` | Datadog tags, added to the derived ones, such as `team:identity`. Datadog keeps their case on the rule; signals show them in lower case. |
 
 The shared keys (`enabled`, `name`, `schema`, `status`, `tenants`, `flags`, `contributors`) are those of [every block](index.md#shared-platform-block). `name` replaces the rule's name on Datadog. The rule type is always `log_detection` in 1.0 and is not written.
 
@@ -64,7 +64,7 @@ The shared keys (`enabled`, `name`, `schema`, `status`, `tenants`, `flags`, `con
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `query` | string | yes | — | The Datadog search syntax, profile `rule`. Multiline in YAML. |
-| `name` | string | optional | `a`, `b`, … | What conditions call the query: `[a-z][a-z0-9_]*`, unique in the block. Default: `a`, `b`, … by position. Not allowed on a `new_value` query. |
+| `name` | string | optional | `a`, `b`, … | What conditions call the query: `[a-z][a-z0-9_]*`, unique in the block. Default: `a`, `b`, … by position; a `new_value` query has none unless it is set. |
 | `from` | string | optional | `logs` | `logs`, `audit`, `events`, or `signals` (security signals). Default: `logs`. |
 | `group_by` | list[string] | optional | `[]` | Matches are counted per distinct combination of these fields' values. |
 | `keep_missing_groups` | boolean | optional | `false` | Keep an event that lacks a `group_by` value, grouped as `N/A`, instead of dropping it. Default: `false`. |
@@ -72,36 +72,39 @@ The shared keys (`enabled`, `name`, `schema`, `status`, `tenants`, `flags`, `con
 | `sum` | string | optional | — | The cases compare this numeric field's sum. |
 | `max` | string | optional | — | The cases compare this numeric field's maximum. |
 | `new_value` | list[string] | with `new_value` | — | `method: new_value` only: one to five fields whose unseen values trigger. |
+| `location` | string | optional | `@network.client.geoip` | `method: impossible_travel` only: the field whose geolocation is compared between two events of a user. Default: `@network.client.geoip`. |
 
-`count_distinct`, `sum`, `max`, and `new_value` are a query's **measure**. A query sets at most one; with none, it counts events. Positions past the 26th are named `q26`, `q27`, and so on. An `impossible_travel` query sets no measure: the method measures the distance between logins on `@network.client.geoip` itself.
+`count_distinct`, `sum`, `max`, and `new_value` are a query's **measure**. A query sets at most one; with none, it counts events. Positions past the 26th are named `q26`, `q27`, and so on. An `impossible_travel` query sets no measure: the method measures the distance between two events on the query's `location` field (`@network.client.geoip` by default; Datadog's own rules also use `@network.client.ip`), and `location` goes with `impossible_travel` only.
 
 ### `detection` (DatadogDetection)
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `method` | string | optional | `threshold` | `threshold`, `new_value`, `anomaly`, or `impossible_travel`. Default: `threshold`. |
-| `window` | duration | optional | `5m` | The sliding window the cases are tested over: `0`, `1m`, `5m`, `10m`, `15m`, `30m`, `1h`, `2h`, `3h`, `6h`, `12h`, or `1d`. Default: `5m`. |
+| `window` | duration | optional | `5m` | The sliding window the cases are tested over: `0`, `1m`, `5m`, `10m`, `15m`, `30m`, `1h`, `2h`, `3h`, `6h`, `12h`, or `1d`. Default: `5m`. `anomaly`: `30m` only, the window Datadog stores. Not set with `new_value`, which has no window. |
 | `learning` | duration | optional | per method | How long Datadog learns what is normal. `new_value`: `0d` to `30d` (default `1d`). `anomaly`: `1h`, `6h`, `12h`, `1d`, `2d`, `7d`, or `14d`. `impossible_travel`: `1d` to `30d`, a baseline of each user's locations. |
-| `forget_after` | duration | with `new_value` | — | `new_value` only, required: a learned value unseen for this long is new again, `1d` to `30d`. |
+| `learning_threshold` | integer | optional | — | `new_value` only, instead of `learning`: learn until a value has been seen this many times, `0` or `1`. |
+| `forget_after` | duration | with `new_value` | — | `new_value` only, required: a learned value unseen for this long is new again, `1d` to `30d`, at least `learning`. |
 | `bucket` | duration | optional | Datadog's | `anomaly` only: the time bucket the baseline is computed on: `5m`, `10m`, `15m`, `30m`, `1h`, or `3h`. |
 | `tolerance` | integer | optional | Datadog's | `anomaly` only: how far above the baseline counts as anomalous, 1 to 5. |
+| `baseline_user_locations` | boolean | optional | whether `learning` is set | `impossible_travel` only: learn each user's usual locations first. Default: `true` when `learning` is set (its duration), else `false`; `true` alone takes Datadog's duration. |
 | `detect_ip_transitions` | boolean | optional | `false` | `impossible_travel` only: detect transitions between IP addresses of the same user. |
 
 Each method takes only its own settings:
 
 | Method | Settings it takes | Notes |
 |--------|-------------------|-------|
-| `threshold` | none | Every case has a `condition` |
-| `new_value` | `learning`, `forget_after` (required) | Every query has `new_value` and no `name`. Cases have no `condition`. `learning: 0d` means a signal for every new value after the first is learned. |
-| `anomaly` | `learning`, `bucket`, `tolerance` | Every case has a `condition` whose numbers are percentiles between 0 and 1, with `>` or `>=`: `a > 0.995` fires when the count beats 99.5% of past periods |
-| `impossible_travel` | `learning`, `detect_ip_transitions` | Cases have no `condition`. Setting `learning` turns on the location baseline. Neither setting is required. |
+| `threshold` | none | Every case has a `condition`, whose numbers are whole. |
+| `new_value` | `learning` or `learning_threshold`, `forget_after` (required) | Every query has `new_value`. No `window` (Datadog refuses one) and no case `condition`. `learning: 0d` means a signal for every new value after the first is learned; `learning_threshold` learns until a value has been seen that many times instead. |
+| `anomaly` | `learning`, `bucket`, `tolerance` | `window` is `30m`. A case's `condition` is optional; its numbers are the percentiles `0.95`, `0.99`, `0.995`, or `0.999`, with `>` or `>=`: `a > 0.995` fires when the count beats 99.5% of past periods. |
+| `impossible_travel` | `learning`, `baseline_user_locations`, `detect_ip_transitions` | Cases have no `condition`. Setting `learning` turns on the location baseline, for that long; `baseline_user_locations: true` alone turns it on for Datadog's duration. No setting is required. |
 
 ### `cases[]` (DatadogCase)
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `name` | string | optional | `""` | The case's name. |
-| `condition` | string | with `threshold` and `anomaly` | — | Comparisons of query names with numbers, joined by `&&` or `\|\|`: `failed > 10 && success > 0`. Required with `threshold` and `anomaly`; under `anomaly`, the number is a percentile between 0 and 1. |
+| `name` | string | optional | `""` | The case's name. Required, and unique, when the block has more than one case. |
+| `condition` | string | with `threshold` | — | Comparisons of query names with whole numbers or other queries, joined by `&&` or `\|\|`, grouped by parentheses, two conditions ordered by `THEN`: `failed > 10 && success > 0`. Required with `threshold`; under `anomaly`, the number is a percentile (0.95, 0.99, 0.995, or 0.999); none with `new_value`. |
 | `severity` | string | optional | [derived](#severity) | `info`, `low`, `medium`, `high`, or `critical`. Default: from `response.alert_severity`, else `info`. |
 | `notify` | list[string] | optional | `[]` | Tenant notification aliases or raw `@handles`. Left out in a `PREVIEW` deploy. |
 
@@ -143,13 +146,16 @@ Datadog takes each duration as a number in one unit, from a fixed list. A durati
 ### The condition grammar
 
 ```text
-condition  = comparison ( ( "&&" | "||" ) comparison )*
-comparison = query_name ( ">" | ">=" | "<" | "<=" ) number
+condition  = expr ( "THEN" expr )?
+expr       = and_expr ( "||" and_expr )*
+and_expr   = operand ( "&&" operand )*
+operand    = comparison | "(" expr ")"
+comparison = query_name ( ">" | ">=" | "<" | "<=" ) ( number | query_name )
 query_name = [a-z][a-z0-9_]*
 number     = [0-9]+ ( "." [0-9]+ )?
 ```
 
-White space between tokens is ignored. The query name comes first (Datadog: "`a > 3` is allowed; `3 < a` is not"). Every name MUST be a query's name in the block, its own or its default. Parentheses, `=`, `==`, and `!=` are not part of the grammar: Datadog documents none of them. Datadog does not document whether `&&` binds tighter than `||`, so a condition that mixes them is a warning ([advisories](#advisories)). The condition is sent as written, trimmed.
+White space between tokens is ignored. The query name comes first (Datadog: "`a > 3` is allowed; `3 < a` is not"); the right side is a number or another query (`exits > enters`). Every name MUST be a query's name in the block, its own or its default. `THEN`, in upper case, at most once and outside parentheses, orders two conditions: the first holds, then the second, within the window (`failed > 4 THEN success > 0`, as Datadog's own rules write it). Datadog refuses `=`, `==`, `!=`, `!`, `and`, `or`, a lower-case `then`, a second `THEN`, a sign, an exponent, and `THEN` when `detection.window` is `0`; the grammar has no room for them. Datadog does not document whether `&&` binds tighter than `||` in a condition, so a group (between a pair of parentheses, or either side of `THEN`) that mixes them is a warning ([advisories](#advisories)). The condition is sent as written, trimmed.
 
 ### Constraints
 
@@ -158,15 +164,16 @@ Static validation MUST reject a block that breaks any of these, and report the c
 | Code | Constraint | Path |
 |------|------------|------|
 | `datadog_method_unsupported` | `detection.method` is `threshold`, `new_value`, `anomaly`, or `impossible_travel` | `detection.method` |
-| `datadog_duration` | A duration is one its key accepts ([durations](#durations)): `window`, `keep_alive`, and `max_duration` from the window list; `bucket` from its list; `learning` in its method's unit and range; `forget_after` `1d` to `30d` | the key |
-| `datadog_window_order` | `signal.keep_alive` and `signal.max_duration`, written or default, are each at least `detection.window` | the signal key when written, else `detection.window` |
-| `datadog_query_name` | A written `name` matches `[a-z][a-z0-9_]*` and is not set on a `new_value` query, and no two queries go by one name, written or default | `queries.<N>.name`, or `queries.<N>` for an unnamed duplicate |
-| `datadog_measure` | A query sets at most one measure. Under `new_value`, every query sets `new_value`, with one to five fields; under any other method, none does. An `impossible_travel` query sets no measure. | the second measure, `queries.<N>.new_value`, or `queries.<N>` |
-| `datadog_detection_option` | `detection` sets only the settings its method takes; `new_value` sets `forget_after`; `tolerance` is a whole number from 1 to 5 | the key, or `detection` for a missing `forget_after` |
+| `datadog_duration` | A duration is one its key accepts ([durations](#durations)): `window`, `keep_alive`, and `max_duration` from the window list, and `window` `30m` under `anomaly`; `bucket` from its list; `learning` in its method's unit and range; `forget_after` `1d` to `30d` | the key |
+| `datadog_window_order` | `signal.keep_alive` and `signal.max_duration`, written or default, are each at least `detection.window` (none under `new_value`, `30m` under `anomaly`); `signal.max_duration` is at least `signal.keep_alive`; a `threshold` window of `0` has `keep_alive` and `max_duration` of `0`. Reported once per path | the signal key when written, else `detection.window`; for the order of the two signal keys, `signal.max_duration` unless only `keep_alive` is written |
+| `datadog_query_name` | A written `name` matches `[a-z][a-z0-9_]*`, and no two queries go by one name, written or default | `queries.<N>.name`, or `queries.<N>` for an unnamed duplicate |
+| `datadog_measure` | A query sets at most one measure. Under `new_value`, every query sets `new_value`, with one to five fields; under any other method, none does. An `impossible_travel` query sets no measure. `location` is a non-blank field, under `impossible_travel` only. | the second measure, `queries.<N>.new_value`, `queries.<N>.location`, or `queries.<N>` |
+| `datadog_detection_option` | `detection` sets only the settings its method takes; `new_value` sets no `window`, sets `forget_after`, at least `learning`, and sets `learning` or `learning_threshold` (`0` or `1`), not both; `impossible_travel` sets no `learning` with `baseline_user_locations: false`; `tolerance` is a whole number from 1 to 5 | the key, or `detection` for a missing `forget_after` |
 | `datadog_signal_group_by` | Every `signal.group_by` field is in some query's `group_by` | `signal.group_by.<N>` |
-| `datadog_condition` | Under `threshold` and `anomaly`, every case has a `condition`. A condition is a string that follows [the grammar](#the-condition-grammar) and names only the block's queries. Under `anomaly`, it uses `>` or `>=` and every number is between 0 and 1, both excluded. | `cases.<N>.condition`, or `cases.<N>` when missing |
+| `datadog_condition` | Under `threshold`, every case has a `condition`; under `new_value` and `impossible_travel`, none does (Datadog: `This detection method requires a case without a condition`). A condition is a string that follows [the grammar](#the-condition-grammar) and names only the block's queries. Under `threshold`, its numbers are whole; under `anomaly`, it uses `>` or `>=` and compares with `0.95`, `0.99`, `0.995`, or `0.999`. `THEN` needs a window other than `0`. Under `threshold` and `anomaly`, when at least one case has a condition and every condition parses and names only the block's queries, every query is named by some condition, on either side of a comparison. | `cases.<N>.condition`, or `cases.<N>` when missing; `queries.<N>.name`, or `queries.<N>` when unnamed, for an unused query |
 | `datadog_severity` | A case `severity` is `info`, `low`, `medium`, `high`, or `critical`, in lower case | `cases.<N>.severity` |
-| `datadog_tag` | A tag is at most 200 characters, starts with a lower-case letter, and holds only `a`–`z`, `0`–`9`, `_`, `-`, `:`, `.`, and `/`: Datadog refuses or rewrites any other | `tags.<N>` |
+| `datadog_case_name` | In a block with more than one case, every case has a `name` that is not blank, and no two cases share one: Datadog refuses an empty or a repeated case name then | `cases.<N>.name`, or `cases.<N>` when missing |
+| `datadog_tag` | A tag is at most 200 characters, starts with an ASCII letter or digit, holds only ASCII letters, digits, `_`, `-`, `:`, `.`, and `/`, and does not end with `:`: Datadog refuses any other. Upper case is allowed: Datadog keeps it on the rule | `tags.<N>` |
 
 The same tag rule applies at deploy to the tenant's `tags`, reported as `datadog_tag` at deploy. A notification alias the tenant does not define fails deploy with `datadog_notification_alias` ([deploy codes](#deploy-codes)).
 
@@ -176,7 +183,7 @@ Validation reports these as warnings ([validation](../validation.md#platform-adv
 
 | Code | When |
 |------|------|
-| `datadog_condition_mixed` | A condition joins comparisons with both `&&` and `\|\|`, whose precedence Datadog does not document. Reported at `cases.<N>.condition`. Split it into two cases, or keep to one operator. |
+| `datadog_condition_mixed` | One group of a condition (between a pair of parentheses, or either side of `THEN`) joins comparisons with both `&&` and `\|\|`, whose precedence Datadog does not document. Reported at `cases.<N>.condition`. Add parentheses, split it into two cases, or keep to one operator. |
 | `datadog_message_template` | `message` holds a template tag that is a conditional or a helper by its form and that Datadog's template-variable list does not name. Reported at `message`. |
 
 ### Name
@@ -203,7 +210,7 @@ The `message` is the block's, with trailing white space removed, sent as written
 Without one, deploy writes it in the sections Datadog's own rules use, joined by a blank line:
 
 1. `## Goal`, then the rule's `description`, trimmed.
-2. `## Strategy`, then one line per query, ``- Query `<name>` searches <from>: `<query>` ``, the query trimmed and its backticks turned into `'`; then `- Detection method: <method>, over a <window> window.`; then one line per case, ``- <case name>: `<condition>` ``, or `- <case name>.` without a condition, where a case with no name is `A case`.
+2. `## Strategy`, then one line per query, ``- Query `<name>` searches <from>: `<query>` ``, the query trimmed and its backticks turned into `'`; then `- Detection method: <method>, over a <window> window.` (`- Detection method: new_value.` for `new_value`, which has no window; the window is `30m` for `anomaly`); then one line per case, ``- <case name>: `<condition>` ``, or `- <case name>.` without a condition, where a case with no name is `A case`.
 3. `## Triage and response`, then `response.procedure`, trimmed, when the rule has one. A procedure that is a mapping is written as one `### <key>` section per non-null entry.
 
 Every text taken from the rule has `{{` written as `{ {` and `}}` as `} }`, so Datadog never reads it as a template.
@@ -216,7 +223,7 @@ The rule's tags are, in this order, without duplicates:
 2. `source:<value>` for each plain `source:` term in the queries, lower-cased, in the order they appear: a term that starts the query or follows white space, `(` or `+`, with no wildcard (`*`, `?`), and not negated by `-` or `NOT`;
 3. `tactic:<ta id>-<slug>` for each tactic of the rule's techniques, in ATT&CK's tactic order (Reconnaissance, Resource Development, Initial Access, Execution, Persistence, Privilege Escalation, Stealth, Defense Impairment, Credential Access, Discovery, Lateral Movement, Collection, Command and Control, Exfiltration, Impact), `Defense Evasion` read as `Stealth`;
 4. `technique:<t id>-<slug>` for each technique, a sub-technique replaced by its parent, in the rule's order;
-5. `security:attack`;
+5. `security:attack`, unless a block tag already names a category (`security:` followed by anything, in any case, such as `security:compliance`): `security:` tags are Datadog's rule categories, and a block that names any says which the rule has (`security:attack` too, when it is one);
 6. `opentide_uuid:<metadata.uuid>`, lower-case;
 7. the tenant's `tags`;
 8. `opentide_strategy:preview`, in a `PREVIEW` deploy.
@@ -232,9 +239,9 @@ Keys are sent in the order of this table. A key marked "when set" is left out ot
 | `name` | [Name](#name) |
 | `type` | `log_detection` |
 | `isEnabled` | `false` under `DISABLEMENT`, else `true` |
-| `queries[]` | Each query, in order: `name` (its own or default; left out on a `new_value` query), `query` (trimmed), `dataSource` (`from`; `signals` is `security_signals`), `aggregation`, `groupByFields` (`group_by`, `[]` when unset), `distinctFields`, `metrics` (when set), `hasOptionalGroupByFields: true` (when `keep_missing_groups` is `true`) |
+| `queries[]` | Each query, in order: `name` (its own, else the default; a `new_value` query without one is sent without), `query` (trimmed), `dataSource` (`from`; `signals` is `security_signals`), `aggregation`, `groupByFields` (`group_by`, `[]` when unset), `distinctFields`, `metrics` (when set), `hasOptionalGroupByFields: true` (when `keep_missing_groups` is `true`) |
 | `cases[]` | Each case, in order: `name` (`""` when unset), `status` ([severity](#severity)), `condition` (when set), `notifications` (each alias resolved through the tenant, each `@handle` as written; `[]` under `PREVIEW`) |
-| `options` | `detectionMethod` (`anomaly` is `anomaly_detection`), `evaluationWindow`, `keepAlive`, `maxSignalDuration` (seconds), `decreaseCriticalityBasedOnEnv`, then the method's own options (below) |
+| `options` | `detectionMethod` (`anomaly` is `anomaly_detection`), `evaluationWindow` (`0` under `new_value`, `1800` under `anomaly`), `keepAlive`, `maxSignalDuration` (seconds), `decreaseCriticalityBasedOnEnv`, then the method's own options (below) |
 | `groupSignalsBy` | `signal.group_by`, when set and not empty |
 | `hasExtendedTitle` | `signal.group_in_notification_title` is `true` |
 | `message` | [Message](#message) |
@@ -249,16 +256,16 @@ The measure becomes `aggregation` and its field:
 | `sum` | `sum` | `metrics: [field]` |
 | `max` | `max` | `metrics: [field]` |
 | `new_value` | `new_value` | `metrics: fields` |
-| (method `impossible_travel`) | `geo_data` | `metrics: ["@network.client.geoip"]` |
+| (method `impossible_travel`) | `geo_data` | `metrics: [location]`, `["@network.client.geoip"]` by default |
 
 `distinctFields` is always sent, `[]` when the measure has no distinct field. The method's options:
 
 | Method | Option | Keys, in order |
 |--------|--------|----------------|
 | `threshold` | none | — |
-| `new_value` | `newValueOptions` | `forgetAfter` (days), `learningMethod: duration`, `learningDuration` (days, `1d` when unset) |
+| `new_value` | `newValueOptions` | `forgetAfter` (days), then `learningMethod: duration` and `learningDuration` (days, `1d` when unset), or, with `learning_threshold`, `learningMethod: threshold` and `learningThreshold` |
 | `anomaly` | `anomalyDetectionOptions` | `bucketDuration` (seconds), `learningDuration` (hours), `detectionTolerance`, each when set; `{}` when none is |
-| `impossible_travel` | `impossibleTravelOptions` | `baselineUserLocations` (whether `learning` is set), `baselineUserLocationsDuration` (days, when set), `detectIpTransition: true` (when `detect_ip_transitions` is `true`) |
+| `impossible_travel` | `impossibleTravelOptions` | `baselineUserLocations` (`baseline_user_locations`, else whether `learning` is set), `baselineUserLocationsDuration` (days, when `learning` is set), `detectIpTransition: true` (when `detect_ip_transitions` is `true`) |
 
 The complete fixture's first deploy sends:
 
@@ -461,6 +468,8 @@ The deployment state keeps only the id, so drift is found by comparing the rule 
 - **Not compared:** what the answer adds (`id`, `version`, `createdAt`, `creationAuthorId`, `defaultTags`, `filters`, …).
 - **Absent equals default.** A key the body leaves out is not compared; a key the answer leaves out equals `false`, `0`, an empty text, list, or object, or null. Inside an object only the body's keys are compared.
 - **Lists.** Tags are compared as a set; queries, cases, and other lists keep their order. Text is compared without trailing white space, and `300` equals `300.0`.
+- **Datadog's own defaults.** Datadog fills in the method options it was not sent, and a compare fills them in the compiled body first, when the body has that options object and does not set the key: `anomalyDetectionOptions` `bucketDuration: 300`, `learningDuration: 24`, `detectionTolerance: 5`, `instantaneousBaseline: false`, `instantaneousBaselineTimeoutMinutes: 30`; `newValueOptions` `learningThreshold: 0`, `instantaneousBaseline: false`, `instantaneousBaselineTimeoutMinutes: 30`.
+- **The anomaly window.** Under `anomaly_detection`, `options.evaluationWindow` is not compared: Datadog stores `1800` on every new anomaly rule whatever it was sent, and keeps an older rule's own value. An update still sends the compiled value.
 
 An unchanged rule is sent no `PUT` and no validation.
 
@@ -468,25 +477,37 @@ An unchanged rule is sent no `PUT` and no validation.
 
 - **Rule gone.** A `GET` or `PUT` answered `404`, or a `GET` answering `isDeleted: true`, means the rule is gone. Under `DISABLEMENT` or `DELETION`, the binding is removed with the warning `datadog_rule_missing`. Otherwise deploy creates the rule again and warns `datadog_rule_recreated`, unless the run may not create (`deployment_state_unpersisted`), when the binding is kept and the rule fails.
 - **Default rule.** A `GET` answering `isDefault: true` fails the rule with `datadog_rule_default`. Deploy changes and deletes nothing.
-- **Invalid.** A `400` from the validation endpoint or a write fails the rule with `datadog_rule_invalid` and Datadog's `errors[]`.
-- **Concurrent modification.** A `401` on a `PUT` means the rule changed after the `GET` read it: `datadog_concurrent_modification`. The next run reads it again.
-- **Unauthorized.** A `403`, or a `401` other than a `PUT`'s, stops the tenant with `datadog_tenant_unauthorized`. DNS, TLS, and timeouts stop it with `datadog_tenant_unreachable`.
+- **Invalid.** A `400` from the validation endpoint or a write fails the rule with `datadog_rule_invalid` and Datadog's reasons ([error bodies](#error-bodies)).
+- **Concurrent modification.** A `409` on a `PUT` (Datadog's `ConcurrentModification`) means the rule changed after the `GET` read it: `datadog_concurrent_modification`. The next run reads it again.
+- **Unauthorized.** A `401` or a `403` stops the tenant with `datadog_tenant_unauthorized`. Its message says what a `403` means once the keys are valid: an application key without the scopes opentide uses (`security_monitoring_rules_read`, `security_monitoring_rules_write`, `logs_read_data`), or Cloud SIEM not activated in the organisation, which makes the rules API answer `403` whatever the key's scopes. DNS, TLS, and timeouts stop it with `datadog_tenant_unreachable`.
 - **Unconfirmed create.** A create with no answer, or a `5xx`, MUST NOT be resent: `datadog_create_unconfirmed`, naming the rule. Datadog may have created it, and deploy never lists rules to find it.
 - **Rate limits.** A `429` on any call is retried after the seconds `X-RateLimit-Reset` gives (10 when it gives none), at most three times. A `429` means Datadog did not take the request, so even a create may be resent. A reset more than 120 seconds away is not waited for. Either way the rule then fails with `datadog_rate_limited`.
 - **Other answers.** A `GET` or a `DELETE` that got a `502`, `503`, or `504`, or could not connect, is resent on the shared retry policy. A `POST` and a `PUT` are sent once. Any other answer fails the rule with `datadog_request_failed`, with the status and Datadog's message.
+
+### Error bodies
+
+Datadog answers a refusal in one of three shapes, read in this order:
+
+| Shape | Where | Reasons reported |
+|-------|-------|------------------|
+| `{"errors": [...]}` | most `4xx` | each entry: a text, or an object's `detail`, `title`, or `message` |
+| `{"error": {"code", "message", "details": [{"code", "message", "target"}]}}` | the rule API's validation, create, and update | each detail as `<path>: <message>`, where `<path>` is the block field its `target` names (`evaluationWindow` is `detection.window`, `cases[0].condition` is `cases.0.condition`), else the `target` as Datadog wrote it; the `message` (else the `code`) when there are no details |
+| `{"title", "detail"}` | some `4xx` | the `detail`, else the `title` |
+
+Reasons are joined with `; `. A body of no known shape is reported by its status alone.
 
 ### Deploy codes
 
 | Code | When |
 |------|------|
 | `datadog_notification_alias` | A case's `notify` names an alias the tenant's `notifications` does not define |
-| `datadog_tenant_unauthorized` | A `403`, or a `401` that is not a `PUT`'s |
+| `datadog_tenant_unauthorized` | A `401` or a `403`: a refused key, a missing scope, or Cloud SIEM not activated |
 | `datadog_tenant_unreachable` | DNS, TLS, or a timeout |
 | `datadog_site` | A `site` outside the known list, with no `api_url` |
 | `datadog_rate_limited` | A `429` after the retries, or a reset more than 120 seconds away |
 | `datadog_rule_invalid` | A `400` from validation or a write |
 | `datadog_create_unconfirmed` | A create that got no answer, or a `5xx`; it is not resent |
-| `datadog_concurrent_modification` | A `401` on a `PUT`: the rule changed since the `GET` |
+| `datadog_concurrent_modification` | A `409` on a `PUT`: the rule changed since the `GET` |
 | `datadog_rule_missing` | The stored id is gone, under `DISABLEMENT` or `DELETION` (warning) |
 | `datadog_rule_recreated` | The stored id was gone, and deploy created a new rule (warning) |
 | `datadog_rule_default` | The stored id is a Datadog default rule |
@@ -503,7 +524,7 @@ An unchanged rule is sent no `PUT` and no validation.
 
 **`--live` on a block** sends the compiled body, as a create would, to `POST /api/v2/security_monitoring/rules/validation`. A `204` is valid. A `400` is invalid, with Datadog's `errors[]`. Any other answer is an error, never a pass. The endpoint creates nothing, and checks the queries, the cases, and the options together.
 
-**`--live`** on a `.datadog` file or a `system: datadog` hunt (profile `search`) sends the search to `POST /api/v2/logs/events/search` over the last minute, for one event, so a search is judged as Log Explorer judges it. A `200` is valid; a `400` places Datadog's error on the query. For the complete fixture's first query, at 2026-11-26T12:00:00Z:
+**`--live`** on a `.datadog` file (profile `search`) sends the search to `POST /api/v2/logs/events/search` over the last minute, for one event, so a search is judged as Log Explorer judges it. A `200` is valid; a `400` is `query_rejected` with Datadog's error, placed on the query (a file's first line). A `401` or a `403` is `authentication_failed` for that tenant, and the next tenant is checked. A `.datadog` file is checked live on its own: with a rule file, `--uuid`, or `--changed`, `--live` is a usage error. For the complete fixture's first query, at 2026-11-26T12:00:00Z:
 
 ```json
 {
@@ -523,7 +544,7 @@ An unchanged rule is sent no `PUT` and no validation.
 }
 ```
 
-**`opentide query`** sends the hunt as `filter.query` of `POST /api/v2/logs/events/search`, with the run's time range as `filter.from` and `filter.to`, the tenant's indexes when set, `sort: -timestamp`, and `page.limit` at most 5,000, following `meta.page.after` as `page.cursor` up to 10,000 events. Nothing is saved on the tenant.
+**`opentide query`** sends the hunt as `filter.query` of `POST /api/v2/logs/events/search`, with the run's time range as `filter.from` and `filter.to`, the tenant's indexes when set, `sort: -timestamp`, and `page.limit` at most 5,000, following `meta.page.after` as `page.cursor`. A run returns at most the `--limit` it was given, at most 5,000 as on every platform, and reads one event more to say whether it was truncated. Nothing is saved on the tenant.
 
 ## Relationships
 
@@ -541,12 +562,13 @@ An unchanged rule is sent no `PUT` and no validation.
 |---------|---------|----------|
 | Block `status` | none (required) | Per-block YAML |
 | Detection method | `threshold` | `detection.method` |
-| Evaluation window | `5m` | `detection.window` |
+| Evaluation window | `5m`; `30m` under `anomaly`; none (`0`) under `new_value` | `detection.window`, except under `anomaly` and `new_value` |
 | Query name | `a`, `b`, … by position | `queries[].name` |
 | Data source | `logs` | `queries[].from` |
 | Case severity | from `response.alert_severity`, else `info` | `cases[].severity` |
 | Keep alive, maximum duration | `1h`, `1d` | `signal.keep_alive`, `signal.max_duration` |
-| `new_value` learning | `1d` | `detection.learning` |
+| `new_value` learning | `1d` | `detection.learning`, or `detection.learning_threshold` |
+| Impossible travel location | `@network.client.geoip` | `queries[].location` |
 | Message | [derived](#message) | `message` |
 | Tags | [derived](#tags), plus the tenant's | `tags` (added to the derived ones) |
 
@@ -562,13 +584,17 @@ Fixtures and the bodies deploy sends for them:
 | [rule-datadog-new-value-1.0.yaml](../../fixtures/valid/rule-datadog-new-value-1.0.yaml) | `new_value` with `learning` and `forget_after` | [create](../../fixtures/platforms/datadog/rule-datadog-new-value-1.0.create.api.json) |
 | [rule-datadog-anomaly-1.0.yaml](../../fixtures/valid/rule-datadog-anomaly-1.0.yaml) | `anomaly` with every setting, a percentile condition | [create](../../fixtures/platforms/datadog/rule-datadog-anomaly-1.0.create.api.json) |
 | [rule-datadog-impossible-travel-1.0.yaml](../../fixtures/valid/rule-datadog-impossible-travel-1.0.yaml) | `impossible_travel` with a baseline and IP transitions | [create](../../fixtures/platforms/datadog/rule-datadog-impossible-travel-1.0.create.api.json) |
+| [rule-datadog-then-1.1.yaml](../../fixtures/valid/rule-datadog-then-1.1.yaml) | Parentheses and `THEN` in a condition, a query compared with a query, an upper-case tag | [create](../../fixtures/platforms/datadog/rule-datadog-then-1.1.create.api.json) |
+| [rule-datadog-new-value-threshold-1.1.yaml](../../fixtures/valid/rule-datadog-new-value-threshold-1.1.yaml) | `new_value` with a named query, `learning_threshold`, and signal durations of `0` | [create](../../fixtures/platforms/datadog/rule-datadog-new-value-threshold-1.1.create.api.json) |
+| [rule-datadog-impossible-travel-location-1.1.yaml](../../fixtures/valid/rule-datadog-impossible-travel-location-1.1.yaml) | `impossible_travel` on another `location`, the baseline on without a duration | [create](../../fixtures/platforms/datadog/rule-datadog-impossible-travel-location-1.1.create.api.json) |
 
-The goldens use the tenant in [platforms/datadog/tenant.toml](../../fixtures/platforms/datadog/tenant.toml), the rule id `q7x-2mf-k9d`, and `version: 3`. The create goldens are what opentide 1.2.0's `deploy --dry-run --json` printed for those fixtures on that tenant.
+The goldens use the tenant in [platforms/datadog/tenant.toml](../../fixtures/platforms/datadog/tenant.toml), the rule id `q7x-2mf-k9d`, and `version: 3`. The 1.0 create goldens are what opentide 1.2.0's `deploy --dry-run --json` printed for those fixtures on that tenant; the `new_value` and `anomaly` ones were corrected in 1.1, and every create golden is what `deploy --dry-run --json` prints with RFC 0027's changes.
 
-Invalid fixtures, one per constraint code: [rule-datadog-method-sequence.yaml](../../fixtures/invalid/rule-datadog-method-sequence.yaml) (`datadog_method_unsupported`), [rule-datadog-window.yaml](../../fixtures/invalid/rule-datadog-window.yaml) (`datadog_duration`), [rule-datadog-window-order.yaml](../../fixtures/invalid/rule-datadog-window-order.yaml) (`datadog_window_order`), [rule-datadog-query-name.yaml](../../fixtures/invalid/rule-datadog-query-name.yaml) (`datadog_query_name`), [rule-datadog-two-measures.yaml](../../fixtures/invalid/rule-datadog-two-measures.yaml) (`datadog_measure`), [rule-datadog-bucket-threshold.yaml](../../fixtures/invalid/rule-datadog-bucket-threshold.yaml) (`datadog_detection_option`), [rule-datadog-signal-group-by.yaml](../../fixtures/invalid/rule-datadog-signal-group-by.yaml) (`datadog_signal_group_by`), [rule-datadog-condition-order.yaml](../../fixtures/invalid/rule-datadog-condition-order.yaml) (`datadog_condition`), [rule-datadog-severity.yaml](../../fixtures/invalid/rule-datadog-severity.yaml) (`datadog_severity`), and [rule-datadog-tag-case.yaml](../../fixtures/invalid/rule-datadog-tag-case.yaml) (`datadog_tag`).
+Invalid fixtures, one per constraint code: [rule-datadog-method-sequence.yaml](../../fixtures/invalid/rule-datadog-method-sequence.yaml) (`datadog_method_unsupported`), [rule-datadog-window.yaml](../../fixtures/invalid/rule-datadog-window.yaml) (`datadog_duration`), [rule-datadog-window-order.yaml](../../fixtures/invalid/rule-datadog-window-order.yaml) (`datadog_window_order`), [rule-datadog-query-name.yaml](../../fixtures/invalid/rule-datadog-query-name.yaml) (`datadog_query_name`), [rule-datadog-two-measures.yaml](../../fixtures/invalid/rule-datadog-two-measures.yaml) (`datadog_measure`), [rule-datadog-bucket-threshold.yaml](../../fixtures/invalid/rule-datadog-bucket-threshold.yaml) (`datadog_detection_option`), [rule-datadog-signal-group-by.yaml](../../fixtures/invalid/rule-datadog-signal-group-by.yaml) (`datadog_signal_group_by`), [rule-datadog-condition-order.yaml](../../fixtures/invalid/rule-datadog-condition-order.yaml) (`datadog_condition`), [rule-datadog-severity.yaml](../../fixtures/invalid/rule-datadog-severity.yaml) (`datadog_severity`), [rule-datadog-case-name.yaml](../../fixtures/invalid/rule-datadog-case-name.yaml) (`datadog_case_name`), and [rule-datadog-tag.yaml](../../fixtures/invalid/rule-datadog-tag.yaml) (`datadog_tag`).
 
 ## History
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.1 | 2026-12-10 | Corrected to what a live organisation answered ([RFC 0027](../../rfcs/0027-datadog-live-tenant-corrections.md)): tags keep their case; conditions take parentheses, a query on the right, and one `THEN`; `threshold` numbers are whole and `anomaly` percentiles four values; an `anomaly` case may have no condition, a `new_value` case has none; every query is used by a condition; `new_value` has no window (`evaluationWindow: 0`) and may name its query; the `anomaly` window is `30m`; new `queries[].location`, `detection.learning_threshold`, and `detection.baseline_user_locations`; `datadog_window_order` also orders `keep_alive` and `max_duration`; a stale `version` is `409`; Datadog's three error bodies; the drift compare's defaults and the anomaly window; `--live` on a `.datadog` file; new constraint `datadog_case_name`; the derived `security:attack` tag is left out when a block tag names a `security:` category. |
 | 1.0 | 2026-12-04 | Initial normative contract ([RFC 0022](../../rfcs/0022-datadog-cloud-siem-platform.md)), written to the behaviour opentide 1.2.0 shipped: one `log_detection` rule per block; `threshold`, `new_value`, `anomaly`, and `impossible_travel`; queries with a measure, cases with a condition grammar, the `detection` and `signal` groups; derived name, severity, message, and tags; preview without notifications; validation before every write, updates only on drift with the rule's `version`; the rule id in deployment state; `--live` through the validation endpoint and Logs Search. |
