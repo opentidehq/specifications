@@ -295,7 +295,7 @@ class SpecShapeTests(unittest.TestCase):
         self.assertEqual(meta["spec"], "platform-microsoft-defender")
         self.assertEqual(meta["schema_id"], SCHEMA)
         self.assertEqual(meta["status"], "normative")
-        self.assertEqual(meta["version"], "1.2")
+        self.assertEqual(meta["version"], "1.3")
         self.assertEqual(meta["supersedes"], "null")
         for needle in ("defender_for_endpoint", "defender-for-endpoint", "legacy binding", "opentide migrate"):
             self.assertNotIn(needle, text)
@@ -557,6 +557,142 @@ class GoldenTests(unittest.TestCase):
         self.assertIn("no request is a v1.0 request", _section(_read(SPEC), "Beta-only properties", "####"))
 
 
+# --- the stored rule comparison (Deploy, "Stored rule comparison") -----------------------------------
+
+# The members Graph writes itself, by where they live: the spec's list, nothing else.
+SERVER_MEMBERS: dict[str, set[str]] = {
+    "": {
+        "id", "createdBy", "createdDateTime", "lastModifiedBy", "lastModifiedDateTime",
+        "detectorId", "isEnabled", "lastRunDetails", "contentProvenance",
+    },
+    "schedule": {"period", "nextRunDateTime"},
+    "queryCondition": {"lastModifiedDateTime"},
+    "detectionAction.alertTemplate": {"impactedAssets", "category", "mitreTechniques"},
+}
+DURATION_MEMBERS = {"schedule.frequency", "schedule.lookback"}
+
+
+def _seconds(value: str) -> int | None:
+    match = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?", value)
+    if not match or value in ("P", "PT"):
+        return None
+    days, hours, minutes, seconds = (int(part or 0) for part in match.groups())
+    return ((days * 24 + hours) * 60 + minutes) * 60 + seconds
+
+
+def _empty(value: Any) -> bool:
+    return value in (None, False, "", [], {})
+
+
+def _same(sent: Any, held: Any, path: str) -> bool:
+    if isinstance(sent, dict) and isinstance(held, dict):
+        return holds(held, sent, path)
+    if isinstance(sent, list) and isinstance(held, list):
+        return len(sent) == len(held) and all(_same(a, b, path) for a, b in zip(sent, held))
+    if path in DURATION_MEMBERS and isinstance(sent, str) and isinstance(held, str):
+        first, second = _seconds(sent), _seconds(held)
+        if first is not None and second is not None:
+            return first == second
+    if isinstance(sent, (int, float)) and isinstance(held, (int, float)) and not isinstance(sent, bool):
+        return sent == held
+    return sent == held or (_empty(sent) and _empty(held))
+
+
+def holds(held: dict[str, Any], sent: dict[str, Any], path: str = "") -> bool:
+    """Whether the stored rule *held* is the body *sent*, as the spec's comparison reads them."""
+    at = (lambda key: f"{path}.{key}" if path else key)
+    if not all(_same(value, held[key], at(key)) if key in held else _empty(value) for key, value in sent.items()):
+        return False
+    for key, value in held.items():
+        if key in sent or _empty(value) or key in SERVER_MEMBERS.get(path, set()):
+            continue
+        if at(key) == "schedule.lookback" and "lookback" not in sent:
+            continue
+        return False
+    return True
+
+
+class StoredRuleTests(unittest.TestCase):
+    """The stored rule fixture and the comparison the Deploy section gives."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.update = json.loads(_read(GOLDEN / "rule-microsoft-defender.update.api.json"))
+        cls.stored = json.loads(_read(GOLDEN / "rule-microsoft-defender.get.api.json"))
+        cls.spec = _read(SPEC)
+
+    def test_the_get_names_the_update_rule(self) -> None:
+        self.assertEqual(
+            (self.stored["method"], self.stored["url"], self.stored["status"]),
+            ("GET", self.update["url"], 200),
+        )
+
+    def test_the_stored_update_is_unchanged(self) -> None:
+        self.assertTrue(holds(self.stored["body"], self.update["body"]))
+
+    def test_every_server_member_is_in_the_fixture(self) -> None:
+        for path, members in SERVER_MEMBERS.items():
+            node = self.stored["body"]
+            for part in filter(None, path.split(".")):
+                node = node[part]
+            with self.subTest(path=path):
+                self.assertEqual(members - set(node), set())
+
+    def test_durations_compare_by_their_seconds(self) -> None:
+        stored = json.loads(json.dumps(self.stored["body"]))
+        sent = json.loads(json.dumps(self.update["body"]))
+        sent["schedule"] = {"frequency": "PT24H", "lookback": "PT720H"}
+        stored["schedule"].update(frequency="P1D", lookback="P30D", period="24H")
+        self.assertTrue(holds(stored, sent))
+        sent["schedule"] = {"frequency": "PT0S"}
+        stored["schedule"] = {"frequency": "PT0S", "period": "0", "lookback": "PT4H"}
+        self.assertTrue(holds(stored, sent))
+
+    def test_a_change_on_the_tenant_is_a_difference(self) -> None:
+        for path, value in [
+            ("detectionAction.alertTemplate.severity", "low"),
+            ("detectionAction.alertTemplate.entityMappings.hosts", []),
+            ("schedule.lookback", "PT12H"),
+            ("detectionAction.alertTemplate.customDetails.Added", "Column"),
+            ("queryCondition.queryText", "DeviceEvents"),
+            ("detectionAction.organizationalScope", None),
+        ]:
+            stored = json.loads(json.dumps(self.stored["body"]))
+            *parents, last = path.split(".")
+            node = stored
+            for part in parents:
+                node = node[part]
+            node[last] = value
+            with self.subTest(path=path):
+                self.assertFalse(holds(stored, self.update["body"]))
+
+    def test_a_member_the_body_omits_is_a_difference_when_set(self) -> None:
+        stored = json.loads(json.dumps(self.stored["body"]))
+        stored["detectionAction"]["alertTemplate"]["recommendedActions"] = "Set in the portal."
+        sent = json.loads(json.dumps(self.update["body"]))
+        del sent["detectionAction"]["alertTemplate"]["recommendedActions"]
+        self.assertFalse(holds(stored, sent))
+        stored["detectionAction"]["alertTemplate"]["recommendedActions"] = None
+        self.assertTrue(holds(stored, sent))
+
+    def test_the_spec_lists_the_server_members(self) -> None:
+        section = _section(self.spec, "Stored rule comparison", "####")
+        listed = {name.rsplit(".", 1)[-1] for name in re.findall(r"`([\w.]+)`", section)}
+        for members in SERVER_MEMBERS.values():
+            self.assertEqual(members - listed, set())
+        self.assertIn("rule-microsoft-defender.get.api.json", section)
+
+    def test_undocumented_properties_are_outside_the_snapshot(self) -> None:
+        section = _section(self.spec, "Properties the beta docs do not list", "####")
+        rows = re.findall(r"^\| `(\w+)\.(\w+)` \|", section, flags=re.MULTILINE)
+        self.assertEqual(rows, [("detectionRule", "contentProvenance")])
+        snapshot = _snapshot()["types"]
+        for name, prop in rows:
+            self.assertNotIn(prop, snapshot[name])
+            self.assertIn(prop, self.stored["body"])
+            self.assertIn(prop, SERVER_MEMBERS[""])
+
+
 class CompleteBlockTests(unittest.TestCase):
     """The complete block: every key of every field table, in the spec's Examples and in the fixture."""
 
@@ -683,7 +819,7 @@ class CheckerTests(unittest.TestCase):
 class IndexTests(unittest.TestCase):
     def test_rows(self) -> None:
         specs = _read(ROOT / "SPECS.md")
-        self.assertIn("| Microsoft Defender platform | 1.2 | `platform::microsoft_defender::1.0` | normative | [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md) |", specs)
+        self.assertIn("| Microsoft Defender platform | 1.3 | `platform::microsoft_defender::1.0` | normative | [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md) |", specs)
         self.assertIn("| Defender for Endpoint platform (removed) | 1.4 | `platform::defender_for_endpoint::1.0` | deprecated | [specs/platforms/defender-for-endpoint-1.0.md](specs/platforms/defender-for-endpoint-1.0.md) |", specs)
         index = _read(PLATFORMS / "index.md")
         self.assertIn("| `microsoft_defender` | `platform::microsoft_defender::1.0` | [microsoft-defender-1.0.md](microsoft-defender-1.0.md) |", index)

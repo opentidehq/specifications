@@ -1,6 +1,6 @@
 ---
 spec: platform-microsoft-defender
-version: "1.2"
+version: "1.3"
 schema_id: platform::microsoft_defender::1.0
 status: normative
 supersedes: null
@@ -31,6 +31,7 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 - A tenant's `[tenants.setup]` MUST hold `tenant_id`, `client_id`, and `client_secret`, and MAY hold `ssl`. Any other setup key MUST fail configuration load ([Tenant setup](#tenant-setup)).
 - Deploy MUST sign in with the OAuth 2.0 client credentials grant and MUST send every rule call to the beta endpoint. No setting changes the endpoint or the API version.
 - Deploy MUST NOT send a `PATCH` or `POST` again after a transient answer (`408`, `429`, `502`, `503`, `504`) ([Errors and retries](#errors-and-retries)). A `401` gets one new token and one resend.
+- Before it writes a rule, deploy MUST read it (`GET {base}/{id}`) and compare the stored rule with the body ([Stored rule comparison](#stored-rule-comparison)). It MUST NOT write a rule the tenant already holds as the body has it, and MUST report the paths that differ when it writes ([Deploy](#deploy)).
 
 ## Definition
 
@@ -299,6 +300,14 @@ Enum values not accepted:
 | `detectionRuleStatus.autoDisabled` | Set by Defender on a failing rule; deploy sends `enabled` or `disabled`. |
 | `unknownFutureValue` (every enum) | Graph's evolvable-enum sentinel, never a request value. |
 
+#### Properties the beta docs do not list
+
+A tenant answers a `GET` with these properties, but the Graph beta reference does not list them, so they are outside the snapshot of the docs. Deploy never sends them, and the [stored rule comparison](#stored-rule-comparison) ignores them, whatever they hold. When the reference lists one, it moves to [Beta properties not modelled](#beta-properties-not-modelled) with its reason.
+
+| Graph property | Observed |
+|----------------|----------|
+| `detectionRule.contentProvenance` | Returned on custom detection rules by a production tenant's `GET {base}` (2026-12, [opentide#3426](https://github.com/opentidehq/opentide/issues/3426)). Written by Graph; its value was not recorded. |
+
 ### Constraints
 
 Static validation MUST reject a block that breaks any of these, and report the code. Paths are under `configurations.microsoft_defender`.
@@ -425,7 +434,7 @@ There is no URL key: the endpoint is fixed. `[tenants.parameters] device_groups`
 
 | Permission | Needed for |
 |------------|------------|
-| `CustomDetection.ReadWrite.All` | deploy (`PATCH`, `POST`, `DELETE`), `--prune`, the tenant check, `generate extract` |
+| `CustomDetection.ReadWrite.All` | deploy (`GET`, `PATCH`, `POST`, `DELETE`), `--prune`, the tenant check, `generate extract` |
 | `ThreatHunting.Read.All` | `opentide validate query --live` and `opentide query` (`runHuntingQuery`) |
 
 **Sign-in.** The client signs in with the client credentials grant at `https://login.microsoftonline.com/<tenant_id>/oauth2/v2.0/token`, scope `https://graph.microsoft.com/.default`, keeps the token until it is due for renewal, and sends it as `Authorization: Bearer <token>` with `Content-Type: application/json`. A `401` from Graph gets one new token and one resend. A refused sign-in fails the tenant; the run continues with the other tenants.
@@ -438,22 +447,25 @@ Per rule and per tenant the run selected, with `{base}` = `https://graph.microso
 
 | Strategy | Calls | Result |
 |----------|-------|--------|
-| `PREVIEW`, `RELEASE`, `UNIVERSAL` | `PATCH {base}/{id}` with the body. On `404`, `POST {base}` with the body and `id`. | `update`, or `create` after a `404`. |
-| `DISABLEMENT` | `PATCH {base}/{id}` with the body (`status: disabled`). On `404`, no create. | `update`; `skipped` with `microsoft_defender_rule_absent` after a `404`. |
+| `PREVIEW`, `RELEASE`, `UNIVERSAL` | `GET {base}/{id}`. On `200`, nothing more when the stored rule is the body ([Stored rule comparison](#stored-rule-comparison)), else `PATCH {base}/{id}` with the body. On `404`, `POST {base}` with the body and `id`. | `unchanged`, `update`, or `create` after a `404`. |
+| `DISABLEMENT` | `GET {base}/{id}`. On `200`, nothing more when the stored rule is the body (`status: disabled`), else `PATCH {base}/{id}` with it. On `404`, no create. | `unchanged` or `update`; `skipped` with `microsoft_defender_rule_absent` after a `404`. |
 | `DELETION` | `DELETE {base}/{id}`. | `delete` on `204`; `skipped` ("already gone") on `404`. |
 | `INERT` | none | not deployed |
 
+- Any answer to the `GET` other than `200` or `404` fails that rule on that tenant, and nothing is written: deploy MUST NOT fall through to the `PATCH`.
+- A `PATCH` answered `404` (the rule was deleted after the `GET`) leads to the `POST`, as a `404` on the `GET` does; a DISABLEMENT's is `microsoft_defender_rule_absent`.
+- When it writes, the `microsoft_defender_rule_updated` event names the paths where the stored rule differed, in Graph's names (`changed`: `schedule.frequency, detectionAction.alertTemplate.entityMappings`). A path a `PATCH` does not reset (a key the body omits when unset, which someone set on the tenant) is named on every deploy until it is removed on the tenant: deploy shows the edit, it does not undo it.
 - A `POST` answered `409` means the rule exists (a concurrent run created it). Deploy MUST send the `PATCH` once more and MUST NOT retry the `POST`.
 - Graph also answers `409` when another rule holds the display name or the alert title ("A detection rule with this name, title, or rule ID already exists."), and keeps both reserved for a disabled rule too. When the `PATCH` sent after the `409` answers `404`, no rule has the id, so the `409` was such a rule: most often one an earlier opentide release created (under the bare uuid in 1.0.0, or in 0.x), or one created by hand. Deploy MUST then fail the rule on that tenant with `microsoft_defender_rule_conflict` and Graph's message, and MUST NOT retry. Any other answer to that `PATCH` is handled as the first `PATCH`'s would be.
 - Any other non-2xx answer fails that rule on that tenant. Deploy continues with other tenants and rules and exits 1.
-- A `404` on `PATCH` is the only signal that the rule is absent. Deploy MUST NOT list remote rules or match display names to find it.
-- No create needs deployment state, so `deployment_state_ignored` and `deployment_state_unpersisted` never refuse a `microsoft_defender` create. A dry run makes no call and shows the call it would make first.
+- A `404` on the `GET {base}/{id}` or the `PATCH` is the only signal that the rule is absent. Deploy MUST NOT list remote rules or match display names to find it.
+- No create needs deployment state, so `deployment_state_ignored` and `deployment_state_unpersisted` never refuse a `microsoft_defender` create. A dry run makes no call and shows the write it would make ([Plan, dry run, and `--json`](#plan-dry-run-and---json)).
 - `--prune` retires a deleted `microsoft_defender` rule by `DELETE {base}/{id}`, as Sentinel and Elastic do ([deployment.md](../deployment.md#retiring-deleted-rules)).
 
 #### Errors and retries
 
 - A connection that could not be made (DNS, refused, proxy tunnel, connect timeout) is retried for every method, up to three times, after 0.5 s, 1 s, and 2 s.
-- A transient answer (`408`, `429`, `502`, `503`, `504`) is retried for `DELETE` only, up to three times, honouring `Retry-After` up to 120 s. A `PATCH` or `POST` is sent once: Graph may have acted on it, and the next deploy's `PATCH` repairs the rule.
+- A transient answer (`408`, `429`, `502`, `503`, `504`) is retried for `GET` and `DELETE` only, up to three times, honouring `Retry-After` up to 120 s. A `PATCH` or `POST` is sent once: Graph may have acted on it, and the next deploy's `PATCH` repairs the rule.
 - A request not answered within 120 s is not sent again.
 - Any other non-2xx answer to a rule call fails that rule on that tenant as `tenant_refused`, with the HTTP status and Graph's `error.message`.
 
@@ -464,9 +476,23 @@ Per rule and per tenant the run selected, with `{base}` = `https://graph.microso
 | Plan (text) | `create or update` | `disable` | `delete` |
 | `--json` `changes[].action` | `upsert` | `disable` | `delete` |
 | Dry run `api_request` | the `PATCH {base}/{id}` with its body | the same, `status: disabled` | the `DELETE {base}/{id}` |
-| Real run | `created` or `updated` | `disabled`, or skipped (`microsoft_defender_rule_absent`) | `deleted`, or skipped ("already gone") |
+| Real run | `created`, `updated`, or `unchanged` | `disabled`, `unchanged`, or skipped (`microsoft_defender_rule_absent`) | `deleted`, or skipped ("already gone") |
 
-A dry run makes no call and shows only the first request: the `POST` a `404` leads to is not shown. Whether an active rule is created or updated is known only from Graph's answer.
+A dry run makes no call and shows the write it would make: the `PATCH`, which a real run sends only when the stored rule differs. The `GET` before it and the `POST` a `404` leads to are not shown. Whether an active rule is created, updated, or unchanged is known only from Graph's answers.
+
+#### Stored rule comparison
+
+The stored rule is the `GET {base}/{id}` answer; the body is the update body ([Request body](#request-body)). The tenant holds the rule as the body has it when both hold:
+
+1. Every member the body sends has the same value in the stored rule, compared member by member through nested objects. A list is the same items in the same order. A number is compared by its value. `schedule.frequency` and `schedule.lookback` are compared as durations, by their seconds: Graph stores 24 hours as `P1D` and near real time as `PT0S`. A member the stored rule lacks matches an empty value sent (`null`, `false`, `""`, `[]`, `{}`).
+2. Every member of the stored rule the body does not send is empty, or is one Graph writes itself:
+   - `id`, `createdBy`, `createdDateTime`, `lastModifiedBy`, `lastModifiedDateTime`, and the deprecated `detectorId`, `isEnabled`, and `lastRunDetails`;
+   - the [properties the beta docs do not list](#properties-the-beta-docs-do-not-list) (`contentProvenance`);
+   - `schedule.period` and `schedule.nextRunDateTime`, and `schedule.lookback` when the body sends none (Graph stores the lookback it fixes for the frequency);
+   - `queryCondition.lastModifiedDateTime`;
+   - `detectionAction.alertTemplate.impactedAssets`, which Graph mirrors from `entityMappings`, and the deprecated `category` and `mitreTechniques` beside it.
+
+Anything else counts as a difference, so a value the comparison cannot read leads to a `PATCH`, as before 1.3, never to a skipped write. These forms were observed on a production tenant by read-only checks ([opentide#3403](https://github.com/opentidehq/opentide/issues/3403), [opentide#3404](https://github.com/opentidehq/opentide/issues/3404)). [rule-microsoft-defender.get.api.json](../../fixtures/platforms/microsoft-defender/rule-microsoft-defender.get.api.json) is the fixture rule's update as Graph stores it, server members illustrative: it compares as unchanged with [rule-microsoft-defender.update.api.json](../../fixtures/platforms/microsoft-defender/rule-microsoft-defender.update.api.json).
 
 ### Diagnostics
 
@@ -736,6 +762,7 @@ Fixtures:
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.3 | 2026-12-10 | Deploy reads before it writes ([opentide#3404](https://github.com/opentidehq/opentide/issues/3404)): `GET {base}/{id}` first; a rule the tenant already holds as the body has it is not written and is reported `unchanged`; a write names the paths that differed (`changed`), so a change made on the tenant is seen before the deploy replaces it. The [stored rule comparison](#stored-rule-comparison) ignores the members Graph writes itself and reads durations by their seconds. A `404` on the `GET` is the absent rule. New [Properties the beta docs do not list](#properties-the-beta-docs-do-not-list): `detectionRule.contentProvenance` ([opentide#3426](https://github.com/opentidehq/opentide/issues/3426)). New fixture `rule-microsoft-defender.get.api.json`. No block or request body change. Schema id unchanged. |
 | 1.2 | 2026-12-01 | What opentide 1.1 learned on tenants ([opentide#1895](https://github.com/opentidehq/opentide/issues/1895)). The Defender rule id is `opentide-` and the lowercase canonical `metadata.uuid`, because Graph refuses an id that begins with a digit ([opentide#1886](https://github.com/opentidehq/opentide/issues/1886)); a rule under another id is not addressed, and a create blocked by another rule's display name or alert title fails with `microsoft_defender_rule_conflict`. New constraint `microsoft_defender_entity_identifier`: a `registry_values` mapping sets `key` (observed, [opentide#1884](https://github.com/opentidehq/opentide/issues/1884)), with every kind's evidence in [Entity identifiers](#entity-identifiers). New advisories `microsoft_defender_impacted_asset_identifier`, `microsoft_defender_custom_details_limit`, and `microsoft_defender_placeholder_limit` ([opentide#1890](https://github.com/opentidehq/opentide/issues/1890)). [Query checks](#query-checks) of the block against its query's output ([opentide#1885](https://github.com/opentidehq/opentide/issues/1885), [opentide#1890](https://github.com/opentidehq/opentide/issues/1890)). An unset `alert.grouping` or `incident` is sent as Graph's default (`alertPerEvent`, `false`), not omitted ([opentide#1891](https://github.com/opentidehq/opentide/issues/1891), [#112](https://github.com/opentidehq/specifications/issues/112)). The goldens' URL and create `id` change; a minimal fixture and its update golden, and an invalid fixture, are added. Schema id unchanged. |
 | 1.1 | 2026-11-25 | Tenant setup (`tenant_id`, `client_id`, `client_secret`, `ssl`; unknown keys fail), the app registration's Graph permissions, sign-in, and the tenant check; errors and retries (`PATCH` and `POST` never resent after a transient answer); the plan, dry run, and `--json` rows; a minimal example. Written down from the deployer RFC 0021 describes; no block or request change. Schema id unchanged. |
 | 1.0 | 2026-11-25 | `platform::microsoft_defender::1.0`: Microsoft Defender custom detection rules on the Microsoft Graph beta custom detection contract ([RFC 0021](../../rfcs/0021-defender-graph-beta-detection-rules.md)). Every writable beta property is modelled, or listed as not modelled with its reason, and checked against a snapshot of the docs. The keys: `schedule` (an ISO 8601 frequency, and a beta lookback), `alert` (tactics derived from techniques, custom details, beta event grouping), `entities` (seventeen entity kinds), `actions` (sixteen automated actions), `scope.device_groups`, and beta `incident`. `status` follows the deployment status. Constraints are those the Graph docs state, plus marked opentide shape rules. The Defender rule id is `metadata.uuid`; no deployment state. |
