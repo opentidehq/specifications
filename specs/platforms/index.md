@@ -1,6 +1,6 @@
 ---
 spec: platforms
-version: "1.13"
+version: "1.14"
 schema_id: null
 status: normative
 supersedes: null
@@ -132,7 +132,7 @@ Every block includes these fields. Platform specs do not repeat them except wher
 | `name` | `name` | string | optional | `""` | Platform-specific rule name. Empty means the deployer uses the rule `name`, where that platform has a name field. |
 | `platform_schema` | `schema` | string | optional | null | Schema identifier. Canonical value: `platform::<identifier>::1.0`. Templates emit it. Validation does not require it. |
 | `status` | `status` | string | optional | null | Deployment status for this block. When set, it MUST be a status name from [deployment.md](../deployment.md). `DISABLEMENT` disables an existing rule; `DELETION` removes it. Other strategies deploy it enabled. Required on `elastic` ([elastic-1.0](elastic-1.0.md)), `sysdig` ([sysdig-1.0](sysdig-1.0.md)), `bitdefender` ([bitdefender-1.0](bitdefender-1.0.md)), `graylog` ([graylog-1.0](graylog-1.0.md)), `exabeam` ([exabeam-1.0](exabeam-1.0.md)), `google_secops` ([google-secops-1.0](google-secops-1.0.md)), and `datadog` ([datadog-1.0](datadog-1.0.md)). |
-| `flags` | `flags` | list[string] | optional | null | Free-form flags. Splunk modifiers may match on them. |
+| `flags` | `flags` | list[string] | optional | null | Free-form flags. A [modifier](../modifiers.md)'s `conditions.flags` matches on them, on every platform. |
 | `tenants` | `tenants` | list[string] | optional | null | Tenant names this block targets. Empty or omitted means every tenant the run reaches. |
 | `contributors` | `contributors` | list[string] | optional | null | People credited on the platform rule. CrowdStrike joins them into the rule comment. |
 
@@ -156,7 +156,7 @@ description = "Microsoft Sentinel analytics rules"
 flags = []
 ```
 
-All bundled platforms default to `enabled = false`. Enable one by setting `enabled = true` under `[platform]`. Tenant tables, modifiers, and secrets live in the same file and are configuration, not part of `platform::<identifier>::1.0`.
+All bundled platforms default to `enabled = false`. Enable one by setting `enabled = true` under `[platform]`. Tenant tables, [modifiers](../modifiers.md), and secrets live in the same file and are configuration, not part of `platform::<identifier>::1.0`. A modifier cannot edit the shared fields `status`, `enabled`, `flags`, `tenants`, or `schema`.
 
 ### External rule ids
 
@@ -265,3 +265,4 @@ Vocabulary files are not platform configuration. See [configuration.md](../confi
 | 1.0 | 2026-09-30 | Field contracts moved to per-platform specs. Static validation, registry load, and deploy are specified separately. Generated JSON Schema is no longer described as the field contract. |
 | 1.1 | 2026-10-16 | Platform blocks carry no external ids. `rule_id`, `rule_id_bundle`, and the `rule_id::<tenant>` loader alias are removed from every block and fail `external_id_in_rule`; Defender, SentinelOne, and CrowdStrike ids live in [deployment state](../deployment-state.md) ([RFC 0010](../../rfcs/0010-deployment-external-ids.md)). Elastic is recorded as addressed by `metadata.uuid` with no stored id. Platform `schema_id`s stay `::1.0`. |
 | 1.2 | 2026-10-19 | Elastic Security joins the matrix as the eighth platform ([elastic-1.0](elastic-1.0.md), [RFC 0007](../../rfcs/0007-elastic-security-platform.md)): capability row (deploy; live query validation through Kibana rule preview for KQL, Lucene, EQL, and ES\|QL), query-validation allowlist, static-validation bar, `metadata.uuid` identity with no stored id, and its generated-schema `pattern`. `validate query` is a tenant check on every platform in the query-validation allowlist (`--live`). |
+| 1.14 | 2026-12-10 | Modifiers are specified in [modifiers](../modifiers.md) for every platform ([RFC 0026](../../rfcs/0026-typed-tenant-modifiers.md)): `flags` match on any platform, and the routing fields cannot be edited. |

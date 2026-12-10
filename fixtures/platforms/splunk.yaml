@@ -34,6 +34,7 @@ configurations:
         fields:
           - host
     actions:
+      allowed: [notable]
       notable:
         event:
           title: Suspicious process

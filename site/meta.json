@@ -12,6 +12,7 @@
     "specs/metadata",
     "specs/workspace",
     "specs/configuration",
+    "specs/modifiers",
     "specs/deployment",
     "specs/deployment-state",
     "specs/validation",

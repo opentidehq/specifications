@@ -122,6 +122,21 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Client sharing file `sharing.toml`, plus one generated ledger, `.opentide/states/sharing.jsonl`. `preview` writes no files.
 - Initial normative spec bootstrapped from opentide `paths.toml`.
 
+## configuration 1.1
+
+- A platform file's `[[modifiers]]` follow the new [modifiers](specs/modifiers.md) spec ([RFC 0026](rfcs/0026-typed-tenant-modifiers.md)).
+
+## modifiers 1.0
+
+- New spec for tenant `[[modifiers]]` ([RFC 0026](rfcs/0026-typed-tenant-modifiers.md), breaking for configuration, no `schema_id` change).
+  - A guard, `conditions` (`status`, `tenants`, `flags`, or `default` alone).
+  - Typed `set`, `fill`, `prefix`, `suffix` and `unset` tables, whose TOML paths resolve against the block's model.
+  - The protected fields `status`, `enabled`, `flags`, `tenants` and `schema`.
+  - File order for edits and for modifiers.
+  - Per-tenant validation, and the codes `modifier_legacy_syntax`, `modifier_invalid` and `modifier_invalid_block`.
+  - The 1.2.0 `modifications` table and its `prefix::`, `suffix::`, `NONE` and `NULL` markers are refused.
+  - Written after the implementation ([opentide#2677](https://github.com/opentidehq/opentide/pull/2677)).
+
 ## configuration 1.0
 
 - `sharing.toml` is overridable. Its top-level arrays of tables (`[[misp]]`) merge by `name`; every other array still replaces. `sharing/` is not a configuration location.
@@ -237,6 +252,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 ## metaschema-keywords 1.0
 
 - Initial normative spec bootstrapped from opentide `generation/schema_pipeline.py`.
+
+## platforms 1.14
+
+- Modifiers are specified for every platform in [modifiers](specs/modifiers.md) ([RFC 0026](rfcs/0026-typed-tenant-modifiers.md)). A modifier's `flags` condition matches on any platform. The shared routing fields cannot be edited by a modifier.
 
 ## platforms 1.13
 
@@ -361,6 +380,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Constraints are those the Graph docs state (enum values, lookback ≥ frequency, no lookback with NRT), plus opentide shape rules the spec marks. Codes use the `microsoft_defender_` prefix.
 - The rule id is `metadata.uuid`: `PATCH`, then `POST` on 404. No deployment state.
 - Fixtures: `fixtures/platforms/microsoft-defender.yaml`, the complete block `microsoft-defender-complete.yaml` (also in the spec's Examples), request-body goldens, the beta property snapshot under `fixtures/platforms/microsoft-defender/`, and four invalid fixtures.
+
+## platform-splunk 1.1
+
+- Optional `actions.allowed`: the tenant's enabled actions this rule may trigger (unset: all, `[]`: none). Modifiers edit the block as on every platform. Splunk's `savedsearches.conf` overlay, its gap-filling defaults and `allowed_actions` are removed: use `advanced."<key>"`, `fill` and `actions.allowed` ([RFC 0026](rfcs/0026-typed-tenant-modifiers.md)). `schema_id` stays `platform::splunk::1.0`.
 
 ## platform-splunk 1.0
 
