@@ -56,7 +56,7 @@ As sysdig-1.1: the tenant's `url`, `Authorization: Bearer <api_token>`, the shar
 | # | Finding | Label | Evidence |
 |---|---------|-------|----------|
 | F1 | A name can have several entries: a base and appends, each with its own id | `[sync]`, `[tf]` | `GET /api/secure/falco/macros/groups?name=` (lists likewise) returns every entry of the name |
-| F2 | *Assumption, in part observed:* Sysdig evaluates a name's entries as Falco joins them: base first, appends by id, conditions with a single space, items concatenated | `[sync]`, `[live-write]` | The entries are stored apart and `groups?name=` returns them base first, then appends by id (F11); no joined view was observed, so the evaluation order is still Falco's, as opentide's reader assumes |
+| F2 | *Assumption, in part observed:* Sysdig evaluates a name's entries as Falco joins them: base first, appends by id, conditions with a single space, items concatenated | `[sync]`, `[live-write]` | The entries are stored apart and `groups?name=` returns them base first, then appends by id (F11): the storage order is observed, the evaluation order is not, and is assumed to be Falco's, as opentide's reader assumes |
 | F3 | An entry is `{id, name, origin, versionId, filename, append, version, createdOn, modifiedOn}` with `condition: {condition}` for a macro or `items: {items}` for a list | `[live-read]` | `groups?name=container`, `groups?name=shell_binaries` |
 | F4 | Sysdig-managed entries are marked by `origin: Sysdig`; macros and lists carry no `templateId` or `isDefault` | `[live-read]` | All 905 macros are published by Sysdig; 351 of the 385 lists are Sysdig's and 34 were made in the console (`origin: Secure UI`) |
 | F5 | Every name on the tenant has one entry today | `[live-read]` | `ids` has length 1 for each of the 905 macro and 385 list summaries |
@@ -68,9 +68,9 @@ As sysdig-1.1: the tenant's `url`, `Authorization: Bearer <api_token>`, the shar
 | F11 | An append is an entry of its own, with its own id; `groups?name=` returns the base, then the appends in id order | `[live-write]` | P2: two macro appends and one list append |
 | F12 | An append with no base is refused: `400` `could not find the parent macro for appended macro`, nothing created | `[live-write]` | P3 |
 | F13 | Definitions have no optimistic concurrency: a `PUT` with the current `version`, a stale one, or none is applied, and `version` rises each time; the last writer wins | `[live-write]` | P4 on a list: versions 2, 3 (stale, applied), 4 (no version, applied) |
-| F14 | A macro create does not validate fields: `proc.nme = sh` is accepted. A second base of a name is refused: `400` `is already used in custom macros without append flag` | `[live-write]` | P6 |
+| F14 | A macro create does not validate fields: `proc.nme = sh` is accepted (a syntax error was not tested). A second base of a name is refused: `400` `is already used in custom macros without append flag` | `[live-write]` | P6 |
 | F15 | A definition's name cannot change: a `PUT` with another name is refused (`400`, the update read as an append to a missing macro), and the name stays | `[live-write]` | P5 |
-| F16 | Deleting a macro that a rule names is refused (`400` `Undefined macro … used in filter`). Deleting a list that a macro names inside a value list succeeds, and its appends are deleted with it | `[live-write]` | P7: the rule named the macro; the macro named the list as `proc.name in (list)`, where an undefined name reads as a literal value |
+| F16 | Deleting a macro that a rule names is refused (`400` `Undefined macro … used in filter`). Deleting a list that a macro names inside a value list succeeds, and its appends are deleted with it (a macro base's appends were not probed) | `[live-write]` | P7: the rule named the macro; the macro named the list as `proc.name in (list)`, where an undefined name likely reads as a literal value |
 
 F10 to F16 come from the write probes of the [test plan](#test-plan), run on the tenant on 2026-12-11 and cleaned up (a final listing of every scratch name empty).
 
@@ -88,7 +88,7 @@ The normative text is [specs/objects/falco-1.0.md](../specs/objects/falco-1.0.md
 |------|---------|--------|
 | [specs/objects/falco-1.0.md](../specs/objects/falco-1.0.md) | new, 1.0, `falco::1.0`, draft | The family, its validation, its resolution, and its deployment to Sysdig |
 | [specs/platforms/sysdig-1.1.md](../specs/platforms/sysdig-1.1.md) | on acceptance | (a) Requirements, Deploy: "It MUST NOT create, update, or delete a Falco macro or list on a tenant" gains "except as a `falco::1.0` definition"; (b) Requirements, the resolution bullet gains the workspace's definitions between a block's own and the snapshot; (c) Tenant snapshot: the "Bare macro or list name" row, likewise; (d) Tenant snapshot: `macros.json` and `lists.json` record per name `ids`, `appends`, and `managed` beside the joined text ([§10](#10-query-validation-and-the-snapshot)); (e) Diagnostics: the "When" of `falco_unknown_macro` and `falco_unknown_list` names the workspace step; (f) Lifecycle: the definition step runs before the rule step, and the delete step after it |
-| [specs/deployment-state.md](../specs/deployment-state.md) | on acceptance | The Sysdig binding of a definition, `{id, name, kind, append, replaces?, replaces_name?, replaces_kind?}` |
+| [specs/deployment-state.md](../specs/deployment-state.md) | on acceptance | The Sysdig binding of a definition, `{id, name, kind, append, version?, replaces?, replaces_name?, replaces_kind?}` |
 | [specs/deployment.md](../specs/deployment.md) | on acceptance | Definitions under `--prune` and promotion; `deploy --retire-definitions` |
 | [specs/validation.md](../specs/validation.md) | on acceptance | The `falco_definition_*` and `sysdig_falco_*` codes |
 | [specs/workspace.md](../specs/workspace.md) | on acceptance | `objects/falco-definitions/` (`paths.objects.falco`) |
@@ -207,8 +207,8 @@ configurations:
 | `sysdig_falco_base_missing` | error (warning offline) | preflight, snapshot | an append whose base is nowhere | `append: true` on an unknown name | live |
 | `sysdig_falco_managed` | error | preflight, adoption | the bound or adopted entry is Sysdig's | an id copied from a managed list | live |
 | `sysdig_falco_failed` | error | deploy | a `400` on a write; rules that name it are held back | a server-side validation refusal | live |
-| `sysdig_falco_write_dropped` | error | deploy | a read-back after a `PUT` that does not hold the body sent | a console edit between the `PUT` and the read-back | live |
-| `sysdig_falco_changed` | warning | deploy | the entry changed on the tenant since it was last deployed (F13: nothing else detects it) | a console edit since the last deploy | live |
+| `sysdig_falco_overwritten` | error | deploy | a read-back after a `PUT` with a higher `version` than the `PUT` answered, or other content | a console edit between the `PUT` and the read-back | live |
+| `sysdig_falco_changed` | warning | deploy | the entry's `version` on the tenant is above the binding's (F13: nothing else detects it); no warning without a recorded `version` | a console edit since the last deploy | live |
 | `sysdig_falco_recreated` | warning | deploy | the bound entry was gone | an entry deleted in the console | live |
 | `sysdig_falco_retirable` | warning | deploy | a base whose object asks for deletion, kept until a retiring run | a base list set to `DELETION` | live |
 | `sysdig_falco_retire_skipped` | warning | retire | a rule of the run failed, was held back, or was partial | a retiring run with a failed rule | live |
@@ -284,7 +284,7 @@ A later change of the list's items reads the entry, then sends ([golden](../fixt
 | Read before update | `GET /api/secure/falco/macros/{id}` |
 | Delete an append, or retire a base | `DELETE /api/secure/falco/macros/{id}` |
 
-These calls were probed (F10 to F16). Because Sysdig ignores `version` on a definition (F13), an update reads the entry first, compares it with what was last deployed (`sysdig_falco_changed` when someone else changed it), and reads it back after (`sysdig_falco_write_dropped` when it does not hold the body sent). A refusal's message is matched for three texts: `could not find the parent macro` (`sysdig_falco_base_missing`), `is already used in custom macros without append flag` (`sysdig_falco_name_taken`), and `Undefined macro` (`sysdig_falco_in_use`). A definition's name cannot be changed (F15): a rename is a replacement.
+These calls were probed (F10 to F16). Because Sysdig does not check `version` on a definition (F13), the binding records the `version` deploy last left; an update reads the entry first (`sysdig_falco_changed` when its `version` is above the binding's, no warning when the binding has none), and reads it back after (`sysdig_falco_overwritten` when its `version` is above the one the `PUT` answered, or its content differs). A refusal's message is matched for three kind-neutral fragments: `could not find the parent` (`sysdig_falco_base_missing`), `without append flag` (`sysdig_falco_name_taken`), and, on a `DELETE`, `Undefined macro` (`sysdig_falco_in_use`). The first two were observed for macros; the list messages were not probed. A rename's refusal (F15) matches none of them and is `sysdig_falco_failed`. A definition's name cannot be changed (F15): a rename is a replacement.
 
 ### 8. Tenant setup
 
@@ -330,11 +330,11 @@ A changed name or kind creates the new entry and records the old as `replaces`, 
 
 #### Retiring a base
 
-**Settled: prune** (open question 3, second half). Sysdig refuses to delete a macro a rule names, but deletes a list a macro names inside a value list, which silently changes that macro's meaning, and takes the list's appends with it (F16). The tenant's rule conditions cannot be read in bulk, so a console rule, or another repository's rule, that names a base is invisible to opentide. So in 1.0 a base is never deleted as a side effect of a status, a prune, or a replacement. It is reported as `sysdig_falco_retirable`, and deleted only on `deploy --retire-definitions`, when all of these hold:
+**Settled: prune** (open question 3, second half). Sysdig refuses to delete a macro a rule names, but deletes a list a macro names inside a value list, which likely silently changes that macro's meaning, and takes the list's appends with it (F16; a macro base's appends were not probed). The tenant's rule conditions cannot be read in bulk, so a console rule, or another repository's rule, that names a base is invisible to opentide. So in 1.0 a base is never deleted as a side effect of a status, a prune, or a replacement. It is reported as `sysdig_falco_retirable`, and deleted only on `deploy --retire-definitions`, when all of these hold:
 
 1. no rule of the run on that tenant failed, was held back, or ended in `sysdig_deploy_partial` (else `sysdig_falco_retire_skipped`): the tenant still runs the old version of such a rule, which may name the base;
 2. the tenant has a committed snapshot (else `sysdig_falco_unverified`);
-3. no workspace rule or definition on the tenant names it, no snapshot macro names it, and `groups?name=`, read live just before the `DELETE`, holds no append someone else made (else `sysdig_falco_in_use`).
+3. no workspace rule or definition on the tenant names it, no snapshot macro names it, no workspace or snapshot macro holds a list's name as a bare value in a value list, and `groups?name=`, read live just before the `DELETE`, holds no append someone else made (else `sysdig_falco_in_use`).
 
 An append is always deletable: removing it only returns the hook to its base.
 
@@ -345,10 +345,10 @@ An unbound entry, such as a console list, is adopted by writing its id into the 
 #### Deployment state
 
 ```json
-{"id": "7311", "name": "ci_runners", "kind": "list", "append": false}
+{"id": "7311", "name": "ci_runners", "kind": "list", "append": false, "version": 2}
 ```
 
-One binding per definition and tenant, in the definition's own shard, with `replaces`, `replaces_name`, and `replaces_kind` while a replacement is pending.
+One binding per definition and tenant, in the definition's own shard. `version` is the entry's version as deploy last left it, from a create's answer or a read-back (absent on an adopted entry until its first write); write safety compares against it. With `replaces`, `replaces_name`, and `replaces_kind` while a replacement is pending.
 
 #### Plan, dry run, and `--json`
 
@@ -395,7 +395,7 @@ Additive: nothing to do. A team that keeps exclusions in rule blocks keeps them 
 - **Global names come back.** A definition is global on the tenant, which is what RFC 0014 avoided. The workspace owns each name once and the preflight refuses a name the tenant already defines, but a person can still create a clashing entry in the console between two deploys.
 - **Bases accumulate.** A base is never deleted automatically in 1.0; retirable bases stay on the tenant until someone runs `--retire-definitions`.
 - **The retire checks are as good as their inputs.** The name's own entries are re-read live, but the tenant's other macros come from the snapshot, which can be older than the tenant, and console rules are not seen at all. Retiring a base is the operator's decision.
-- **The last writer wins.** Sysdig ignores a definition's `version` (F13): a console edit made between deploy's read and its `PUT` is overwritten, and one made since the last deploy is overwritten with a warning (`sysdig_falco_changed`).
+- **The last writer wins.** Sysdig does not check a definition's `version` (F13): a console edit made between deploy's read and its `PUT` is overwritten unseen, and one made since the last deploy is overwritten with a warning (`sysdig_falco_changed`). The read-back only catches an edit made after the `PUT` (`sysdig_falco_overwritten`).
 - **Another step in every Sysdig run.** Definitions add requests (one `groups?name=` per definition) to a tenant's shared 1,000-request window.
 - **The snapshot drifts after every definition deploy** until it is synced again.
 
@@ -417,8 +417,8 @@ Settled by the write probes:
 
 - **An append with no base** is refused (F12). Preflight still checks first (`sysdig_falco_base_missing`), and the refusal's message maps to the same code.
 - **Deleting a definition in use** is refused for a macro a rule names, but not for a list named inside a value list, and deleting a base takes its appends (F16). A base is therefore never deleted automatically in 1.0.
-- **The write calls** are as the spec gives them (F10); a definition's `version` is ignored and the last writer wins (F13), so write safety reads before and after a `PUT` instead of relying on `version`.
-- **What Sysdig validates on a macro create:** not its fields (F14). The engine's offline check is the only guard, and a field no catalogued source has is an error.
+- **The write calls** are as the spec gives them (F10); Sysdig does not check a definition's `version` and the last writer wins (F13), so the binding records `version` and write safety compares it before and after a `PUT`.
+- **What Sysdig validates on a macro create:** not its fields (F14; a syntax error was not tested). The engine's offline check is the only guard, and a field no catalogued source has is an error.
 
 Still open:
 
