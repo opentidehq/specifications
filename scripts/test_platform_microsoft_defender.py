@@ -210,14 +210,25 @@ def _duration(value: str) -> str:
     return f"P{value[:-1]}D" if value.endswith("D") else f"PT{value[:-1]}H"
 
 
+# specs/platforms/microsoft-defender-1.0.md#unset-keys: the lookback Defender applies to a frequency,
+# in hours, for a query that reads a Defender XDR table.
+XDR_LOOKBACK_HOURS = {1: 4, 3: 12, 12: 48, 24: 720}
+# Enough of the Defender XDR tables for the fixture rules' queries: the reference does not parse KQL.
+XDR_TABLE = re.compile(r"\b(?:Device\w+|Email\w+|Alert(?:Info|Evidence)|Identity(?:Logon|Query|Directory)Events|CloudAppEvents|UrlClickEvents)\b")
+
+
 def body(
     rule: dict[str, Any], strategy: str, attack: dict[str, dict[str, Any]], create: bool, tenant: str = "contoso"
 ) -> dict[str, Any]:
     """specs/platforms/microsoft-defender-1.0.md#request-body for `tenant`.
 
+    A create omits a key the block leaves unset; an update sends it as the value
+    #unset-keys gives (opentide#1891).
+
     The spec does not fix how an exclusion is spliced into the query, so a golden may only hold
     exclusions scoped to another tenant: those are skipped and the query is sent unchanged.
     """
+    update = not create
     block = rule["configurations"]["microsoft_defender"]
     applied = [e for e in block.get("exclusions") or [] if e.get("tenant") in (None, tenant)]
     assert not applied, "a golden may not apply an exclusion"
@@ -232,6 +243,10 @@ def body(
     schedule = {"frequency": _duration(block["schedule"]["frequency"])}
     if block["schedule"].get("lookback"):
         schedule["lookback"] = _duration(block["schedule"]["lookback"])
+    elif update and XDR_TABLE.search(block["query"]):
+        hours = XDR_LOOKBACK_HOURS.get(defender_duration_hours(block["schedule"]["frequency"]) or 0)
+        if hours:
+            schedule["lookback"] = f"PT{hours}H"
     out["schedule"] = schedule
 
     severity = alert.get("severity") or (rule.get("response") or {}).get("alert_severity") or "Medium"
@@ -245,27 +260,30 @@ def body(
     derived = tactics(alert.get("techniques") or [], attack)
     if derived:
         template["tactics"] = derived
-    if block.get("entities"):
-        mappings = {}
-        for kind, items in block["entities"].items():
-            graph_kind, fields = DEFENDER_ENTITIES[kind]
-            if items:
-                mappings[graph_kind] = [{fields[k]: v for k, v in item.items()} for item in items]
-        if mappings:
-            template["entityMappings"] = mappings
-    if alert.get("custom_details"):
-        template["customDetails"] = dict(alert["custom_details"])
+    entities = block.get("entities") or {}
+    mappings = {}
+    for kind, (graph_kind, fields) in DEFENDER_ENTITIES.items():
+        items = entities.get(kind) or []
+        if items or update:
+            mappings[graph_kind] = [{fields[k]: v for k, v in item.items()} for item in items]
+    if mappings:
+        template["entityMappings"] = mappings
+    if alert.get("custom_details") or update:
+        template["customDetails"] = dict(alert.get("custom_details") or {})
     # Always sent, as Graph's default when unset: Graph's update keeps what the request leaves out (#1891).
     template["eventGroupingKind"] = DEFENDER_GROUPING[alert.get("grouping") or "alert_per_event"]
 
     action: dict[str, Any] = {"alertTemplate": template}
-    if block.get("actions"):
-        action["automatedActions"] = {
-            DEFENDER_ACTIONS[name][0]: [{DEFENDER_ACTIONS[name][1][k]: v for k, v in target.items()} for target in targets]
-            for name, targets in block["actions"].items()
-        }
-    if block.get("scope"):
-        action["organizationalScope"] = {"deviceGroups": list(block["scope"]["device_groups"])}
+    actions = block.get("actions") or {}
+    automated = {
+        graph_action: [{fields[k]: v for k, v in target.items()} for target in actions.get(name) or []]
+        for name, (graph_action, fields) in DEFENDER_ACTIONS.items()
+        if actions.get(name) or update
+    }
+    if automated:
+        action["automatedActions"] = automated
+    if block.get("scope") or update:
+        action["organizationalScope"] = {"deviceGroups": list((block.get("scope") or {}).get("device_groups") or [])}
     exclude = bool((block.get("incident") or {}).get("exclude_from_correlation"))
     action["incidentConfiguration"] = {"isExcludedFromIncidentCorrelation": exclude}
     out["detectionAction"] = action
@@ -295,7 +313,7 @@ class SpecShapeTests(unittest.TestCase):
         self.assertEqual(meta["spec"], "platform-microsoft-defender")
         self.assertEqual(meta["schema_id"], SCHEMA)
         self.assertEqual(meta["status"], "normative")
-        self.assertEqual(meta["version"], "1.3")
+        self.assertEqual(meta["version"], "1.4")
         self.assertEqual(meta["supersedes"], "null")
         for needle in ("defender_for_endpoint", "defender-for-endpoint", "legacy binding", "opentide migrate"):
             self.assertNotIn(needle, text)
@@ -489,7 +507,7 @@ class GoldenTests(unittest.TestCase):
         self.assertEqual((golden["method"], golden["url"]), ("POST", BASE))
         self.assertEqual(golden["body"], body(self.rule, "RELEASE", self.attack, create=True))
 
-    def test_update_is_create_without_id(self) -> None:
+    def test_update(self) -> None:
         golden = self._golden("rule-microsoft-defender.update.api.json")
         self.assertEqual((golden["method"], golden["url"]), ("PATCH", f"{BASE}/{rule_id(self.rule)}"))
         self.assertEqual(golden["body"], body(self.rule, "RELEASE", self.attack, create=False))
@@ -521,12 +539,39 @@ class GoldenTests(unittest.TestCase):
         action = golden["body"]["detectionAction"]
         self.assertEqual(action["alertTemplate"]["eventGroupingKind"], "alertPerEvent")
         self.assertEqual(action["incidentConfiguration"], {"isExcludedFromIncidentCorrelation": False})
-        self.assertNotIn("lookback", golden["body"]["schedule"])
+        # specifications#129: every other removable key is sent too, empty or as Defender's lookback.
+        self.assertEqual(golden["body"]["schedule"], {"frequency": "PT1H", "lookback": "PT4H"})
+        self.assertEqual(list(action["alertTemplate"]["entityMappings"]), [g for g, _ in DEFENDER_ENTITIES.values()])
+        self.assertEqual(list(action["automatedActions"]), [g for g, _ in DEFENDER_ACTIONS.values()])
+        self.assertEqual(set(map(len, action["automatedActions"].values())), {0})
+        self.assertEqual(action["alertTemplate"]["customDetails"], {})
+        self.assertEqual(action["organizationalScope"], {"deviceGroups": []})
+        create = body(rule, "RELEASE", self.attack, create=True)
+        self.assertNotIn("lookback", create["schedule"])
         for key in ("automatedActions", "organizationalScope"):
-            self.assertNotIn(key, action)
-        self.assertNotIn("customDetails", action["alertTemplate"])
+            self.assertNotIn(key, create["detectionAction"])
+        self.assertNotIn("customDetails", create["detectionAction"]["alertTemplate"])
         spec_minimal = re.search(r"```yaml\n(.*?)```", _read(SPEC).split("**Minimal block.**", 1)[1], flags=re.S).group(1)
         self.assertEqual(yaml.safe_load(spec_minimal)["configurations"], rule["configurations"])
+
+    def test_goldens_compare_in_order(self) -> None:
+        """specifications#129: an update golden is the body member for member, in order."""
+        for name, path, strategy in [
+            ("rule-microsoft-defender.update.api.json", RULE, "RELEASE"),
+            ("rule-microsoft-defender.disable.api.json", RULE, "DISABLEMENT"),
+            ("rule-microsoft-defender-minimal.update.api.json", RULE_MINIMAL, "RELEASE"),
+        ]:
+            with self.subTest(golden=name):
+                expected = body(_load(path), strategy, self.attack, create=False)
+                self.assertEqual(json.dumps(self._golden(name)["body"]), json.dumps(expected))
+
+    def test_the_stored_rule_holds_with_the_empty_values(self) -> None:
+        """An empty value sent counts as a member the stored rule lacks (Stored rule comparison)."""
+        stored = json.loads(_read(GOLDEN / "rule-microsoft-defender.get.api.json"))["body"]
+        sent = self._golden("rule-microsoft-defender.update.api.json")["body"]
+        self.assertNotIn("mailboxes", stored["detectionAction"]["alertTemplate"]["entityMappings"])
+        self.assertEqual(sent["detectionAction"]["alertTemplate"]["entityMappings"]["mailboxes"], [])
+        self.assertTrue(holds(stored, sent))
 
     def test_tactics_of_the_example(self) -> None:
         derived = tactics(["T1059.001", "T1078.004"], self.attack)
@@ -819,7 +864,7 @@ class CheckerTests(unittest.TestCase):
 class IndexTests(unittest.TestCase):
     def test_rows(self) -> None:
         specs = _read(ROOT / "SPECS.md")
-        self.assertIn("| Microsoft Defender platform | 1.3 | `platform::microsoft_defender::1.0` | normative | [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md) |", specs)
+        self.assertIn("| Microsoft Defender platform | 1.4 | `platform::microsoft_defender::1.0` | normative | [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md) |", specs)
         self.assertIn("| Defender for Endpoint platform (removed) | 1.4 | `platform::defender_for_endpoint::1.0` | deprecated | [specs/platforms/defender-for-endpoint-1.0.md](specs/platforms/defender-for-endpoint-1.0.md) |", specs)
         index = _read(PLATFORMS / "index.md")
         self.assertIn("| `microsoft_defender` | `platform::microsoft_defender::1.0` | [microsoft-defender-1.0.md](microsoft-defender-1.0.md) |", index)

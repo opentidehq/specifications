@@ -1,6 +1,6 @@
 ---
 spec: platform-microsoft-defender
-version: "1.3"
+version: "1.4"
 schema_id: platform::microsoft_defender::1.0
 status: normative
 supersedes: null
@@ -25,7 +25,7 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 - Static validation MUST reject a block that breaks a [constraint](#constraints), under its code. Every value a Graph beta enum lists for a modelled property, other than the `unknownFutureValue` sentinel, MUST be accepted.
 - Validation SHOULD report the [advisories](#advisories) and the [query checks](#query-checks) under their codes. A warning or a note never rejects the rule.
 - Deploy MUST address the Defender rule by its [rule id](#rule-id), `opentide-` and the lowercase canonical `metadata.uuid`: the create body's `id` and the `{id}` of every update, disable, and delete. Deploy MUST NOT address a rule under any other id, and MUST NOT read, write, or create a binding in deployment state.
-- Deploy MUST send `schedule.lookback` only when its key is set. It MUST always send `alertTemplate.eventGroupingKind` and `detectionAction.incidentConfiguration`, as Graph's defaults when their key is unset ([Request body](#request-body)). It MUST NOT send a deprecated Graph property.
+- Deploy MUST always send `alertTemplate.eventGroupingKind` and `detectionAction.incidentConfiguration`, as Graph's defaults when their key is unset. An update MUST also send an explicit value for every other property a key of the block can remove: the empty value, or for `schedule.lookback` the lookback Defender applies to the frequency; a create MUST omit them ([Request body](#request-body)). Deploy MUST NOT send a deprecated Graph property.
 - Deploy MUST derive the alert's MITRE tactics from its techniques through the bundled `att&ck` vocabulary ([ATT&CK](#attck)). There is no key that sets tactics.
 - Every writable property of the beta API MUST be modelled by a key of this block or listed in [Beta properties not modelled](#beta-properties-not-modelled), with its reason.
 - A tenant's `[tenants.setup]` MUST hold `tenant_id`, `client_id`, and `client_secret`, and MAY hold `ssl`. Any other setup key MUST fail configuration load ([Tenant setup](#tenant-setup)).
@@ -57,7 +57,7 @@ The beta docs state few constraints. Each constraint below is marked with where 
 | Field | Type | Required | Default | Graph | Description |
 |-------|------|----------|---------|-------|-------------|
 | `frequency` | string | yes | — | `schedule.frequency` | `NRT`, `<n>H`, or `<n>D`, `n` a positive integer without a leading zero. |
-| `lookback` | string | optional | null | `schedule.lookback` | **Beta-only.** `<n>H` or `<n>D`. Omitted, Defender derives the lookback from the frequency. |
+| `lookback` | string | optional | null | `schedule.lookback` | **Beta-only.** `<n>H` or `<n>D`. Omitted, Defender derives the lookback from the frequency; an update then sends the one Defender applies, when it has one ([Request body](#request-body)). |
 
 - **Graph:** `frequency` is an ISO 8601 duration, and near real time is a zero frequency. `lookback` "must be at least **frequency**" and is "not supported for near-real-time rules with a zero frequency".
 - **Graph, unstated:** which frequencies Graph accepts, and the largest lookback. Static validation does not limit them; Defender's answer at deploy does ([RFC 0021](../../rfcs/0021-defender-graph-beta-detection-rules.md#unresolved-questions), question 7).
@@ -81,7 +81,7 @@ The beta docs state few constraints. Each constraint below is marked with where 
 | `severity` | string | optional | `response.alert_severity`, else `Medium` | `alertTemplate.severity` | `Informational`, `Low`, `Medium`, `High`, or `Critical`, sent lower-cased; `Critical` is sent as `high`. |
 | `recommendation` | string | optional | null | `alertTemplate.recommendedActions` | Recommended actions text. Not sent when unset. No Graph constraint. |
 | `techniques` | list[string] | optional | null | `alertTemplate.tactics` | MITRE ATT&CK technique or sub-technique ids (`T1528`, `T1059.001`). An empty list counts as unset. Left out, the techniques of the rule's objective are used. Sent grouped by tactic ([ATT&CK](#attck)). |
-| `custom_details` | map[string, string] | optional | null | `alertTemplate.customDetails` | Alert custom details: detail name to result column. Not sent when unset. |
+| `custom_details` | map[string, string] | optional | null | `alertTemplate.customDetails` | Alert custom details: detail name to result column. Unset: not sent on create, `{}` on update. |
 | `grouping` | string | optional | null | `alertTemplate.eventGroupingKind` | **Beta-only.** `alert_per_event` (sent as `alertPerEvent`) or `single_alert` (`singleAlert`). `single_alert` groups the events of one run into one alert; it does not merge alerts across runs. Omitted, Defender creates one alert per event. |
 
 - **Graph:** `alertTemplate.severity` is `informational`, `low`, `medium`, or `high`. `eventGroupingKind` is `alertPerEvent` or `singleAlert`; its `unknownFutureValue` is not a request value ("Don't use `unknownFutureValue` in requests").
@@ -127,7 +127,7 @@ Every value that names a result column (entity mappings, action targets, custom 
 
 ### `entities` (DefenderEntities)
 
-Each key is an entity kind and holds a list of mappings. A mapping is a map from field to [column name](#column-names). Each field is sent as the Graph property in the table, under `alertTemplate.entityMappings.<Graph kind>`. Omitted kinds are not sent; an empty `entities` sends no `entityMappings`.
+Each key is an entity kind and holds a list of mappings. A mapping is a map from field to [column name](#column-names). Each field is sent as the Graph property in the table, under `alertTemplate.entityMappings.<Graph kind>`. A create sends only the kinds the block maps, and no `entityMappings` when it maps none. An update sends every kind, in the table's order, an unmapped one as `[]` ([Request body](#request-body)).
 
 A field's YAML key is its Graph property without the `Column` suffix, in snake_case.
 
@@ -187,7 +187,7 @@ A required field is enforced, as `microsoft_defender_entity_identifier` (an erro
 
 ### `actions` (DefenderActions)
 
-Each key is an automated action and holds a list of targets. Each target is sent under `detectionAction.automatedActions.<Graph action>`. Omitted actions are not sent; an empty `actions` sends no `automatedActions`.
+Each key is an automated action and holds a list of targets. Each target is sent under `detectionAction.automatedActions.<Graph action>`. A create sends only the actions the block sets, and no `automatedActions` when it sets none. An update sends every action, in the table's order, an unset one as `[]` ([Request body](#request-body)).
 
 | Action | Graph action | Target fields (YAML → Graph property) |
 |--------|--------------|---------------------------------------|
@@ -220,7 +220,7 @@ Fields ending in `…Column` take a [column name](#column-names). These are all 
 |-------|------|----------|-------|-------------|
 | `device_groups` | list[string] | yes | `detectionAction.organizationalScope.deviceGroups` | Device group names. |
 
-With no `scope`, `organizationalScope` is not sent and the rule applies to every device.
+With no `scope`, the rule applies to every device: a create sends no `organizationalScope`, an update sends `{"deviceGroups": []}` ([Request body](#request-body)).
 
 - **Graph:** a "String collection" of device group names.
 - **opentide:** non-empty, with no blank name. An empty scope would mean no device, which is never the intent.
@@ -367,7 +367,7 @@ The Defender rule id of a rule is `opentide-` followed by its `metadata.uuid`, c
 
 ### Request body
 
-Create and update send the same body. Create adds `id`; update omits it.
+Create and update send the same properties for the keys the block sets. Create adds `id`; update omits it. For a key the block leaves unset, an update sends an explicit value where a create sends nothing ([Unset keys](#unset-keys)).
 
 | Graph property | Value |
 |----------------|-------|
@@ -378,13 +378,29 @@ Create and update send the same body. Create adds `id`; update omits it.
 | `queryCondition.queryText` | `query` compiled with the tenant's matching `exclusions` |
 | `schedule` | [`schedule`](#schedule-defenderschedule) |
 | `detectionAction.alertTemplate` | [`alert`](#alert-defenderalert) with its defaults, `tactics` ([ATT&CK](#attck)), and `entityMappings` ([`entities`](#entities-defenderentities)). `eventGroupingKind` is always sent: `alertPerEvent` when `alert.grouping` is unset |
-| `detectionAction.automatedActions` | [`actions`](#actions-defenderactions), when set |
-| `detectionAction.organizationalScope` | [`scope`](#scope-defenderscope), when set |
+| `detectionAction.automatedActions` | [`actions`](#actions-defenderactions): on create when set, on update always |
+| `detectionAction.organizationalScope` | [`scope`](#scope-defenderscope): on create when set, on update always |
 | `detectionAction.incidentConfiguration` | [`incident`](#incident-defenderincident), always sent: `{"isExcludedFromIncidentCorrelation": false}` when `incident` is unset |
 
-A property whose key is unset is omitted, never sent as `null`, with two exceptions: `eventGroupingKind` and `incidentConfiguration`, whose defaults Graph documents (`alertPerEvent`, "the default when omitted"; `isExcludedFromIncidentCorrelation` `false`). Graph's update keeps a property the request leaves out ("Existing properties that aren't included in the request body maintain their previous values"; for `isExcludedFromIncidentCorrelation`, "A `null` or omitted value leaves the existing setting unchanged"), so a rule whose block once set `alert.grouping: single_alert` or `incident.exclude_from_correlation: true` would keep it on the tenant after the key was removed. Deploy therefore sends both as their defaults when the block sets neither, and a removed key returns the rule to the default ([opentide#1891](https://github.com/opentidehq/opentide/issues/1891)).
+No property is sent as `null`. `eventGroupingKind` and `incidentConfiguration` are always sent, as the defaults Graph documents when their key is unset (`alertPerEvent`, "the default when omitted"; `isExcludedFromIncidentCorrelation` `false`). The deprecated Graph properties in [Beta properties not modelled](#beta-properties-not-modelled) MUST NOT be sent.
 
-The other keys a block can remove (`schedule.lookback`, `alert.custom_details`, `scope.device_groups`, an `entities` kind, an `actions` kind) are still omitted when unset. How Graph reads an empty value for them, and whether its `PATCH` merges nested objects, is untested ([RFC 0021](../../rfcs/0021-defender-graph-beta-detection-rules.md#unresolved-questions), question 3, and the tenant test's check 3), so they are not sent until a tenant test shows it. The deprecated Graph properties in [Beta properties not modelled](#beta-properties-not-modelled) MUST NOT be sent.
+#### Unset keys
+
+Graph's update keeps a property the request leaves out ("Existing properties that aren't included in the request body maintain their previous values"; for `isExcludedFromIncidentCorrelation`, "A `null` or omitted value leaves the existing setting unchanged"). A key removed from the block would then stay on the tenant. So an update (the `PATCH` of an active rule and of a DISABLEMENT) sends an explicit value for every property a key of the block can remove, and a removed key returns the rule to the default ([opentide#1891](https://github.com/opentidehq/opentide/issues/1891)):
+
+| Unset key | Sent on update |
+|-----------|----------------|
+| `alert.grouping` | `eventGroupingKind: alertPerEvent` |
+| `incident` | `incidentConfiguration: {"isExcludedFromIncidentCorrelation": false}` |
+| an `entities` kind | `entityMappings.<Graph kind>: []`, every kind of the [table](#entities-defenderentities) in its order |
+| an `actions` action | `automatedActions.<Graph action>: []`, every action of the [table](#actions-defenderactions) in its order |
+| `alert.custom_details` | `customDetails: {}` |
+| `scope` | `organizationalScope: {"deviceGroups": []}`: every device |
+| `schedule.lookback` | the lookback Defender applies to the frequency (`PT4H` at `PT1H`, `PT12H` at `PT3H`, `PT48H` at `PT12H`, `PT720H` at `PT24H`), when the query reads a Defender XDR table ([`schedule`](#schedule-defenderschedule)); else not sent |
+
+A create omits every value in this table but the first two: there is nothing on the tenant to reset. The lookback is not sent for a query that reads Microsoft Sentinel data only, at `NRT`, or at a frequency the Defender docs name no lookback for, because a value sent would pin what Defender derives. `recommendedActions` (`alert.recommendation`) and `tactics` (no technique from `alert.techniques` or the rule's objective) are not sent when unset, on update too; a value someone set for them on the tenant is reported by the [stored rule comparison](#stored-rule-comparison). Graph's reading of the empty values is the tenant test's check 3 ([RFC 0021](../../rfcs/0021-defender-graph-beta-detection-rules.md#unresolved-questions), question 3); whether its `PATCH` replaces or merges, the values reset what the block no longer sets.
+
+The update and disable goldens carry these values, so a body that conforms equals them member for member, in the same order.
 
 The goldens for the fixture rules are under [fixtures/platforms/microsoft-defender/](../../fixtures/platforms/microsoft-defender/).
 
@@ -454,7 +470,7 @@ Per rule and per tenant the run selected, with `{base}` = `https://graph.microso
 
 - Any answer to the `GET` other than `200` or `404` fails that rule on that tenant, and nothing is written: deploy MUST NOT fall through to the `PATCH`.
 - A `PATCH` answered `404` (the rule was deleted after the `GET`) leads to the `POST`, as a `404` on the `GET` does; a DISABLEMENT's is `microsoft_defender_rule_absent`.
-- When it writes, the `microsoft_defender_rule_updated` event names the paths where the stored rule differed, in Graph's names (`changed`: `schedule.frequency, detectionAction.alertTemplate.entityMappings`). A path a `PATCH` does not reset (a key the body omits when unset, which someone set on the tenant) is named on every deploy until it is removed on the tenant: deploy shows the edit, it does not undo it.
+- When it writes, the `microsoft_defender_rule_updated` event names the paths where the stored rule differed, in Graph's names (`changed`: `schedule.frequency, detectionAction.alertTemplate.entityMappings`). A path a `PATCH` does not reset (a property the update body omits when its key is unset, `recommendedActions` or `tactics`, which someone set on the tenant) is named on every deploy until it is removed on the tenant: deploy shows the edit, it does not undo it.
 - A `POST` answered `409` means the rule exists (a concurrent run created it). Deploy MUST send the `PATCH` once more and MUST NOT retry the `POST`.
 - Graph also answers `409` when another rule holds the display name or the alert title ("A detection rule with this name, title, or rule ID already exists."), and keeps both reserved for a disabled rule too. When the `PATCH` sent after the `409` answers `404`, no rule has the id, so the `409` was such a rule: most often one an earlier opentide release created (under the bare uuid in 1.0.0, or in 0.x), or one created by hand. Deploy MUST then fail the rule on that tenant with `microsoft_defender_rule_conflict` and Graph's message, and MUST NOT retry. Any other answer to that `PATCH` is handled as the first `PATCH`'s would be.
 - Any other non-2xx answer fails that rule on that tenant. Deploy continues with other tenants and rules and exits 1.
@@ -526,10 +542,10 @@ Every code carries the platform identifier, `microsoft_defender_`, as every othe
 | `alert.description` | rule `description` at deploy |
 | `alert.severity` | `response.alert_severity`, else `Medium`, at deploy |
 | `alert.techniques` | the techniques of the rule's objective |
-| `schedule.lookback` | not sent: Defender derives it from the frequency |
+| `schedule.lookback` | not sent on create: Defender derives it from the frequency; on update, the one Defender applies to the frequency for a Defender XDR query ([Unset keys](#unset-keys)) |
 | `alert.grouping` | `alert_per_event`, sent as `eventGroupingKind: alertPerEvent` |
 | `incident` | `exclude_from_correlation: false`, sent as `isExcludedFromIncidentCorrelation: false`: alerts may be correlated |
-| `scope` | not sent: every device |
+| `scope` | every device: not sent on create, `deviceGroups: []` on update |
 | Graph API | beta, always |
 
 There is no setting that changes the Graph API version. Tenants are configured in `.opentide/configurations/platforms/microsoft_defender.toml`.
@@ -762,6 +778,7 @@ Fixtures:
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.4 | 2026-12-10 | An update sends an explicit value for every property a key of the block can remove, as opentide does since [opentide#1891](https://github.com/opentidehq/opentide/issues/1891): `[]` for every unset entity kind and automated action, `customDetails: {}`, `organizationalScope: {"deviceGroups": []}`, and, for a query that reads a Defender XDR table, the lookback Defender applies to the frequency. A create still omits them. New subsection [Unset keys](#unset-keys); the Requirements, the `entities`, `actions`, `scope`, and `schedule` sections, and Defaults & overrides say the same. The update and disable goldens now carry these values, as opentide sends them ([#129](https://github.com/opentidehq/specifications/issues/129)). Block and schema id unchanged. |
 | 1.3 | 2026-12-10 | Deploy reads before it writes ([opentide#3404](https://github.com/opentidehq/opentide/issues/3404)): `GET {base}/{id}` first; a rule the tenant already holds as the body has it is not written and is reported `unchanged`; a write names the paths that differed (`changed`), so a change made on the tenant is seen before the deploy replaces it. The [stored rule comparison](#stored-rule-comparison) ignores the members Graph writes itself and reads durations by their seconds. A `404` on the `GET` is the absent rule. New [Properties the beta docs do not list](#properties-the-beta-docs-do-not-list): `detectionRule.contentProvenance` ([opentide#3426](https://github.com/opentidehq/opentide/issues/3426)). New fixture `rule-microsoft-defender.get.api.json`. No block or request body change. Schema id unchanged. |
 | 1.2 | 2026-12-01 | What opentide 1.1 learned on tenants ([opentide#1895](https://github.com/opentidehq/opentide/issues/1895)). The Defender rule id is `opentide-` and the lowercase canonical `metadata.uuid`, because Graph refuses an id that begins with a digit ([opentide#1886](https://github.com/opentidehq/opentide/issues/1886)); a rule under another id is not addressed, and a create blocked by another rule's display name or alert title fails with `microsoft_defender_rule_conflict`. New constraint `microsoft_defender_entity_identifier`: a `registry_values` mapping sets `key` (observed, [opentide#1884](https://github.com/opentidehq/opentide/issues/1884)), with every kind's evidence in [Entity identifiers](#entity-identifiers). New advisories `microsoft_defender_impacted_asset_identifier`, `microsoft_defender_custom_details_limit`, and `microsoft_defender_placeholder_limit` ([opentide#1890](https://github.com/opentidehq/opentide/issues/1890)). [Query checks](#query-checks) of the block against its query's output ([opentide#1885](https://github.com/opentidehq/opentide/issues/1885), [opentide#1890](https://github.com/opentidehq/opentide/issues/1890)). An unset `alert.grouping` or `incident` is sent as Graph's default (`alertPerEvent`, `false`), not omitted ([opentide#1891](https://github.com/opentidehq/opentide/issues/1891), [#112](https://github.com/opentidehq/specifications/issues/112)). The goldens' URL and create `id` change; a minimal fixture and its update golden, and an invalid fixture, are added. Schema id unchanged. |
 | 1.1 | 2026-11-25 | Tenant setup (`tenant_id`, `client_id`, `client_secret`, `ssl`; unknown keys fail), the app registration's Graph permissions, sign-in, and the tenant check; errors and retries (`PATCH` and `POST` never resent after a transient answer); the plan, dry run, and `--json` rows; a minimal example. Written down from the deployer RFC 0021 describes; no block or request change. Schema id unchanged. |
