@@ -31,7 +31,7 @@ Static validation and registry load:
 
 Resolution:
 
-- A bare name in a rule's condition, in a definition's condition, or in an exception value MUST be resolved in this order: the rule block's own `macros` and `lists`; then the workspace's definitions that deploy to the tenant; then the tenant's [snapshot](../platforms/sysdig-1.1.md#tenant-snapshot); then the bundled Falco defaults ([Resolution](#resolution)).
+- A bare name in a rule's condition, in a definition's condition, or in an exception value MUST be resolved in this order: the rule block's own `macros` and `lists`; then the workspace's definitions that deploy to the tenant; then the tenant's [snapshot](../platforms/sysdig-1.1.md#tenant-snapshot); then, only for a tenant without a committed snapshot, the bundled Falco defaults ([Resolution](#resolution)).
 - A rule that names a workspace definition which does not deploy to the rule's tenant MUST fail with `sysdig_falco_not_deployed`.
 
 Deploy:
@@ -105,9 +105,9 @@ The `falco_definition_*` codes are the object's; the `sysdig_falco_*` codes are 
 | 1 | The rule block's `macros` and `lists` | Private to the rule, expanded at deploy |
 | 2 | The workspace's definitions that deploy to the tenant | Bases, and appends to any name |
 | 3 | The tenant's snapshot (`macros.json`, `lists.json`) | Every name the tenant serves, with its entry ids, which of them append, and which Sysdig manages ([Snapshot](#snapshot)) |
-| 4 | The bundled Falco default macros and lists | Upstream Falco |
+| 4 | The bundled Falco default macros and lists, only for a tenant without a committed snapshot | Upstream Falco |
 
-A name none of them defines is `falco_unknown_macro` or `falco_unknown_list`: an error with a snapshot, a warning without.
+With a snapshot, step 4 is skipped: a default the tenant does not serve cannot be used on it. A name none of the steps defines is `falco_unknown_macro` or `falco_unknown_list`: an error with a snapshot, naming each tenant the rule deploys to whose snapshot lacks it, and a warning without one.
 
 A workspace base shadows the snapshot's text for its name only when the snapshot's entries for that name are the base's own bound id and appends: the joined text then holds the last deployed copy. Otherwise a workspace base whose name the snapshot holds with another base is `sysdig_falco_name_taken`.
 
@@ -306,5 +306,6 @@ Fixtures: [falco-macro-append-1.0.yaml](../../fixtures/valid/falco-macro-append-
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.0 (draft rev. 3) | 2026-12-11 | Still draft: with a committed snapshot, resolution skips the bundled Falco defaults, and an unknown name is an error naming the tenants that lack it (with [sysdig-1.1](../platforms/sysdig-1.1.md) 1.7). |
 | 1.0 (draft rev. 2) | 2026-12-11 | Still draft: the write probes' findings (RFC 0029, F10 to F16). Sysdig does not check a definition's `version`, so the binding records it and write safety compares it before and after a `PUT` (`sysdig_falco_changed`, `sysdig_falco_overwritten` on read-back); names are immutable; Sysdig does not validate a macro's fields, so the engine's check is a MUST; three refusal messages are mapped; retiring a base is explained by F16. |
 | 1.0 | 2026-12-11 | Draft ([RFC 0029](../../rfcs/0029-falco-definitions.md), [opentidehq/opentide#3457](https://github.com/opentidehq/opentide/issues/3457)). |

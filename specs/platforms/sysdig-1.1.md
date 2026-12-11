@@ -1,6 +1,6 @@
 ---
 spec: platform-sysdig
-version: "1.6"
+version: "1.7"
 schema_id: platform::sysdig::1.1
 status: normative
 supersedes: sysdig-1.0.md
@@ -33,7 +33,7 @@ Static validation (`opentide validate`) and registry load:
 - Legacy external-id keys (`rule_id`, `rule_id_bundle`, `rule_id::<tenant>`) at the block root MUST fail with `external_id_in_rule` ([External rule ids](index.md#external-rule-ids)). Registry load drops those keys and passes every other key to the model.
 - Field names in `condition`, `macros[].condition`, `output`, and `exceptions[].fields` name Falco fields. A field the [field catalogue](#source-registry) does not have for the block's `source` is an error, because Falco refuses to load the rule; a source without a public field reference (`observation`, reachable only through a tuning) is a warning, once per block ([Falco language](#falco-language)).
 - `condition` and `macros[].condition` SHOULD be checked offline by the analysis engine, as the KQL, SPL, and Lucene blocks are. A Falco syntax error is an error. On Sysdig, the modifiers `anyof`, `allof`, and `oneof` are an error under `syscall` and `windows` (`falco_modifier_unsupported`), in a condition and in exception `comps` alike: Sysdig documents them for agentless sources only, and its field reference lists no `modifierOperators` for those sources' fields. An `evt.type` value the catalogue does not know is `falco_unknown_event`, whose severity is per platform: a warning under a Sysdig block, because Sysdig's own rules use undocumented event types such as `dns`. Under `source: k8s_audit`, `in`, `intersects`, and `pmatch` followed by a bare word or list name instead of a list in parentheses are an error (`falco_bare_list_operand`): libsinsp accepts `ka.verb in create`, but Sysdig's `k8s_audit` validator refuses it at deploy.
-- A bare name in a condition that the block does not define MUST be resolved in this order: the block's own macros and lists, then the tenant's [snapshot](#tenant-snapshot) when one is committed, then the bundled Falco default macros and lists. A name none of them defines is `falco_unknown_macro` or `falco_unknown_list`: an error when a snapshot is committed, a warning without one.
+- A bare name in a condition that the block does not define MUST be resolved against the block's own macros and lists, then, when the tenant has a committed [snapshot](#tenant-snapshot), against the snapshot only: the bundled Falco default macros and lists are not consulted, because a default the tenant does not serve cannot be used on it. Without a snapshot, the bundled defaults follow the block. A name that is not found is `falco_unknown_macro` or `falco_unknown_list`: an error when a snapshot is committed, naming each tenant the rule deploys to whose snapshot lacks it, and a warning without one. The same holds for `append_to_rule` and `falco_unknown_rule`.
 - With a tenant configured, validation MUST resolve each new rule's policies ([Policy resolution](#policy-resolution)) and MUST report `sysdig_policy_required` when the result is empty. With a committed snapshot it MUST also report `sysdig_policy_type_mismatch` and `sysdig_policy_managed` offline, and SHOULD report `sysdig_policy_missing`, `sysdig_policy_renamed`, and `sysdig_policy_disabled` as warnings. `opentide validate --live` reads the tenant and reports `sysdig_policy_missing` and `sysdig_rule_name_taken` as errors.
 
 Configuration load:
@@ -324,14 +324,14 @@ The snapshot is the source of the offline policy and name checks:
 
 | Check | Without a snapshot | With a snapshot |
 |-------|--------------------|-----------------|
-| Bare macro or list name | block, then the bundled Falco defaults; otherwise `falco_unknown_macro` or `falco_unknown_list`, warning | block, then the snapshot, then the bundled Falco defaults; otherwise the same codes, error |
+| Bare macro or list name | block, then the bundled Falco defaults; otherwise `falco_unknown_macro` or `falco_unknown_list`, warning | block, then the snapshot (the bundled defaults are not consulted); otherwise the same codes, error, naming each tenant whose snapshot lacks the name |
 | Policy id exists | not checked | `sysdig_policy_missing`, warning (the snapshot may predate the policy) |
 | Policy type fits the source | not checked | `sysdig_policy_type_mismatch`, error |
 | Policy is Sysdig-managed | not checked | `sysdig_policy_managed`, error |
 | Tenant label matches the policy name | not checked | `sysdig_policy_renamed`, warning |
 | Policy is enabled | not checked | `sysdig_policy_disabled`, warning, for a policy a block names or a tenant setup supplies whose `enabled` is `false`; editors report it on the id |
 | Rule name is free | not checked | `sysdig_rule_name_taken`, warning, when `rules.json` holds the name with an id that is neither in `tunings` nor the one bound in state (a tuning shares its base rule's name and is no clash) |
-| `append_to_rule` names a rule | Falco default rules only (warning otherwise) | the snapshot's rules too |
+| `append_to_rule` names a rule | Falco default rules only (`falco_unknown_rule`, warning, otherwise) | the snapshot's rules only (`falco_unknown_rule`, error, otherwise, naming each tenant whose snapshot lacks it) |
 
 Deploy never trusts the snapshot for a write: the [preflight](#preflight) reads the tenant.
 
@@ -569,7 +569,7 @@ Engine codes on a Sysdig block ([Falco language](#falco-language)). They are ope
 
 | Code | Level | When |
 |------|-------|------|
-| `falco_unknown_macro` | error with a snapshot, warning without | A bare name in a condition position that neither the block, the snapshot, nor the bundled Falco defaults define as a macro. |
+| `falco_unknown_macro` | error with a snapshot, warning without | A bare name in a condition position that the block does not define as a macro, nor the snapshot of each tenant the rule deploys to (with a snapshot), nor the bundled Falco defaults (without one). |
 | `falco_unknown_list` | error with a snapshot, warning without | The same for a list name in a value position. |
 | `falco_modifier_unsupported` | error | `anyof`, `allof`, or `oneof` under `syscall` or `windows`, in a condition or in exception `comps`; the field reference lists no `modifierOperators` for those fields, and Sysdig documents the modifiers for agentless sources only. |
 | `falco_unknown_event` | warning under Sysdig (per platform) | An `evt.type` value the catalogue does not know; Sysdig's own rules use undocumented ones (`dns`). |
@@ -696,6 +696,7 @@ The 1.0 fixtures ([rule-sysdig-1.0.yaml](../../fixtures/valid/rule-sysdig-1.0.ya
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.7 | 2026-12-11 | With a committed snapshot, a bare name resolves against the block and the snapshot only: the bundled Falco defaults are not consulted, and an unknown name (`falco_unknown_macro`, `falco_unknown_list`, `falco_unknown_rule`) is an error that names each tenant whose snapshot lacks it. Without a snapshot, unchanged. Schema id unchanged. |
 | 1.6 | 2026-12-11 | `falco_bare_list_operand`, an engine error: under `source: k8s_audit`, a list operator followed by a bare word or list name, which Sysdig's `k8s_audit` validator refuses at deploy though libsinsp accepts it (opentidehq/opentide#3494; EU3, 11 December 2026: `in`, `intersects`, and `pmatch` refused for `k8s_audit`, accepted for `awscloudtrail`, `gcp_auditlog`, `github`, `okta`, `syscall`, and `azure_entra`). Schema id unchanged. |
 | 1.5 | 2026-12-11 | `sysdig_policy_disabled`, a warning: a block's policy or a tenant setup's default is not enabled on the tenant. Deploy's preflight and `opentide doctor --live` report it and still deploy; validation reports it from the snapshot's `enabled`. Schema id unchanged. |
 | 1.4 | 2026-12-11 | No migration path and no 1.0 compatibility: Sysdig deploy had no users. `sysdig_policy_name` is removed: a policy given by name fails with `sysdig_policy_id`, and a tenant's 1.0 list of names with `sysdig_tenant_policies`. `opentide migrate` is no longer part of this platform. The binding is only the object form: a bare id string fails `deployment_state_shape` ([deployment-state 1.14](../deployment-state.md)). `rule-sysdig-policy-name.yaml` now expects `sysdig_policy_id`. A `platform::sysdig::1.0` block is still read under this revision. Schema id unchanged. |
