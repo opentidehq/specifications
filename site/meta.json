@@ -15,6 +15,7 @@
     "specs/modifiers",
     "specs/deployment",
     "specs/deployment-state",
+    "specs/drift",
     "specs/validation",
     "specs/visibility",
     "specs/metaschema-keywords",

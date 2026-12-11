@@ -1,0 +1,143 @@
+{
+  "platform": "elastic",
+  "compiled": "compiled.json",
+  "cases": [
+    {
+      "name": "server",
+      "about": "What Kibana writes itself (id, created_*, updated_*, revision, version, immutable, rule_source, execution_summary) is never a difference.",
+      "action": "update",
+      "held": "held/server.json",
+      "state": "in_sync",
+      "differences": []
+    },
+    {
+      "name": "default",
+      "about": "Kibana's defaults for a field the rule leaves out (max_signals 100, interval 5m, from now-6m, to now) and empty values are not differences.",
+      "action": "update",
+      "held": "held/default.json",
+      "state": "in_sync",
+      "differences": []
+    },
+    {
+      "name": "nested_empty",
+      "about": "An empty member Kibana adds inside a sent object (a technique's subtechnique []) is not a difference.",
+      "action": "update",
+      "held": "held/nested_empty.json",
+      "state": "in_sync",
+      "differences": []
+    },
+    {
+      "name": "preserved",
+      "about": "Fields a deploy copies from the tenant before it writes (actions, exceptions_list, ...) are copied the same way before comparing.",
+      "action": "update",
+      "held": "held/preserved.json",
+      "state": "in_sync",
+      "differences": []
+    },
+    {
+      "name": "numbers",
+      "about": "Numbers compare by value: 47 = 47.0.",
+      "action": "update",
+      "held": "held/numbers.json",
+      "state": "in_sync",
+      "differences": []
+    },
+    {
+      "name": "disabled",
+      "about": "Turned off in Kibana.",
+      "action": "update",
+      "held": "held/disabled.json",
+      "state": "drifted",
+      "differences": [
+        {
+          "path": "enabled",
+          "kind": "changed"
+        }
+      ]
+    },
+    {
+      "name": "added",
+      "about": "A field set in Kibana that the repository does not send: a replace would drop it.",
+      "action": "update",
+      "held": "held/added.json",
+      "state": "drifted",
+      "differences": [
+        {
+          "path": "note",
+          "kind": "added"
+        }
+      ]
+    },
+    {
+      "name": "query",
+      "about": "The query edited in Kibana.",
+      "action": "update",
+      "held": "held/query.json",
+      "state": "drifted",
+      "differences": [
+        {
+          "path": "query",
+          "kind": "changed"
+        }
+      ]
+    },
+    {
+      "name": "tags_removed",
+      "about": "A field sent and not held.",
+      "action": "update",
+      "held": "held/tags_removed.json",
+      "state": "drifted",
+      "differences": [
+        {
+          "path": "tags",
+          "kind": "missing"
+        }
+      ]
+    },
+    {
+      "name": "gone",
+      "about": "The rule reads as 404.",
+      "action": "update",
+      "held": null,
+      "state": "missing",
+      "differences": []
+    },
+    {
+      "name": "disable_held_off",
+      "about": "A DISABLEMENT sends the rule with enabled false: a rule held off, and otherwise the same, is in sync.",
+      "action": "disable",
+      "held": "held/disable_held_off.json",
+      "state": "in_sync",
+      "differences": []
+    },
+    {
+      "name": "disable_held_on",
+      "about": "A DISABLEMENT whose rule is still on.",
+      "action": "disable",
+      "held": "held/disable_held_on.json",
+      "state": "drifted",
+      "differences": [
+        {
+          "path": "enabled",
+          "kind": "changed"
+        }
+      ]
+    },
+    {
+      "name": "delete_gone",
+      "about": "A DELETION whose rule is gone.",
+      "action": "delete",
+      "held": null,
+      "state": "in_sync",
+      "differences": []
+    },
+    {
+      "name": "delete_held",
+      "about": "A DELETION whose rule is still there.",
+      "action": "delete",
+      "held": "held/delete_held.json",
+      "state": "lingering",
+      "differences": []
+    }
+  ]
+}

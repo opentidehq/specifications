@@ -1,6 +1,6 @@
 ---
 spec: workspace
-version: "1.7"
+version: "1.8"
 schema_id: null
 status: normative
 supersedes: null
@@ -145,6 +145,8 @@ CI writes one JSON file per changed object UUID under `.opentide/inflight/<uuid>
 
 Consumers overlay shards onto the committed registry when the shard object `metadata.version` is greater than the committed version, or equal with a wrapped shard (preview wins on ties). After merge to the default branch, `opentide generate inflight prune` removes shards superseded by committed YAML.
 
+Drift detection is the second consumer ([drift](drift.md#inflight)). On a tenant that accepts `PREVIEW` and not `RELEASE`, a rule held as its shard's version is `inflight`, not drift. A tenant that accepts `RELEASE` never takes a shard. A shard older than 14 days is stale and no longer stands in for the committed object.
+
 #### CI metadata sources
 
 | Platform | Detected when | Primary env vars |
@@ -164,6 +166,9 @@ Consumers overlay shards onto the committed registry when the shard object `meta
 | `inflight_prune` | push to default branch | `opentide generate inflight prune` |
 | `share` | push to the default branch only, and only when setup selected the sharing stage | `opentide share push --changed` |
 | `deploy_production` | push to the default branch | `opentide deploy --strategy RELEASE`, then the deployment-state write-back whenever the deploy started ([below](#production-deployment-state)) |
+| `drift` | schedule or manual run, on the default branch only, and only when setup selected it (`--drift`) | `opentide --json drift --strategy <scope> --format markdown --output opentide-reports/drift.md` ([drift](drift.md#continuous-integration)) |
+
+`drift` only reads tenants. It MUST NOT run on a push, a pull request or a merge request, and it waits for a deploy in progress in its scope.
 
 `share` is the production release. Setup defaults the stage off (`--no-sharing`; the wizard checkbox is unchecked). `opentide setup` MUST NOT emit it, or any other `opentide share` command, on a pull request or merge request. The trigger, the setup choice, and the diff are specified in [sharing.md](sharing.md#setup).
 
@@ -200,6 +205,7 @@ Object fixtures assume the default layout: rules under `objects/rules/`, etc.
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.8 | 2026-12-11 | Inflight shards gain a second consumer, drift detection on tenants that accept `PREVIEW` and not `RELEASE`; the CI jobs table gains `drift`, scheduled on the default branch only ([drift](drift.md), [RFC 0024](../rfcs/0024-drift-detection.md)). |
 | 1.7 | 2026-12-10 | `.opentide/catalogs/sysdig/<tenant>/`, the Sysdig tenant snapshot `opentide sync sysdig` writes ([sysdig-1.1](platforms/sysdig-1.1.md#tenant-snapshot), [RFC 0028](../rfcs/0028-sysdig-live-tenant-corrections.md)). |
 | 1.6 | 2026-11-25 | The shard directory no longer lists Microsoft Defender for Endpoint, which is removed; its replacement, `microsoft_defender`, keeps no shard ([RFC 0021](../rfcs/0021-defender-graph-beta-detection-rules.md)). |
 | 1.5 | 2026-10-20 | The production deploy job runs `opentide deploy --strategy RELEASE`; opentide 0.17.0 removed `--plan`. |

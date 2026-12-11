@@ -1,0 +1,114 @@
+{
+  "platform": "sentinel",
+  "compiled": "compiled.json",
+  "cases": [
+    {
+      "name": "server",
+      "about": "What ARM writes itself (id, name, etag, type, systemData, properties.lastModifiedUtc) is never a difference.",
+      "action": "update",
+      "held": "held/server.json",
+      "state": "in_sync",
+      "differences": []
+    },
+    {
+      "name": "durations",
+      "about": "Durations compare by their seconds: PT01H00M00S = PT1H, P1D = PT24H, PT05H00M00S = PT5H.",
+      "action": "update",
+      "held": "held/durations.json",
+      "state": "in_sync",
+      "differences": []
+    },
+    {
+      "name": "default",
+      "about": "A member ARM answers empty (null, \"\", {}, []) and the rule never sent is not a difference.",
+      "action": "update",
+      "held": "held/default.json",
+      "state": "in_sync",
+      "differences": []
+    },
+    {
+      "name": "numbers",
+      "about": "Numbers compare by value: 3 = 3.0.",
+      "action": "update",
+      "held": "held/numbers.json",
+      "state": "in_sync",
+      "differences": []
+    },
+    {
+      "name": "disabled",
+      "about": "Turned off in the portal.",
+      "action": "update",
+      "held": "held/disabled.json",
+      "state": "drifted",
+      "differences": [
+        {
+          "path": "properties.enabled",
+          "kind": "changed"
+        }
+      ]
+    },
+    {
+      "name": "added",
+      "about": "A member set in the portal that the repository does not send: a PUT replaces the whole rule and would drop it.",
+      "action": "update",
+      "held": "held/added.json",
+      "state": "drifted",
+      "differences": [
+        {
+          "path": "properties.customDetails",
+          "kind": "added"
+        }
+      ]
+    },
+    {
+      "name": "description_removed",
+      "about": "A member sent and not held.",
+      "action": "update",
+      "held": "held/description_removed.json",
+      "state": "drifted",
+      "differences": [
+        {
+          "path": "properties.description",
+          "kind": "missing"
+        }
+      ]
+    },
+    {
+      "name": "kind",
+      "about": "The rule's kind changed.",
+      "action": "update",
+      "held": "held/kind.json",
+      "state": "drifted",
+      "differences": [
+        {
+          "path": "kind",
+          "kind": "changed"
+        }
+      ]
+    },
+    {
+      "name": "gone",
+      "about": "The rule reads as 404.",
+      "action": "update",
+      "held": null,
+      "state": "missing",
+      "differences": []
+    },
+    {
+      "name": "delete_gone",
+      "about": "A DELETION whose rule is gone.",
+      "action": "delete",
+      "held": null,
+      "state": "in_sync",
+      "differences": []
+    },
+    {
+      "name": "delete_held",
+      "about": "A DELETION whose rule is still there.",
+      "action": "delete",
+      "held": "held/delete_held.json",
+      "state": "lingering",
+      "differences": []
+    }
+  ]
+}

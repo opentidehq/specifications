@@ -96,6 +96,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - `detection_model` may name `objective::1.0` or `objective::1.1`. Indirect coverage comes from `reuse` ([RFC 0011](rfcs/0011-signal-reuse.md)).
 - Initial normative spec bootstrapped from opentide `models/rule.py` (exemplar template).
 
+## workspace 1.8
+
+- Inflight shards gain a second consumer: drift detection, on tenants that accept `PREVIEW` and not `RELEASE`. The CI jobs table gains `drift`, on a schedule or a manual run on the default branch only, never on a push or a pull request ([RFC 0024](rfcs/0024-drift-detection.md)).
+
 ## workspace 1.7
 
 - `.opentide/catalogs/sysdig/<tenant>/`, the Sysdig tenant snapshot `opentide sync sysdig` writes ([RFC 0028](rfcs/0028-sysdig-live-tenant-corrections.md)).
@@ -130,6 +134,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - CI stage `share`, written only when setup selects it: `opentide share push --changed` on a push to the default branch ([RFC 0006](rfcs/0006-sharing-ci.md)).
 - Client sharing file `sharing.toml`, plus one generated ledger, `.opentide/states/sharing.jsonl`. `preview` writes no files.
 - Initial normative spec bootstrapped from opentide `paths.toml`.
+
+## configuration 1.2
+
+- The options of the generated `drift` job (`--drift`, `--drift-strategy`, `--drift-platform`, `--drift-schedule`, `--drift-issue`), set by `opentide setup ci` flags and kept by a regenerate. No new configuration file ([RFC 0024](rfcs/0024-drift-detection.md)).
 
 ## configuration 1.1
 
@@ -197,6 +205,14 @@ Per-spec change history. Breaking changes require a new spec file version and an
 ## deployment 1.0
 
 - Initial normative spec bootstrapped from opentide `deployment.toml`.
+
+## deployment-state 1.15
+
+- Drift detection is a read-only consumer of bindings: it reads each rule by its binding, never writes a shard and keeps no ids of its own. A rule to deploy with no binding on a state-backed platform is `not_deployed` ([RFC 0024](rfcs/0024-drift-detection.md)).
+
+## drift 1.0
+
+- First normative spec, [specs/drift.md](specs/drift.md) ([RFC 0024](rfcs/0024-drift-detection.md), [#123](https://github.com/opentidehq/specifications/issues/123), [opentide#3477](https://github.com/opentidehq/opentide/issues/3477)). `opentide drift` reads each rule back from every tenant the repository deploys it to and never writes. A rule is `in_sync` exactly when the next deploy would send it nothing: the comparison is each platform's deploy unchanged check. Nine states (`in_sync`, `inflight`, `drifted`, `missing`, `lingering`, `not_deployed`, `unreadable`, `not_reached`, `unsupported`); JSON and Markdown reports with redaction; exit codes `drift_found` and `drift_incomplete`; the nightly job. Read-backs for Datadog, Sentinel and Elastic, with fixtures under `fixtures/drift/` checked by `scripts/test_rfc_0024.py`.
 
 ## deployment-state 1.14
 
@@ -273,6 +289,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 ## metaschema-keywords 1.0
 
 - Initial normative spec bootstrapped from opentide `generation/schema_pipeline.py`.
+
+## platforms 1.16
+
+- A `Drift` column in the capability matrix: `yes` for Sentinel, Elastic and Datadog, whose read-backs compare with each deploy's unchanged check; `no`, reported `unsupported`, for the other eleven ([RFC 0024](rfcs/0024-drift-detection.md)).
 
 ## platforms 1.15
 

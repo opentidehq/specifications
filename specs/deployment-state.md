@@ -1,6 +1,6 @@
 ---
 spec: deployment-state
-version: "1.14"
+version: "1.15"
 schema_id: deployment.state::1.0
 status: normative
 supersedes: null
@@ -229,6 +229,7 @@ Staging, pull-request, and merge-request deploy jobs do not commit state. [Row 6
 | `opentide validate` | Reports `external_id_in_rule` from the schema check and suppresses the generic unknown-key error for the same field. Full-workspace validation validates every `*.json` file under `.opentide/states/deployment/`, orphan shards included. A missing shard is not an error. See [validation.md](validation.md). |
 | MCP `deploy_rule` | Resets the deployment outcome flags before it runs. Reports `status: failed` with the error when the deployment outcome failed. |
 | Status and reporting (CLI, MCP, exports) | Read ids from deployment state only, never from YAML. An unreadable shard is reported with its code. |
+| `opentide drift` | A read-only consumer of bindings ([drift](drift.md)): it reads each rule by its binding and MUST NOT write a shard or keep ids of its own. A rule to deploy with no binding on a state-backed platform is `not_deployed`, and nothing is read; a rule to disable or delete with no binding is skipped. |
 
 ### Diagnostics
 
@@ -343,6 +344,7 @@ Fixtures: [fixtures/deployment/valid/](../fixtures/deployment/valid/) and [fixtu
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.15 | 2026-12-11 | Drift detection is a read-only consumer of bindings: it never writes a shard, and a missing binding is `not_deployed` ([drift](drift.md), [RFC 0024](../rfcs/0024-drift-detection.md)). Schema id unchanged. |
 | 1.14 | 2026-12-11 | A Sysdig binding is only the object form: a bare decimal string, the form sysdig-1.0 described, fails `deployment_state_shape` and is no longer read as name and policies unknown. Sysdig deploy had no users, so no shard holds one ([sysdig-1.1](platforms/sysdig-1.1.md#deployment-state) 1.4). The shard JSON Schema's `sysdigTenants` drops its `decimalId` branch. New invalid fixture `sysdig-bare-id.json`. Schema id unchanged. |
 | 1.13 | 2026-12-10 | A Sysdig binding is `{id, name, policies, replaces?, replaces_name?}`: the rule id, its deployed name, the policy ids deploy recorded, and the rule a replacement is retiring with its name ([sysdig-1.1](platforms/sysdig-1.1.md#deployment-state), [RFC 0028](../rfcs/0028-sysdig-live-tenant-corrections.md)). The bare id sysdig-1.0 wrote still reads, as name and policies unknown. The shard JSON Schema maps `sysdig` to `sysdigTenants`. Schema id unchanged. |
 | 1.12 | 2026-12-04 | `datadog` is state-backed: the Datadog detection rule id, verbatim, under `platforms.datadog.<tenant>` ([datadog-1.0](platforms/datadog-1.0.md), [RFC 0022](../rfcs/0022-datadog-cloud-siem-platform.md)). The shard JSON Schema maps `datadog` to `verbatimTenants`. Schema id unchanged. |

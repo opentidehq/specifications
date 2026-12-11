@@ -1,0 +1,33 @@
+{
+  "kind": "Scheduled",
+  "properties": {
+    "enabled": true,
+    "query": "SecurityEvent\n| where EventID == 4688\n| where Account !in (\"svc\")",
+    "suppressionEnabled": false,
+    "suppressionDuration": "PT05H00M00S",
+    "queryFrequency": "PT01H00M00S",
+    "queryPeriod": "P1D",
+    "triggerThreshold": 3,
+    "triggerOperator": "GreaterThan",
+    "incidentConfiguration": {
+      "createIncident": true,
+      "groupingConfiguration": {
+        "enabled": true,
+        "lookbackDuration": "PT05H00M00S",
+        "reopenClosedIncident": false,
+        "matchingMethod": "AllEntities",
+        "groupByEntities": [],
+        "groupByAlertDetails": []
+      }
+    },
+    "severity": "High",
+    "displayName": "Suspicious LSASS access",
+    "description": "LSASS opened by an unexpected process.",
+    "tactics": [
+      "CredentialAccess"
+    ],
+    "techniques": [
+      "T1003"
+    ]
+  }
+}

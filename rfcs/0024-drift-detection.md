@@ -3,14 +3,17 @@
 - **RFC:** 0024
 - **Title:** Drift detection: reconciling tenants with the repository
 - **Author:** opentide maintainers
-- **Status:** draft
+- **Status:** accepted
+- **Accepted:** 2026-12-11
 - **Created:** 2026-12-09
 - **Issue:** [opentidehq/specifications#123](https://github.com/opentidehq/specifications/issues/123)
 - **PR:** [#124](https://github.com/opentidehq/specifications/pull/124)
 - **Related:** [RFC 0010](0010-deployment-external-ids.md) (deployment state: the vendor ids drift reads), [RFC 0023](0023-backtesting-and-alert-budgets.md) (backtesting: the other read-only tenant check, and the CI conventions this shares), the platform RFCs [0007](0007-elastic-security-platform.md), [0014](0014-sysdig-falco-platform.md) to [0019](0019-google-secops-yara-l.md), [0021](0021-defender-graph-beta-detection-rules.md) and [0022](0022-datadog-cloud-siem-platform.md) (the blocks drift compiles and reads back)
 - **Implementation:** a prototype on opentidehq/opentide branch `claude/charming-newton-j36p29`, named `opentide hygiene` there: the command, the JSON and Markdown reports, `setup ci --hygiene`, and read-backs for Sentinel, Elastic and Datadog. This RFC renames it `opentide drift`.
 
-This RFC is a **draft**. It changes no spec, fixture or schema. On acceptance, the specs it names in [Affected specs](#1-affected-specs) land with their fixtures, `SPECS.md` and `CHANGELOG.md`.
+This RFC is **accepted**. The specs it names in [Affected specs](#1-affected-specs) landed with it: [`specs/drift.md`](../specs/drift.md) 1.0, platforms 1.16, workspace 1.8, deployment-state 1.15 and configuration 1.2, with the fixtures under `fixtures/drift/` and `scripts/test_rfc_0024.py`. Where this RFC and the spec differ, the spec is normative.
+
+**Decided on acceptance.** The comparison is not a second profile kept beside each deploy: it **is** each platform's deploy unchanged check (section 4.1), called by drift, so a profile (4.3) describes what that check absorbs rather than a separate table to keep in step. A difference names the path at the depth that check compares (an owned property for Datadog, a member of `properties` for Sentinel, a top-level field for Elastic). Sentinel's and Elastic's deploys already replace the whole rule and compare every held member (defect 4 of 11.2 is fixed), so their `drift` capability is `yes` with Datadog's.
 
 Research was done on 2026-12-09 against:
 
@@ -60,15 +63,15 @@ A redeploy is not the answer. It overwrites a console fix that may have been rig
 
 ### 1. Affected specs
 
-This draft edits no spec. On acceptance, these land in one PR with their fixtures:
+These landed in one PR with their fixtures:
 
 | Path | Change |
 |------|--------|
 | `specs/drift.md` (new, 1.0) | Everything below that is normative: the definition (4), the expectation (5), the states (6), inflight reconciliation (7), the report model and exit codes (8), read-only and redaction (9). |
-| `specs/platforms/index.md` | A `drift` column in the capability matrix: `yes` or `no` per platform (11), beside deploy and query validation. |
-| `specs/workspace.md` | Inflight shards gain a second consumer: drift on tenants that accept `PREVIEW` (7). The CI jobs table gains `drift` (10). |
-| `specs/deployment-state.md` | Drift is a read-only consumer of bindings. It never writes a shard, and a missing binding is `not_deployed` (6). |
-| `specs/configuration.md` | The `drift` options of the generated pipeline (10.2). No new configuration file. |
+| `specs/platforms/index.md` (1.16) | A `drift` column in the capability matrix: `yes` or `no` per platform (11), beside deploy and query validation. |
+| `specs/workspace.md` (1.8) | Inflight shards gain a second consumer: drift on tenants that accept `PREVIEW` (7). The CI jobs table gains `drift` (10). |
+| `specs/deployment-state.md` (1.15) | Drift is a read-only consumer of bindings. It never writes a shard, and a missing binding is `not_deployed` (6). |
+| `specs/configuration.md` (1.2) | The `drift` options of the generated pipeline (10.2). No new configuration file. |
 | `SPECS.md`, `CHANGELOG.md` | The new spec and the minor bumps above. |
 
 - **Schema IDs.** No `metadata.schema` changes. No object, platform block or vocabulary changes: drift reads blocks as they are.
@@ -77,7 +80,7 @@ This draft edits no spec. On acceptance, these land in one PR with their fixture
   - a held body for every difference class of section 4.3;
   - the expected `differences`.
 
-  `scripts/test_rfc_0024.py` checks that each held body yields exactly its expected differences.
+  `scripts/test_rfc_0024.py` checks that each held body yields exactly its expected differences, through `scripts/drift_fixtures.py`, a reference model of the three checks; opentide's parity test runs the same fixtures through the connectors' own checks.
 
 The normative core that `specs/drift.md` states, in RFC 2119 terms:
 

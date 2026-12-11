@@ -1,0 +1,45 @@
+{
+  "kind": "Scheduled",
+  "properties": {
+    "enabled": true,
+    "query": "SecurityEvent\n| where EventID == 4688\n| where Account !in (\"svc\")",
+    "suppressionEnabled": false,
+    "suppressionDuration": "PT5H",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "P1D",
+    "triggerThreshold": 3,
+    "triggerOperator": "GreaterThan",
+    "incidentConfiguration": {
+      "createIncident": true,
+      "groupingConfiguration": {
+        "enabled": true,
+        "lookbackDuration": "PT5H",
+        "reopenClosedIncident": false,
+        "matchingMethod": "AllEntities",
+        "groupByEntities": [],
+        "groupByAlertDetails": []
+      }
+    },
+    "severity": "High",
+    "displayName": "Suspicious LSASS access",
+    "description": "LSASS opened by an unexpected process.",
+    "tactics": [
+      "CredentialAccess"
+    ],
+    "techniques": [
+      "T1003"
+    ],
+    "lastModifiedUtc": "2026-12-08T21:14:03Z",
+    "customDetails": {
+      "Host": "Computer"
+    }
+  },
+  "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.OperationalInsights/workspaces/ws/providers/Microsoft.SecurityInsights/alertRules/7f1c2a40-0c4e-4b1a-9d6e-2f0a3c5e8b71",
+  "name": "7f1c2a40-0c4e-4b1a-9d6e-2f0a3c5e8b71",
+  "etag": "\"3c00a1f2-0000-0100-0000-675a1b2c0000\"",
+  "type": "Microsoft.SecurityInsights/alertRules",
+  "systemData": {
+    "createdBy": "someone@example.org",
+    "createdAt": "2026-12-01T09:00:00Z"
+  }
+}

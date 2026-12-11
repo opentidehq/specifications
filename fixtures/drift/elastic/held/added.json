@@ -1,0 +1,65 @@
+{
+  "rule_id": "7f1c2a40-0c4e-4b1a-9d6e-2f0a3c5e8b71",
+  "type": "query",
+  "name": "Suspicious cmd.exe",
+  "description": "cmd.exe started by an Office process.",
+  "severity": "medium",
+  "risk_score": 47,
+  "language": "kuery",
+  "query": "process.name:cmd.exe and process.parent.name:winword.exe",
+  "index": [
+    "logs-endpoint.*"
+  ],
+  "tags": [
+    "opentide"
+  ],
+  "author": [
+    "Detection Engineering"
+  ],
+  "threat": [
+    {
+      "framework": "MITRE ATT&CK",
+      "tactic": {
+        "id": "TA0002",
+        "name": "Execution",
+        "reference": "https://attack.mitre.org/tactics/TA0002/"
+      },
+      "technique": [
+        {
+          "id": "T1059",
+          "name": "Command and Scripting Interpreter",
+          "reference": "https://attack.mitre.org/techniques/T1059",
+          "subtechnique": []
+        }
+      ]
+    }
+  ],
+  "enabled": true,
+  "id": "6b9a1c20-6f7d-11ef-8a1b-0242ac120002",
+  "created_at": "2026-12-01T09:00:00.000Z",
+  "created_by": "someone",
+  "updated_at": "2026-12-08T21:14:03.000Z",
+  "updated_by": "someone",
+  "revision": 4,
+  "version": 2,
+  "immutable": false,
+  "rule_source": {
+    "type": "internal"
+  },
+  "execution_summary": {
+    "last_execution": {
+      "status": "succeeded"
+    }
+  },
+  "max_signals": 100,
+  "interval": "5m",
+  "from": "now-6m",
+  "to": "now",
+  "exceptions_list": [],
+  "actions": [],
+  "false_positives": [],
+  "references": [],
+  "throttle": null,
+  "note": "Tuned at 3 a.m.",
+  "setup": ""
+}

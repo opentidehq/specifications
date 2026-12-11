@@ -1,6 +1,6 @@
 ---
 spec: configuration
-version: "1.1"
+version: "1.2"
 schema_id: null
 status: normative
 supersedes: null
@@ -57,6 +57,19 @@ If bundled config lacks `global`, `paths` is aliased to `global`. If `platforms`
 - Subdirectories (e.g. `platforms/`) map to nested dicts; each file becomes an entry keyed by platform identifier.
 - Sharing is the exception: one `sharing.toml` holds every destination as a top-level integration array (`[[misp]]`). Implementations MUST NOT treat `.opentide/configurations/sharing/` as a configuration directory.
 
+### Generated drift job
+
+The `drift` job of the generated pipeline ([drift](drift.md#continuous-integration)) is set by `opentide setup ci` flags, not by a configuration file. A regenerate keeps them: the generated file's `regenerate with` line records them.
+
+| Option | `setup ci` flag | Manual run input | Default | Effect |
+|--------|-----------------|------------------|---------|--------|
+| On | `--drift` | none | off | Emits the job. |
+| Tenants | `--drift-strategy` | `strategy` | `RELEASE` | `RELEASE`: production only. `PREVIEW`: staging, with inflight. `all`: both. |
+| Platforms | `--drift-platform`, repeatable | `platform` | every enabled platform | Limits the reads and the credentials mapped. |
+| Tenant | none | `tenant` | every tenant in scope | One tenant. |
+| Schedule | `--drift-schedule` | none | `17 3 * * *` UTC | The cron written to the file. GitLab keeps it in the pipeline schedule. |
+| Issue | `--drift-issue` / `--no-drift-issue` | none | on | Off: the run only fails and keeps its reports. |
+
 ### Path resolution
 
 Path values in merged configuration MUST resolve to absolute paths, including legacy aliases (the `tide` and `core` path groups map onto their modern equivalents).
@@ -83,6 +96,7 @@ Platform override pattern: `.opentide/configurations/platforms/sentinel.toml` wi
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.2 | 2026-12-11 | The options of the generated `drift` job, set by `opentide setup ci` flags; no new configuration file ([drift](drift.md), [RFC 0024](../rfcs/0024-drift-detection.md)). |
 | 1.1 | 2026-12-10 | A platform file's `[[modifiers]]` follow [modifiers](modifiers.md) ([RFC 0026](../rfcs/0026-typed-tenant-modifiers.md)). |
 | 1.0 | 2026-09-28 | `sharing.toml` is overridable; its integration arrays (`[[misp]]`) merge by `name`. `sharing/` is not a configuration location. |
 | 1.0 | 2026-06-25 | Initial spec from opentide `core/files.py` |

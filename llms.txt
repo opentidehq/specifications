@@ -19,6 +19,7 @@
 - specs/modifiers.md (tenant [[modifiers]]: guard, set/fill/prefix/suffix/unset, paths, per-tenant validation, codes)
 - specs/deployment.md
 - specs/deployment-state.md (schema_id: deployment.state::1.0)
+- specs/drift.md (opentide drift: read-only drift detection, the deploy's unchanged check, states, reports, exit codes)
 - specs/metaschema-keywords.md
 - specs/platforms/index.md
 - specs/platforms/sentinel-1.0.md (schema_id: platform::sentinel::1.0)
