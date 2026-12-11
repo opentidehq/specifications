@@ -523,6 +523,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Live query validation through Kibana rule preview, and the Elasticsearch checks (ES|QL pre-flight, aggregation, timestamp, and indicator match fields) before every deploy. No offline check.
 - Fixtures `fixtures/valid/rule-elastic-1.0.yaml`, `fixtures/invalid/rule-elastic-esql-index.yaml`, and `fixtures/platforms/elastic.yaml`.
 
+## platform-sysdig 1.12
+
+- **Breaking (configuration).** Tenant `policies` is a flat list, one `[[tenants.setup.policies]]` table per policy with `id` (required), `name` and `description` (labels). A rule whose block sets no `policies` joins the listed policies whose type on the tenant is the type its source joins; none is `sysdig_policy_required` (deploy before any write; offline when the tenant lists no policy, and from a snapshot for the type matching). `sysdig_policy_type_mismatch` is for a block's own `policies` only. The table keyed by policy type fails with `sysdig_tenant_policies`, with no migration. Amends RFC 0028 §8.
+
 ## platform-sysdig 1.11
 
 - The snapshot's `macros.json` and `lists.json` record per name `ids`, `appends`, and `managed` (RFC 0029, row (d); opentidehq/opentide#3513). An older snapshot reads them as empty.

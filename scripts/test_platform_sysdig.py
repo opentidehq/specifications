@@ -189,7 +189,7 @@ class ListingTests(unittest.TestCase):
 
     def test_spec_index_and_llms(self) -> None:
         specs = _read(ROOT / "SPECS.md")
-        self.assertIn("| 1.11 | `platform::sysdig::1.1` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |", specs)
+        self.assertIn("| 1.12 | `platform::sysdig::1.1` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |", specs)
         self.assertIn("| 1.4 | `platform::sysdig::1.0` | deprecated | [specs/platforms/sysdig-1.0.md](specs/platforms/sysdig-1.0.md) |", specs)
         self.assertIn("specs/platforms/sysdig-1.1.md (schema_id: platform::sysdig::1.1)", _read(ROOT / "llms.txt"))
         readme = _read(ROOT / "rfcs" / "README.md")
@@ -382,16 +382,26 @@ class GoldenTests(unittest.TestCase):
             ],
         )
 
-    def test_tenant_policies_are_keyed_by_policy_type(self) -> None:
+    def test_tenant_policies_are_a_flat_list(self) -> None:
         policies = self.tenant["policies"]
-        self.assertIsInstance(policies, dict)
-        types = set(SYSDIG_SOURCES.values())
-        for kind, entries in policies.items():
-            self.assertIn(kind, types)
-            for entry in entries:
-                self.assertLessEqual(set(entry), {"id", "name"})
-                self.assertIsInstance(entry["id"], int)
-                self.assertGreaterEqual(entry["id"], 1)
+        self.assertIsInstance(policies, list)
+        self.assertTrue(policies)
+        ids = [entry["id"] for entry in policies]
+        self.assertEqual(len(ids), len(set(ids)))
+        for entry in policies:
+            self.assertLessEqual(set(entry), {"id", "name", "description"})
+            self.assertIsInstance(entry["id"], int)
+            self.assertNotIsInstance(entry["id"], bool)
+            self.assertGreaterEqual(entry["id"], 1)
+            for label in ("name", "description"):
+                if label in entry:
+                    self.assertIsInstance(entry[label], str)
+        self.assertTrue(any("description" in entry for entry in policies))
+
+    def test_tenant_policies_examples_use_the_array_of_tables(self) -> None:
+        for text in (_read(SPEC), _read(GOLDEN / "tenant.toml")):
+            self.assertIn("[[tenants.setup.policies]]", text)
+            self.assertNotIn("[tenants.setup.policies]\n", text)
         self.assertNotIn("allow_managed_policies", self.tenant)
 
     def test_complete_create(self) -> None:
