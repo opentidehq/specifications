@@ -563,7 +563,7 @@ class GoldenTests(unittest.TestCase):
         text = _read(SPEC)
         self.assertEqual(_json_after(text, "The complete fixture's first deploy sends:"), json.loads(_read(GOLDEN / GOLDENS_CREATE)))
         self.assertEqual(_json_after(text, "Its update, on a rule whose `GET` answered `version: 3`, sends:"), json.loads(_read(GOLDEN / "rule-datadog-threshold-1.0.update.api.json")))
-        self.assertEqual(_json_after(text, "**`--live`** on a `.datadog` file"), json.loads(_read(GOLDEN / LIVE_GOLDEN)))
+        self.assertEqual(_json_after(text, "**`--live` on a search**"), json.loads(_read(GOLDEN / LIVE_GOLDEN)))
 
     def test_rfc_shows_the_complete_block_and_the_goldens(self) -> None:
         text = _read(RFC)
