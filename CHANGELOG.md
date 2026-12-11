@@ -505,6 +505,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Live query validation through Kibana rule preview, and the Elasticsearch checks (ES|QL pre-flight, aggregation, timestamp, and indicator match fields) before every deploy. No offline check.
 - Fixtures `fixtures/valid/rule-elastic-1.0.yaml`, `fixtures/invalid/rule-elastic-esql-index.yaml`, and `fixtures/platforms/elastic.yaml`.
 
+## platform-sysdig 1.7
+
+- With a committed tenant snapshot, a bare macro or list name (and `append_to_rule`) resolves against the block and the snapshot only: the bundled Falco defaults are no longer consulted, since a default the tenant does not serve cannot be used on it. An unknown name stays `falco_unknown_macro`, `falco_unknown_list`, or `falco_unknown_rule`, an error that now names each tenant whose snapshot lacks it. Without a snapshot, unchanged. [falco-1.0](specs/objects/falco-1.0.md) (draft) resolves the same way (opentidehq/opentide#3493).
+
 ## platform-sysdig 1.6
 
 - `falco_bare_list_operand`, an engine error: under `source: k8s_audit`, `in`, `intersects`, or `pmatch` followed by a bare word or list name instead of a list in parentheses. libsinsp accepts `ka.verb in create`, but Sysdig's `k8s_audit` validator refuses it at deploy; the other sources tested on EU3 accept it (opentidehq/opentide#3494). Additive; schema id unchanged.
