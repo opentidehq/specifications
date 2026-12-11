@@ -8,7 +8,8 @@
 - **Issue:** [opentidehq/specifications#123](https://github.com/opentidehq/specifications/issues/123)
 - **PR:** [#124](https://github.com/opentidehq/specifications/pull/124)
 - **Related:** [RFC 0010](0010-deployment-external-ids.md) (deployment state: the vendor ids drift reads), [RFC 0023](0023-backtesting-and-alert-budgets.md) (backtesting: the other read-only tenant check, and the CI conventions this shares), the platform RFCs [0007](0007-elastic-security-platform.md), [0014](0014-sysdig-falco-platform.md) to [0019](0019-google-secops-yara-l.md), [0021](0021-defender-graph-beta-detection-rules.md) and [0022](0022-datadog-cloud-siem-platform.md) (the blocks drift compiles and reads back)
-- **Implementation:** a prototype on opentidehq/opentide branch `claude/charming-newton-j36p29`, named `opentide hygiene` there: the command, the JSON and Markdown reports, `setup ci --hygiene`, and read-backs for Sentinel, Elastic and Datadog. This RFC renames it `opentide drift`.
+- **Implementation:** a prototype on opentidehq/opentide branch `claude/charming-newton-j36p29`, the command, the JSON and Markdown reports, `setup ci --drift`, and read-backs for Sentinel, Elastic and Datadog.
+- **Name:** decided: the feature is **drift** (`opentide drift`, `setup ci --drift`, `drift_found`, `drift_incomplete`). It is never called hygiene, the prototype's first name, which the repository owner replaced on 2026-12-11 ([#123](https://github.com/opentidehq/specifications/issues/123)).
 
 This RFC is a **draft**. It changes no spec, fixture or schema. On acceptance, the specs it names in [Affected specs](#1-affected-specs) land with their fixtures, `SPECS.md` and `CHANGELOG.md`.
 
@@ -405,7 +406,7 @@ A platform's `drift` capability becomes `yes` only once its read-back and parity
 ## References
 
 - [opentidehq/specifications#123](https://github.com/opentidehq/specifications/issues/123), the spec-change issue
-- opentidehq/opentide branch `claude/charming-newton-j36p29`: the prototype (`opentide hygiene`), its design note `docs/internal/hygiene.md` and its parity tests
+- opentidehq/opentide branch `claude/charming-newton-j36p29`: the prototype, its design note `docs/internal/drift.md` and its parity tests
 - opentide#1711, the deploys' read-before-write check that defines "unchanged"
 - [workspace: inflight preview shards](../specs/workspace.md#inflight-preview-shards); [deployment state](../specs/deployment-state.md); [deployment](../specs/deployment.md#strategy-semantics)
 - Microsoft Sentinel: [Alert Rules - Get](https://learn.microsoft.com/en-us/rest/api/securityinsights/alert-rules/get)
