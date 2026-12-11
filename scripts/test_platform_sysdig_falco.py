@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 from typing import Any
 
+import jsonschema
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,6 +20,9 @@ OLD = ROOT / "specs" / "objects" / "falco-1.0.md"
 RFC = ROOT / "rfcs" / "0029-falco-definitions.md"
 FIXTURES = ROOT / "fixtures" / "platforms" / "sysdig-falco"
 GOLDEN = ROOT / "fixtures" / "platforms" / "sysdig"
+STATE = ROOT / "fixtures" / "deployment" / "sysdig-falco"
+STATE_SCHEMA = ROOT / "schemas" / "sysdig.falco.state.1.0.schema.json"
+STATE_INVALID = {"kind-rule.json", "tenant-mismatch.json", "duplicate-key.json", "unsorted.json", "numeric-id.json"}
 SECTIONS = ["Summary", "Requirements", "Definition", "Relationships", "Defaults & overrides", "Examples", "History"]
 # The Sysdig tenants these fixtures assume platforms/sysdig.toml configures.
 TENANTS = frozenset({"sysdig-eu3", "sysdig-us2"})
@@ -125,7 +129,7 @@ class SpecTests(unittest.TestCase):
         for path in (ROOT / "fixtures" / "valid", ROOT / "fixtures" / "invalid"):
             self.assertEqual(sorted(p.name for p in path.glob("falco-*")), [])
         self.assertFalse((ROOT / "schemas" / "pins" / "falco.toml").exists())
-        self.assertNotIn("falco-definitions", _read(ROOT / "specs" / "workspace.md").split("## History")[0])
+        self.assertNotIn("objects/falco-definitions", _read(ROOT / "specs" / "workspace.md").split("## History")[0])
 
     def test_constraint_table_matches_the_fixtures(self) -> None:
         section = _read(SPEC).split("### Constraints", 1)[1].split("### Resolution", 1)[0]
@@ -222,6 +226,52 @@ class GoldenTests(unittest.TestCase):
         for name in ("sysdig-falco-list.create.api.json", "sysdig-falco-macro-append.create.api.json"):
             body = _golden(name)["body"]
             self.assertFalse({"tenants", "description", "enabled"} & set(body), name)
+
+
+def state_problems(path: Path) -> list[str]:
+    """What a reader of .opentide/states/sysdig-falco/<tenant>.json refuses (deployment_state_shape)."""
+    text = _read(path)
+    doc = json.loads(text)
+    problems = [e.message for e in jsonschema.Draft202012Validator(json.loads(_read(STATE_SCHEMA))).iter_errors(doc)]
+    if problems:
+        return problems
+    if doc["tenant"] != path.stem:
+        problems.append("tenant differs from the file's stem")
+    keys = [(e["kind"], e["name"], e["append"]) for e in doc["entries"]]
+    if len(keys) != len(set(keys)):
+        problems.append("a (kind, name, append) appears twice")
+    if keys != sorted(keys):
+        problems.append("entries are not sorted by kind, name, append")
+    if json.dumps(doc, indent=2, sort_keys=True) + "\n" != text:
+        problems.append("not in canonical form")
+    return problems
+
+
+class StateTests(unittest.TestCase):
+    def test_valid(self) -> None:
+        paths = sorted((STATE / "valid").glob("*.json"))
+        self.assertTrue(paths)
+        for path in paths:
+            with self.subTest(name=path.name):
+                self.assertEqual(state_problems(path), [])
+
+    def test_invalid(self) -> None:
+        self.assertEqual({p.name for p in (STATE / "invalid").glob("*.json")}, STATE_INVALID)
+        for path in sorted((STATE / "invalid").glob("*.json")):
+            with self.subTest(name=path.name):
+                self.assertNotEqual(state_problems(path), [])
+
+    def test_spec_example_is_valid(self) -> None:
+        section = _read(SPEC).split("#### Deployment state", 1)[1]
+        (block,) = re.findall(r"```json\n(.*?)```", section.split("####", 1)[0], flags=re.S)
+        doc = json.loads(block)
+        jsonschema.Draft202012Validator(json.loads(_read(STATE_SCHEMA))).validate(doc)
+
+    def test_deployment_state_documents_the_file(self) -> None:
+        text = _read(ROOT / "specs" / "deployment-state.md")
+        self.assertIn(".opentide/states/sysdig-falco/<tenant>.json", text)
+        self.assertIn("sysdig.falco.state::1.0", text)
+        self.assertIn(".opentide/states/sysdig-falco/", _read(ROOT / "specs" / "workspace.md"))
 
 
 class RfcTests(unittest.TestCase):

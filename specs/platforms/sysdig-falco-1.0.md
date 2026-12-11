@@ -16,7 +16,7 @@ Rules name a definition as they name any macro or list. A rule block's own `macr
 
 Sysdig assigns every entry an integer id, which a per-tenant state file keeps, keyed by the entry's kind, name, and append flag ([Deployment state](#deployment-state)). Definitions deploy before the rules that name them. An append is deleted once its entry or its tenant leaves the file. A base is never deleted automatically in 1.0: it is reported as retirable, and deleted only on request ([Retiring a base](#retiring-a-base)).
 
-This spec replaces the `falco::1.0` object family of [falco-1.0](../objects/falco-1.0.md), withdrawn before any release. It is a draft: it is the design of [RFC 0029](../../rfcs/0029-falco-definitions.md), and becomes normative with its implementation ([opentidehq/opentide#3457](https://github.com/opentidehq/opentide/issues/3457), [#3493](https://github.com/opentidehq/opentide/issues/3493)). Resolution is applied in sysdig-1.1 1.13. The deploy rows of RFC 0029 (sysdig-1.1's deploy requirement and lifecycle, deployment-state, and deployment) follow with the deploy.
+This spec replaces the `falco::1.0` object family of [falco-1.0](../objects/falco-1.0.md), withdrawn before any release. It is a draft: it is the design of [RFC 0029](../../rfcs/0029-falco-definitions.md), and becomes normative with its implementation ([opentidehq/opentide#3457](https://github.com/opentidehq/opentide/issues/3457), [#3493](https://github.com/opentidehq/opentide/issues/3493)). Resolution is applied in sysdig-1.1 1.13, and the deploy rows in sysdig-1.1 1.14 (the deploy requirement and lifecycle), deployment-state 1.16 (the state file), deployment 1.7 (`--retire-definitions`), workspace 1.10, and validation 1.27.
 
 ## Requirements
 
@@ -202,7 +202,7 @@ As sysdig-1.1's [failure handling](sysdig-1.1.md#failure-handling), with the ent
 
 #### Deployment state
 
-Entries have no object and no uuid. Each Sysdig tenant that holds entries has one state file, `.opentide/states/sysdig-falco/<tenant>.json`, committed with the deployment state:
+Entries have no object and no uuid. Each Sysdig tenant that holds entries has one state file, `.opentide/states/sysdig-falco/<tenant>.json`, committed with the deployment state ([deployment-state](../deployment-state.md#sysdig-falco-definitions-state) 1.16, schema [sysdig.falco.state.1.0.schema.json](../../schemas/sysdig.falco.state.1.0.schema.json)):
 
 ```json
 {
