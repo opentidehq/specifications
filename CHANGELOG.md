@@ -385,6 +385,15 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - `platform::defender_for_endpoint::1.0`. KQL custom detection: `query`, `alert.category`, `impacted_entities`, `scheduling` (`NRT`, `1H`, `3H`, `12H`, `24H`), response actions, and exclusions. Registry load requires `scope`.
 
+## platform-microsoft-defender 1.6
+
+- The limits Graph enforces when a rule is enabled, from write probes of benign disabled rules on a production tenant on 2026-12-11 ([opentide#3500](https://github.com/opentidehq/opentide/issues/3500)). Graph checks most of them at enable, not at create: a rule is created (`201`) and fails at its first enable (`400`).
+- `microsoft_defender_entity_identifier` (error) now means a mapping sets more than four fields. Graph: "Entity 'Machine' must be mapped with between 1 and 4 identifiers, but has 5." (`'User'` for accounts), observed for 5, 6 and 7. The rule that a `registry_values` mapping sets `key` is dropped: `valueNameColumn` alone was created and enabled (`201`, `200`) on 2026-12-11, unlike [opentide#1884](https://github.com/opentidehq/opentide/issues/1884). The Entity identifiers section and its evidence are updated.
+- `microsoft_defender_custom_details_limit` and `microsoft_defender_placeholder_limit` move from Advisories to Constraints, errors, with the same conditions (more than 20 custom details, or names past 4096 bytes; more than three distinct `{{Column}}` columns in `alert.title` or `alert.description`). Graph at create with 21 details: "customDetails cannot contain more than 20 entries (received 21)."; 20 was accepted at create and enable. At enable: "Dynamic properties in alertTitle and alertDescription must not exceed 3 fields."
+- `microsoft_defender_lookback` adds an upper bound: an error over 30 days (43,200 minutes). Graph: "Lookback must be between 5 and 43200 minutes, must be greater than or equal to the frequency …".
+- `microsoft_defender_xdr_schedule` is retired and never reported. `PT2H`, `PT6H` and `P2D` were accepted and enabled as `period: Custom`, and `PT1H` with `P7D` was stored as sent. The `schedule` section says so.
+- Invalid fixtures: `rule-microsoft-defender-registry-key.yaml` is removed; `rule-microsoft-defender-entity-identifiers.yaml`, `rule-microsoft-defender-custom-details-limit.yaml`, `rule-microsoft-defender-placeholder-limit.yaml`, and `rule-microsoft-defender-lookback-max.yaml` are added. The complete block (fixture, spec and RFC examples) and its create golden split the `hosts` and `accounts` mappings in two, because one mapping of all their fields sets more than four; every key is still set once. Other valid fixtures and goldens, and the schema id, are unchanged.
+
 ## platform-microsoft-defender 1.5
 
 - `opentide deploy --dry-run` reads each Microsoft Defender rule when the tenant's credentials are set ([opentide#3437](https://github.com/opentidehq/opentide/issues/3437)). It signs in and sends `GET {base}/{id}`, never a write, then reports per rule and tenant what a real run would do: `create` on a `404`, `unchanged` when the stored rule is the body, and `update` (or `disable`) with the paths that differ (`changed`) otherwise. A `DISABLEMENT` the tenant lacks is `absent`. The comparison is the Stored rule comparison deploy uses. `--json` gives `outcome` and `changed` on each `changes[]` row; the plan text adds `changes <changed>` to the rule's row.
@@ -697,6 +706,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Publishing organisation from the block override, otherwise `metadata.organisation.uuid`. An object with neither fails. No fallback to the API key's organisation.
 - Distribution derived from `metadata.tlp`. `max_tlp = "red"` shares TLP:RED. No sharing groups, file mode, title prefix, or extra tags in 1.0.
 - `content_hash` is the SHA-256 of the verbatim UTF-8 object document, lowercase hex.
+
+## validation 1.23
+
+- `microsoft_defender_custom_details_limit` and `microsoft_defender_placeholder_limit` leave the platform advisories: they are Microsoft Defender constraint codes, errors ([microsoft-defender-1.0](specs/platforms/microsoft-defender-1.0.md#constraints) 1.6). `microsoft_defender_xdr_schedule` is retired and never reported. The invalid-fixture table drops `rule-microsoft-defender-registry-key.yaml` and lists `rule-microsoft-defender-entity-identifiers.yaml`, `-custom-details-limit.yaml`, `-placeholder-limit.yaml`, and `-lookback-max.yaml`.
 
 ## validation 1.22
 
