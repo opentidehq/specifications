@@ -146,6 +146,7 @@ class SpecContentTests(unittest.TestCase):
                 "sysdig_policy_type_mismatch",
                 "sysdig_policy_managed",
                 "sysdig_policy_renamed",
+                "sysdig_policy_disabled",
                 "sysdig_policy_unrecorded",
                 "sysdig_rule_name_taken",
                 "sysdig_rule_write_dropped",
@@ -188,7 +189,7 @@ class ListingTests(unittest.TestCase):
 
     def test_spec_index_and_llms(self) -> None:
         specs = _read(ROOT / "SPECS.md")
-        self.assertIn("| 1.4 | `platform::sysdig::1.1` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |", specs)
+        self.assertIn("| 1.5 | `platform::sysdig::1.1` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |", specs)
         self.assertIn("| 1.4 | `platform::sysdig::1.0` | deprecated | [specs/platforms/sysdig-1.0.md](specs/platforms/sysdig-1.0.md) |", specs)
         self.assertIn("specs/platforms/sysdig-1.1.md (schema_id: platform::sysdig::1.1)", _read(ROOT / "llms.txt"))
         readme = _read(ROOT / "rfcs" / "README.md")

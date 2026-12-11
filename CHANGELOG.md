@@ -501,6 +501,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Live query validation through Kibana rule preview, and the Elasticsearch checks (ES|QL pre-flight, aggregation, timestamp, and indicator match fields) before every deploy. No offline check.
 - Fixtures `fixtures/valid/rule-elastic-1.0.yaml`, `fixtures/invalid/rule-elastic-esql-index.yaml`, and `fixtures/platforms/elastic.yaml`.
 
+## platform-sysdig 1.5
+
+- `sysdig_policy_disabled`, a warning, when a block's policy or a tenant setup's default policy is not enabled on the tenant. Deploy's preflight and `opentide doctor --live` report it and still deploy (the rule joins the policy and runs once it is enabled); validation and the editor report it from the snapshot's `enabled`. Additive; schema id unchanged.
+
 ## platform-sysdig 1.4
 
 - No migration path and no compatibility with sysdig-1.0's policy names or its bare-id binding: Sysdig deploy had no users. `sysdig_policy_name` is removed. A policy given by name on a block, like any item that is not a positive integer, fails with `sysdig_policy_id`, and the author replaces it with the policy id from the Sysdig console or API; a tenant's 1.0 list of names fails with `sysdig_tenant_policies`. `opentide migrate` is no longer part of the platform, and [sysdig-1.0](specs/platforms/sysdig-1.0.md)'s deprecation notice no longer names it. A Sysdig binding in deployment state is only the object form ([deployment-state 1.14](specs/deployment-state.md#sysdig-bindings)). A `platform::sysdig::1.0` block is still read under 1.1. `fixtures/invalid/rule-sysdig-policy-name.yaml` now expects `sysdig_policy_id`.
