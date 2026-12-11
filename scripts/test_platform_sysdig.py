@@ -370,6 +370,7 @@ class GoldenTests(unittest.TestCase):
                 "falco-list-1.0.create.api.json",
                 "falco-list-1.0.update.api.json",
                 "falco-macro-append-1.0.create.api.json",
+                "invalid",
                 "policy-103.get.json",
                 "rule-sysdig-1.0.api.json",
                 "rule-sysdig-complete-1.1.create.api.json",
@@ -397,6 +398,14 @@ class GoldenTests(unittest.TestCase):
                 if label in entry:
                     self.assertIsInstance(entry[label], str)
         self.assertTrue(any("description" in entry for entry in policies))
+
+    def test_keyed_tenant_policies_are_refused(self) -> None:
+        path = GOLDEN / "invalid" / "tenant-policies-keyed.toml"
+        text = _read(path)
+        self.assertTrue(text.startswith("# sysdig_tenant_policies:"))
+        policies = tomllib.loads(text)["tenants"][0]["setup"]["policies"]
+        self.assertIsInstance(policies, dict)
+        self.assertIn("[fixtures/platforms/sysdig/invalid/tenant-policies-keyed.toml]", _read(SPEC))
 
     def test_tenant_policies_examples_use_the_array_of_tables(self) -> None:
         for text in (_read(SPEC), _read(GOLDEN / "tenant.toml")):
