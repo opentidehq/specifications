@@ -403,8 +403,8 @@ tags = ["managed-by:opentide"]
 | `INERT` | Unchanged: no call. |
 | `PREVIEW`, `RELEASE`, `UNIVERSAL` | Unchanged calls for every new form: validation, then a create whose id is recorded in deployment state, or a `GET` and, on drift, a `PUT`. A third-party, sequence, or scheduled rule is updated in place, never created again. Rules named by another's `rules` are sent first; a named rule with no id on the tenant fails the rule that names it with `datadog_rule_reference` before any request. The drift compare covers `thirdPartyCases`, `schedulingOptions`, and `calculatedFields`, and leaves out a third-party rule's derived `queries` and `cases`. |
 | `DISABLEMENT`, `DELETION` | Unchanged calls. |
-
-<!-- RESERVED (deploy lifecycle): text from another change goes here; leave this marker until it is filled. -->
+| Unconfirmed create | A create with no answer, or a `5xx`, is looked for by its `opentide_uuid` tag among the organisation's custom rules: one match records that id (`datadog_create_confirmed`), none sends the create once more, several fail the rule (`datadog_rule_duplicated`) and record nothing. The id goes into deployment state through the same write as any create's. |
+| Concurrency | At most four rules of a tenant are on the wire at once; results, logs, and deployment-state writes follow the plan's order, and a rule sent with one that stops the tenant still has its state written. |
 
 The plan and the dry run show the same bodies (`deploy --dry-run --json` prints them); a dry run shows each referenced id as `<rule:<uuid>>`.
 

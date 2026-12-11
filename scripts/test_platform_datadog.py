@@ -94,6 +94,8 @@ DEPLOY_CODES = [
     "datadog_rate_limited",
     "datadog_rule_invalid",
     "datadog_create_unconfirmed",
+    "datadog_create_confirmed",
+    "datadog_rule_duplicated",
     "datadog_concurrent_modification",
     "datadog_rule_missing",
     "datadog_rule_recreated",

@@ -463,7 +463,16 @@ Paths are relative to `https://api.<site>` (or the tenant's `api_url`), and ever
 
 Every rule form of 1.2 (third-party, sequence, scheduled, and a rule with `rules`) takes these calls and records its id in deployment state as every other rule does; none has a lifecycle of its own.
 
-<!-- RESERVED (deploy lifecycle): text from another change goes here; leave this marker until it is filled. -->
+**An unconfirmed create.** A `POST /api/v2/security_monitoring/rules` that gets no answer (a timeout, a reset connection) or a `5xx` may have created the rule. Deploy MUST NOT report it deployed or failed until it has looked for it: it lists the organisation's custom rules (`GET /api/v2/security_monitoring/rules?page[size]=100&page[number]=N`, from `0` until a page holds fewer than 100 rules; rules with `isDefault: true` or `isDeleted: true` are left out) and matches the rule's tag `opentide_uuid:<uuid>`, ignoring case.
+
+- **No rule matches:** the create is sent once more, and only once. If that create is unconfirmed too, the rule fails with `datadog_create_unconfirmed`.
+- **Exactly one rule matches:** its `id` is recorded in the deployment state as the create's, through the same write as any create's id, and the rule is reported created, with the warning `datadog_create_confirmed`.
+- **More than one rule matches:** the rule fails with `datadog_rule_duplicated`, naming every matching `id`; nothing is recorded.
+- **The listing fails** (any non-2xx after the retries, an answer that is not a list of rules, or more than 100 000 rules): the rule fails with `datadog_create_unconfirmed`, and the listing's error is reported with it.
+
+Deploy MAY reuse one listing of a tenant for several unconfirmed creates of a run, but only for creates sent before that listing began: a listing begun earlier may miss the rule the create made, and sending it once more would make two. A run that may not keep an id (`deployment_state_unpersisted`) sends no create, so it never has one to recover.
+
+**Concurrency.** Deploy MAY send several rules of one tenant at once; opentide sends at most four. Results, log lines, and deployment-state writes MUST follow the plan's order whatever order the answers arrive in, and a rule sent at once with one that stops the tenant MUST still have its deployment-state change written. Rate limits are the organisation's: each request waits out its own `429` (`X-RateLimit-Reset`) as below, whatever the other requests in flight do.
 
 A `PREVIEW` deploy creates or updates the rule **enabled**, with every case's `notifications` empty, and tags it `opentide_strategy:preview`. Datadog has no mode that runs a rule without creating signals, so a preview rule's signals show in the Signals Explorer, and Datadog's notification rules, which route signals whatever a rule says, may still notify: teams exclude `opentide_strategy:preview` from them. Promoting a preview rule changes its notifications and tags, which may restart a `new_value` or `impossible_travel` rule's learning period.
 
@@ -558,7 +567,7 @@ An unchanged rule is sent no `PUT` and no validation.
 - **Invalid.** A `400` from the validation endpoint or a write fails the rule with `datadog_rule_invalid` and Datadog's reasons ([error bodies](#error-bodies)).
 - **Concurrent modification.** A `409` on a `PUT` (Datadog's `ConcurrentModification`) means the rule changed after the `GET` read it: `datadog_concurrent_modification`. The next run reads it again.
 - **Unauthorized.** A `401` or a `403` stops the tenant with `datadog_tenant_unauthorized`. Its message says what a `403` means once the keys are valid: an application key without the scopes opentide uses (`security_monitoring_rules_read`, `security_monitoring_rules_write`, `logs_read_data`), or Cloud SIEM not activated in the organisation, which makes the rules API answer `403` whatever the key's scopes. DNS, TLS, and timeouts stop it with `datadog_tenant_unreachable`.
-- **Unconfirmed create.** A create with no answer, or a `5xx`, MUST NOT be resent: `datadog_create_unconfirmed`, naming the rule. Datadog may have created it, and deploy never lists rules to find it.
+- **Unconfirmed create.** A create with no answer, or a `5xx`, is looked for among the organisation's rules before it is resent, at most once ([deploy](#deploy)): `datadog_create_confirmed` when the listing finds it, `datadog_rule_duplicated` when it finds more than one, `datadog_create_unconfirmed` when the listing cannot settle it.
 - **Rate limits.** A `429` on any call is retried after the seconds `X-RateLimit-Reset` gives (10 when it gives none), at most three times. A `429` means Datadog did not take the request, so even a create may be resent. A reset more than 120 seconds away is not waited for. Either way the rule then fails with `datadog_rate_limited`.
 - **Other answers.** A `GET` or a `DELETE` that got a `502`, `503`, or `504`, or could not connect, is resent on the shared retry policy. A `POST` and a `PUT` are sent once. Any other answer fails the rule with `datadog_request_failed`, with the status and Datadog's message.
 
@@ -584,7 +593,9 @@ Reasons are joined with `; `. A body of no known shape is reported by its status
 | `datadog_site` | A `site` outside the known list, with no `api_url` |
 | `datadog_rate_limited` | A `429` after the retries, or a reset more than 120 seconds away |
 | `datadog_rule_invalid` | A `400` from validation or a write |
-| `datadog_create_unconfirmed` | A create that got no answer, or a `5xx`; it is not resent |
+| `datadog_create_unconfirmed` | A create that got no answer, or a `5xx`, that the listing could not settle (it failed, or the create sent once more was unconfirmed too) |
+| `datadog_create_confirmed` | A create that got no answer, or a `5xx`, whose rule the listing found: its id is recorded (warning) |
+| `datadog_rule_duplicated` | A create that got no answer, or a `5xx`, and more than one custom rule holds its `opentide_uuid` tag; nothing is recorded |
 | `datadog_concurrent_modification` | A `409` on a `PUT`: the rule changed since the `GET` |
 | `datadog_rule_missing` | The stored id is gone, under `DISABLEMENT` or `DELETION` (warning) |
 | `datadog_rule_recreated` | The stored id was gone, and deploy created a new rule (warning) |
