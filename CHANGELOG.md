@@ -43,12 +43,9 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - First normative spec, [specs/visibility.md](specs/visibility.md) ([RFC 0013](rfcs/0013-visibility-logsource-is-a-dataset.md), [#63](https://github.com/opentidehq/specifications/issues/63)). A `[[logsources]]` entry's `name` is its dataset (KQL table, Splunk sourcetype, Elastic index pattern), and it may list `columns` as a table keyed by column name (`type`, optional `description`), which the query checks use like the columns of a table they ship. The opentide 0.20.0 keys (`tables`, `indexes`, `sourcetypes`, `macros`, `indices`, `data_views`, `ecs`) now fail validation; `schema_id` stays `visibility::1.0`. Also normative: an undeclared name the implementation does not know keeps `kql_unknown_table` at its profile's severity, and under opt-in a KQL name is checked whatever its case. Fixtures under `fixtures/visibility/`. Corrected 2026-11-03, before release, from a draft with singular dataset keys per system ([#64](https://github.com/opentidehq/specifications/pull/64)).
 
-## falco 1.0 (draft rev. 4)
-
-- RFC 0029's rows for the model and the workspace family are applied in workspace 1.8, validation 1.25, and sysdig-1.1 1.11, with opentidehq/opentide#3513. Still draft: the deploy rows wait for the definitions' deploy.
-
 ## falco 1.0
 
+- Draft rev. 4: RFC 0029's rows that opentidehq/opentide#3513 implements are applied in workspace 1.8, validation 1.25, and sysdig-1.1 1.11 (row (d), the snapshot's per-name ids). Resolution through the workspace's definitions follows with its implementation. Still draft: the deploy rows wait for the definitions' deploy.
 - From the write probes on a tenant ([RFC 0029](rfcs/0029-falco-definitions.md), F10 to F16): Sysdig does not check a definition's `version` and the last writer wins, so the binding records `version` and write safety compares it before and after a `PUT` (`sysdig_falco_changed`, a warning, and `sysdig_falco_overwritten` on read-back); names are immutable; an append with no base and a second base of a name are refused, and those messages map to their codes; Sysdig does not validate a macro's fields, so the engine's offline check is required; deleting a list named inside a value list succeeds and takes its appends (macros not probed), which is why a base is never deleted automatically. Questions 1 to 4 settled.
 - Draft object family `falco::1.0` ([specs/objects/falco-1.0.md](specs/objects/falco-1.0.md), [RFC 0029](rfcs/0029-falco-definitions.md), [opentidehq/opentide#3457](https://github.com/opentidehq/opentide/issues/3457)): an organisation's own Falco macro or list, a base or an append (Sysdig's `user_known_*` and `user_expected_*` hooks included), deployed to Sysdig through `/api/secure/falco/macros` and `/api/secure/falco/lists` with each entry id in deployment state. Definitions deploy before the rules that name them; an append is deleted with its object, and a base is only retired on request (`deploy --retire-definitions`), after checks; validation resolves the workspace's definitions before the snapshot, whose `macros.json` and `lists.json` gain `ids`, `appends`, and `managed` on acceptance. Four constraint codes with five invalid fixtures; three valid fixtures and three request goldens.
 
@@ -528,7 +525,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## platform-sysdig 1.11
 
-- The `falco::1.0` overlay (RFC 0029, rows (b) to (e)), with opentidehq/opentide#3513. Resolution consults the workspace's definitions that deploy to the tenant between the block and the snapshot, and naming a definition that does not deploy to the rule's tenant is `sysdig_falco_not_deployed`. `macros.json` and `lists.json` record per name `ids`, `appends`, and `managed`; an older snapshot reads them as empty.
+- The snapshot's `macros.json` and `lists.json` record per name `ids`, `appends`, and `managed` (RFC 0029, row (d); opentidehq/opentide#3513). An older snapshot reads them as empty.
 
 ## platform-sysdig 1.10
 

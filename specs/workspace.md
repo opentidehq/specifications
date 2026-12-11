@@ -37,7 +37,7 @@ Defines the standard detection-repository directory layout scaffolded by `openti
 
 Registered objects list: `threat`, `objective`, `rule`, `falco`.
 
-Threat, objective, and rule are the core families, which a healthy workspace has a directory for. The Falco definition family is optional: a workspace without definitions needs no `objects/falco-definitions/`.
+Threat, objective, and rule are the core families, which a healthy workspace has a directory for. The Falco definition family is optional: a workspace without definitions needs no `objects/falco-definitions/`. Its schema and template (`falco.1.0.schema.json`, `falco.1.0.template.yaml`) are generated whether or not the family has objects.
 
 ### `.opentide/` layout
 
