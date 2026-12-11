@@ -43,6 +43,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - First normative spec, [specs/visibility.md](specs/visibility.md) ([RFC 0013](rfcs/0013-visibility-logsource-is-a-dataset.md), [#63](https://github.com/opentidehq/specifications/issues/63)). A `[[logsources]]` entry's `name` is its dataset (KQL table, Splunk sourcetype, Elastic index pattern), and it may list `columns` as a table keyed by column name (`type`, optional `description`), which the query checks use like the columns of a table they ship. The opentide 0.20.0 keys (`tables`, `indexes`, `sourcetypes`, `macros`, `indices`, `data_views`, `ecs`) now fail validation; `schema_id` stays `visibility::1.0`. Also normative: an undeclared name the implementation does not know keeps `kql_unknown_table` at its profile's severity, and under opt-in a KQL name is checked whatever its case. Fixtures under `fixtures/visibility/`. Corrected 2026-11-03, before release, from a draft with singular dataset keys per system ([#64](https://github.com/opentidehq/specifications/pull/64)).
 
+## falco 1.0
+
+- Draft object family `falco::1.0` ([specs/objects/falco-1.0.md](specs/objects/falco-1.0.md), [RFC 0029](rfcs/0029-falco-definitions.md), [opentidehq/opentide#3457](https://github.com/opentidehq/opentide/issues/3457)): an organisation's own Falco macro or list, a base or an append (Sysdig's `user_known_*` and `user_expected_*` hooks included), deployed to Sysdig through `/api/secure/falco/macros` and `/api/secure/falco/lists` with each entry id in deployment state. Definitions deploy before the rules that name them; an append is deleted with its object, and a base is only retired on request (`deploy --retire-definitions`), after checks; validation resolves the workspace's definitions before the snapshot, whose `macros.json` and `lists.json` gain `ids`, `appends`, and `managed` on acceptance. Four constraint codes with five invalid fixtures; three valid fixtures and three request goldens.
+
 ## objective 1.1
 
 - `objective.mitre_attack` is pinned to `att&ck::1.2` (ATT&CK 20.0), as in `objective::1.0` ([opentide#568](https://github.com/opentidehq/opentide/issues/568)).

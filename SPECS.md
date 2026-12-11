@@ -16,6 +16,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Objective object | 1.1 | `objective::1.1` | draft | [specs/objects/objective-1.1.md](specs/objects/objective-1.1.md) |
 | Rule object | 1.0 | `rule::1.0` | normative | [specs/objects/rule-1.0.md](specs/objects/rule-1.0.md) |
 | Rule object | 1.1 | `rule::1.1` | normative | [specs/objects/rule-1.1.md](specs/objects/rule-1.1.md) |
+| Falco definition object | 1.0 | `falco::1.0` | draft | [specs/objects/falco-1.0.md](specs/objects/falco-1.0.md) |
 | Workspace layout | 1.7 | — | normative | [specs/workspace.md](specs/workspace.md) |
 | Inflight preview shard | 1.0 | `inflight.shard::1.0` | normative | [specs/workspace.md](specs/workspace.md#inflight-preview-shards) |
 | Configuration | 1.1 | — | normative | [specs/configuration.md](specs/configuration.md) |

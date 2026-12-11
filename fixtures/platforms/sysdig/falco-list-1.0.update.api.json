@@ -1,0 +1,16 @@
+{
+  "method": "PUT",
+  "path": "/api/secure/falco/lists/7311",
+  "body": {
+    "id": 7311,
+    "version": 2,
+    "name": "ci_runners",
+    "append": false,
+    "items": {
+      "items": [
+        "gitlab-runner",
+        "buildkite-agent"
+      ]
+    }
+  }
+}

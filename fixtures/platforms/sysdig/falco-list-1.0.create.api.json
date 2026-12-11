@@ -1,0 +1,14 @@
+{
+  "method": "POST",
+  "path": "/api/secure/falco/lists",
+  "body": {
+    "name": "ci_runners",
+    "append": false,
+    "items": {
+      "items": [
+        "gitlab-runner",
+        "buildkite-agent"
+      ]
+    }
+  }
+}

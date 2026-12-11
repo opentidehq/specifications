@@ -51,6 +51,7 @@
 - specs/objects/objective-1.1.md (schema_id: objective::1.1, draft)
 - specs/objects/rule-1.0.md (schema_id: rule::1.0)
 - specs/objects/rule-1.1.md (schema_id: rule::1.1)
+- specs/objects/falco-1.0.md (schema_id: falco::1.0, draft)
 
 ## Vocabulary specs (specs/vocabularies/)
 
