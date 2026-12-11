@@ -46,6 +46,8 @@ EXPECTED_INVALID_SHARDS = {
     "exabeam-uppercase-id.json": (_VALID_NAME, "deployment_state_shape"),
     "sysdig-policy-name.json": (_VALID_NAME, "deployment_state_shape"),
     "sysdig-bare-id.json": (_VALID_NAME, "deployment_state_shape"),
+    "sysdig-tuning-false.json": (_VALID_NAME, "deployment_state_shape"),
+    "sysdig-tuning-policies.json": (_VALID_NAME, "deployment_state_shape"),
 }
 EXPECTED_INVALID_RULES = {
     "rule-with-rule-id.yaml": "external_id_in_rule",

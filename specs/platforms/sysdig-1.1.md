@@ -1,6 +1,6 @@
 ---
 spec: platform-sysdig
-version: "1.7"
+version: "1.8"
 schema_id: platform::sysdig::1.1
 status: normative
 supersedes: sysdig-1.0.md
@@ -392,7 +392,7 @@ A failed check (1 to 3, or the name check) fails the rule on that tenant before 
 | Block status strategy | Binding in deployment state | Sysdig calls |
 |-----------------------|-----------------------------|--------------|
 | `INERT` | any | none |
-| `PREVIEW`, `RELEASE`, `UNIVERSAL` | none | Preflight. `POST /api/secure/rules`; the returned `id` and the name are recorded with no policies. Then [reconcile](#reconcile). |
+| `PREVIEW`, `RELEASE`, `UNIVERSAL` | none | Preflight. `POST /api/secure/rules`; the returned `id` and the name are recorded with no policies, and `tuning` for a tuning. Then [reconcile](#reconcile). |
 | `PREVIEW`, `RELEASE`, `UNIVERSAL` | present | Finish a pending [replacement](#replacement) first. `GET /api/secure/rules/{id}`. When the name read differs from the block's, a replacement. Otherwise preflight; when the rule is [unchanged](#unchanged-rules), no `PUT`; else `PUT /api/secure/rules/{id}` with the `version` read and the [write check](#write-safety). Then [reconcile](#reconcile). |
 | `DISABLEMENT` | present | A pending [replacement](#replacement) is finished first, as above. The rule is updated as above. Then it leaves every policy in `recorded` ∪ `desired`, and the record keeps no policy ([Disable](#disable)). A tuning is deleted instead, and its binding removed. |
 | `DELETION` | present | [Delete](#delete-and-prune). |
@@ -422,12 +422,12 @@ Sysdig has no disabled flag on a rule; a rule in no policy does not run. `DISABL
 
 #### Replacement
 
-Sysdig keeps a rule's name on update: a `PUT` with a new name answers `200`, raises `version`, and keeps the old name. When the block's Falco rule name (or a tuning's `append_to_rule`) differs from the name read, deploy replaces the rule:
+Sysdig keeps a rule's name on update: a `PUT` with a new name answers `200`, raises `version`, and keeps the old name. When the block's Falco rule name (or a tuning's `append_to_rule`) differs from the name read, or the block is a tuning and the binding has no `tuning` (or the reverse), deploy replaces the rule:
 
 1. Preflight for the new name and the desired policies.
-2. `POST /api/secure/rules` with the new name. The binding becomes `{id: <new>, name: <new name>, policies: [], replaces: <old id>, replaces_name: <old name>}`.
+2. `POST /api/secure/rules` with the new name. The binding becomes `{id: <new>, name: <new name>, policies: [], replaces: <old id>, replaces_name: <old name>}`, with `tuning` when the block is a tuning and `replaces_tuning` when the old binding had `tuning`.
 3. Join the new rule to every desired policy, read each back, and record them.
-4. [Retire](#delete-and-prune) the old rule, step 1: leave every policy whose `ruleNames` holds `replaces_name` (not for a tuning).
+4. [Retire](#delete-and-prune) the old rule, step 1: leave every policy whose `ruleNames` holds `replaces_name` (not when the binding has `replaces_tuning`).
 5. Retire it, step 2: `DELETE /api/secure/rules/<replaces>`. Then drop `replaces` and `replaces_name` from the binding.
 
 **Invariant: a detection is never in zero policies.** Steps 4 and 5 MUST run only after every join of step 3 has landed and been read back. When a join fails, the old rule keeps running in its policies, the binding keeps `replaces`, and the run reports `sysdig_deploy_partial`.
@@ -440,13 +440,13 @@ Sysdig refuses to delete a rule that a policy holds (`400`, `still being used by
 
 **Retire one rule** (an id and its name):
 
-1. leave every policy of the tenant's policy list whose `ruleNames` holds that name, whether or not state records it, Sysdig-managed policies included; a policy that answers `404` counts as left. A tuning skips this step: the policies that hold its name hold the tuned rule;
+1. leave every policy of the tenant's policy list whose `ruleNames` holds that name, whether or not state records it, Sysdig-managed policies included; a policy that answers `404` counts as left. A tuning skips this step: the policies that hold its name hold the tuned rule. Whether the rule is a tuning is read from the binding (`tuning`, or `replaces_tuning` for the rule `replaces` names), never from the tenant;
 2. send `DELETE /api/secure/rules/{id}`; a `404` counts as deleted.
 
 **Delete the binding**, for `DELETION` and for `--prune` of an orphan shard:
 
-1. when the binding has `replaces`, retire that rule under `replaces_name` (a binding without `replaces_name` reads it with `GET /api/secure/rules/{replaces}`; a `404` means it is gone);
-2. retire the rule `id` under the binding's `name`;
+1. when the binding has `replaces`, retire that rule under `replaces_name`, as a tuning when the binding has `replaces_tuning` (a binding without `replaces_name` reads it with `GET /api/secure/rules/{replaces}`; a `404` means it is gone);
+2. retire the rule `id` under the binding's `name`, as a tuning when the binding has `tuning`;
 3. remove the binding.
 
 A replacement's steps 4 and 5 retire the old rule only. A `400 still being used by policies` on a `DELETE` (a policy joined the rule after the list was read) fails with `sysdig_rule_in_use`, and the binding stays as it was before that retire. Retiring `replaces` first means a pruned orphan from an unfinished replacement leaves no rule running.
@@ -518,10 +518,15 @@ The binding under `platforms.sysdig.<tenant>` ([deployment-state](../deployment-
 | `policies` | list[integer] | yes | The policies deploy recorded as desired and that still hold the rule, ascending, distinct ([Reconcile](#reconcile)). Empty for a tuning and for a disabled rule. |
 | `replaces` | string | no | The id of the rule a [replacement](#replacement) is retiring, until it is deleted. |
 | `replaces_name` | string | with `replaces` | That rule's name, recorded at the replacement's create, so the retire leaves the right policies. |
+| `tuning` | `true` | no | The rule is a [tuning](#tuning-an-existing-rule), so a delete or a prune of an orphan shard leaves no policy without reading the rule (`details.append`). `policies` is then empty. |
+| `replaces_tuning` | `true` | no, with `replaces` | The rule `replaces` names is a tuning, recorded at the replacement's create, so the retire leaves no policy. |
 
 ```json
 {"id": "20482", "name": "Terminal shell in container (opentide)", "policies": [103]}
+{"id": "20511", "name": "Terminal shell in container", "policies": [], "tuning": true}
 ```
+
+`tuning` and `replaces_tuning` are written only as `true`, and only when they hold; absent means false, and `false` fails `deployment_state_shape`. Leaving the policies that hold a tuning's name would take the tuned rule, which may be Sysdig's own, out of them: the binding, written when deploy still had the block, is what tells a prune of an orphan shard that the rule is a tuning.
 
 The binding is only the object form. A bare id string, the form sysdig-1.0 described, fails `deployment_state_shape`: Sysdig deploy had no users before this revision, so no such binding exists to read. Writers MUST write the object form.
 
@@ -696,6 +701,7 @@ The 1.0 fixtures ([rule-sysdig-1.0.yaml](../../fixtures/valid/rule-sysdig-1.0.ya
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.8 | 2026-12-11 | The binding records `tuning: true` for a tuning, and `replaces_tuning: true` while a replacement retires one, so a delete, a prune of an orphan shard, or a replacement's retire knows offline that the rule's name is the tuned rule's and leaves no policy ([deployment-state 1.15](../deployment-state.md), [specifications#148](https://github.com/opentidehq/specifications/issues/148)). Absent means false. A block that becomes a tuning, or stops being one, is a replacement. Schema id unchanged. |
 | 1.7 | 2026-12-11 | With a committed snapshot, a bare name resolves against the block and the snapshot only: the bundled Falco defaults are not consulted, and an unknown name (`falco_unknown_macro`, `falco_unknown_list`, `falco_unknown_rule`) is an error that names each tenant whose snapshot lacks it. Without a snapshot, unchanged. Schema id unchanged. |
 | 1.6 | 2026-12-11 | `falco_bare_list_operand`, an engine error: under `source: k8s_audit`, a list operator followed by a bare word or list name, which Sysdig's `k8s_audit` validator refuses at deploy though libsinsp accepts it (opentidehq/opentide#3494; EU3, 11 December 2026: `in`, `intersects`, and `pmatch` refused for `k8s_audit`, accepted for `awscloudtrail`, `gcp_auditlog`, `github`, `okta`, `syscall`, and `azure_entra`). Schema id unchanged. |
 | 1.5 | 2026-12-11 | `sysdig_policy_disabled`, a warning: a block's policy or a tenant setup's default is not enabled on the tenant. Deploy's preflight and `opentide doctor --live` report it and still deploy; validation reports it from the snapshot's `enabled`. Schema id unchanged. |

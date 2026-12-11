@@ -1,0 +1,35 @@
+{
+  "object_uuid": "00000000-0000-4000-8003-000000000012",
+  "platforms": {
+    "bitdefender": {
+      "gravityzone-eu": "6372b7a3897aaa77ee021642"
+    },
+    "crowdstrike": {
+      "falcon-prod": "c5e1b2a0e4c84f0a9d3b7e6a1c8f0d22"
+    },
+    "datadog": {
+      "datadog-eu": "q7x-2mf-k9d"
+    },
+    "exabeam": {
+      "exabeam-eu": "016dbc1d-a727-43df-a143-9546dcc81a5a"
+    },
+    "google_secops": {
+      "secops-eu": "ru_cfc80c6b-f918-42ed-8d5c-9518c13586c1"
+    },
+    "graylog": {
+      "graylog-prod": "65f1c0de2a3b4c5d6e7f8091"
+    },
+    "sentinel_one": {
+      "s1-prod": "4242"
+    },
+    "sysdig": {
+      "sysdig-eu3": {
+        "id": "20511",
+        "name": "Terminal shell in container",
+        "policies": [],
+        "tuning": true
+      }
+    }
+  },
+  "schema": "deployment.state::1.0"
+}
