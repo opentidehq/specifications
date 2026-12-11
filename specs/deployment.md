@@ -127,12 +127,12 @@ Nothing is retired, and the run warns, when any object file fails to load, when 
 
 ### Retiring Falco definitions
 
-The organisation's Falco macros and lists for Sysdig are the entries of `.opentide/configurations/platforms/sysdig-falco.toml`, each on the tenants it names ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md)). They carry no status: every deploy run that opens a tenant, other than a dry run, brings it to the file, and promotion does not apply. When an entry leaves the file for a tenant (it is removed, set `enabled = false`, or loses the tenant), deploy acts on the entry the tenant's state file records:
+The organisation's Falco macros and lists for Sysdig are the entries of `.opentide/configurations/platforms/sysdig-falco.toml`, each on the tenants it names ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md)). They carry no status, and promotion does not apply. A full run (one that includes `RELEASE` and is not narrowed with `--uuid` or `--file`) brings each tenant it opens to the file; a narrowed run writes only the entries its selected rules name, transitively, and deletes or retires nothing ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md#lifecycle)). When an entry leaves the file for a tenant (it is removed, set `enabled = false`, or loses the tenant), a full run acts on the entry the tenant's state file records:
 
 | Entry | After the tenant's rules |
 |-------|--------------------------|
 | An append | Deleted; the state entry is removed |
-| A base | Retirable: reported with a warning and its known referrers, and kept on the tenant and in state |
+| A base | Retirable: reported with a warning and its known referrers, and kept on the tenant and in state. Retiring it removes the state entries of its appends too, as Sysdig deletes them with it |
 
 Sysdig deletes a list that a macro names inside a value list, with its appends, and the tenant's rule conditions cannot be read in bulk, so a base is never deleted as a side effect.
 
@@ -197,4 +197,4 @@ Default rule status in fixtures: `STAGING` — see [fixtures/valid/rule-1.0.yaml
 | 1.5 | 2026-11-25 | Microsoft Defender for Endpoint (`defender_for_endpoint`) is removed. Its replacement, [`microsoft_defender`](platforms/microsoft-defender-1.0.md), addresses the Defender rule by `metadata.uuid`, needs no binding, and is retired by uuid when its rule file is deleted ([RFC 0021](../rfcs/0021-defender-graph-beta-detection-rules.md)). |
 | 1.4 | 2026-11-24 | [Retiring deleted rules](#retiring-deleted-rules): a deploy reports rules whose file was deleted (`retirable`) and, with `--prune` on a `RELEASE` run, deletes them from the tenants they reached (opentide#1713, opentide#1849). Additive: without `--prune` nothing is sent. |
 | 1.3 | 2026-10-20 | `UNIVERSAL` joins the strategy table. opentide already accepts it for a status `strategy`; the spec did not list it. Additive. The `deployment_state_unpersisted` condition names a run by its strategies, not a deployment plan. |
-| 1.7 | 2026-12-11 | [Retiring Falco definitions](#retiring-falco-definitions): an append of `platforms/sysdig-falco.toml` that leaves the file for a tenant is deleted after the rules; a base is only reported retirable, and deleted on `deploy --retire-definitions`, which needs a `RELEASE` run that is not narrowed. Entries carry no status and are not promoted ([RFC 0029](../rfcs/0029-falco-definitions.md); opentidehq/opentide#3457). Additive: nothing changes for rules. |
+| 1.7 | 2026-12-11 | [Retiring Falco definitions](#retiring-falco-definitions): an append of `platforms/sysdig-falco.toml` that leaves the file for a tenant is deleted after the rules; a base is only reported retirable, and deleted on `deploy --retire-definitions`, which needs a `RELEASE` run that is not narrowed. Only a full run (with `RELEASE`, not narrowed) deletes or retires; a narrowed run writes only the entries its selected rules name, transitively. Retiring a base drops its appends' state entries. Entries carry no status and are not promoted ([RFC 0029](../rfcs/0029-falco-definitions.md); opentidehq/opentide#3457). Additive: nothing changes for rules. |

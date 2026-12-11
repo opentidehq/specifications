@@ -191,7 +191,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## deployment 1.7
 
-- Retiring Falco definitions: an append that leaves `sysdig-falco.toml` for a tenant is deleted after the rules; a base is only reported retirable, and deleted on `deploy --retire-definitions`, which needs a `RELEASE` run that is not narrowed.
+- Retiring Falco definitions: in a full run (with `RELEASE`, not narrowed), an append that leaves `sysdig-falco.toml` for a tenant is deleted after the rules; a narrowed run writes only the entries its selected rules name, transitively, and deletes nothing; retiring a base drops its appends' state entries; a base is only reported retirable, and deleted on `deploy --retire-definitions`, which needs a `RELEASE` run that is not narrowed.
 
 ## deployment 1.6
 

@@ -140,7 +140,7 @@ These calls were probed on a tenant (RFC 0029, F10 to F16). A created entry answ
 Before any write for an entry on a tenant:
 
 1. A **base**'s name is free: `groups?name=` holds no entry that is not an append, other than the one recorded in state (`sysdig_falco_name_taken`). A Sysdig-managed base counts: opentide never redefines one.
-2. An **append**'s base exists: `groups?name=` holds an entry that is not an append, or a base of that name is written to the tenant earlier in the same run (`sysdig_falco_base_missing`).
+2. An **append**'s base exists: `groups?name=` holds an entry that is not an append, or a base of that name is written to the tenant earlier in the same run (`sysdig_falco_base_missing`, and no write). A base retired in the same run counts as absent.
 3. The entry recorded in state, when there is one, is not Sysdig-managed (`sysdig_falco_managed`).
 
 Management is judged from each entry's `origin` (`Sysdig`) in the answers of `groups?name=` and `GET`, and offline from the snapshot's `managed` ids.
@@ -161,7 +161,10 @@ An entry that fails holds back, for the run, every rule that names it on that te
 
 #### Lifecycle
 
-An entry carries no status: the file says what each tenant holds, and every deploy run that opens the tenant (any strategy the tenant's `strategies` accepts; not a dry run) brings the tenant to it. The rule strategies `INERT`, `PREVIEW`, `RELEASE`, `UNIVERSAL`, `DISABLEMENT`, and `DELETION` do not apply to entries; `enabled = false`, or removing the tenant or the entry, is how an entry leaves a tenant.
+An entry carries no status: the file says what each tenant holds.
+
+- **A full run** (one that includes the `RELEASE` strategy and is not narrowed with `--uuid` or `--file`; not a dry run) reconciles every tenant it opens with the file, as the table below says, creates, updates, and removals alike.
+- **A narrowed run** (narrowed with `--uuid` or `--file`, or by a strategy set without `RELEASE`, such as a `PREVIEW` run) writes only the entries that the rules it selects name on the tenant, transitively (an entry's condition or items name further entries), creating or updating them as below. It never deletes an append, never removes a state entry, and never retires a base: what the selected rules do not name is left as it is. The rule strategies `INERT`, `PREVIEW`, `RELEASE`, `UNIVERSAL`, `DISABLEMENT`, and `DELETION` do not apply to entries; `enabled = false`, or removing the tenant or the entry, is how an entry leaves a tenant.
 
 | The file, for the tenant | State | Sysdig calls |
 |--------------------------|-------|--------------|
@@ -170,7 +173,7 @@ An entry carries no status: the file says what each tenant holds, and every depl
 | No enabled entry of the key | present, an append | `DELETE` after the rules; then the state entry is removed |
 | No enabled entry of the key | present, a base | Reported as retirable (`sysdig_falco_retirable`, warning), and kept on the tenant and in state; deleted only when the run retires definitions |
 
-A `GET` that answers `404` creates the entry again (`sysdig_falco_recreated`, warning), or, for a key the file no longer holds, removes the state entry. Unchanged means the same condition (trailing white space ignored) or items (in order). The key holds the name, the kind, and the append flag, so a renamed entry, or one that changes kind or append flag, is a new key: the new entry is created before the rules, and the old key is removed after them, as above. A definition's name cannot be changed by a `PUT` (F15), and deploy never sends one that would.
+The last two rows apply in a full run only. A `GET` that answers `404` creates the entry again (`sysdig_falco_recreated`, warning), or, for a key the file no longer holds, removes the state entry. Unchanged means the same condition (trailing white space ignored) or items (in order). The key holds the name, the kind, and the append flag, so a renamed entry, or one that changes kind or append flag, is a new key: the new entry is created before the rules, and the old key is removed after them, as above. Renaming an append therefore leaves both appends on the tenant between the two steps of one run (or until the next full run, after a narrowed one): the hook briefly excludes what both say. This is accepted: an append only widens an exclusion its base already allows, and deleting the old one first would leave a window in which neither applies. A definition's name cannot be changed by a `PUT` (F15), and deploy never sends one that would.
 
 #### Write safety
 
@@ -190,7 +193,7 @@ Sysdig refuses to delete a macro that a rule names (`400`, `Undefined macro … 
 2. the tenant has a committed snapshot (otherwise `sysdig_falco_unverified`);
 3. no workspace rule that deploys to the tenant, and no entry of the file for the tenant, names it, by the engine's references after block expansion, appends to it included; no macro of the snapshot names it; for a list, no macro of the file or the snapshot holds its name as a bare value in a value list (`in (name)`), which reads as a reference; and `groups?name=`, read live just before the `DELETE`, holds no append someone else made (otherwise `sysdig_falco_in_use`, naming each referrer).
 
-A `DELETE` that answers `404` succeeds. Then the state entry is removed. Rules that only the console holds are not seen by these checks: retiring a base is the operator's decision.
+A `DELETE` that answers `404` succeeds. Then the state entry is removed, and with it the state entries of every append of that name and kind on the tenant: Sysdig deletes a base's appends with it (F16). An append of the file to a base that is retired, or that no step of the [resolution](#resolution) holds, is `sysdig_falco_base_missing`, and deploy sends nothing for it. Rules that only the console holds are not seen by these checks: retiring a base is the operator's decision.
 
 #### Failure handling
 
