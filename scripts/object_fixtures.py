@@ -2350,11 +2350,16 @@ DEFENDER_ENTITIES: dict[str, tuple[str, dict[str, str]]] = {
     "amazon_resources": ("amazonResources", {"amazon_resource_id": "amazonResourceIdColumn"}),
     "google_cloud_resources": ("googleCloudResources", {"full_resource_name": "fullResourceNameColumn"}),
 }
-# entity kind -> ((field, Graph identifier), ...) every mapping must set: the observed or documented rules of
-# specs/platforms/microsoft-defender-1.0.md#entity-identifiers (microsoft_defender_entity_identifier).
-DEFENDER_REQUIRED_IDENTIFIERS: dict[str, tuple[tuple[str, str], ...]] = {
-    "registry_values": (("key", "RegKey"),),
-}
+# Graph maps between 1 and 4 identifiers per entity, observed 2026-12-11 for 5, 6 and 7
+# (specs/platforms/microsoft-defender-1.0.md#entity-identifiers, microsoft_defender_entity_identifier).
+DEFENDER_MAX_IDENTIFIERS = 4
+# The limits of specs/platforms/microsoft-defender-1.0.md (microsoft_defender_custom_details_limit, _placeholder_limit).
+DEFENDER_MAX_CUSTOM_DETAILS = 20
+DEFENDER_MAX_CUSTOM_DETAIL_NAME_BYTES = 4096
+DEFENDER_MAX_PLACEHOLDERS = 3
+DEFENDER_PLACEHOLDER = re.compile(r"\{\{([A-Za-z_][A-Za-z0-9_]*)\}\}")
+# The largest lookback Graph accepts: 43,200 minutes, 30 days.
+DEFENDER_MAX_LOOKBACK_HOURS = 720
 _DEVICE = {"device_id": "deviceIdColumn"}
 _FILE = {"sha1": "sha1Column", "sha256": "sha256Column", "device_groups": "deviceGroupNames"}
 _EMAIL = {"network_message_id": "networkMessageIdColumn", "recipient": "recipientColumn"}
@@ -2433,6 +2438,8 @@ def validate_microsoft_defender_block(block: dict[str, Any]) -> list[CheckError]
                 errors.append(CheckError("microsoft_defender_lookback", "a near-real-time rule takes no lookback", path))
             elif frequency_hours is not None and hours < frequency_hours:
                 errors.append(CheckError("microsoft_defender_lookback", "lookback is shorter than frequency", path))
+            elif hours > DEFENDER_MAX_LOOKBACK_HOURS:
+                errors.append(CheckError("microsoft_defender_lookback", "lookback is over 30 days (43200 minutes)", path))
 
     alert = block.get("alert")
     if isinstance(alert, dict):
@@ -2442,6 +2449,15 @@ def validate_microsoft_defender_block(block: dict[str, Any]) -> list[CheckError]
             errors.append(CheckError("microsoft_defender_severity", f"severity is one of {DEFENDER_SEVERITIES}", f"{base}.alert.severity"))
         if "grouping" in alert and alert["grouping"] not in DEFENDER_GROUPING:
             errors.append(CheckError("microsoft_defender_grouping", "grouping is alert_per_event or single_alert", f"{base}.alert.grouping"))
+        for field in ("title", "description"):
+            text = alert.get(field)
+            if isinstance(text, str):
+                placeholders = set(DEFENDER_PLACEHOLDER.findall(text))
+                if len(placeholders) > DEFENDER_MAX_PLACEHOLDERS:
+                    errors.append(CheckError(
+                        "microsoft_defender_placeholder_limit",
+                        f"{field} references {len(placeholders)} columns as {{{{Column}}}}, at most {DEFENDER_MAX_PLACEHOLDERS}",
+                        f"{base}.alert.{field}"))
         details = alert.get("custom_details")
         if details is not None:
             path = f"{base}.alert.custom_details"
@@ -2450,6 +2466,13 @@ def validate_microsoft_defender_block(block: dict[str, Any]) -> list[CheckError]
             else:
                 for name, column in details.items():
                     errors.extend(_defender_column(column, f"{path}.{name}"))
+                name_bytes = sum(len(name.encode("utf-8")) for name in details)
+                if len(details) > DEFENDER_MAX_CUSTOM_DETAILS or name_bytes > DEFENDER_MAX_CUSTOM_DETAIL_NAME_BYTES:
+                    errors.append(CheckError(
+                        "microsoft_defender_custom_details_limit",
+                        f"{len(details)} custom details with names of {name_bytes} bytes, at most "
+                        f"{DEFENDER_MAX_CUSTOM_DETAILS} and {DEFENDER_MAX_CUSTOM_DETAIL_NAME_BYTES} bytes",
+                        path))
 
     entities = block.get("entities")
     if isinstance(entities, dict):
@@ -2469,9 +2492,10 @@ def validate_microsoft_defender_block(block: dict[str, Any]) -> list[CheckError]
                     continue
                 for name, column in mapping.items():
                     errors.extend(_defender_column(column, f"{mpath}.{name}"))
-                for required, identifier in DEFENDER_REQUIRED_IDENTIFIERS.get(kind, ()):
-                    if required not in mapping:
-                        errors.append(CheckError("microsoft_defender_entity_identifier", f"a {kind} mapping sets {required} (Graph identifier {identifier})", mpath))
+                if len(mapping) > DEFENDER_MAX_IDENTIFIERS:
+                    errors.append(CheckError(
+                        "microsoft_defender_entity_identifier",
+                        f"a {kind} mapping sets {len(mapping)} identifiers, at most {DEFENDER_MAX_IDENTIFIERS}", mpath))
 
     actions = block.get("actions")
     if isinstance(actions, dict):
@@ -2720,7 +2744,10 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "rule-microsoft-defender-entity-field.yaml": "microsoft_defender_entity_mapping",
     "rule-microsoft-defender-action-target.yaml": "microsoft_defender_action_target",
     "rule-microsoft-defender-unknown-key.yaml": "unknown_field",
-    "rule-microsoft-defender-registry-key.yaml": "microsoft_defender_entity_identifier",
+    "rule-microsoft-defender-entity-identifiers.yaml": "microsoft_defender_entity_identifier",
+    "rule-microsoft-defender-custom-details-limit.yaml": "microsoft_defender_custom_details_limit",
+    "rule-microsoft-defender-placeholder-limit.yaml": "microsoft_defender_placeholder_limit",
+    "rule-microsoft-defender-lookback-max.yaml": "microsoft_defender_lookback",
     "rule-datadog-method-sequence.yaml": "datadog_method_unsupported",
     "rule-datadog-window.yaml": "datadog_duration",
     "rule-datadog-window-order.yaml": "datadog_window_order",

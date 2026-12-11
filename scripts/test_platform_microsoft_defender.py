@@ -24,7 +24,7 @@ from object_fixtures import (
     DEFENDER_ENTITIES,
     DEFENDER_GROUPING,
     DEFENDER_ISOLATION_TYPES,
-    DEFENDER_REQUIRED_IDENTIFIERS,
+    DEFENDER_MAX_IDENTIFIERS,
     EXPECTED_INVALID_CODES,
     defender_duration_hours,
     load_vocabularies,
@@ -55,6 +55,8 @@ CONSTRAINTS = [
     "microsoft_defender_severity",
     "microsoft_defender_grouping",
     "microsoft_defender_custom_details",
+    "microsoft_defender_custom_details_limit",
+    "microsoft_defender_placeholder_limit",
     "microsoft_defender_entity_kind",
     "microsoft_defender_entity_mapping",
     "microsoft_defender_entity_identifier",
@@ -68,8 +70,6 @@ CONSTRAINTS = [
 ADVISORIES = [
     "microsoft_defender_no_entities",
     "microsoft_defender_impacted_asset_identifier",
-    "microsoft_defender_custom_details_limit",
-    "microsoft_defender_placeholder_limit",
 ]
 QUERY_CHECKS = [
     ("microsoft_defender_column_not_in_output", "error"),
@@ -77,7 +77,6 @@ QUERY_CHECKS = [
     ("microsoft_defender_column_type", "warning"),
     ("microsoft_defender_unprojected_output", "note"),
     ("microsoft_defender_nrt_query", "warning"),
-    ("microsoft_defender_xdr_schedule", "warning"),
 ]
 DIAGNOSTICS = ["microsoft_defender_rule_absent", "microsoft_defender_rule_unread", "microsoft_defender_rule_conflict"]
 
@@ -313,7 +312,7 @@ class SpecShapeTests(unittest.TestCase):
         self.assertEqual(meta["spec"], "platform-microsoft-defender")
         self.assertEqual(meta["schema_id"], SCHEMA)
         self.assertEqual(meta["status"], "normative")
-        self.assertEqual(meta["version"], "1.5")
+        self.assertEqual(meta["version"], "1.6")
         self.assertEqual(meta["supersedes"], "null")
         for needle in ("defender_for_endpoint", "defender-for-endpoint", "legacy binding", "opentide migrate"):
             self.assertNotIn(needle, text)
@@ -359,13 +358,20 @@ class SpecShapeTests(unittest.TestCase):
         validation = _read(ROOT / "specs" / "validation.md")
         for code in ADVISORIES:
             self.assertIn(f"| `{code}` | warning | Microsoft Defender:", validation)
+        # 1.6: the two limits are constraint errors, and the XDR schedule warning is retired.
+        for code in ("microsoft_defender_custom_details_limit", "microsoft_defender_placeholder_limit"):
+            self.assertNotIn(f"| `{code}` | warning", validation)
+        for path in (SPEC, RFC, ROOT / "specs" / "validation.md"):
+            self.assertNotIn("| `microsoft_defender_xdr_schedule` |", _read(path), path.name)
+        self.assertIn("`microsoft_defender_xdr_schedule` is retired and never reported", validation)
         self.assertIn("microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#query-checks)", validation)
 
     def test_entity_identifiers(self) -> None:
-        """The Entity identifiers table: one row per kind, in the entities table's order; only observed or
-        documented rules are required, and they are the checker's."""
+        """The Entity identifiers table: one row per kind, in the entities table's order. Only an observed or
+        documented required field would be enforced; since 1.6 there is none, and the checker's rule is the limit
+        of four fields."""
         section = _section(_read(SPEC), "Entity identifiers")
-        rows = re.findall(r"^\| ([a-z_]+) \| (.+?) \| (observed|documented|one field|unprobed) \| (.+) \|$", section, flags=re.MULTILINE)
+        rows = re.findall(r"^\| ([a-z_]+) \| (.+?) \| (observed|documented|accepted|one field|unprobed) \| (.+) \|$", section, flags=re.MULTILINE)
         self.assertEqual([r[0] for r in rows], list(DEFENDER_ENTITIES))
         required = {}
         for kind, cell, source, assets in rows:
@@ -378,8 +384,10 @@ class SpecShapeTests(unittest.TestCase):
             for field in re.findall(r"`([a-z_]+)`", assets):
                 self.assertIn(field, DEFENDER_ENTITIES[kind][1], kind)
             self.assertEqual(assets != "—", kind in ("hosts", "accounts"), kind)
-        self.assertEqual(required, DEFENDER_REQUIRED_IDENTIFIERS)
-        self.assertEqual(required, {"registry_values": (("key", "RegKey"),)})
+        self.assertEqual(required, {})
+        self.assertEqual(DEFENDER_MAX_IDENTIFIERS, 4)
+        self.assertEqual({kind: source for kind, _, source, _ in rows}["registry_values"], "accepted")
+        self.assertGreaterEqual(len(DEFENDER_ENTITIES["hosts"][1]), 5)
 
     def test_entity_table_is_the_checker_table(self) -> None:
         section = _section(_read(SPEC), "`entities` (DefenderEntities)")
@@ -870,7 +878,8 @@ class CheckerTests(unittest.TestCase):
         for name in (
             "rule-microsoft-defender-lookback-nrt.yaml", "rule-microsoft-defender-entity-field.yaml",
             "rule-microsoft-defender-action-target.yaml", "rule-microsoft-defender-unknown-key.yaml",
-            "rule-microsoft-defender-registry-key.yaml",
+            "rule-microsoft-defender-entity-identifiers.yaml", "rule-microsoft-defender-custom-details-limit.yaml",
+            "rule-microsoft-defender-placeholder-limit.yaml", "rule-microsoft-defender-lookback-max.yaml",
         ):
             self.assertIn(EXPECTED_INVALID_CODES[name], _codes(validate_fixture_file(FIXTURES / "invalid" / name, vocabs)), name)
 
@@ -887,7 +896,14 @@ class CheckerTests(unittest.TestCase):
             (self._block(entities={"devices": [{"device_id": "DeviceId"}]}), "microsoft_defender_entity_kind"),
             (self._block(entities={"hosts": [{}]}), "microsoft_defender_entity_mapping"),
             (self._block(entities={"hosts": [{"device_id": " "}]}), "microsoft_defender_column"),
-            (self._block(entities={"registry_values": [{"value_name": "RegistryValueName"}]}), "microsoft_defender_entity_identifier"),
+            (self._block(schedule={"frequency": "1H", "lookback": "31D"}), "microsoft_defender_lookback"),
+            (self._block(schedule={"frequency": "1H", "lookback": "721H"}), "microsoft_defender_lookback"),
+            (self._block(entities={"hosts": [{"device_id": "A", "name": "B", "dns_domain": "C", "netbios_name": "D", "nt_domain": "E"}]}), "microsoft_defender_entity_identifier"),
+            (self._block(entities={"accounts": [{k: "C" for k in ("aad_user_id", "sid", "upn", "upn_suffix", "name", "nt_domain")}]}), "microsoft_defender_entity_identifier"),
+            (self._block(alert={"custom_details": {f"D{i}": "Col" for i in range(21)}}), "microsoft_defender_custom_details_limit"),
+            (self._block(alert={"custom_details": {"N" * 2049: "A", "M" * 2048: "B"}}), "microsoft_defender_custom_details_limit"),
+            (self._block(alert={"title": "{{A}} {{B}} {{C}} {{D}}"}), "microsoft_defender_placeholder_limit"),
+            (self._block(alert={"description": "{{A}}{{B}}{{C}}{{D}}"}), "microsoft_defender_placeholder_limit"),
             (self._block(actions={"quarantine": [{"device_id": "DeviceId"}]}), "microsoft_defender_action_kind"),
             (self._block(actions={"block_files": [{"device_groups": []}]}), "microsoft_defender_action_target"),
             (self._block(actions={"isolate_devices": [{}]}), "microsoft_defender_action_target"),
@@ -903,6 +919,11 @@ class CheckerTests(unittest.TestCase):
         for ok in (
             self._block(schedule={"frequency": "24H", "lookback": "1D"}),
             self._block(schedule={"frequency": "2H", "lookback": "30D"}),
+            self._block(schedule={"frequency": "1H", "lookback": "720H"}),
+            self._block(schedule={"frequency": "2H", "lookback": "30D"}, alert={"custom_details": {f"D{i}": "Col" for i in range(20)}}),
+            self._block(alert={"title": "{{A}} {{B}} {{C}} {{A}}", "description": "{{D}} {{E}} {{F}}"}),
+            self._block(entities={"hosts": [{"device_id": "A", "name": "B", "dns_domain": "C", "netbios_name": "D"}]}),
+            self._block(entities={"registry_values": [{"value_name": "RegistryValueName"}]}),  # accepted by Graph, 2026-12-11
             self._block(actions={"isolate_devices": [{"device_id": "DeviceId", "isolation_type": "selective"}]}),
             self._block(actions={"block_files": [{"sha1": "SHA1"}]}),
             self._block(entities={"registry_values": [{"key": "RegistryKey"}]}),
@@ -915,7 +936,7 @@ class CheckerTests(unittest.TestCase):
 class IndexTests(unittest.TestCase):
     def test_rows(self) -> None:
         specs = _read(ROOT / "SPECS.md")
-        self.assertIn("| Microsoft Defender platform | 1.5 | `platform::microsoft_defender::1.0` | normative | [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md) |", specs)
+        self.assertIn("| Microsoft Defender platform | 1.6 | `platform::microsoft_defender::1.0` | normative | [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md) |", specs)
         self.assertIn("| Defender for Endpoint platform (removed) | 1.4 | `platform::defender_for_endpoint::1.0` | deprecated | [specs/platforms/defender-for-endpoint-1.0.md](specs/platforms/defender-for-endpoint-1.0.md) |", specs)
         index = _read(PLATFORMS / "index.md")
         self.assertIn("| `microsoft_defender` | `platform::microsoft_defender::1.0` | [microsoft-defender-1.0.md](microsoft-defender-1.0.md) |", index)
