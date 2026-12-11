@@ -1,0 +1,22 @@
+# falco_definition_platform: a definition deploys only to Sysdig, and its block
+# takes only enabled, schema, status, tenants and flags.
+# Expected constraint codes: falco_definition_platform.
+name: Definition with a rule's keys
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000156
+  schema: falco::1.0
+  version: 1
+  created: '2026-12-11'
+  modified: '2026-12-11'
+  tlp: clear
+description: |
+  A definition joins no policy and has no condition of its own under sysdig.
+falco:
+  list: ci_runners
+  items: [gitlab-runner]
+configurations:
+  sysdig:
+    status: STAGING
+    policies: [101]
+  elastic:
+    status: STAGING
