@@ -228,6 +228,7 @@ def _check_fixtures() -> list[str]:
         FIXTURES / "platforms" / "sysdig-falco" / "valid" / "sysdig-falco.toml",
         FIXTURES / "platforms" / "sysdig-falco" / "valid" / "sysdig-falco-minimal.toml",
         FIXTURES / "platforms" / "sysdig-falco" / "valid" / "sysdig-falco-split.toml",
+        FIXTURES / "platforms" / "sysdig-falco" / "valid" / "sysdig-falco-append-snapshot-base.toml",
         FIXTURES / "valid" / "rule-1.1-search-language.yaml",
         FIXTURES / "valid" / "rule-1.0-search-language.yaml",
         FIXTURES / "invalid" / "rule-search-language.yaml",

@@ -34,6 +34,10 @@ INVALID = {
     "sysdig-falco-name.toml": "falco_definition_name",
     "sysdig-falco-append-condition.toml": "falco_append_condition",
     "sysdig-falco-duplicate.toml": "sysdig_falco_duplicate",
+    "sysdig-falco-cycle.toml": "falco_definition_cycle",
+    "sysdig-falco-kind-clash.toml": "sysdig_falco_duplicate",
+    "sysdig-falco-tenants-empty.toml": "sysdig_falco_config",
+    "sysdig-falco-append-empty.toml": "sysdig_falco_config",
 }
 KEYS = {
     "lists": {"name", "tenants", "description", "items", "append", "enabled"},
@@ -102,7 +106,46 @@ def check(doc: Any, tenants: frozenset[str] = TENANTS) -> set[str]:
                 kinds.setdefault((name, tenant), set()).add(table)
     if any(count > 1 for count in seen.values()) or any(len(k) > 1 for k in kinds.values()):
         codes.add("sysdig_falco_duplicate")
+    if "sysdig_falco_config" not in codes and _has_cycle(doc):
+        codes.add("falco_definition_cycle")
     return codes
+
+
+def _has_cycle(doc: dict[str, Any]) -> bool:
+    """Whether, on some tenant, enabled entries name each other in a cycle (macros through
+    their conditions, lists through their items)."""
+    edges: dict[tuple[str, str], set[str]] = {}
+    names: dict[str, set[str]] = {}
+    for table, entries in doc.items():
+        for entry in entries:
+            if not entry.get("enabled", True):
+                continue
+            for tenant in entry["tenants"]:
+                names.setdefault(tenant, set()).add(entry["name"])
+    for table, entries in doc.items():
+        for entry in entries:
+            if not entry.get("enabled", True):
+                continue
+            words = (
+                set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", entry["condition"]))
+                if table == "macros"
+                else {str(i) for i in entry["items"]}
+            )
+            for tenant in entry["tenants"]:
+                node = (tenant, entry["name"])
+                edges.setdefault(node, set()).update(w for w in words if w in names[tenant] and w != entry["name"])
+    state: dict[tuple[str, str], int] = {}
+
+    def visit(node: tuple[str, str]) -> bool:
+        state[node] = 1
+        for name in edges.get(node, ()):
+            nxt = (node[0], name)
+            if state.get(nxt) == 1 or (state.get(nxt) is None and visit(nxt)):
+                return True
+        state[node] = 2
+        return False
+
+    return any(state.get(node) is None and visit(node) for node in list(edges))
 
 
 def _toml(name: str) -> dict[str, Any]:
