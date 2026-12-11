@@ -1,6 +1,6 @@
 ---
 spec: platform-sysdig
-version: "1.5"
+version: "1.6"
 schema_id: platform::sysdig::1.1
 status: normative
 supersedes: sysdig-1.0.md
@@ -32,7 +32,7 @@ Static validation (`opentide validate`) and registry load:
 - Unknown keys MUST fail, at the block root and inside every object in the field tables.
 - Legacy external-id keys (`rule_id`, `rule_id_bundle`, `rule_id::<tenant>`) at the block root MUST fail with `external_id_in_rule` ([External rule ids](index.md#external-rule-ids)). Registry load drops those keys and passes every other key to the model.
 - Field names in `condition`, `macros[].condition`, `output`, and `exceptions[].fields` name Falco fields. A field the [field catalogue](#source-registry) does not have for the block's `source` is an error, because Falco refuses to load the rule; a source without a public field reference (`observation`, reachable only through a tuning) is a warning, once per block ([Falco language](#falco-language)).
-- `condition` and `macros[].condition` SHOULD be checked offline by the analysis engine, as the KQL, SPL, and Lucene blocks are. A Falco syntax error is an error. On Sysdig, the modifiers `anyof`, `allof`, and `oneof` are an error under `syscall` and `windows` (`falco_modifier_unsupported`), in a condition and in exception `comps` alike: Sysdig documents them for agentless sources only, and its field reference lists no `modifierOperators` for those sources' fields. An `evt.type` value the catalogue does not know is `falco_unknown_event`, whose severity is per platform: a warning under a Sysdig block, because Sysdig's own rules use undocumented event types such as `dns`.
+- `condition` and `macros[].condition` SHOULD be checked offline by the analysis engine, as the KQL, SPL, and Lucene blocks are. A Falco syntax error is an error. On Sysdig, the modifiers `anyof`, `allof`, and `oneof` are an error under `syscall` and `windows` (`falco_modifier_unsupported`), in a condition and in exception `comps` alike: Sysdig documents them for agentless sources only, and its field reference lists no `modifierOperators` for those sources' fields. An `evt.type` value the catalogue does not know is `falco_unknown_event`, whose severity is per platform: a warning under a Sysdig block, because Sysdig's own rules use undocumented event types such as `dns`. Under `source: k8s_audit`, `in`, `intersects`, and `pmatch` followed by a bare word or list name instead of a list in parentheses are an error (`falco_bare_list_operand`): libsinsp accepts `ka.verb in create`, but Sysdig's `k8s_audit` validator refuses it at deploy.
 - A bare name in a condition that the block does not define MUST be resolved in this order: the block's own macros and lists, then the tenant's [snapshot](#tenant-snapshot) when one is committed, then the bundled Falco default macros and lists. A name none of them defines is `falco_unknown_macro` or `falco_unknown_list`: an error when a snapshot is committed, a warning without one.
 - With a tenant configured, validation MUST resolve each new rule's policies ([Policy resolution](#policy-resolution)) and MUST report `sysdig_policy_required` when the result is empty. With a committed snapshot it MUST also report `sysdig_policy_type_mismatch` and `sysdig_policy_managed` offline, and SHOULD report `sysdig_policy_missing`, `sysdig_policy_renamed`, and `sysdig_policy_disabled` as warnings. `opentide validate --live` reads the tenant and reports `sysdig_policy_missing` and `sysdig_rule_name_taken` as errors.
 
@@ -169,7 +169,7 @@ The condition is a Falco filter expression, as libsinsp parses and compiles it (
 | Check | `<field> <condition>`, `<transformer>(…) <condition>`, a bare identifier (a macro), or `( <expr> )` |
 | Field | `<class>.<name>` (`[a-zA-Z][a-zA-Z0-9_]*` parts joined by `.`), with an optional argument `[<arg>]`: a quoted string or bare text without blanks, brackets, or quotes (`proc.aname[2]`, `proc.env[HOME]`, `json.value[/spec/x]`). Dotted arguments are part of the name for fields that take them (`evt.arg.flags`). |
 | Values | A bare string (no blanks, `(`, `)`, `,`, `=`, quotes), a single- or double-quoted string with backslash escapes, a decimal number with optional sign, fraction, and exponent, or a hex number (`0x1f`) |
-| Value list | `( v1, v2, … )`, possibly empty, or the name of a list |
+| Value list | `( v1, v2, … )`, possibly empty, or the name of a list. Under `k8s_audit` on Sysdig, only the parenthesised form (`falco_bare_list_operand`) |
 | Right-hand field | `val(<field>)`, or a transformer, compared against the left-hand field |
 
 #### Operators
@@ -565,7 +565,7 @@ Configuration, snapshot, and deploy codes:
 | `sysdig_request_failed` | error | Any other answer Sysdig gave a rule's or a policy's request. |
 | `sysdig_forward_failed` | warning | The batched `forwardPolicyV2Msg` failed; agents pick the changes up at their next policy sync. |
 
-Engine codes on a Sysdig block ([Falco language](#falco-language)). They are opentide's existing Falco codes, with the severity a Sysdig block gives them; `falco_modifier_unsupported` is new, because `falco_operator_type` reports an operator a field's type refuses, not a modifier a source refuses:
+Engine codes on a Sysdig block ([Falco language](#falco-language)). They are opentide's existing Falco codes, with the severity a Sysdig block gives them; `falco_modifier_unsupported` and `falco_bare_list_operand` are new: `falco_operator_type` reports an operator a field's type refuses, not a modifier a source refuses, and libsinsp accepts the bare operand that Sysdig's `k8s_audit` validator refuses:
 
 | Code | Level | When |
 |------|-------|------|
@@ -573,6 +573,7 @@ Engine codes on a Sysdig block ([Falco language](#falco-language)). They are ope
 | `falco_unknown_list` | error with a snapshot, warning without | The same for a list name in a value position. |
 | `falco_modifier_unsupported` | error | `anyof`, `allof`, or `oneof` under `syscall` or `windows`, in a condition or in exception `comps`; the field reference lists no `modifierOperators` for those fields, and Sysdig documents the modifiers for agentless sources only. |
 | `falco_unknown_event` | warning under Sysdig (per platform) | An `evt.type` value the catalogue does not know; Sysdig's own rules use undocumented ones (`dns`). |
+| `falco_bare_list_operand` | error | Under `source: k8s_audit`, `in`, `intersects`, or `pmatch` followed by a bare word or list name (`ka.verb in create`, `ka.verb in my_list`). Sysdig's `k8s_audit` validator refuses it at deploy (`400`, "unexpected token"); libsinsp, and Sysdig for the other sources tested, accept it. The fix is the parenthesised list, `in (create)`. Observed on EU3, 11 December 2026. |
 
 ### Query validation
 
@@ -695,6 +696,7 @@ The 1.0 fixtures ([rule-sysdig-1.0.yaml](../../fixtures/valid/rule-sysdig-1.0.ya
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.6 | 2026-12-11 | `falco_bare_list_operand`, an engine error: under `source: k8s_audit`, a list operator followed by a bare word or list name, which Sysdig's `k8s_audit` validator refuses at deploy though libsinsp accepts it (opentidehq/opentide#3494; EU3, 11 December 2026: `in`, `intersects`, and `pmatch` refused for `k8s_audit`, accepted for `awscloudtrail`, `gcp_auditlog`, `github`, `okta`, `syscall`, and `azure_entra`). Schema id unchanged. |
 | 1.5 | 2026-12-11 | `sysdig_policy_disabled`, a warning: a block's policy or a tenant setup's default is not enabled on the tenant. Deploy's preflight and `opentide doctor --live` report it and still deploy; validation reports it from the snapshot's `enabled`. Schema id unchanged. |
 | 1.4 | 2026-12-11 | No migration path and no 1.0 compatibility: Sysdig deploy had no users. `sysdig_policy_name` is removed: a policy given by name fails with `sysdig_policy_id`, and a tenant's 1.0 list of names with `sysdig_tenant_policies`. `opentide migrate` is no longer part of this platform. The binding is only the object form: a bare id string fails `deployment_state_shape` ([deployment-state 1.14](../deployment-state.md)). `rule-sysdig-policy-name.yaml` now expects `sysdig_policy_id`. A `platform::sysdig::1.0` block is still read under this revision. Schema id unchanged. |
 | 1.3 | 2026-12-10 | `platform::sysdig::1.1`, replacing [sysdig-1.0](sysdig-1.0.md); a `platform::sysdig::1.0` block is read under it ([Upgrade from 1.0](#upgrade-from-10)). Corrected from a live Sysdig Secure SaaS tenant (EU3, 10 December 2026) ([RFC 0028](../../rfcs/0028-sysdig-live-tenant-corrections.md), [specifications#132](https://github.com/opentidehq/specifications/issues/132)): policies by integer id; the tenant's `policies` keyed by policy type; a new rule needs a policy; Sysdig-managed policies are never joined; the source registry with its field reference (`aws_cloudtrail` refused for `awscloudtrail`, `observation` managed-only); membership reconciled against deployment state, which records the policy ids; a rename is a replacement; delete and prune leave every holding policy first; preflight; write safety; the tenant snapshot (`opentide sync sysdig`); `opentide migrate`. |

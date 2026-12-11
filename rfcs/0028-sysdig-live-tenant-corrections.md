@@ -295,6 +295,7 @@ Engine codes on a Sysdig block. The first three are opentide's existing Falco co
 | `falco_unknown_list` | error with a snapshot, warning without | opentide | the same for a list | undefined list | `proc.name in (my_list)` | engine |
 | `falco_modifier_unsupported` | error | `[docs]` | `anyof`, `allof`, `oneof` under `syscall` or `windows` | agentless sources only | `proc.name startswith anyof (ba, zs)` | engine |
 | `falco_unknown_event` | warning under Sysdig (severity per platform) | [V24](#live-findings) | an `evt.type` the catalogue lacks | unknown event type | `evt.type = dns` | engine |
+| `falco_bare_list_operand` | error | Sysdig, EU3 2026-12-11 (added in sysdig-1.1 1.6, opentidehq/opentide#3494) | under `k8s_audit`, `in`, `intersects`, or `pmatch` with a bare word or list name | put the list in parentheses | `ka.verb in create` | engine |
 
 Generic codes the block can raise: `external_id_in_rule`, `external_id_missing`, the `deployment_state_*` codes, and the engine's Falco diagnostics ([sysdig-1.1](../specs/platforms/sysdig-1.1.md#falco-language)).
 
