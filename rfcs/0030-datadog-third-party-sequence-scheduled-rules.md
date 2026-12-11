@@ -38,6 +38,8 @@ Probes on 9 to 11 December 2026, on a trial organisation (`datadoghq.eu`, Cloud 
 |-------|--------|
 | `detectionMethod: third_party`, `thirdPartyRuleOptions` {`signalTitleTemplate`, `defaultStatus`, `defaultNotifications`, `rootQueries` [{`query`, `groupByFields`}]}, top-level `thirdPartyCases` [{`name`, `status`, `notifications`, `query`}] | `204` |
 | The same without `queries`, without `cases`, or without either | `204`. The created rule stores `queries` (one per third-party case: name `""`, the case's query, `aggregation: none`, `dataSource: logs`, empty `groupByFields` and `distinctFields`) and `cases` (`name`, `status`, `notifications`, no condition), derived from `thirdPartyCases` |
+| A `PUT` of a stored third-party rule with `thirdPartyCases` and the derived `queries` and `cases`, or with either one (11 December, live deploy) | `400` `Cannot define both thirdPartyCases and queries or cases. Please only use thirdPartyCases for third party rules.`, at `thirdPartyCases` |
+| The same `PUT` without `queries` and `cases`; a create without them | `200`; Datadog derives and stores both again |
 | No `rootQueries` | `400` `Invalid third party options. There must be at least one root query` |
 | No `defaultStatus`, or one outside the five statuses | `400` |
 | No `signalTitleTemplate` | `204` |
@@ -284,7 +286,7 @@ Name, severity, and tags are as in 1.1; a third-party rule's `defaultStatus` is 
 
 ### 7. Request
 
-The third-party fixture's first deploy sends the queries and cases Datadog derives from `thirdPartyCases`, so a redeploy compares equal ([golden](../fixtures/platforms/datadog/rule-datadog-third-party-1.2.create.api.json)):
+The third-party fixture's first deploy sends no `queries` and no `cases`: Datadog derives both from `thirdPartyCases`, and refuses an update that sends either (section 2). The drift compare leaves the two derived properties out ([golden](../fixtures/platforms/datadog/rule-datadog-third-party-1.2.create.api.json)):
 
 ```json
 {
@@ -294,38 +296,6 @@ The third-party fixture's first deploy sends the queries and cases Datadog deriv
     "name": "Amazon GuardDuty findings on EC2 instances",
     "type": "log_detection",
     "isEnabled": true,
-    "queries": [
-      {
-        "name": "",
-        "query": "@detail.severity:[9.0 TO 10.0]",
-        "dataSource": "logs",
-        "aggregation": "none",
-        "groupByFields": [],
-        "distinctFields": []
-      },
-      {
-        "name": "",
-        "query": "@detail.severity:[7.0 TO 8.9]",
-        "dataSource": "logs",
-        "aggregation": "none",
-        "groupByFields": [],
-        "distinctFields": []
-      }
-    ],
-    "cases": [
-      {
-        "name": "critical finding",
-        "status": "critical",
-        "notifications": [
-          "@slack-soc-alerts"
-        ]
-      },
-      {
-        "name": "high finding",
-        "status": "high",
-        "notifications": []
-      }
-    ],
     "thirdPartyCases": [
       {
         "name": "critical finding",
@@ -431,7 +401,7 @@ tags = ["managed-by:opentide"]
 | Status strategy | 1.2 |
 |-----------------|-----|
 | `INERT` | Unchanged: no call. |
-| `PREVIEW`, `RELEASE`, `UNIVERSAL` | Unchanged calls for every new form: validation, then a create whose id is recorded in deployment state, or a `GET` and, on drift, a `PUT`. A third-party, sequence, or scheduled rule is updated in place, never created again. Rules named by another's `rules` are sent first; a named rule with no id on the tenant fails the rule that names it with `datadog_rule_reference` before any request. The drift compare covers `thirdPartyCases`, `schedulingOptions`, and `calculatedFields`. |
+| `PREVIEW`, `RELEASE`, `UNIVERSAL` | Unchanged calls for every new form: validation, then a create whose id is recorded in deployment state, or a `GET` and, on drift, a `PUT`. A third-party, sequence, or scheduled rule is updated in place, never created again. Rules named by another's `rules` are sent first; a named rule with no id on the tenant fails the rule that names it with `datadog_rule_reference` before any request. The drift compare covers `thirdPartyCases`, `schedulingOptions`, and `calculatedFields`, and leaves out a third-party rule's derived `queries` and `cases`. |
 | `DISABLEMENT`, `DELETION` | Unchanged calls. |
 
 <!-- RESERVED (deploy lifecycle): text from another change goes here; leave this marker until it is filled. -->

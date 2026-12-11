@@ -5,38 +5,6 @@
     "name": "Amazon GuardDuty findings on EC2 instances",
     "type": "log_detection",
     "isEnabled": true,
-    "queries": [
-      {
-        "name": "",
-        "query": "@detail.severity:[9.0 TO 10.0]",
-        "dataSource": "logs",
-        "aggregation": "none",
-        "groupByFields": [],
-        "distinctFields": []
-      },
-      {
-        "name": "",
-        "query": "@detail.severity:[7.0 TO 8.9]",
-        "dataSource": "logs",
-        "aggregation": "none",
-        "groupByFields": [],
-        "distinctFields": []
-      }
-    ],
-    "cases": [
-      {
-        "name": "critical finding",
-        "status": "critical",
-        "notifications": [
-          "@slack-soc-alerts"
-        ]
-      },
-      {
-        "name": "high finding",
-        "status": "high",
-        "notifications": []
-      }
-    ],
     "thirdPartyCases": [
       {
         "name": "critical finding",

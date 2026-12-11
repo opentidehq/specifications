@@ -369,22 +369,17 @@ def build_body(rule: dict[str, Any], tenant: dict[str, Any], attack: dict[str, d
         cases.append(out)
         if method == "third_party":
             third_party_cases.append({"name": out["name"], "status": out["status"], "query": case["query"].strip(), "notifications": out["notifications"]})
-    if method == "third_party":
-        queries = [
-            {"name": "", "query": c["query"], "dataSource": "logs", "aggregation": "none", "groupByFields": [], "distinctFields": []}
-            for c in third_party_cases
-        ]
-    else:
-        queries = [compile_query(i, q, method) for i, q in enumerate(block["queries"])]
     body: dict[str, Any] = {
         "name": block.get("name") or rule["name"],
         "type": "log_detection",
         "isEnabled": strategy != "DISABLEMENT",
-        "queries": queries,
-        "cases": cases,
     }
     if method == "third_party":
+        # Datadog derives queries and cases from thirdPartyCases, and refuses an update that sends them.
         body["thirdPartyCases"] = third_party_cases
+    else:
+        body["queries"] = [compile_query(i, q, method) for i, q in enumerate(block["queries"])]
+        body["cases"] = cases
     body["options"] = compile_options(block)
     if method == "third_party":
         detection = block["detection"]
@@ -415,7 +410,7 @@ def build_body(rule: dict[str, Any], tenant: dict[str, Any], attack: dict[str, d
 def with_defaults(body: dict[str, Any]) -> dict[str, Any]:
     """specs/platforms/datadog-1.0.md#unchanged-rules: what Datadog holds for a property left out."""
     out = json.loads(json.dumps(body))
-    for query in out["queries"]:
+    for query in out.get("queries", []):
         query.setdefault("hasOptionalGroupByFields", False)
     travel = out["options"].get("impossibleTravelOptions")
     if travel is not None:
