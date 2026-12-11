@@ -518,6 +518,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Live query validation through Kibana rule preview, and the Elasticsearch checks (ES|QL pre-flight, aggregation, timestamp, and indicator match fields) before every deploy. No offline check.
 - Fixtures `fixtures/valid/rule-elastic-1.0.yaml`, `fixtures/invalid/rule-elastic-esql-index.yaml`, and `fixtures/platforms/elastic.yaml`.
 
+## platform-sysdig 1.10
+
+- The exception `comps` row says a modified operator is Falco only: Sysdig refuses it (`falco_modifier_unsupported`), as 1.9 requires (opentidehq/opentide#3499).
+
 ## platform-sysdig 1.9
 
 - Corrected from EU3, 11 December 2026:

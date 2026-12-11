@@ -1,6 +1,6 @@
 ---
 spec: platform-sysdig
-version: "1.9"
+version: "1.10"
 schema_id: platform::sysdig::1.1
 status: normative
 supersedes: sysdig-1.0.md
@@ -91,7 +91,7 @@ The shared `name` is the Falco rule name. Empty means the opentide rule `name`. 
 |-------|------|----------|---------|-------------|
 | `name` | string | yes | — | Exception name. Names SHOULD be unique in the block: Falco warns on a repeated name (`LOAD_EXCEPTION_NAME_NOT_UNIQUE`) and the engine reports it as a warning. |
 | `fields` | string or list[string] | yes | — | One Falco field (the single-field form) or a list of fields (the tuple form). |
-| `comps` | string or list[string] | optional | see below | Comparison operators, leading and trailing blanks ignored. Tuple form: a list aligned with `fields`, each a [Falco operator](#operators) or a [modified operator](#operators); default `=` for each field. Single-field form: `in`, `pmatch`, `intersects`, or a modified operator (`startswith oneof`); default `in`. |
+| `comps` | string or list[string] | optional | see below | Comparison operators, leading and trailing blanks ignored. Tuple form: a list aligned with `fields`, each a Falco operator or, in Falco only, a modified operator; default `=` for each field. Single-field form: `in`, `pmatch`, `intersects`, or, in Falco only, a modified operator (`startswith oneof`): Sysdig parses no modifier (`falco_modifier_unsupported`); default `in`. |
 | `values` | list | optional | `[]` | Tuple form: a list of rows, each a list aligned with `fields`. An item is a value or a list of values; a single value under a list comparison (`in`, `pmatch`, `intersects`, or a modified operator) is one value list, or the name of a list. Single-field form: a flat list of values. |
 
 Falco compiles each exception into the condition, `(<condition>) and not (<exception>) …`, before it expands lists, so the [Expansion](#expansion) of the block's lists applies to exception values too.
@@ -718,6 +718,7 @@ The 1.0 fixtures ([rule-sysdig-1.0.yaml](../../fixtures/valid/rule-sysdig-1.0.ya
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.10 | 2026-12-11 | The exception `comps` row says what 1.9 already requires: a modified operator is Falco only, and Sysdig refuses it (`falco_modifier_unsupported`) (opentidehq/opentide#3499). Schema id unchanged. |
 | 1.9 | 2026-12-11 | Corrected from EU3, 11 December 2026. `falco_modifier_unsupported` covers every source, not only `syscall` and `windows`: `= anyof (...)` was refused with `unexpected token after 'anyof'` on the Linux agent 14.8.2 (`syscall`, `k8s_audit`) and on falcocloud 0.1.5 (`okta`, `awscloudtrail`) (opentidehq/opentide#3499). `evt.around[N]` takes only `=` (`falco_operator_type`). New [Field validation](#field-validation) section: an unserved field is an error, except under `azure_platformlogs` (no validator, a warning everywhere) and in an `awscloudtrail` output (outputs not validated, a warning); Sysdig refuses an unserved output field with `invalid formatting token` under `k8s_audit` and `okta` (opentidehq/opentide#3498). Delete and prune drops the branch for a binding without `replaces_name`, which deployment state refuses ([deployment-state 1.15](../deployment-state.md)). Schema id unchanged. |
 | 1.8 | 2026-12-11 | The binding records `tuning: true` for a tuning, and `replaces_tuning: true` while a replacement retires one, so a delete, a prune of an orphan shard, or a replacement's retire knows offline that the rule's name is the tuned rule's and leaves no policy ([deployment-state 1.15](../deployment-state.md), [specifications#148](https://github.com/opentidehq/specifications/issues/148)). Absent means false. A block that becomes a tuning, or stops being one, is a replacement. Schema id unchanged. |
 | 1.7 | 2026-12-11 | With a committed snapshot, a bare name resolves against the block and the snapshot only: the bundled Falco defaults are not consulted, and an unknown name (`falco_unknown_macro`, `falco_unknown_list`, `falco_unknown_rule`) is an error that names each tenant whose snapshot lacks it. Without a snapshot, unchanged. Schema id unchanged. |
