@@ -43,6 +43,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - First normative spec, [specs/visibility.md](specs/visibility.md) ([RFC 0013](rfcs/0013-visibility-logsource-is-a-dataset.md), [#63](https://github.com/opentidehq/specifications/issues/63)). A `[[logsources]]` entry's `name` is its dataset (KQL table, Splunk sourcetype, Elastic index pattern), and it may list `columns` as a table keyed by column name (`type`, optional `description`), which the query checks use like the columns of a table they ship. The opentide 0.20.0 keys (`tables`, `indexes`, `sourcetypes`, `macros`, `indices`, `data_views`, `ecs`) now fail validation; `schema_id` stays `visibility::1.0`. Also normative: an undeclared name the implementation does not know keeps `kql_unknown_table` at its profile's severity, and under opt-in a KQL name is checked whatever its case. Fixtures under `fixtures/visibility/`. Corrected 2026-11-03, before release, from a draft with singular dataset keys per system ([#64](https://github.com/opentidehq/specifications/pull/64)).
 
+## falco 1.0 (draft rev. 4)
+
+- RFC 0029's rows for the model and the workspace family are applied in workspace 1.8, validation 1.25, and sysdig-1.1 1.11, with opentidehq/opentide#3513. Still draft: the deploy rows wait for the definitions' deploy.
+
 ## falco 1.0
 
 - From the write probes on a tenant ([RFC 0029](rfcs/0029-falco-definitions.md), F10 to F16): Sysdig does not check a definition's `version` and the last writer wins, so the binding records `version` and write safety compares it before and after a `PUT` (`sysdig_falco_changed`, a warning, and `sysdig_falco_overwritten` on read-back); names are immutable; an append with no base and a second base of a name are refused, and those messages map to their codes; Sysdig does not validate a macro's fields, so the engine's offline check is required; deleting a list named inside a value list succeeds and takes its appends (macros not probed), which is why a base is never deleted automatically. Questions 1 to 4 settled.
@@ -95,6 +99,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Correct `detection_model`: it references an objective UUID or the UUID of any signal defined under an objective. Both are referenceable by design; a signal reference implements that signal, and its owning objective is the rule's objective. The objective-only wording was wrong. New fixture `fixtures/cross-object/rule-references-signal.yaml`.
 - `detection_model` may name `objective::1.0` or `objective::1.1`. Indirect coverage comes from `reuse` ([RFC 0011](rfcs/0011-signal-reuse.md)).
 - Initial normative spec bootstrapped from opentide `models/rule.py` (exemplar template).
+
+## workspace 1.8
+
+- The optional Falco definition family: `objects/falco-definitions/` (`paths.objects.falco`), `falco.1.0.schema.json`, `falco.1.0.template.yaml` (falco-1.0, draft; opentidehq/opentide#3513).
 
 ## workspace 1.7
 
@@ -518,6 +526,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Live query validation through Kibana rule preview, and the Elasticsearch checks (ES|QL pre-flight, aggregation, timestamp, and indicator match fields) before every deploy. No offline check.
 - Fixtures `fixtures/valid/rule-elastic-1.0.yaml`, `fixtures/invalid/rule-elastic-esql-index.yaml`, and `fixtures/platforms/elastic.yaml`.
 
+## platform-sysdig 1.11
+
+- The `falco::1.0` overlay (RFC 0029, rows (b) to (e)), with opentidehq/opentide#3513. Resolution consults the workspace's definitions that deploy to the tenant between the block and the snapshot, and naming a definition that does not deploy to the rule's tenant is `sysdig_falco_not_deployed`. `macros.json` and `lists.json` record per name `ids`, `appends`, and `managed`; an older snapshot reads them as empty.
+
 ## platform-sysdig 1.10
 
 - The exception `comps` row says a modified operator is Falco only: Sysdig refuses it (`falco_modifier_unsupported`), as 1.9 requires (opentidehq/opentide#3499).
@@ -722,6 +734,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Publishing organisation from the block override, otherwise `metadata.organisation.uuid`. An object with neither fails. No fallback to the API key's organisation.
 - Distribution derived from `metadata.tlp`. `max_tlp = "red"` shares TLP:RED. No sharing groups, file mode, title prefix, or extra tags in 1.0.
 - `content_hash` is the SHA-256 of the verbatim UTF-8 object document, lowercase hex.
+
+## validation 1.25
+
+- The `falco::1.0` invalid fixtures are listed with their checker codes.
 
 ## validation 1.24
 
