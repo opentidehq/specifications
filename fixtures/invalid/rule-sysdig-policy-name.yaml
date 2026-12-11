@@ -1,5 +1,5 @@
-# sysdig_policy_name: a policy given by name, as sysdig-1.0 took it.
-# Expected constraint codes: sysdig_policy_name.
+# sysdig_policy_id: a policy given by name, as sysdig-1.0 took it.
+# Expected constraint codes: sysdig_policy_id.
 name: Policy named by its name
 metadata:
   uuid: 00000000-0000-4000-8003-000000000142
@@ -9,7 +9,7 @@ metadata:
   modified: '2026-12-10'
   tlp: clear
 description: |
-  Policies are named by their Sysdig id; opentide migrate resolves names.
+  Policies are named by their Sysdig id, never by their name.
 configurations:
   sysdig:
     schema: platform::sysdig::1.1

@@ -689,7 +689,7 @@ def _sysdig_policies(policies: Any, path: str) -> list[CheckError]:
     for index, item in enumerate(policies):
         if isinstance(item, str):
             errors.append(
-                CheckError("sysdig_policy_name", f"{item!r} is a policy name; run opentide migrate", f"{path}[{index}]")
+                CheckError("sysdig_policy_id", f"{item!r} is a policy name; give the Sysdig policy id", f"{path}[{index}]")
             )
         elif isinstance(item, bool) or not isinstance(item, int) or item < 1:
             errors.append(CheckError("sysdig_policy_id", f"{item!r} is not a Sysdig policy id", f"{path}[{index}]"))
@@ -2682,7 +2682,7 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "rule-elastic-esql-index.yaml": "esql_source",
     "rule-search-language.yaml": "search_language",
     "rule-sysdig-tuning-output.yaml": "sysdig_tuning_keys",
-    "rule-sysdig-policy-name.yaml": "sysdig_policy_name",
+    "rule-sysdig-policy-name.yaml": "sysdig_policy_id",
     "rule-sysdig-policy-id.yaml": "sysdig_policy_id",
     "rule-sysdig-policies-empty.yaml": "sysdig_policy_required",
     "rule-sysdig-source-unknown.yaml": "sysdig_source_unknown",
