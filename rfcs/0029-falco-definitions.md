@@ -66,7 +66,7 @@ The normative text is [specs/objects/falco-1.0.md](../specs/objects/falco-1.0.md
 | Spec | Version | Change |
 |------|---------|--------|
 | [specs/objects/falco-1.0.md](../specs/objects/falco-1.0.md) | new, 1.0, `falco::1.0`, draft | The family, its validation, its resolution, and its deployment to Sysdig |
-| [specs/platforms/sysdig-1.1.md](../specs/platforms/sysdig-1.1.md) | unchanged now | On acceptance: the resolution order gains the workspace's definitions between a block's own and the snapshot; deploy runs the definition step around the rule step |
+| [specs/platforms/sysdig-1.1.md](../specs/platforms/sysdig-1.1.md) | unchanged now | On acceptance: the resolution order gains the workspace's definitions between a block's own and the snapshot; deploy runs the definition step around the rule step. The snapshot's `macros.json` and `lists.json` keep their shape: management is judged live only, from `origin`, so they need no `origin` or `managed` field |
 | [specs/deployment-state.md](../specs/deployment-state.md) | unchanged now | On acceptance: the Sysdig binding of a definition, `{id, name, kind, append}` |
 | [specs/workspace.md](../specs/workspace.md) | unchanged now | On acceptance: `objects/falco/` (`paths.objects.falco`) |
 | Vocabularies | none | — |
@@ -163,6 +163,7 @@ configurations:
 | `sysdig_definition_base_missing` | error (warning offline) | preflight, snapshot | an append whose base is nowhere | `append: true` on an unknown name | live |
 | `sysdig_definition_managed` | error | preflight | the bound entry is Sysdig's | a binding edited by hand | live |
 | `sysdig_definition_in_use` | error | delete | a base something still names | a list a rule uses, set to `DELETION` | live |
+| `sysdig_definition_unverified` | error | delete | a base delete on a tenant with no committed snapshot | `DELETION` before the first `sync sysdig` | live |
 | `sysdig_definition_failed` | error | deploy | a definition failed; rules that name it wait | a `400` on create | live |
 | `sysdig_definition_write_dropped` | error | deploy | a `PUT` not applied, or `409` | a concurrent console edit | live |
 | `sysdig_definition_recreated` | warning | deploy | the bound entry was gone | an entry deleted in the console | live |
@@ -262,9 +263,10 @@ A failed definition holds back every rule that names it on that tenant (`sysdig_
 
 - the workspace's rules that deploy to the tenant, by the engine's references of their condition and exception values, after their block's own definitions are expanded;
 - the workspace's other definitions on the tenant;
-- the snapshot's macros whose conditions name it, and the entries of `groups?name=` that someone else appended.
+- the entries of `groups?name=` that someone else appended, read live just before the `DELETE`;
+- the tenant's other macros whose conditions name it, from the committed snapshot (Sysdig serves a condition one name at a time, so a live re-read of all 905 would spend most of a rate-limit window).
 
-Otherwise it is kept with `sysdig_definition_in_use`, naming the referrers, and the next deploy tries again. An append is always deletable: removing it only returns the hook to its base. Rules that only the console holds are seen through the snapshot's macros, not their conditions, which the snapshot does not keep ([question 2](#unresolved-questions)).
+Otherwise it is kept with `sysdig_definition_in_use`, naming the referrers, and the next deploy tries again. Without a committed snapshot, a base delete is refused (`sysdig_definition_unverified`). Management is never judged offline: preflight reads each entry's `origin` live. An append is always deletable: removing it only returns the hook to its base. Rules that only the console holds are seen through the snapshot's macros, not their conditions, which the snapshot does not keep ([question 2](#unresolved-questions)).
 
 ### 10. Deployment state
 
@@ -295,7 +297,7 @@ Additive: nothing to do. A team that keeps exclusions in rule blocks keeps them 
 ## Drawbacks
 
 - **Global names come back.** A definition is global on the tenant, which is what RFC 0014 avoided. The workspace owns each name once and the preflight refuses a name the tenant already defines, but a person can still create a clashing entry in the console between two deploys.
-- **The reference check is as good as its inputs.** Console-made rules are invisible to it except through the snapshot's macros; a base they use can be deleted.
+- **The reference check is as good as its inputs.** The name's own entries are re-read live before a delete, but the tenant's other macros come from the snapshot, which can be older than the tenant: a macro made since the last sync that names the base is missed. Console-made rules are seen only through those macros.
 - **Another step in every Sysdig run.** Definitions add requests (one `groups?name=` per definition) to a tenant's shared 1,000-request window.
 - **The snapshot drifts after every definition deploy** until it is synced again.
 

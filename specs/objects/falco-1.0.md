@@ -130,6 +130,8 @@ Before any write for a definition on a tenant:
 2. An **append**'s base exists: `groups?name=` holds an entry that is not an append, or a workspace base of that name deploys to the tenant earlier in the same run (`sysdig_definition_base_missing`).
 3. The entry bound in state, when there is one, is not Sysdig-managed (`sysdig_definition_managed`).
 
+Management is judged live only, from each entry's `origin` (`Sysdig`) in the answers of `groups?name=` and `GET`. Offline checks use names alone: the snapshot's `macros.json` and `lists.json` record no `origin`, and need none, since any existing base makes a name taken, managed or not.
+
 #### Ordering
 
 Per tenant, in one run:
@@ -158,7 +160,10 @@ Before a base is deleted, deploy collects what names it on the tenant:
 
 - every workspace rule that deploys to the tenant, by the engine's references of its condition and exception values after its block's own definitions are expanded;
 - every other workspace definition that deploys to the tenant;
-- the snapshot's macros whose conditions name it, and the other entries of `groups?name=` (appends someone else made).
+- the other entries of the name, from `groups?name=` read live just before the `DELETE` (appends someone else made);
+- the tenant's other macros whose conditions name it, from the committed snapshot's `macros.json`.
+
+The tenant's macro conditions come only from the snapshot (Sysdig serves a condition one name at a time), so a base delete MUST be refused when the tenant has no committed snapshot (`sysdig_definition_unverified`). A snapshot older than the tenant can miss a macro made since: that risk is accepted and stated in [RFC 0029](../../rfcs/0029-falco-definitions.md#drawbacks).
 
 A base with any reference is kept, with `sysdig_definition_in_use` naming each referrer, and its binding stays. An append is deleted without the check: removing it narrows what the hook matches back to the base. A `DELETE` that answers `404` succeeds.
 
@@ -194,6 +199,7 @@ As a rule's, by sysdig-1.1's [write safety](../platforms/sysdig-1.1.md#write-saf
 | `sysdig_definition_base_missing` | error (warning offline) | An append with no base on the tenant or in the run |
 | `sysdig_definition_managed` | error | The bound entry is Sysdig-managed |
 | `sysdig_definition_in_use` | error | A base to delete that something on the tenant still names |
+| `sysdig_definition_unverified` | error | A base to delete on a tenant with no committed snapshot to check its macros against |
 | `sysdig_definition_failed` | error | A definition failed; the rules that name it are not deployed this run |
 | `sysdig_definition_write_dropped` | error | A `PUT` answered without a higher `version` or the body sent, or `409` |
 | `sysdig_definition_recreated` | warning | The bound entry was gone and was created again |
