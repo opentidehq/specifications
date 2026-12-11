@@ -266,7 +266,7 @@ Every code the block, the tenant setup, or a deploy can raise. Constraints are e
 | `sysdig_list_in_value` | error | Falco | a block list name inside a longer exception value | not a value list | `values: [[ci_runners-x]]` | engine |
 | `sysdig_list_self_reference` | warning | Falco | a list names itself | kept as a literal | `items: [a, self]` in list `self` | engine |
 | `sysdig_falco_not_deployed` | error | opentide, [RFC 0029](0029-falco-definitions.md) (added in sysdig-1.1 1.13) | a rule names a name `sysdig-falco.toml` defines for other tenants only, and neither the file, the tenant's snapshot, nor (without one) the bundled defaults define it for a tenant the rule deploys to | definition not deployed to the tenant | a rule with `tenants: [sysdig-us2]` naming a definition with `tenants: [sysdig-eu3]` | engine |
-| `sysdig_tenant_policies` | error | opentide | configuration load: the tenant `policies` is not a type-keyed table of `{ id, name }` | bad shape | `policies = { malware = [{ id = 1 }] }` | unit tests (opentide) |
+| `sysdig_tenant_policies` | error | opentide | configuration load: the tenant `policies` is not an array of `{ id, name?, description? }` tables with distinct ids (sysdig-1.1 1.12; first a type-keyed table) | bad shape | `policies = { falco = [{ id = 1 }] }` | unit tests (opentide) |
 | `sysdig_policy_missing` | error; warning offline | Sysdig | a desired id is not on the tenant (`GET /api/v2/policies/{id}` is `404`) or not in the snapshot; preflight, deploy, `doctor --live`, `validate --live` | policy not found | `policies: [999]` | live |
 | `sysdig_policy_type_mismatch` | error | Sysdig, [V12](#live-findings) | the policy's type is not the source's; validation when the snapshot knows the type, preflight otherwise | wrong policy type | a `syscall` rule into an `awscloudtrail` policy | snapshot, live |
 | `sysdig_policy_managed` | error | Sysdig, [V11](#live-findings) | a target with `isDefault` or a `templateId` other than 0; managed policies take no custom rules | managed policy | a `templateId: 2` policy | snapshot, live |
@@ -521,22 +521,27 @@ url = "https://app.eu3.sysdig.com"
 api_token = "$SYSDIG_SECURE_API_TOKEN"
 tags = ["managed_by_opentide"]
 
-[tenants.setup.policies]
-falco = [{ id = 101, name = "opentide runtime detections" }]
-awscloudtrail = [{ id = 102, name = "opentide AWS detections" }]
+[[tenants.setup.policies]]
+id = 101
+name = "opentide runtime detections"
+description = "Custom Falco rules for workloads and hosts."
+
+[[tenants.setup.policies]]
+id = 102
+name = "opentide AWS detections"
 ```
 
 | `tenants.setup` key | Type | Required | Default | Meaning |
 |---------------------|------|----------|---------|---------|
 | `url` | string | yes | — | The region's Secure URL; `https://app.eu3.sysdig.com` joins the list |
 | `api_token` | string | yes | — | A `$ENV` reference to a Secure API token |
-| `policies` | table | no | empty | **Changed.** Keyed by policy type: `falco`, `awscloudtrail`, `azure_platformlogs`, `azure_entra`, `gcp_auditlog`, `k8s_audit`, `okta`, `github`, `windows`, `guardduty`. Each an array of `{ id = <int>, name = "<label>" }`; `name` optional, a label only |
+| `policies` | array of tables | no | empty | **Changed.** One `[[tenants.setup.policies]]` table per policy: `id` (required, an integer of at least 1, distinct), `name` and `description` (optional labels). Amended in sysdig-1.1 1.12; this RFC first keyed it by policy type |
 | `tags` | list[string] | no | `[]` | Added to every rule |
 | `ssl` | bool | yes | — | TLS verification |
 
-The type keys select the entry for a rule through its source: a `syscall` rule joins `falco`'s ids, an `awscloudtrail` rule `awscloudtrail`'s. A block's `policies` replace the entry; they are not merged with it. The 1.0 form, `policies = ["opentide managed detections"]`, fails with `sysdig_policy_name` and the hint to run `opentide migrate`.
+*Amended in sysdig-1.1 1.12, 2026-12-11.* A rule whose block sets no `policies` joins the listed policies whose type, read from the tenant, is the type its source joins: a `syscall` rule joins the `falco` ones, an `awscloudtrail` rule the `awscloudtrail` ones. A listed policy of another type is not joined, and is no error. None is `sysdig_policy_required`. The table keyed by policy type this RFC first gave fails with `sysdig_tenant_policies`, with no migration. A block's `policies` replace the tenant's; they are not merged with them. The 1.0 form, `policies = ["opentide managed detections"]`, fails with `sysdig_policy_name` and the hint to run `opentide migrate`.
 
-The token needs a role that reads and writes custom rules and edits runtime policies on the owning team. `opentide doctor --live` reads `GET /api/v2/policies` and checks each setup policy: it exists, has the type it is keyed under, is not Sysdig-managed, and carries the label's name (`sysdig_policy_renamed`, a warning).
+The token needs a role that reads and writes custom rules and edits runtime policies on the owning team. `opentide doctor --live` reads `GET /api/v2/policies` and checks each setup policy: it exists, is not Sysdig-managed, and carries the label's name (`sysdig_policy_renamed`, a warning).
 
 ### 9. Deploy lifecycle
 
@@ -695,7 +700,7 @@ The engine's catalogue targets these versions; syntax that needs a newer libsins
 |---------|--------|------|
 | [rule-sysdig-complete-1.1.yaml](../fixtures/valid/rule-sysdig-complete-1.1.yaml) | Every key; equal to [§2](#2-complete-block) | `test_platform_sysdig.RfcTests` |
 | [rule-sysdig-minimal-1.1.yaml](../fixtures/valid/rule-sysdig-minimal-1.1.yaml) | The smallest block; equal to [§3](#3-minimal-block) | `RfcTests`, `GoldenTests.test_minimal_create` |
-| [tenant.toml](../fixtures/platforms/sysdig/tenant.toml) | Type-keyed `policies`; equal to [§8](#8-tenant-setup) | `GoldenTests.test_tenant_policies_are_keyed_by_policy_type`, `RfcTests` |
+| [tenant.toml](../fixtures/platforms/sysdig/tenant.toml) | `policies` as `[[tenants.setup.policies]]` tables (sysdig-1.1 1.12); equal to [§8](#8-tenant-setup) | `GoldenTests.test_tenant_policies_are_a_flat_list`, `RfcTests` |
 | [policy-103.get.json](../fixtures/platforms/sysdig/policy-103.get.json) | A policy as read (illustrative values, the tenant's keys) | `GoldenTests.test_complete_join` |
 | [rule-sysdig-complete-1.1.get.json](../fixtures/platforms/sysdig/rule-sysdig-complete-1.1.get.json) | The complete rule as Sysdig answers it; equal to the update after normalisation | `GoldenTests.test_write_check_normalises_the_answer` |
 | `rule-sysdig-complete-1.1.{create,update,join}.api.json` | The three requests of [§7](#7-request), derived from the fixtures | `GoldenTests`, `RfcTests.test_requests_equal_the_goldens` |

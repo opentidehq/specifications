@@ -368,6 +368,7 @@ class GoldenTests(unittest.TestCase):
         self.assertEqual(
             sorted(path.name for path in GOLDEN.iterdir()),
             [
+                "invalid",
                 "policy-103.get.json",
                 "rule-sysdig-1.0.api.json",
                 "rule-sysdig-complete-1.1.create.api.json",
@@ -383,16 +384,34 @@ class GoldenTests(unittest.TestCase):
             ],
         )
 
-    def test_tenant_policies_are_keyed_by_policy_type(self) -> None:
+    def test_tenant_policies_are_a_flat_list(self) -> None:
         policies = self.tenant["policies"]
+        self.assertIsInstance(policies, list)
+        self.assertTrue(policies)
+        ids = [entry["id"] for entry in policies]
+        self.assertEqual(len(ids), len(set(ids)))
+        for entry in policies:
+            self.assertLessEqual(set(entry), {"id", "name", "description"})
+            self.assertIsInstance(entry["id"], int)
+            self.assertNotIsInstance(entry["id"], bool)
+            self.assertGreaterEqual(entry["id"], 1)
+            for label in ("name", "description"):
+                if label in entry:
+                    self.assertIsInstance(entry[label], str)
+        self.assertTrue(any("description" in entry for entry in policies))
+
+    def test_keyed_tenant_policies_are_refused(self) -> None:
+        path = GOLDEN / "invalid" / "tenant-policies-keyed.toml"
+        text = _read(path)
+        self.assertTrue(text.startswith("# sysdig_tenant_policies:"))
+        policies = tomllib.loads(text)["tenants"][0]["setup"]["policies"]
         self.assertIsInstance(policies, dict)
-        types = set(SYSDIG_SOURCES.values())
-        for kind, entries in policies.items():
-            self.assertIn(kind, types)
-            for entry in entries:
-                self.assertLessEqual(set(entry), {"id", "name"})
-                self.assertIsInstance(entry["id"], int)
-                self.assertGreaterEqual(entry["id"], 1)
+        self.assertIn("[fixtures/platforms/sysdig/invalid/tenant-policies-keyed.toml]", _read(SPEC))
+
+    def test_tenant_policies_examples_use_the_array_of_tables(self) -> None:
+        for text in (_read(SPEC), _read(GOLDEN / "tenant.toml")):
+            self.assertIn("[[tenants.setup.policies]]", text)
+            self.assertNotIn("[tenants.setup.policies]\n", text)
         self.assertNotIn("allow_managed_policies", self.tenant)
 
     def test_complete_create(self) -> None:

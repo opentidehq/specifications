@@ -1,0 +1,12 @@
+# sysdig_tenant_policies: the table keyed by policy type that sysdig-1.1 took before 1.12.
+[[tenants]]
+name = "sysdig-eu3"
+description = "Sysdig Secure SaaS, EU3"
+strategies = ["PREVIEW", "RELEASE"]
+[tenants.setup]
+ssl = true
+url = "https://app.eu3.sysdig.com"
+api_token = "$SYSDIG_SECURE_API_TOKEN"
+
+[tenants.setup.policies]
+falco = [{ id = 101, name = "opentide runtime detections" }]
