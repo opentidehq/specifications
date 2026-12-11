@@ -505,6 +505,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Live query validation through Kibana rule preview, and the Elasticsearch checks (ES|QL pre-flight, aggregation, timestamp, and indicator match fields) before every deploy. No offline check.
 - Fixtures `fixtures/valid/rule-elastic-1.0.yaml`, `fixtures/invalid/rule-elastic-esql-index.yaml`, and `fixtures/platforms/elastic.yaml`.
 
+## platform-sysdig 1.6
+
+- `falco_bare_list_operand`, an engine error: under `source: k8s_audit`, `in`, `intersects`, or `pmatch` followed by a bare word or list name instead of a list in parentheses. libsinsp accepts `ka.verb in create`, but Sysdig's `k8s_audit` validator refuses it at deploy; the other sources tested on EU3 accept it (opentidehq/opentide#3494). Additive; schema id unchanged.
+
 ## platform-sysdig 1.5
 
 - `sysdig_policy_disabled`, a warning, when a block's policy or a tenant setup's default policy is not enabled on the tenant. Deploy's preflight and `opentide doctor --live` report it and still deploy (the rule joins the policy and runs once it is enabled); validation and the editor report it from the snapshot's `enabled`. Additive; schema id unchanged.
