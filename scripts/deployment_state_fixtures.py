@@ -44,6 +44,7 @@ EXPECTED_INVALID_SHARDS = {
     "graylog-bad-id.json": (_VALID_NAME, "deployment_state_shape"),
     "exabeam-bad-id.json": (_VALID_NAME, "deployment_state_shape"),
     "exabeam-uppercase-id.json": (_VALID_NAME, "deployment_state_shape"),
+    "sysdig-policy-name.json": (_VALID_NAME, "deployment_state_shape"),
 }
 EXPECTED_INVALID_RULES = {
     "rule-with-rule-id.yaml": "external_id_in_rule",
@@ -131,6 +132,11 @@ def writer_problems(text: str) -> list[str]:
         problems.append("a shard with no binding must be deleted, not written")
     elif any(not tenants for tenants in platforms.values()):
         problems.append("an empty platform map must be removed")
+    for tenant, binding in (platforms or {}).get("sysdig", {}).items():
+        if not isinstance(binding, dict):
+            problems.append(f"sysdig {tenant}: writers write the object form, not a bare id (sysdig-1.1)")
+        elif binding.get("policies") != sorted(set(binding.get("policies", []))):
+            problems.append(f"sysdig {tenant}: policies must be ascending and distinct")
     return problems
 
 

@@ -614,7 +614,23 @@ _SYSDIG_COMPS = frozenset({"exists", "<", "<=", ">", ">="} | set(_SYSDIG_STR_OPS
 _SYSDIG_MODIFIERS = ("oneof", "anyof", "allof")
 _SYSDIG_RESERVED = frozenset({"and", "or", "not", "in", "exists", "val"}) | _SYSDIG_COMPS
 _SYSDIG_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-_SYSDIG_SOURCE = re.compile(r"^[a-z][a-z0-9_]*$")
+# specs/platforms/sysdig-1.1.md#source-registry: source -> policy type.
+SYSDIG_SOURCES: dict[str, str] = {
+    "syscall": "falco",
+    "observation": "falco",
+    "awscloudtrail": "awscloudtrail",
+    "azure_platformlogs": "azure_platformlogs",
+    "azure_entra": "azure_entra",
+    "gcp_auditlog": "gcp_auditlog",
+    "k8s_audit": "k8s_audit",
+    "okta": "okta",
+    "github": "github",
+    "windows": "windows",
+    "guardduty": "guardduty",
+}
+_SYSDIG_SOURCE_FIXITS = {"aws_cloudtrail": "awscloudtrail"}
+# Sources only Sysdig-managed rules may use: Sysdig refuses a custom rule (400).
+SYSDIG_MANAGED_ONLY_SOURCES = frozenset({"observation"})
 
 
 def _blank(value: Any) -> bool:
@@ -660,10 +676,35 @@ def _sysdig_exception_ok(exc: Any) -> bool:
     return all(isinstance(row, list) and len(row) == len(fields) for row in values)
 
 
-def validate_sysdig_block(block: dict[str, Any]) -> list[CheckError]:
-    """The platform::sysdig::1.0 constraint codes that need no Falco parser.
+def _sysdig_policies(policies: Any, path: str) -> list[CheckError]:
+    """`policies`: a non-empty list of distinct positive integer policy ids (sysdig-1.1)."""
+    if policies is None:
+        return []
+    if not isinstance(policies, list):
+        return [CheckError("sysdig_policy_id", "policies is a list of Sysdig policy ids", path)]
+    if not policies:
+        return [CheckError("sysdig_policy_required", "a rule needs at least one policy", path)]
+    errors: list[CheckError] = []
+    seen: set[int] = set()
+    for index, item in enumerate(policies):
+        if isinstance(item, str):
+            errors.append(
+                CheckError("sysdig_policy_name", f"{item!r} is a policy name; run opentide migrate", f"{path}[{index}]")
+            )
+        elif isinstance(item, bool) or not isinstance(item, int) or item < 1:
+            errors.append(CheckError("sysdig_policy_id", f"{item!r} is not a Sysdig policy id", f"{path}[{index}]"))
+        elif item in seen:
+            errors.append(CheckError("sysdig_policy_id", f"policy {item} is listed twice", f"{path}[{index}]"))
+        else:
+            seen.add(item)
+    return errors
 
-    specs/platforms/sysdig-1.0.md#constraints. `sysdig_definition_order` and
+
+def validate_sysdig_block(block: dict[str, Any]) -> list[CheckError]:
+    """The platform::sysdig::1.1 constraint codes that need no Falco parser or tenant.
+
+    specs/platforms/sysdig-1.1.md#constraints, applied to every Sysdig block:
+    a block that still declares platform::sysdig::1.0 is read under 1.1. `sysdig_definition_order` and
     `sysdig_list_in_value` need the Falco tokenizer and are left to opentide.
     """
     errors: list[CheckError] = []
@@ -683,7 +724,12 @@ def validate_sysdig_block(block: dict[str, Any]) -> list[CheckError]:
                     f"{base}.append_to_rule",
                 )
             )
-        set_keys = [key for key in _SYSDIG_TUNING_FORBIDDEN if block.get(key) not in (None, "", [])]
+        # `policies` counts as set even when empty: a tuning joins no policy.
+        set_keys = [
+            key
+            for key in _SYSDIG_TUNING_FORBIDDEN
+            if (key == "policies" and block.get(key) is not None) or block.get(key) not in (None, "", [])
+        ]
         if set_keys:
             errors.append(
                 CheckError(
@@ -696,8 +742,17 @@ def validate_sysdig_block(block: dict[str, Any]) -> list[CheckError]:
     if priority is not None and (not isinstance(priority, str) or priority.upper() not in _SYSDIG_PRIORITIES):
         errors.append(CheckError("sysdig_priority", f"{priority!r} is not a Falco priority", f"{base}.priority"))
     source = block.get("source")
-    if source is not None and (not isinstance(source, str) or not _SYSDIG_SOURCE.match(source)):
-        errors.append(CheckError("sysdig_source", f"{source!r} is not a Falco source name", f"{base}.source"))
+    if source is not None and not isinstance(source, str):
+        errors.append(CheckError("sysdig_source_unknown", f"{source!r} is not a Sysdig source", f"{base}.source"))
+    elif source in SYSDIG_MANAGED_ONLY_SOURCES:
+        errors.append(
+            CheckError("sysdig_source_managed_only", f"Sysdig refuses custom {source!r} rules", f"{base}.source")
+        )
+    elif source is not None and source not in SYSDIG_SOURCES:
+        fixit = _SYSDIG_SOURCE_FIXITS.get(source) if isinstance(source, str) else None
+        hint = f"; Sysdig's name is {fixit!r}" if fixit else ""
+        errors.append(CheckError("sysdig_source_unknown", f"{source!r} is not a Sysdig source{hint}", f"{base}.source"))
+    errors.extend(_sysdig_policies(block.get("policies"), f"{base}.policies"))
     exceptions = block.get("exceptions") or []
     for index, exc in enumerate(exceptions if isinstance(exceptions, list) else [exceptions]):
         if not _sysdig_exception_ok(exc):
@@ -2557,6 +2612,11 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "rule-elastic-esql-index.yaml": "esql_source",
     "rule-search-language.yaml": "search_language",
     "rule-sysdig-tuning-output.yaml": "sysdig_tuning_keys",
+    "rule-sysdig-policy-name.yaml": "sysdig_policy_name",
+    "rule-sysdig-policy-id.yaml": "sysdig_policy_id",
+    "rule-sysdig-policies-empty.yaml": "sysdig_policy_required",
+    "rule-sysdig-source-unknown.yaml": "sysdig_source_unknown",
+    "rule-sysdig-source-observation.yaml": "sysdig_source_managed_only",
     "rule-harfanglab-sigma-and-yara.yaml": "harfanglab_rule_kind",
     "rule-harfanglab-yara-both-forms.yaml": "harfanglab_yara_form",
     "rule-harfanglab-yara-include.yaml": "yara_include",

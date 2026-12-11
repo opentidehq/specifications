@@ -1,6 +1,6 @@
 ---
 spec: workspace
-version: "1.6"
+version: "1.7"
 schema_id: null
 status: normative
 supersedes: null
@@ -45,6 +45,7 @@ Registered objects list: `threat`, `objective`, `rule`.
 | `.opentide/configurations/sharing.toml` | Every sharing integration block (`[[misp]]`) | Yes |
 | `.opentide/states/sharing.jsonl` | Current sharing synchronization ledger. One JSON object per line. Regenerable cache; SHOULD be gitignored. | No |
 | `.opentide/states/deployment/` | Deployment state: one `<uuid>.json` shard (`deployment.state::1.0`) per rule holding the vendor-assigned rule ids per platform and tenant (SentinelOne, CrowdStrike, Sysdig, Bitdefender, Graylog, Exabeam, Google SecOps). Authoritative; MUST be committed. | No |
+| `.opentide/catalogs/sysdig/<tenant>/` | Read-only snapshot of a Sysdig tenant's policies, rule names, macros, and lists, written by `opentide sync sysdig` and read by validation ([sysdig-1.1](platforms/sysdig-1.1.md#tenant-snapshot)). SHOULD be committed. | No |
 | `.opentide/schemas/` | Generated JSON Schema | No |
 | `.opentide/templates/` | Generated YAML templates | No |
 | `.opentide/exports/` | Generated exports | No |
@@ -199,6 +200,7 @@ Object fixtures assume the default layout: rules under `objects/rules/`, etc.
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.7 | 2026-12-10 | `.opentide/catalogs/sysdig/<tenant>/`, the Sysdig tenant snapshot `opentide sync sysdig` writes ([sysdig-1.1](platforms/sysdig-1.1.md#tenant-snapshot), [RFC 0028](../rfcs/0028-sysdig-live-tenant-corrections.md)). |
 | 1.6 | 2026-11-25 | The shard directory no longer lists Microsoft Defender for Endpoint, which is removed; its replacement, `microsoft_defender`, keeps no shard ([RFC 0021](../rfcs/0021-defender-graph-beta-detection-rules.md)). |
 | 1.5 | 2026-10-20 | The production deploy job runs `opentide deploy --strategy RELEASE`; opentide 0.17.0 removed `--plan`. |
 | 1.4 | 2026-10-19 | `objective::1.1` schema and template artifacts beside `objective::1.0` ([RFC 0011](../rfcs/0011-signal-reuse.md)). |
