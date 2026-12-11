@@ -26,7 +26,7 @@ UUID_V4 = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
 )
 REGISTERED_SCHEMAS = frozenset(
-    {"threat::1.0", "objective::1.0", "objective::1.1", "rule::1.0", "rule::1.1"}
+    {"threat::1.0", "objective::1.0", "objective::1.1", "rule::1.0", "rule::1.1", "falco::1.0"}
 )
 RULE_SCHEMAS = frozenset({"rule::1.0", "rule::1.1"})
 OBJECTIVE_SCHEMAS = frozenset({"objective::1.0", "objective::1.1"})
@@ -2725,7 +2725,77 @@ def validate_document(doc: Any, vocabs: dict[str, Vocab]) -> list[CheckError]:
         return validate_threat(doc, vocabs)
     if schema in OBJECTIVE_SCHEMAS or "objective" in doc:
         return validate_objective(doc, vocabs)
+    if schema == "falco::1.0" or (schema not in REGISTERED_SCHEMAS and "falco" in doc):
+        return validate_falco(doc)
     return validate_rule(doc, vocabs)
+
+
+# specs/objects/falco-1.0.md (draft): an organisation's own Falco macro or list.
+FALCO_SYSDIG_KEYS = frozenset({"enabled", "status", "tenants", "flags"})
+_FALCO_APPEND_START = re.compile(r"^\s*(and|or)\b")
+
+
+def validate_falco(doc: dict[str, Any]) -> list[CheckError]:
+    """The falco::1.0 constraint codes that need no Falco parser, workspace or tenant."""
+    errors: list[CheckError] = []
+    schema = _validate_metadata(doc.get("metadata"), errors)
+    if schema is not None and schema != "falco::1.0" and schema in REGISTERED_SCHEMAS:
+        errors.append(CheckError("unknown_schema", f"falco fixture has schema {schema!r}", "metadata.schema"))
+    for key in ("name", "description"):
+        if _blank(doc.get(key)):
+            errors.append(CheckError("missing_field", f"{key} is required", key))
+    body = doc.get("falco")
+    if not isinstance(body, dict):
+        errors.append(CheckError("falco_definition_kind", "falco is a mapping with a macro or a list", "falco"))
+        return errors
+    kinds = [kind for kind in ("macro", "list") if kind in body]
+    append = body.get("append", False)
+    shape_ok = len(kinds) == 1 and isinstance(append, bool)
+    if shape_ok and kinds == ["macro"]:
+        shape_ok = "items" not in body and not _blank(body.get("condition"))
+    elif shape_ok:
+        items = body.get("items")
+        shape_ok = (
+            "condition" not in body
+            and isinstance(items, list)
+            and all(isinstance(i, (str, int, float)) and not isinstance(i, bool) for i in items)
+            and (bool(items) or not append)
+        )
+    if not shape_ok:
+        errors.append(
+            CheckError(
+                "falco_definition_kind",
+                "exactly one of macro (with condition) or list (with items; an append adds at least one)",
+                "falco",
+            )
+        )
+    for kind in kinds:
+        name = body.get(kind)
+        if not isinstance(name, str) or not _SYSDIG_NAME.match(name) or name in _SYSDIG_RESERVED:
+            errors.append(CheckError("falco_definition_name", f"{name!r} is not a Falco macro or list name", f"falco.{kind}"))
+    condition = body.get("condition")
+    if kinds == ["macro"] and append is True and isinstance(condition, str) and condition.strip():
+        if not _FALCO_APPEND_START.match(condition):
+            errors.append(
+                CheckError("falco_append_condition", "an appended condition starts with `and` or `or`", "falco.condition")
+            )
+    configurations = doc.get("configurations")
+    block = configurations.get("sysdig") if isinstance(configurations, dict) else None
+    if (
+        not isinstance(configurations, dict)
+        or set(configurations) != {"sysdig"}
+        or not isinstance(block, dict)
+        or not set(block) <= FALCO_SYSDIG_KEYS
+        or _blank(block.get("status"))
+    ):
+        errors.append(
+            CheckError(
+                "falco_definition_platform",
+                "configurations holds only sysdig, with enabled, status (required), tenants and flags",
+                "configurations",
+            )
+        )
+    return errors
 
 
 def load_yaml(path: Path) -> Any:
@@ -2782,6 +2852,11 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "rule-sysdig-policies-empty.yaml": "sysdig_policy_required",
     "rule-sysdig-source-unknown.yaml": "sysdig_source_unknown",
     "rule-sysdig-source-observation.yaml": "sysdig_source_managed_only",
+    "falco-two-kinds.yaml": "falco_definition_kind",
+    "falco-append-condition.yaml": "falco_append_condition",
+    "falco-definition-name.yaml": "falco_definition_name",
+    "falco-platform-key.yaml": "falco_definition_platform",
+    "falco-platform-other.yaml": "falco_definition_platform",
     "rule-harfanglab-sigma-and-yara.yaml": "harfanglab_rule_kind",
     "rule-harfanglab-yara-both-forms.yaml": "harfanglab_yara_form",
     "rule-harfanglab-yara-include.yaml": "yara_include",

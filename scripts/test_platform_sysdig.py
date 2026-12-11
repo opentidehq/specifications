@@ -368,6 +368,9 @@ class GoldenTests(unittest.TestCase):
         self.assertEqual(
             sorted(path.name for path in GOLDEN.iterdir()),
             [
+                "falco-list-1.0.create.api.json",
+                "falco-list-1.0.update.api.json",
+                "falco-macro-append-1.0.create.api.json",
                 "policy-103.get.json",
                 "rule-sysdig-1.0.api.json",
                 "rule-sysdig-complete-1.1.create.api.json",

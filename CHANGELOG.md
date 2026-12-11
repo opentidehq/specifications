@@ -43,6 +43,11 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - First normative spec, [specs/visibility.md](specs/visibility.md) ([RFC 0013](rfcs/0013-visibility-logsource-is-a-dataset.md), [#63](https://github.com/opentidehq/specifications/issues/63)). A `[[logsources]]` entry's `name` is its dataset (KQL table, Splunk sourcetype, Elastic index pattern), and it may list `columns` as a table keyed by column name (`type`, optional `description`), which the query checks use like the columns of a table they ship. The opentide 0.20.0 keys (`tables`, `indexes`, `sourcetypes`, `macros`, `indices`, `data_views`, `ecs`) now fail validation; `schema_id` stays `visibility::1.0`. Also normative: an undeclared name the implementation does not know keeps `kql_unknown_table` at its profile's severity, and under opt-in a KQL name is checked whatever its case. Fixtures under `fixtures/visibility/`. Corrected 2026-11-03, before release, from a draft with singular dataset keys per system ([#64](https://github.com/opentidehq/specifications/pull/64)).
 
+## falco 1.0
+
+- From the write probes on a tenant ([RFC 0029](rfcs/0029-falco-definitions.md), F10 to F16): Sysdig does not check a definition's `version` and the last writer wins, so the binding records `version` and write safety compares it before and after a `PUT` (`sysdig_falco_changed`, a warning, and `sysdig_falco_overwritten` on read-back); names are immutable; an append with no base and a second base of a name are refused, and those messages map to their codes; Sysdig does not validate a macro's fields, so the engine's offline check is required; deleting a list named inside a value list succeeds and takes its appends (macros not probed), which is why a base is never deleted automatically. Questions 1 to 4 settled.
+- Draft object family `falco::1.0` ([specs/objects/falco-1.0.md](specs/objects/falco-1.0.md), [RFC 0029](rfcs/0029-falco-definitions.md), [opentidehq/opentide#3457](https://github.com/opentidehq/opentide/issues/3457)): an organisation's own Falco macro or list, a base or an append (Sysdig's `user_known_*` and `user_expected_*` hooks included), deployed to Sysdig through `/api/secure/falco/macros` and `/api/secure/falco/lists` with each entry id in deployment state. Definitions deploy before the rules that name them; an append is deleted with its object, and a base is only retired on request (`deploy --retire-definitions`), after checks; validation resolves the workspace's definitions before the snapshot, whose `macros.json` and `lists.json` gain `ids`, `appends`, and `managed` on acceptance. Four constraint codes with five invalid fixtures; three valid fixtures and three request goldens.
+
 ## objective 1.1
 
 - `objective.mitre_attack` is pinned to `att&ck::1.2` (ATT&CK 20.0), as in `objective::1.0` ([opentide#568](https://github.com/opentidehq/opentide/issues/568)).
@@ -367,6 +372,12 @@ Per-spec change history. Breaking changes require a new spec file version and an
 ## platform-defender-for-endpoint 1.0
 
 - `platform::defender_for_endpoint::1.0`. KQL custom detection: `query`, `alert.category`, `impacted_entities`, `scheduling` (`NRT`, `1H`, `3H`, `12H`, `24H`), response actions, and exclusions. Registry load requires `scope`.
+
+## platform-microsoft-defender 1.5
+
+- `opentide deploy --dry-run` reads each Microsoft Defender rule when the tenant's credentials are set ([opentide#3437](https://github.com/opentidehq/opentide/issues/3437)). It signs in and sends `GET {base}/{id}`, never a write, then reports per rule and tenant what a real run would do: `create` on a `404`, `unchanged` when the stored rule is the body, and `update` (or `disable`) with the paths that differ (`changed`) otherwise. A `DISABLEMENT` the tenant lacks is `absent`. The comparison is the Stored rule comparison deploy uses. `--json` gives `outcome` and `changed` on each `changes[]` row; the plan text adds `changes <changed>` to the rule's row.
+- Without credentials a dry run still makes no call. A read that fails (sign-in, connection, or any answer but `200` or `404`) does not fail the dry run: the new warning `microsoft_defender_rule_unread` names the tenant, the rule and Graph's answer, and the rule's plan stays as it was.
+- New section Dry run under Deploy. No block or request body change. Schema id unchanged.
 
 ## platform-microsoft-defender 1.4
 
