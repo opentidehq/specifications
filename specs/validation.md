@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.21"
+version: "1.22"
 schema_id: null
 status: normative
 supersedes: null
@@ -240,11 +240,13 @@ This repository’s CI (`scripts/object_fixtures.py`) is **not** `opentide valid
 | [fixtures/deployment/invalid/google-secops-revision-id.json](../fixtures/deployment/invalid/google-secops-revision-id.json) | `deployment_state_shape` |
 | [fixtures/deployment/invalid/sysdig-policy-name.json](../fixtures/deployment/invalid/sysdig-policy-name.json) | `deployment_state_shape` |
 | [fixtures/deployment/invalid/sysdig-bare-id.json](../fixtures/deployment/invalid/sysdig-bare-id.json) | `deployment_state_shape` |
+| [fixtures/deployment/invalid/sysdig-tuning-false.json](../fixtures/deployment/invalid/sysdig-tuning-false.json) | `deployment_state_shape` |
+| [fixtures/deployment/invalid/sysdig-tuning-policies.json](../fixtures/deployment/invalid/sysdig-tuning-policies.json) | `deployment_state_shape` |
 | [fixtures/deployment/invalid/rule-with-rule-id.yaml](../fixtures/deployment/invalid/rule-with-rule-id.yaml) | `external_id_in_rule` |
 | [fixtures/deployment/invalid/rule-with-rule-id-tenant.yaml](../fixtures/deployment/invalid/rule-with-rule-id-tenant.yaml) | `external_id_in_rule` |
 | [fixtures/deployment/invalid/rule-with-rule-id-bundle.yaml](../fixtures/deployment/invalid/rule-with-rule-id-bundle.yaml) | `external_id_in_rule` |
 
-Deployment fixtures (`scripts/deployment_state_fixtures.py`) are checked against [schemas/deployment.state.1.0.schema.json](../schemas/deployment.state.1.0.schema.json) plus the filename rules the schema cannot see. Each invalid shard fixture is checked under the shard filename the checker assigns to it (a uuid that differs from `object_uuid` for `uuid-mismatch.json`, the uppercase spelling for `noncanonical-uuid.json`, the valid name otherwise). The valid shard must be byte-identical to writer output, and no rule fixture in `fixtures/valid/`, `fixtures/platforms/`, or `fixtures/cross-object/` may carry a legacy external-id key.
+Deployment fixtures (`scripts/deployment_state_fixtures.py`) are checked against [schemas/deployment.state.1.0.schema.json](../schemas/deployment.state.1.0.schema.json) plus the filename rules the schema cannot see. Each invalid shard fixture is checked under the shard filename the checker assigns to it (a uuid that differs from `object_uuid` for `uuid-mismatch.json`, the uppercase spelling for `noncanonical-uuid.json`, the valid name otherwise). Each valid shard must be byte-identical to writer output, and no rule fixture in `fixtures/valid/`, `fixtures/platforms/`, or `fixtures/cross-object/` may carry a legacy external-id key.
 
 Sharing fixtures (`scripts/sharing_fixtures.py`) also prove the merge rule: [override.toml](../fixtures/sharing/valid/override.toml) merged by `name` onto [sharing.toml](../fixtures/sharing/valid/sharing.toml) MUST equal [merged.toml](../fixtures/sharing/valid/merged.toml).
 
@@ -309,12 +311,14 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 | [fixtures/invalid/rule-unknown-schema.yaml](../fixtures/invalid/rule-unknown-schema.yaml) | Fails `schema` (`opentide validate`); checker code `unknown_schema` |
 | [fixtures/cross-object/rule-references-objective.yaml](../fixtures/cross-object/rule-references-objective.yaml) | Passes when sibling objective fixture present |
 | [fixtures/deployment/valid/00000000-0000-4000-8003-000000000010.json](../fixtures/deployment/valid/00000000-0000-4000-8003-000000000010.json) | Valid `deployment.state::1.0` shard in writer form |
+| [fixtures/deployment/valid/00000000-0000-4000-8003-000000000012.json](../fixtures/deployment/valid/00000000-0000-4000-8003-000000000012.json) | Valid shard whose Sysdig binding is a tuning, in writer form |
 | [fixtures/deployment/invalid/rule-with-rule-id-tenant.yaml](../fixtures/deployment/invalid/rule-with-rule-id-tenant.yaml) | Fails `schema` with `external_id_in_rule` |
 
 ## History
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.22 | 2026-12-11 | Deployment-state 1.15: the Sysdig deployment-state fixtures `sysdig-tuning-false.json` and `sysdig-tuning-policies.json`, and the valid tuning shard `00000000-0000-4000-8003-000000000012.json`, are listed. |
 | 1.21 | 2026-12-11 | Sysdig 1.4 ([sysdig-1.1](platforms/sysdig-1.1.md)): `sysdig_policy_name` is removed, and the fixture checker reports a policy given by name as `sysdig_policy_id`; `rule-sysdig-policy-name.yaml` now expects it. The Sysdig deployment-state fixtures `sysdig-policy-name.json` and the new `sysdig-bare-id.json` (deployment-state 1.14) are listed. |
 | 1.20 | 2026-12-10 | Sysdig 1.1 ([sysdig-1.1](platforms/sysdig-1.1.md), [RFC 0028](../rfcs/0028-sysdig-live-tenant-corrections.md)): the fixture checker applies `sysdig_source_unknown` (replacing `sysdig_source`), `sysdig_source_managed_only`, `sysdig_policy_name`, `sysdig_policy_id`, and `sysdig_policy_required`, with one invalid fixture each. |
 | 1.19 | 2026-12-10 | Datadog 1.1 ([RFC 0027](../rfcs/0027-datadog-live-tenant-corrections.md)): the language's new codes and changed severities, the constraint `datadog_case_name`, `datadog_condition_mixed` judged per group, and the tag fixture renamed `rule-datadog-tag.yaml`. |

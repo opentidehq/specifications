@@ -198,6 +198,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Initial normative spec bootstrapped from opentide `deployment.toml`.
 
+## deployment-state 1.15
+
+- A Sysdig binding records `tuning: true` for a tuning and `replaces_tuning: true` while a replacement retires one, so a delete, a prune, or a retire leaves no policy without a `GET` of the rule ([specifications#148](https://github.com/opentidehq/specifications/issues/148)). Absent means false; `false`, and a tuning with policies, fail `deployment_state_shape`. The shard-format row for `sysdig` names `name` and `replaces_name`. The shard JSON Schema's `sysdigTenants` gains both keys; schema id unchanged. New valid fixture `fixtures/deployment/valid/00000000-0000-4000-8003-000000000012.json`; new invalid fixtures `sysdig-tuning-false.json` and `sysdig-tuning-policies.json`.
+
 ## deployment-state 1.14
 
 - A Sysdig binding is only the object form `{id, name, policies, replaces?, replaces_name?}`: a bare decimal string, the form sysdig-1.0 described, fails `deployment_state_shape` and is no longer read as name and policies unknown. Sysdig deploy had no users, so no shard holds one. The shard JSON Schema's `sysdigTenants` drops its `decimalId` branch; schema id unchanged. New invalid fixture `fixtures/deployment/invalid/sysdig-bare-id.json`.
@@ -505,6 +509,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Live query validation through Kibana rule preview, and the Elasticsearch checks (ES|QL pre-flight, aggregation, timestamp, and indicator match fields) before every deploy. No offline check.
 - Fixtures `fixtures/valid/rule-elastic-1.0.yaml`, `fixtures/invalid/rule-elastic-esql-index.yaml`, and `fixtures/platforms/elastic.yaml`.
 
+## platform-sysdig 1.8
+
+- The binding records `tuning` and `replaces_tuning` ([deployment-state 1.15](specs/deployment-state.md)): delete, prune, and a replacement's retire read whether the rule is a tuning from state, never from the tenant. A block that becomes a tuning, or stops being one, is a replacement ([specifications#148](https://github.com/opentidehq/specifications/issues/148)).
+
 ## platform-sysdig 1.7
 
 - With a committed tenant snapshot, a bare macro or list name (and `append_to_rule`) resolves against the block and the snapshot only: the bundled Falco defaults are no longer consulted, since a default the tenant does not serve cannot be used on it. An unknown name stays `falco_unknown_macro`, `falco_unknown_list`, or `falco_unknown_rule`, an error that now names each tenant whose snapshot lacks it. Without a snapshot, unchanged. [falco-1.0](specs/objects/falco-1.0.md) (draft) resolves the same way (opentidehq/opentide#3493).
@@ -689,6 +697,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Publishing organisation from the block override, otherwise `metadata.organisation.uuid`. An object with neither fails. No fallback to the API key's organisation.
 - Distribution derived from `metadata.tlp`. `max_tlp = "red"` shares TLP:RED. No sharing groups, file mode, title prefix, or extra tags in 1.0.
 - `content_hash` is the SHA-256 of the verbatim UTF-8 object document, lowercase hex.
+
+## validation 1.22
+
+- The deployment-state 1.15 fixtures are listed: `sysdig-tuning-false.json`, `sysdig-tuning-policies.json`, and the valid tuning shard `00000000-0000-4000-8003-000000000012.json`. Each valid shard must be in writer form.
 
 ## validation 1.21
 

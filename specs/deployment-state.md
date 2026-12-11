@@ -1,6 +1,6 @@
 ---
 spec: deployment-state
-version: "1.14"
+version: "1.15"
 schema_id: deployment.state::1.0
 status: normative
 supersedes: null
@@ -21,7 +21,7 @@ This spec is the normative text of accepted [RFC 0010](../rfcs/0010-deployment-e
 - SentinelOne, CrowdStrike, Sysdig, Bitdefender, Graylog, Exabeam, Google SecOps, and Datadog vendor identifiers MUST be stored only in `.opentide/states/deployment/<uuid>.json`. A platform block MUST NOT contain `rule_id`, `rule_id_bundle`, or `rule_id::<tenant>`.
 - `<uuid>` MUST be the lowercase canonical form of the rule's `metadata.uuid`, and `object_uuid` MUST equal the filename stem exactly.
 - Tenant keys MUST be non-empty and MUST equal the configured tenant `name` with surrounding whitespace removed. A stored key with leading or trailing whitespace is invalid.
-- External identifiers MUST be JSON strings, except a Sysdig binding, which is an object ([Sysdig bindings](#sysdig-bindings)). SentinelOne and Sysdig identifiers MUST match `0|[1-9][0-9]*`. A Sysdig binding is an object that holds the id, the rule's name, and the policy ids deploy recorded for it ([Sysdig bindings](#sysdig-bindings)); a bare decimal string fails `deployment_state_shape`. Bitdefender and Graylog identifiers MUST match `[0-9a-f]{24}` (lower case; a writer lower-cases the id the vendor returns). Exabeam identifiers MUST be a canonical lower-case UUID, `[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}` (a writer lower-cases the id Exabeam returns). CrowdStrike and Datadog identifiers MUST contain a non-whitespace character and are otherwise stored verbatim. Google SecOps identifiers MUST match `ru_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`.
+- External identifiers MUST be JSON strings, except a Sysdig binding, which is an object ([Sysdig bindings](#sysdig-bindings)). SentinelOne and Sysdig identifiers MUST match `0|[1-9][0-9]*`. A Sysdig binding is an object that holds the id, the rule's name, the policy ids deploy recorded for it, and whether it is a tuning ([Sysdig bindings](#sysdig-bindings)); a bare decimal string fails `deployment_state_shape`. Bitdefender and Graylog identifiers MUST match `[0-9a-f]{24}` (lower case; a writer lower-cases the id the vendor returns). Exabeam identifiers MUST be a canonical lower-case UUID, `[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}` (a writer lower-cases the id Exabeam returns). CrowdStrike and Datadog identifiers MUST contain a non-whitespace character and are otherwise stored verbatim. Google SecOps identifiers MUST match `ru_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`.
 - Writers MUST preserve unknown root keys, change only the addressed platform-and-tenant binding, sort keys at every level, use two-space JSON indentation, and write one trailing newline.
 - Writers MUST remove an empty platform map and MUST delete a shard that holds no binding. A successful delete MUST remove the tenant binding, then an empty platform map, then the file when no binding remains. Readers MAY treat an empty `platforms` object and an empty platform map as no bindings.
 - `.opentide/states/deployment/` MUST be committed. Implementations MUST NOT gitignore it, and MUST NOT gitignore the whole `.opentide/states/` directory.
@@ -87,7 +87,7 @@ Inside `platforms`:
 |--------------|-------------|
 | `sentinel_one` | Canonical decimal integer as a string: no sign, no leading zero (`"12345"`, `"0"`). |
 | `crowdstrike` | The create-response id, verbatim, as a string. MUST contain a non-whitespace character. It is not parsed as an integer. |
-| `sysdig` | An object, `{"id": "<decimal>", "policies": [<int>, …]}`, with an optional `replaces` ([Sysdig bindings](#sysdig-bindings)). Only the object form: a bare decimal string fails `deployment_state_shape`. |
+| `sysdig` | An object, `{"id": "<decimal>", "name": "<rule name>", "policies": [<int>, …]}`, with an optional `tuning`, and `replaces` with `replaces_name` and an optional `replaces_tuning` ([Sysdig bindings](#sysdig-bindings)). Only the object form: a bare decimal string fails `deployment_state_shape`. |
 | `bitdefender` | 24 lower-case hex digits as a string (`"6372b7a3897aaa77ee021642"`). |
 | `graylog` | 24 lower-case hex digits as a string (`"65f1c0de2a3b4c5d6e7f8091"`). |
 | `exabeam` | A lower-case canonical UUID as a string (`"016dbc1d-a727-43df-a143-9546dcc81a5a"`). |
@@ -107,6 +107,10 @@ Sysdig runs a rule only through a policy, and deploy reconciles the rule's polic
 | `policies` | list[integer] | yes | The ids of the policies deploy recorded as desired and that still hold the rule, each at least 1, ascending, distinct. Empty for a tuning and for a disabled rule. |
 | `replaces` | string | no | The id of the rule a replacement is retiring, a canonical decimal integer, until that rule is deleted ([sysdig-1.1](platforms/sysdig-1.1.md#replacement)). |
 | `replaces_name` | string | with `replaces` | That rule's name, non-blank, recorded at the replacement's create. |
+| `tuning` | `true` | no | The rule `id` is a tuning (`append_to_rule`): it shares the tuned rule's name and joins no policy, so a delete or prune leaves no policy and needs no `GET`. `policies` is then empty. |
+| `replaces_tuning` | `true` | no, only with `replaces` | The rule `replaces` names is a tuning, recorded at the replacement's create, so retiring it leaves no policy. |
+
+`tuning` and `replaces_tuning` are written only as `true`, and only when they hold: absent means false, and `false` fails `deployment_state_shape`, so a rule that is not a tuning keeps the binding it had before deployment-state 1.15. A binding with `tuning` and a non-empty `policies` fails `deployment_state_shape`. No released opentide wrote a Sysdig object binding before this revision, so no binding of a tuning lacks the key.
 
 Other keys fail `deployment_state_shape`, and so does a bare canonical decimal string, the form sysdig-1.0 described: Sysdig deploy had no users before sysdig-1.1, so no such binding exists to read. Writers MUST write the object form, with `policies` ascending.
 
@@ -343,6 +347,7 @@ Fixtures: [fixtures/deployment/valid/](../fixtures/deployment/valid/) and [fixtu
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.15 | 2026-12-11 | A Sysdig binding records whether its rule is a tuning (`tuning: true`) and whether the rule a replacement retires is one (`replaces_tuning: true`), so a delete, a prune, or a replacement's retire decides offline whether to leave policies, with no `GET` of the rule ([specifications#148](https://github.com/opentidehq/specifications/issues/148), [sysdig-1.1](platforms/sysdig-1.1.md#deployment-state) 1.8). Absent means false; `false` and a tuning with policies fail `deployment_state_shape`. The shard-format row for `sysdig` names `name` and `replaces_name`. The shard JSON Schema's `sysdigTenants` gains both keys. New valid fixture `00000000-0000-4000-8003-000000000012.json`; new invalid fixtures `sysdig-tuning-false.json` and `sysdig-tuning-policies.json`. Schema id unchanged. |
 | 1.14 | 2026-12-11 | A Sysdig binding is only the object form: a bare decimal string, the form sysdig-1.0 described, fails `deployment_state_shape` and is no longer read as name and policies unknown. Sysdig deploy had no users, so no shard holds one ([sysdig-1.1](platforms/sysdig-1.1.md#deployment-state) 1.4). The shard JSON Schema's `sysdigTenants` drops its `decimalId` branch. New invalid fixture `sysdig-bare-id.json`. Schema id unchanged. |
 | 1.13 | 2026-12-10 | A Sysdig binding is `{id, name, policies, replaces?, replaces_name?}`: the rule id, its deployed name, the policy ids deploy recorded, and the rule a replacement is retiring with its name ([sysdig-1.1](platforms/sysdig-1.1.md#deployment-state), [RFC 0028](../rfcs/0028-sysdig-live-tenant-corrections.md)). The bare id sysdig-1.0 wrote still reads, as name and policies unknown. The shard JSON Schema maps `sysdig` to `sysdigTenants`. Schema id unchanged. |
 | 1.12 | 2026-12-04 | `datadog` is state-backed: the Datadog detection rule id, verbatim, under `platforms.datadog.<tenant>` ([datadog-1.0](platforms/datadog-1.0.md), [RFC 0022](../rfcs/0022-datadog-cloud-siem-platform.md)). The shard JSON Schema maps `datadog` to `verbatimTenants`. Schema id unchanged. |
