@@ -156,7 +156,7 @@ def _validate_pins_introduced(
 def _validate_pin_files() -> list[str]:
     errors: list[str] = []
     key_versions: dict[str, set[str] | None] = {}
-    required = ["threat.toml", "objective.toml", "rule.toml"]
+    required = ["threat.toml", "objective.toml", "rule.toml", "falco.toml"]
     for name in required:
         path = PINS_DIR / name
         if not path.is_file():

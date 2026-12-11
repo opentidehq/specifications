@@ -262,6 +262,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - CI persistence: serialised production jobs, default-branch state overlay, write-back on failure, cancellation, and timeout, per-tenant conflict replay (`deployment_state_conflict`), and a `refs/opentide/deployment-state/<commit>` side ref on every terminal failure.
 - The complete diagnostic catalogue and exit semantics. JSON Schema `schemas/deployment.state.1.0.schema.json` and fixtures under `fixtures/deployment/`.
 
+## metaschema-keywords 1.3
+
+- `schemas/pins/falco.toml` pins `falco::1.0` (draft, [RFC 0029](rfcs/0029-falco-definitions.md)): `metadata.tlp` at `tlp::1.0`, as the other objects pin it. `scripts/validate.py` requires it beside the three object pin files. opentide carries the same file (opentidehq/opentide#3493).
+
 ## metaschema-keywords 1.2
 
 - `signal` model vocabulary for `objective::1.1` `reuse` ([RFC 0011](rfcs/0011-signal-reuse.md)). The `objective` vocabulary bound to `detection_model` keeps listing every objective and every signal defined under one.
