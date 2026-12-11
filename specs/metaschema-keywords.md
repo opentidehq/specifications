@@ -1,6 +1,6 @@
 ---
 spec: metaschema-keywords
-version: "1.3"
+version: "1.4"
 schema_id: null
 status: normative
 supersedes: null
@@ -55,7 +55,7 @@ When `tide.vocab` is `true`, the leaf field name is used as the vocabulary field
 
 #### Schema pin resolution
 
-Each object schema revision (`metadata.schema`, e.g. `threat::1.0`) maintains a vocabulary pin table in `schemas/pins/{threat,objective,rule,falco}.toml` (`falco::1.0`, draft, pins only `metadata.tlp`). Keys are dot-paths to vocab-constrained fields; values are versioned contract identifiers (`field::M.m`).
+Each object schema revision (`metadata.schema`, e.g. `threat::1.0`) maintains a vocabulary pin table in `schemas/pins/{threat,objective,rule}.toml`. Keys are dot-paths to vocab-constrained fields; values are versioned contract identifiers (`field::M.m`).
 
 During JSON Schema generation and validation for schema `S`:
 
@@ -157,6 +157,7 @@ Threat schema `threat::1.0` pins `threat.killchain` to `killchain::1.0` via [sch
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.4 | 2026-12-11 | `schemas/pins/falco.toml` is removed with the `falco::1.0` object family, withdrawn before any release ([RFC 0029](../rfcs/0029-falco-definitions.md) rewritten). |
 | 1.3 | 2026-12-11 | `schemas/pins/falco.toml`: the pin table of `falco::1.0` (draft, [RFC 0029](../rfcs/0029-falco-definitions.md)), `metadata.tlp` at `tlp::1.0`, as the other objects pin it. |
 | 1.2 | 2026-10-19 | `signal` model vocabulary for `objective::1.1` `reuse` ([RFC 0011](../rfcs/0011-signal-reuse.md)). The `objective` vocabulary bound to `detection_model` keeps listing objectives and all their signals. |
 | 1.1 | 2026-06-26 | Versioned `tide.vocab` and schema pin resolution ([RFC 0003](../rfcs/0003-per-key-vocabulary-versioning.md)) |

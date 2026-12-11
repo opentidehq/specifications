@@ -2,13 +2,15 @@
 spec: falco
 version: "1.0"
 schema_id: falco::1.0
-status: draft
+status: deprecated
 supersedes: null
 ---
 
 # Falco definition (`falco::1.0`)
 
 ## Summary
+
+**Withdrawn before any release.** By the user's decision, an organisation's Falco macros and lists are Sysdig tenant configuration, `[[macros]]` and `[[lists]]` in `.opentide/configurations/platforms/sysdig-falco.toml`, specified by [sysdig-falco-1.0](../platforms/sysdig-falco-1.0.md). This object family is not implemented, nothing migrates, and the rest of this page is kept for the record only. Its fixtures and pin table are removed.
 
 A Falco definition is an organisation's own Falco **macro** or **list**, kept as an opentide object and deployed to Sysdig Secure through `/api/secure/falco/macros` and `/api/secure/falco/lists`. It is either a definition of its own (a **base**) or an **append** to a definition that already exists, Sysdig's `user_known_*` and `user_expected_*` hooks included, which is how Sysdig recommends tuning its rules.
 
@@ -312,6 +314,7 @@ Fixtures: [falco-macro-append-1.0.yaml](../../fixtures/valid/falco-macro-append-
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.0 (deprecated) | 2026-12-11 | Withdrawn before any release, by the user's decision: Falco macros and lists are Sysdig configuration, `sysdig-falco.toml` ([sysdig-falco-1.0](../platforms/sysdig-falco-1.0.md), [RFC 0029](../../rfcs/0029-falco-definitions.md) rewritten). The family is removed from workspace (1.9), validation (1.26), and the metaschema pins (1.4); its fixtures are deleted. |
 | 1.0 (draft rev. 5) | 2026-12-11 | Still draft. RFC 0029's rows (b), (c), and (e) are applied in sysdig-1.1 1.12, with their implementation (opentidehq/opentide#3493): rules resolve names through the workspace's definitions, and `sysdig_falco_not_deployed` is reported. A definition deploys to a tenant when it is enabled, its status's strategy is `PREVIEW`, `RELEASE`, or `UNIVERSAL`, and its `tenants` (default every tenant) include it. The deploy rows wait for the definitions' deploy. Resolution runs per reached tenant (the block's `tenants`, else every configured Sysdig tenant, with or without a snapshot); a base that does not deploy to a tenant leaves the name to that tenant's snapshot or defaults, and only a name no step defines there is `sysdig_falco_not_deployed`; an append alone defines no name; appends join after their base in file-path order. |
 | 1.0 (draft rev. 4) | 2026-12-11 | Still draft. RFC 0029's rows that opentidehq/opentide#3513 implements are applied: workspace 1.8 (the family), validation 1.25 (the fixtures), and sysdig-1.1 1.11 (row (d), the snapshot's per-name `ids`, `appends`, and `managed`). Resolution through the workspace's definitions, rows (b), (c), and (e), follows with its implementation; the deploy rows wait for the definitions' deploy. |
 | 1.0 (draft rev. 3) | 2026-12-11 | Still draft: with a committed snapshot, resolution skips the bundled Falco defaults, and an unknown name is an error naming the tenants that lack it (with [sysdig-1.1](../platforms/sysdig-1.1.md) 1.7). |
