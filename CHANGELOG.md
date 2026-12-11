@@ -373,6 +373,12 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - `platform::defender_for_endpoint::1.0`. KQL custom detection: `query`, `alert.category`, `impacted_entities`, `scheduling` (`NRT`, `1H`, `3H`, `12H`, `24H`), response actions, and exclusions. Registry load requires `scope`.
 
+## platform-microsoft-defender 1.5
+
+- `opentide deploy --dry-run` reads each Microsoft Defender rule when the tenant's credentials are set ([opentide#3437](https://github.com/opentidehq/opentide/issues/3437)). It signs in and sends `GET {base}/{id}`, never a write, then reports per rule and tenant what a real run would do: `create` on a `404`, `unchanged` when the stored rule is the body, and `update` (or `disable`) with the paths that differ (`changed`) otherwise. A `DISABLEMENT` the tenant lacks is `absent`. The comparison is the Stored rule comparison deploy uses. `--json` gives `outcome` and `changed` on each `changes[]` row; the plan text adds `changes <changed>` to the rule's row.
+- Without credentials a dry run still makes no call. A read that fails (sign-in, connection, or any answer but `200` or `404`) does not fail the dry run: the new warning `microsoft_defender_rule_unread` names the tenant, the rule and Graph's answer, and the rule's plan stays as it was.
+- New section Dry run under Deploy. No block or request body change. Schema id unchanged.
+
 ## platform-microsoft-defender 1.4
 
 - The Request body says which form an update takes ([#129](https://github.com/opentidehq/specifications/issues/129)). Since [opentide#1891](https://github.com/opentidehq/opentide/issues/1891), an update sends an explicit value for every property a key of the block can remove, so a `PATCH` resets what the block no longer sets: `[]` for every unset entity kind and automated action, `customDetails: {}`, `organizationalScope.deviceGroups: []`, and, for a query that reads a Defender XDR table, the lookback Defender applies to the frequency (`PT4H` at `PT1H`). A create still omits them. New subsection, Unset keys.
