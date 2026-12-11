@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.20"
+version: "1.21"
 schema_id: null
 status: normative
 supersedes: null
@@ -203,7 +203,7 @@ This repository’s CI (`scripts/object_fixtures.py`) is **not** `opentide valid
 | [fixtures/invalid/rule-microsoft-defender-action-target.yaml](../fixtures/invalid/rule-microsoft-defender-action-target.yaml) | `microsoft_defender_action_target` |
 | [fixtures/invalid/rule-microsoft-defender-unknown-key.yaml](../fixtures/invalid/rule-microsoft-defender-unknown-key.yaml) | `unknown_field` |
 | [fixtures/invalid/rule-microsoft-defender-registry-key.yaml](../fixtures/invalid/rule-microsoft-defender-registry-key.yaml) | `microsoft_defender_entity_identifier` |
-| [fixtures/invalid/rule-datadog-method-sequence.yaml](../fixtures/invalid/rule-datadog-method-sequence.yaml) | `datadog_method_unsupported` |
+| [fixtures/invalid/rule-datadog-method-hardcoded.yaml](../fixtures/invalid/rule-datadog-method-hardcoded.yaml) | `datadog_method_unsupported` |
 | [fixtures/invalid/rule-datadog-window.yaml](../fixtures/invalid/rule-datadog-window.yaml) | `datadog_duration` |
 | [fixtures/invalid/rule-datadog-window-order.yaml](../fixtures/invalid/rule-datadog-window-order.yaml) | `datadog_window_order` |
 | [fixtures/invalid/rule-datadog-query-name.yaml](../fixtures/invalid/rule-datadog-query-name.yaml) | `datadog_query_name` |
@@ -214,6 +214,11 @@ This repository’s CI (`scripts/object_fixtures.py`) is **not** `opentide valid
 | [fixtures/invalid/rule-datadog-severity.yaml](../fixtures/invalid/rule-datadog-severity.yaml) | `datadog_severity` |
 | [fixtures/invalid/rule-datadog-case-name.yaml](../fixtures/invalid/rule-datadog-case-name.yaml) | `datadog_case_name` |
 | [fixtures/invalid/rule-datadog-tag.yaml](../fixtures/invalid/rule-datadog-tag.yaml) | `datadog_tag` |
+| [fixtures/invalid/rule-datadog-third-party-case-query.yaml](../fixtures/invalid/rule-datadog-third-party-case-query.yaml) | `datadog_third_party` |
+| [fixtures/invalid/rule-datadog-sequence-one-step.yaml](../fixtures/invalid/rule-datadog-sequence-one-step.yaml) | `datadog_sequence` |
+| [fixtures/invalid/rule-datadog-schedule-timezone.yaml](../fixtures/invalid/rule-datadog-schedule-timezone.yaml) | `datadog_schedule` |
+| [fixtures/invalid/rule-datadog-calculated-field-unscheduled.yaml](../fixtures/invalid/rule-datadog-calculated-field-unscheduled.yaml) | `datadog_calculated_field` |
+| [fixtures/invalid/rule-datadog-rules-not-signals.yaml](../fixtures/invalid/rule-datadog-rules-not-signals.yaml) | `datadog_rule_reference` |
 | [fixtures/sharing/invalid/unknown-distribution.toml](../fixtures/sharing/invalid/unknown-distribution.toml) | `unknown_key` |
 | [fixtures/sharing/invalid/legacy-targets-table.toml](../fixtures/sharing/invalid/legacy-targets-table.toml) | `unknown_key` |
 | [fixtures/sharing/invalid/duplicate-name.toml](../fixtures/sharing/invalid/duplicate-name.toml) | `duplicate_name` |
@@ -313,6 +318,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.21 | 2026-12-11 | Datadog 1.2 ([datadog-1.0](platforms/datadog-1.0.md), [RFC 0030](../rfcs/0030-datadog-third-party-sequence-scheduled-rules.md)): the fixture checker applies `datadog_third_party`, `datadog_sequence`, `datadog_schedule`, `datadog_calculated_field`, and the block form of `datadog_rule_reference`, with one invalid fixture each; the `datadog_method_unsupported` fixture is renamed `rule-datadog-method-hardcoded.yaml`, as `sequence` is now a method. The workspace and deploy forms of `datadog_rule_reference` are left to opentide. |
 | 1.20 | 2026-12-10 | Sysdig 1.1 ([sysdig-1.1](platforms/sysdig-1.1.md), [RFC 0028](../rfcs/0028-sysdig-live-tenant-corrections.md)): the fixture checker applies `sysdig_source_unknown` (replacing `sysdig_source`), `sysdig_source_managed_only`, `sysdig_policy_name`, `sysdig_policy_id`, and `sysdig_policy_required`, with one invalid fixture each. |
 | 1.19 | 2026-12-10 | Datadog 1.1 ([RFC 0027](../rfcs/0027-datadog-live-tenant-corrections.md)): the language's new codes and changed severities, the constraint `datadog_case_name`, `datadog_condition_mixed` judged per group, and the tag fixture renamed `rule-datadog-tag.yaml`. |
 | 1.18 | 2026-12-04 | Datadog Cloud SIEM: `datadog` joins the `--live` allowlist (the rule validation endpoint, and Logs Search for a search); advisories `datadog_condition_mixed` and `datadog_message_template`; the Datadog search syntax diagnostics ([datadog-1.0](platforms/datadog-1.0.md), [RFC 0022](../rfcs/0022-datadog-cloud-siem-platform.md)). The fixture checker applies the Datadog constraint codes. |

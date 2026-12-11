@@ -1806,19 +1806,31 @@ def exabeam_advisories(block: dict[str, Any]) -> list[CheckError]:
 DATADOG_BLOCK_KEYS = frozenset(
     {
         "enabled", "name", "schema", "status", "flags", "tenants", "contributors",
-        "queries", "detection", "cases", "signal", "message", "tags",
+        "queries", "detection", "cases", "signal", "message", "tags", "schedule", "calculated_fields",
     }
 )
 DATADOG_QUERY_KEYS = frozenset(
-    {"query", "name", "from", "group_by", "keep_missing_groups", "count_distinct", "sum", "max", "new_value", "location"}
+    {"query", "name", "from", "group_by", "keep_missing_groups", "count_distinct", "sum", "max", "new_value", "location", "rules"}
 )
 DATADOG_DETECTION_KEYS = frozenset(
     {
         "method", "window", "learning", "learning_threshold", "forget_after", "bucket", "tolerance",
-        "baseline_user_locations", "detect_ip_transitions",
+        "baseline_user_locations", "detect_ip_transitions", "signal_title", "default_severity", "default_notify", "steps",
     }
 )
-DATADOG_CASE_KEYS = frozenset({"name", "condition", "severity", "notify"})
+DATADOG_CASE_KEYS = frozenset({"name", "condition", "severity", "notify", "query"})
+DATADOG_STEP_KEYS = frozenset({"name", "condition", "window", "within"})
+DATADOG_SCHEDULE_KEYS = frozenset({"rrule", "timezone", "start"})
+DATADOG_CALCULATED_FIELD_KEYS = frozenset({"name", "expression"})
+DATADOG_RRULE_FREQS = ("SECONDLY", "MINUTELY", "HOURLY", "DAILY", "WEEKLY", "MONTHLY", "YEARLY")
+DATADOG_RRULE_KEYS = (
+    "FREQ", "UNTIL", "COUNT", "INTERVAL", "BYSECOND", "BYMINUTE", "BYHOUR", "BYDAY", "BYMONTHDAY", "BYYEARDAY",
+    "BYWEEKNO", "BYMONTH", "BYSETPOS", "WKST",
+)
+DATADOG_STEPS = (2, 10)
+DATADOG_CALCULATED_FIELD_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_.\-]*\Z")
+DATADOG_UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z")
+DATADOG_START = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\Z")
 DATADOG_SIGNAL_KEYS = frozenset(
     {"group_by", "keep_alive", "max_duration", "downgrade_non_production", "group_in_notification_title"}
 )
@@ -1832,15 +1844,18 @@ DATADOG_ANOMALY_WINDOW = "30m"
 DATADOG_ANOMALY_PERCENTILES = ("0.95", "0.99", "0.995", "0.999")
 DATADOG_LEARNING_THRESHOLDS = (0, 1)
 DATADOG_LOCATION = "@network.client.geoip"
-DATADOG_METHODS = ("threshold", "new_value", "anomaly", "impossible_travel")
+DATADOG_METHODS = ("threshold", "new_value", "anomaly", "impossible_travel", "third_party", "sequence")
 DATADOG_METHOD_KEYS = {
     "threshold": (),
     "new_value": ("learning", "learning_threshold", "forget_after"),
     "anomaly": ("learning", "bucket", "tolerance"),
     "impossible_travel": ("learning", "baseline_user_locations", "detect_ip_transitions"),
+    "third_party": ("signal_title", "default_severity", "default_notify"),
+    "sequence": ("steps",),
 }
 DATADOG_METHOD_OPTIONS = (
     "learning", "learning_threshold", "forget_after", "bucket", "tolerance", "baseline_user_locations", "detect_ip_transitions",
+    "signal_title", "default_severity", "default_notify", "steps",
 )
 DATADOG_MEASURES = ("count_distinct", "sum", "max", "new_value")
 DATADOG_SEVERITIES = ("info", "low", "medium", "high", "critical")
@@ -1989,9 +2004,9 @@ def datadog_condition_mixed(operators: list[str]) -> bool:
 def _datadog_method_window(detection: dict[str, Any], method: str | None, base: str, errors: list[CheckError]) -> int | None:
     """The window as Datadog holds it: None under new_value (it has none), 30 minutes under anomaly."""
     written = detection.get("window")
-    if method == "new_value":
+    if method in ("new_value", "sequence"):
         if written is not None:
-            errors.append(CheckError("datadog_detection_option", "method: new_value has no window: remove it", f"{base}.detection.window"))
+            errors.append(CheckError("datadog_detection_option", f"method: {method} has no window: remove it", f"{base}.detection.window"))
         return None
     if written is None:
         return DATADOG_WINDOWS[DATADOG_ANOMALY_WINDOW if method == "anomaly" else DATADOG_DEFAULTS["window"]]
@@ -2030,7 +2045,9 @@ def validate_datadog_block(block: dict[str, Any]) -> list[CheckError]:
         errors.append(
             CheckError(
                 "datadog_method_unsupported",
-                f"{written!r} is not a detection method of platform::datadog::1.0 (sequence rules wait for 1.x)",
+                "hardcoded rules are Datadog's own: Datadog creates none for anyone else"
+                if written == "hardcoded"
+                else f"{written!r} is not a detection method of platform::datadog::1.0",
                 f"{base}.detection.method",
             )
         )
@@ -2071,6 +2088,10 @@ def validate_datadog_block(block: dict[str, Any]) -> list[CheckError]:
                 errors.append(CheckError("datadog_detection_option", "tolerance is a whole number, 1 to 5", f"{base}.detection.tolerance"))
         if method == "impossible_travel" and "learning" in detection and detection.get("baseline_user_locations") is False:
             errors.append(CheckError("datadog_detection_option", "learning is the baseline's duration; baseline_user_locations: false turns it off", f"{base}.detection.learning"))
+        if method == "sequence" and detection.get("steps") is None:
+            errors.append(CheckError("datadog_detection_option", "method: sequence needs steps", f"{base}.detection"))
+        if method == "third_party" and "default_severity" in detection and detection["default_severity"] not in DATADOG_SEVERITIES:
+            errors.append(CheckError("datadog_severity", f"{detection['default_severity']!r} is not {', '.join(DATADOG_SEVERITIES)}", f"{base}.detection.default_severity"))
 
     # queries
     names = datadog_query_names(block)
@@ -2115,6 +2136,71 @@ def validate_datadog_block(block: dict[str, Any]) -> list[CheckError]:
                 errors.append(CheckError("datadog_measure", f"location goes with method: impossible_travel, not {method}", f"{path}.location"))
             elif not isinstance(location, str) or not location.strip():
                 errors.append(CheckError("datadog_measure", "location names a field", f"{path}.location"))
+        if method == "third_party":
+            for key in query:
+                if key not in ("query", "group_by"):
+                    errors.append(CheckError("datadog_third_party", f"under third_party a query is a root query: query and group_by only, not {key}", f"{path}.{key}"))
+        if "rules" in query:
+            rules = query["rules"]
+            if query.get("from") != "signals":
+                errors.append(CheckError("datadog_rule_reference", "rules goes with from: signals", f"{path}.rules"))
+            elif not isinstance(rules, list) or not rules:
+                errors.append(CheckError("datadog_rule_reference", "rules lists one or more rule UUIDs", f"{path}.rules"))
+            else:
+                listed: set[str] = set()
+                for at, uuid in enumerate(rules):
+                    if not isinstance(uuid, str) or not DATADOG_UUID.match(uuid) or uuid in listed:
+                        errors.append(CheckError("datadog_rule_reference", f"{uuid!r} is not a rule UUID, or is listed twice", f"{path}.rules[{at}]"))
+                    else:
+                        listed.add(uuid)
+
+    # sequence steps
+    step_names: list[str] = []
+    if method == "sequence" and "steps" in detection:
+        steps = detection["steps"]
+        spath = f"{base}.detection.steps"
+        if not isinstance(steps, list) or not DATADOG_STEPS[0] <= len(steps) <= DATADOG_STEPS[1]:
+            errors.append(CheckError("datadog_sequence", "a sequence has two to ten steps", spath))
+        stepped: set[str] = set()
+        for index, step in enumerate(steps if isinstance(steps, list) else []):
+            path = f"{spath}[{index}]"
+            if not isinstance(step, dict):
+                errors.append(CheckError("invalid_type", "a step is a mapping", path))
+                continue
+            step = _present(step)
+            errors.extend(_unknown_keys(step, DATADOG_STEP_KEYS, path))
+            name = step.get("name")
+            if not isinstance(name, str) or not DATADOG_QUERY_NAME.match(name) or name in step_names:
+                errors.append(CheckError("datadog_sequence", f"{name!r} is not a step name, or names two steps", f"{path}.name"))
+            if isinstance(name, str):
+                step_names.append(name)
+            try:
+                comparisons, _ = parse_datadog_condition(step["condition"]) if isinstance(step.get("condition"), str) else (None, None)
+                if comparisons is None:
+                    raise ValueError("a step's condition is a string")
+                for query_name, _, right in comparisons:
+                    reads = (query_name,) if right[:1].isdigit() else (query_name, right)
+                    for read in reads:
+                        if read not in names:
+                            raise ValueError(f"{read!r} names no query")
+                        stepped.add(read)
+                    if right[:1].isdigit() and "." in right:
+                        raise ValueError("a step compares with whole numbers")
+            except ValueError as exc:
+                errors.append(CheckError("datadog_sequence", str(exc), f"{path}.condition"))
+            for key in ("window", "within"):
+                if key in step and (datadog_window(step[key]) or 0) <= 0:
+                    errors.append(CheckError("datadog_duration", f"a step's {key} is 1m to 1d", f"{path}.{key}"))
+            if index == 0 and "within" in step:
+                errors.append(CheckError("datadog_sequence", "the first step follows no step: remove within", f"{path}.within"))
+            elif index > 0 and "within" not in step:
+                errors.append(CheckError("datadog_sequence", "every step after the first sets within", path))
+            if "window" not in step:
+                errors.append(CheckError("missing_field", "a step has a window", f"{path}.window"))
+        for index, query in enumerate(queries):
+            if names[index] not in stepped:
+                named = isinstance(query, dict) and "name" in query
+                errors.append(CheckError("datadog_sequence", f"no step's condition uses the query {names[index]!r}", f"{base}.queries[{index}].name" if named else f"{base}.queries[{index}]"))
 
     # cases
     cases = block.get("cases") if isinstance(block.get("cases"), list) else []
@@ -2129,7 +2215,12 @@ def validate_datadog_block(block: dict[str, Any]) -> list[CheckError]:
             continue
         case = _present(case)
         errors.extend(_unknown_keys(case, DATADOG_CASE_KEYS, path))
-        if len(cases) > 1:
+        if method == "third_party":
+            if not isinstance(case.get("query"), str) or not case["query"].strip():
+                errors.append(CheckError("datadog_third_party", "under third_party every case has a query", f"{path}.query" if "query" in case else path))
+        elif "query" in case:
+            errors.append(CheckError("datadog_third_party", f"a case's query goes with method: third_party, not {method}", f"{path}.query"))
+        if len(cases) > 1 and method != "third_party":
             label = case.get("name")
             if not isinstance(label, str) or not label.strip():
                 errors.append(CheckError("datadog_case_name", "a rule with several cases names each one", f"{path}.name" if "name" in case else path))
@@ -2140,10 +2231,10 @@ def validate_datadog_block(block: dict[str, Any]) -> list[CheckError]:
         if "severity" in case and case["severity"] not in DATADOG_SEVERITIES:
             errors.append(CheckError("datadog_severity", f"{case['severity']!r} is not {', '.join(DATADOG_SEVERITIES)}", f"{path}.severity"))
         if "condition" not in case:
-            if method == "threshold":
-                errors.append(CheckError("datadog_condition", "method: threshold needs a condition on every case", path))
+            if method in ("threshold", "sequence"):
+                errors.append(CheckError("datadog_condition", f"method: {method} needs a condition on every case", path))
             continue
-        if method in ("new_value", "impossible_travel"):
+        if method in ("new_value", "impossible_travel", "third_party"):
             errors.append(CheckError("datadog_condition", f"method: {method} takes no condition", f"{path}.condition"))
             continue
         any_condition = True
@@ -2157,19 +2248,21 @@ def validate_datadog_block(block: dict[str, Any]) -> list[CheckError]:
             every_condition_read = False
             errors.append(CheckError("datadog_condition", f"the condition does not parse: {exc}", f"{path}.condition"))
             continue
+        known = step_names if method == "sequence" else names
         for query, op, right in comparisons:
             right_is_query = not right[:1].isdigit()
             for read in (query, right) if right_is_query else (query,):
-                if read not in names:
+                if read not in known:
                     every_condition_read = False
-                    errors.append(CheckError("datadog_condition", f"{read!r} names no query: the queries are {', '.join(names)}", f"{path}.condition"))
+                    what = "step" if method == "sequence" else "query"
+                    errors.append(CheckError("datadog_condition", f"{read!r} names no {what}: the {what}s are {', '.join(known)}", f"{path}.condition"))
                 used.add(read)
             if method == "anomaly":
                 if op in ("<", "<="):
                     errors.append(CheckError("datadog_condition", f"{op} is documented for threshold rules only", f"{path}.condition"))
                 if right_is_query or not any(abs(float(right) - float(p)) < 1e-9 for p in DATADOG_ANOMALY_PERCENTILES):
                     errors.append(CheckError("datadog_condition", f"under anomaly, {query} is compared with 0.95, 0.99, 0.995 or 0.999", f"{path}.condition"))
-            elif method == "threshold" and not right_is_query and "." in right:
+            elif method in ("threshold", "sequence") and not right_is_query and "." in right:
                 errors.append(CheckError("datadog_condition", f"under threshold, {query} is compared with a whole number", f"{path}.condition"))
         if "THEN" in operators and window == 0:
             errors.append(CheckError("datadog_condition", "THEN is refused when detection.window is 0", f"{path}.condition"))
@@ -2213,6 +2306,78 @@ def validate_datadog_block(block: dict[str, Any]) -> list[CheckError]:
         problem = datadog_tag_problem(tag) if isinstance(tag, str) else f"{tag!r} is not a tag"
         if problem:
             errors.append(CheckError("datadog_tag", problem, f"{base}.tags[{index}]"))
+    errors.extend(_datadog_schedule(block, base))
+    return errors
+
+
+def datadog_rrule_problem(rrule: Any, start: bool) -> str | None:
+    """specs/platforms/datadog-1.0.md#constraints, `datadog_schedule`: the RRULE's form."""
+    if not isinstance(rrule, str) or not rrule:
+        return "rrule is a recurrence rule such as FREQ=HOURLY;INTERVAL=1"
+    parts: dict[str, str] = {}
+    for part in rrule.split(";"):
+        key, sep, value = part.partition("=")
+        if not sep or not value or key not in DATADOG_RRULE_KEYS or key in parts or value != value.upper():
+            return f"{part!r} is not a KEY=VALUE part of RFC 5545, in upper case, each key once"
+        parts[key] = value
+    if parts.get("FREQ") not in DATADOG_RRULE_FREQS:
+        return f"FREQ is {', '.join(DATADOG_RRULE_FREQS)}"
+    for key in ("INTERVAL", "COUNT"):
+        if key in parts and not re.fullmatch(r"[1-9][0-9]*", parts[key]):
+            return f"{key} is a positive whole number"
+    interval = int(parts.get("INTERVAL", "1"))
+    if start and ((parts["FREQ"] == "SECONDLY" and interval < 1800) or (parts["FREQ"] == "MINUTELY" and interval < 30)):
+        return "with start, runs are at least 30 minutes apart"
+    return None
+
+
+def _datadog_schedule(block: dict[str, Any], base: str) -> list[CheckError]:
+    errors: list[CheckError] = []
+    schedule = block.get("schedule")
+    if isinstance(schedule, dict):
+        schedule = _present(schedule)
+        errors.extend(_unknown_keys(schedule, DATADOG_SCHEDULE_KEYS, f"{base}.schedule"))
+        for key in ("rrule", "timezone"):
+            if key not in schedule:
+                errors.append(CheckError("missing_field", f"schedule needs {key}", f"{base}.schedule.{key}"))
+        if "rrule" in schedule and (problem := datadog_rrule_problem(schedule["rrule"], "start" in schedule)):
+            errors.append(CheckError("datadog_schedule", problem, f"{base}.schedule.rrule"))
+        if "timezone" in schedule:
+            try:
+                from zoneinfo import ZoneInfo
+
+                ZoneInfo(schedule["timezone"])
+            except Exception:  # noqa: BLE001 - any failure means not an IANA zone name
+                errors.append(CheckError("datadog_schedule", f"{schedule['timezone']!r} is not an IANA time zone", f"{base}.schedule.timezone"))
+        if "start" in schedule:
+            start = schedule["start"]
+            ok = isinstance(start, str) and DATADOG_START.match(start)
+            if ok:
+                try:
+                    datetime.strptime(start, "%Y-%m-%dT%H:%M:%S")
+                except ValueError:
+                    ok = False
+            if not ok:
+                errors.append(CheckError("datadog_schedule", "start is YYYY-MM-DDThh:mm:ss, local time, no offset", f"{base}.schedule.start"))
+    fields = block.get("calculated_fields")
+    if fields is not None:
+        if schedule is None:
+            errors.append(CheckError("datadog_calculated_field", "calculated fields go with a schedule", f"{base}.calculated_fields"))
+        seen: set[str] = set()
+        for index, field in enumerate(fields if isinstance(fields, list) else []):
+            path = f"{base}.calculated_fields[{index}]"
+            if not isinstance(field, dict):
+                errors.append(CheckError("invalid_type", "a calculated field is a mapping", path))
+                continue
+            errors.extend(_unknown_keys(_present(field), DATADOG_CALCULATED_FIELD_KEYS, path))
+            name = field.get("name")
+            if not isinstance(name, str) or not DATADOG_CALCULATED_FIELD_NAME.match(name) or name in seen:
+                errors.append(CheckError("datadog_calculated_field", f"{name!r} is not a calculated field name, or names two", f"{path}.name"))
+            else:
+                seen.add(name)
+            expression = field.get("expression")
+            if not isinstance(expression, str) or not expression.strip():
+                errors.append(CheckError("datadog_calculated_field", "expression is not blank", f"{path}.expression"))
     return errors
 
 
@@ -2646,7 +2811,7 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "rule-microsoft-defender-action-target.yaml": "microsoft_defender_action_target",
     "rule-microsoft-defender-unknown-key.yaml": "unknown_field",
     "rule-microsoft-defender-registry-key.yaml": "microsoft_defender_entity_identifier",
-    "rule-datadog-method-sequence.yaml": "datadog_method_unsupported",
+    "rule-datadog-method-hardcoded.yaml": "datadog_method_unsupported",
     "rule-datadog-window.yaml": "datadog_duration",
     "rule-datadog-window-order.yaml": "datadog_window_order",
     "rule-datadog-query-name.yaml": "datadog_query_name",
@@ -2657,4 +2822,9 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "rule-datadog-severity.yaml": "datadog_severity",
     "rule-datadog-case-name.yaml": "datadog_case_name",
     "rule-datadog-tag.yaml": "datadog_tag",
+    "rule-datadog-third-party-case-query.yaml": "datadog_third_party",
+    "rule-datadog-sequence-one-step.yaml": "datadog_sequence",
+    "rule-datadog-schedule-timezone.yaml": "datadog_schedule",
+    "rule-datadog-calculated-field-unscheduled.yaml": "datadog_calculated_field",
+    "rule-datadog-rules-not-signals.yaml": "datadog_rule_reference",
 }
