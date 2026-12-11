@@ -27,12 +27,13 @@ Configuration load:
 - A name MUST match `^[A-Za-z_][A-Za-z0-9_]*$` and MUST NOT be a Falco operator or keyword (`falco_definition_name`).
 - An appended macro's condition MUST start with the word `and` or `or` (`falco_append_condition`, the code opentide's engine reports for a rule tuning): Sysdig joins a name's entries with a single space, base first.
 - Among the enabled entries, a (kind, name, append) MUST appear at most once per tenant, and a macro and a list MUST NOT share a name on a tenant (`sysdig_falco_duplicate`). One name MAY have several entries of one kind and append flag when their tenants are disjoint.
+- **One append per name and tenant.** The file holds at most one enabled append to a (kind, name) on a tenant; this is a limit, not an oversight: teams that each want to tune a hook merge their exclusions into that one entry's condition or items. A second is `sysdig_falco_duplicate`.
 - On a tenant, the enabled entries MUST NOT name each other in a cycle (`falco_definition_cycle`).
 - An entry with `enabled = false` is read as absent: it defines nothing, and its tenants keep no entry of it.
 
 Resolution:
 
-- A bare name in a rule's condition, in a macro's condition, or in an exception value MUST be resolved for each tenant the rule deploys to, in this order: the rule block's own `macros` and `lists`; then the file's enabled entries for that tenant; then the tenant's [snapshot](sysdig-1.1.md#tenant-snapshot); then, only for a tenant without a committed snapshot, the bundled Falco defaults ([Resolution](#resolution)).
+- A bare name in a rule's condition or exception values MUST be resolved for each tenant the rule deploys to, and a bare name in a file macro's condition for each tenant the entry is defined on, in this order: the rule block's own `macros` and `lists`; then the file's enabled entries for that tenant; then the tenant's [snapshot](sysdig-1.1.md#tenant-snapshot); then, only for a tenant without a committed snapshot, the bundled Falco defaults ([Resolution](#resolution)).
 - A name that the file defines for another tenant, where no step defines it for a tenant the rule deploys to, MUST fail with `sysdig_falco_not_deployed`, naming that tenant.
 
 Deploy:
@@ -49,7 +50,7 @@ Deploy:
 
 ### File
 
-`.opentide/configurations/platforms/sysdig-falco.toml`, beside `platforms/sysdig.toml` ([workspace](../workspace.md)). The file is optional: without it, the workspace defines no macro or list. Its contract is `sysdig.falco::1.0`; the file carries no `schema` key. It holds two arrays of tables, written one `[[lists]]` or `[[macros]]` table per entry. Entries are read in file order, which is the order of a name's appends ([Resolution](#resolution)).
+`.opentide/configurations/platforms/sysdig-falco.toml`, beside `platforms/sysdig.toml` ([workspace](../workspace.md)). The file is optional: without it, the workspace defines no macro or list. Its contract is `sysdig.falco::1.0`; the file carries no `schema` key. It holds two arrays of tables, written one `[[lists]]` or `[[macros]]` table per entry.
 
 ### `[[lists]]`
 
@@ -95,7 +96,7 @@ Per tenant a rule deploys to, a bare name resolves at the first step that holds 
 | Order | Source | Holds |
 |-------|--------|-------|
 | 1 | The rule block's `macros` and `lists` | Private to the rule, expanded at deploy |
-| 2 | The file's enabled bases for the tenant | The organisation's names, each joined with the file's enabled appends to it for the tenant. An append alone defines no name |
+| 2 | The file's enabled bases for the tenant | The organisation's names, each joined with the file's enabled append to it for the tenant, if any. An append alone defines no name |
 | 3 | The tenant's snapshot (`macros.json`, `lists.json`) | Every name the tenant serves, with its entry ids, which of them append, and which Sysdig manages ([Snapshot](#snapshot)) |
 | 4 | The bundled Falco default macros and lists, only for a tenant without a committed snapshot | Upstream Falco |
 
@@ -105,7 +106,13 @@ The tenants a rule deploys to are those its block's `tenants` names, else every 
 - **An append alone defines no name.** A name with only appends in the file resolves at the step that holds its base. When no step holds a base, the name is unknown in the rule (`falco_unknown_macro` or `falco_unknown_list`), and the append is `sysdig_falco_base_missing`.
 - **A name none of the steps defines**, and the file defines for no tenant, is `falco_unknown_macro` or `falco_unknown_list`: an error with a snapshot, naming each tenant whose snapshot lacks it, and a warning without one.
 
-A name's text, for hover and for the checks that read it, is its base's text followed by the file's appends to it for the tenant, in file order: a macro's conditions joined with a single space, a list's items concatenated. A snapshot base already holds the appends deployed to it; an append of the file follows that text.
+A name's text on a tenant, for hover and for the checks that read it, counts each entry once. It is, joined as Sysdig joins them (a macro's conditions with a single space, a list's items concatenated):
+
+1. the base's own text: the file's base for the tenant, else the snapshot's base entry (the id of the name that is not an append, from the snapshot's per-entry `entries`);
+2. the snapshot's appends to the name whose ids the tenant's [state file](#deployment-state) does not record, in id order: Sysdig's, and those someone else made;
+3. the file's append for the tenant, if any.
+
+The snapshot's appends that the state file records are the deployed copies of the file's own entries, and are left out: the file's current text stands in for them. A snapshot written before sysdig-1.1 1.13 has no per-entry text; with one, the text is the snapshot's joined text, followed by the file's append only when the state file records no append of the name.
 
 A base of the file shadows the snapshot's text for its name only when the snapshot's entries for that name are the base's own recorded id and appends: the joined text then holds the last deployed copy. Otherwise a base whose name the snapshot holds with another base is `sysdig_falco_name_taken`.
 
@@ -234,7 +241,7 @@ A dry run sends nothing: it shows each entry's body per tenant, its place in the
 
 #### Snapshot
 
-sysdig-1.1's snapshot (1.11) records per name in `macros.json` and `lists.json` `ids` (every entry of the name), `appends` (the ids among them that append), and `managed` (the ids among them whose `origin` is `Sysdig`), beside the joined `condition` or `items`. The snapshot stays the tenant's truth: a deployed entry appears in it like any other, so a deploy that changes entries leaves the committed snapshot behind, and `sync sysdig --check` reports `sysdig_snapshot_drift` until the next sync.
+sysdig-1.1's snapshot records per name in `macros.json` and `lists.json` `ids` (every entry of the name), `appends` (the ids among them that append), and `managed` (the ids among them whose `origin` is `Sysdig`), beside the joined `condition` or `items` (1.11), and `entries`, each entry's own `id` and `condition` or `items` (1.13), so a name's text counts each entry once ([Resolution](#resolution)). The snapshot stays the tenant's truth: a deployed entry appears in it like any other, so a deploy that changes entries leaves the committed snapshot behind, and `sync sysdig --check` reports `sysdig_snapshot_drift` until the next sync.
 
 ### Diagnostics
 
@@ -244,7 +251,7 @@ sysdig-1.1's snapshot (1.11) records per name in `macros.json` and `lists.json` 
 | `sysdig_falco_tenant` | error | An entry names a tenant that is not a Sysdig tenant of `platforms/sysdig.toml` |
 | `falco_definition_name` | error | A name that is not a Falco identifier, or is a keyword |
 | `falco_append_condition` | error | An appended macro's condition does not start with `and` or `or` |
-| `sysdig_falco_duplicate` | error | Two enabled entries of one kind, name, and append flag on a tenant, or a macro and a list of one name on a tenant |
+| `sysdig_falco_duplicate` | error | Two enabled entries of one kind, name, and append flag on a tenant (so two appends to one name on a tenant), or a macro and a list of one name on a tenant |
 | `falco_definition_cycle` | error | Entries that name each other in a cycle on a tenant |
 | `sysdig_falco_not_deployed` | error | A rule names a name the file defines for other tenants only, and no step defines it for a tenant the rule deploys to |
 | `sysdig_falco_name_taken` | error (warning offline) | A base whose name the tenant already defines with another base, Sysdig's or an unrecorded one included |
@@ -302,7 +309,7 @@ append = true
 enabled = true
 ```
 
-Fixtures: [sysdig-falco.toml](../../fixtures/platforms/sysdig-falco/valid/sysdig-falco.toml) (every key), [sysdig-falco-minimal.toml](../../fixtures/platforms/sysdig-falco/valid/sysdig-falco-minimal.toml), [sysdig-falco-split.toml](../../fixtures/platforms/sysdig-falco/valid/sysdig-falco-split.toml) (one name on disjoint tenants); invalid fixtures under [fixtures/platforms/sysdig-falco/invalid/](../../fixtures/platforms/sysdig-falco/invalid/), one code each; requests [sysdig-falco-list.create.api.json](../../fixtures/platforms/sysdig/sysdig-falco-list.create.api.json), [sysdig-falco-list.update.api.json](../../fixtures/platforms/sysdig/sysdig-falco-list.update.api.json), [sysdig-falco-macro-append.create.api.json](../../fixtures/platforms/sysdig/sysdig-falco-macro-append.create.api.json).
+Fixtures: [sysdig-falco.toml](../../fixtures/platforms/sysdig-falco/valid/sysdig-falco.toml) (every key), [sysdig-falco-minimal.toml](../../fixtures/platforms/sysdig-falco/valid/sysdig-falco-minimal.toml), [sysdig-falco-split.toml](../../fixtures/platforms/sysdig-falco/valid/sysdig-falco-split.toml) (one name on disjoint tenants), [sysdig-falco-append-snapshot-base.toml](../../fixtures/platforms/sysdig-falco/valid/sysdig-falco-append-snapshot-base.toml) (an append whose base only the tenant holds); invalid fixtures under [fixtures/platforms/sysdig-falco/invalid/](../../fixtures/platforms/sysdig-falco/invalid/), one code each; requests [sysdig-falco-list.create.api.json](../../fixtures/platforms/sysdig/sysdig-falco-list.create.api.json), [sysdig-falco-list.update.api.json](../../fixtures/platforms/sysdig/sysdig-falco-list.update.api.json), [sysdig-falco-macro-append.create.api.json](../../fixtures/platforms/sysdig/sysdig-falco-macro-append.create.api.json).
 
 ## History
 

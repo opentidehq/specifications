@@ -539,7 +539,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## platform-sysdig 1.13
 
-- Resolution through the organisation's Falco definitions, `sysdig-falco.toml` (RFC 0029 rewritten, rows (b), (c), (e); opentidehq/opentide#3493): for each tenant the rule deploys to (the block's `tenants`, else every Sysdig tenant, with or without a snapshot), block, then the file's enabled entries for the tenant (bases with their appends in file order), then the tenant's snapshot or, without one, the bundled defaults. A name the file defines for other tenants only, which no step defines for a tenant the rule deploys to, is `sysdig_falco_not_deployed`, an error. An append alone defines no name.
+- Resolution through the organisation's Falco definitions, `sysdig-falco.toml` (RFC 0029 rewritten, rows (b), (c), (e); opentidehq/opentide#3493): for each tenant the rule deploys to (the block's `tenants`, else every Sysdig tenant, with or without a snapshot), block, then the file's enabled entries for the tenant (bases with their one append), then the tenant's snapshot or, without one, the bundled defaults. A name the file defines for other tenants only, which no step defines for a tenant the rule deploys to, is `sysdig_falco_not_deployed`, an error. An append alone defines no name. The snapshot's `macros.json` and `lists.json` gain `entries` (each entry's own text), so a name's text counts each entry once.
 
 ## platform-sysdig 1.11
 

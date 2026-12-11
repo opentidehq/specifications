@@ -176,7 +176,7 @@ configurations:
 | `append` | boolean | no | `false` | — | `append` | Add an entry to an existing name |
 | `enabled` | boolean | no | `true` | — | none | `false` reads the entry as absent |
 
-**Settled: the shape.** Two arrays of tables, because a macro and a list differ by payload and endpoint, and the table's name says which. One name MAY appear in several entries of one kind and append flag when their tenants are disjoint, which is how tenants differ. A (kind, name, append) twice on one tenant is an error.
+**Settled: the shape.** Two arrays of tables, because a macro and a list differ by payload and endpoint, and the table's name says which. One name MAY appear in several entries of one kind and append flag when their tenants are disjoint, which is how tenants differ. A (kind, name, append) twice on one tenant is an error. So the file holds at most one append to a name on a tenant: a stated limit. Teams that each want to tune a hook merge their exclusions into that one entry, which keeps the hook's text one reviewable condition and needs no ordering between appends.
 
 ### 5. Validation
 
@@ -373,7 +373,7 @@ A dry run sends nothing. It shows each entry's body per tenant and its place in 
 **Resolution, per tenant a rule deploys to** (the block's `tenants`, else every Sysdig tenant):
 - **Order.** The block's own definitions, then the file's enabled entries for the tenant, then the snapshot, then the bundled Falco defaults only without a snapshot.
 - **Defined only elsewhere.** A name the file defines for other tenants only resolves on this tenant through its snapshot or defaults. It is `sysdig_falco_not_deployed` only when no step defines it for a tenant the rule deploys to.
-- **Appends.** An append alone defines no name. A name's text is its base's, followed by the file's appends for the tenant in file order. An append's base resolves in the file, then the snapshot, with the bundled defaults as a fallback only without a snapshot.
+- **Appends.** An append alone defines no name. A name's text counts each entry once: the base's own text, then the snapshot's appends the tenant's state file does not record (Sysdig's and others'), then the file's one append for the tenant. The snapshot's per-entry `entries` (sysdig-1.1 1.13) gives each entry's own text. An append's base resolves in the file, then the snapshot, with the bundled defaults as a fallback only without a snapshot.
 - **Checking an append.** The engine parses its base's text followed by the append's, as Sysdig joins them (with `(never_true)` when the base text is unknown).
 
 **Settled: the snapshot** (the issue's open question 4, and the first draft's question 6). Offline checks need more than a name and joined text (F9). Without ids, `sysdig_falco_name_taken` would fire on our own deployed base, and nothing would tell Sysdig's bases or others' appends apart. `macros.json` and `lists.json` record per name (sysdig-1.1 1.11), as `rules.json` and `policies.json` already do:
@@ -395,7 +395,8 @@ A base of the file then shadows the snapshot's text only when the snapshot's ent
 | [sysdig-falco.toml](../fixtures/platforms/sysdig-falco/valid/sysdig-falco.toml) | Every key; equal to [§2](#2-complete-block) and the spec's example | `test_platform_sysdig_falco` |
 | [sysdig-falco-minimal.toml](../fixtures/platforms/sysdig-falco/valid/sysdig-falco-minimal.toml) | The smallest entry; equal to [§3](#3-minimal-block) | `test_platform_sysdig_falco` |
 | [sysdig-falco-split.toml](../fixtures/platforms/sysdig-falco/valid/sysdig-falco-split.toml) | One name on disjoint tenants; a disabled entry counts as absent | `test_platform_sysdig_falco` |
-| `fixtures/platforms/sysdig-falco/invalid/*.toml` | One trigger each, its code on the first line | `test_platform_sysdig_falco` |
+| [sysdig-falco-append-snapshot-base.toml](../fixtures/platforms/sysdig-falco/valid/sysdig-falco-append-snapshot-base.toml) | An append whose base only the tenant's snapshot holds | `test_platform_sysdig_falco` |
+| `fixtures/platforms/sysdig-falco/invalid/*.toml` | One trigger each, its code on the first line: shape (unknown key, payload of the other kind, missing or empty `tenants`, an appended list with no item), unknown tenant, name, append condition, duplicate (two bases; a macro and a list of one name), cycle | `test_platform_sysdig_falco` |
 | `sysdig-falco-list.{create,update}.api.json`, `sysdig-falco-macro-append.create.api.json` | The requests of [§7](#7-request), derived from the complete fixture | `test_platform_sysdig_falco` |
 
 ### 12. Upgrade
@@ -451,7 +452,7 @@ Still open:
   - `test_rfc_platform_checklist` checks this RFC.
 - In opentide:
   - the file's load and constraints;
-  - resolution per tenant, with and without a snapshot (not deployed, append alone, file order);
+  - resolution per tenant, with and without a snapshot (not deployed, append alone, each entry counted once);
   - the snapshot's per-name fields;
   - deploy ordering, renames as new keys, the retire checks, adoption, and the per-tenant state file, against a recorded Sysdig double.
 - Live, run on 2026-12-11 (P1 to P7, F10 to F16), on `opentide_scratch_*` names only, cleaned up:
