@@ -509,6 +509,14 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Live query validation through Kibana rule preview, and the Elasticsearch checks (ES|QL pre-flight, aggregation, timestamp, and indicator match fields) before every deploy. No offline check.
 - Fixtures `fixtures/valid/rule-elastic-1.0.yaml`, `fixtures/invalid/rule-elastic-esql-index.yaml`, and `fixtures/platforms/elastic.yaml`.
 
+## platform-sysdig 1.9
+
+- Corrected from EU3, 11 December 2026:
+  - `falco_modifier_unsupported` covers every source. `= anyof (...)` was refused with `unexpected token after 'anyof'` on the Linux agent 14.8.2 (`syscall`, `k8s_audit`) and on falcocloud 0.1.5 (`okta`, `awscloudtrail`) (opentidehq/opentide#3499).
+  - `evt.around[N]` takes only `=` (`falco_operator_type`).
+  - New Field validation section. An unserved field is `falco_unknown_field`, an error, with two exceptions that are warnings: under `azure_platformlogs`, which Sysdig does not validate, and in an `awscloudtrail` output, which Sysdig does not validate (opentidehq/opentide#3498).
+- Delete and prune drops the branch for a binding without `replaces_name`, which deployment state refuses.
+
 ## platform-sysdig 1.8
 
 - The binding records `tuning` and `replaces_tuning` ([deployment-state 1.15](specs/deployment-state.md)): delete, prune, and a replacement's retire read whether the rule is a tuning from state, never from the tenant. A block that becomes a tuning, or stops being one, is a replacement ([specifications#148](https://github.com/opentidehq/specifications/issues/148)).
