@@ -487,6 +487,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - The rule comparison always compares `details.exceptions` and `details.minimumEngineVersion`, absent meaning `[]` and unset: the sentence "a key the body leaves out is not compared" let a block that dropped its last exception be judged unchanged and never sent, so the tenant kept an exception that suppresses alerts. Only keys a body's kind never sends (a tuning's `output`, `priority`, `source`) are left out. Correction; no schema change.
 - Source registry corrected against the tenant's field lists: `awscloudtrail` serves no `aws.` field (the ten `aws.` fields are served only for the refused `aws_cloudtrail`), and its 96 entries are 94 distinct names; `k8s_audit` serves `ka.` and no `k8s.` field. Correction; no schema change.
 - `opentide sync sysdig` writes `meta.json` only when another snapshot file changed: a re-sync of an unchanged tenant writes nothing (it said `taken` changed on every sync, which made each scheduled sync commit a diff). Clarification; no schema change.
+- `meta.json` is also written when its `tenant` or `url` no longer matches the tenant's setup (a changed URL left the old one recorded), and `url` never records a user, password, query, or fragment: the snapshot is committed, and a URL can carry credentials. Clarification; no schema change.
 
 ## platform-sysdig 1.2
 
