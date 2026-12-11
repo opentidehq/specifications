@@ -1,6 +1,6 @@
 ---
 spec: platform-sysdig
-version: "1.7"
+version: "1.9"
 schema_id: platform::sysdig::1.1
 status: normative
 supersedes: sysdig-1.0.md
@@ -31,8 +31,12 @@ Static validation (`opentide validate`) and registry load:
 - `policies`, when set, MUST be a non-empty list of distinct positive integers, each a Sysdig policy id. A string (a policy name, as sysdig-1.0 took it), a boolean, or any other item that is not a positive integer fails with `sysdig_policy_id`, and so does an id listed twice. An empty list fails with `sysdig_policy_required`.
 - Unknown keys MUST fail, at the block root and inside every object in the field tables.
 - Legacy external-id keys (`rule_id`, `rule_id_bundle`, `rule_id::<tenant>`) at the block root MUST fail with `external_id_in_rule` ([External rule ids](index.md#external-rule-ids)). Registry load drops those keys and passes every other key to the model.
-- Field names in `condition`, `macros[].condition`, `output`, and `exceptions[].fields` name Falco fields. A field the [field catalogue](#source-registry) does not have for the block's `source` is an error, because Falco refuses to load the rule; a source without a public field reference (`observation`, reachable only through a tuning) is a warning, once per block ([Falco language](#falco-language)).
-- `condition` and `macros[].condition` SHOULD be checked offline by the analysis engine, as the KQL, SPL, and Lucene blocks are. A Falco syntax error is an error. On Sysdig, the modifiers `anyof`, `allof`, and `oneof` are an error under `syscall` and `windows` (`falco_modifier_unsupported`), in a condition and in exception `comps` alike: Sysdig documents them for agentless sources only, and its field reference lists no `modifierOperators` for those sources' fields. An `evt.type` value the catalogue does not know is `falco_unknown_event`, whose severity is per platform: a warning under a Sysdig block, because Sysdig's own rules use undocumented event types such as `dns`. Under `source: k8s_audit`, `in`, `intersects`, and `pmatch` followed by a bare word or list name instead of a list in parentheses are an error (`falco_bare_list_operand`): libsinsp accepts `ka.verb in create`, but Sysdig's `k8s_audit` validator refuses it at deploy.
+- Field names in `condition`, `macros[].condition`, `output`, and `exceptions[].fields` name Falco fields. A field the [field catalogue](#source-registry) does not have for the block's `source` is an error (`falco_unknown_field`), because Sysdig refuses to create the rule. Two exceptions are warnings, because Sysdig accepts the rule:
+  - under `azure_platformlogs`, anywhere in the block, since Sysdig runs no field validator for that source;
+  - under `awscloudtrail`, in `output` only, since Sysdig does not validate that source's outputs.
+
+  A source without a public field reference (`observation`, reachable only through a tuning) is a warning, once per block ([Falco language](#falco-language), [Field validation](#field-validation)).
+- `condition` and `macros[].condition` SHOULD be checked offline by the analysis engine, as the KQL, SPL, and Lucene blocks are. A Falco syntax error is an error. On Sysdig, the modifiers `anyof`, `allof`, and `oneof` are an error under every source (`falco_modifier_unsupported`), in a condition and in exception `comps` alike. libsinsp parses them, and Sysdig documents them for agentless sources, but Sysdig's validators refuse them. On EU3 on 11 December 2026, `= anyof (...)` was refused with `unexpected token after 'anyof'` by the Linux agent's validator (14.8.2) for `syscall` and `k8s_audit`, and by falcocloud 0.1.5 for `okta` and `awscloudtrail`. `evt.around[N]` takes only `=` (`falco_operator_type`), as libsinsp requires: on the same tenant, `evt.around[1] != 5` was refused and `evt.around[1] = 5` accepted. An `evt.type` value the catalogue does not know is `falco_unknown_event`, whose severity is per platform: a warning under a Sysdig block, because Sysdig's own rules use undocumented event types such as `dns`. Under `source: k8s_audit`, `in`, `intersects`, and `pmatch` followed by a bare word or list name instead of a list in parentheses are an error (`falco_bare_list_operand`): libsinsp accepts `ka.verb in create`, but Sysdig's `k8s_audit` validator refuses it at deploy.
 - A bare name in a condition that the block does not define MUST be resolved against the block's own macros and lists, then, when the tenant has a committed [snapshot](#tenant-snapshot), against the snapshot only: the bundled Falco default macros and lists are not consulted, because a default the tenant does not serve cannot be used on it. Without a snapshot, the bundled defaults follow the block. A name that is not found is `falco_unknown_macro` or `falco_unknown_list`: an error when a snapshot is committed, naming each tenant the rule deploys to whose snapshot lacks it, and a warning without one. The same holds for `append_to_rule` and `falco_unknown_rule`.
 - With a tenant configured, validation MUST resolve each new rule's policies ([Policy resolution](#policy-resolution)) and MUST report `sysdig_policy_required` when the result is empty. With a committed snapshot it MUST also report `sysdig_policy_type_mismatch` and `sysdig_policy_managed` offline, and SHOULD report `sysdig_policy_missing`, `sysdig_policy_renamed`, and `sysdig_policy_disabled` as warnings. `opentide validate --live` reads the tenant and reports `sysdig_policy_missing` and `sysdig_rule_name_taken` as errors.
 
@@ -180,7 +184,7 @@ The condition is a Falco filter expression, as libsinsp parses and compiles it (
 | Numeric | `<`, `<=`, `>`, `>=` |
 | String | `=`, `==`, `!=`, `contains`, `icontains`, `bcontains`, `startswith`, `bstartswith`, `endswith`, `glob`, `iglob`, `regex` |
 | List | `in`, `intersects`, `pmatch` |
-| Modifier | `oneof`, `anyof`, `allof`, after `=`, `==`, `!=`, `contains`, `icontains`, `bcontains`, `startswith`, `bstartswith`, `endswith`, `glob`, `iglob`, or `regex`, before a value list: `ct.name startswith anyof (Put, Delete)`. On Sysdig, agentless sources only (`falco_modifier_unsupported`) |
+| Modifier | `oneof`, `anyof`, `allof`, after `=`, `==`, `!=`, `contains`, `icontains`, `bcontains`, `startswith`, `bstartswith`, `endswith`, `glob`, `iglob`, or `regex`, before a value list: `ct.name startswith anyof (Put, Delete)`. On Sysdig, no source accepts them (`falco_modifier_unsupported`) |
 
 Word operators need a blank after them; symbols do not.
 
@@ -190,13 +194,25 @@ Word operators need a blank after them; symbols do not.
 
 #### Compile checks
 
-The engine reports as an **error** what libsinsp or Falco refuse to load: a syntax error; an unknown field of a known source; a field argument that is missing, not allowed, or of the wrong kind (index or key); an operator the field's type does not accept; a value its type cannot parse (numbers, booleans, IP addresses and CIDR networks, hex strings for `bcontains` and `bstartswith`, regular expressions for `regex`); a transformer applied to a type it does not take, or with the wrong arguments (`getopt` needs a list field); a right-hand field (`val()`) the left-hand field cannot be compared with; an unknown event name in `evt.type`; an empty condition; a tuning condition that does not start with `and` or `or`; and an invalid output template.
+The engine reports as an **error** what libsinsp or Falco refuse to load: a syntax error; an unknown field of a known source; a field argument that is missing, not allowed, or of the wrong kind (index or key); an operator the field's type does not accept, or any operator but `=` after `evt.around[N]`; a value its type cannot parse (numbers, booleans, IP addresses and CIDR networks, hex strings for `bcontains` and `bstartswith`, regular expressions for `regex`); a transformer applied to a type it does not take, or with the wrong arguments (`getopt` needs a list field); a right-hand field (`val()`) the left-hand field cannot be compared with; an unknown event name in `evt.type`; an empty condition; a tuning condition that does not start with `and` or `or`; and an invalid output template.
 
 It reports as a **warning** what depends on the tenant or agent: a `source` the catalogue does not cover; a tuning of a rule that is not a Falco default rule (Falco refuses it, but Sysdig manages rules of its own); a bare name that is neither a block macro or list nor a Falco default macro or list (a Sysdig-managed macro may define it); a deprecated field; libsinsp's compile warnings; a condition that matches too many event types (`LOAD_NO_EVTTYPE`, which Sysdig also returns on create); syntax that needs a newer libsinsp than older agents ship; and a repeated exception name. A tuning is checked on the combined condition: the tuned default rule's condition, then the appended text and exceptions.
 
 The engine's verdicts are checked against real Falco (`falco --validate`, the `falcosecurity/falco` image) by the language server's Falco oracle. The two intended differences are a macro or list Falco does not define and a tuning of a rule Falco does not ship: Falco refuses both, the engine warns, because a Sysdig tenant may define them.
 
 The field catalogue per `source` is the [source registry](#source-registry)'s: libsinsp's own field tables for `syscall`, and the plugins' field tables for `awscloudtrail`, `k8s_audit`, `gcp_auditlog`, `okta`, and `github`, with `k8smeta` and the container plugin for `syscall`. Exception `fields` and `output` `%field` references are checked against the same catalogue.
+
+#### Field validation
+
+Whether Sysdig refuses a field it does not serve depends on the source and on where the field is. The engine follows it (EU3, 11 December 2026):
+
+| `source` | Unknown field in a condition, macro, or exception | Unknown field in `output` |
+|----------|---------------------------------------------------|---------------------------|
+| `azure_platformlogs` | warning: Sysdig runs no field validator for the source | warning: Sysdig accepted `%azure.notafield` |
+| `awscloudtrail` | error | warning: Sysdig does not validate the source's outputs, and accepted `%ct.time` |
+| any other | error | error: Sysdig validates outputs, and refused an unserved `%field` with `invalid formatting token` under `k8s_audit` and `okta` |
+
+The code is `falco_unknown_field` in every case; only its level changes.
 
 Editors get the same diagnostics, plus highlighting, hover, and completion, through the language server.
 
@@ -392,7 +408,7 @@ A failed check (1 to 3, or the name check) fails the rule on that tenant before 
 | Block status strategy | Binding in deployment state | Sysdig calls |
 |-----------------------|-----------------------------|--------------|
 | `INERT` | any | none |
-| `PREVIEW`, `RELEASE`, `UNIVERSAL` | none | Preflight. `POST /api/secure/rules`; the returned `id` and the name are recorded with no policies. Then [reconcile](#reconcile). |
+| `PREVIEW`, `RELEASE`, `UNIVERSAL` | none | Preflight. `POST /api/secure/rules`; the returned `id` and the name are recorded with no policies, and `tuning` for a tuning. Then [reconcile](#reconcile). |
 | `PREVIEW`, `RELEASE`, `UNIVERSAL` | present | Finish a pending [replacement](#replacement) first. `GET /api/secure/rules/{id}`. When the name read differs from the block's, a replacement. Otherwise preflight; when the rule is [unchanged](#unchanged-rules), no `PUT`; else `PUT /api/secure/rules/{id}` with the `version` read and the [write check](#write-safety). Then [reconcile](#reconcile). |
 | `DISABLEMENT` | present | A pending [replacement](#replacement) is finished first, as above. The rule is updated as above. Then it leaves every policy in `recorded` ∪ `desired`, and the record keeps no policy ([Disable](#disable)). A tuning is deleted instead, and its binding removed. |
 | `DELETION` | present | [Delete](#delete-and-prune). |
@@ -422,12 +438,12 @@ Sysdig has no disabled flag on a rule; a rule in no policy does not run. `DISABL
 
 #### Replacement
 
-Sysdig keeps a rule's name on update: a `PUT` with a new name answers `200`, raises `version`, and keeps the old name. When the block's Falco rule name (or a tuning's `append_to_rule`) differs from the name read, deploy replaces the rule:
+Sysdig keeps a rule's name on update: a `PUT` with a new name answers `200`, raises `version`, and keeps the old name. When the block's Falco rule name (or a tuning's `append_to_rule`) differs from the name read, or the block is a tuning and the binding has no `tuning` (or the reverse), deploy replaces the rule:
 
 1. Preflight for the new name and the desired policies.
-2. `POST /api/secure/rules` with the new name. The binding becomes `{id: <new>, name: <new name>, policies: [], replaces: <old id>, replaces_name: <old name>}`.
+2. `POST /api/secure/rules` with the new name. The binding becomes `{id: <new>, name: <new name>, policies: [], replaces: <old id>, replaces_name: <old name>}`, with `tuning` when the block is a tuning and `replaces_tuning` when the old binding had `tuning`.
 3. Join the new rule to every desired policy, read each back, and record them.
-4. [Retire](#delete-and-prune) the old rule, step 1: leave every policy whose `ruleNames` holds `replaces_name` (not for a tuning).
+4. [Retire](#delete-and-prune) the old rule, step 1: leave every policy whose `ruleNames` holds `replaces_name` (not when the binding has `replaces_tuning`).
 5. Retire it, step 2: `DELETE /api/secure/rules/<replaces>`. Then drop `replaces` and `replaces_name` from the binding.
 
 **Invariant: a detection is never in zero policies.** Steps 4 and 5 MUST run only after every join of step 3 has landed and been read back. When a join fails, the old rule keeps running in its policies, the binding keeps `replaces`, and the run reports `sysdig_deploy_partial`.
@@ -440,13 +456,13 @@ Sysdig refuses to delete a rule that a policy holds (`400`, `still being used by
 
 **Retire one rule** (an id and its name):
 
-1. leave every policy of the tenant's policy list whose `ruleNames` holds that name, whether or not state records it, Sysdig-managed policies included; a policy that answers `404` counts as left. A tuning skips this step: the policies that hold its name hold the tuned rule;
+1. leave every policy of the tenant's policy list whose `ruleNames` holds that name, whether or not state records it, Sysdig-managed policies included; a policy that answers `404` counts as left. A tuning skips this step: the policies that hold its name hold the tuned rule. Whether the rule is a tuning is read from the binding (`tuning`, or `replaces_tuning` for the rule `replaces` names), never from the tenant;
 2. send `DELETE /api/secure/rules/{id}`; a `404` counts as deleted.
 
 **Delete the binding**, for `DELETION` and for `--prune` of an orphan shard:
 
-1. when the binding has `replaces`, retire that rule under `replaces_name` (a binding without `replaces_name` reads it with `GET /api/secure/rules/{replaces}`; a `404` means it is gone);
-2. retire the rule `id` under the binding's `name`;
+1. when the binding has `replaces`, retire that rule under `replaces_name`, as a tuning when the binding has `replaces_tuning` (the binding always carries `replaces_name` with `replaces`: deployment state refuses one without it);
+2. retire the rule `id` under the binding's `name`, as a tuning when the binding has `tuning`;
 3. remove the binding.
 
 A replacement's steps 4 and 5 retire the old rule only. A `400 still being used by policies` on a `DELETE` (a policy joined the rule after the list was read) fails with `sysdig_rule_in_use`, and the binding stays as it was before that retire. Retiring `replaces` first means a pruned orphan from an unfinished replacement leaves no rule running.
@@ -518,10 +534,15 @@ The binding under `platforms.sysdig.<tenant>` ([deployment-state](../deployment-
 | `policies` | list[integer] | yes | The policies deploy recorded as desired and that still hold the rule, ascending, distinct ([Reconcile](#reconcile)). Empty for a tuning and for a disabled rule. |
 | `replaces` | string | no | The id of the rule a [replacement](#replacement) is retiring, until it is deleted. |
 | `replaces_name` | string | with `replaces` | That rule's name, recorded at the replacement's create, so the retire leaves the right policies. |
+| `tuning` | `true` | no | The rule is a [tuning](#tuning-an-existing-rule), so a delete or a prune of an orphan shard leaves no policy without reading the rule (`details.append`). `policies` is then empty. |
+| `replaces_tuning` | `true` | no, with `replaces` | The rule `replaces` names is a tuning, recorded at the replacement's create, so the retire leaves no policy. |
 
 ```json
 {"id": "20482", "name": "Terminal shell in container (opentide)", "policies": [103]}
+{"id": "20511", "name": "Terminal shell in container", "policies": [], "tuning": true}
 ```
+
+`tuning` and `replaces_tuning` are written only as `true`, and only when they hold; absent means false, and `false` fails `deployment_state_shape`. Leaving the policies that hold a tuning's name would take the tuned rule, which may be Sysdig's own, out of them: the binding, written when deploy still had the block, is what tells a prune of an orphan shard that the rule is a tuning.
 
 The binding is only the object form. A bare id string, the form sysdig-1.0 described, fails `deployment_state_shape`: Sysdig deploy had no users before this revision, so no such binding exists to read. Writers MUST write the object form.
 
@@ -571,7 +592,8 @@ Engine codes on a Sysdig block ([Falco language](#falco-language)). They are ope
 |------|-------|------|
 | `falco_unknown_macro` | error with a snapshot, warning without | A bare name in a condition position that the block does not define as a macro, nor the snapshot of each tenant the rule deploys to (with a snapshot), nor the bundled Falco defaults (without one). |
 | `falco_unknown_list` | error with a snapshot, warning without | The same for a list name in a value position. |
-| `falco_modifier_unsupported` | error | `anyof`, `allof`, or `oneof` under `syscall` or `windows`, in a condition or in exception `comps`; the field reference lists no `modifierOperators` for those fields, and Sysdig documents the modifiers for agentless sources only. |
+| `falco_modifier_unsupported` | error | `anyof`, `allof`, or `oneof` under any source, in a condition or in exception `comps`. Sysdig's validators refuse them with `unexpected token after 'anyof'`, though libsinsp parses them and Sysdig documents them for agentless sources. Observed on EU3, 11 December 2026: on the Linux agent 14.8.2 for `syscall` and `k8s_audit`, and on falcocloud 0.1.5 for `okta` and `awscloudtrail` (opentidehq/opentide#3499). |
+| `falco_unknown_field` | error, or a warning per [Field validation](#field-validation) | A field the source's catalogue does not have. It is a warning under `azure_platformlogs`, and in an `awscloudtrail` output. |
 | `falco_unknown_event` | warning under Sysdig (per platform) | An `evt.type` value the catalogue does not know; Sysdig's own rules use undocumented ones (`dns`). |
 | `falco_bare_list_operand` | error | Under `source: k8s_audit`, `in`, `intersects`, or `pmatch` followed by a bare word or list name (`ka.verb in create`, `ka.verb in my_list`). Sysdig's `k8s_audit` validator refuses it at deploy (`400`, "unexpected token"); libsinsp, and Sysdig for the other sources tested, accept it. The fix is the parenthesised list, `in (create)`. Observed on EU3, 11 December 2026. |
 
@@ -595,7 +617,7 @@ A block that declares `platform::sysdig::1.0` is read under this revision's rule
 | `source: aws_cloudtrail`, or another source outside the registry | `sysdig_source_unknown` |
 | A new rule with no policy, on the block or the tenant | `sysdig_policy_required` |
 | `source: observation` | `sysdig_source_managed_only` |
-| `anyof`, `allof`, or `oneof` under `syscall` or `windows` | `falco_modifier_unsupported` |
+| `anyof`, `allof`, or `oneof`, under any source | `falco_modifier_unsupported` |
 | A macro or list neither the block nor Falco defines, once a snapshot is committed | `falco_unknown_macro`, `falco_unknown_list` (error; a warning without a snapshot) |
 
 A block whose `policies` are names fails with `sysdig_policy_id`: the author replaces each name with the policy's id, from the Sysdig console or `GET /api/v2/policies`. A tenant's list of names is rewritten as [`policies` keyed by policy type](#tenant-setup) the same way.
@@ -696,6 +718,8 @@ The 1.0 fixtures ([rule-sysdig-1.0.yaml](../../fixtures/valid/rule-sysdig-1.0.ya
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.9 | 2026-12-11 | Corrected from EU3, 11 December 2026. `falco_modifier_unsupported` covers every source, not only `syscall` and `windows`: `= anyof (...)` was refused with `unexpected token after 'anyof'` on the Linux agent 14.8.2 (`syscall`, `k8s_audit`) and on falcocloud 0.1.5 (`okta`, `awscloudtrail`) (opentidehq/opentide#3499). `evt.around[N]` takes only `=` (`falco_operator_type`). New [Field validation](#field-validation) section: an unserved field is an error, except under `azure_platformlogs` (no validator, a warning everywhere) and in an `awscloudtrail` output (outputs not validated, a warning); Sysdig refuses an unserved output field with `invalid formatting token` under `k8s_audit` and `okta` (opentidehq/opentide#3498). Delete and prune drops the branch for a binding without `replaces_name`, which deployment state refuses ([deployment-state 1.15](../deployment-state.md)). Schema id unchanged. |
+| 1.8 | 2026-12-11 | The binding records `tuning: true` for a tuning, and `replaces_tuning: true` while a replacement retires one, so a delete, a prune of an orphan shard, or a replacement's retire knows offline that the rule's name is the tuned rule's and leaves no policy ([deployment-state 1.15](../deployment-state.md), [specifications#148](https://github.com/opentidehq/specifications/issues/148)). Absent means false. A block that becomes a tuning, or stops being one, is a replacement. Schema id unchanged. |
 | 1.7 | 2026-12-11 | With a committed snapshot, a bare name resolves against the block and the snapshot only: the bundled Falco defaults are not consulted, and an unknown name (`falco_unknown_macro`, `falco_unknown_list`, `falco_unknown_rule`) is an error that names each tenant whose snapshot lacks it. Without a snapshot, unchanged. Schema id unchanged. |
 | 1.6 | 2026-12-11 | `falco_bare_list_operand`, an engine error: under `source: k8s_audit`, a list operator followed by a bare word or list name, which Sysdig's `k8s_audit` validator refuses at deploy though libsinsp accepts it (opentidehq/opentide#3494; EU3, 11 December 2026: `in`, `intersects`, and `pmatch` refused for `k8s_audit`, accepted for `awscloudtrail`, `gcp_auditlog`, `github`, `okta`, `syscall`, and `azure_entra`). Schema id unchanged. |
 | 1.5 | 2026-12-11 | `sysdig_policy_disabled`, a warning: a block's policy or a tenant setup's default is not enabled on the tenant. Deploy's preflight and `opentide doctor --live` report it and still deploy; validation reports it from the snapshot's `enabled`. Schema id unchanged. |

@@ -109,12 +109,15 @@ class ShardReaderTests(unittest.TestCase):
             self.assertEqual(_codes(_shard({platform: {"t": value}})), {"deployment_state_shape"})
 
     def test_sysdig_binding_object(self) -> None:
-        """sysdig-1.1: {id, name, policies, replaces?, replaces_name?} only; a bare id string fails (deployment-state 1.14)."""
+        """sysdig-1.1: {id, name, policies, tuning?, replaces?, replaces_name?, replaces_tuning?} only; a bare id string fails (deployment-state 1.14, 1.15)."""
         name = "Terminal shell in container (opentide)"
         for value in (
             {"id": "20482", "name": name, "policies": []},
             {"id": "20482", "name": name, "policies": [101, 103]},
             {"id": "20490", "name": name, "policies": [103], "replaces": "20482", "replaces_name": "Old name"},
+            {"id": "20511", "name": name, "policies": [], "tuning": True},
+            {"id": "20511", "name": name, "policies": [], "tuning": True, "replaces": "20482", "replaces_name": "Old"},
+            {"id": "20490", "name": name, "policies": [103], "replaces": "20511", "replaces_name": "Old", "replaces_tuning": True},
         ):
             self.assertEqual(_codes(_shard({"sysdig": {"t": value}})), set(), value)
         for value in (
@@ -135,6 +138,11 @@ class ShardReaderTests(unittest.TestCase):
             {"id": "20490", "name": name, "policies": [103], "replaces": "20482"},
             {"id": "20490", "name": name, "policies": [103], "replaces_name": "Old name"},
             {"id": "20490", "name": name, "policies": [103], "replaces": "20482", "replaces_name": " "},
+            {"id": "20482", "name": name, "policies": [103], "tuning": False},
+            {"id": "20482", "name": name, "policies": [], "tuning": "true"},
+            {"id": "20511", "name": name, "policies": [103], "tuning": True},
+            {"id": "20490", "name": name, "policies": [103], "replaces_tuning": True},
+            {"id": "20490", "name": name, "policies": [103], "replaces": "20511", "replaces_name": "Old", "replaces_tuning": False},
         ):
             self.assertEqual(_codes(_shard({"sysdig": {"t": value}})), {"deployment_state_shape"}, value)
 

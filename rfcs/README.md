@@ -46,7 +46,8 @@ An RFC that adds or reworks a platform also follows the [platform-rfc skill](htt
 | [0027](0027-datadog-live-tenant-corrections.md) | Datadog 1.0 corrections from a live organisation | accepted |
 | [0028](0028-sysdig-live-tenant-corrections.md) | Sysdig 1.1, corrected from a live tenant | accepted |
 | [0029](0029-falco-definitions.md) | Falco definitions: an organisation's macros and lists as opentide objects | draft |
-| [0030](0030-datadog-third-party-sequence-scheduled-rules.md) | Datadog 1.2: third-party, sequence, and scheduled rules, and rule references | accepted |
+| [0030](0030-splunk-2.0-saved-searches.md) | Splunk 2.0: the saved search as Splunk shows it | draft |
+| [0031](0031-datadog-third-party-sequence-scheduled-rules.md) | Datadog 1.2: third-party, sequence, and scheduled rules, and rule references | accepted |
 
 ## Numbering
 

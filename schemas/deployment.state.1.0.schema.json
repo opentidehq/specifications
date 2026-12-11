@@ -48,7 +48,7 @@
     },
     "sysdigTenants": {
       "type": "object",
-      "description": "Tenant name to a Sysdig binding (specs/platforms/sysdig-1.1.md#deployment-state): an object with the rule id, its deployed name, the policy ids deploy recorded, and the id of a rule a replacement is retiring. A bare rule id string is not a binding.",
+      "description": "Tenant name to a Sysdig binding (specs/platforms/sysdig-1.1.md#deployment-state): an object with the rule id, its deployed name, the policy ids deploy recorded, whether it is a tuning, and the id of a rule a replacement is retiring. A bare rule id string is not a binding.",
       "propertyNames": { "$ref": "#/$defs/tenantName" },
       "additionalProperties": {
         "type": "object",
@@ -59,9 +59,17 @@
           "name": { "type": "string", "pattern": "\\S" },
           "policies": { "type": "array", "uniqueItems": true, "items": { "type": "integer", "minimum": 1 } },
           "replaces": { "$ref": "#/$defs/decimalId" },
-          "replaces_name": { "type": "string", "pattern": "\\S" }
+          "replaces_name": { "type": "string", "pattern": "\\S" },
+          "replaces_tuning": { "const": true },
+          "tuning": { "const": true }
         },
-        "dependentRequired": { "replaces": ["replaces_name"], "replaces_name": ["replaces"] }
+        "dependentRequired": {
+          "replaces": ["replaces_name"],
+          "replaces_name": ["replaces"],
+          "replaces_tuning": ["replaces"]
+        },
+        "if": { "required": ["tuning"] },
+        "then": { "properties": { "policies": { "maxItems": 0 } } }
       }
     },
     "decimalId": {

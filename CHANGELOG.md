@@ -198,6 +198,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Initial normative spec bootstrapped from opentide `deployment.toml`.
 
+## deployment-state 1.15
+
+- A Sysdig binding records `tuning: true` for a tuning and `replaces_tuning: true` while a replacement retires one, so a delete, a prune, or a retire leaves no policy without a `GET` of the rule ([specifications#148](https://github.com/opentidehq/specifications/issues/148)). Absent means false; `false`, and a tuning with policies, fail `deployment_state_shape`. The shard-format row for `sysdig` names `name` and `replaces_name`. The shard JSON Schema's `sysdigTenants` gains both keys; schema id unchanged. New valid fixture `fixtures/deployment/valid/00000000-0000-4000-8003-000000000012.json`; new invalid fixtures `sysdig-tuning-false.json` and `sysdig-tuning-policies.json`.
+
 ## deployment-state 1.14
 
 - A Sysdig binding is only the object form `{id, name, policies, replaces?, replaces_name?}`: a bare decimal string, the form sysdig-1.0 described, fails `deployment_state_shape` and is no longer read as name and policies unknown. Sysdig deploy had no users, so no shard holds one. The shard JSON Schema's `sysdigTenants` drops its `decimalId` branch; schema id unchanged. New invalid fixture `fixtures/deployment/invalid/sysdig-bare-id.json`.
@@ -381,6 +385,15 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - `platform::defender_for_endpoint::1.0`. KQL custom detection: `query`, `alert.category`, `impacted_entities`, `scheduling` (`NRT`, `1H`, `3H`, `12H`, `24H`), response actions, and exclusions. Registry load requires `scope`.
 
+## platform-microsoft-defender 1.6
+
+- The limits Graph enforces when a rule is enabled, from write probes of benign disabled rules on a production tenant on 2026-12-11 ([opentide#3500](https://github.com/opentidehq/opentide/issues/3500)). Graph checks most of them at enable, not at create: a rule is created (`201`) and fails at its first enable (`400`).
+- `microsoft_defender_entity_identifier` (error) now means a mapping sets more than four fields. Graph: "Entity 'Machine' must be mapped with between 1 and 4 identifiers, but has 5." (`'User'` for accounts), observed for 5, 6 and 7. The rule that a `registry_values` mapping sets `key` is dropped: `valueNameColumn` alone was created and enabled (`201`, `200`) on 2026-12-11, unlike [opentide#1884](https://github.com/opentidehq/opentide/issues/1884). The Entity identifiers section and its evidence are updated.
+- `microsoft_defender_custom_details_limit` and `microsoft_defender_placeholder_limit` move from Advisories to Constraints, errors, with the same conditions (more than 20 custom details, or names past 4096 bytes; more than three distinct `{{Column}}` columns in `alert.title` or `alert.description`). Graph at create with 21 details: "customDetails cannot contain more than 20 entries (received 21)."; 20 was accepted at create and enable. At enable: "Dynamic properties in alertTitle and alertDescription must not exceed 3 fields."
+- `microsoft_defender_lookback` adds an upper bound: an error over 30 days (43,200 minutes). Graph: "Lookback must be between 5 and 43200 minutes, must be greater than or equal to the frequency …".
+- `microsoft_defender_xdr_schedule` is retired and never reported. `PT2H`, `PT6H` and `P2D` were accepted and enabled as `period: Custom`, and `PT1H` with `P7D` was stored as sent. The `schedule` section says so.
+- Invalid fixtures: `rule-microsoft-defender-registry-key.yaml` is removed; `rule-microsoft-defender-entity-identifiers.yaml`, `rule-microsoft-defender-custom-details-limit.yaml`, `rule-microsoft-defender-placeholder-limit.yaml`, and `rule-microsoft-defender-lookback-max.yaml` are added. The complete block (fixture, spec and RFC examples) and its create golden split the `hosts` and `accounts` mappings in two, because one mapping of all their fields sets more than four; every key is still set once. Other valid fixtures and goldens, and the schema id, are unchanged.
+
 ## platform-microsoft-defender 1.5
 
 - `opentide deploy --dry-run` reads each Microsoft Defender rule when the tenant's credentials are set ([opentide#3437](https://github.com/opentidehq/opentide/issues/3437)). It signs in and sends `GET {base}/{id}`, never a write, then reports per rule and tenant what a real run would do: `create` on a `404`, `unchanged` when the stored rule is the body, and `update` (or `disable`) with the paths that differ (`changed`) otherwise. A `DISABLEMENT` the tenant lacks is `absent`. The comparison is the Stored rule comparison deploy uses. `--json` gives `outcome` and `changed` on each `changes[]` row; the plan text adds `changes <changed>` to the rule's row.
@@ -505,6 +518,18 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Live query validation through Kibana rule preview, and the Elasticsearch checks (ES|QL pre-flight, aggregation, timestamp, and indicator match fields) before every deploy. No offline check.
 - Fixtures `fixtures/valid/rule-elastic-1.0.yaml`, `fixtures/invalid/rule-elastic-esql-index.yaml`, and `fixtures/platforms/elastic.yaml`.
 
+## platform-sysdig 1.9
+
+- Corrected from EU3, 11 December 2026:
+  - `falco_modifier_unsupported` covers every source. `= anyof (...)` was refused with `unexpected token after 'anyof'` on the Linux agent 14.8.2 (`syscall`, `k8s_audit`) and on falcocloud 0.1.5 (`okta`, `awscloudtrail`) (opentidehq/opentide#3499).
+  - `evt.around[N]` takes only `=` (`falco_operator_type`).
+  - New Field validation section. An unserved field is `falco_unknown_field`, an error, with two exceptions that are warnings: under `azure_platformlogs`, which Sysdig does not validate, and in an `awscloudtrail` output, which Sysdig does not validate (opentidehq/opentide#3498).
+- Delete and prune drops the branch for a binding without `replaces_name`, which deployment state refuses.
+
+## platform-sysdig 1.8
+
+- The binding records `tuning` and `replaces_tuning` ([deployment-state 1.15](specs/deployment-state.md)): delete, prune, and a replacement's retire read whether the rule is a tuning from state, never from the tenant. A block that becomes a tuning, or stops being one, is a replacement ([specifications#148](https://github.com/opentidehq/specifications/issues/148)).
+
 ## platform-sysdig 1.7
 
 - With a committed tenant snapshot, a bare macro or list name (and `append_to_rule`) resolves against the block and the snapshot only: the bundled Falco defaults are no longer consulted, since a default the tenant does not serve cannot be used on it. An unknown name stays `falco_unknown_macro`, `falco_unknown_list`, or `falco_unknown_rule`, an error that now names each tenant whose snapshot lacks it. Without a snapshot, unchanged. [falco-1.0](specs/objects/falco-1.0.md) (draft) resolves the same way (opentidehq/opentide#3493).
@@ -543,7 +568,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## platform-datadog 1.2
 
-- Third-party, sequence, and scheduled rules, and rule references, measured on a live Cloud SIEM organisation ([RFC 0030](rfcs/0030-datadog-third-party-sequence-scheduled-rules.md), [opentide#3414](https://github.com/opentidehq/opentide/issues/3414)). New methods `third_party` (root queries with `query` and `group_by`, `detection.signal_title`, `detection.default_severity`, `detection.default_notify`, and cases on a `query`, compiled to `thirdPartyRuleOptions` and `thirdPartyCases` with the queries and cases Datadog derives from them) and `sequence` (`detection.steps` with a `condition` over queries, a `window`, and, after the first, `within`, compiled to `sequenceDetectionOptions` with a chain of transitions; case conditions name steps). New block keys `schedule` (`rrule`, `timezone`, `start`) and `calculated_fields`, the latter only with a schedule. `queries[].rules` on a `from: signals` query names other opentide rules by UUID; deploy resolves each to its Datadog id from deployment state, deploys the named rules first, and refuses before any request when one has no id on the tenant. `hardcoded` and `signal_correlation` are refused, as Datadog refuses to create them. New constraints `datadog_third_party`, `datadog_sequence`, `datadog_schedule`, `datadog_calculated_field`, and `datadog_rule_reference` (also a workspace and a deploy code). An update of a rule without a schedule sends `schedulingOptions: null` and `calculatedFields: []`; the drift compare covers `thirdPartyCases`, `schedulingOptions`, and `calculatedFields`. A create with no answer, or a `5xx`, is now looked for by its `opentide_uuid` tag among the organisation's custom rules before it is resent at most once ([opentide#3433](https://github.com/opentidehq/opentide/issues/3433)): one match records that id in deployment state (`datadog_create_confirmed`), several fail the rule (`datadog_rule_duplicated`); deploy may send up to four rules of a tenant at once, with results and deployment-state writes in plan order ([opentide#3415](https://github.com/opentidehq/opentide/issues/3415)). `--live` checks a rule's `system: datadog` hunts on Logs Search after the rule, on the tenants it reaches, each labelled `hunt <n>` ([opentide#3416](https://github.com/opentidehq/opentide/issues/3416)). Schema id unchanged. Four valid fixtures with five goldens, five invalid fixtures; the `datadog_method_unsupported` fixture is now `rule-datadog-method-hardcoded.yaml`.
+- Third-party, sequence, and scheduled rules, and rule references, measured on a live Cloud SIEM organisation ([RFC 0031](rfcs/0031-datadog-third-party-sequence-scheduled-rules.md), [opentide#3414](https://github.com/opentidehq/opentide/issues/3414)). New methods `third_party` (root queries with `query` and `group_by`, `detection.signal_title`, `detection.default_severity`, `detection.default_notify`, and cases on a `query`, compiled to `thirdPartyRuleOptions` and `thirdPartyCases` with the queries and cases Datadog derives from them) and `sequence` (`detection.steps` with a `condition` over queries, a `window`, and, after the first, `within`, compiled to `sequenceDetectionOptions` with a chain of transitions; case conditions name steps). New block keys `schedule` (`rrule`, `timezone`, `start`) and `calculated_fields`, the latter only with a schedule. `queries[].rules` on a `from: signals` query names other opentide rules by UUID; deploy resolves each to its Datadog id from deployment state, deploys the named rules first, and refuses before any request when one has no id on the tenant. `hardcoded` and `signal_correlation` are refused, as Datadog refuses to create them. New constraints `datadog_third_party`, `datadog_sequence`, `datadog_schedule`, `datadog_calculated_field`, and `datadog_rule_reference` (also a workspace and a deploy code). An update of a rule without a schedule sends `schedulingOptions: null` and `calculatedFields: []`; the drift compare covers `thirdPartyCases`, `schedulingOptions`, and `calculatedFields`. A create with no answer, or a `5xx`, is now looked for by its `opentide_uuid` tag among the organisation's custom rules before it is resent at most once ([opentide#3433](https://github.com/opentidehq/opentide/issues/3433)): one match records that id in deployment state (`datadog_create_confirmed`), several fail the rule (`datadog_rule_duplicated`); deploy may send up to four rules of a tenant at once, with results and deployment-state writes in plan order ([opentide#3415](https://github.com/opentidehq/opentide/issues/3415)). `--live` checks a rule's `system: datadog` hunts on Logs Search after the rule, on the tenants it reaches, each labelled `hunt <n>` ([opentide#3416](https://github.com/opentidehq/opentide/issues/3416)). Schema id unchanged. Four valid fixtures with five goldens, five invalid fixtures; the `datadog_method_unsupported` fixture is now `rule-datadog-method-hardcoded.yaml`.
 
 ## platform-datadog 1.1
 
@@ -694,9 +719,17 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Distribution derived from `metadata.tlp`. `max_tlp = "red"` shares TLP:RED. No sharing groups, file mode, title prefix, or extra tags in 1.0.
 - `content_hash` is the SHA-256 of the verbatim UTF-8 object document, lowercase hex.
 
+## validation 1.24
+
+- Datadog 1.2 ([RFC 0031](rfcs/0031-datadog-third-party-sequence-scheduled-rules.md)): the fixture checker applies `datadog_third_party`, `datadog_sequence`, `datadog_schedule`, `datadog_calculated_field`, and the block form of `datadog_rule_reference`, with one invalid fixture each, and the `datadog_method_unsupported` fixture is renamed `rule-datadog-method-hardcoded.yaml`.
+
+## validation 1.23
+
+- `microsoft_defender_custom_details_limit` and `microsoft_defender_placeholder_limit` leave the platform advisories: they are Microsoft Defender constraint codes, errors ([microsoft-defender-1.0](specs/platforms/microsoft-defender-1.0.md#constraints) 1.6). `microsoft_defender_xdr_schedule` is retired and never reported. The invalid-fixture table drops `rule-microsoft-defender-registry-key.yaml` and lists `rule-microsoft-defender-entity-identifiers.yaml`, `-custom-details-limit.yaml`, `-placeholder-limit.yaml`, and `-lookback-max.yaml`.
+
 ## validation 1.22
 
-- Datadog 1.2 ([RFC 0030](rfcs/0030-datadog-third-party-sequence-scheduled-rules.md)): the fixture checker applies `datadog_third_party`, `datadog_sequence`, `datadog_schedule`, `datadog_calculated_field`, and the block form of `datadog_rule_reference`, with one invalid fixture each, and the `datadog_method_unsupported` fixture is renamed `rule-datadog-method-hardcoded.yaml`.
+- The deployment-state 1.15 fixtures are listed: `sysdig-tuning-false.json`, `sysdig-tuning-policies.json`, and the valid tuning shard `00000000-0000-4000-8003-000000000012.json`. Each valid shard must be in writer form.
 
 ## validation 1.21
 

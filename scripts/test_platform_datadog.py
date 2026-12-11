@@ -570,7 +570,7 @@ class GoldenTests(unittest.TestCase):
         complete = _rule("rule-datadog-threshold-1.0.yaml")
         self.assertEqual(_yaml_after(text, "### 2. Complete block"), {"configurations": complete["configurations"]})
         self.assertEqual(_json_after(text, "The first deploy of the complete block sends"), json.loads(_read(GOLDEN / GOLDENS_CREATE)))
-        # RFC 0022 predates the two update defaults 1.2 added (RFC 0030): the rest of the update is unchanged.
+        # RFC 0022 predates the two update defaults 1.2 added (RFC 0031): the rest of the update is unchanged.
         update = json.loads(_read(GOLDEN / "rule-datadog-threshold-1.0.update.api.json"))
         for key in ("schedulingOptions", "calculatedFields"):
             update["body"].pop(key)
