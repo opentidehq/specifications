@@ -16,7 +16,7 @@ Rules name a definition as they name any macro or list. Unlike a rule block's ow
 
 Sysdig assigns every definition entry an integer id, which deployment state keeps per tenant. Definitions deploy before the rules that name them. An append is deleted with its object; a base is never deleted automatically in 1.0: it is reported as retirable, and deleted only on request ([Retiring a base](#retiring-a-base)).
 
-This spec is a draft: it is the design of [RFC 0029](../../rfcs/0029-falco-definitions.md), and becomes normative with its implementation ([opentidehq/opentide#3457](https://github.com/opentidehq/opentide/issues/3457)). On acceptance, sysdig-1.1, deployment-state, deployment, validation, and workspace change as RFC 0029's affected-specs table lists.
+This spec is a draft: it is the design of [RFC 0029](../../rfcs/0029-falco-definitions.md), and becomes normative with its implementation ([opentidehq/opentide#3457](https://github.com/opentidehq/opentide/issues/3457)). RFC 0029's affected-specs table lists what changes in other specs. The rows the definitions' model and workspace family need are applied, with their implementation (opentidehq/opentide#3513): workspace 1.8 (the family), validation 1.25 (the fixtures), and sysdig-1.1 1.11 (row (d): the snapshot's per-name ids). Rows (b), (c), and (e), resolution through the workspace's definitions, follow with their implementation. The deploy rows, sysdig-1.1 (a) and (f), deployment-state, and deployment, wait for the definitions' deploy.
 
 ## Requirements
 
@@ -56,7 +56,7 @@ Deploy:
 | `falco` | object | yes | The definition ([`falco`](#falco)) |
 | `configurations` | object | yes | `sysdig` only ([`configurations.sysdig`](#configurationssysdig)) |
 
-Definitions live under `objects/falco-definitions/` (`paths.objects.falco`), one per file; [workspace](../workspace.md) gains the family when this spec is accepted.
+Definitions live under `objects/falco-definitions/` (`paths.objects.falco`), one per file; [workspace](../workspace.md#core-object-families) 1.8 lists the family.
 
 ### `falco`
 
@@ -230,7 +230,7 @@ A dry run sends nothing: it shows each definition's body, its place in the order
 
 #### Snapshot
 
-On acceptance, sysdig-1.1's snapshot records more per name in `macros.json` and `lists.json`, as `rules.json` does for rules: `ids` (every entry of the name), `appends` (the ids among them that append), and `managed` (the ids among them whose `origin` is `Sysdig`), beside the joined `condition` or `items`. The snapshot stays the tenant's truth: a deployed definition appears in it like any other, so a deploy that changes definitions leaves the committed snapshot behind and `sync sysdig --check` reports `sysdig_snapshot_drift` until the next sync.
+sysdig-1.1's snapshot (1.11) records more per name in `macros.json` and `lists.json`, as `rules.json` does for rules: `ids` (every entry of the name), `appends` (the ids among them that append), and `managed` (the ids among them whose `origin` is `Sysdig`), beside the joined `condition` or `items`. The snapshot stays the tenant's truth: a deployed definition appears in it like any other, so a deploy that changes definitions leaves the committed snapshot behind and `sync sysdig --check` reports `sysdig_snapshot_drift` until the next sync.
 
 ### Diagnostics
 
@@ -257,7 +257,7 @@ On acceptance, sysdig-1.1's snapshot records more per name in `macros.json` and 
 - [deployment-state](../deployment-state.md) — the shard that holds the entry ids
 - [deployment](../deployment.md) — statuses, `--prune`
 - [validation](../validation.md) — the codes
-- [workspace](../workspace.md) — the object families; `objects/falco-definitions/` joins them on acceptance
+- [workspace](../workspace.md) — the object families; `objects/falco-definitions/` is one since workspace 1.8
 - [metadata](../metadata.md), [versioning](../versioning.md)
 - [RFC 0029](../../rfcs/0029-falco-definitions.md) — design and alternatives
 
@@ -306,6 +306,7 @@ Fixtures: [falco-macro-append-1.0.yaml](../../fixtures/valid/falco-macro-append-
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.0 (draft rev. 4) | 2026-12-11 | Still draft. RFC 0029's rows that opentidehq/opentide#3513 implements are applied: workspace 1.8 (the family), validation 1.25 (the fixtures), and sysdig-1.1 1.11 (row (d), the snapshot's per-name `ids`, `appends`, and `managed`). Resolution through the workspace's definitions, rows (b), (c), and (e), follows with its implementation; the deploy rows wait for the definitions' deploy. |
 | 1.0 (draft rev. 3) | 2026-12-11 | Still draft: with a committed snapshot, resolution skips the bundled Falco defaults, and an unknown name is an error naming the tenants that lack it (with [sysdig-1.1](../platforms/sysdig-1.1.md) 1.7). |
 | 1.0 (draft rev. 2) | 2026-12-11 | Still draft: the write probes' findings (RFC 0029, F10 to F16). Sysdig does not check a definition's `version`, so the binding records it and write safety compares it before and after a `PUT` (`sysdig_falco_changed`, `sysdig_falco_overwritten` on read-back); names are immutable; Sysdig does not validate a macro's fields, so the engine's check is a MUST; three refusal messages are mapped; retiring a base is explained by F16. |
 | 1.0 | 2026-12-11 | Draft ([RFC 0029](../../rfcs/0029-falco-definitions.md), [opentidehq/opentide#3457](https://github.com/opentidehq/opentide/issues/3457)). |

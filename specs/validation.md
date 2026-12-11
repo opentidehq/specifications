@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.24"
+version: "1.25"
 schema_id: null
 status: normative
 supersedes: null
@@ -173,6 +173,11 @@ This repository’s CI (`scripts/object_fixtures.py`) is **not** `opentide valid
 | [fixtures/invalid/rule-sysdig-policies-empty.yaml](../fixtures/invalid/rule-sysdig-policies-empty.yaml) | `sysdig_policy_required` |
 | [fixtures/invalid/rule-sysdig-source-unknown.yaml](../fixtures/invalid/rule-sysdig-source-unknown.yaml) | `sysdig_source_unknown` |
 | [fixtures/invalid/rule-sysdig-source-observation.yaml](../fixtures/invalid/rule-sysdig-source-observation.yaml) | `sysdig_source_managed_only` |
+| [fixtures/invalid/falco-two-kinds.yaml](../fixtures/invalid/falco-two-kinds.yaml) | `falco_definition_kind` |
+| [fixtures/invalid/falco-append-condition.yaml](../fixtures/invalid/falco-append-condition.yaml) | `falco_append_condition` |
+| [fixtures/invalid/falco-definition-name.yaml](../fixtures/invalid/falco-definition-name.yaml) | `falco_definition_name` |
+| [fixtures/invalid/falco-platform-key.yaml](../fixtures/invalid/falco-platform-key.yaml) | `falco_definition_platform` |
+| [fixtures/invalid/falco-platform-other.yaml](../fixtures/invalid/falco-platform-other.yaml) | `falco_definition_platform` |
 | [fixtures/invalid/rule-harfanglab-sigma-and-yara.yaml](../fixtures/invalid/rule-harfanglab-sigma-and-yara.yaml) | `harfanglab_rule_kind` |
 | [fixtures/invalid/rule-harfanglab-yara-both-forms.yaml](../fixtures/invalid/rule-harfanglab-yara-both-forms.yaml) | `harfanglab_yara_form` |
 | [fixtures/invalid/rule-harfanglab-yara-include.yaml](../fixtures/invalid/rule-harfanglab-yara-include.yaml) | `yara_include` |
@@ -324,9 +329,10 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.25 | 2026-12-11 | The `falco::1.0` invalid fixtures are listed with their checker codes (`falco_definition_kind`, `falco_append_condition`, `falco_definition_name`, `falco_definition_platform`), as the object's model and workspace family land (falco-1.0 draft rev. 4, opentidehq/opentide#3513). |
+| 1.24 | 2026-12-11 | Datadog 1.2 ([datadog-1.0](platforms/datadog-1.0.md), [RFC 0031](../rfcs/0031-datadog-third-party-sequence-scheduled-rules.md)): the fixture checker applies `datadog_third_party`, `datadog_sequence`, `datadog_schedule`, `datadog_calculated_field`, and the block form of `datadog_rule_reference`, with one invalid fixture each; the `datadog_method_unsupported` fixture is renamed `rule-datadog-method-hardcoded.yaml`, as `sequence` is now a method. The workspace and deploy forms of `datadog_rule_reference` are left to opentide. |
 | 1.23 | 2026-12-11 | Microsoft Defender 1.6 ([microsoft-defender-1.0](platforms/microsoft-defender-1.0.md)): `microsoft_defender_custom_details_limit` and `microsoft_defender_placeholder_limit` are constraint errors and leave the platform advisories; `microsoft_defender_xdr_schedule` is retired and never reported. The invalid-fixture table lists the four new Defender fixtures and drops `rule-microsoft-defender-registry-key.yaml`. |
 | 1.22 | 2026-12-11 | Deployment-state 1.15: the Sysdig deployment-state fixtures `sysdig-tuning-false.json` and `sysdig-tuning-policies.json`, and the valid tuning shard `00000000-0000-4000-8003-000000000012.json`, are listed. |
-| 1.22 | 2026-12-11 | Datadog 1.2 ([datadog-1.0](platforms/datadog-1.0.md), [RFC 0031](../rfcs/0031-datadog-third-party-sequence-scheduled-rules.md)): the fixture checker applies `datadog_third_party`, `datadog_sequence`, `datadog_schedule`, `datadog_calculated_field`, and the block form of `datadog_rule_reference`, with one invalid fixture each; the `datadog_method_unsupported` fixture is renamed `rule-datadog-method-hardcoded.yaml`, as `sequence` is now a method. The workspace and deploy forms of `datadog_rule_reference` are left to opentide. |
 | 1.21 | 2026-12-11 | Sysdig 1.4 ([sysdig-1.1](platforms/sysdig-1.1.md)): `sysdig_policy_name` is removed, and the fixture checker reports a policy given by name as `sysdig_policy_id`; `rule-sysdig-policy-name.yaml` now expects it. The Sysdig deployment-state fixtures `sysdig-policy-name.json` and the new `sysdig-bare-id.json` (deployment-state 1.14) are listed. |
 | 1.20 | 2026-12-10 | Sysdig 1.1 ([sysdig-1.1](platforms/sysdig-1.1.md), [RFC 0028](../rfcs/0028-sysdig-live-tenant-corrections.md)): the fixture checker applies `sysdig_source_unknown` (replacing `sysdig_source`), `sysdig_source_managed_only`, `sysdig_policy_name`, `sysdig_policy_id`, and `sysdig_policy_required`, with one invalid fixture each. |
 | 1.19 | 2026-12-10 | Datadog 1.1 ([RFC 0027](../rfcs/0027-datadog-live-tenant-corrections.md)): the language's new codes and changed severities, the constraint `datadog_case_name`, `datadog_condition_mixed` judged per group, and the tag fixture renamed `rule-datadog-tag.yaml`. |

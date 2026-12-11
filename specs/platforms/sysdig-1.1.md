@@ -1,6 +1,6 @@
 ---
 spec: platform-sysdig
-version: "1.10"
+version: "1.11"
 schema_id: platform::sysdig::1.1
 status: normative
 supersedes: sysdig-1.0.md
@@ -331,8 +331,10 @@ Editors complete a policy by name from the [snapshot](#tenant-snapshot), offerin
 | `meta.json` | `tenant`, `url` (without credentials), and `taken` (UTC, RFC 3339): when a sync last changed one of the other files or the tenant's name or URL | — |
 | `policies.json` | Per policy: `id`, `name`, `type`, `managed`, `enabled`, sorted by `id` | `GET /api/v2/policies` |
 | `rules.json` | Per rule name: `name`, `source` (`syscall` when absent), `ids` (every rule of that name), and `tunings` (the ids among them with `details.append: true`), sorted by `name` | `GET /api/secure/rules/summaries`, then `groups?name=` |
-| `macros.json` | Per macro: `name`, `condition`, sorted by `name` | `GET /api/secure/falco/macros/summaries`, then `groups?name=` |
-| `lists.json` | Per list: `name`, `items`, sorted by `name` | `GET /api/secure/falco/lists/summaries`, then `groups?name=` |
+| `macros.json` | Per macro name: `name`; `condition`, the entries' conditions joined base first; `ids`, every entry of the name; `appends`, the ids among them with `append: true`; and `managed`, the ids among them whose `origin` is `Sysdig`. Sorted by `name`, and each id list ascending | `GET /api/secure/falco/macros/summaries`, then `groups?name=` |
+| `lists.json` | Per list name: `name`; `items`, the entries' items joined base first; and `ids`, `appends`, and `managed` as for macros. Sorted by `name` | `GET /api/secure/falco/lists/summaries`, then `groups?name=` |
+
+`ids`, `appends`, and `managed` let validation and the deploy of [`falco::1.0` definitions](../objects/falco-1.0.md#snapshot) tell a base from its appends, and an entry Sysdig manages from one the organisation wrote, without a request. A snapshot written before this revision has none of them: readers treat each as empty, and the next sync writes them, which is a diff to commit once.
 
 Each file is UTF-8 JSON with sorted keys, two-space indentation, and one trailing newline. A sync MUST write `meta.json` only when another file of the snapshot changed or when its `tenant` or `url` no longer matches the tenant's setup, so a re-sync of an unchanged tenant writes nothing and leaves no diff to commit. `url` records the scheme, host, port, and path only: never a user, password, query, or fragment. `sync` paces its calls by the `X-Ratelimit-*` headers: a tenant with 1,302 rule names, 905 macros, and 385 lists needs more calls than one rate-limit window allows.
 
@@ -718,6 +720,7 @@ The 1.0 fixtures ([rule-sysdig-1.0.yaml](../../fixtures/valid/rule-sysdig-1.0.ya
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.11 | 2026-12-11 | The snapshot's `macros.json` and `lists.json` record per name `ids` (every entry of the name), `appends` (the ids among them that append), and `managed` (the ids among them whose `origin` is `Sysdig`), each ascending, so the deploy of [`falco::1.0` definitions](../objects/falco-1.0.md) can tell a base from its appends and Sysdig's entries from the organisation's. An older snapshot reads them as empty. This is [RFC 0029](../../rfcs/0029-falco-definitions.md)'s affected-specs row (d), implemented in opentidehq/opentide#3513. Rows (b), (c), and (e), resolution through the workspace's definitions, follow with their implementation. Schema id unchanged. |
 | 1.10 | 2026-12-11 | The exception `comps` row says what 1.9 already requires: a modified operator is Falco only, and Sysdig refuses it (`falco_modifier_unsupported`) (opentidehq/opentide#3499). Schema id unchanged. |
 | 1.9 | 2026-12-11 | Corrected from EU3, 11 December 2026. `falco_modifier_unsupported` covers every source, not only `syscall` and `windows`: `= anyof (...)` was refused with `unexpected token after 'anyof'` on the Linux agent 14.8.2 (`syscall`, `k8s_audit`) and on falcocloud 0.1.5 (`okta`, `awscloudtrail`) (opentidehq/opentide#3499). `evt.around[N]` takes only `=` (`falco_operator_type`). New [Field validation](#field-validation) section: an unserved field is an error, except under `azure_platformlogs` (no validator, a warning everywhere) and in an `awscloudtrail` output (outputs not validated, a warning); Sysdig refuses an unserved output field with `invalid formatting token` under `k8s_audit` and `okta` (opentidehq/opentide#3498). Delete and prune drops the branch for a binding without `replaces_name`, which deployment state refuses ([deployment-state 1.15](../deployment-state.md)). Schema id unchanged. |
 | 1.8 | 2026-12-11 | The binding records `tuning: true` for a tuning, and `replaces_tuning: true` while a replacement retires one, so a delete, a prune of an orphan shard, or a replacement's retire knows offline that the rule's name is the tuned rule's and leaves no policy ([deployment-state 1.15](../deployment-state.md), [specifications#148](https://github.com/opentidehq/specifications/issues/148)). Absent means false. A block that becomes a tuning, or stops being one, is a replacement. Schema id unchanged. |

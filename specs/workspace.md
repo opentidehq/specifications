@@ -1,6 +1,6 @@
 ---
 spec: workspace
-version: "1.7"
+version: "1.8"
 schema_id: null
 status: normative
 supersedes: null
@@ -33,8 +33,11 @@ Defines the standard detection-repository directory layout scaffolded by `openti
 | Threat | `paths.objects.threat` | `objects/threats/` |
 | Objective | `paths.objects.objective` | `objects/objectives/` |
 | Rule | `paths.objects.rule` | `objects/rules/` |
+| Falco definition ([falco-1.0](objects/falco-1.0.md), draft) | `paths.objects.falco` | `objects/falco-definitions/` |
 
-Registered objects list: `threat`, `objective`, `rule`.
+Registered objects list: `threat`, `objective`, `rule`, `falco`.
+
+Threat, objective, and rule are the core families, which a healthy workspace has a directory for. The Falco definition family is optional: a workspace without definitions needs no `objects/falco-definitions/`. Its schema and template (`falco.1.0.schema.json`, `falco.1.0.template.yaml`) are generated whether or not the family has objects.
 
 ### `.opentide/` layout
 
@@ -68,6 +71,7 @@ Registered objects list: `threat`, `objective`, `rule`.
 | objective | `objective.1.0.schema.json` |
 | objective | `objective.1.1.schema.json` |
 | rule | `rule.1.0.schema.json` |
+| falco | `falco.1.0.schema.json` |
 | visibility | `visibility.1.0.schema.json` |
 | router | `opentide.schema.json` |
 | inflight shard | `inflight.shard.1.0.schema.json` |
@@ -84,6 +88,7 @@ Inflight shard schema source of truth: [schemas/inflight.shard.1.0.schema.json](
 | objective | `objective.1.0.template.yaml` |
 | objective | `objective.1.1.template.yaml` |
 | rule | `rule.1.0.template.yaml` |
+| falco | `falco.1.0.template.yaml` |
 
 ### Export artifacts
 
@@ -200,6 +205,7 @@ Object fixtures assume the default layout: rules under `objects/rules/`, etc.
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.8 | 2026-12-11 | The Falco definition family, `objects/falco-definitions/` (`paths.objects.falco`), with `falco.1.0.schema.json` and `falco.1.0.template.yaml` ([falco-1.0](objects/falco-1.0.md), draft; opentidehq/opentide#3513). The family is optional; threat, objective, and rule stay the core families. |
 | 1.7 | 2026-12-10 | `.opentide/catalogs/sysdig/<tenant>/`, the Sysdig tenant snapshot `opentide sync sysdig` writes ([sysdig-1.1](platforms/sysdig-1.1.md#tenant-snapshot), [RFC 0028](../rfcs/0028-sysdig-live-tenant-corrections.md)). |
 | 1.6 | 2026-11-25 | The shard directory no longer lists Microsoft Defender for Endpoint, which is removed; its replacement, `microsoft_defender`, keeps no shard ([RFC 0021](../rfcs/0021-defender-graph-beta-detection-rules.md)). |
 | 1.5 | 2026-10-20 | The production deploy job runs `opentide deploy --strategy RELEASE`; opentide 0.17.0 removed `--plan`. |
