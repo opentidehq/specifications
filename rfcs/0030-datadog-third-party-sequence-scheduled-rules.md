@@ -103,7 +103,7 @@ The schema id does not change: the block stays `platform::datadog::1.0`. Every k
 | Spec | Version | Change |
 |------|---------|--------|
 | [specs/platforms/datadog-1.0.md](../specs/platforms/datadog-1.0.md) | 1.1 to 1.2 | Methods `third_party` and `sequence`; `schedule`, `calculated_fields`, `queries[].rules`, `cases[].query`; five constraint codes; the compiled body, rule references, the update body's defaults, the drift compare |
-| [specs/validation.md](../specs/validation.md) | 1.20 to 1.21 | The fixture checker's new codes and fixtures |
+| [specs/validation.md](../specs/validation.md) | 1.21 to 1.22 | The fixture checker's new codes and fixtures |
 
 ### 2. Complete block
 

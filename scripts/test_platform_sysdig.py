@@ -99,7 +99,6 @@ class SpecShapeTests(unittest.TestCase):
                 "sysdig_priority",
                 "sysdig_source_unknown",
                 "sysdig_source_managed_only",
-                "sysdig_policy_name",
                 "sysdig_policy_id",
                 "sysdig_policy_required",
                 "sysdig_exception_shape",
@@ -142,12 +141,12 @@ class SpecContentTests(unittest.TestCase):
             [
                 "sysdig_tenant_policies",
                 "sysdig_source_managed_only",
-                "sysdig_policy_name",
                 "sysdig_policy_required",
                 "sysdig_policy_missing",
                 "sysdig_policy_type_mismatch",
                 "sysdig_policy_managed",
                 "sysdig_policy_renamed",
+                "sysdig_policy_disabled",
                 "sysdig_policy_unrecorded",
                 "sysdig_rule_name_taken",
                 "sysdig_rule_write_dropped",
@@ -190,8 +189,8 @@ class ListingTests(unittest.TestCase):
 
     def test_spec_index_and_llms(self) -> None:
         specs = _read(ROOT / "SPECS.md")
-        self.assertIn("| 1.3 | `platform::sysdig::1.1` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |", specs)
-        self.assertIn("| 1.2 | `platform::sysdig::1.0` | deprecated | [specs/platforms/sysdig-1.0.md](specs/platforms/sysdig-1.0.md) |", specs)
+        self.assertIn("| 1.7 | `platform::sysdig::1.1` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |", specs)
+        self.assertIn("| 1.4 | `platform::sysdig::1.0` | deprecated | [specs/platforms/sysdig-1.0.md](specs/platforms/sysdig-1.0.md) |", specs)
         self.assertIn("specs/platforms/sysdig-1.1.md (schema_id: platform::sysdig::1.1)", _read(ROOT / "llms.txt"))
         readme = _read(ROOT / "rfcs" / "README.md")
         self.assertIn("[0014](0014-sysdig-falco-platform.md)", readme)
@@ -235,7 +234,7 @@ class CheckerTests(unittest.TestCase):
             _codes(validate_fixture_file(path, self.vocabs)), {"sysdig_tuning_keys", "sysdig_exception_shape"}
         )
         for name, code in (
-            ("rule-sysdig-policy-name.yaml", "sysdig_policy_name"),
+            ("rule-sysdig-policy-name.yaml", "sysdig_policy_id"),
             ("rule-sysdig-policy-id.yaml", "sysdig_policy_id"),
             ("rule-sysdig-policies-empty.yaml", "sysdig_policy_required"),
             ("rule-sysdig-source-unknown.yaml", "sysdig_source_unknown"),
@@ -286,8 +285,8 @@ class CheckerTests(unittest.TestCase):
         for value in ([101], [101, 103], [1]):
             self.assertEqual(_codes(validate_sysdig_block(_block(condition="a", policies=value))), set(), value)
         cases = (
-            (["opentide runtime detections"], {"sysdig_policy_name"}),
-            ([101, "Threat detection"], {"sysdig_policy_name"}),
+            (["opentide runtime detections"], {"sysdig_policy_id"}),
+            ([101, "Threat detection"], {"sysdig_policy_id"}),
             ([], {"sysdig_policy_required"}),
             ([0], {"sysdig_policy_id"}),
             ([-4], {"sysdig_policy_id"}),

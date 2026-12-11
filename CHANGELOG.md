@@ -198,6 +198,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Initial normative spec bootstrapped from opentide `deployment.toml`.
 
+## deployment-state 1.14
+
+- A Sysdig binding is only the object form `{id, name, policies, replaces?, replaces_name?}`: a bare decimal string, the form sysdig-1.0 described, fails `deployment_state_shape` and is no longer read as name and policies unknown. Sysdig deploy had no users, so no shard holds one. The shard JSON Schema's `sysdigTenants` drops its `decimalId` branch; schema id unchanged. New invalid fixture `fixtures/deployment/invalid/sysdig-bare-id.json`.
+
 ## deployment-state 1.13
 
 - A Sysdig binding is `{id, name, policies, replaces?, replaces_name?}`: the rule id, its deployed name, the policy ids deploy recorded, and the rule a replacement is retiring with its name. The bare id sysdig-1.0 wrote still reads, as name and policies unknown ([RFC 0028](rfcs/0028-sysdig-live-tenant-corrections.md)). The shard JSON Schema gains `sysdigTenants`.
@@ -257,6 +261,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Fail-closed deployment: `external_id_in_rule` on every path; `deployment_state_ignored` and `deployment_state_unpersisted` refuse creates before the vendor call; `external_id_missing` is a warning.
 - CI persistence: serialised production jobs, default-branch state overlay, write-back on failure, cancellation, and timeout, per-tenant conflict replay (`deployment_state_conflict`), and a `refs/opentide/deployment-state/<commit>` side ref on every terminal failure.
 - The complete diagnostic catalogue and exit semantics. JSON Schema `schemas/deployment.state.1.0.schema.json` and fixtures under `fixtures/deployment/`.
+
+## metaschema-keywords 1.3
+
+- `schemas/pins/falco.toml` pins `falco::1.0` (draft, [RFC 0029](rfcs/0029-falco-definitions.md)): `metadata.tlp` at `tlp::1.0`, as the other objects pin it. `scripts/validate.py` requires it beside the three object pin files. opentide carries the same file (opentidehq/opentide#3493).
 
 ## metaschema-keywords 1.2
 
@@ -497,6 +505,22 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Live query validation through Kibana rule preview, and the Elasticsearch checks (ES|QL pre-flight, aggregation, timestamp, and indicator match fields) before every deploy. No offline check.
 - Fixtures `fixtures/valid/rule-elastic-1.0.yaml`, `fixtures/invalid/rule-elastic-esql-index.yaml`, and `fixtures/platforms/elastic.yaml`.
 
+## platform-sysdig 1.7
+
+- With a committed tenant snapshot, a bare macro or list name (and `append_to_rule`) resolves against the block and the snapshot only: the bundled Falco defaults are no longer consulted, since a default the tenant does not serve cannot be used on it. An unknown name stays `falco_unknown_macro`, `falco_unknown_list`, or `falco_unknown_rule`, an error that now names each tenant whose snapshot lacks it. Without a snapshot, unchanged. [falco-1.0](specs/objects/falco-1.0.md) (draft) resolves the same way (opentidehq/opentide#3493).
+
+## platform-sysdig 1.6
+
+- `falco_bare_list_operand`, an engine error: under `source: k8s_audit`, `in`, `intersects`, or `pmatch` followed by a bare word or list name instead of a list in parentheses. libsinsp accepts `ka.verb in create`, but Sysdig's `k8s_audit` validator refuses it at deploy; the other sources tested on EU3 accept it (opentidehq/opentide#3494). Additive; schema id unchanged.
+
+## platform-sysdig 1.5
+
+- `sysdig_policy_disabled`, a warning, when a block's policy or a tenant setup's default policy is not enabled on the tenant. Deploy's preflight and `opentide doctor --live` report it and still deploy (the rule joins the policy and runs once it is enabled); validation and the editor report it from the snapshot's `enabled`. Additive; schema id unchanged.
+
+## platform-sysdig 1.4
+
+- No migration path and no compatibility with sysdig-1.0's policy names or its bare-id binding: Sysdig deploy had no users. `sysdig_policy_name` is removed. A policy given by name on a block, like any item that is not a positive integer, fails with `sysdig_policy_id`, and the author replaces it with the policy id from the Sysdig console or API; a tenant's 1.0 list of names fails with `sysdig_tenant_policies`. `opentide migrate` is no longer part of the platform, and [sysdig-1.0](specs/platforms/sysdig-1.0.md)'s deprecation notice no longer names it. A Sysdig binding in deployment state is only the object form ([deployment-state 1.14](specs/deployment-state.md#sysdig-bindings)). A `platform::sysdig::1.0` block is still read under 1.1. `fixtures/invalid/rule-sysdig-policy-name.yaml` now expects `sysdig_policy_id`.
+
 ## platform-sysdig 1.3
 
 - `platform::sysdig::1.1` in [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md), corrected from a live Sysdig Secure SaaS tenant (EU3, 10 December 2026) ([RFC 0028](rfcs/0028-sysdig-live-tenant-corrections.md), [#132](https://github.com/opentidehq/specifications/issues/132)). Breaking: a `platform::sysdig::1.0` block is read under 1.1, and policy names, the tenant's list of policy names, `aws_cloudtrail`, and a rule with no policy are refused, each with a hint to run `opentide migrate`. Block `policies` are Sysdig policy ids; the tenant's `policies` is a table keyed by policy type of `{ id, name }` entries, `name` a label (`sysdig_policy_renamed` when it differs). A new rule needs a policy (`sysdig_policy_required`), and Sysdig-managed policies are never joined (`sysdig_policy_managed`). A closed source registry of eleven sources with their policy type and field reference: `aws_cloudtrail` fails `sysdig_source_unknown` with the fix-it `awscloudtrail` (replacing `sysdig_source`), `observation` fails `sysdig_source_managed_only`. Deploy reconciles policy membership against the policy ids deployment state records, replaces a renamed rule, leaves every holding policy before a delete or prune, runs a preflight (policy exists, type fits, not managed, name free), reads each policy before and after its `PUT`, checks every rule `PUT`'s answer (`200` without a higher `version`, or `409`), retries `429` on every method, and reports `sysdig_deploy_partial`. Engine codes `falco_unknown_macro`, `falco_unknown_list`, `falco_modifier_unsupported`, `falco_unknown_event`. `opentide sync sysdig` writes a committed tenant snapshot for offline policy, name, macro, and list checks. Fixtures: the complete and minimal blocks, the tenant, a policy as read, the create, update, and join goldens, and five invalid fixtures. Review fixes: the write check and unchanged-rule compare normalise Sysdig's answer (`source` absent is `syscall`, priority case, trailing white space, tags as a set); a replacement never leaves a detection in zero policies; `DISABLEMENT` leaves recorded and desired policies; delete and prune retire `replaces` first; failure handling and error bodies on the Datadog model (`sysdig_create_unconfirmed`, `sysdig_rule_invalid`, `sysdig_tenant_unauthorized`, `sysdig_tenant_unreachable`, `sysdig_request_failed`, `sysdig_forward_failed`); batched agent updates are a MAY; the binding records the rule's name.
@@ -670,9 +694,13 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Distribution derived from `metadata.tlp`. `max_tlp = "red"` shares TLP:RED. No sharing groups, file mode, title prefix, or extra tags in 1.0.
 - `content_hash` is the SHA-256 of the verbatim UTF-8 object document, lowercase hex.
 
-## validation 1.21
+## validation 1.22
 
 - Datadog 1.2 ([RFC 0030](rfcs/0030-datadog-third-party-sequence-scheduled-rules.md)): the fixture checker applies `datadog_third_party`, `datadog_sequence`, `datadog_schedule`, `datadog_calculated_field`, and the block form of `datadog_rule_reference`, with one invalid fixture each, and the `datadog_method_unsupported` fixture is renamed `rule-datadog-method-hardcoded.yaml`.
+
+## validation 1.21
+
+- The fixture checker reports a Sysdig policy given by name as `sysdig_policy_id`; `sysdig_policy_name` is removed (platform-sysdig 1.4). The Sysdig deployment-state fixtures `sysdig-policy-name.json` and `sysdig-bare-id.json` are listed.
 
 ## validation 1.20
 

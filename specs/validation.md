@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.21"
+version: "1.22"
 schema_id: null
 status: normative
 supersedes: null
@@ -170,7 +170,7 @@ This repository’s CI (`scripts/object_fixtures.py`) is **not** `opentide valid
 | [fixtures/invalid/rule-elastic-esql-index.yaml](../fixtures/invalid/rule-elastic-esql-index.yaml) | `esql_source` (also `language` and `suppression_shape`) |
 | [fixtures/invalid/rule-search-language.yaml](../fixtures/invalid/rule-search-language.yaml) | `search_language` |
 | [fixtures/invalid/rule-sysdig-tuning-output.yaml](../fixtures/invalid/rule-sysdig-tuning-output.yaml) | `sysdig_tuning_keys` (also `sysdig_exception_shape`) |
-| [fixtures/invalid/rule-sysdig-policy-name.yaml](../fixtures/invalid/rule-sysdig-policy-name.yaml) | `sysdig_policy_name` |
+| [fixtures/invalid/rule-sysdig-policy-name.yaml](../fixtures/invalid/rule-sysdig-policy-name.yaml) | `sysdig_policy_id` (a policy given by name) |
 | [fixtures/invalid/rule-sysdig-policy-id.yaml](../fixtures/invalid/rule-sysdig-policy-id.yaml) | `sysdig_policy_id` |
 | [fixtures/invalid/rule-sysdig-policies-empty.yaml](../fixtures/invalid/rule-sysdig-policies-empty.yaml) | `sysdig_policy_required` |
 | [fixtures/invalid/rule-sysdig-source-unknown.yaml](../fixtures/invalid/rule-sysdig-source-unknown.yaml) | `sysdig_source_unknown` |
@@ -243,6 +243,8 @@ This repository’s CI (`scripts/object_fixtures.py`) is **not** `opentide valid
 | [fixtures/deployment/invalid/exabeam-uppercase-id.json](../fixtures/deployment/invalid/exabeam-uppercase-id.json) | `deployment_state_shape` |
 | [fixtures/deployment/invalid/google-secops-bare-uuid.json](../fixtures/deployment/invalid/google-secops-bare-uuid.json) | `deployment_state_shape` |
 | [fixtures/deployment/invalid/google-secops-revision-id.json](../fixtures/deployment/invalid/google-secops-revision-id.json) | `deployment_state_shape` |
+| [fixtures/deployment/invalid/sysdig-policy-name.json](../fixtures/deployment/invalid/sysdig-policy-name.json) | `deployment_state_shape` |
+| [fixtures/deployment/invalid/sysdig-bare-id.json](../fixtures/deployment/invalid/sysdig-bare-id.json) | `deployment_state_shape` |
 | [fixtures/deployment/invalid/rule-with-rule-id.yaml](../fixtures/deployment/invalid/rule-with-rule-id.yaml) | `external_id_in_rule` |
 | [fixtures/deployment/invalid/rule-with-rule-id-tenant.yaml](../fixtures/deployment/invalid/rule-with-rule-id-tenant.yaml) | `external_id_in_rule` |
 | [fixtures/deployment/invalid/rule-with-rule-id-bundle.yaml](../fixtures/deployment/invalid/rule-with-rule-id-bundle.yaml) | `external_id_in_rule` |
@@ -253,7 +255,7 @@ Sharing fixtures (`scripts/sharing_fixtures.py`) also prove the merge rule: [ove
 
 On a rule's `configurations.elastic` block the checker applies three of the [Elastic constraint codes](platforms/elastic-1.0.md#constraints), the ones the invalid Elastic fixture exercises: `language`, `esql_source`, and `suppression_shape`. They are the platform's own codes, so the checker and `opentide validate` report the same name. The other Elastic codes, and every other platform block, are left to opentide.
 
-On a rule's `configurations.sysdig` block the checker applies the [Sysdig constraint codes](platforms/sysdig-1.1.md#constraints) that need no Falco parser or tenant, to every Sysdig block, whatever its declared revision: `sysdig_rule_shape`, `sysdig_tuning_keys`, `sysdig_priority`, `sysdig_source_unknown`, `sysdig_source_managed_only`, `sysdig_policy_name`, `sysdig_policy_id`, `sysdig_policy_required` (an empty list), `sysdig_exception_shape`, `sysdig_definition_name`, and `sysdig_definition_duplicate`. `sysdig_definition_order` and `sysdig_list_in_value` need the Falco tokenizer and are left to opentide.
+On a rule's `configurations.sysdig` block the checker applies the [Sysdig constraint codes](platforms/sysdig-1.1.md#constraints) that need no Falco parser or tenant, to every Sysdig block, whatever its declared revision: `sysdig_rule_shape`, `sysdig_tuning_keys`, `sysdig_priority`, `sysdig_source_unknown`, `sysdig_source_managed_only`, `sysdig_policy_id` (a policy given by name included), `sysdig_policy_required` (an empty list), `sysdig_exception_shape`, `sysdig_definition_name`, and `sysdig_definition_duplicate`. `sysdig_definition_order` and `sysdig_list_in_value` need the Falco tokenizer and are left to opentide.
 
 On a rule's `configurations.bitdefender` block the checker applies the [Bitdefender constraint codes](platforms/bitdefender-1.0.md#constraints) that need only the spec's EDR field table: `bitdefender_rule_kind`, `bitdefender_target`, `bitdefender_criterion_shape`, `bitdefender_criterion_field` (for `process`, `file`, `connection`, and `registry`), `bitdefender_criterion_relation`, `bitdefender_criterion_value`, `bitdefender_action_scope`, `bitdefender_targets_shape`, `bitdefender_severity`, `bitdefender_yara_ascii`, and `bitdefender_yara_size`, plus the parser-free YARA codes on `yara.signature`. `bitdefender_criteria_combination` and the workspace check `bitdefender_name_duplicate` are left to opentide.
 
@@ -318,7 +320,8 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
-| 1.21 | 2026-12-11 | Datadog 1.2 ([datadog-1.0](platforms/datadog-1.0.md), [RFC 0030](../rfcs/0030-datadog-third-party-sequence-scheduled-rules.md)): the fixture checker applies `datadog_third_party`, `datadog_sequence`, `datadog_schedule`, `datadog_calculated_field`, and the block form of `datadog_rule_reference`, with one invalid fixture each; the `datadog_method_unsupported` fixture is renamed `rule-datadog-method-hardcoded.yaml`, as `sequence` is now a method. The workspace and deploy forms of `datadog_rule_reference` are left to opentide. |
+| 1.22 | 2026-12-11 | Datadog 1.2 ([datadog-1.0](platforms/datadog-1.0.md), [RFC 0030](../rfcs/0030-datadog-third-party-sequence-scheduled-rules.md)): the fixture checker applies `datadog_third_party`, `datadog_sequence`, `datadog_schedule`, `datadog_calculated_field`, and the block form of `datadog_rule_reference`, with one invalid fixture each; the `datadog_method_unsupported` fixture is renamed `rule-datadog-method-hardcoded.yaml`, as `sequence` is now a method. The workspace and deploy forms of `datadog_rule_reference` are left to opentide. |
+| 1.21 | 2026-12-11 | Sysdig 1.4 ([sysdig-1.1](platforms/sysdig-1.1.md)): `sysdig_policy_name` is removed, and the fixture checker reports a policy given by name as `sysdig_policy_id`; `rule-sysdig-policy-name.yaml` now expects it. The Sysdig deployment-state fixtures `sysdig-policy-name.json` and the new `sysdig-bare-id.json` (deployment-state 1.14) are listed. |
 | 1.20 | 2026-12-10 | Sysdig 1.1 ([sysdig-1.1](platforms/sysdig-1.1.md), [RFC 0028](../rfcs/0028-sysdig-live-tenant-corrections.md)): the fixture checker applies `sysdig_source_unknown` (replacing `sysdig_source`), `sysdig_source_managed_only`, `sysdig_policy_name`, `sysdig_policy_id`, and `sysdig_policy_required`, with one invalid fixture each. |
 | 1.19 | 2026-12-10 | Datadog 1.1 ([RFC 0027](../rfcs/0027-datadog-live-tenant-corrections.md)): the language's new codes and changed severities, the constraint `datadog_case_name`, `datadog_condition_mixed` judged per group, and the tag fixture renamed `rule-datadog-tag.yaml`. |
 | 1.18 | 2026-12-04 | Datadog Cloud SIEM: `datadog` joins the `--live` allowlist (the rule validation endpoint, and Logs Search for a search); advisories `datadog_condition_mixed` and `datadog_message_template`; the Datadog search syntax diagnostics ([datadog-1.0](platforms/datadog-1.0.md), [RFC 0022](../rfcs/0022-datadog-cloud-siem-platform.md)). The fixture checker applies the Datadog constraint codes. |

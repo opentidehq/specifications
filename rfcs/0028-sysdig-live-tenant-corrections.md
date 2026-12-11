@@ -270,6 +270,7 @@ Every code the block, the tenant setup, or a deploy can raise. Constraints are e
 | `sysdig_policy_type_mismatch` | error | Sysdig, [V12](#live-findings) | the policy's type is not the source's; validation when the snapshot knows the type, preflight otherwise | wrong policy type | a `syscall` rule into an `awscloudtrail` policy | snapshot, live |
 | `sysdig_policy_managed` | error | Sysdig, [V11](#live-findings) | a target with `isDefault` or a `templateId` other than 0; managed policies take no custom rules | managed policy | a `templateId: 2` policy | snapshot, live |
 | `sysdig_policy_renamed` | warning | Sysdig | the tenant's name differs from the setup's label | label differs | `name = "Threat detection"` for a policy now named otherwise | snapshot, live |
+| `sysdig_policy_disabled` | warning | Sysdig | a desired policy, from the block or the tenant setup, is not enabled; preflight, `doctor --live`, validation from the snapshot; deploy still joins it (added in sysdig-1.1 1.5) | policy disabled; the rule runs once it is enabled | `policies: [101]` for a disabled policy 101 | snapshot, live |
 | `sysdig_policy_unrecorded` | warning | opentide | a policy holds the rule and neither state nor the block names it | left alone | a membership made in the console | live |
 | `sysdig_rule_name_taken` | error; warning offline | Sysdig, [V4](#live-findings) | the name is held by a rule that is not a tuning and not the one in state; preflight, `validate --live` | name taken | `name: Terminal shell in container` | snapshot, live |
 | `sysdig_rule_write_dropped` | error | Sysdig, [V2](#live-findings), `[ibm]` | a rule `PUT` answered `200` without a higher `version` or the body sent, or `409` | write dropped | a concurrent console edit | live |
@@ -294,6 +295,7 @@ Engine codes on a Sysdig block. The first three are opentide's existing Falco co
 | `falco_unknown_list` | error with a snapshot, warning without | opentide | the same for a list | undefined list | `proc.name in (my_list)` | engine |
 | `falco_modifier_unsupported` | error | `[docs]` | `anyof`, `allof`, `oneof` under `syscall` or `windows` | agentless sources only | `proc.name startswith anyof (ba, zs)` | engine |
 | `falco_unknown_event` | warning under Sysdig (severity per platform) | [V24](#live-findings) | an `evt.type` the catalogue lacks | unknown event type | `evt.type = dns` | engine |
+| `falco_bare_list_operand` | error | Sysdig, EU3 2026-12-11 (added in sysdig-1.1 1.6, opentidehq/opentide#3494) | under `k8s_audit`, `in`, `intersects`, or `pmatch` with a bare word or list name | put the list in parentheses | `ka.verb in create` | engine |
 
 Generic codes the block can raise: `external_id_in_rule`, `external_id_missing`, the `deployment_state_*` codes, and the engine's Falco diagnostics ([sysdig-1.1](../specs/platforms/sysdig-1.1.md#falco-language)).
 
