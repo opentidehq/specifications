@@ -48,25 +48,20 @@
     },
     "sysdigTenants": {
       "type": "object",
-      "description": "Tenant name to a Sysdig binding (specs/platforms/sysdig-1.1.md#deployment-state): an object with the rule id, its deployed name, the policy ids deploy recorded, and the id of a rule a replacement is retiring; or the bare rule id sysdig-1.0 wrote, which readers take as policies unknown.",
+      "description": "Tenant name to a Sysdig binding (specs/platforms/sysdig-1.1.md#deployment-state): an object with the rule id, its deployed name, the policy ids deploy recorded, and the id of a rule a replacement is retiring. A bare rule id string is not a binding.",
       "propertyNames": { "$ref": "#/$defs/tenantName" },
       "additionalProperties": {
-        "oneOf": [
-          { "$ref": "#/$defs/decimalId" },
-          {
-            "type": "object",
-            "required": ["id", "name", "policies"],
-            "additionalProperties": false,
-            "properties": {
-              "id": { "$ref": "#/$defs/decimalId" },
-              "name": { "type": "string", "pattern": "\\S" },
-              "policies": { "type": "array", "uniqueItems": true, "items": { "type": "integer", "minimum": 1 } },
-              "replaces": { "$ref": "#/$defs/decimalId" },
-              "replaces_name": { "type": "string", "pattern": "\\S" }
-            },
-            "dependentRequired": { "replaces": ["replaces_name"], "replaces_name": ["replaces"] }
-          }
-        ]
+        "type": "object",
+        "required": ["id", "name", "policies"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/decimalId" },
+          "name": { "type": "string", "pattern": "\\S" },
+          "policies": { "type": "array", "uniqueItems": true, "items": { "type": "integer", "minimum": 1 } },
+          "replaces": { "$ref": "#/$defs/decimalId" },
+          "replaces_name": { "type": "string", "pattern": "\\S" }
+        },
+        "dependentRequired": { "replaces": ["replaces_name"], "replaces_name": ["replaces"] }
       }
     },
     "decimalId": {

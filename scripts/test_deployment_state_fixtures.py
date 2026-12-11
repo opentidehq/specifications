@@ -109,16 +109,17 @@ class ShardReaderTests(unittest.TestCase):
             self.assertEqual(_codes(_shard({platform: {"t": value}})), {"deployment_state_shape"})
 
     def test_sysdig_binding_object(self) -> None:
-        """sysdig-1.1: {id, name, policies, replaces?, replaces_name?}; the bare 1.0 id still reads (name and policies unknown)."""
+        """sysdig-1.1: {id, name, policies, replaces?, replaces_name?} only; a bare id string fails (deployment-state 1.14)."""
         name = "Terminal shell in container (opentide)"
         for value in (
-            "20482",
             {"id": "20482", "name": name, "policies": []},
             {"id": "20482", "name": name, "policies": [101, 103]},
             {"id": "20490", "name": name, "policies": [103], "replaces": "20482", "replaces_name": "Old name"},
         ):
             self.assertEqual(_codes(_shard({"sysdig": {"t": value}})), set(), value)
         for value in (
+            "20482",
+            "0",
             {"id": "20482", "policies": [103]},
             {"id": "20482", "name": "", "policies": [103]},
             {"id": "20482", "name": " ", "policies": [103]},
