@@ -558,6 +558,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Resolution through the organisation's Falco definitions, `sysdig-falco.toml` (RFC 0029 rewritten, rows (b), (c), (e); opentidehq/opentide#3493): for each tenant the rule deploys to (the block's `tenants`, else every Sysdig tenant, with or without a snapshot), block, then the file's enabled entries for the tenant (bases with their one append), then the tenant's snapshot or, without one, the bundled defaults. A name the file defines for other tenants only, which no step defines for a tenant the rule deploys to, is `sysdig_falco_not_deployed`, an error. An append alone defines no name. The snapshot's `macros.json` and `lists.json` gain `entries` (each entry's own text), so a name's text counts each entry once.
 
+## platform-sysdig 1.12
+
+- **Breaking (configuration).** Tenant `policies` is a flat list, one `[[tenants.setup.policies]]` table per policy with `id` (required), `name` and `description` (labels). A rule whose block sets no `policies` joins the listed policies whose type on the tenant is the type its source joins; none is `sysdig_policy_required` (deploy before any write; offline when the tenant lists no policy, and from a snapshot for the type matching). `sysdig_policy_type_mismatch` is for a block's own `policies` only. The table keyed by policy type fails with `sysdig_tenant_policies`, with no migration. Amends RFC 0028 §8. A listed policy the tenant lacks or Sysdig manages is reported once per tenant, never per rule; new invalid fixture `tenant-policies-keyed.toml`.
+
 ## platform-sysdig 1.11
 
 - The snapshot's `macros.json` and `lists.json` record per name `ids`, `appends`, and `managed` (RFC 0029, row (d); opentidehq/opentide#3513). An older snapshot reads them as empty.
