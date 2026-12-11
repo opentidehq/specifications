@@ -23,7 +23,8 @@ INVALID = {
     "falco-two-kinds.yaml": "falco_definition_kind",
     "falco-definition-name.yaml": "falco_definition_name",
     "falco-append-condition.yaml": "falco_append_condition",
-    "falco-platform.yaml": "falco_definition_platform",
+    "falco-platform-key.yaml": "falco_definition_platform",
+    "falco-platform-other.yaml": "falco_definition_platform",
 }
 
 
@@ -49,7 +50,7 @@ class SpecTests(unittest.TestCase):
     def test_constraint_table_matches_the_fixtures(self) -> None:
         section = _read(SPEC).split("### Constraints", 1)[1].split("Workspace checks", 1)[0]
         codes = re.findall(r"^\| `([a-z_]+)` \|", section, flags=re.MULTILINE)
-        self.assertEqual(sorted(codes), sorted(INVALID.values()))
+        self.assertEqual(sorted(codes), sorted(set(INVALID.values())))
 
     def test_listed(self) -> None:
         self.assertIn("[specs/objects/falco-1.0.md](specs/objects/falco-1.0.md)", _read(ROOT / "SPECS.md"))
@@ -77,7 +78,7 @@ class FixtureTests(unittest.TestCase):
     def test_complete_object_has_every_key(self) -> None:
         doc = _yaml("falco-macro-append-1.0.yaml")
         self.assertEqual(set(doc["falco"]), {"macro", "append", "condition"})
-        self.assertEqual(set(doc["configurations"]["sysdig"]), {"enabled", "schema", "status", "tenants", "flags"})
+        self.assertEqual(set(doc["configurations"]["sysdig"]), {"enabled", "status", "tenants", "flags"})
 
 
 class GoldenTests(unittest.TestCase):
@@ -116,10 +117,12 @@ class RfcTests(unittest.TestCase):
         return rest[: stop.start()] if stop else rest
 
     def test_objects_equal_the_fixtures(self) -> None:
-        for words, name in (("complete object", "falco-macro-append-1.0.yaml"), ("minimal object", "falco-macro-1.0.yaml")):
+        for words, name in (("complete block", "falco-macro-append-1.0.yaml"), ("minimal block", "falco-macro-1.0.yaml")):
             with self.subTest(words=words):
-                (block,) = re.findall(r"```yaml\n(.*?)```", self._section(words), flags=re.S)
-                self.assertEqual(yaml.safe_load(block), _yaml(name))
+                blocks = [yaml.safe_load(b) for b in re.findall(r"```yaml\n(.*?)```", self._section(words), flags=re.S)]
+                doc = _yaml(name)
+                self.assertIn(doc, blocks)
+                self.assertIn({"configurations": doc["configurations"]}, blocks)
 
     def test_requests_equal_the_goldens(self) -> None:
         shown = [json.loads(b) for b in re.findall(r"```json\n(.*?)```", self._section("request"), flags=re.S)]
@@ -128,7 +131,7 @@ class RfcTests(unittest.TestCase):
                 self.assertIn(_golden(name), shown)
 
     def test_every_spec_code_has_a_row(self) -> None:
-        codes = set(re.findall(r"`((?:falco|sysdig)_definition_[a-z_]+|falco_append_condition)`", _read(SPEC)))
+        codes = set(re.findall(r"`(falco_definition_[a-z_]+|sysdig_falco_[a-z_]+|falco_append_condition)`", _read(SPEC)))
         section = self._section("validation")
         for code in sorted(codes):
             self.assertIn(f"`{code}`", section, code)

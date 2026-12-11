@@ -22,7 +22,6 @@ falco:
 configurations:
   sysdig:
     enabled: true
-    schema: platform::sysdig::1.1
     status: PRODUCTION
     tenants: [sysdig-eu3]
     flags: [tuning]

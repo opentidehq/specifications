@@ -2560,13 +2560,14 @@ def validate_document(doc: Any, vocabs: dict[str, Vocab]) -> list[CheckError]:
         return validate_threat(doc, vocabs)
     if schema in OBJECTIVE_SCHEMAS or "objective" in doc:
         return validate_objective(doc, vocabs)
-    if schema == "falco::1.0" or "falco" in doc:
+    if schema == "falco::1.0" or (schema not in REGISTERED_SCHEMAS and "falco" in doc):
         return validate_falco(doc)
     return validate_rule(doc, vocabs)
 
 
 # specs/objects/falco-1.0.md (draft): an organisation's own Falco macro or list.
-FALCO_SYSDIG_KEYS = frozenset({"enabled", "schema", "status", "tenants", "flags"})
+FALCO_SYSDIG_KEYS = frozenset({"enabled", "status", "tenants", "flags"})
+_FALCO_APPEND_START = re.compile(r"^\s*(and|or)\b")
 
 
 def validate_falco(doc: dict[str, Any]) -> list[CheckError]:
@@ -2609,7 +2610,7 @@ def validate_falco(doc: dict[str, Any]) -> list[CheckError]:
             errors.append(CheckError("falco_definition_name", f"{name!r} is not a Falco macro or list name", f"falco.{kind}"))
     condition = body.get("condition")
     if kinds == ["macro"] and append is True and isinstance(condition, str) and condition.strip():
-        if condition.split(None, 1)[0] not in ("and", "or"):
+        if not _FALCO_APPEND_START.match(condition):
             errors.append(
                 CheckError("falco_append_condition", "an appended condition starts with `and` or `or`", "falco.condition")
             )
@@ -2625,7 +2626,7 @@ def validate_falco(doc: dict[str, Any]) -> list[CheckError]:
         errors.append(
             CheckError(
                 "falco_definition_platform",
-                "configurations holds only sysdig, with enabled, schema, status (required), tenants and flags",
+                "configurations holds only sysdig, with enabled, status (required), tenants and flags",
                 "configurations",
             )
         )
@@ -2689,7 +2690,8 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "falco-two-kinds.yaml": "falco_definition_kind",
     "falco-append-condition.yaml": "falco_append_condition",
     "falco-definition-name.yaml": "falco_definition_name",
-    "falco-platform.yaml": "falco_definition_platform",
+    "falco-platform-key.yaml": "falco_definition_platform",
+    "falco-platform-other.yaml": "falco_definition_platform",
     "rule-harfanglab-sigma-and-yara.yaml": "harfanglab_rule_kind",
     "rule-harfanglab-yara-both-forms.yaml": "harfanglab_yara_form",
     "rule-harfanglab-yara-include.yaml": "yara_include",
