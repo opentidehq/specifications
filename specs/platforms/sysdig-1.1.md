@@ -1,6 +1,6 @@
 ---
 spec: platform-sysdig
-version: "1.13"
+version: "1.14"
 schema_id: platform::sysdig::1.1
 status: normative
 supersedes: sysdig-1.0.md
@@ -46,7 +46,7 @@ Configuration load:
 
 Deploy:
 
-- Deploy MUST expand the block's own `macros` and `lists` into the condition before it sends the rule ([Expansion](#expansion)). It MUST NOT create, update, or delete a Falco macro or list on a tenant.
+- Deploy MUST expand the block's own `macros` and `lists` into the condition before it sends the rule ([Expansion](#expansion)). It MUST NOT create, update, or delete a Falco macro or list on a tenant, except as an entry of `platforms/sysdig-falco.toml` ([sysdig-falco-1.0](sysdig-falco-1.0.md#deploy-to-sysdig)), which deploys around the rules ([Lifecycle](#lifecycle)).
 - Requests MUST carry `Authorization: Bearer <api_token>`. Deploy MUST NOT call the Sysdig Public (Next-Gen) API for rules: it has no custom Falco rule or policy write.
 - Sysdig is state-backed. Deploy MUST follow the [deploy decisions](../deployment-state.md#deploy-decisions) of deployment state, storing the Sysdig rule id and the recorded policy ids under `platforms.sysdig.<tenant>` ([Deployment state](#deployment-state)). Deploy MUST NOT find a rule by listing remote rules or matching names.
 - Deploy MUST NOT create or delete a Sysdig policy, and MUST address a policy by id only. Before any create it MUST run the [preflight](#preflight).
@@ -429,6 +429,14 @@ A rule whose `GET` answers `404` is created again under the create rules, with t
 
 A rule is created before its policies are joined, and its binding is written as soon as Sysdig returns the id. When a later step fails, the binding stays, so the next deploy updates that rule instead of creating a second one, and the run reports `sysdig_deploy_partial` with the steps that ran and those that did not.
 
+Per tenant, a run deploys the entries of `platforms/sysdig-falco.toml` for that tenant around this lifecycle ([sysdig-falco-1.0](sysdig-falco-1.0.md#ordering)):
+
+1. the entries that are created or updated, before any rule write;
+2. the rules, under this lifecycle, their deletes and prunes included;
+3. the appends that left the file for the tenant, after every rule delete; then, only on `deploy --retire-definitions`, the bases to retire ([deployment](../deployment.md#retiring-falco-definitions)).
+
+An entry that fails on a tenant holds back, for the run, every rule that names it there; the rule is not sent, and the run reports the entry's failure. Entries carry no status. A full run (with `RELEASE`, not narrowed with `--uuid` or `--file`) brings each tenant to the file; a narrowed run writes only the entries its selected rules name, transitively, and deletes nothing ([sysdig-falco-1.0](sysdig-falco-1.0.md#lifecycle)).
+
 #### Unchanged rules
 
 The rule Sysdig holds is compared with the compiled body, after the [normalisation](#write-safety) the write check uses. An unchanged rule is sent no `PUT`. Reconcile still runs: a policy change alone writes only the policies.
@@ -559,7 +567,7 @@ The binding is only the object form. A bare id string, the form sysdig-1.0 descr
 
 #### Plan, dry run, and `--json`
 
-A dry run sends nothing: it shows the rule body, and the joins and leaves computed from deployment state and the desired policies. A binding whose `name` differs from the block's shows `replace` with the old and the new name. It cannot know which desired policies already hold the rule, so its joins are those not recorded. With a snapshot, it also shows the offline policy checks. `deploy --json` adds, per rule and tenant, `policies.join`, `policies.leave`, `policies.unrecorded`, and for a replacement `replaces`.
+A dry run sends nothing: it shows the rule body, and the joins and leaves computed from deployment state and the desired policies. A binding whose `name` differs from the block's shows `replace` with the old and the new name. It cannot know which desired policies already hold the rule, so its joins are those not recorded. With a snapshot, it also shows the offline policy checks. `deploy --json` adds, per rule and tenant, `policies.join`, `policies.leave`, `policies.unrecorded`, and for a replacement `replaces`. An entry of `sysdig-falco.toml` is a row of its own, in its place in the tenant's order, with the fields [sysdig-falco-1.0](sysdig-falco-1.0.md#plan-dry-run-and---json) gives it.
 
 ### Diagnostics
 
@@ -732,6 +740,7 @@ The 1.0 fixtures ([rule-sysdig-1.0.yaml](../../fixtures/valid/rule-sysdig-1.0.ya
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.14 | 2026-12-11 | Deploy of the organisation's Falco definitions, the entries of `platforms/sysdig-falco.toml` ([sysdig-falco-1.0](sysdig-falco-1.0.md), [RFC 0029](../../rfcs/0029-falco-definitions.md), affected-specs rows (a) and (f); opentidehq/opentide#3457): deploy MAY create, update, and delete a Falco macro or list as such an entry, and no other way. Per tenant, entries that are created or updated go before any rule write, and appends that left the file after every rule delete; a failed entry holds back the rules that name it. Only a full run (with `RELEASE`, not narrowed) removes entries; a narrowed run writes only those its selected rules name, transitively. Their ids are kept in `.opentide/states/sysdig-falco/<tenant>.json` ([deployment-state](../deployment-state.md#sysdig-falco-definitions-state) 1.16). Schema id unchanged. |
 | 1.13 | 2026-12-11 | Resolution through the organisation's Falco definitions, the `[[macros]]` and `[[lists]]` of `.opentide/configurations/platforms/sysdig-falco.toml` ([sysdig-falco-1.0](sysdig-falco-1.0.md), [RFC 0029](../../rfcs/0029-falco-definitions.md) rewritten, affected-specs rows (b), (c), (e); opentidehq/opentide#3493). For each tenant the rule deploys to (the block's `tenants`, else every Sysdig tenant, with or without a snapshot), a bare name resolves against the block, then the file's enabled entries for the tenant (bases with their one append), then the tenant's snapshot or, without one, the bundled defaults. A name the file defines for other tenants only, which no step defines for a tenant the rule deploys to, is `sysdig_falco_not_deployed`, an error; an append alone defines no name. The snapshot's `macros.json` and `lists.json` gain `entries`, each entry's `id` and own `condition` or `items`, so a name's text counts each entry once; an older snapshot reads it as empty. The `falco::1.0` object family 1.11 referred to is withdrawn. Schema id unchanged. |
 | 1.12 | 2026-12-11 | Tenant `policies` is a flat list, one `[[tenants.setup.policies]]` table per policy with `id` (required), and `name` and `description` (labels). A rule whose block sets no `policies` joins the listed policies whose type, read from the tenant (its policy list at deploy, the snapshot offline), is the type its source joins; none is `sysdig_policy_required`, at deploy before any write, and offline when the tenant lists no policy at all or, matching types, from a snapshot. `sysdig_policy_type_mismatch` applies to a block's own `policies` only. The table keyed by policy type fails with `sysdig_tenant_policies`, with no migration: Sysdig deploy has no users yet. `description` is never compared with the tenant. A listed policy the tenant lacks (`sysdig_policy_missing`) or that Sysdig manages (`sysdig_policy_managed`) is reported once per tenant, never per rule ([Tenant policy checks](#tenant-policy-checks)); deploy then sends nothing to that tenant. New invalid fixture `tenant-policies-keyed.toml`. Breaking for configuration; amends [RFC 0028](../../rfcs/0028-sysdig-live-tenant-corrections.md) §8. Schema id unchanged. |
 | 1.11 | 2026-12-11 | The snapshot's `macros.json` and `lists.json` record per name `ids` (every entry of the name), `appends` (the ids among them that append), and `managed` (the ids among them whose `origin` is `Sysdig`), each ascending, so the deploy of [`falco::1.0` definitions](../objects/falco-1.0.md) can tell a base from its appends and Sysdig's entries from the organisation's. An older snapshot reads them as empty. This is [RFC 0029](../../rfcs/0029-falco-definitions.md)'s affected-specs row (d), implemented in opentidehq/opentide#3513. Rows (b), (c), and (e), resolution through the workspace's definitions, follow with their implementation. Schema id unchanged. |

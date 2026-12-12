@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.26"
+version: "1.27"
 schema_id: null
 status: normative
 supersedes: null
@@ -63,7 +63,7 @@ When `--file`, `--uuid`, or `--type` filters match no objects, validation MUST e
 
 ### Deployment state
 
-In `full` scope, validation MUST read every `*.json` file under `.opentide/states/deployment/` and report the [deployment-state](deployment-state.md#diagnostics) codes: `deployment_state_shape`, `deployment_state_platform`, and `deployment_state_uuid_mismatch` (including two files that canonicalise to one uuid). Orphan shards are validated like any other. A rule with no shard is not an error. `narrow` scope MAY check only the shards of the selected rules plus any shard file passed directly.
+In `full` scope, validation MUST read every `*.json` file under `.opentide/states/deployment/` and report the [deployment-state](deployment-state.md#diagnostics) codes: `deployment_state_shape`, `deployment_state_platform`, and `deployment_state_uuid_mismatch` (including two files that canonicalise to one uuid). Orphan shards are validated like any other. A rule with no shard is not an error. `narrow` scope MAY check only the shards of the selected rules plus any shard file passed directly. It MUST also read every `*.json` file under `.opentide/states/sysdig-falco/` against `sysdig.falco.state::1.0` ([deployment-state](deployment-state.md#sysdig-falco-definitions-state)), and report `deployment_state_shape` for one that breaks it.
 
 | Code | Severity | When |
 |------|----------|------|
@@ -324,6 +324,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.27 | 2026-12-11 | In `full` scope, validation reads `.opentide/states/sysdig-falco/*.json` and reports `deployment_state_shape` for a file that breaks `sysdig.falco.state::1.0` (deployment-state 1.16). |
 | 1.26 | 2026-12-11 | The `falco::1.0` invalid fixtures of 1.25 are removed with the object family, withdrawn before any release. The Falco definitions file's codes (`sysdig_falco_config`, `sysdig_falco_tenant`, `falco_definition_name`, `falco_append_condition`, `sysdig_falco_duplicate`, `falco_definition_cycle`) are configuration errors, with their TOML fixtures under `fixtures/platforms/sysdig-falco/` ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md)). |
 | 1.25 | 2026-12-11 | The `falco::1.0` invalid fixtures are listed with their checker codes (`falco_definition_kind`, `falco_append_condition`, `falco_definition_name`, `falco_definition_platform`), as the object's model and workspace family land (falco-1.0 draft rev. 4, opentidehq/opentide#3513). |
 | 1.24 | 2026-12-11 | Datadog 1.2 ([datadog-1.0](platforms/datadog-1.0.md), [RFC 0031](../rfcs/0031-datadog-third-party-sequence-scheduled-rules.md)): the fixture checker applies `datadog_third_party`, `datadog_sequence`, `datadog_schedule`, `datadog_calculated_field`, and the block form of `datadog_rule_reference`, with one invalid fixture each; the `datadog_method_unsupported` fixture is renamed `rule-datadog-method-hardcoded.yaml`, as `sequence` is now a method. The workspace and deploy forms of `datadog_rule_reference` are left to opentide. |

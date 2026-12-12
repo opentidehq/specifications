@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "append": false,
+      "id": 7311,
+      "kind": "list",
+      "name": "ci_runners"
+    }
+  ],
+  "schema": "sysdig.falco.state::1.0",
+  "tenant": "numeric-id"
+}
