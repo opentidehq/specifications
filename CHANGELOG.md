@@ -551,6 +551,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Live query validation through Kibana rule preview, and the Elasticsearch checks (ES|QL pre-flight, aggregation, timestamp, and indicator match fields) before every deploy. No offline check.
 - Fixtures `fixtures/valid/rule-elastic-1.0.yaml`, `fixtures/invalid/rule-elastic-esql-index.yaml`, and `fixtures/platforms/elastic.yaml`.
 
+## platform-sysdig 1.15
+
+- Plan, dry run, and `--json`: a rule row's `policies` gains `unresolved`, the tenant's listed policies a dry run cannot resolve without a snapshot. They are resolved by type at deploy and never counted as joins (opentidehq/opentide#3548).
+
 ## platform-sysdig 1.14
 
 - Deploy of the organisation's Falco definitions, the entries of `sysdig-falco.toml` (RFC 0029, rows (a) and (f); opentidehq/opentide#3457): Falco macros and lists are written only as such entries; per tenant, entries created or updated go before any rule write, and appends that left the file after every rule delete; a failed entry holds back the rules that name it.
