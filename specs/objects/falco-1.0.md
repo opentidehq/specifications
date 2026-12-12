@@ -10,7 +10,7 @@ supersedes: null
 
 ## Summary
 
-**Withdrawn before any release.** By the user's decision, an organisation's Falco macros and lists are Sysdig tenant configuration, `[[macros]]` and `[[lists]]` in `.opentide/configurations/platforms/sysdig-falco.toml`, specified by [sysdig-falco-1.0](../platforms/sysdig-falco-1.0.md). This object family is not implemented, nothing migrates, and the rest of this page is kept for the record only. Its fixtures and pin table are removed.
+**Withdrawn before any release.** By the user's decision, an organisation's Falco macros and lists are Sysdig tenant configuration, `[[macros]]` and `[[lists]]` in `.opentide/configurations/platforms/sysdig.toml`, specified by [sysdig-falco-1.0](../platforms/sysdig-falco-1.0.md). This object family is not implemented, nothing migrates, and the rest of this page is kept for the record only. Its fixtures and pin table are removed.
 
 A Falco definition is an organisation's own Falco **macro** or **list**, kept as an opentide object and deployed to Sysdig Secure through `/api/secure/falco/macros` and `/api/secure/falco/lists`. It is either a definition of its own (a **base**) or an **append** to a definition that already exists, Sysdig's `user_known_*` and `user_expected_*` hooks included, which is how Sysdig recommends tuning its rules.
 

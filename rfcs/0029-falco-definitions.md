@@ -16,6 +16,8 @@ This is a platform RFC: it adds deploy calls and a lifecycle to the Sysdig platf
 
 ## Summary
 
+> **Amended 2026-12-12** ([sysdig-falco-1.0](../specs/platforms/sysdig-falco-1.0.md) draft rev. 3, opentidehq/opentide#3560): the `[[macros]]` and `[[lists]]` this RFC places in `.opentide/configurations/platforms/sysdig-falco.toml` live in the Sysdig platform file, `platforms/sysdig.toml`, beside its tenants. A `sysdig-falco.toml` is refused with `sysdig_falco_file_moved`. Everything else stands.
+
 Sysdig tunes its rules through **macros**. Each managed rule excludes a hook such as `user_expected_terminal_shell_in_container_conditions` with `and not`, and the hook is `(never_true)` until a customer **appends** to it. opentide cannot do that today. A rule block's own `macros` and `lists` are expanded into the one rule that defines them ([RFC 0014](0014-sysdig-falco-platform.md)), so nothing opentide deploys reaches a macro Sysdig's rules use. An organisation that keeps its exclusions in Sysdig keeps them outside its repository.
 
 This RFC adds the organisation's Falco definitions as configuration of its Sysdig tenants. The file `.opentide/configurations/platforms/sysdig-falco.toml` holds `[[macros]]` and `[[lists]]` tables ([sysdig-falco-1.0](../specs/platforms/sysdig-falco-1.0.md)).
@@ -185,6 +187,7 @@ configurations:
 | Code | Level | Where | Trigger | Failing example | Fixture |
 |------|-------|-------|---------|-----------------|---------|
 | `sysdig_falco_config` | error | configuration | the file or an entry breaks its shape: unknown key, missing `name`, `tenants`, `condition` or `items`, empty `tenants`, a payload of the other kind, an appended list with no item, a wrong type | `status = "PRODUCTION"` on an entry | [sysdig-falco-unknown-key.toml](../fixtures/platforms/sysdig-falco/invalid/sysdig-falco-unknown-key.toml), [sysdig-falco-macro-items.toml](../fixtures/platforms/sysdig-falco/invalid/sysdig-falco-macro-items.toml), [sysdig-falco-tenants-missing.toml](../fixtures/platforms/sysdig-falco/invalid/sysdig-falco-tenants-missing.toml) |
+| `sysdig_falco_file_moved` | error | configuration | `.opentide/configurations/platforms/sysdig-falco.toml` exists (the file of draft revisions 1 and 2); its entries belong in `platforms/sysdig.toml` and it is never read | a `sysdig-falco.toml` left from opentide 1.3.0 | engine |
 | `sysdig_falco_tenant` | error | configuration | a tenant `platforms/sysdig.toml` does not configure | `tenants = ["sysdig-eu9"]` | [sysdig-falco-unknown-tenant.toml](../fixtures/platforms/sysdig-falco/invalid/sysdig-falco-unknown-tenant.toml) |
 | `falco_definition_name` | error | configuration | a name that is not a Falco identifier, or a keyword | `name = "ci-runners"` | [sysdig-falco-name.toml](../fixtures/platforms/sysdig-falco/invalid/sysdig-falco-name.toml) |
 | `falco_append_condition` | error | configuration | an appended condition that does not start with the word `and` or `or` | `append = true`, `condition = "proc.pname = make"` | [sysdig-falco-append-condition.toml](../fixtures/platforms/sysdig-falco/invalid/sysdig-falco-append-condition.toml) |
