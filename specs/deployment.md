@@ -1,6 +1,6 @@
 ---
 spec: deployment
-version: "1.6"
+version: "1.7"
 schema_id: null
 status: normative
 supersedes: null
@@ -22,6 +22,7 @@ Defines rule deployment statuses, promotion strategy, proxy settings, and debug 
 - Platform-specific `status` on configuration blocks MUST also be valid deployment statuses when set.
 - For SentinelOne and CrowdStrike, update, disablement, and deletion MUST use the tenant binding in [deployment state](deployment-state.md). A `RELEASE` or `PREVIEW` action with no binding MUST NOT create a remote rule unless the deployment-state destination is not ignored and the binding can be durably retained.
 - `opentide deploy` MUST NOT retire a rule whose file was deleted unless `--prune` is given on a run that includes the `RELEASE` strategy ([Retiring deleted rules](#retiring-deleted-rules)). Without it, a deploy MUST report the retirable rules and send nothing for them.
+- `opentide deploy` MUST NOT delete a Sysdig base macro or list of `platforms/sysdig-falco.toml` unless `--retire-definitions` is given ([Retiring Falco definitions](#retiring-falco-definitions)).
 - `opentide deploy` MUST select only the rule files placed directly in the configured rules directory (`paths.objects.rule`, see [workspace layout](workspace.md)). A rule file in a subdirectory of that folder MUST NOT be deployed.
 
 ## Definition
@@ -124,6 +125,19 @@ A retirement is a `delete` row of the deploy result marked `retired`. A failed r
 
 Nothing is retired, and the run warns, when any object file fails to load, when an `--all` run reads no rule, or when the diff's deletions cannot be read. A shallow checkout or a missing diff base fails the run as before; a push that created its branch has no deletions.
 
+### Retiring Falco definitions
+
+The organisation's Falco macros and lists for Sysdig are the entries of `.opentide/configurations/platforms/sysdig-falco.toml`, each on the tenants it names ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md)). They carry no status, and promotion does not apply. A full run (one that includes `RELEASE` and is not narrowed with `--uuid` or `--file`) brings each tenant it opens to the file; a narrowed run writes only the entries its selected rules name, transitively, and deletes or retires nothing ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md#lifecycle)). When an entry leaves the file for a tenant (it is removed, set `enabled = false`, or loses the tenant), a full run acts on the entry the tenant's state file records:
+
+| Entry | After the tenant's rules |
+|-------|--------------------------|
+| An append | Deleted; the state entry is removed |
+| A base | Retirable: reported with a warning and its known referrers, and kept on the tenant and in state. Retiring it removes the state entries of its appends too, as Sysdig deletes them with it |
+
+Sysdig deletes a list that a macro names inside a value list, with its appends, and the tenant's rule conditions cannot be read in bulk, so a base is never deleted as a side effect.
+
+**`--retire-definitions`** deletes the run's retirable bases, after everything else on the tenant, each only when the checks of [sysdig-falco-1.0](platforms/sysdig-falco-1.0.md#retiring-a-base) hold (no failed rule on the tenant, a committed snapshot, and no reference by a workspace rule, by an entry of the file, by the snapshot's macros, or by an append someone else made). As `--prune`, it MUST be given on a run that includes the `RELEASE` strategy and is not narrowed with `--uuid` or `--file`, since the reference check reads the whole workspace; otherwise it is a usage error (exit 2). A dry run shows each base as a `retire` row and sends nothing. A base retired, or an append deleted, is a `delete` row of the deploy result.
+
 ### `[promotion]`
 
 | Field | Type | Default | Description |
@@ -183,3 +197,4 @@ Default rule status in fixtures: `STAGING` — see [fixtures/valid/rule-1.0.yaml
 | 1.5 | 2026-11-25 | Microsoft Defender for Endpoint (`defender_for_endpoint`) is removed. Its replacement, [`microsoft_defender`](platforms/microsoft-defender-1.0.md), addresses the Defender rule by `metadata.uuid`, needs no binding, and is retired by uuid when its rule file is deleted ([RFC 0021](../rfcs/0021-defender-graph-beta-detection-rules.md)). |
 | 1.4 | 2026-11-24 | [Retiring deleted rules](#retiring-deleted-rules): a deploy reports rules whose file was deleted (`retirable`) and, with `--prune` on a `RELEASE` run, deletes them from the tenants they reached (opentide#1713, opentide#1849). Additive: without `--prune` nothing is sent. |
 | 1.3 | 2026-10-20 | `UNIVERSAL` joins the strategy table. opentide already accepts it for a status `strategy`; the spec did not list it. Additive. The `deployment_state_unpersisted` condition names a run by its strategies, not a deployment plan. |
+| 1.7 | 2026-12-11 | [Retiring Falco definitions](#retiring-falco-definitions): an append of `platforms/sysdig-falco.toml` that leaves the file for a tenant is deleted after the rules; a base is only reported retirable, and deleted on `deploy --retire-definitions`, which needs a `RELEASE` run that is not narrowed. Only a full run (with `RELEASE`, not narrowed) deletes or retires; a narrowed run writes only the entries its selected rules name, transitively. Retiring a base drops its appends' state entries. Entries carry no status and are not promoted ([RFC 0029](../rfcs/0029-falco-definitions.md); opentidehq/opentide#3457). Additive: nothing changes for rules. |

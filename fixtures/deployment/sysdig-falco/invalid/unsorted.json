@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "append": false,
+      "id": "2",
+      "kind": "macro",
+      "name": "a"
+    },
+    {
+      "append": false,
+      "id": "1",
+      "kind": "list",
+      "name": "b"
+    }
+  ],
+  "schema": "sysdig.falco.state::1.0",
+  "tenant": "unsorted"
+}
