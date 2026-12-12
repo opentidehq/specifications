@@ -45,6 +45,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## sysdig-falco 1.0
 
+- Draft rev. 2: offline, `sysdig_falco_base_missing` and `sysdig_falco_name_taken` are an error on a tenant with a committed snapshot and a warning on one without, as `falco_unknown_macro`; deploy preflight stays an error.
 - The deploy rows are applied: sysdig-1.1 1.14, deployment-state 1.16 (the state file), deployment 1.7 (`--retire-definitions`), workspace 1.10, and validation 1.27.
 - Draft ([specs/platforms/sysdig-falco-1.0.md](specs/platforms/sysdig-falco-1.0.md), [RFC 0029](rfcs/0029-falco-definitions.md) rewritten; opentidehq/opentide#3457, #3493): an organisation's Falco macros and lists per Sysdig tenant, `[[lists]]` and `[[macros]]` with `name`, `tenants` (required), `description`, `items` or `condition`, `append`, and `enabled`. Configuration codes `sysdig_falco_config`, `sysdig_falco_tenant`, `sysdig_falco_duplicate`, `falco_definition_name`, `falco_append_condition`, `falco_definition_cycle`. Resolution per tenant; deploy keyed per tenant by (kind, name, append) in `.opentide/states/sysdig-falco/<tenant>.json`. TOML fixtures under `fixtures/platforms/sysdig-falco/`; the request goldens are renamed `sysdig-falco-*.api.json`.
 

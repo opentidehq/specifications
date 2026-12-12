@@ -192,8 +192,8 @@ configurations:
 | `falco_definition_cycle` | error | configuration | entries that name each other in a cycle on a tenant | `a` names `b`, `b` names `a` | engine |
 | `sysdig_falco_not_deployed` | error | workspace with configuration | a rule names a name the file defines for other tenants only, and no step defines it for a tenant the rule deploys to | the list on `sysdig-eu3`, the rule on `sysdig-us2` with no snapshot entry | engine |
 | `falco_unknown_macro`, `falco_unknown_list` | error with a snapshot, warning without | engine | a name no step of the resolution defines | `and not my_hook` | engine |
-| `sysdig_falco_name_taken` | error (warning offline) | preflight, snapshot | a base whose name the tenant defines with another base, Sysdig's or an unrecorded one included | `name = "container"` | live |
-| `sysdig_falco_base_missing` | error (warning offline) | preflight, snapshot | an append whose base is nowhere | `append = true` on an unknown name | live |
+| `sysdig_falco_name_taken` | error; offline, error with a snapshot and warning without | preflight, snapshot | a base whose name the tenant defines with another base, Sysdig's or an unrecorded one included | `name = "container"` | live |
+| `sysdig_falco_base_missing` | error; offline, error with a snapshot and warning without | preflight, snapshot | an append whose base is nowhere | `append = true` on an unknown name | live |
 | `sysdig_falco_managed` | error | preflight, adoption | the recorded or adopted entry is Sysdig's | an id copied from a managed list | live |
 | `sysdig_falco_failed` | error | deploy | a `400` on a write; rules that name it are held back | a server-side validation refusal | live |
 | `sysdig_falco_overwritten` | error | deploy | a read-back after a `PUT` with a higher `version` than the `PUT` answered, or other content | a console edit between the `PUT` and the read-back | live |
