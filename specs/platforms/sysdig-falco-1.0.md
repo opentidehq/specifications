@@ -116,7 +116,9 @@ The snapshot's appends that the state file records are the deployed copies of th
 
 A base of the file shadows the snapshot's text for its name only when the snapshot's entries for that name are the base's own recorded id and appends: the joined text then holds the last deployed copy. Otherwise a base whose name the snapshot holds with another base is `sysdig_falco_name_taken`.
 
-An append resolves to its base in the file, then in the snapshot. Only without a snapshot does it fall back to the bundled Falco defaults, with a warning. An append whose base is in none of them is `sysdig_falco_base_missing`, a warning offline. The engine checks an append by parsing its base's text followed by the append's, as Sysdig joins them; with no base text (a bundled fallback), after the placeholder check `(never_true)`.
+Offline (`opentide validate` and the editor), `sysdig_falco_base_missing` and `sysdig_falco_name_taken` are reported per tenant, as `falco_unknown_macro` and `falco_unknown_list` are: an error naming each tenant that has a committed snapshot, since the snapshot shows the clash or the missing base; a warning naming each tenant without one, since only the bundled defaults stand in for it. Deploy's [preflight](#preflight) reads the tenant live, and both are errors there.
+
+An append resolves to its base in the file, then in the snapshot. Only without a snapshot does it fall back to the bundled Falco defaults, with a warning. An append whose base is in none of them is `sysdig_falco_base_missing`. The engine checks an append by parsing its base's text followed by the append's, as Sysdig joins them; with no base text (a bundled fallback), after the placeholder check `(never_true)`.
 
 A macro's condition is checked with every catalogued source's fields allowed: a macro has no source of its own, and each rule that uses it is checked again on its own source.
 
@@ -257,8 +259,8 @@ sysdig-1.1's snapshot records per name in `macros.json` and `lists.json` `ids` (
 | `sysdig_falco_duplicate` | error | Two enabled entries of one kind, name, and append flag on a tenant (so two appends to one name on a tenant), or a macro and a list of one name on a tenant |
 | `falco_definition_cycle` | error | Entries that name each other in a cycle on a tenant |
 | `sysdig_falco_not_deployed` | error | A rule names a name the file defines for other tenants only, and no step defines it for a tenant the rule deploys to |
-| `sysdig_falco_name_taken` | error (warning offline) | A base whose name the tenant already defines with another base, Sysdig's or an unrecorded one included |
-| `sysdig_falco_base_missing` | error (warning offline) | An append with no base on the tenant or in the run |
+| `sysdig_falco_name_taken` | error; offline, an error with a snapshot and a warning without one | A base whose name the tenant already defines with another base, Sysdig's or an unrecorded one included |
+| `sysdig_falco_base_missing` | error; offline, an error with a snapshot and a warning without one | An append with no base on the tenant or in the run |
 | `sysdig_falco_managed` | error | The recorded or adopted entry is Sysdig-managed |
 | `sysdig_falco_failed` | error | An entry's write was refused; the rules that name it are held back this run |
 | `sysdig_falco_overwritten` | error | A read-back after a `PUT` shows a later write: a higher `version` than the `PUT` answered, or other content |
@@ -318,4 +320,5 @@ Fixtures: [sysdig-falco.toml](../../fixtures/platforms/sysdig-falco/valid/sysdig
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.0 (draft rev. 2) | 2026-12-12 | Offline, `sysdig_falco_base_missing` and `sysdig_falco_name_taken` follow `falco_unknown_macro`: an error on a tenant with a committed snapshot, a warning on one without; deploy's preflight stays an error. This was "error (warning offline)", which opentide's offline check did not follow for `sysdig_falco_base_missing` (opentidehq/opentide#3493 audit). |
 | 1.0 (draft) | 2026-12-11 | Draft ([RFC 0029](../../rfcs/0029-falco-definitions.md), rewritten): an organisation's Falco macros and lists are tenant configuration, `[[lists]]` and `[[macros]]` in `.opentide/configurations/platforms/sysdig-falco.toml`, each entry naming its tenants, replacing the `falco::1.0` object family of [falco-1.0](../objects/falco-1.0.md), withdrawn before any release. Resolution per tenant; deploy keyed per tenant by (kind, name, append) in `.opentide/states/sysdig-falco/<tenant>.json`, with no uuid and no replacement record. The deploy design of falco-1.0 (requests, preflight, ordering, write safety, retiring a base, failure handling) is kept. |
