@@ -162,6 +162,7 @@ class SpecContentTests(unittest.TestCase):
                 "sysdig_tenant_unreachable",
                 "sysdig_request_failed",
                 "sysdig_forward_failed",
+                "sysdig_falco_not_deployed",
             ],
         )
 
@@ -189,7 +190,7 @@ class ListingTests(unittest.TestCase):
 
     def test_spec_index_and_llms(self) -> None:
         specs = _read(ROOT / "SPECS.md")
-        self.assertIn("| 1.12 | `platform::sysdig::1.1` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |", specs)
+        self.assertIn("| 1.13 | `platform::sysdig::1.1` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |", specs)
         self.assertIn("| 1.4 | `platform::sysdig::1.0` | deprecated | [specs/platforms/sysdig-1.0.md](specs/platforms/sysdig-1.0.md) |", specs)
         self.assertIn("specs/platforms/sysdig-1.1.md (schema_id: platform::sysdig::1.1)", _read(ROOT / "llms.txt"))
         readme = _read(ROOT / "rfcs" / "README.md")
@@ -367,9 +368,6 @@ class GoldenTests(unittest.TestCase):
         self.assertEqual(
             sorted(path.name for path in GOLDEN.iterdir()),
             [
-                "falco-list-1.0.create.api.json",
-                "falco-list-1.0.update.api.json",
-                "falco-macro-append-1.0.create.api.json",
                 "invalid",
                 "policy-103.get.json",
                 "rule-sysdig-1.0.api.json",
@@ -379,6 +377,9 @@ class GoldenTests(unittest.TestCase):
                 "rule-sysdig-complete-1.1.update.api.json",
                 "rule-sysdig-minimal-1.1.create.api.json",
                 "rule-sysdig-tuning-1.0.api.json",
+                "sysdig-falco-list.create.api.json",
+                "sysdig-falco-list.update.api.json",
+                "sysdig-falco-macro-append.create.api.json",
                 "tenant.toml",
             ],
         )

@@ -156,7 +156,7 @@ def _validate_pins_introduced(
 def _validate_pin_files() -> list[str]:
     errors: list[str] = []
     key_versions: dict[str, set[str] | None] = {}
-    required = ["threat.toml", "objective.toml", "rule.toml", "falco.toml"]
+    required = ["threat.toml", "objective.toml", "rule.toml"]
     for name in required:
         path = PINS_DIR / name
         if not path.is_file():
@@ -222,17 +222,13 @@ def _check_fixtures() -> list[str]:
         FIXTURES / "invalid" / "rule-sysdig-policies-empty.yaml",
         FIXTURES / "invalid" / "rule-sysdig-source-unknown.yaml",
         FIXTURES / "invalid" / "rule-sysdig-source-observation.yaml",
-        FIXTURES / "valid" / "falco-macro-append-1.0.yaml",
-        FIXTURES / "valid" / "falco-macro-1.0.yaml",
-        FIXTURES / "valid" / "falco-list-1.0.yaml",
-        FIXTURES / "invalid" / "falco-two-kinds.yaml",
-        FIXTURES / "invalid" / "falco-definition-name.yaml",
-        FIXTURES / "invalid" / "falco-append-condition.yaml",
-        FIXTURES / "invalid" / "falco-platform-key.yaml",
-        FIXTURES / "invalid" / "falco-platform-other.yaml",
-        FIXTURES / "platforms" / "sysdig" / "falco-list-1.0.create.api.json",
-        FIXTURES / "platforms" / "sysdig" / "falco-list-1.0.update.api.json",
-        FIXTURES / "platforms" / "sysdig" / "falco-macro-append-1.0.create.api.json",
+        FIXTURES / "platforms" / "sysdig" / "sysdig-falco-list.create.api.json",
+        FIXTURES / "platforms" / "sysdig" / "sysdig-falco-list.update.api.json",
+        FIXTURES / "platforms" / "sysdig" / "sysdig-falco-macro-append.create.api.json",
+        FIXTURES / "platforms" / "sysdig-falco" / "valid" / "sysdig-falco.toml",
+        FIXTURES / "platforms" / "sysdig-falco" / "valid" / "sysdig-falco-minimal.toml",
+        FIXTURES / "platforms" / "sysdig-falco" / "valid" / "sysdig-falco-split.toml",
+        FIXTURES / "platforms" / "sysdig-falco" / "valid" / "sysdig-falco-append-snapshot-base.toml",
         FIXTURES / "valid" / "rule-1.1-search-language.yaml",
         FIXTURES / "valid" / "rule-1.0-search-language.yaml",
         FIXTURES / "invalid" / "rule-search-language.yaml",

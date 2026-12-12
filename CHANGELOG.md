@@ -43,8 +43,14 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - First normative spec, [specs/visibility.md](specs/visibility.md) ([RFC 0013](rfcs/0013-visibility-logsource-is-a-dataset.md), [#63](https://github.com/opentidehq/specifications/issues/63)). A `[[logsources]]` entry's `name` is its dataset (KQL table, Splunk sourcetype, Elastic index pattern), and it may list `columns` as a table keyed by column name (`type`, optional `description`), which the query checks use like the columns of a table they ship. The opentide 0.20.0 keys (`tables`, `indexes`, `sourcetypes`, `macros`, `indices`, `data_views`, `ecs`) now fail validation; `schema_id` stays `visibility::1.0`. Also normative: an undeclared name the implementation does not know keeps `kql_unknown_table` at its profile's severity, and under opt-in a KQL name is checked whatever its case. Fixtures under `fixtures/visibility/`. Corrected 2026-11-03, before release, from a draft with singular dataset keys per system ([#64](https://github.com/opentidehq/specifications/pull/64)).
 
+## sysdig-falco 1.0
+
+- Draft ([specs/platforms/sysdig-falco-1.0.md](specs/platforms/sysdig-falco-1.0.md), [RFC 0029](rfcs/0029-falco-definitions.md) rewritten; opentidehq/opentide#3457, #3493): an organisation's Falco macros and lists per Sysdig tenant, `[[lists]]` and `[[macros]]` with `name`, `tenants` (required), `description`, `items` or `condition`, `append`, and `enabled`. Configuration codes `sysdig_falco_config`, `sysdig_falco_tenant`, `sysdig_falco_duplicate`, `falco_definition_name`, `falco_append_condition`, `falco_definition_cycle`. Resolution per tenant; deploy keyed per tenant by (kind, name, append) in `.opentide/states/sysdig-falco/<tenant>.json`. TOML fixtures under `fixtures/platforms/sysdig-falco/`; the request goldens are renamed `sysdig-falco-*.api.json`.
+
 ## falco 1.0
 
+- **Withdrawn** before any release, by the user's decision: Falco macros and lists are Sysdig configuration, `[[macros]]` and `[[lists]]` in `.opentide/configurations/platforms/sysdig-falco.toml` ([sysdig-falco-1.0](specs/platforms/sysdig-falco-1.0.md)). `status: deprecated`; the family, its fixtures, and its pin table are removed.
+- Draft rev. 5: resolution through the workspace's definitions is applied in sysdig-1.1 1.12, with its implementation (opentidehq/opentide#3493). A definition deploys to a tenant when it is enabled, its status's strategy deploys, and its `tenants` include it. Resolution runs per reached tenant; a base that does not deploy to a tenant leaves the name to its snapshot; an append alone defines no name; appends join after their base in file-path order.
 - Draft rev. 4: RFC 0029's rows that opentidehq/opentide#3513 implements are applied in workspace 1.8, validation 1.25, and sysdig-1.1 1.11 (row (d), the snapshot's per-name ids). Resolution through the workspace's definitions follows with its implementation. Still draft: the deploy rows wait for the definitions' deploy.
 - From the write probes on a tenant ([RFC 0029](rfcs/0029-falco-definitions.md), F10 to F16): Sysdig does not check a definition's `version` and the last writer wins, so the binding records `version` and write safety compares it before and after a `PUT` (`sysdig_falco_changed`, a warning, and `sysdig_falco_overwritten` on read-back); names are immutable; an append with no base and a second base of a name are refused, and those messages map to their codes; Sysdig does not validate a macro's fields, so the engine's offline check is required; deleting a list named inside a value list succeeds and takes its appends (macros not probed), which is why a base is never deleted automatically. Questions 1 to 4 settled.
 - Draft object family `falco::1.0` ([specs/objects/falco-1.0.md](specs/objects/falco-1.0.md), [RFC 0029](rfcs/0029-falco-definitions.md), [opentidehq/opentide#3457](https://github.com/opentidehq/opentide/issues/3457)): an organisation's own Falco macro or list, a base or an append (Sysdig's `user_known_*` and `user_expected_*` hooks included), deployed to Sysdig through `/api/secure/falco/macros` and `/api/secure/falco/lists` with each entry id in deployment state. Definitions deploy before the rules that name them; an append is deleted with its object, and a base is only retired on request (`deploy --retire-definitions`), after checks; validation resolves the workspace's definitions before the snapshot, whose `macros.json` and `lists.json` gain `ids`, `appends`, and `managed` on acceptance. Four constraint codes with five invalid fixtures; three valid fixtures and three request goldens.
@@ -96,6 +102,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Correct `detection_model`: it references an objective UUID or the UUID of any signal defined under an objective. Both are referenceable by design; a signal reference implements that signal, and its owning objective is the rule's objective. The objective-only wording was wrong. New fixture `fixtures/cross-object/rule-references-signal.yaml`.
 - `detection_model` may name `objective::1.0` or `objective::1.1`. Indirect coverage comes from `reuse` ([RFC 0011](rfcs/0011-signal-reuse.md)).
 - Initial normative spec bootstrapped from opentide `models/rule.py` (exemplar template).
+
+## workspace 1.9
+
+- The Falco definition family of 1.8 is removed before any release: Falco macros and lists are `.opentide/configurations/platforms/sysdig-falco.toml` ([sysdig-falco-1.0](specs/platforms/sysdig-falco-1.0.md)).
 
 ## workspace 1.8
 
@@ -270,6 +280,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Fail-closed deployment: `external_id_in_rule` on every path; `deployment_state_ignored` and `deployment_state_unpersisted` refuse creates before the vendor call; `external_id_missing` is a warning.
 - CI persistence: serialised production jobs, default-branch state overlay, write-back on failure, cancellation, and timeout, per-tenant conflict replay (`deployment_state_conflict`), and a `refs/opentide/deployment-state/<commit>` side ref on every terminal failure.
 - The complete diagnostic catalogue and exit semantics. JSON Schema `schemas/deployment.state.1.0.schema.json` and fixtures under `fixtures/deployment/`.
+
+## metaschema-keywords 1.4
+
+- `schemas/pins/falco.toml` is removed with the withdrawn `falco::1.0` family.
 
 ## metaschema-keywords 1.3
 
@@ -523,6 +537,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Live query validation through Kibana rule preview, and the Elasticsearch checks (ES|QL pre-flight, aggregation, timestamp, and indicator match fields) before every deploy. No offline check.
 - Fixtures `fixtures/valid/rule-elastic-1.0.yaml`, `fixtures/invalid/rule-elastic-esql-index.yaml`, and `fixtures/platforms/elastic.yaml`.
 
+## platform-sysdig 1.13
+
+- Resolution through the organisation's Falco definitions, `sysdig-falco.toml` (RFC 0029 rewritten, rows (b), (c), (e); opentidehq/opentide#3493): for each tenant the rule deploys to (the block's `tenants`, else every Sysdig tenant, with or without a snapshot), block, then the file's enabled entries for the tenant (bases with their one append), then the tenant's snapshot or, without one, the bundled defaults. A name the file defines for other tenants only, which no step defines for a tenant the rule deploys to, is `sysdig_falco_not_deployed`, an error. An append alone defines no name. The snapshot's `macros.json` and `lists.json` gain `entries` (each entry's own text), so a name's text counts each entry once.
+
 ## platform-sysdig 1.12
 
 - **Breaking (configuration).** Tenant `policies` is a flat list, one `[[tenants.setup.policies]]` table per policy with `id` (required), `name` and `description` (labels). A rule whose block sets no `policies` joins the listed policies whose type on the tenant is the type its source joins; none is `sysdig_policy_required` (deploy before any write; offline when the tenant lists no policy, and from a snapshot for the type matching). `sysdig_policy_type_mismatch` is for a block's own `policies` only. The table keyed by policy type fails with `sysdig_tenant_policies`, with no migration. Amends RFC 0028 §8. A listed policy the tenant lacks or Sysdig manages is reported once per tenant, never per rule; new invalid fixture `tenant-policies-keyed.toml`.
@@ -735,6 +753,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Publishing organisation from the block override, otherwise `metadata.organisation.uuid`. An object with neither fails. No fallback to the API key's organisation.
 - Distribution derived from `metadata.tlp`. `max_tlp = "red"` shares TLP:RED. No sharing groups, file mode, title prefix, or extra tags in 1.0.
 - `content_hash` is the SHA-256 of the verbatim UTF-8 object document, lowercase hex.
+
+## validation 1.26
+
+- The `falco::1.0` invalid fixtures are removed with the family; the Falco definitions file's codes are configuration errors, with TOML fixtures under `fixtures/platforms/sysdig-falco/`.
 
 ## validation 1.25
 

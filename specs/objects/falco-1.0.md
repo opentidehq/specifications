@@ -2,7 +2,7 @@
 spec: falco
 version: "1.0"
 schema_id: falco::1.0
-status: draft
+status: deprecated
 supersedes: null
 ---
 
@@ -10,13 +10,15 @@ supersedes: null
 
 ## Summary
 
+**Withdrawn before any release.** By the user's decision, an organisation's Falco macros and lists are Sysdig tenant configuration, `[[macros]]` and `[[lists]]` in `.opentide/configurations/platforms/sysdig-falco.toml`, specified by [sysdig-falco-1.0](../platforms/sysdig-falco-1.0.md). This object family is not implemented, nothing migrates, and the rest of this page is kept for the record only. Its fixtures and pin table are removed.
+
 A Falco definition is an organisation's own Falco **macro** or **list**, kept as an opentide object and deployed to Sysdig Secure through `/api/secure/falco/macros` and `/api/secure/falco/lists`. It is either a definition of its own (a **base**) or an **append** to a definition that already exists, Sysdig's `user_known_*` and `user_expected_*` hooks included, which is how Sysdig recommends tuning its rules.
 
 Rules name a definition as they name any macro or list. Unlike a rule block's own `macros` and `lists`, which deploy expands into the one rule that defines them ([sysdig-1.1](../platforms/sysdig-1.1.md#expansion)), a definition is deployed once, under its name, and every rule on the tenant sees it.
 
 Sysdig assigns every definition entry an integer id, which deployment state keeps per tenant. Definitions deploy before the rules that name them. An append is deleted with its object; a base is never deleted automatically in 1.0: it is reported as retirable, and deleted only on request ([Retiring a base](#retiring-a-base)).
 
-This spec is a draft: it is the design of [RFC 0029](../../rfcs/0029-falco-definitions.md), and becomes normative with its implementation ([opentidehq/opentide#3457](https://github.com/opentidehq/opentide/issues/3457)). RFC 0029's affected-specs table lists what changes in other specs. The rows the definitions' model and workspace family need are applied, with their implementation (opentidehq/opentide#3513): workspace 1.8 (the family), validation 1.25 (the fixtures), and sysdig-1.1 1.11 (row (d): the snapshot's per-name ids). Rows (b), (c), and (e), resolution through the workspace's definitions, follow with their implementation. The deploy rows, sysdig-1.1 (a) and (f), deployment-state, and deployment, wait for the definitions' deploy.
+This spec is a draft: it is the design of [RFC 0029](../../rfcs/0029-falco-definitions.md), and becomes normative with its implementation ([opentidehq/opentide#3457](https://github.com/opentidehq/opentide/issues/3457)). RFC 0029's affected-specs table lists what changes in other specs. The rows the definitions' model and workspace family need are applied, with their implementation (opentidehq/opentide#3513): workspace 1.8 (the family), validation 1.25 (the fixtures), sysdig-1.1 1.11 (row (d): the snapshot's per-name ids), and sysdig-1.1 1.12 (rows (b), (c), and (e): resolution through the workspace's definitions, and `sysdig_falco_not_deployed`). The deploy rows, sysdig-1.1 (a) and (f), deployment-state, and deployment, wait for the definitions' deploy.
 
 ## Requirements
 
@@ -32,7 +34,7 @@ Static validation and registry load:
 Resolution:
 
 - A bare name in a rule's condition, in a definition's condition, or in an exception value MUST be resolved in this order: the rule block's own `macros` and `lists`; then the workspace's definitions that deploy to the tenant; then the tenant's [snapshot](../platforms/sysdig-1.1.md#tenant-snapshot); then, only for a tenant without a committed snapshot, the bundled Falco defaults ([Resolution](#resolution)).
-- A rule that names a workspace definition which does not deploy to the rule's tenant MUST fail with `sysdig_falco_not_deployed`.
+- A rule that names a workspace base which does not deploy to a tenant the rule reaches, where that tenant's snapshot (or, without one, the bundled Falco defaults) does not define the name either, MUST fail with `sysdig_falco_not_deployed` ([Resolution](#resolution)).
 
 Deploy:
 
@@ -94,7 +96,7 @@ Workspace checks, across objects:
 |------|-------|
 | `falco_definition_duplicate` | Two bases of one name deploy to a common tenant, or a macro and a list share a name. |
 | `falco_definition_cycle` | Workspace definitions name each other in a cycle (macros through their conditions, lists through their items), so no order deploys them. |
-| `sysdig_falco_not_deployed` | A rule names a workspace definition that does not deploy to the rule's tenant (its `tenants`, `enabled`, or status leaves that tenant out). |
+| `sysdig_falco_not_deployed` | A rule names a workspace base that does not deploy to a tenant the rule reaches (its `tenants`, `enabled`, or status leaves that tenant out), and no later [resolution](#resolution) step defines the name for that tenant. |
 
 The `falco_definition_*` codes are the object's; the `sysdig_falco_*` codes are its deployment to Sysdig. sysdig-1.1's `sysdig_definition_name`, `sysdig_definition_duplicate`, and `sysdig_definition_order` stay the codes of a rule block's own `macros` and `lists`.
 
@@ -103,11 +105,17 @@ The `falco_definition_*` codes are the object's; the `sysdig_falco_*` codes are 
 | Order | Source | Holds |
 |-------|--------|-------|
 | 1 | The rule block's `macros` and `lists` | Private to the rule, expanded at deploy |
-| 2 | The workspace's definitions that deploy to the tenant | Bases, and appends to any name |
+| 2 | The workspace's bases that deploy to the tenant | The organisation's own names, each joined with the workspace appends to it that deploy to the tenant. An append alone defines no name |
 | 3 | The tenant's snapshot (`macros.json`, `lists.json`) | Every name the tenant serves, with its entry ids, which of them append, and which Sysdig manages ([Snapshot](#snapshot)) |
 | 4 | The bundled Falco default macros and lists, only for a tenant without a committed snapshot | Upstream Falco |
 
-With a snapshot, step 4 is skipped: a default the tenant does not serve cannot be used on it. A name none of the steps defines is `falco_unknown_macro` or `falco_unknown_list`: an error with a snapshot, naming each tenant the rule deploys to whose snapshot lacks it, and a warning without one.
+Resolution MUST run for each tenant the rule reaches, and a name is defined for a tenant at the first step that holds it. The tenants a rule reaches are those its block's `tenants` names, else every Sysdig tenant the workspace configures; a tenant without a committed snapshot is still reached, and resolves against step 4. With a snapshot, step 4 is skipped: a default the tenant does not serve cannot be used on it.
+
+- **A base that does not deploy to the tenant** does not stop resolution: the name resolves for that tenant through steps 3 and 4 like any other name. It is `sysdig_falco_not_deployed`, an error naming each such tenant, only when a workspace base defines the name and no step defines it for a reached tenant.
+- **An append alone defines no name.** A name whose only workspace definitions are appends resolves at the step that holds its base. When no step holds a base, the name is unknown in the rule (`falco_unknown_macro` or `falco_unknown_list`), and the append is `sysdig_falco_base_missing`.
+- **A name none of the steps defines**, and no workspace base defines, is `falco_unknown_macro` or `falco_unknown_list`: an error with a snapshot, naming each reached tenant whose snapshot lacks it, and a warning without one.
+
+A name's text, for hover and for the checks that read it, is its base's text followed by the workspace appends to it that deploy to the tenant, in the order of their workspace-relative file paths compared as byte strings: a macro's conditions joined with a single space, a list's items concatenated. A snapshot base already holds the appends deployed to it; a workspace append to it follows that text.
 
 A workspace base shadows the snapshot's text for its name only when the snapshot's entries for that name are the base's own bound id and appends: the joined text then holds the last deployed copy. Otherwise a workspace base whose name the snapshot holds with another base is `sysdig_falco_name_taken`.
 
@@ -238,7 +246,7 @@ sysdig-1.1's snapshot (1.11) records more per name in `macros.json` and `lists.j
 |------|-------|------|
 | `falco_definition_duplicate` | error | Two bases of a name for one tenant, or a macro and a list of one name |
 | `falco_definition_cycle` | error | Workspace definitions that name each other in a cycle |
-| `sysdig_falco_not_deployed` | error | A rule names a workspace definition that does not deploy to its tenant |
+| `sysdig_falco_not_deployed` | error | A rule names a workspace base that does not deploy to a tenant it reaches, and that tenant's snapshot (or the bundled defaults, without one) lacks the name |
 | `sysdig_falco_name_taken` | error (warning offline) | A base whose name the tenant already defines with another base, Sysdig's included |
 | `sysdig_falco_base_missing` | error (warning offline) | An append with no base on the tenant or in the run |
 | `sysdig_falco_managed` | error | The bound or adopted entry is Sysdig-managed |
@@ -306,6 +314,8 @@ Fixtures: [falco-macro-append-1.0.yaml](../../fixtures/valid/falco-macro-append-
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.0 (deprecated) | 2026-12-11 | Withdrawn before any release, by the user's decision: Falco macros and lists are Sysdig configuration, `sysdig-falco.toml` ([sysdig-falco-1.0](../platforms/sysdig-falco-1.0.md), [RFC 0029](../../rfcs/0029-falco-definitions.md) rewritten). The family is removed from workspace (1.9), validation (1.26), and the metaschema pins (1.4); its fixtures are deleted. |
+| 1.0 (draft rev. 5) | 2026-12-11 | Still draft. RFC 0029's rows (b), (c), and (e) are applied in sysdig-1.1 1.12, with their implementation (opentidehq/opentide#3493): rules resolve names through the workspace's definitions, and `sysdig_falco_not_deployed` is reported. A definition deploys to a tenant when it is enabled, its status's strategy is `PREVIEW`, `RELEASE`, or `UNIVERSAL`, and its `tenants` (default every tenant) include it. The deploy rows wait for the definitions' deploy. Resolution runs per reached tenant (the block's `tenants`, else every configured Sysdig tenant, with or without a snapshot); a base that does not deploy to a tenant leaves the name to that tenant's snapshot or defaults, and only a name no step defines there is `sysdig_falco_not_deployed`; an append alone defines no name; appends join after their base in file-path order. |
 | 1.0 (draft rev. 4) | 2026-12-11 | Still draft. RFC 0029's rows that opentidehq/opentide#3513 implements are applied: workspace 1.8 (the family), validation 1.25 (the fixtures), and sysdig-1.1 1.11 (row (d), the snapshot's per-name `ids`, `appends`, and `managed`). Resolution through the workspace's definitions, rows (b), (c), and (e), follows with its implementation; the deploy rows wait for the definitions' deploy. |
 | 1.0 (draft rev. 3) | 2026-12-11 | Still draft: with a committed snapshot, resolution skips the bundled Falco defaults, and an unknown name is an error naming the tenants that lack it (with [sysdig-1.1](../platforms/sysdig-1.1.md) 1.7). |
 | 1.0 (draft rev. 2) | 2026-12-11 | Still draft: the write probes' findings (RFC 0029, F10 to F16). Sysdig does not check a definition's `version`, so the binding records it and write safety compares it before and after a `PUT` (`sysdig_falco_changed`, `sysdig_falco_overwritten` on read-back); names are immutable; Sysdig does not validate a macro's fields, so the engine's check is a MUST; three refusal messages are mapped; retiring a base is explained by F16. |
