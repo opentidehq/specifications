@@ -6,11 +6,11 @@ status: draft
 supersedes: ../objects/falco-1.0.md
 ---
 
-# Sysdig Falco definitions (`sysdig-falco.toml`)
+# Sysdig Falco definitions (`[[macros]]` and `[[lists]]` of `sysdig.toml`)
 
 ## Summary
 
-An organisation's own Falco **macros** and **lists** for Sysdig Secure are configuration of the Sysdig tenants, not objects. They live in one file, `.opentide/configurations/platforms/sysdig-falco.toml`, as `[[macros]]` and `[[lists]]` tables, and every entry names the tenants it is defined on. An entry is either a definition of its own (a **base**) or an **append** to a definition that already exists. Sysdig's `user_known_*` and `user_expected_*` hooks are such definitions, and appending to them is how Sysdig recommends tuning its rules.
+An organisation's own Falco **macros** and **lists** for Sysdig Secure are configuration of the Sysdig tenants, not objects. They live in the Sysdig platform file, `.opentide/configurations/platforms/sysdig.toml`, beside the tenants, as top-level `[[macros]]` and `[[lists]]` tables, and every entry names the tenants it is defined on. In this spec, "the file" means those two arrays of `platforms/sysdig.toml`. An entry is either a definition of its own (a **base**) or an **append** to a definition that already exists. Sysdig's `user_known_*` and `user_expected_*` hooks are such definitions, and appending to them is how Sysdig recommends tuning its rules.
 
 Rules name a definition as they name any macro or list. A rule block's own `macros` and `lists` are different: deploy expands them into the one rule that defines them ([sysdig-1.1](sysdig-1.1.md#expansion)). An entry of this file is instead deployed once per tenant, under its name, through `/api/secure/falco/macros` or `/api/secure/falco/lists`, and every rule on that tenant sees it.
 
@@ -22,8 +22,9 @@ This spec replaces the `falco::1.0` object family of [falco-1.0](../objects/falc
 
 Configuration load:
 
-- The file MUST hold only the arrays of tables `lists` and `macros`, each entry with only the keys its table gives ([`[[lists]]`](#lists), [`[[macros]]`](#macros)). A missing `name` or `tenants`, an empty `tenants`, a macro without a non-blank `condition`, a list without `items`, a macro with `items` or a list with `condition`, an appended list with no item, a value of the wrong type, and an unknown key fail with `sysdig_falco_config`.
+- `lists` and `macros` of `platforms/sysdig.toml` MUST each be an array of tables, each entry with only the keys its table gives ([`[[lists]]`](#lists), [`[[macros]]`](#macros)). A missing `name` or `tenants`, an empty `tenants`, a macro without a non-blank `condition`, a list without `items`, a macro with `items` or a list with `condition`, an appended list with no item, a value of the wrong type, and an unknown key fail with `sysdig_falco_config`.
 - Every tenant an entry names MUST be a Sysdig tenant of `platforms/sysdig.toml` (`sysdig_falco_tenant`).
+- A workspace MUST NOT have `.opentide/configurations/platforms/sysdig-falco.toml`, the separate file of draft revisions 1 and 2 (opentide 1.3.0): its presence is a configuration error (`sysdig_falco_file_moved`), and the file is never read. Its entries move unchanged into `platforms/sysdig.toml`.
 - A name MUST match `^[A-Za-z_][A-Za-z0-9_]*$` and MUST NOT be a Falco operator or keyword (`falco_definition_name`).
 - An appended macro's condition MUST start with the word `and` or `or` (`falco_append_condition`, the code opentide's engine reports for a rule tuning): Sysdig joins a name's entries with a single space, base first.
 - Among the enabled entries, a (kind, name, append) MUST appear at most once per tenant, and a macro and a list MUST NOT share a name on a tenant (`sysdig_falco_duplicate`). One name MAY have several entries of one kind and append flag when their tenants are disjoint.
@@ -50,7 +51,26 @@ Deploy:
 
 ### File
 
-`.opentide/configurations/platforms/sysdig-falco.toml`, beside `platforms/sysdig.toml` ([workspace](../workspace.md)). The file is optional: without it, the workspace defines no macro or list. Its contract is `sysdig.falco::1.0`; the file carries no `schema` key. It holds two arrays of tables, written one `[[lists]]` or `[[macros]]` table per entry.
+The top-level `lists` and `macros` arrays of `.opentide/configurations/platforms/sysdig.toml` ([sysdig-1.1](sysdig-1.1.md#tenant-setup), [workspace](../workspace.md)), beside its `[[tenants]]`, written one `[[lists]]` or `[[macros]]` table per entry. Both are optional: without them, the workspace defines no macro or list. Their contract is `sysdig.falco::1.0`; they carry no `schema` key.
+
+```toml
+[[tenants]]
+name = "sysdig-eu3"
+# url, api_token, tags, [tenants.setup] ...
+
+[[macros]]
+name = "user_expected_terminal_shell_in_container_conditions"
+tenants = ["sysdig-eu3"]
+condition = "or proc.pname in (ci_runners)"
+append = true
+
+[[lists]]
+name = "ci_runners"
+tenants = ["sysdig-eu3"]
+items = ["gitlab-runner", "buildkite-agent"]
+```
+
+A separate `.opentide/configurations/platforms/sysdig-falco.toml` (draft revisions 1 and 2) is refused with `sysdig_falco_file_moved` and never read.
 
 ### `[[lists]]`
 
@@ -80,7 +100,7 @@ A condition is sent as written: names in it are not expanded, since they resolve
 
 | Code | Constraint |
 |------|------------|
-| `sysdig_falco_config` | The file holds only `lists` and `macros`, each an array of tables. An entry holds only its table's keys; `name`, `tenants`, and `condition` (a macro) or `items` (a list) are set; `tenants` is a non-empty array of strings; `items` is an array of strings or numbers, non-empty with `append`; `append` and `enabled` are booleans; `description` is a string. |
+| `sysdig_falco_config` | `lists` and `macros` of `platforms/sysdig.toml` are each an array of tables. An entry holds only its table's keys; `name`, `tenants`, and `condition` (a macro) or `items` (a list) are set; `tenants` is a non-empty array of strings; `items` is an array of strings or numbers, non-empty with `append`; `append` and `enabled` are booleans; `description` is a string. |
 | `sysdig_falco_tenant` | Every tenant an entry names is a Sysdig tenant of `platforms/sysdig.toml`. |
 | `falco_definition_name` | The name matches `^[A-Za-z_][A-Za-z0-9_]*$` and is not a Falco operator or keyword (`and`, `or`, `not`, `in`, `exists`, `val`, and the operators). |
 | `falco_append_condition` | An appended macro's condition starts with the word `and` or `or`. |
@@ -252,7 +272,8 @@ sysdig-1.1's snapshot records per name in `macros.json` and `lists.json` `ids` (
 
 | Code | Level | When |
 |------|-------|------|
-| `sysdig_falco_config` | error | The file, or an entry, breaks its shape ([Constraints](#constraints)) |
+| `sysdig_falco_config` | error | `lists` or `macros`, or an entry, breaks its shape ([Constraints](#constraints)) |
+| `sysdig_falco_file_moved` | error | `.opentide/configurations/platforms/sysdig-falco.toml` exists: its `[[macros]]` and `[[lists]]` belong in `platforms/sysdig.toml`. The file is not read, and deploy sends nothing for Sysdig while it stands |
 | `sysdig_falco_tenant` | error | An entry names a tenant that is not a Sysdig tenant of `platforms/sysdig.toml` |
 | `falco_definition_name` | error | A name that is not a Falco identifier, or is a keyword |
 | `falco_append_condition` | error | An appended macro's condition does not start with `and` or `or` |
@@ -288,11 +309,11 @@ sysdig-1.1's snapshot records per name in `macros.json` and `lists.json` `ids` (
 | `enabled` | `true` |
 | `description` | none |
 
-`tenants` has no default: an entry names its tenants. There is no `opentide new` type for an entry; the file is edited by hand.
+`tenants` has no default: an entry names its tenants. There is no `opentide new` type for an entry; the entries are edited by hand. `opentide setup --sysdig` keeps them when it rewrites `platforms/sysdig.toml`.
 
 ## Examples
 
-A list, and an append to Sysdig's hook for *Terminal shell in container*, which that rule excludes with `and not user_expected_terminal_shell_in_container_conditions` (the hook is `(never_true)` until appended to):
+In `platforms/sysdig.toml`, a list, and an append to Sysdig's hook for *Terminal shell in container*, which that rule excludes with `and not user_expected_terminal_shell_in_container_conditions` (the hook is `(never_true)` until appended to):
 
 ```toml
 [[lists]]
@@ -314,11 +335,12 @@ append = true
 enabled = true
 ```
 
-Fixtures: [sysdig-falco.toml](../../fixtures/platforms/sysdig-falco/valid/sysdig-falco.toml) (every key), [sysdig-falco-minimal.toml](../../fixtures/platforms/sysdig-falco/valid/sysdig-falco-minimal.toml), [sysdig-falco-split.toml](../../fixtures/platforms/sysdig-falco/valid/sysdig-falco-split.toml) (one name on disjoint tenants), [sysdig-falco-append-snapshot-base.toml](../../fixtures/platforms/sysdig-falco/valid/sysdig-falco-append-snapshot-base.toml) (an append whose base only the tenant holds); invalid fixtures under [fixtures/platforms/sysdig-falco/invalid/](../../fixtures/platforms/sysdig-falco/invalid/), one code each; requests [sysdig-falco-list.create.api.json](../../fixtures/platforms/sysdig/sysdig-falco-list.create.api.json), [sysdig-falco-list.update.api.json](../../fixtures/platforms/sysdig/sysdig-falco-list.update.api.json), [sysdig-falco-macro-append.create.api.json](../../fixtures/platforms/sysdig/sysdig-falco-macro-append.create.api.json).
+Fixtures, each the `[[lists]]` and `[[macros]]` tables of a `platforms/sysdig.toml` whose tenants are `sysdig-eu3` and `sysdig-us2`: [sysdig-falco.toml](../../fixtures/platforms/sysdig-falco/valid/sysdig-falco.toml) (every key), [sysdig-falco-minimal.toml](../../fixtures/platforms/sysdig-falco/valid/sysdig-falco-minimal.toml), [sysdig-falco-split.toml](../../fixtures/platforms/sysdig-falco/valid/sysdig-falco-split.toml) (one name on disjoint tenants), [sysdig-falco-append-snapshot-base.toml](../../fixtures/platforms/sysdig-falco/valid/sysdig-falco-append-snapshot-base.toml) (an append whose base only the tenant holds); invalid fixtures under [fixtures/platforms/sysdig-falco/invalid/](../../fixtures/platforms/sysdig-falco/invalid/), one code each; requests [sysdig-falco-list.create.api.json](../../fixtures/platforms/sysdig/sysdig-falco-list.create.api.json), [sysdig-falco-list.update.api.json](../../fixtures/platforms/sysdig/sysdig-falco-list.update.api.json), [sysdig-falco-macro-append.create.api.json](../../fixtures/platforms/sysdig/sysdig-falco-macro-append.create.api.json).
 
 ## History
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.0 (draft rev. 3) | 2026-12-12 | The entries move into the Sysdig platform file: top-level `[[macros]]` and `[[lists]]` of `.opentide/configurations/platforms/sysdig.toml`, with the same keys, codes, resolution, deploy and state. A separate `platforms/sysdig-falco.toml`, the file of revisions 1 and 2 shipped in opentide 1.3.0, is refused with `sysdig_falco_file_moved` and never read (opentidehq/opentide#3560). `opentide setup --sysdig` keeps the entries when it rewrites the file. |
 | 1.0 (draft rev. 2) | 2026-12-12 | Offline, `sysdig_falco_base_missing` and `sysdig_falco_name_taken` follow `falco_unknown_macro`: an error on a tenant with a committed snapshot, a warning on one without; deploy's preflight stays an error. This was "error (warning offline)", which opentide's offline check did not follow for `sysdig_falco_base_missing` (opentidehq/opentide#3493 audit). |
 | 1.0 (draft) | 2026-12-11 | Draft ([RFC 0029](../../rfcs/0029-falco-definitions.md), rewritten): an organisation's Falco macros and lists are tenant configuration, `[[lists]]` and `[[macros]]` in `.opentide/configurations/platforms/sysdig-falco.toml`, each entry naming its tenants, replacing the `falco::1.0` object family of [falco-1.0](../objects/falco-1.0.md), withdrawn before any release. Resolution per tenant; deploy keyed per tenant by (kind, name, append) in `.opentide/states/sysdig-falco/<tenant>.json`, with no uuid and no replacement record. The deploy design of falco-1.0 (requests, preflight, ordering, write safety, retiring a base, failure handling) is kept. |

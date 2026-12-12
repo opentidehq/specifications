@@ -45,6 +45,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## sysdig-falco 1.0
 
+- Draft rev. 3: the entries move into the Sysdig platform file, the top-level `[[macros]]` and `[[lists]]` of `.opentide/configurations/platforms/sysdig.toml`, with the same keys, codes, resolution, deploy, and state. A separate `platforms/sysdig-falco.toml` (revisions 1 and 2, opentide 1.3.0) is refused with `sysdig_falco_file_moved` and never read (opentidehq/opentide#3560).
 - Draft rev. 2: offline, `sysdig_falco_base_missing` and `sysdig_falco_name_taken` are an error on a tenant with a committed snapshot and a warning on one without, as `falco_unknown_macro`; deploy preflight stays an error.
 - The deploy rows are applied: sysdig-1.1 1.14, deployment-state 1.16 (the state file), deployment 1.7 (`--retire-definitions`), workspace 1.10, and validation 1.27.
 - Draft ([specs/platforms/sysdig-falco-1.0.md](specs/platforms/sysdig-falco-1.0.md), [RFC 0029](rfcs/0029-falco-definitions.md) rewritten; opentidehq/opentide#3457, #3493): an organisation's Falco macros and lists per Sysdig tenant, `[[lists]]` and `[[macros]]` with `name`, `tenants` (required), `description`, `items` or `condition`, `append`, and `enabled`. Configuration codes `sysdig_falco_config`, `sysdig_falco_tenant`, `sysdig_falco_duplicate`, `falco_definition_name`, `falco_append_condition`, `falco_definition_cycle`. Resolution per tenant; deploy keyed per tenant by (kind, name, append) in `.opentide/states/sysdig-falco/<tenant>.json`. TOML fixtures under `fixtures/platforms/sysdig-falco/`; the request goldens are renamed `sysdig-falco-*.api.json`.
@@ -104,6 +105,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Correct `detection_model`: it references an objective UUID or the UUID of any signal defined under an objective. Both are referenceable by design; a signal reference implements that signal, and its owning objective is the rule's objective. The objective-only wording was wrong. New fixture `fixtures/cross-object/rule-references-signal.yaml`.
 - `detection_model` may name `objective::1.0` or `objective::1.1`. Indirect coverage comes from `reuse` ([RFC 0011](rfcs/0011-signal-reuse.md)).
 - Initial normative spec bootstrapped from opentide `models/rule.py` (exemplar template).
+
+## workspace 1.11
+
+- `platforms/sysdig.toml` holds the Sysdig Falco macros and lists; `platforms/sysdig-falco.toml` is refused (`sysdig_falco_file_moved`).
 
 ## workspace 1.10
 
@@ -189,6 +194,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - `scripts/validate.py` rejects a pin `field::M.m` that no key of `field` is introduced or removed at, so a pin can no longer name an empty minor. A removal-only major (`att&ck::2.0`) stays pinnable.
 - `responders.vocab.toml` is retired. It shipped with `keys = []` while `response.responders` was pinned to it, so every authored value failed validation and no instance could fix it (vocabularies are not locally extensible). The alert handling team is per-organisation configuration: the field is free text defaulted from `[deployment] default_responders` (opentide#507).
 - Initial catalog of 36 bundled vocabularies copied from opentide.
+
+## deployment 1.8
+
+- The Sysdig Falco macros and lists deployed and retired are the `[[macros]]` and `[[lists]]` of `platforms/sysdig.toml`.
 
 ## deployment 1.7
 
@@ -550,6 +559,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - `kill-process` and `suspend-process` without `field` compile to `config: {field: process.entity_id, overwrite: true}`, because Kibana rejects them without `config` ([opentide#562](https://github.com/opentidehq/opentide/pull/562)).
 - Live query validation through Kibana rule preview, and the Elasticsearch checks (ES|QL pre-flight, aggregation, timestamp, and indicator match fields) before every deploy. No offline check.
 - Fixtures `fixtures/valid/rule-elastic-1.0.yaml`, `fixtures/invalid/rule-elastic-esql-index.yaml`, and `fixtures/platforms/elastic.yaml`.
+
+## platform-sysdig 1.16
+
+- The organisation's Falco macros and lists are the top-level `[[macros]]` and `[[lists]]` of `platforms/sysdig.toml`, beside the tenants (sysdig-falco-1.0 draft rev. 3, opentidehq/opentide#3560). A separate `platforms/sysdig-falco.toml` (1.13 to 1.15) is refused with `sysdig_falco_file_moved` and never read.
 
 ## platform-sysdig 1.15
 
