@@ -48,6 +48,7 @@ An RFC that adds or reworks a platform also follows the [platform-rfc skill](htt
 | [0029](0029-falco-definitions.md) | Falco definitions: an organisation's macros and lists as tenant configuration | draft |
 | [0030](0030-splunk-2.0-saved-searches.md) | Splunk 2.0: the saved search as Splunk shows it | draft |
 | [0031](0031-datadog-third-party-sequence-scheduled-rules.md) | Datadog 1.2: third-party, sequence, and scheduled rules, and rule references | accepted |
+| [0032](0032-deploy-verification.md) | Deploy verification: read each rule back after a deploy writes it | draft |
 
 ## Numbering
 
