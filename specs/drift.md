@@ -321,7 +321,7 @@ Drift reports these every night, because a redeploy does not repair them. They a
 | `crowdstrike` | Fixed ([opentide#3578](https://github.com/opentidehq/opentide/pull/3578)): an update sends removed tactics and techniques as `""`; PATCH drops nulls, so they stayed. Open: the deploy has no unchanged check, so no rule can be `in_sync`, and removed `start`/`end` stay ([opentide#3580](https://github.com/opentidehq/opentide/issues/3580)). |
 | `sentinel` | Fixed (opentide `0932dac`, 2026-12-11): the unchanged check rejects held members the body no longer sends, and ARM's PUT is a create-or-replace. Fields the repository no longer sent were kept. |
 | `elastic` | Fixed ([opentide#3582](https://github.com/opentidehq/opentide/pull/3582)): with an `actions` or `exceptions` table, a field it no longer sends is not copied back, so the `PUT` drops it and the check sees the difference. |
-| `harfanglab` | YARA rules are created without an id but deleted by uuid. |
+| `harfanglab` | Fixed ([opentide#3583](https://github.com/opentidehq/opentide/pull/3583)): a YARA file is created with the uuid as its `id` and put and deleted at `YaraFile/<uuid>/`. |
 
 A platform's `drift` capability is `yes` only once its read-back and parity fixtures have landed and the defects on its row are fixed ([platforms](platforms/index.md#platform-capability-matrix)).
 

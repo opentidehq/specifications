@@ -553,6 +553,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - `platform::crowdstrike::1.0`. Correlation rule: filter `query`, `details.trigger` (`verbose` or `summary`), `details.outcome` (`detection` or `incident`), and `schedule`. No query validator.
 
+## platform-harfanglab 1.7
+
+- The write addresses, stated: both kinds are `PUT` and `DELETE` at `<endpoint><uuid>/`, and a `PUT` answered 404 is a `POST` with the uuid as `id`, so a YARA file is created under the id its update and delete use ([opentide#3574](https://github.com/opentidehq/opentide/issues/3574), [RFC 0024](rfcs/0024-drift-detection.md) §11.2). Schema id unchanged.
+
 ## platform-harfanglab 1.6
 
 - A HarfangLab tenant takes both kinds of rule. The block's `sigma` or `yara` key selects the endpoint for create, update, and delete; the tenant `type` setting (`Sigma` or `YARA`) is removed, and an implementation MUST NOT skip or fail a rule because of a tenant setting about its kind. Schema id unchanged.
