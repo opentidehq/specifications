@@ -890,7 +890,9 @@ The simulator is a pure function from rows to alerts, so most of its correctness
   its entity dedup, once probed); Elastic's document dedup and ES|QL without `_id`; Graylog's event per hop;
   Splunk throttling with a missing field; Datadog keep-alive and maximum duration; CrowdStrike
   verbose and summary; Exabeam suppression and active-hours masking; SentinelOne cool-off.
-- **Properties:** a lower threshold never lowers the count; a longer suppression never raises it;
+- **Properties:** a lower threshold never lowers the count; a longer suppression never raises it when
+  every run raises at most one alert (restated with backtest 1.2: a longer whole-rule window over runs
+  that raise several alerts can skip a small run and let a larger one through);
   for a row-wise query, folded equals run by run; splitting a stateless window at a day boundary
   sums to the whole.
 - **Recorded vendor answers** for every backtester: request shape, chunking, truncation, partial

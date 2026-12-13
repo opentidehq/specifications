@@ -12,6 +12,24 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Fix rows gain `result: not_attempted` for a tenant-direction deploy that did not start: the write-back was not applied, or the deploy would send another object (a Falco macro a rule names) that the run did not find in sync, in flight, sent by another of its deploys or written back whole, including one `--kind` left out. It makes the run `drift_unresolved` and never `drift_fix_failed`.
 - Reverse fixtures' `refused` is checked as `snake_case`, and `variant` against the README's `Variants:` line.
 
+## backtest 1.2
+
+Clarifications found by the implementation review of opentide#3687 (the simulator), where a platform's documentation leaves the order open:
+
+- `daily` holds UTC days, the first partial, also when the effective window starts inside a day.
+- The trigger compares the run's raw row count; for a per-group unit, each group's own count.
+- Whole-rule suppression is decided per run, per-group suppression per alert; a window ends exactly at its start plus `duration`; a suppressed alert never extends it; a folded alert passes the next run's suppression.
+- Deduplication by document marks a document seen when it raises an alert, so one dropped by a per-run cap may alert in a later overlapping run.
+- A Splunk result without a throttling field is one group of the empty value (unverified).
+- No valid file changes meaning, and no fixture's expected result changes.
+
+## backtest 1.1
+
+- A base with no counts (`unreachable` or `unsupported`) is no base: `max_increase` is not checked against it, as grandfathering already ignored it.
+- A lower-bound base still feeds `max_increase`; the rise it gives can only be overstated, so the check stays fail-closed.
+- The base is measured over the head's window.
+- No valid file changes meaning and no fixture's expected result changes. Found by the implementation review of opentide#3686.
+
 ## drift 1.8, workspace 1.14, configuration 1.4
 
 - The nightly drift job holds one environment's credentials and one deploy lock, so it runs one strategy:

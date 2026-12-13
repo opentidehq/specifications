@@ -1,6 +1,6 @@
 ---
 spec: backtest
-version: "1.0"
+version: "1.2"
 schema_id: backtest.policy::1.0
 status: normative
 supersedes: null
@@ -166,7 +166,7 @@ expires = 2027-01-15
 |-----|------|---------|---------|
 | `daily_mean` | number ≥ 0 | `5` | Mean alerts a day over the effective window. |
 | `daily_peak` | integer ≥ 0 | `25` | Alerts on the busiest whole UTC day. Catches a bursty rule that a mean hides. MUST be ≥ `daily_mean` once resolved. |
-| `max_increase` | number ≥ 0 | not set | How many alerts a day a change may add to `daily_mean` over the rule's base version on the same tenant and window. Not checked for a rule, or a tenant, with no base. |
+| `max_increase` | number ≥ 0 | not set | How many alerts a day a change may add to `daily_mean` over the rule's base version on the same tenant and window. Not checked for a rule, or a tenant, with no base, or whose base has no counts (`unreachable` or `unsupported`). A base that is a lower bound is used as measured: the rise it gives can only be overstated. |
 | `breach` | level | `"warning"` | The level of a result over this budget. `"off"` still evaluates every limit; a breach is `over` at level `off`. |
 | `unmeasured` | level | as `breach` | The level of a result that could not be counted reliably: `incomplete` or `unreachable` ([Statuses and levels](#statuses-and-levels)). |
 | `estimated_breach` | level | as `breach` | The level of an over-budget result whose fidelity is `estimated`. Never above `breach`. |
@@ -304,8 +304,9 @@ unrelated edit:
   already over its budget on a tenant is held to "no worse": its head version passes when its
   `daily_mean` and `daily_peak` are each no higher than the base's, over the same window. The
   result is `grandfathered`, at its level as `over` but never above `warning`. "Over budget on the
-  base" uses the head's resolved budget. A base that is unreachable, a lower bound, or measured
-  over an effective window under 3 days grandfathers nothing. A team that wants every touched rule brought under budget sets `grandfather = false`,
+  base" uses the head's resolved budget, and the base is measured over the head's window. A base that is
+  unreachable or unsupported, a lower bound, or measured over an effective window under 3 days
+  grandfathers nothing. A team that wants every touched rule brought under budget sets `grandfather = false`,
   globally or in an override.
 
 `opentide backtest --all` measures the whole catalogue against its budgets, with no base: nothing
@@ -386,6 +387,8 @@ with (in CI, the trusted one); rules against the catalogue being backtested (the
   it and the result carries the note `clipped`. That is not a lower bound: the rate is measured on
   fewer days, not undercounted. An effective window under 3 days is `incomplete`, unless the
   result is already `over`.
+- An alert belongs to the UTC day it is raised on, also when the effective window starts inside a
+  day: `daily` holds UTC days, the first of them partial.
 
 #### Schedules and runs
 
@@ -445,6 +448,19 @@ duplicates, Graylog duplicates once per hop, Elastic dedupes by document, Defend
 
 The simulator walks runs in order and threads suppression, throttling, open signals and cool-offs
 through them as the platform does. A result that crosses a guardrail sets `would_deactivate`.
+Where a platform's documentation leaves the order open, these rules hold:
+
+- **Trigger.** The trigger compares the run's raw row count, before deduplication, throttling and
+  the per-run cap. For a per-group unit it compares each group's own row count, and a group with
+  no rows in the run raises nothing.
+- **Suppression.** Whole-rule suppression is decided per run: a run that raises alerts raises all
+  of them, and the rule then raises nothing until `duration` after that run. Per-group suppression
+  is decided per alert: within a run, the first alert of a group is raised and the rest of that
+  group are suppressed. A window ends exactly at its start plus `duration`, so an alert then is
+  raised, and a suppressed alert never extends it. An alert carried to a later run by a per-run cap
+  (a fold) passes that run's suppression like any other.
+- **Deduplication by document.** A document is seen once it has raised an alert. A document dropped
+  by a per-run cap has raised none, so a later overlapping run may still alert on it.
 
 #### What counts as an alert
 
@@ -782,7 +798,7 @@ Per platform, the alert model a backtester reproduces:
 
 - **Sentinel.** `trigger.operator`/`threshold` per run. `grouping.event = SingleAlert`: one alert per triggering run; `AlertPerResult`: one per row, capped at 150 with the 150th a summary (NRT: 30) **(unverified)**. `alert.suppression` stops the whole rule for its duration after an alert. No cross-run dedup: overlapping lookbacks raise duplicates. Incident grouping (`grouping.alert`) is reported, not budgeted.
 - **Microsoft Defender.** One alert per result (`alert.grouping = alert_per_event`); one per run with `single_alert`, which does not merge alerts across runs. A cap of 150 per run and deduplication of runs that see the same entities **(unverified)**. Saving a rule raises real alerts over the past 30 days, so a backtest never creates one.
-- **Splunk** (`platform::splunk::1.0`). `trigger.condition`, `comparator` and `threshold` per run; `trigger.type = once`: one notable per run, else one per result; `trigger.throttling` (`fields`, `duration`) per group, statefully; `trigger.custom_condition` appended to the replayed search. Relative time modifiers are reproduced by `now = t`. A later block revision brings its own extraction with the same semantics.
+- **Splunk** (`platform::splunk::1.0`). `trigger.condition`, `comparator` and `threshold` per run; `trigger.type = once`: one notable per run, else one per result; `trigger.throttling` (`fields`, `duration`) per group, statefully, a result that lacks a throttling field being one group of the empty value **(unverified)**; `trigger.custom_condition` appended to the replayed search. Relative time modifiers are reproduced by `now = t`. A later block revision brings its own extraction with the same semantics.
 - **Elastic.** Kibana's own: `scheduling.max_alerts` per run, threshold, new terms, EQL sequences, `suppression`, and document dedup across overlapping runs (none for ES|QL results without `_id`). `building_block` rules, and the building-block alerts of EQL sequences, do not count.
 - **Google SecOps.** The test rule's own, with `options.suppression_window`. Detections count only when the block's `alerting` is on in the measured strategy; otherwise they are reported as `detections` and not budgeted. A day past 10,000 detections for one rule version is `would_deactivate`.
 - **Datadog.** `cases[].condition` on aggregates per `detection.window` and `group_by`; an open signal per `signal.group_by` absorbs matches within `signal.keep_alive` (default 1h), until `signal.max_duration` (default 1d). `new_value` and `sequence` (per entity over `detection.steps[].window` and `within`) are estimated; scheduled rules (`schedule.rrule`) run at their recurrences.
@@ -847,3 +863,5 @@ opentide backtest --calibrate --platform elastic --window 30d
 | Version | Date | Notes |
 |---------|------|-------|
 | 1.0 | 2026-12-13 | Initial normative spec from accepted [RFC 0023](../rfcs/0023-backtesting-and-alert-budgets.md), revision 3: `backtest.toml` (`backtest.policy::1.0`) with `[backtest]`, `[budget]`, `[[overrides]]` in file order and `[[exceptions]]`; the window, schedules, alert models, what counts, execution plans, fidelity and completeness; statuses, levels and exit codes; `opentide backtest`, its output, MCP and SDK; the CI step; safety and cost; calibration; each platform's target fidelity, `no` everywhere until its backtester lands. |
+| 1.1 | 2026-12-13 | Clarifications from the implementation review of opentide#3686: a base with no counts (`unreachable` or `unsupported`) is no base, for `max_increase` as for grandfathering; a lower-bound base still feeds `max_increase`, whose rise it can only overstate; the base is measured over the head's window. No change to a valid file or to any fixture's expected result. |
+| 1.2 | 2026-12-13 | Clarifications from the implementation review of opentide#3687 (the simulator): `daily` holds UTC days, the first partial, also in a clipped window; the trigger compares raw rows, per group for a per-group unit; whole-rule suppression is per run, per-group suppression per alert, and a window's end is exact; a folded alert passes the next run's suppression; a document dropped by a per-run cap may alert later; a Splunk result without a throttling field is one group (unverified). No change to a valid file or to any fixture's expected result. |
