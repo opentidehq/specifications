@@ -4,10 +4,22 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## drift 1.7
 
-- The drift policy: `platform` must be a registry identifier, and a kind can be narrowed only to a platform that has it. Empty `platform`, `tenant`, `fields` and path patterns are `drift_policy_invalid`. A `drift.toml` that does not read is `drift_policy_invalid`, not the layering's parse code, in `drift`, `drift fix` and `validate`. Faults name the file, line and column.
-- `drift.toml` layers like any configuration file: scalars and the `[[policy]]` array replace. A `fields` rule never matches a finding that has no field. A large `inflight_max_age` must not overflow.
-- `drift fix`: `data.fixes` holds one entry per `drifted`, `missing`, `lingering` or `not_deployed` finding. `--to report` gives `direction: null`, `action: report`, `result: reported`. `--to` overrides the policy's directions but still stops on an invalid policy.
-- The write-back's validation reads exactly what `validate` would read after the write; an overlay of the workspace qualifies.
+- Neither `drift.policy::1.0` nor `drift fix` has shipped, so the tightenings below need no new contract.
+- The drift policy:
+  - `platform` is a registry identifier. A kind of one platform narrowed to another is `drift_policy_invalid` (1.6 accepted a rule that could never match).
+  - An empty `platform`, `tenant` or `fields`, and the root path as a pattern, are invalid.
+  - A file that does not read is `drift_policy_invalid`. Faults name the file, line and column; an overlap names both rules.
+- Layering: `drift.toml` merges like any configuration file. The parent instance comes last and wins, and arrays replace. Each layer must read and be well typed; the other checks apply to the merged policy.
+- A `fields` rule never matches a finding with no field. A large `inflight_max_age` must not overflow.
+- `drift fix`:
+  - `data.fixes` holds one entry per `drifted`, `missing`, `lingering` or `not_deployed` finding; 1.6 said one per finding.
+  - `--to report` gives `direction: null`, `action: report`, `result: reported`, and `--only` with it is a usage error.
+  - `--to` keeps `inflight_max_age`, and still stops on an invalid policy.
+- The write-back's validation reads exactly what `validate` would read after the write; an overlay qualifies.
+
+## validation 1.30
+
+- [Drift policy](specs/validation.md#drift-policy): validation checks `drift.toml` in every layer and reports `drift_policy_invalid`.
 
 ## objective 1.1 (normative)
 

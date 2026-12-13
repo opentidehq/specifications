@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.29"
+version: "1.30"
 schema_id: null
 status: normative
 supersedes: null
@@ -88,6 +88,10 @@ In `full` scope, validation MUST read every `*.json` file under `.opentide/state
 | `duplicate_id` | id-uniqueness | an identifier (an object's `metadata.uuid`, a signal definition's `uuid`) was already used earlier in index order: families `threat`, `objective`, `rule`, then paths in byte order, then `metadata.uuid` before definitions in list order | `objective.signals[i].uuid`, `metadata.uuid` |
 
 Bindings resolve against the full workspace index in every scope, and their codes are reported on the binding objective. Every UUID comparison ignores case. Paths count list positions from 0; `--json` gives them as `field_path` arrays. [fixtures/cross-object/signal-reuse/](../fixtures/cross-object/signal-reuse/) holds two workspaces with the expected diagnostics.
+
+### Drift policy
+
+When a `drift.toml` exists in any configuration layer, validation MUST check it, in either scope, against [drift](drift.md#the-drift-policy): each layer's file, then the merged policy. Every fault is `drift_policy_invalid`, severity `error`, at the file, line and column [drift](drift.md#the-drift-policy) names; a file that does not read is this code, not a generic configuration error. `opentide drift` and `opentide drift fix` refuse to run on such a policy (exit 2).
 
 ### Backtest budgets
 
@@ -361,6 +365,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.30 | 2026-12-13 | [Drift policy](#drift-policy): validation checks `drift.toml` and reports `drift_policy_invalid` ([drift](drift.md) 1.7). |
 | 1.29 | 2026-12-13 | [Signal bindings](#signal-bindings): the `objective::1.1` codes, their order, paths and checks ([RFC 0011](../rfcs/0011-signal-reuse.md) accepted). A dangling binding is `invalid_ref` and a repeated signal definition UUID is `duplicate_id`; the draft codes `unresolved_signal` and `duplicate_signal_uuid` are retired before any release used them. [Steps 4 and 5](#schema-check-sub-steps) resolve every reference against the full workspace index in every scope, narrow runs included. |
 | 1.28 | 2026-12-13 | Validation checks `backtest.toml` and reports the `backtest_*` codes ([backtest](backtest.md#validation), [RFC 0023](../rfcs/0023-backtesting-and-alert-budgets.md)). |
 | 1.27 | 2026-12-11 | In `full` scope, validation reads `.opentide/states/sysdig-falco/*.json` and reports `deployment_state_shape` for a file that breaks `sysdig.falco.state::1.0` (deployment-state 1.16). |
