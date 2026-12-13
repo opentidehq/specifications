@@ -15,15 +15,18 @@ composition:
 objective:
   priority: High
   type: Threat
-  description: TLP:AMBER+STRICT may bind a TLP:GREEN signal; its own signal names the bound one as parent
+  description: "TLP:AMBER+STRICT may bind a TLP:GREEN signal; its own signal names the bound one as parent; it lists a threat Credential Access lists too"
   composition:
     strategy: synergetic
     description: Compose the exfiltration signals
+  threats:
+    - 00000000-0000-4000-8001-000000000104
+    - 00000000-0000-4000-8001-000000000101
   signals:
     - reuse: 00000000-0000-4000-8099-000000000101   # owned by Credential Access
     - name: Large outbound transfer
       uuid: 00000000-0000-4000-8099-000000000104
-      description: Outbound volume far above the host baseline
+      description: "Outbound volume far above the host baseline"
       severity: High
       methodology: analytics
       entities:

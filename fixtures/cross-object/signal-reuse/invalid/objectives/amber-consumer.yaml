@@ -15,7 +15,7 @@ composition:
 objective:
   priority: High
   type: Threat
-  description: TLP:AMBER is less restrictive than TLP:AMBER+STRICT
+  description: "TLP:AMBER is less restrictive than TLP:AMBER+STRICT"
   composition:
     strategy: synergetic
     description: Compose the amber consumer signals

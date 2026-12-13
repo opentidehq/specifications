@@ -10,19 +10,19 @@ metadata:
 
 composition:
   strategy: synergetic
-  description: Compose the duplicate definition signals
+  description: Compose the redefinition signals
 
 objective:
   priority: High
   type: Threat
-  description: Defines a UUID Owner already defines; objective::1.0 does not check parent
+  description: "Defines a UUID Owner already defines; objective::1.0 does not check parent"
   composition:
     strategy: synergetic
-    description: Compose the duplicate definition signals
+    description: Compose the redefinition signals
   signals:
     - name: Beta again
       uuid: 00000000-0000-4000-8099-000000000202
-      description: Same UUID as Owner's Beta
+      description: "Same UUID as Owner's Beta"
       severity: Medium
       methodology: analytics
       entities:

@@ -15,15 +15,17 @@ composition:
 objective:
   priority: High
   type: Threat
-  description: Reuses the logon signal and the token signal; defines the remote service logon
+  description: "Reuses the logon signal and the token signal; defines the remote service logon"
   composition:
     strategy: synergetic
     description: Compose the lateral movement signals
+  threats:
+    - 00000000-0000-4000-8001-000000000102
   signals:
     - reuse: 00000000-0000-4000-8099-000000000101   # owned by Credential Access
     - name: Remote service logon
       uuid: 00000000-0000-4000-8099-000000000102
-      description: A new service logon on a second host
+      description: "A new service logon on a second host"
       severity: High
       methodology: analytics
       entities:

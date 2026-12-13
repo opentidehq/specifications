@@ -19,10 +19,12 @@ objective:
   composition:
     strategy: synergetic
     description: Compose the privilege escalation signals
+  threats:
+    - 00000000-0000-4000-8001-000000000103
   signals:
     - name: Token manipulation
       uuid: 00000000-0000-4000-8099-000000000103
-      description: An access token duplicated into another process
+      description: "An access token duplicated into another process"
       severity: High
       methodology: analytics
       entities:

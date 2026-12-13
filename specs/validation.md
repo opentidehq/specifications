@@ -32,7 +32,7 @@ opentide validates detection content through a structured pipeline: ID uniquenes
 
 | Check | Identifier | Default | Description |
 |-------|------------|---------|-------------|
-| ID uniqueness | `id-uniqueness` | yes | No duplicate `metadata.uuid` across YAML files |
+| ID uniqueness | `id-uniqueness` | yes | No UUID used twice among objects' `metadata.uuid` and objective signal definitions' `uuid`, compared without regard to case |
 | UUID format | `uuid-format` | yes | Every UUID must be valid UUIDv4 |
 | Schema | `schema` | yes | Pydantic model validation + vocab + cross-ref |
 | CVE | `cve` | no | CVE reference integrity (optional flag) |
@@ -50,7 +50,7 @@ When `schema` is enabled, for each in-scope object the implementation MUST, in o
 
 The model-validation step reports a legacy external-id key as `external_id_in_rule` rather than as an unknown key ([platforms/index.md](platforms/index.md#external-rule-ids)). The key is checked at the root of every platform block only; a key of the same name nested inside `alert`, `query`, `exclusions`, or another field is not a legacy key.
 
-Steps 4 and 5 resolve cross-object links; they run whenever the `schema` check runs against a full workspace scope where the referenced objects are present.
+Steps 4 and 5 resolve cross-object links against the full workspace index, in every scope; they run whenever the `schema` check runs.
 
 ### Validation scope
 
@@ -74,20 +74,20 @@ In `full` scope, validation MUST read every `*.json` file under `.opentide/state
 
 ### Signal bindings
 
-`objective::1.1` signal bindings ([objective-1.1](objects/objective-1.1.md), [RFC 0011](../rfcs/0011-signal-reuse.md#validation-codes)) and the signal library are checked with these codes, all errors. "Step" is the [schema check sub-step](#schema-check-sub-steps); `duplicate_id` belongs to the `id-uniqueness` check. One entry of `objective.signals` gets at most one code: the first that applies, in the order of the table down to `signal_tlp`.
+`objective::1.1` signal bindings ([objective-1.1](objects/objective-1.1.md), [RFC 0011](../rfcs/0011-signal-reuse.md#validation-codes)) and the signal library are checked with these codes, all errors. "Step" is the [schema check sub-step](#schema-check-sub-steps). A binding entry of `objective.signals` gets at most one code: the first that applies, in the order of the table from `binding_requires_1_1` down to `signal_tlp`. A definition's codes are independent of each other.
 
 | Code | Check, step | When | Path |
 |------|-------------|------|------|
 | `binding_requires_1_1` | schema, 1 | an entry has a `reuse` key on `objective::1.0`; the entry's missing-field errors are not reported | `objective.signals[i].reuse` |
 | `signal_entry_mixed` | schema, 1 | on `objective::1.1`, `reuse` together with any definition field | `objective.signals[i]` |
-| `invalid_uuid` | schema, 1 | the `reuse` value is not a UUIDv4 | `objective.signals[i].reuse` |
-| `invalid_ref` | schema, 4 | the `reuse` value is not a signal definition in the workspace; on `objective::1.1`, a definition's `parent` that is not one | `objective.signals[i].reuse`, `objective.signals[i].parent` |
-| `self_signal` | schema, 4 | the binding names a definition of the same objective | `objective.signals[i].reuse` |
-| `duplicate_signal` | schema, 4 | an earlier binding already put the UUID in the objective's effective list | `objective.signals[i].reuse` |
+| `invalid_uuid` | uuid-format | the `reuse` value is not a UUIDv4; on `objective::1.1`, a definition's `uuid` that is not | `objective.signals[i].reuse`, `objective.signals[i].uuid` |
+| `invalid_ref` | schema, 4 | the `reuse` value is not a signal definition in the library; on `objective::1.1`, a definition's `parent` that is not one | `objective.signals[i].reuse`, `objective.signals[i].parent` |
+| `self_signal` | schema, 4 | the binding names the `uuid` of a definition entry of the same objective | `objective.signals[i].reuse` |
+| `duplicate_signal` | schema, 4 | an earlier binding of the objective already named the UUID | `objective.signals[i].reuse` |
 | `signal_tlp` | schema, 4 | the objective's `metadata.tlp` is less restrictive than the owning objective's (`clear` < `green` < `amber` < `amber+strict` < `red`) | `objective.signals[i].reuse` |
-| `duplicate_id` | id-uniqueness | a signal definition's UUID was already used, by a definition or as an object's `metadata.uuid`, earlier in index order (workspace paths in byte order) | `objective.signals[i].uuid` |
+| `duplicate_id` | id-uniqueness | an identifier (an object's `metadata.uuid`, a signal definition's `uuid`) was already used earlier in index order: families `threat`, `objective`, `rule`, then paths in byte order, then `metadata.uuid` before definitions in list order | `objective.signals[i].uuid`, `metadata.uuid` |
 
-Bindings resolve against the full workspace index in every scope, and their codes are reported on the binding objective. UUIDs compare without regard to case. [fixtures/cross-object/signal-reuse/](../fixtures/cross-object/signal-reuse/) holds two workspaces with the expected diagnostics.
+Bindings resolve against the full workspace index in every scope, and their codes are reported on the binding objective. Every UUID comparison ignores case. Paths count list positions from 0; `--json` gives them as `field_path` arrays. [fixtures/cross-object/signal-reuse/](../fixtures/cross-object/signal-reuse/) holds two workspaces with the expected diagnostics.
 
 ### Platform advisories
 

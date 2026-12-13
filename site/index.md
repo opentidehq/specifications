@@ -23,7 +23,7 @@ Detection content in opentide is a small graph of typed **objects**, each a YAML
 
 ### How objects chain
 
-Objects reference each other by UUID. **References** point from rule to objective to threat; detection **coverage** flows the other way. On `objective::1.1` ([RFC 0011](rfcs/0011-signal-reuse.md)), a `reuse` binding also covers the objective that owns that signal, and every other objective that reuses it. That coverage is indirect and partial. The rule still has one `detection_model`.
+Objects reference each other by UUID. **References** point from rule to objective to threat; detection **coverage** flows the other way. On `objective::1.1` ([RFC 0011](rfcs/0011-signal-reuse.md)), an objective may `reuse` a signal another objective defines. A rule then also partially covers every other objective that lists one of the signals it implements: the signal's owner, and the other objectives that reuse it. That coverage is indirect, partial, and derived. The rule still has one `detection_model`.
 
 ```mermaid
 flowchart LR
@@ -31,6 +31,7 @@ flowchart LR
   Objective -->|objective.threats| Threat
   Threat -. "is covered by" .-> Objective
   Objective -. "is implemented by" .-> Rule
+  Objective -->|"reuse (objective::1.1)"| Signal["Signal of another objective"]
 ```
 
 ### Two version fields

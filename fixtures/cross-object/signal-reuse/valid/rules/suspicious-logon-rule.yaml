@@ -8,7 +8,7 @@ metadata:
   modified: "2026-12-13"
   tlp: clear
 
-description: detection_model is the shared signal itself
+description: "detection_model is the shared signal itself"
 status: STAGING
 severity: High
 detection_model: 00000000-0000-4000-8099-000000000101

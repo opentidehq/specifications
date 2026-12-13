@@ -505,14 +505,8 @@ def validate_objective(doc: dict[str, Any], vocabs: dict[str, Vocab]) -> list[Ch
             continue
         has_reuse = "reuse" in signal
         definition_fields = [key for key in SIGNAL_DEFINITION_FIELDS if key in signal]
-        if has_reuse and definition_fields:
-            errors.append(
-                CheckError(
-                    "signal_entry_mixed",
-                    "reuse cannot be combined with definition fields",
-                    f"objective.signals[{index}]",
-                )
-            )
+        # One code per binding entry, in the order of RFC 0011's "Validation
+        # codes": binding_requires_1_1, signal_entry_mixed, invalid_uuid.
         if has_reuse and schema == "objective::1.0":
             errors.append(
                 CheckError(
@@ -521,6 +515,16 @@ def validate_objective(doc: dict[str, Any], vocabs: dict[str, Vocab]) -> list[Ch
                     f"objective.signals[{index}].reuse",
                 )
             )
+            continue
+        if has_reuse and definition_fields:
+            errors.append(
+                CheckError(
+                    "signal_entry_mixed",
+                    "reuse cannot be combined with definition fields",
+                    f"objective.signals[{index}]",
+                )
+            )
+            continue
         if has_reuse:
             _require_uuid_v4(signal.get("reuse"), path=f"objective.signals[{index}].reuse", errors=errors)
             continue

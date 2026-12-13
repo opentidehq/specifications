@@ -15,14 +15,14 @@ composition:
 objective:
   priority: High
   type: Threat
-  description: Binds a signal it defines
+  description: "Binds a signal it defines"
   composition:
     strategy: synergetic
     description: Compose the self signals
   signals:
     - name: Delta
       uuid: 00000000-0000-4000-8099-000000000204
-      description: Defined here
+      description: "Defined here"
       severity: Medium
       methodology: analytics
       entities:
