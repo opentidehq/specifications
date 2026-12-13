@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "sequencesConfig.outcomes.email.recipients[0]",
+      "kind": "changed",
+      "expected": "<redacted>",
+      "observed": "<redacted>"
+    }
+  ]
+}

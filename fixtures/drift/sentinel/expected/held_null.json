@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "properties.severity",
+      "kind": "changed",
+      "expected": "High",
+      "observed": null
+    }
+  ]
+}

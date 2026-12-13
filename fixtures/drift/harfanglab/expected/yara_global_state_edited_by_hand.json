@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "global_state",
+      "kind": "changed",
+      "expected": "alert",
+      "observed": "block"
+    }
+  ]
+}

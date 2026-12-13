@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "sequencesConfig.outcomes.sendEmail",
+      "kind": "missing",
+      "expected": false,
+      "observed": null
+    }
+  ]
+}

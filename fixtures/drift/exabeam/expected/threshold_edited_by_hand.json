@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "sequencesConfig.sequences[0].condition.value",
+      "kind": "changed",
+      "expected": "3",
+      "observed": "10"
+    }
+  ]
+}

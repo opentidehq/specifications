@@ -1,0 +1,16 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "tags",
+      "kind": "changed",
+      "expected": [
+        "a:1",
+        "b:2"
+      ],
+      "observed": [
+        "a:1"
+      ]
+    }
+  ]
+}

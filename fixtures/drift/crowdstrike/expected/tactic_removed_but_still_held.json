@@ -1,0 +1,17 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "expected": "",
+      "kind": "changed",
+      "observed": "TA0002",
+      "path": "tactic"
+    },
+    {
+      "expected": "",
+      "kind": "changed",
+      "observed": "T1059",
+      "path": "technique"
+    }
+  ]
+}
