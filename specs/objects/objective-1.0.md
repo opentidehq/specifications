@@ -107,7 +107,7 @@ A detection objective defines what to detect: prioritized signals, composition s
 - [metadata.md](../metadata.md) — shared metadata
 - [threat-1.0.md](threat-1.0.md) — referenced by `objective.threats`
 - [rule-1.0.md](rule-1.0.md) — rules reference an objective, or a signal defined under it, via `detection_model`
-- [objective-1.1.md](objective-1.1.md) — same object, plus a `reuse` binding (draft). This schema stays normative for definition-only objectives.
+- [objective-1.1.md](objective-1.1.md) — same object, plus a `reuse` binding. This schema stays normative for definition-only objectives.
 - Vocabularies: `detection.composition`, `detection.types`, `detection.methodology`, `signal.entities`, `alert_severity`, `att&ck`
 
 ## Defaults & overrides
@@ -157,6 +157,7 @@ objective:
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.0 | 2026-12-13 | `objective::1.1` is normative ([RFC 0011](../../rfcs/0011-signal-reuse.md) accepted); the relationship pointer no longer calls it a draft. No field change. A 1.0 document's `parent` is still not checked. |
 | 1.0 | 2026-11-02 | `signals[].data.logsources` names log sources as [visibility.md](../visibility.md#signal-references) defines them: a log source's name is its dataset. No field change. |
 | 1.0 | 2026-10-19 | `mitre_attack` is pinned to `att&ck::1.2` (ATT&CK 20.0). Additive: every `att&ck::1.1` technique still validates ([opentide#568](https://github.com/opentidehq/opentide/issues/568)). `schema_id` stays `objective::1.0`. |
 | 1.0 | 2026-10-19 | Signal bindings are [`objective::1.1`](objective-1.1.md) ([RFC 0011](../../rfcs/0011-signal-reuse.md)). Field tables unchanged. |

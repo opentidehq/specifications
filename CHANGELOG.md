@@ -2,6 +2,22 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## objective 1.1 (normative)
+
+- [RFC 0011](rfcs/0011-signal-reuse.md) is accepted and `objective::1.1` is normative. A signal entry is a definition or a `reuse` binding of a definition on another objective in the workspace.
+- A dangling binding is `invalid_ref`, and a signal definition UUID used twice (or equal to an object's `metadata.uuid`) is `duplicate_id` from `id-uniqueness`, reported after the first in index order. The draft codes `unresolved_signal` and `duplicate_signal_uuid` never shipped and are retired.
+- An entry gets one code, in a fixed order; UUIDs compare without regard to case; on 1.1 a definition's `parent` must be a definition in the library; bindings resolve against the full index in narrow runs and honour inflight shards; editors complete, hover and navigate signal UUIDs from the live index; the forward migration rewrites only `metadata.schema`.
+- Indirect coverage: each indirect objective has one reason (`owns` when it owns a signal in S, else `shares`) and lists `S ∩ effective_signals` as its via-signals.
+- `fixtures/cross-object/signal-reuse/`: two workspaces with hand-written expected diagnostics, coverage, implementing rules and MISP relations; `scripts/test_rfc_0011.py` checks a reference reading of the rules against them.
+
+## validation 1.28
+
+- [Signal bindings](specs/validation.md#signal-bindings): the `objective::1.1` codes (`binding_requires_1_1`, `signal_entry_mixed`, `invalid_uuid`, `invalid_ref`, `self_signal`, `duplicate_signal`, `signal_tlp`, `duplicate_id`), their order, checks and paths.
+
+## objective 1.0, rule 1.0, rule 1.1
+
+- History rows: `objective::1.1` is normative. No field change.
+
 ## platform-sentinel-one 1.2
 
 - Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (SentinelOne); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
