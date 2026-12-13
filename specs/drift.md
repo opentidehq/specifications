@@ -318,7 +318,7 @@ Drift reports these every night, because a redeploy does not repair them. They a
 |----------|--------|
 | `splunk` | The unchanged check ignores `disabled`, so a search disabled by hand counts as unchanged, and drift cannot see it either. |
 | `microsoft_defender` | The update never clears `recommendedActions`. |
-| `crowdstrike` | PATCH drops nulls, so removed tactics and techniques stay. |
+| `crowdstrike` | Fixed ([opentide#3578](https://github.com/opentidehq/opentide/pull/3578)): an update sends removed tactics and techniques as `""`; PATCH drops nulls, so they stayed. Open: the deploy has no unchanged check, so no rule can be `in_sync`, and removed `start`/`end` stay ([opentide#3580](https://github.com/opentidehq/opentide/issues/3580)). |
 | `sentinel` | Fixed (opentide `0932dac`, 2026-12-11): the unchanged check rejects held members the body no longer sends, and ARM's PUT is a create-or-replace. Fields the repository no longer sent were kept. |
 | `elastic` | Open: fields the repository no longer sends are kept. |
 | `harfanglab` | YARA rules are created without an id but deleted by uuid. |

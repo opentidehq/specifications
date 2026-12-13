@@ -533,6 +533,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - `platform::carbon_black_cloud::1.0`. Lucene IOC on an existing watchlist report. Severity comes from `response.alert_severity`.
 
+## platform-crowdstrike 1.2
+
+- An update sends `tactic` and `technique` as `""` when the block leaves them out, so a value removed from the block is cleared on the tenant; a create still leaves them out ([opentide#3576](https://github.com/opentidehq/opentide/issues/3576), [RFC 0024](rfcs/0024-drift-detection.md) §11.2). Schema id unchanged.
+
 ## platform-crowdstrike 1.1
 
 - `rule_id_bundle` removed. The Falcon rule id is read from and written to deployment state; `DISABLEMENT` and `DELETION` without a binding report `external_id_missing` ([RFC 0010](rfcs/0010-deployment-external-ids.md)). `DISABLEMENT` sends `inactive` and every other deployed strategy `active`; the note recording the reversed mapping is removed. Schema id unchanged.

@@ -1,6 +1,6 @@
 ---
 spec: platform-crowdstrike
-version: "1.1"
+version: "1.2"
 schema_id: platform::crowdstrike::1.0
 status: normative
 supersedes: null
@@ -44,8 +44,8 @@ Shared fields are defined in [platforms](index.md#shared-platform-block). `contr
 | `name` | string | optional | Falcon rule name. Deploy uses the Tide rule `name` when omitted. |
 | `description` | string | optional | Falcon description. Deploy uses the Tide rule `description` when omitted. |
 | `severity` | string | optional | `Informational`, `Low`, `Medium`, `High`, or `Critical`. Deploy uses `response.alert_severity` when omitted. |
-| `tactic` | string | optional | Falcon tactic. Sent as given. |
-| `technique` | string | optional | Falcon technique. Sent as given. |
+| `tactic` | string | optional | Falcon tactic. Sent as given; an update sends `""` when omitted (see [Deploy](#deploy)). |
+| `technique` | string | optional | Falcon technique. Sent as given; an update sends `""` when omitted (see [Deploy](#deploy)). |
 
 Severity is sent as an integer:
 
@@ -79,6 +79,8 @@ The customer id is the tenant `customer_id` with the segment after the first hyp
 The binding is the tenant's entry under `crowdstrike` in `.opentide/states/deployment/<uuid>.json`, the create-response id verbatim. A create is refused when the shard directory is gitignored or the run cannot persist state. The decision order and codes are in [deployment-state.md](../deployment-state.md#deploy-decisions).
 
 The rule comment records the contributors and that opentide performed the update.
+
+An update (`PATCH`) sends `tactic` and `technique` as `""` when the block leaves them out, so a value removed from the block is cleared on the tenant; Falcon keeps a field an update omits. A create leaves them out.
 
 ## Relationships
 
@@ -126,3 +128,4 @@ Fixture: [fixtures/platforms/crowdstrike.yaml](../../fixtures/platforms/crowdstr
 |---------|------|-------|
 | 1.0 | 2026-09-30 | Initial field contract from the CrowdStrike configuration model and deployer. |
 | 1.1 | 2026-10-16 | `rule_id_bundle` and the `rule_id::<tenant>` alias are removed and fail `external_id_in_rule`. Deploy reads and writes the Falcon rule id in [deployment state](../deployment-state.md). `DISABLEMENT` updates the bound rule as `inactive` and every other deployed strategy sends `active`, matching [deployment.md](../deployment.md); the note recording the reversed mapping is removed. `DISABLEMENT` and `DELETION` without a binding report `external_id_missing` ([RFC 0010](../../rfcs/0010-deployment-external-ids.md)). Schema id unchanged. |
+| 1.2 | 2026-12-13 | An update sends `tactic` and `technique` as `""` when the block leaves them out, so the tenant's values are cleared; a create still leaves them out ([opentide#3576](https://github.com/opentidehq/opentide/issues/3576), [RFC 0024](../../rfcs/0024-drift-detection.md) §11.2). Schema id unchanged. |
