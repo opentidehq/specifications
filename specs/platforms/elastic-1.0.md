@@ -1,6 +1,6 @@
 ---
 spec: platform-elastic
-version: "1.3"
+version: "1.4"
 schema_id: platform::elastic::1.0
 status: normative
 supersedes: null
@@ -519,7 +519,7 @@ A block that has the table owns its fields: with an `actions` table, deploy MUST
 
 **Prebuilt rules.** A remote rule with `rule_source.type: external` (customised prebuilt rules included), or with `immutable: true` on versions without `rule_source`, is an Elastic prebuilt rule. Deploy MUST report an error for it and MUST NOT change it.
 
-**Drift.** `GET` also returns server-owned fields (`id`, `revision`, `created_at`, `updated_at`, `execution_summary`, `rule_source`, `immutable`) and defaults such as `max_signals` and `risk_score_mapping`, and Kibana adds `ecs` to each `required_fields` entry. A deployer that compares remote and compiled rules MUST compare only the compiled keys and MUST ignore `required_fields[].ecs`.
+**Drift.** `GET` also returns server-owned fields (`id`, `revision`, `created_at`, `updated_at`, `execution_summary`, `rule_source`, `immutable`) and defaults such as `max_signals` and `risk_score_mapping`, and Kibana adds `ecs` to each `required_fields` entry. A deployer that compares remote and compiled rules MUST compare as [drift](../drift.md#the-unchanged-check) defines: the compiled keys; for each key the block can set and omits, empty (`null`, `""`, `[]`, `{}`) or Kibana's documented default (`max_signals: 100`), since the `PUT` returns it there; and the preserved fields, without their table, as the tenant's. It MUST ignore the server-owned fields above and `required_fields[].ecs`. A held key the block can set that matches neither is a difference. Until the deployer does so, this is an open [deploy defect](../drift.md#deploy-defects) ([opentide#3600](https://github.com/opentidehq/opentide/issues/3600)).
 
 **Errors.** HTTP 400 or 409 on one rule, or a failed Elasticsearch check, fails that rule with the server's message, and the batch continues. HTTP 401 or 403 fails the tenant, and deploy moves to the next tenant. HTTP 429 and 5xx are retried up to three times with exponential backoff.
 
@@ -733,6 +733,7 @@ RFC 0007 has a complete rule for every rule type, and the compiled body of its E
 |---------|------|-------|
 | 1.2 | 2026-11-20 | The marker tag that opens `tags` is `opentide`, lower case, as the product is spelt everywhere else (was `OpenTide`). A rule deployed under 1.1 or earlier keeps `OpenTide` until its next update, which replaces it. Schema id unchanged. |
 | 1.3 | 2026-12-13 | A block's `actions` or `exceptions` table owns its fields: deploy no longer copies back `actions`, `response_actions`, `timeline_id`, `timeline_title` (with `actions`) or `exceptions_list` (with `exceptions`) from the tenant, so a value the table no longer sends is dropped by the `PUT` and the rule is not unchanged while the tenant holds it ([opentide#3575](https://github.com/opentidehq/opentide/issues/3575), [RFC 0024](../../rfcs/0024-drift-detection.md) §11.2). Without the table they stay preserved. Schema id unchanged. |
+| 1.4 | 2026-12-13 | Drift: a comparison follows [drift](../drift.md) 1.3: a key the block can set and omits must be empty or Kibana's default, since the `PUT` returns it there; the preserved fields without their table are the tenant's. Comparing only the compiled keys hid a value set in Kibana; open in [opentide#3600](https://github.com/opentidehq/opentide/issues/3600). Schema id unchanged. |
 | 1.1 | 2026-10-23 | Optional tenant `setup.version`: the lowest stack version a tenant reaches, `MAJOR.MINOR` or `serverless` ([Stack version](#stack-version)). Static validation and editors MAY report syntax the lowest declared version across a rule's target tenants lacks; absent means the 8.19 floor. Deploy MUST NOT read the version from the cluster ([specifications#59](https://github.com/opentidehq/specifications/issues/59)). Schema id unchanged. |
 | 1.1 | 2026-10-23 | [Advisories](#advisories) carry stable codes, one per condition: `lookback_zero`, `lookback_long`, `threshold_lookback`, `esql_metadata_id`, `eql_maxspan_window`, `eql_maxspan_lookback`, `risk_band`, and `technique_not_enterprise`. The EQL `maxspan` advisory is split in two. A non-aggregating ES\|QL query is one with no `STATS` step; `INLINE STATS` does not count. Kibana 9.4 and later add `METADATA _id` themselves ([specifications#57](https://github.com/opentidehq/specifications/issues/57)). Schema id unchanged. |
 | 1.0 | 2026-10-19 | The tactic table follows ATT&CK v19 as `att&ck::1.2` (ATT&CK 20.0) publishes it: TA0005 is `Stealth`, and `Defense Impairment` is TA0112. Removed keys still staged `Defense Evasion` map to `Stealth` through the legacy-stage table. Without this, techniques staged only in those tactics emitted no `threat` entry ([opentide#568](https://github.com/opentidehq/opentide/issues/568)). |

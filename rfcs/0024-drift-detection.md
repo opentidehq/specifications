@@ -6,7 +6,7 @@
 - **Status:** accepted
 - **Accepted:** 2026-12-13 ([#166](https://github.com/opentidehq/specifications/pull/166))
 - **Created:** 2026-12-09
-- **Updated:** 2026-12-12: drift covers platform-level objects, not only rules (object kinds); each finding resolves toward the tenant or toward the repository; `opentide drift fix` applies the direction ([opentidehq/opentide#3555](https://github.com/opentidehq/opentide/issues/3555)). 2026-12-13: the verdict is the deploy's own unchanged check, called, and the profile only explains it; every failure that is not drift exits 2; reasons never carry vendor text; a skipped run never closes the issue (the review of opentidehq/opentide#3523).
+- **Updated:** 2026-12-12: drift covers platform-level objects, not only rules (object kinds); each finding resolves toward the tenant or toward the repository; `opentide drift fix` applies the direction ([opentidehq/opentide#3555](https://github.com/opentidehq/opentide/issues/3555)). 2026-12-13: the verdict is the deploy's own unchanged check, called, and the profile only explains it; every failure that is not drift exits 2; reasons never carry vendor text; a skipped run never closes the issue (the review of opentidehq/opentide#3523). Superseded in part by [drift](../specs/drift.md) 1.3: the premise that every built-in deploy reads a rule before writing it was false, so the verdict is the platform's unchanged check, a function modelling the deploy's write, whether or not the deploy reads first.
 - **Issue:** [opentidehq/specifications#123](https://github.com/opentidehq/specifications/issues/123)
 - **PR:** [#124](https://github.com/opentidehq/specifications/pull/124)
 - **Related:** [RFC 0010](0010-deployment-external-ids.md) (deployment state: the vendor ids drift reads), [RFC 0023](0023-backtesting-and-alert-budgets.md) (backtesting: the other read-only tenant check, and the CI conventions this shares), the platform RFCs [0007](0007-elastic-security-platform.md), [0014](0014-sysdig-falco-platform.md) to [0019](0019-google-secops-yara-l.md), [0021](0021-defender-graph-beta-detection-rules.md) and [0022](0022-datadog-cloud-siem-platform.md) (the blocks drift compiles and reads back), [RFC 0028](0028-sysdig-live-tenant-corrections.md) and [RFC 0029](0029-falco-definitions.md) (Sysdig policy membership and Falco definitions, two of the object kinds)
@@ -508,10 +508,10 @@ kind = "rule"                      # the repository wins for every rule …
 direction = "tenant"
 
 [[policy]]
-kind = "rule"                      # … except a Splunk search disabled by hand in production
+kind = "rule"                      # … except a Splunk search tuned by hand in production
 platform = "splunk"
 tenant = "splunk-prod"
-fields = ["disabled"]
+fields = ["search"]
 direction = "repository"
 
 [[policy]]

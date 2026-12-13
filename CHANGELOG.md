@@ -2,6 +2,31 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## drift 1.3
+
+- Drift is a point-in-time check, independent of any deploy: an object is in sync when the tenant holds what the repository defines. The verdict is the platform's unchanged check, a pure function that a deploy skipping unchanged writes must also use; six deploys that never read before writing no longer leave their platforms `unsupported`.
+- From the independent review: a field a merge-update cannot clear is still drift; a disable expects what the platform's disable leaves; Sysdig membership under `DISABLEMENT`; placeholders inside strings and send-time values; `enabled` is not a 1:1 write-back; `autoDisabled` at its own member; `401`/`403` and a route `404` are `not_reached`; `--allow-drift` and `--to report` never pass an incomplete run; a `passed` run says how many were not compared; `--only` lists the rest as `excluded`; a fix never creates a `not_deployed` rule; `compiled/<name>.json` fixtures; a read-back is stated in its platform spec before `drift` is `yes`. Deploy verification is out of scope (specifications#172).
+
+## platform-elastic 1.4
+
+- A comparison follows drift 1.3: a key the block can set and omits must be empty or Kibana's default; the preserved fields without their table are the tenant's. Open in opentide#3600.
+
+## platform-datadog 1.3
+
+- What is left to the tenant is stated as a rule; no behaviour change.
+
+## workspace 1.13
+
+- Drift job step 6: `--only repository` lists the rest as `excluded`; `drift_unresolved` keeps the pull request without failing the job.
+
+## deployment 1.10
+
+- Relationships follow drift 1.3: the unchanged check models this deploy's write.
+
+## platforms 1.17
+
+- The Drift note follows drift 1.3.
+
 ## drift 1.2
 
 - Paths: an empty key is written `\e`, valid only as a whole key, so it never prints as the root path; a string that follows none of the rules is not a path.

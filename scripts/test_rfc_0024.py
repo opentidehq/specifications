@@ -252,7 +252,7 @@ class SpecTextTests(unittest.TestCase):
 
     def test_spec_header(self) -> None:
         text = _read(SPEC)
-        for line in ('spec: drift', 'version: "1.2"', "schema_id: drift.policy::1.0", "status: normative"):
+        for line in ('spec: drift', 'version: "1.3"', "schema_id: drift.policy::1.0", "status: normative"):
             self.assertIn(line, text)
 
     def test_allow_drift_exits_zero_without_a_failure(self) -> None:
@@ -260,6 +260,47 @@ class SpecTextTests(unittest.TestCase):
         text = _read(SPEC)
         self.assertIn("exits 0, with status `issues` and `failure` null", text)
         self.assertNotIn("`failure.code` `drift_found`, when every expectation", text)
+
+    def test_verdict_does_not_need_a_deploy_read(self) -> None:
+        """drift 1.3: a deploy that writes without reading leaves its platform comparable."""
+        text = _read(SPEC)
+        self.assertIn("#### The unchanged check", text)
+        self.assertIn("A platform's deploy not reading before it writes MUST NOT make its rules `unsupported`", text)
+        self.assertIn("A deploy that skips a write it finds unchanged MUST decide with the same function", text)
+        self.assertNotIn("Every built-in deploy already reads a rule before writing it", text)
+        self.assertNotIn("would send it nothing", text)
+        self.assertNotIn("YARA by name", text)
+
+    def test_review_fixes_of_1_3(self) -> None:
+        """drift 1.3, from the independent review: each defect stays fixed."""
+        text = _read(SPEC)
+        for phrase in (
+            "the tenant holds what the repository defines for it",
+            "even where the update sets only the members it sends and so cannot clear it",
+            "A deploy defect does not hide drift",
+            "An action that disables expects what that platform's disable leaves",
+            "no policy of `recorded` ∪ `desired`",
+            "A placeholder inside a string",
+            "A held `autoDisabled: true` (Exabeam) or `status: autoDisabled` (Defender) MUST be rejected unless the rule is expected disabled",
+            "A credential is unset or refused (`401`, `403`)",
+            "when no object is `unreadable` or `not_reached`",
+            "423 in sync, 8 not compared",
+            "`result: excluded`",
+            "`ci_cannot_create`",
+            "compiled/<name>.json",
+            "MUST be stated in its platform spec",
+            "unless the platform spec leaves that member to the tenant when the block omits it",
+            "a disable the platform carries out by deleting",
+            "which is reported and counted but is not drift found",
+            "It is drift, not a deploy defect",
+            "Every other case uses `compiled.json`",
+        ):
+            self.assertIn(phrase, text, phrase)
+        self.assertNotIn("  | `rule` | the query or condition, `enabled`, severity |", text)
+        self.assertNotIn('fields = ["disabled"]', text)
+        self.assertNotIn("| `not_deployed` | deploy creates it |", text)
+        self.assertNotIn("exactly when the next deploy would change nothing", text)
+        self.assertNotIn("the one the deploy calls where it reads first", text)
 
     def test_states_codes_and_exit_rows(self) -> None:
         text = _read(SPEC)
@@ -289,9 +330,9 @@ class SpecTextTests(unittest.TestCase):
             self.assertIn(part, text)
 
     def test_indexes(self) -> None:
-        self.assertIn("| Drift detection | 1.2 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| Drift detection | 1.3 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |", _read(ROOT / "SPECS.md"))
         changelog = _read(ROOT / "CHANGELOG.md")
-        for heading in ("drift 1.0", "workspace 1.12", "configuration 1.2", "deployment 1.9", "deployment-state 1.17", "platforms 1.16", "platform-sysdig 1.17"):
+        for heading in ("drift 1.0", "workspace 1.12", "configuration 1.2", "deployment 1.9", "deployment 1.10", "deployment-state 1.17", "platforms 1.16", "platforms 1.17", "workspace 1.13", "drift 1.3", "platform-sysdig 1.17"):
             self.assertIn(f"\n## {heading}\n", changelog)
         index = _read(ROOT / "specs" / "platforms" / "index.md")
         self.assertIn("| Drift |", index)
@@ -307,7 +348,7 @@ class SpecTextTests(unittest.TestCase):
 
     def test_fix_results(self) -> None:
         text = _read(SPEC)
-        for result in ("planned", "applied", "failed", "not_expressible", "no_direction", "conflict", "reported"):
+        for result in ("planned", "applied", "failed", "not_expressible", "no_direction", "conflict", "reported", "excluded"):
             self.assertIn(f"`{result}`", text)
 
 
@@ -316,9 +357,15 @@ def check_readback_fixtures(root: Path, case: unittest.TestCase) -> int:
     platforms = [p for p in sorted(root.iterdir()) if p.is_dir() and p.name != "policy"] if root.is_dir() else []
     for platform in platforms:
         with case.subTest(platform.name):
-            compiled = json.loads(_read(platform / "compiled.json"))
-            case.assertIsInstance(compiled, dict)
+            # drift 1.3: `compiled.json`, plus `compiled/<name>.json` for the cases `cases.json` maps.
+            mapping = json.loads(_read(platform / "cases.json")) if (platform / "cases.json").is_file() else {}
+            case.assertIsInstance(mapping, dict)
+            for name, entry in mapping.items():
+                case.assertEqual(set(entry) - {"compiled"}, set(), name)
+                case.assertIsInstance(json.loads(_read(platform / "compiled" / f"{entry['compiled']}.json")), dict, name)
             cases = sorted((platform / "held").glob("*.json"))
+            if any(held.stem not in mapping for held in cases):
+                case.assertIsInstance(json.loads(_read(platform / "compiled.json")), dict, "cases without a mapping need compiled.json")
             case.assertTrue(cases, "no held bodies")
             for held in cases:
                 json.loads(_read(held))

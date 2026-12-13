@@ -1,6 +1,6 @@
 ---
 spec: workspace
-version: "1.12"
+version: "1.13"
 schema_id: null
 status: normative
 supersedes: null
@@ -46,8 +46,8 @@ The `drift` job that `opentide setup ci --drift` generates ([drift](drift.md), o
 2. wait for a deploy in progress, so it never reads a tenant halfway through a write (GitLab: `resource_group: opentide-production`, and `opentide-staging` in `PREVIEW` scope; Azure Pipelines: the production stage's exclusive lock). On GitHub Actions, where the production deploy job MUST NOT be in a `concurrency` group ([deployment-state](deployment-state.md#continuous-integration) requirement 1), the job waits until no run of the generated deploy workflow is queued or in progress on the default branch, asking the Actions API, and fails (leaving the issue alone) if that takes longer than its timeout;
 3. check out the default branch's tip, which holds the production write-back and the inflight shards;
 4. in `PREVIEW` scope, run `opentide generate inflight prune` in its own workspace first, without committing;
-5. run `opentide --json drift --strategy <scope> --format markdown --output opentide-reports/drift.md` (the `all` scope gives both `--strategy PREVIEW --strategy RELEASE`), write the Markdown to the job summary and keep both reports as an artifact. Exit 1 with the Markdown report written opens or updates one issue labelled `opentide-drift`, with a comment per run while drift persists. Exit 0 with status `passed` closes that issue. Exit 0 with status `skipped` leaves the issue alone: a run that compared nothing never says the tenants are in sync. Exit 2, or exit 1 without a report, fails the job and leaves the issue alone;
-6. never fix toward a tenant. With `--drift-fix-pr` (off by default) it MAY run `opentide drift fix --yes --only repository`, which writes back only the findings whose drift policy says `repository` and leaves the rest in the issue, push the write-back to a branch `opentide/drift-fix-<date>` and open or update one pull request labelled `opentide-drift-fix`. It MUST NOT commit to the default branch.
+5. run `opentide --json drift --strategy <scope> --format markdown --output opentide-reports/drift.md` (the `all` scope gives both `--strategy PREVIEW --strategy RELEASE`), write the Markdown to the job summary and keep both reports as an artifact. Exit 1 with the Markdown report written opens or updates one issue labelled `opentide-drift`, with a comment per run while drift persists. Exit 0 with status `passed` closes that issue only when `summary.unsupported` is 0; with objects not compared, it comments and leaves it open. Exit 0 with status `skipped` leaves the issue alone: a run that compared nothing never says the tenants are in sync. Exit 2, or exit 1 without a report, fails the job and leaves the issue alone;
+6. never fix toward a tenant. With `--drift-fix-pr` (off by default) it MAY run `opentide drift fix --yes --only repository`, which writes back only the findings whose drift policy says `repository` and lists the rest as `excluded`, leaving them in the issue (an exit 1 `drift_unresolved` keeps the pull request and does not fail the job), push the write-back to a branch `opentide/drift-fix-<date>` and open or update one pull request labelled `opentide-drift-fix`. It MUST NOT commit to the default branch.
 
 When a GitLab pipeline has the `drift` job, every other job MUST start with a rule that excludes scheduled pipelines, so that a schedule on the default branch does not run the production deploy. That rule SHOULD be emitted whether or not drift is on.
 
@@ -222,6 +222,7 @@ Object fixtures assume the default layout: rules under `objects/rules/`, etc.
 | Version | Date | Notes |
 |---------|------|-------|
 | 1.12 | 2026-12-13 | Inflight shards gain a second consumer, drift on tenants that accept `PREVIEW`; the CI jobs table gains `drift` and the [Drift job](#drift-job); `.opentide/configurations/drift.toml` joins the configuration files ([drift](drift.md), [RFC 0024](../rfcs/0024-drift-detection.md)). |
+| 1.13 | 2026-12-13 | [Drift job](#drift-job): a `passed` run closes the issue only when nothing was left uncompared; step 6: `drift fix --only repository` lists the other findings as `excluded`, and its exit 1 `drift_unresolved` keeps the pull request without failing the job ([drift](drift.md) 1.3). |
 | 1.11 | 2026-12-12 | The Sysdig Falco macros and lists move into `platforms/sysdig.toml` (sysdig-1.1 1.16, sysdig-falco-1.0 draft rev. 3); a `platforms/sysdig-falco.toml` is refused with `sysdig_falco_file_moved`. |
 | 1.10 | 2026-12-11 | `.opentide/states/sysdig-falco/`, the per-tenant state of the Sysdig Falco definitions ([deployment-state](deployment-state.md#sysdig-falco-definitions-state) 1.16). |
 | 1.9 | 2026-12-11 | The Falco definition family of 1.8 is removed before any release, with `objects/falco-definitions/`, `paths.objects.falco`, `falco.1.0.schema.json`, and `falco.1.0.template.yaml`: Falco macros and lists are Sysdig configuration, `.opentide/configurations/platforms/sysdig-falco.toml` ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md), [RFC 0029](../rfcs/0029-falco-definitions.md) rewritten). |

@@ -1,6 +1,6 @@
 ---
 spec: drift
-version: "1.2"
+version: "1.3"
 schema_id: drift.policy::1.0
 status: normative
 supersedes: null
@@ -12,7 +12,7 @@ supersedes: null
 
 What opentide deploys drifts from the repository between deploys, and no push or pull request shows it. `opentide drift` reads each deployed object back from every tenant it deploys to and reports every difference. It only reads. `opentide drift fix` settles what it reports, in a direction chosen for each finding: toward the tenant (a narrowed `opentide deploy`) or toward the repository (an in-place edit of the fields opentide manages).
 
-One definition holds for every kind of object: an object is **in sync** on a tenant exactly when the next `opentide deploy` would send it nothing. For a rule, the verdict is the platform's own deploy check, called, never a second implementation of it; a **profile** only explains it. Each object on each tenant gets one [state](#states), and an object that was not compared is never reported as in sync.
+Drift is a check at a point in time, independent of any deploy: does each tenant still hold what the repository defines? One definition holds for every kind of object: an object is **in sync** on a tenant exactly when the tenant holds what the repository defines for it: every field opentide manages holds the value the repository's next deploy would write there, apart from values the deploy computes at send time. With a correct deploy that is also when the next deploy would change nothing; where a deploy cannot bring a field there (a [deploy defect](#deploy-defects)), drift still reports it. For a rule, the verdict is one function per platform, the platform's **unchanged check**, which compares the held object with the expected one; a **profile** only explains it. A deploy that skips writes it finds unchanged uses the same function, but drift never depends on a deploy reading, or running. Each object on each tenant gets one [state](#states), and an object that was not compared is never reported as in sync.
 
 This spec is the normative text of accepted [RFC 0024](../rfcs/0024-drift-detection.md). The drift policy file, `.opentide/configurations/drift.toml`, has the contract `drift.policy::1.0`. The nightly CI job is specified in [workspace](workspace.md#drift-job) and its options in [configuration](configuration.md#drift-options).
 
@@ -21,12 +21,14 @@ This spec is the normative text of accepted [RFC 0024](../rfcs/0024-drift-detect
 Detection:
 
 - An implementation MUST NOT create, update, enable, disable or delete anything on a tenant while detecting drift, and MUST NOT write to the workspace other than the report `--output` names. Only `opentide drift fix` writes, and only with `--yes`.
-- A rule MUST be reported `in_sync` on a tenant only when its deploy, run now with the same strategy, would send that tenant nothing for it.
-- For a platform with a drift read-back, the verdict MUST be that platform's deploy unchanged check itself, called on the expected and held bodies, never a second implementation of it. The profile's differences only explain the verdict: on every fixture they MUST be non-empty exactly when the unchanged check says the deploy would write.
+- A rule MUST be reported `in_sync` on a tenant only when the tenant holds what the repository defines for it: each field opentide manages holds the value its deploy, run now with the same strategy, would write, apart from values the deploy computes at send time.
+- For a platform with a drift read-back, the verdict MUST be that platform's [unchanged check](#the-unchanged-check), called on the expected and held bodies. A deploy that skips a write it finds unchanged MUST decide with the same function, never a second implementation of it. The profile's differences only explain the verdict: on every fixture they MUST be non-empty exactly when the unchanged check rejects.
+- A platform's deploy not reading before it writes MUST NOT make its rules `unsupported`: a platform with a read-back and parity fixtures is compared, also while a [deploy defect](#deploy-defects) keeps its `drift` capability `no`.
+- A platform's read-back endpoint, its not-found signal and the shape of its answer MUST be stated in its platform spec, with a fixture of the answer, before its `drift` capability is `yes`.
 - A rule that was not read, or whose platform has no read-back, MUST NOT be reported `in_sync`. It MUST be counted under its own state (`unreadable`, `not_reached` or `unsupported`).
 - A tenant **accepts** a strategy when its platform configuration lists it in the tenant's `strategies`. A tenant that does not accept `PREVIEW` alone (it accepts `RELEASE`, or both) MUST be compared with committed objects alone: an inflight shard MUST NOT be applied to it.
 - Dry-run placeholders (`<send-time:…>`, `<tenant-read:…>`, `<tenant:…>`) MUST NOT be compared as literal text.
-- Each object kind MUST define in sync as "the next deploy would send it nothing" for that kind, and MUST NOT be reported for a platform until its read and parity fixtures exist. Until then its objects are `unsupported`.
+- Each object kind MUST define in sync as "the tenant holds what the repository defines" for that kind, and MUST NOT be reported for a platform until its read and parity fixtures exist. Until then its objects are `unsupported`.
 - A platform's `drift` capability MUST be `yes` only once its read-back and parity fixtures have landed and its [deploy defects](#deploy-defects) are fixed.
 
 Reports:
@@ -55,11 +57,12 @@ Policy:
 | Term | Meaning |
 |------|---------|
 | **Expected body** | What a deploy would send for a rule to a tenant: the dry run's compiled body, after that tenant's modifiers. |
-| **Held body** | What the tenant returns when the rule is read by its id. |
+| **Held body** | What the tenant returns for the rule when it is read by its remote id. |
 | **Remote id** | The id the rule has on the tenant: the binding in [deployment state](deployment-state.md) on platforms that assign ids, otherwise the id opentide derives (the uuid, `opentide-<uuid>`, the saved search name). |
 | **Profile** | One platform's rules for explaining a difference between an expected and a held body ([Profiles](#profiles)). |
 | **Difference** | One path whose values differ: `changed`, `missing` (sent but not held) or `added` (held but not sent), with both values. |
-| **Read-back** | A platform's implementation of reading one object by its remote id. |
+| **Read-back** | A platform's implementation of reading one object by its remote id, with whatever read the platform offers: a single-object `GET`, a list filtered to that id, or a paged list scanned for it. |
+| **Unchanged check** | A platform's pure function of an expected and a held body: true exactly when every member opentide manages holds what the repository defines ([The unchanged check](#the-unchanged-check)). |
 | **Inflight shard** | `.opentide/inflight/<uuid>.json`, an open pull request's version of an object ([workspace](workspace.md#inflight-preview-shards)). |
 | **Object kind** | A class of deployed object with its own definition of in sync, its read and its write-back ([Object kinds](#object-kinds)). |
 | **Direction** | How a finding is resolved: `tenant` or `repository` ([Directions](#directions)). |
@@ -84,24 +87,37 @@ Out of 1.0, reserved for a later version:
 - **Plugin platforms.** A plugin's `inspect(remote_id)` is optional. A plugin without it is `unsupported`; one with it supplies its profile as data.
 - **Compiling with the tenant's reads**, so that placeholder paths compare. In 1.0 a path holding a placeholder is not compared.
 
+Not drift, and not reserved here: **deploy verification**, a deploy reading each rule back right after writing it to prove the write landed. That is a correctness check of the deploy, proposed separately ([specifications#172](https://github.com/opentidehq/specifications/issues/172)); drift is hygiene, at any point in time, whatever the cause of a difference. The two may share each platform's read-back and unchanged check.
+
 ### The comparison
 
-A rule is in sync on a tenant exactly when the next deploy would send it nothing. Every built-in deploy already reads a rule before writing it and skips the write when the tenant holds what it would send. Drift calls that check:
+A rule is in sync on a tenant exactly when the tenant holds what the repository defines for it, apart from send-time values. Drift asks the platform's unchanged check:
 
 ```text
 expected = dry_run(rule, tenant)                 # the body deploy would send
 held     = read_back(platform, tenant, remote_id)
-in_sync  = unchanged(platform, expected, held)   # the deploy's own check, the same function
+in_sync  = unchanged(platform, expected, held)   # the platform's unchanged check
 diff     = explain(expected, held, profile)      # only when not in_sync
 ```
 
-- **The verdict.** `in_sync` is the deploy's unchanged check, the function the deploy calls before it writes. A rule the check accepts is `in_sync` whatever the profile would list, and its differences are not reported. A rule the check rejects is `drifted`.
-- **Placeholders first.** Before the check, at every path whose expected value is a [placeholder](#placeholders), the held body's value at that path is copied into the expected body (or the path removed when the tenant holds none). A placeholder therefore never makes the check reject, and is never compared as text.
-- **A deploy defect hides drift.** Where a deploy's check ignores a field (a [deploy defect](#deploy-defects)), drift cannot see a change to it either: the verdict is the check. This is why the platform's `drift` capability stays `no` until the defect is fixed.
+- **The verdict.** `in_sync` is the platform's unchanged check. A rule the check accepts is `in_sync` whatever the profile would list, and its differences are not reported. A rule the check rejects is `drifted`.
+- **Placeholders first.** Before the check, at every path whose expected value is a [placeholder](#placeholders), the held body's value at that path is copied into the expected body (or the path removed when the tenant holds none). A placeholder inside a string (Splunk's `"<send-time:minute> */2 * * *"`) matches any text in its place, and the rest of the string is compared. A placeholder therefore never makes the check reject, and is never compared as text.
+- **Send-time values.** A value the deploy computes when it sends (Carbon Black's report `timestamp`, `<send-time:timestamp>` in the dry run) is not defined by the repository: the platform's check ignores it, and names it.
+- **A deploy defect does not hide drift.** The check compares what the repository defines, so a field the deploy fails to write or clear (a [deploy defect](#deploy-defects)) is `drifted` on every run until the deploy is fixed. The platform's `drift` capability stays `no` meanwhile, because `drift fix --to tenant` cannot repair it.
 - **The explanation.** For a rule the check rejects, the profile lists the fields that differ. The state is `drifted` even if the profile finds no field: the finding then carries the note `no_field_identified`, saying that the next deploy would rewrite the rule and that no differing field was identified.
 - **Parity.** Each platform with a read-back has a fixture per difference class of [Profiles](#profiles), and a test that, on each, the explanation is non-empty exactly when the check rejects. A change to the deploy's check cannot make drift's verdict wrong, because the verdict is the check. It can only leave a difference unexplained, which the parity fixtures catch.
 
 A raw diff of the request and the response is not drift. A Sentinel deploy sends `queryFrequency: "PT01H00M00S"`; ARM returns `PT1H`, plus an `etag`, `triggerThreshold: 0` and `lastModifiedUtc`. After one portal edit of `enabled`, a raw diff reports six differences and one is drift.
+
+#### The unchanged check
+
+Each platform with a read-back has one unchanged check, a pure function `unchanged(expected, held)`, beside its deploy:
+
+- **It compares what the repository defines.** It is true exactly when every member opentide manages holds what the deploy would write: every member the body sends equals the held one, in the platform's own form (defaults, durations, number forms); every member the block can set that the body omits holds the platform's default, even where the update sets only the members it sends and so cannot clear it (that is a deploy defect, and still `drifted`), unless the platform spec leaves that member to the tenant when the block omits it (Elastic's preserved fields without their table, Google SecOps `runFrequency` and schedule without `run_frequency`, Datadog's keys outside its compared list, Splunk settings outside the block's typed keys), and each platform spec MUST state those members, by list or by rule; and, where the update replaces the whole object, any other writable member the tenant holds is a difference. Members the platform writes itself (ids, timestamps, counters, send-time values) are ignored, and named.
+- **A platform's own disable is a difference.** A held `autoDisabled: true` (Exabeam) or `status: autoDisabled` (Defender) MUST be rejected unless the rule is expected disabled; the difference's path is that member. It is drift, not a deploy defect, and does not hold back the platform's `drift` capability.
+- **One function.** A deploy that skips a write it finds unchanged (Sentinel, Elastic, Splunk, Defender, Datadog, Sysdig, Google SecOps, Carbon Black Cloud) MUST skip exactly when this function accepts. A deploy's check that compares a send-time value, or that skips a write the function rejects, is a deploy defect. A deploy that writes without reading (SentinelOne, CrowdStrike, Bitdefender, Graylog, Exabeam, HarfangLab) still has the function, which drift calls; a deploy is not made to read for drift's sake.
+- **Uncertain is changed.** Where a member's read form is unknown or differs from what the deploy writes, the check rejects. A false `in_sync` hides drift; a false rejection only rewrites the rule on the next deploy.
+- **Held by fixtures.** The parity fixtures below test the function, whichever side calls it.
 
 #### Profiles
 
@@ -109,7 +125,7 @@ A profile is data, declared beside the platform's deploy. It explains a verdict 
 
 | Field | Difference it absorbs | Example |
 |-------|-----------------------|---------|
-| `owned` | Only these top-level keys are compared; the rest belong to the tenant. An owned key the repository does not send must hold its default. | Datadog `filters` and `thirdPartyCases` are the tenant's |
+| `owned` | Only these top-level keys are compared; the rest belong to the tenant. An owned key the repository does not send must hold its default. | Datadog `filters` and `defaultTags` are the tenant's |
 | `server` | Paths the server writes, ignored. `[]` stands for any list index. | ARM `etag`, `systemData`, `properties.lastModifiedUtc`; Kibana `revision`, `updated_at`, `created_by` |
 | `default` | A path missing from the expected body equals the platform's default. | Sentinel `triggerThreshold: 0`, `groupByEntities: []`; Kibana `max_signals: 100` |
 | `durations` | Compared in seconds. | `PT01H00M00S` = `PT1H`; `P1D` = `PT24H`; Kibana `5m` = `300s` |
@@ -131,14 +147,14 @@ A difference's `path`, a profile's patterns (`server`, `default`, `durations`, `
 
 #### Placeholders
 
-A dry run cannot know some values without a tenant: `<send-time:…>` (computed when the request is sent), `<tenant-read:…>` (read from the tenant first, such as Graylog notification ids resolved from aliases) and `<tenant:…>` (tenant settings). A path holding a placeholder is not compared in 1.0: the held value stands in for it before the check ([The comparison](#the-comparison)).
+A dry run cannot know some values without a tenant: `<send-time:…>` (computed when the request is sent), `<tenant-read:…>` (read from the tenant first, such as Graylog notification ids resolved from aliases) and `<tenant:…>` (tenant settings). A placeholder, a whole value or part of a string, is not compared in 1.0: the held value stands in for it before the check ([The comparison](#the-comparison)).
 
 ### The expectation
 
 - **Which rules.** Drift runs the dry run of `opentide deploy --all --strategy PREVIEW --strategy RELEASE`, with deprecated rules kept. Each change it lists is one expectation: platform, tenant, uuid, status and action.
-- **Present or absent.** An action that deploys or disables expects the rule present, with `enabled` as the action says. An action that deletes (status strategy `DELETION`) expects it absent.
+- **Present or absent.** An action that deploys expects the rule present and enabled. An action that disables expects what that platform's disable leaves: present and disabled; absent where the platform disables by deleting (Carbon Black Cloud, a Sysdig tuning); and, on a platform whose disable creates nothing for a rule it does not find (Defender, Exabeam, Datadog, Google SecOps, Bitdefender, Graylog, Sysdig), present and disabled or absent, either of them `in_sync`. A HarfangLab YARA rule under `DISABLEMENT` is created or updated as the dry run's body has it, and is expected present so. SentinelOne and CrowdStrike do not state what a disable does when the rule is gone, so there an absent rule is `missing` until their specs do. An action that deletes (status strategy `DELETION`) expects it absent.
 - **Remote id.** On platforms whose tenants assign ids, the binding from [deployment state](deployment-state.md). Elsewhere, the id opentide derives.
-- **No binding.** A rule to deploy whose platform assigns ids and which has no binding on the tenant is `not_deployed`; nothing is read. A rule to disable or delete with no binding is skipped: there is nothing to find.
+- **No binding.** A rule to deploy whose platform assigns ids and which has no binding on the tenant is `not_deployed`; nothing is read. On a tenant no CI run can create on (a tenant that accepts only `PREVIEW`, on a platform that assigns ids: [deployment state](deployment-state.md#deploy-decisions)), the finding carries the note `ci_cannot_create`. A rule to disable or delete with no binding is skipped: there is nothing to find.
 - **Other kinds.** The same dry run gives the other kinds' expectations: the Falco entries it would write per tenant, the policies it would join, and the policy labels of `sysdig.toml`. Their remote ids come from the state file and the binding.
 - **Scope.** `--strategy` limits the expectations to the tenants that accept that strategy, as `deploy` does. `--platform`, `--tenant` and `--kind` narrow further.
 
@@ -146,23 +162,23 @@ A dry run cannot know some values without a tenant: `<send-time:…>` (computed 
 
 | State | Meaning | Drift |
 |-------|---------|:-----:|
-| `in_sync` | The next deploy would send nothing. | no |
+| `in_sync` | The tenant holds what the repository defines. | no |
 | `inflight` | On a tenant that accepts only `PREVIEW`, the held body matches an inflight shard's version and not the committed one ([Inflight](#inflight)). | no |
-| `drifted` | Present, and the deploy's unchanged check rejects what it holds (`enabled` included). | yes |
-| `missing` | Expected present, absent on the tenant. | yes |
-| `lingering` | Expected absent (`DELETION`), still present. | yes |
+| `drifted` | Present, and the platform's unchanged check rejects what it holds (`enabled` included). | yes |
+| `missing` | Expected present, and the read answers the platform's own not-found for the object. | yes |
+| `lingering` | Expected absent (`DELETION`, or a disable the platform carries out by deleting), still present. | yes |
 | `not_deployed` | No binding on a platform that assigns ids: never deployed, or its state was lost. | yes |
-| `unreadable` | The tenant answered but refused the read, or sent a body that could not be parsed. | not compared |
-| `not_reached` | A credential is unset or the tenant did not answer. | not compared |
+| `unreadable` | The tenant answered for this object but refused it (other than refusing the credential), or sent a body that could not be parsed. | not compared |
+| `not_reached` | A credential is unset or refused (`401`, `403`), the tenant did not answer, or its route was not found (a `404` that is not the platform's not-found of the object, such as a missing workspace or Kibana space). The object and the rest of that tenant are not read. | not compared |
 | `unsupported` | The platform has no read-back, or the kind has no parity fixtures yet. | not compared |
 
-`drifted` carries its differences. `unreadable` and `not_reached` carry the `reason`, with secrets redacted. A platform that deploys a rule disabled by its own action expects `enabled` as the action says. A tenant's own disable (Defender and Exabeam `autoDisabled`) is `drifted` on `enabled`, and its value is not expressible in a write-back ([Toward the repository](#toward-the-repository)).
+`drifted` carries its differences. `unreadable` and `not_reached` carry the `reason`, with secrets redacted. A platform that deploys a rule disabled by its own action expects `enabled` as the action says. A tenant's own disable is `drifted` at its own member (Exabeam `autoDisabled`, Defender `status`), and its value is not expressible in a write-back ([Toward the repository](#toward-the-repository)). A dry run that refuses one rule (a plan error) stops the run with the cause's own code, exit 2; it is not a state.
 
 ### Inflight
 
 The staging job deploys each pull request with `--strategy PREVIEW`, and `inflight_shards` then commits that pull request's objects to `.opentide/inflight/` on the default branch. A tenant that accepts only `PREVIEW` therefore holds the last pull request's version of a rule, which is not the committed object and is not drift.
 
-- **Two expectations on PREVIEW tenants.** For a rule with an inflight shard, drift compiles the rule twice: from the committed object, and from the shard's object, applied with the overlay rule of [workspace](workspace.md#inflight-preview-shards) (a higher `metadata.version`, or an equal one in a wrapped shard). A held body *matches* an expectation when the deploy's unchanged check accepts it against that expectation. One that matches the committed expectation is `in_sync`, whether or not it also matches the shard's. One that matches only the shard's is `inflight`: its `differences` are those against the committed expectation, and the finding names the shard's `change.number`, `change.url` and `written_at`.
+- **Two expectations on PREVIEW tenants.** For a rule with an inflight shard, drift compiles the rule twice: from the committed object, and from the shard's object, applied with the overlay rule of [workspace](workspace.md#inflight-preview-shards) (a higher `metadata.version`, or an equal one in a wrapped shard). A held body *matches* an expectation when the platform's unchanged check accepts it against that expectation. One that matches the committed expectation is `in_sync`, whether or not it also matches the shard's. One that matches only the shard's is `inflight`: its `differences` are those against the committed expectation, and the finding names the shard's `change.number`, `change.url` and `written_at`.
 - **Matching neither is drift.** The finding is `drifted`, with its differences against the committed expectation, and the shard's differences beside them, so an edit made on top of a preview is visible.
 - **New rules from a pull request.** A rule that exists only in a shard is expected on PREVIEW tenants and is reported `inflight` when held. On platforms that assign ids, a CI PREVIEW deploy never creates a rule without a binding ([deployment state](deployment-state.md#deploy-decisions), row 6), so those rules do not occur there.
 - **RELEASE tenants never take a shard.** A pull request's version found on a tenant that accepts only `RELEASE` is `drifted`.
@@ -180,7 +196,7 @@ opentide drift [--strategy PREVIEW|RELEASE]… [--platform P]… [--tenant T]…
 - `--format markdown` and `--format json` print the report as the whole of stdout, or write it to `--output`.
 - A pipeline's `all` scope ([configuration](configuration.md#drift-options)) is `--strategy PREVIEW --strategy RELEASE`; with no `--strategy`, every tenant in scope is compared.
 - `--output` with `--json` keeps the command's envelope on stdout and writes the report to the file. This is the form CI uses.
-- `--allow-drift` reports drift but exits 0, with status `issues` and `failure` null (the envelope carries `failure` exactly when the exit code is not 0), when every expectation was compared. A run with any `unreadable` or `not_reached` object still exits 1, with `drift_incomplete`, even when it also found drift: a run that could not read a tenant is never a pass.
+- `--allow-drift` reports drift but exits 0, with status `issues` and `failure` null (the envelope carries `failure` exactly when the exit code is not 0), when no object is `unreadable` or `not_reached`. A run with any `unreadable` or `not_reached` object still exits 1, with `drift_incomplete`, even when it also found drift: a run that could not read a tenant is never a pass.
 
 #### Exit codes
 
@@ -188,13 +204,13 @@ opentide drift [--strategy PREVIEW|RELEASE]… [--platform P]… [--tenant T]…
 |-----:|----------|----------------|------|
 | 0 | `passed` | | Every compared object is `in_sync` or `inflight`. |
 | 0 | `skipped` | | Nothing could be compared: every expectation is `unsupported`. |
-| 1 | `issues` | `drift_found` | At least one object is `drifted`, `missing`, `lingering` or `not_deployed`. With `--allow-drift`: exit 0, status `issues`, no `failure`. |
+| 1 | `issues` | `drift_found` | At least one object is `drifted`, `missing`, `lingering` or `not_deployed` (except a `not_deployed` noted `ci_cannot_create`, which is reported and counted but is not drift found). With `--allow-drift`: exit 0, status `issues`, no `failure`. |
 | 1 | `failed` | `drift_incomplete` | No drift, but some objects are `unreadable` or `not_reached`. |
 | 2 | `failed` | `drift_policy_invalid` | `drift.toml` does not read, holds a key or value this spec does not define, or two of its rules match one field at the same specificity. |
 | 2 | `failed` | `usage_*` | A usage error. |
 | 2 | `failed` | the cause's own code | Any other failure that kept the comparison from running or its report from being written: the configuration does not load, the dry run fails, `output_not_written`. |
 
-Without `--allow-drift`, `drift_found` takes precedence over `drift_incomplete` (both exit 1). With it, `drift_incomplete` takes precedence. A run whose expectations are all `unsupported`, or that has none, is `skipped`, never `passed`.
+Without `--allow-drift`, `drift_found` takes precedence over `drift_incomplete` (both exit 1). With it, `drift_incomplete` takes precedence. A run whose expectations are all `unsupported`, or that has none, is `skipped`, never `passed`. A `passed` run with any `unsupported` object MUST say so in its message and in the report's title ("423 in sync, 8 not compared").
 
 #### Output
 
@@ -234,7 +250,7 @@ The `--json` envelope's `data`:
 | `state` | One of the [states](#states) other than `in_sync`. |
 | `differences` | The fields that differ. Empty for `missing`, `lingering`, `not_deployed`, `unreadable`, `not_reached` and `unsupported`. |
 | `inflight` | `null`, or the shard's `number`, `url` and `written_at` for an `inflight` finding, and beside the differences of a `drifted` finding that matched neither. |
-| `notes` | Codes that qualify the finding: `stale_inflight`, `no_field_identified`, `sysdig_policy_unrecorded` (information, [Object kinds](#object-kinds)). |
+| `notes` | Codes that qualify the finding: `stale_inflight`, `no_field_identified`, `ci_cannot_create`, `sysdig_policy_unrecorded` (information, [Object kinds](#object-kinds)). |
 | `reason` | For `unreadable` and `not_reached`: the error's class and HTTP status with a fixed message (`refused (HTTP 403)`). Otherwise `null`. |
 
 Each difference carries:
@@ -251,7 +267,7 @@ Each difference carries:
 The Markdown report has these parts, in order:
 
 1. the line `<!-- opentide-drift -->`, so CI can find the issue it opened before;
-2. a title, such as "2 objects out of step", "3 objects could not be read" or "tenants in sync";
+2. a title, such as "2 objects out of step", "3 objects could not be read", "tenants in sync" or "423 in sync, 8 not compared";
 3. a table per tenant counting each state;
 4. a section per state listing its objects by kind, each with a table of the fields that differ and the direction that would apply; a path is printed in code spans with its backticks escaped, since a tenant chooses its keys;
 5. a footer saying that nothing was written to any tenant.
@@ -260,7 +276,7 @@ The Markdown report has these parts, in order:
 
 #### Read-only by construction
 
-The read-back interface has one operation, read one object by its key. Each implementation calls only its connector's read endpoint. A test greps every read-back module for the platform's write calls and fails if one appears.
+The read-back interface has one operation, read one object by its key. Each implementation calls only its connector's read endpoints (a single-object `GET`, or a list read filtered or scanned for the key). A test greps every read-back module for the platform's write calls and fails if one appears.
 
 `opentide drift` holds no writer. `opentide drift fix` lives in its own module, which calls `opentide deploy` for the tenant and the write-back for the workspace. The same test fails if the `drift` command's module reaches either. This is why fix is a subcommand and not a flag.
 
@@ -296,31 +312,33 @@ Rule names and queries are already in the repository, so the report adds no new 
 | Platform | Read endpoint | Ownership marker (reserved) | Notes for its read-back |
 |----------|---------------|-----------------------------|-------------------------|
 | `sentinel` | ARM `GET …/alertRules/{uuid}` | none: the uuid is the resource name | Durations in seconds; ARM defaults; ordered lists |
-| `microsoft_defender` | Graph beta `GET /security/rules/detectionRules/{id}` | `opentide-` id prefix | `status: autoDisabled` is `drifted` on `enabled`; tactics as sets |
+| `microsoft_defender` | Graph beta `GET /security/rules/detectionRules/{id}` | `opentide-` id prefix | `status: autoDisabled` is `drifted` at `status`; tactics as sets |
 | `splunk` | `GET saved/searches/<name>` (Atom) | description line `opentide rule <uuid>` | Booleans as `1`/`true`; the deploy's check must compare `disabled` even when not sent ([deploy defects](#deploy-defects)) |
-| `sentinel_one` | `GET /web/api/v2.1/cloud-detection/rules?ids=` | none | Ids near 1.9e18: never parse as floats |
+| `sentinel_one` | `GET /web/api/v2.1/cloud-detection/rules?ids=` | none | A list filtered to one id: an empty `data` is `missing`; ids near 1.9e18: never parse as floats |
 | `crowdstrike` | `GET /correlation-rules/entities/rules/v1?ids=` | `comment` prefix | |
-| `harfanglab` | `SigmaRule/{uuid}/`; YARA by name | none | |
+| `harfanglab` | `SigmaRule/{uuid}/`, `YaraFile/{uuid}/` | none | Both kinds by uuid ([harfanglab-1.0](platforms/harfanglab-1.0.md) 1.7) |
 | `carbon_black_cloud` | watchlist, report, IOC | report title | N+1 reads, cached per run; IOC order is not drift |
 | `elastic` | `GET /api/detection_engine/rules?rule_id=` | tags | Per space; `revision` and `updated_by` as evidence |
 | `sysdig` | rule and policies | none | Disabled means held by no policy deployment state records for it |
-| `bitdefender` | `getCustomRulesList` with `type: 1`, paged | `opentide:<uuid>` tag | `type` defaults to exclusions |
+| `bitdefender` | `getCustomRulesList` with `type: 1`, paged, scanned for the bound id | `opentide:<uuid>` tag | `type` defaults to exclusions; one listing per tenant per run, never per rule |
 | `graylog` | `GET /api/events/definitions/{id}` | `opentide.<uuid>` tag (7.2+) | Notification aliases need a tenant compile |
-| `exabeam` | `GET /correlation-rules/v2/rules/{id}` | description line | `autoDisabled`; 100 requests a minute |
+| `exabeam` | `GET /correlation-rules/v2/rules/{id}` | description line | `autoDisabled: true` is `drifted` at `autoDisabled`; 100 requests a minute |
 | `google_secops` | rule and its `RuleDeployment` | none | Compare the latest revision only, never `revisionId` |
 | `datadog` | `GET /api/v2/security_monitoring/rules/{id}` | `opentide_uuid:` tag | Owned keys only; tags as a set |
 
 #### Deploy defects
 
-Drift reports these every night, because a redeploy does not repair them. They are implementation issues, not spec changes, listed so the capability matrix does not overclaim:
+A deploy defect is a field the deploy never repairs: its write leaves the field as the tenant holds it, or its own check skips a write the unchanged check rejects. Drift reports it on every run, because a redeploy does not repair it, and `drift fix --to tenant` cannot either; each is listed here and keeps the platform's `drift` capability `no` until it is fixed. They are implementation issues, not spec changes:
 
 | Platform | Defect |
 |----------|--------|
 | `splunk` | Fixed ([opentide#3579](https://github.com/opentidehq/opentide/pull/3579)): `SavedSearch::unchanged` treats a search disabled by hand as a change, and the update sends `disabled = false`. |
+| `splunk` | Open: in `current` scheduling the deploy writes the current minute into `cron_schedule` (`<send-time:minute>` in the dry run), and its check compares `cron_schedule`, so it rewrites a rule the unchanged check accepts. Its check MUST ignore the send-time minute as drift does. |
 | `microsoft_defender` | Fixed ([opentide#3581](https://github.com/opentidehq/opentide/pull/3581)): an update sends `recommendedActions: ""` when the block sets no recommendation. |
-| `crowdstrike` | Fixed ([opentide#3578](https://github.com/opentidehq/opentide/pull/3578)): an update sends removed tactics and techniques as `""`; PATCH drops nulls, so they stayed. Open: the deploy has no unchanged check, so no rule can be `in_sync`, and removed `start`/`end` stay ([opentide#3580](https://github.com/opentidehq/opentide/issues/3580)). |
+| `crowdstrike` | Fixed ([opentide#3578](https://github.com/opentidehq/opentide/pull/3578)): an update sends removed tactics and techniques as `""`; PATCH drops nulls, so they stayed. Open: removed `start`/`end` stay, because PATCH drops nulls ([opentide#3580](https://github.com/opentidehq/opentide/issues/3580)). |
 | `sentinel` | Fixed (opentide `0932dac`, 2026-12-11): the unchanged check rejects held members the body no longer sends, and ARM's PUT is a create-or-replace. Fields the repository no longer sent were kept. |
 | `elastic` | Fixed ([opentide#3582](https://github.com/opentidehq/opentide/pull/3582)): with an `actions` or `exceptions` table, a field it no longer sends is not copied back, so the `PUT` drops it and the check sees the difference. |
+| `elastic` | Open ([opentide#3600](https://github.com/opentidehq/opentide/issues/3600)): the check compares only the compiled keys, so a value set in Kibana on a key the block omits is neither returned to its default by the `PUT` nor reported. |
 | `harfanglab` | Fixed ([opentide#3583](https://github.com/opentidehq/opentide/pull/3583)): a YARA file is created with the uuid as its `id` and put and deleted at `YaraFile/<uuid>/`. |
 
 A platform's `drift` capability is `yes` only once its read-back and parity fixtures have landed and the defects on its row are fixed ([platforms](platforms/index.md#platform-capability-matrix)).
@@ -336,7 +354,7 @@ Rules are one kind of deployed object. A platform registers each kind it deploys
 | **Key** | How one object of the kind is named on a tenant, and how the repository names it. |
 | **Expected** | What the next deploy would send for it, from the dry run. |
 | **Held** | Its read from the tenant, by the remote id deployment state records. |
-| **In sync** | When the next deploy would send it nothing: the deploy's own unchanged check for the kind, with parity fixtures. |
+| **In sync** | When the tenant holds what the repository defines: the kind's unchanged check, the one the deploy uses where it skips unchanged writes, with parity fixtures. |
 | **Directions** | Which of `tenant` and `repository` the kind supports. |
 | **Reverse mapping** | For each field, the repository text a held value writes back to, or "not expressible". |
 
@@ -346,9 +364,9 @@ The states apply to every kind. `missing`, `lingering` and `not_deployed` mean t
 
 | Kind | Platform | Key | In sync when | Read | Directions |
 |------|----------|-----|--------------|------|------------|
-| `rule` | every platform with a read-back | the rule's uuid | the deploy's unchanged check, explained by the platform's profile | the platform's read endpoint | both |
+| `rule` | every platform with a read-back | the rule's uuid | the platform's unchanged check, explained by its profile | the platform's read endpoint | both |
 | `sysdig_falco_definition` | `sysdig` | `{kind, name, append}` on a tenant, as the state file `.opentide/states/sysdig-falco/<tenant>.json` keys it | the entry's own condition (trailing white space ignored) or items (in order) equal those the enabled entry of `platforms/sysdig.toml` for that tenant would send ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md#lifecycle)) | `GET /api/secure/falco/macros/{id}` (lists likewise) | both |
-| `sysdig_policy_membership` | `sysdig` | a rule's uuid and a policy id, on a tenant | reconcile would join and leave nothing: each desired policy holds the rule, and no policy that deployment state records for it, and that is no longer desired, still holds it. For a `DISABLEMENT` nothing is desired, so no recorded policy holds it ([sysdig-1.1](platforms/sysdig-1.1.md#reconcile)) | `GET /api/v2/policies/{id}`, its `ruleNames` | both |
+| `sysdig_policy_membership` | `sysdig` | a rule's uuid and a policy id, on a tenant | reconcile would join and leave nothing: each desired policy holds the rule, and no policy that deployment state records for it, and that is no longer desired, still holds it. For a `DISABLEMENT`, no policy of `recorded` ∪ `desired` (desired computed as for an active status) holds it, since the disable leaves them all ([sysdig-1.1](platforms/sysdig-1.1.md#reconcile)) | `GET /api/v2/policies/{id}`, its `ruleNames` | both |
 | `sysdig_policy_name` | `sysdig` | a policy id of `tenants.setup.policies` | the policy's name on the tenant equals the `name` label in `sysdig.toml` (`sysdig_policy_renamed`) | `GET /api/v2/policies/{id}` | `repository` only: opentide never renames a policy |
 
 - **Falco definitions are per tenant.** One entry of `platforms/sysdig.toml` may name several tenants. Its finding is per tenant, and a write-back that would change the entry for one tenant only is not expressible: 1.0 has no split of an entry.
@@ -379,10 +397,10 @@ kind = "rule"                      # the repository wins for every rule …
 direction = "tenant"
 
 [[policy]]
-kind = "rule"                      # … except a Splunk search disabled by hand in production
+kind = "rule"                      # … except a Splunk search tuned by hand in production
 platform = "splunk"
 tenant = "splunk-prod"
-fields = ["disabled"]
+fields = ["search"]
 direction = "repository"
 
 [[policy]]
@@ -421,14 +439,14 @@ opentide drift fix [--to tenant|repository|report] [--strategy …]… [--platfo
                    [--only tenant|repository] [--delete] [--yes] [--format text|markdown|json] [--output FILE]
 ```
 
-`drift fix` runs the comparison of `opentide drift` first, then resolves each finding in its direction. `--only tenant|repository` resolves only the findings whose direction is that one, and lists the others with `result: reported`; the nightly job uses `--only repository`, so that it never deploys. `--select KEY` (import of an unmanaged object) is reserved for a later version and is a usage error in 1.0. It is a separate subcommand, not a flag on `drift`, so that `opentide drift` holds no writer. Without `--yes` it is a dry run: it prints, per finding, the direction and the action it would take, and writes nothing.
+`drift fix` runs the comparison of `opentide drift` first, then resolves each finding in its direction. `--only tenant|repository` resolves only the findings whose direction is that one, and lists the others with `result: excluded`, which does not make the run `drift_unresolved`; the nightly job uses `--only repository`, so that it never deploys. `--select KEY` (import of an unmanaged object) is reserved for a later version and is a usage error in 1.0. It is a separate subcommand, not a flag on `drift`, so that `opentide drift` holds no writer. Without `--yes` it is a dry run: it prints, per finding, the direction and the action it would take, and writes nothing.
 
 | Exit | `status` | `failure.code` | When |
 |-----:|----------|----------------|------|
 | 0 | `passed` | | Every finding was resolved, or nothing drifted. |
 | 0 | `planned` | | A dry run (no `--yes`) in which every finding has a planned action: the plan is printed, nothing is written. The dry run applies the write-back to a copy of the workspace and runs the validate gate, so it can end `drift_fix_invalid`. |
 | 0 | `skipped` | | The comparison was `skipped`: nothing could be compared. |
-| 0 | `passed` | | `--to report`: every finding is listed and none is fixed, as `opentide drift` would report them, but without drift's exit 1. |
+| 0 | `passed` | | `--to report`: every finding is listed and none is fixed, as `opentide drift` would report them, but without drift's exit 1. A run with an `unreadable` or `not_reached` object is still `drift_incomplete`. |
 | 1 | `issues` | `drift_unresolved` | Some findings had no direction, or held a value the repository cannot express. Everything else was resolved (or planned). |
 | 1 | `failed` | `drift_fix_failed` | A deploy or a write-back failed. What landed is reported, and the rest is left as it was. |
 | 1 | `failed` | `drift_fix_invalid` | The write-back would fail `opentide validate`. Nothing was written to the workspace. |
@@ -445,7 +463,7 @@ The `--json` envelope's `data` holds the `summary`, `platforms` and `findings` o
 | `kind`, `key`, `platform`, `tenant`, `state` | The finding's own. A rule carries `uuid` as its key. |
 | `direction` | `tenant`, `repository` or `null`. |
 | `action` | One of `deploy`, `write_back`, `delete`, `import` or `report`. |
-| `result` | One of `planned`, `applied`, `failed`, `not_expressible`, `no_direction` (no rule or `--to` gives it a direction), `conflict` (its differences resolve to both directions; nothing is fixed) or `reported` (the direction applies, but 1.0 only reports this state: see [Missing, lingering and unmanaged objects](#missing-lingering-and-unmanaged-objects)). `no_direction`, `conflict`, `not_expressible` and `reported` make the run `drift_unresolved`, except under `--to report`. |
+| `result` | One of `planned`, `applied`, `failed`, `not_expressible`, `no_direction` (no rule or `--to` gives it a direction), `conflict` (its differences resolve to both directions; nothing is fixed) `reported` (the direction applies, but 1.0 only reports this state: see [Missing, lingering and unmanaged objects](#missing-lingering-and-unmanaged-objects)) or `excluded` (`--only` leaves its direction out). `no_direction`, `conflict`, `not_expressible` and `reported` make the run `drift_unresolved`, except under `--to report`; `excluded` does not. |
 | `files` | For a write-back: the files it changed, and the paths in each. |
 
 A tenant fix carries the deploy's own rows for the objects it sent.
@@ -466,7 +484,7 @@ A fix toward the tenant is `opentide deploy` of exactly the drifted objects, wit
 - Falco definitions, by their key on the tenant;
 - a membership, by the rule's uuid on that tenant. Reconcile joins and leaves what is missing.
 
-Everything deploy does applies: preflight, the write check, the order of definitions around rules, `max_changed_rules`, and the refusal to create in a run that cannot keep its id. A narrowed deploy never deletes a definition, so a `lingering` definition is deleted only by a full run, which `drift fix` names and does not start itself. A `lingering` rule is deleted with no flag, since its status is already `DELETION`: the repository asked for it, and the deploy would delete it anyway. A `missing` or `not_deployed` object is created, under the same rules as any create. The flag or interface by which a narrowed deploy selects a definition is not part of this spec.
+Everything deploy does applies: preflight, the write check, the order of definitions around rules, `max_changed_rules`, and the refusal to create in a run that cannot keep its id. A narrowed deploy never deletes a definition, so a `lingering` definition is deleted only by a full run, which `drift fix` names and does not start itself. A `lingering` rule is deleted with no flag, since its status already asks for it (`DELETION`, or a disable the platform carries out by deleting): the repository asked for it, and the deploy would delete it anyway. A `missing` object is created under the same rules as any create (under `DISABLEMENT`, only where the platform's disable creates); a `not_deployed` one is reported. The flag or interface by which a narrowed deploy selects a definition is not part of this spec.
 
 #### Toward the repository
 
@@ -476,7 +494,7 @@ A write-back edits the workspace so that the next deploy would send what the ten
 
   | Kind | Fields | Written to |
   |------|--------|------------|
-  | `rule` | the query or condition, `enabled`, severity | the platform block of the rule's object (`configurations.<platform>`), or the rule's shared field where the platform compiles from it |
+  | `rule` | the query or condition, severity | the platform block of the rule's object (`configurations.<platform>`), or the rule's shared field where the platform compiles from it |
   | `sysdig_falco_definition` | a macro's condition, a list's items | the entry of `platforms/sysdig.toml` for that tenant |
   | `sysdig_policy_membership` | the policy ids the rule is in | the block's `policies`, when the block sets them |
   | `sysdig_policy_name` | the policy's name | the `name` label of its `[[tenants.setup.policies]]` table in `platforms/sysdig.toml` |
@@ -484,7 +502,7 @@ A write-back edits the workspace so that the next deploy would send what the ten
 - **Format-preserving.** Comments, key order, quoting and indentation are kept. Only the changed values are rewritten, and the rest of each file stays byte for byte.
 - **Object versions.** A write-back to an object is an edit of it: `metadata.modified` becomes the day of the fix, and `metadata.version` rises by one step: an integer by 1, a semantic version in its patch part ([rule-1.1](objects/rule-1.1.md), [versioning](versioning.md)). A write-back to a configuration file changes no object.
 - **Validated or nothing.** The whole write-back is applied to a copy of the workspace, and `opentide validate` must pass on it. If it fails, nothing is written (`drift_fix_invalid`), and the report names the finding that broke it.
-- **Not expressible.** A held value the repository cannot hold is reported with `not_expressible` and never written. Examples: a field opentide does not send, a value outside the block's schema, a Sentinel query compiled from parts, a Sysdig rule's expanded macros, a membership in a policy the tenant chose by type (the block sets no `policies`), a platform's own disable (`autoDisabled`, which MUST NOT become `enabled: false`), and a change to one tenant of an entry shared by several.
+- **Not expressible.** A held value the repository cannot hold is reported with `not_expressible` and never written. Examples: a field opentide does not send, a value outside the block's schema, a Sentinel query compiled from parts, a Sysdig rule's expanded macros, a membership in a policy the tenant chose by type (the block sets no `policies`), a platform's own disable (`autoDisabled`, which MUST NOT become `enabled: false`), whether a rule is enabled on the tenant (it follows the rule's status, and choosing a status is a person's decision; the block's `enabled` means whether opentide deploys the rule at all), and a change to one tenant of an entry shared by several.
 - **In CI**, the write-back is pushed to a branch and opened as a pull request. It is never committed to the default branch.
 
 #### Missing, lingering and unmanaged objects
@@ -492,20 +510,20 @@ A write-back edits the workspace so that the next deploy would send what the ten
 | State | Toward the tenant | Toward the repository |
 |-------|-------------------|-----------------------|
 | `drifted` | deploy the object | write back its differing fields |
-| `missing` | deploy creates it | only with `--delete`, and only when deployment state records the object, proving opentide deployed it: the object's block for that tenant is removed, and the rest of the object stays. Without the flag, reported |
+| `missing` | deploy creates it (under `DISABLEMENT`, only on a platform whose disable creates; elsewhere absent is `in_sync`) | only with `--delete`, and only when deployment state records the object, proving opentide deployed it: the object's block for that tenant is removed, and the rest of the object stays. Without the flag, reported |
 | `lingering` | deploy deletes it, as its status asks | reported: keeping it means choosing a status, which is a person's decision |
-| `not_deployed` | deploy creates it | reported |
+| `not_deployed` | reported: the cause may be lost deployment state, and a create would leave a second copy on the tenant | reported |
 | unmanaged (not in 1.0) | deleted only with `--delete` and opentide's ownership marker on the object | imported only with the ownership marker or an explicit `--select`, as a new object. Never in bulk |
 
 A deletion the repository has not asked for always needs `--delete`: removing a block toward the repository, or deleting an unmanaged object (not in 1.0, with an ownership marker). Import always needs a marker or a selection. A state 1.0 only reports has `result: reported`.
 
 ### Fixtures
 
-Read-back conformance fixtures live under `fixtures/drift/<platform>/`, for each platform with a read-back:
+Read-back conformance fixtures live in this repository under `fixtures/drift/<platform>/`, for each platform with a read-back; an implementation copies them into its own tests:
 
 | Path | Holds |
 |------|-------|
-| `compiled.json` | The expected body: what the platform's dry run compiles. |
+| `compiled.json` | The expected body: what the platform's dry run compiles. A case that needs another one (a placeholder, a disabled rule) has `compiled/<name>.json`, and `cases.json` maps it: `{"<case>": {"compiled": "<name>"}}`. Every other case uses `compiled.json`. |
 | `held/<case>.json` | A held body, one per difference class of [Profiles](#profiles). |
 | `expected/<case>.json` | `{"in_sync": bool, "differences": [...]}` for the case, each difference `{path, kind, expected, observed}`. `in_sync` is `true` exactly when `differences` is empty. |
 
@@ -524,14 +542,16 @@ Read-back conformance fixtures live under `fixtures/drift/<platform>/`, for each
 | `planned` | `opentide drift fix` | A dry run's `status`. Exit 0. |
 | `stale_inflight` | finding note | A shard older than `inflight_max_age`. |
 | `no_field_identified` | finding note | The check rejects the rule, and no profile field differs. |
+| `ci_cannot_create` | finding note | A `not_deployed` rule on a tenant no CI run can create on. |
 | `sysdig_policy_unrecorded` | finding note | A membership a person added by hand. |
 | `conflict` | fix `result` | An object's differences resolve to both directions; nothing is fixed. |
+| `excluded` | fix `result` | `--only` leaves the finding's direction out; it does not make the run `drift_unresolved`. |
 | `output_not_written` | both | The report could not be written. Exit 2. |
 
 ## Relationships
 
 - [RFC 0024](../rfcs/0024-drift-detection.md) — accepted proposal
-- [deployment.md](deployment.md) — the deploy whose unchanged check is the verdict; narrowed deploys
+- [deployment.md](deployment.md) — the deploy whose write the unchanged check models; narrowed deploys
 - [deployment-state.md](deployment-state.md) — the bindings and the Sysdig Falco state file drift reads
 - [workspace.md](workspace.md) — inflight shards, the `drift` CI job and `drift.toml`'s location
 - [configuration.md](configuration.md) — the pipeline's drift options and `drift.toml`
@@ -568,3 +588,4 @@ opentide drift fix --to tenant --platform sysdig --yes
 | 1.0 | 2026-12-13 | Initial normative spec from accepted [RFC 0024](../rfcs/0024-drift-detection.md): the definition and the verdict, profiles, the expectation, the states, inflight reconciliation, `opentide drift` with its exit codes and report, safety, the object kinds, directions and the drift policy (`drift.policy::1.0`), and `opentide drift fix`. |
 | 1.1 | 2026-12-13 | `--allow-drift`'s exit 0 carries no `failure`, as the JSON envelope requires (`failure` exactly when the exit code is not 0); the code `drift_found` stays for exit 1. Found by the implementation review of opentide#3523. |
 | 1.2 | 2026-12-13 | Paths: an empty key is written `\e` (only as a whole key), so it never prints as the root path; a malformed string is not a path. Found while implementing the path module of opentide#3523. |
+| 1.3 | 2026-12-13 | The verdict no longer depends on the deploy reading first. 1.0 assumed every built-in deploy reads a rule before writing it; six do not (SentinelOne, CrowdStrike, Bitdefender, Graylog, Exabeam, HarfangLab), which left their rules `unsupported` although drift can read them. Drift is a point-in-time check independent of any deploy: in sync is now "the tenant holds what the repository defines", and the verdict is the platform's unchanged check, a pure function that a deploy skipping unchanged writes MUST also use ([The unchanged check](#the-unchanged-check)). From the independent review of 1.3: a field a merge-update cannot clear is still drift; a disable expects what the platform's disable leaves; Sysdig membership under `DISABLEMENT` is `recorded` ∪ `desired`; placeholders inside strings and send-time values; `enabled` is not a 1:1 write-back (example policy now `search`); `autoDisabled` at its own member; `401`/`403` and a route `404` are `not_reached`; `--allow-drift` and `--to report` never pass an incomplete run; a `passed` run says how many were not compared; `--only` lists the rest as `excluded`; `not_deployed` is not created by a fix, and is noted `ci_cannot_create` where CI cannot create; fixtures may use `compiled/<name>.json` with `cases.json`; a read-back is stated in its platform spec before `drift` is `yes`. A read-back may be a filtered or scanned list. HarfangLab reads YARA files by uuid. Deploy verification is out of scope (specifications#172). |
