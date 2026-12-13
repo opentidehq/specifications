@@ -6,7 +6,7 @@ HarfangLab API (Django REST framework) suggest a read returns. Treat them as a s
 the read-back expects, not as evidence of what HarfangLab answers. The platform spec
 (`specs/platforms/harfanglab-1.0.md`) states no read answer yet.
 
-Copied from [opentidehq/opentide](https://github.com/opentidehq/opentide) at commit `70f2bac1e76e2501d309f8ef69046e3b59bd001b` (`development`), `crates/opentide-connectors/tests/fixtures/drift/harfanglab/`. The only change is in `expected/`: each file is rewritten to the `state` form of [drift 1.5](../../../specs/drift.md#fixtures) (`state` replaces `in_sync`; `differences` is non-empty exactly when `state` is `drifted`). No case is added or changed.
+Copied from [opentidehq/opentide](https://github.com/opentidehq/opentide) at commit `70f2bac1e76e2501d309f8ef69046e3b59bd001b` (`development`), `crates/opentide-connectors/tests/fixtures/drift/harfanglab/`. The only change is in `expected/`: each file is rewritten to the `state` form of [drift 1.6](../../../specs/drift.md#fixtures) (`state` replaces `in_sync`; `differences` is non-empty exactly when `state` is `drifted`). No case is added or changed.
 
 Layout, as `tests/drift_parity.rs` reads it:
 

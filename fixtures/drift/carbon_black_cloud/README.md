@@ -8,7 +8,7 @@ written from the Python suite's mocks), and the connector's own deploy code
 adds to a report or an IOC (`link`, `field`, `visibility`, others) is not
 established; see "Unverified" in the pull request that added them.
 
-Copied from [opentidehq/opentide](https://github.com/opentidehq/opentide) at commit `70f2bac1e76e2501d309f8ef69046e3b59bd001b` (`development`), `crates/opentide-connectors/tests/fixtures/drift/carbon_black_cloud/`. The only change is in `expected/`: each file is rewritten to the `state` form of [drift 1.5](../../../specs/drift.md#fixtures) (`state` replaces `in_sync`; `differences` is non-empty exactly when `state` is `drifted`). No case is added or changed.
+Copied from [opentidehq/opentide](https://github.com/opentidehq/opentide) at commit `70f2bac1e76e2501d309f8ef69046e3b59bd001b` (`development`), `crates/opentide-connectors/tests/fixtures/drift/carbon_black_cloud/`. The only change is in `expected/`: each file is rewritten to the `state` form of [drift 1.6](../../../specs/drift.md#fixtures) (`state` replaces `in_sync`; `differences` is non-empty exactly when `state` is `drifted`). No case is added or changed.
 
 ## Layout
 

@@ -4,7 +4,7 @@
 API reference is served behind a sign-in, and no repository cassette records a read of
 `GET /web/api/v2.1/cloud-detection/rules`.
 
-Copied from [opentidehq/opentide](https://github.com/opentidehq/opentide) at commit `70f2bac1e76e2501d309f8ef69046e3b59bd001b` (`development`), `crates/opentide-connectors/tests/fixtures/drift/sentinel_one/`. The only change is in `expected/`: each file is rewritten to the `state` form of [drift 1.5](../../../specs/drift.md#fixtures) (`state` replaces `in_sync`; `differences` is non-empty exactly when `state` is `drifted`). No case is added or changed.
+Copied from [opentidehq/opentide](https://github.com/opentidehq/opentide) at commit `70f2bac1e76e2501d309f8ef69046e3b59bd001b` (`development`), `crates/opentide-connectors/tests/fixtures/drift/sentinel_one/`. The only change is in `expected/`: each file is rewritten to the `state` form of [drift 1.6](../../../specs/drift.md#fixtures) (`state` replaces `in_sync`; `differences` is non-empty exactly when `state` is `drifted`). No case is added or changed.
 
 - `compiled.json`, `compiled/*.json`: the `{data, filter}` body `opentide deploy --dry-run` compiles
   for a rule (`opentide_compile::sentinel_one::body`), written by hand in that shape.

@@ -2,7 +2,7 @@
 
 **Every file here is synthetic. None is a recorded tenant answer.**
 
-Copied from [opentidehq/opentide](https://github.com/opentidehq/opentide) at commit `70f2bac1e76e2501d309f8ef69046e3b59bd001b` (`development`), `crates/opentide-connectors/tests/fixtures/drift/crowdstrike/`. The only change is in `expected/`: each file is rewritten to the `state` form of [drift 1.5](../../../specs/drift.md#fixtures) (`state` replaces `in_sync`; `differences` is non-empty exactly when `state` is `drifted`). No case is added or changed.
+Copied from [opentidehq/opentide](https://github.com/opentidehq/opentide) at commit `70f2bac1e76e2501d309f8ef69046e3b59bd001b` (`development`), `crates/opentide-connectors/tests/fixtures/drift/crowdstrike/`. The only change is in `expected/`: each file is rewritten to the `state` form of [drift 1.6](../../../specs/drift.md#fixtures) (`state` replaces `in_sync`; `differences` is non-empty exactly when `state` is `drifted`). No case is added or changed.
 
 - `compiled.json`, `compiled/*.json`: the body `opentide deploy --dry-run` compiles for a rule
   (`opentide_compile::crowdstrike`), written by hand in that shape. `compiled.json` is an update, a

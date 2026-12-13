@@ -1,6 +1,6 @@
 ---
 spec: platform-bitdefender
-version: "1.5"
+version: "1.6"
 schema_id: platform::bitdefender::1.0
 status: normative
 supersedes: null
@@ -37,7 +37,7 @@ Static validation (`opentide validate`) and registry load:
 Deploy:
 
 - Bitdefender is state-backed. Deploy MUST follow the [deploy decisions](../deployment-state.md#deploy-decisions) of deployment state and store the GravityZone rule id under `platforms.bitdefender.<tenant>`, lower-case, matching `^[0-9a-f]{24}$`.
-- Deploy MUST NOT find a rule by listing (`getCustomRulesList`), by name, or by tag. It MUST NOT call `getCustomRulesList` on the deploy path.
+- Deploy MUST NOT find a rule by listing (`getCustomRulesList`), by name, or by tag. It MUST NOT call `getCustomRulesList` on the deploy path. [Drift](../drift.md)'s read-back is not a deploy and lists ([Drift read-back](#drift-read-back)).
 - Deploy MUST NOT call `createCustomRule` unless the returned id can be kept (`deployment_state_ignored`, `deployment_state_unpersisted`). It MUST send `returnRuleId: true`, and MUST fail the rule with `bitdefender_create_no_id` when the answer is not a 24-hex id.
 - Every `updateCustomRule` MUST send the whole payload: `ruleId`, `type`, `name`, `description`, `tags`, the full `settings` with every action type the kind allows, and `targets`. GravityZone keeps the stored value of any optional parameter it is not sent.
 - Deploy MUST NOT create, update, or delete an exclusion rule (`type: 2`). Every call carries `type: 1`.
@@ -308,6 +308,19 @@ Each request is a JSON-RPC 2.0 `POST` to `<url>/v1.0/jsonrpc/incidents` with `Co
 | `opentide validate query --live` | no (`supported: false`) |
 | `opentide query` | no |
 
+### Drift read-back
+
+How [drift](../drift.md) reads a rule back. It only reads, and it is the one place a rule is found by listing: [Deploy](#deploy) never lists.
+
+- **Endpoint.** JSON-RPC 2.0 `POST <url>/v1.0/jsonrpc/incidents`, method `getCustomRulesList`, params `{type: 1, page, perPage: 100}`, every page up to `pagesCount`. Without `type: 1` the list is the exclusions. One listing is read per tenant per run, kept on the connector and cleared at the start of each run; a rule is found in it by the id deployment state records.
+- **Not found.** The API has no id filter, so there is no per-rule signal. An id absent from a complete listing (every page answered) is `missing`. A listing that fails on any page is `unreadable`, or `not_reached` for a refused key or a `-32002`, never `missing`.
+- **Answer.** `result.items[]`, rules with `id`, `name`, `owner`, `description`, `companyId`, `tags`, `type`, `subtype`, `settings`, and `targets`. The verdict is `bitdefender::unchanged` on the `updateCustomRule` a deploy would send: a member the body sends must be held as sent, and a member the block no longer sets (`description`, `tags`, `targets`, `settings` members) must be empty, because an update keeps what it is not sent. `settings.enableAutomaticActions`, which GravityZone writes itself, is ignored.
+- **Disablement.** `updateCustomRule` with `settings.status` `0` creates nothing for a rule it does not find, so a rule held disabled or absent is in sync.
+- **Deletion.** `deleteCustomRule`: a rule absent is in sync, a rule held is `lingering`.
+- **Unverified.** The envelope (`result.items`, `result.pagesCount`, `page`, `perPage`, `total`); `-32002` on a list read; `targets` read back as `companies` rather than `companiesIds`; tags reordered or normalised; the setting names inside `automaticActions`; whether `filters: []` is echoed. Each of these reads `drifted` or `unreadable`, never `in_sync`.
+
+The fixtures of this read-back are synthetic: no recorded GravityZone answer exists, and the read-back is implemented but not qualified (the platform's `drift` capability stays `no`).
+
 ## Relationships
 
 - [platforms](index.md): shared fields, capability matrix, external ids
@@ -397,3 +410,4 @@ Fixtures:
 | 1.3 | 2026-11-10 | Query validation: `--live` is `supported: false`; without `--live`, `validate query` checks YARA offline ([validation 1.9](../validation.md#query-validation)). Schema id unchanged. |
 | 1.4 | 2026-11-10 | `targets` (block and tenant default): when present, exactly one of `endpoint_tags` and `companies`, a non-empty list with no blank alias (`bitdefender_targets_shape`). A tenant `targets` that breaks it fails configuration load and never resolves to the whole company. Clarifies "at most one", which every implementation already read as exactly one. Schema id unchanged. |
 | 1.5 | 2026-11-16 | YARA profile: `yara_x_syntax: refused` replaces dialect `libyara4`, so YARA-X-only syntax is `yara_x_only_syntax`; the YARA language is YARA-X 1.x ([yara-1.0](../languages/yara-1.0.md) 1.6, [RFC 0020](../../rfcs/0020-yara-x-reference-language.md)). Schema id unchanged. |
+| 1.6 | 2026-12-13 | Drift read-back: the listing endpoint (`getCustomRulesList` with `type: 1`, every page, one listing per tenant per run), the not-found rule (absent from a complete listing is `missing`; a failed listing is `unreadable` or `not_reached`, never `missing`), the answer's members, `bitdefender::unchanged` as the verdict, and the disablement and deletion expectations ([drift](../drift.md) 1.4). Unverified: the list envelope, `-32002` on a list read, `targets` read as `companies`, tag order, the `automaticActions` setting names, whether `filters: []` is echoed. Fixtures synthetic. Schema id unchanged. |

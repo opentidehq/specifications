@@ -2,10 +2,30 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
-## drift 1.5
+## drift 1.6
 
 - Read-back conformance fixtures for every platform with a read-back are in `fixtures/drift/<platform>/` (synthetic, copied from opentide at a named commit, with the three Sysdig kinds).
 - `expected/<case>.json` is `{state, differences}`: `state` is a States value, and `differences` is non-empty exactly when `state` is `drifted`. It replaces `{in_sync, differences}`. The Sysdig layouts (rule, Falco definition, policy name, membership as an array of findings) are described in Fixtures.
+
+## drift 1.5
+
+- The read endpoints table links the Sentinel, Datadog and Bitdefender read-backs, now stated in their platform specs, and notes each one. No requirement changes.
+
+## platforms 1.20
+
+- The Drift note: Sentinel, Datadog and Bitdefender join the read-backs stated in their platform specs, implemented but not qualified; the note lists every platform. Every `drift` capability stays `no`.
+
+## platform-sentinel 1.4
+
+- Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (Sentinel); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
+## platform-datadog 1.4
+
+- Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (Datadog); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
+## platform-bitdefender 1.6
+
+- Drift read-back: the listing endpoint, the not-found rule, the shape of the answer, the disable and delete expectations, and what is unverified (Bitdefender); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
 
 ## platform-sentinel-one 1.2
 
