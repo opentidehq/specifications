@@ -78,7 +78,7 @@ The drift policy, `drift.toml`, is read from `.opentide/configurations/drift.tom
 
 ### Backtest
 
-The budget file, `backtest.toml`, is read from `.opentide/configurations/backtest.toml`. Its tables merge key by key like any file here; its `[[overrides]]` and `[[exceptions]]` merge entry by entry on `name`, as `sharing.toml`'s arrays do: an entry whose name an earlier layer has replaces it in place, keeping its position, and a new name is appended after the earlier layers' entries. In CI it is read from the trusted configuration. Its keys and codes are in [backtest](backtest.md#the-budget-file).
+The budget file, `backtest.toml`, is read from `.opentide/configurations/backtest.toml`. Its tables merge key by key like any file here; its `[[overrides]]` and `[[exceptions]]` merge entry by entry on `name`: unlike `sharing.toml`'s entries, which merge key by key, an entry whose name an earlier layer has replaces that entry whole, in place, keeping its position, and a new name is appended after the earlier layers' entries. In CI it is read from the trusted configuration. Its keys and codes are in [backtest](backtest.md#the-budget-file).
 
 A tenant in a platform file may carry `[tenants.backtest]`: `native_jobs` (Datadog) and a credential for backtests that replaces the tenant's `setup` credentials for them alone ([backtest](backtest.md#safety-and-cost)).
 
@@ -106,7 +106,7 @@ Path values in merged configuration MUST resolve to absolute paths, including le
 
 ## Defaults & overrides
 
-Package defaults ship in the PyPI wheel (`get_data_root()`). Clients deep-merge overrides from `.opentide/configurations/`. Scalar values replace; nested tables merge recursively; arrays replace. The exceptions are `sharing.toml`, whose top-level arrays of tables merge entry by entry on `name` ([sharing.md](sharing.md)), and `backtest.toml`'s `[[overrides]]` and `[[exceptions]]`, which merge the same way ([Backtest](#backtest)).
+Package defaults ship in the PyPI wheel (`get_data_root()`). Clients deep-merge overrides from `.opentide/configurations/`. Scalar values replace; nested tables merge recursively; arrays replace. The exceptions are `sharing.toml`, whose top-level arrays of tables merge entry by entry on `name` ([sharing.md](sharing.md)), and `backtest.toml`'s `[[overrides]]` and `[[exceptions]]`, which merge on `name` too, each entry replaced whole ([Backtest](#backtest)).
 
 ## Examples
 

@@ -318,8 +318,9 @@ deleted) is `skipped` (`retired`): no query is sent and nothing is gated.
 
 `backtest.toml` follows [configuration.md](https://github.com/opentidehq/specifications/blob/main/specs/configuration.md):
 the bundled default, then the workspace's file, then a parent instance's; tables merge key by key.
-`[[overrides]]` and `[[exceptions]]` merge by `name`, as `sharing.toml`'s arrays do: an entry with a
-name already present replaces the whole entry in place, keeping its position, and a new name is
+`[[overrides]]` and `[[exceptions]]` merge by `name`, like `sharing.toml`'s arrays, but whole: an entry
+with a name already present replaces that entry in place, keeping its position (its keys are not merged
+one by one, so a layer never inherits half of a budget or a stale `reason`), and a new name is
 appended after the earlier layers' entries. An inherited entry cannot be removed, only replaced. The bundled default ships `[backtest]` and `[budget]` with the defaults
 of [Keys](#keys), and no overrides or exceptions.
 
@@ -584,12 +585,12 @@ never fail: there is nothing to count, and the report says so.
 | 0 | No result at `error`. |
 | 1 | A result at `error`. |
 | 2 | Usage error, or a `backtest.toml` with an `error`-level code ([Validation](#validation)). Never a pass. |
-| 3 | Partial: results are at `error`, and every one of them is `unreachable`. Any other result at `error` makes it 1. |
 
 A tenant whose credential variables are unset, or whose credentials are refused, is `unreachable`
 (at `unmeasured`), and the report names the variables to set. So a pull request from a fork, or the
-first run before secrets exist, fails only once the gate is on. The generated CI step fails on any
-non-zero code.
+first run before secrets exist, fails only once the gate is on. A team that wants unreachable tenants
+reported but not failing sets `unmeasured = "warning"`; there is no separate exit code for them. The
+generated CI step fails on any non-zero code.
 
 ### The command
 

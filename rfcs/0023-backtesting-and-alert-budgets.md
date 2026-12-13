@@ -122,7 +122,7 @@ On acceptance, these land in one PR with their fixtures:
 | Path | Change |
 |------|--------|
 | `specs/backtest.md` (new, 1.0) | `backtest.toml` (4): its tables, keys, types and defaults; conditions; resolution; exceptions; grandfathering. What is measured (5): the rules and tenants, the window, the schedule and alert model, what counts as an alert, fidelity, completeness. The result model, its statuses and levels, and the exit codes (6, 7). Safety (9). |
-| `specs/configuration.md` | `backtest.toml` joins the overridable configuration files. Its `[[overrides]]` and `[[exceptions]]` merge by `name`, as `sharing.toml`'s arrays do (4.7). `[tenants.backtest]` in platform configuration (9). |
+| `specs/configuration.md` | `backtest.toml` joins the overridable configuration files. Its `[[overrides]]` and `[[exceptions]]` merge by `name`, an entry replaced whole (4.7). `[tenants.backtest]` in platform configuration (9). |
 | `specs/platforms/index.md` | A `backtest` capability per platform: the fidelity it targets, and `no` until its backtester, its recorded answers and its semantics fixtures land (Appendix A). |
 | `specs/validation.md` | The codes of 4.8. |
 | `SPECS.md`, `CHANGELOG.md` | The new spec and the minor bumps above. |
@@ -442,8 +442,9 @@ deleted) is `skipped` (`retired`): no query is sent and nothing is gated.
 
 `backtest.toml` follows [configuration.md](https://github.com/opentidehq/specifications/blob/main/specs/configuration.md):
 the bundled default, then the workspace's file, then a parent instance's; tables merge key by key.
-`[[overrides]]` and `[[exceptions]]` merge by `name`, as `sharing.toml`'s arrays do: an entry with a
-name already present replaces the whole entry in place, keeping its position, and a new name is
+`[[overrides]]` and `[[exceptions]]` merge by `name`, like `sharing.toml`'s arrays, but whole: an entry
+with a name already present replaces that entry in place, keeping its position (its keys are not merged
+one by one, so a layer never inherits half of a budget or a stale `reason`), and a new name is
 appended after the earlier layers' entries. An inherited entry cannot be removed, only replaced. The bundled default ships `[backtest]` and `[budget]` with the defaults
 of 4.3, and no overrides or exceptions.
 
@@ -707,12 +708,12 @@ never fail: there is nothing to count, and the report says so.
 | 0 | No result at `error`. |
 | 1 | A result at `error`. |
 | 2 | Usage error, or a `backtest.toml` with an `error`-level code (4.8). Never a pass. |
-| 3 | Partial: results are at `error`, and every one of them is `unreachable`. Any other result at `error` makes it 1. |
 
 A tenant whose credential variables are unset, or whose credentials are refused, is `unreachable`
 (at `unmeasured`), and the report names the variables to set. So a pull request from a fork, or the
-first run before secrets exist, fails only once the gate is on. The generated CI step fails on any
-non-zero code.
+first run before secrets exist, fails only once the gate is on. A team that wants unreachable tenants
+reported but not failing sets `unmeasured = "warning"`; there is no separate exit code for them. The
+generated CI step fails on any non-zero code.
 
 ### 7. The command
 
@@ -1274,9 +1275,9 @@ How opentide would build it; for the implementation issue, not the spec.
 | Crate | Adds |
 |-------|------|
 | `opentide-schema` | The `backtest.toml` model and its JSON Schema; a `backtest` fidelity in `PLATFORMS` (`info --json` prints it); `[tenants.backtest]`. |
-| `opentide-compile` | The schedule and alert model per block; the planner (runs, spans, folding, cost); the simulator (rows to alerts, pure); budget resolution and exceptions. All I/O-free. The per-tenant rule is `modifiers::rule_for_tenant`, its queries `rule_query::rule_queries`, and each query's text `RuleQuery::text_for(tenant)`, as `validate query --live` builds them; tenants from `plan::rule_tenants`; the CI step beside `ci::trusted_config`. |
+| `opentide-compile` | The schedule and alert model per block; the simulator (rows to alerts, pure); budget resolution and exceptions. All I/O-free. The per-tenant rule is `modifiers::rule_for_tenant`, its queries `rule_query::rule_queries`, and each query's text `RuleQuery::text_for(tenant)`, as `validate query --live` builds them; tenants from `plan::rule_tenants`; the CI step beside `ci::trusted_config`. |
 | `opentide-analysis` | Query classification (row-wise, aggregating, time-relative) and the time and projection rewrites, per language, on the typed syntax tree. |
-| `opentide-connectors` | A backtester per platform beside `query_runner()` (`QueryRunner`, `connector.rs`): native, rows, bins, source events, and the alert store for `--calibrate`. The drift read-backs (`drift/`) are the precedent for a per-platform, read-only module with recorded answers. |
+| `opentide-connectors` | The planner (runs, spans, folding, cost) and the executor: the planner needs `opentide-analysis`'s classification, and `opentide-compile` and `opentide-analysis` share a tier in `xtask/layers.toml`, so neither may depend on the other. A backtester per platform beside `query_runner()` (`QueryRunner`, `connector.rs`): native, rows, bins, source events, and the alert store for `--calibrate`. The drift read-backs (`drift/`) are the precedent for a per-platform, read-only module with recorded answers. |
 | `opentide-cli` | The `backtest` command, its output schema, MCP `backtest_rule`, the `setup ci` step. |
 
 | Phase | Delivers | Exit criteria |
@@ -1436,3 +1437,8 @@ An adversarial review of this revision, before acceptance, settled what did not 
   joins the notes; the exception template adds 20% headroom; SARIF levels and `plan` values are
   stated.
 
+- Exit code 3 is gone: an `unreachable` result at `error` exits 1 like any other, and a team that
+  wants unreachable tenants reported but not failing sets `unmeasured = "warning"`, so one key
+  covers what a separate code did. Drift reports an incomplete run the same way.
+- `[[overrides]]` and `[[exceptions]]` merge on `name` but are replaced whole, unlike
+  `sharing.toml`'s entries, which merge key by key: a layer never inherits half a budget.

@@ -428,7 +428,7 @@ def exit_code(results: list[tuple[str, str]], config_error: bool = False) -> int
     errors = [status for status, level in results if level == "error"]
     if not errors:
         return 0
-    return 3 if all(status == "unreachable" for status in errors) else 1
+    return 1
 
 
 # --- RFC and spec text helpers ---------------------------------------------------------------
@@ -854,7 +854,7 @@ class StatusTests(unittest.TestCase):
         self.assertEqual(exit_code([]), 0)
         self.assertEqual(exit_code([("over", "error")]), 1)
         self.assertEqual(exit_code([("over", "error"), ("unreachable", "error")]), 1)
-        self.assertEqual(exit_code([("unreachable", "error"), ("within", "off")]), 3)
+        self.assertEqual(exit_code([("unreachable", "error"), ("within", "off")]), 1)
         self.assertEqual(exit_code([("unreachable", "error")], config_error=True), 2)
         self.assertEqual(exit_code([], config_error=True), 2)
 
@@ -892,7 +892,7 @@ class RfcTextTests(unittest.TestCase):
 
     def test_exit_code_rows(self) -> None:
         rows = re.findall(r"^\| ([0-3]) \| (.+?) \|$", _between(_read(RFC), "#### 6.2 Exit codes", "A tenant whose credential"), re.M)
-        self.assertEqual([code for code, _ in rows], ["0", "1", "2", "3"])
+        self.assertEqual([code for code, _ in rows], ["0", "1", "2"])
 
     def test_example_block_is_the_complete_fixture(self) -> None:
         text = _read(RFC)
