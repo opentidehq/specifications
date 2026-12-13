@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "expected": null,
+      "kind": "added",
+      "observed": true,
+      "path": "coolOffSetting.suppress"
+    }
+  ]
+}

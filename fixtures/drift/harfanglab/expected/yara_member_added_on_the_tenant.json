@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "quarantine_on_agent",
+      "kind": "added",
+      "expected": null,
+      "observed": true
+    }
+  ]
+}

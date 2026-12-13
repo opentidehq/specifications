@@ -1,0 +1,19 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "details.output",
+      "kind": "changed",
+      "expected": "Netcat spawned (user=%user.name command=%proc.cmdline)",
+      "observed": "x"
+    },
+    {
+      "path": "policies",
+      "kind": "added",
+      "expected": null,
+      "observed": [
+        101
+      ]
+    }
+  ]
+}

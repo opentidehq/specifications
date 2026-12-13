@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "properties.triggerThreshold",
+      "kind": "added",
+      "expected": null,
+      "observed": 5
+    }
+  ]
+}

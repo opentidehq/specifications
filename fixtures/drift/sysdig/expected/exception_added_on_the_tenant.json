@@ -1,0 +1,23 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "details.exceptions",
+      "kind": "added",
+      "expected": null,
+      "observed": [
+        {
+          "name": "added",
+          "fields": [
+            "proc.name"
+          ],
+          "values": [
+            [
+              "nc"
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

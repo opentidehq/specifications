@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "alert\\.managedBy",
+      "kind": "changed",
+      "expected": "",
+      "observed": "mdr"
+    }
+  ]
+}
