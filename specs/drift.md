@@ -86,6 +86,8 @@ Out of 1.0, reserved for a later version:
 - **Plugin platforms.** A plugin's `inspect(remote_id)` is optional. A plugin without it is `unsupported`; one with it supplies its profile as data.
 - **Compiling with the tenant's reads**, so that placeholder paths compare. In 1.0 a path holding a placeholder is not compared.
 
+Not drift, and not reserved here: **deploy verification**, a deploy reading each rule back right after writing it to prove the write landed. That is a correctness check of the deploy, proposed separately ([specifications#172](https://github.com/opentidehq/specifications/issues/172)); drift is hygiene, at any point in time, whatever the cause of a difference. The two may share each platform's read-back and unchanged check.
+
 ### The comparison
 
 A rule is in sync on a tenant exactly when the next deploy would change nothing there. Drift asks the platform's unchanged check:
