@@ -48,3 +48,5 @@ cases.json                   per case: "compiled", "disabled"
 | `shared_report_description_of_another_rule` | a deploy writes its own rule's description over a shared report's | `drifted` |
 | `shared_disabled_ioc_still_held` | a disabled rule whose IOC is still in a shared report | `lingering` |
 | `shared_disabled_ioc_gone` | a disabled rule whose IOC is out of the shared report | `in_sync` |
+
+The reverse fixtures in `reverse/` are synthetic too, copied from opentide `crates/opentide-compile/tests/fixtures/drift/carbon_black_cloud/reverse/` at commit `71e1961c31ed947073ef578691924520da53b921`.

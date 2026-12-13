@@ -27,3 +27,5 @@ Copied from [opentidehq/opentide](https://github.com/opentidehq/opentide) at com
 
 A recorded answer (a real `GET /api/secure/rules/{id}`) replaces a synthetic one only when it is
 added here with its origin named in this file. See the platform spec's **Unverified** list.
+
+The reverse fixtures in `reverse/` are synthetic too, copied from opentide `crates/opentide-compile/tests/fixtures/drift/sysdig/reverse/` at commit `71e1961c31ed947073ef578691924520da53b921`.

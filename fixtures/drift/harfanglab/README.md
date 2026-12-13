@@ -36,3 +36,5 @@ A case below reads `changed` because the read form is not cited; it never reads 
 The in-sync cases (`*_as_the_tenant_answers`, `*_held_null`, `yara_id_is_the_address_not_a_member`,
 the placeholder and disablement cases) rely on the same assumption: a read returns the written
 members under the names the write uses.
+
+The reverse fixtures in `reverse/` are synthetic too, copied from opentide `crates/opentide-compile/tests/fixtures/drift/harfanglab/reverse/` at commit `71e1961c31ed947073ef578691924520da53b921`.

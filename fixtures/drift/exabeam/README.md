@@ -31,3 +31,5 @@ Copied from [opentidehq/opentide](https://github.com/opentidehq/opentide) at com
 
 A rule absent from the tenant has no held body; `tests/drift_readback.rs` covers it (`404`), and
 `exabeam::audit_held`'s unit tests cover a disabled rule that is absent (in sync).
+
+The reverse fixtures in `reverse/` are synthetic too, copied from opentide `crates/opentide-compile/tests/fixtures/drift/exabeam/reverse/` at commit `71e1961c31ed947073ef578691924520da53b921`.
