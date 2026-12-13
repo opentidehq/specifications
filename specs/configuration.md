@@ -1,6 +1,6 @@
 ---
 spec: configuration
-version: "1.3"
+version: "1.4"
 schema_id: null
 status: normative
 supersedes: null
@@ -59,20 +59,20 @@ If bundled config lacks `global`, `paths` is aliased to `global`. If `platforms`
 
 | Option | `setup ci` flag | Manual run input | Default | Effect |
 |--------|-----------------|------------------|---------|--------|
-| Tenants | `--drift-strategy` | `strategy` | `RELEASE` | `RELEASE`: production only. `PREVIEW`: staging, with inflight. `all`: both. |
+| Tenants | `--drift-strategy` | none | `RELEASE` | `RELEASE`: production only. `PREVIEW`: staging, with inflight. `all` is a usage error: one job holds one environment's credentials and one deploy lock (below), so it cannot read both strategies' tenants safely. Check the other strategy with `opentide drift --strategy …`. |
 | Platforms | `--drift-platform`, repeatable | `platform` | every enabled platform | Limits the reads and the credentials mapped. |
 | Tenant | none | `tenant` | every tenant in scope | One tenant, for a check after an incident. |
 | Schedule | `--drift-schedule` | none | `17 3 * * *` UTC | The cron written to the file. GitLab keeps it in the pipeline schedule. |
 | Issue | `--drift-issue` / `--no-drift-issue` | none | on | Off: the run only fails and keeps its reports. |
-| Fix pull request | `--drift-fix-pr` | none | off | On: the findings whose policy says `repository` are written back on a branch and a pull request is opened. |
+| Fix pull request | `--drift-fix-pr` / `--no-drift-fix-pr` | none | off | On: the findings whose policy says `repository` are written back on a branch and a pull request is opened. |
 
-The generated file's header `regenerate with` line records the flags, and a regenerate keeps them. Per provider:
+The generated file's header `regenerate with` line records the flags, and a regenerate keeps them; the `--no-` form turns a recorded option off. The strategy is fixed when the file is generated, because the job's environment and lock follow it: a manual run or a schedule variable cannot change it. Per provider:
 
 | Provider | File | Trigger |
 |----------|------|---------|
-| GitHub | `.github/workflows/opentide-drift.yml` | `schedule` and `workflow_dispatch` with the inputs above. `permissions: contents: read, issues: write`; `environment: production` |
+| GitHub | `.github/workflows/opentide-drift.yml` | `schedule` and `workflow_dispatch` with the inputs above. `permissions: contents: read, issues: write` (and `contents: write`, `pull-requests: write` with `--drift-fix-pr`); `environment: production`, or `staging` in `PREVIEW` scope |
 | Azure | `opentide-drift.yml` | `trigger: none`, `pr: none`, `schedules` on the default branch with `always: true`; runtime parameters for a manual run. No issue: the run fails and publishes the reports |
-| GitLab | a `drift` job in `.gitlab-ci.yml`, with `environment: production` (and the staging environment in `PREVIEW` scope) | a pipeline schedule on the default branch with `OPENTIDE_DRIFT=true`, or a pipeline run by hand on the default branch with that variable; `OPENTIDE_DRIFT_STRATEGY`, `OPENTIDE_DRIFT_PLATFORM`, `OPENTIDE_DRIFT_TENANT` as schedule variables. Issues through the issues API with `OPENTIDE_DRIFT_TOKEN`; without it the job only fails |
+| GitLab | a `drift` job in `.gitlab-ci.yml`, with `environment: production` and `resource_group: opentide-production`, or the staging environment and `opentide-staging` in `PREVIEW` scope | a pipeline schedule on the default branch with `OPENTIDE_DRIFT=true`, or a pipeline run by hand on the default branch with that variable; `OPENTIDE_DRIFT_PLATFORM`, `OPENTIDE_DRIFT_TENANT` as schedule variables. Issues through the issues API with `OPENTIDE_DRIFT_TOKEN`; without it the job only fails |
 
 The drift policy, `drift.toml`, is read from `.opentide/configurations/drift.toml` and is merged like any file there. Its keys, and the code `drift_policy_invalid`, are in [drift](drift.md#the-drift-policy).
 
@@ -116,6 +116,7 @@ Platform override pattern: `.opentide/configurations/platforms/sentinel.toml` wi
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.4 | 2026-12-13 | Drift options: the strategy is fixed at generation, and `all` is a usage error, because a job holds one environment and one lock; GitHub's job takes `staging` in `PREVIEW` scope; `--no-drift-fix-pr` pairs with `--drift-fix-pr`. |
 | 1.3 | 2026-12-13 | `backtest.toml` joins the overridable files; its `[[overrides]]` and `[[exceptions]]` merge by `name`; `[tenants.backtest]` in platform files ([backtest](backtest.md), [RFC 0023](../rfcs/0023-backtesting-and-alert-budgets.md)). |
 | 1.2 | 2026-12-13 | `drift.toml` joins the overridable files; the pipeline's [drift options](#drift-options) of `opentide setup ci --drift` ([drift](drift.md), [RFC 0024](../rfcs/0024-drift-detection.md)). |
 | 1.1 | 2026-12-10 | A platform file's `[[modifiers]]` follow [modifiers](modifiers.md) ([RFC 0026](../rfcs/0026-typed-tenant-modifiers.md)). |

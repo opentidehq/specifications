@@ -2,6 +2,17 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## drift 1.8, workspace 1.14, configuration 1.4
+
+- The nightly drift job holds one environment's credentials and one deploy lock, so it runs one strategy:
+  - `RELEASE` is production (GitLab `resource_group: opentide-production`) and `PREVIEW` is staging (`opentide-staging`; GitHub `environment: staging`).
+  - `setup ci --drift-strategy all` is a usage error; `opentide drift --strategy all` still works by hand.
+  - The strategy is fixed at generation: no manual-run input or schedule variable changes it.
+- GitHub's job waits for deploy runs on any branch in `PREVIEW` scope, where staging deploys run on pull requests.
+- What `generate inflight prune` removes never reaches the fix pull request.
+- `--no-drift-fix-pr` turns a recorded `--drift-fix-pr` off on a regenerate.
+- `opentide drift --platform` repeats, as `--tenant` and `--kind` do; the job passes one per `--drift-platform`.
+
 ## drift 1.7
 
 - Neither `drift.policy::1.0` nor `drift fix` has shipped, so the tightenings below need no new contract.
