@@ -328,8 +328,9 @@ class SpecTextTests(unittest.TestCase):
         """drift 1.4: the verdict and its explanation agree; a 404 is missing only when it identifies the rule."""
         text = _read(SPEC)
         for phrase in (
-            "A rule MUST be `drifted` only with at least one difference listed, and every listed difference MUST make it `drifted`",
-            "the verdict (the unchanged check) and its explanation MUST agree",
+            "The verdict (the unchanged check) and its explanation MUST agree",
+            "on every parity fixture, a rule MUST be `drifted` exactly when at least one difference is listed, and every listed difference MUST make it `drifted`",
+            "stays `drifted`, with no difference and the note `no_field_identified`",
             "A read's `404` MUST be `missing` only when the answer identifies the rule",
             "its id in the error body, or an id absent from a filtered list that answered",
             "Any other `404` is the route's: `not_reached` for the rest of the tenant",
@@ -355,6 +356,8 @@ class SpecTextTests(unittest.TestCase):
             self.assertIn("synthetic", text, name)
         index = _read(ROOT / "specs" / "platforms" / "index.md")
         self.assertIn("implemented but not qualified", index)
+        self.assertIn("no read-back is qualified yet", index)
+        self.assertNotIn("lists one difference at the root path", _read(SPEC))
         self.assertNotRegex(index, r"\| `\w+` \|[^\n]*\| yes\*? \| yes[^\n]*\| yes \|")
 
     def test_fixture_layout_stated(self) -> None:

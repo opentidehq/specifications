@@ -4,7 +4,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## drift 1.4
 
-- Two requirements: a rule is `drifted` only with a difference listed and every listed difference makes it `drifted` (a rejected check with no profile field lists a root-path difference, noted `no_field_identified`); a `404` is `missing` only when the answer identifies the rule, any other `404` is `not_reached`, and uncertain is never `in_sync`.
+- Two requirements: the verdict and its explanation agree: on every parity fixture a rule is `drifted` exactly when a difference is listed, and at run time a rejection with no profile field stays `drifted` with no difference, noted `no_field_identified`; a `404` is `missing` only when the answer identifies the rule, any other `404` is `not_reached`, and uncertain is never `in_sync`.
 - A deletion's expectation is what the platform's deletion leaves: Google SecOps `deletion = archive` expects the archived rule (a live one is `lingering`); `deletion = delete` expects none.
 - Deploy defects: Splunk send-time cron fixed (opentide#3607); new Splunk row (omitted typed settings restored in part, opentide#3612; removed settings open, opentide#3610); Elastic #3600 fixed (opentide#3611); new Carbon Black Cloud row, open (opentide#3619). The read endpoints table follows the platform specs.
 
