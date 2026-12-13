@@ -5,7 +5,7 @@
 - **Author:** opentide maintainers
 - **Status:** draft
 - **Created:** 2026-12-09
-- **Updated:** 2026-12-12: drift covers platform-level objects, not only rules (object kinds); each finding resolves toward the tenant or toward the repository; `opentide drift fix` applies the direction ([opentidehq/opentide#3555](https://github.com/opentidehq/opentide/issues/3555)).
+- **Updated:** 2026-12-12: drift covers platform-level objects, not only rules (object kinds); each finding resolves toward the tenant or toward the repository; `opentide drift fix` applies the direction ([opentidehq/opentide#3555](https://github.com/opentidehq/opentide/issues/3555)). 2026-12-13: the verdict is the deploy's own unchanged check, called, and the profile only explains it; every failure that is not drift exits 2; reasons never carry vendor text; a skipped run never closes the issue (the review of opentidehq/opentide#3523).
 - **Issue:** [opentidehq/specifications#123](https://github.com/opentidehq/specifications/issues/123)
 - **PR:** [#124](https://github.com/opentidehq/specifications/pull/124)
 - **Related:** [RFC 0010](0010-deployment-external-ids.md) (deployment state: the vendor ids drift reads), [RFC 0023](0023-backtesting-and-alert-budgets.md) (backtesting: the other read-only tenant check, and the CI conventions this shares), the platform RFCs [0007](0007-elastic-security-platform.md), [0014](0014-sysdig-falco-platform.md) to [0019](0019-google-secops-yara-l.md), [0021](0021-defender-graph-beta-detection-rules.md) and [0022](0022-datadog-cloud-siem-platform.md) (the blocks drift compiles and reads back), [RFC 0028](0028-sysdig-live-tenant-corrections.md) and [RFC 0029](0029-falco-definitions.md) (Sysdig policy membership and Falco definitions, two of the object kinds)
@@ -109,10 +109,11 @@ The normative core that `specs/drift.md` states, in RFC 2119 terms:
 
 - An implementation MUST NOT create, update, enable, disable or delete anything on a tenant while detecting drift.
 - A rule MUST be reported `in_sync` on a tenant only when its deploy, run now with the same strategy, would send that tenant nothing for it.
-- For a platform with a drift read-back, the comparison MUST agree with that platform's deploy unchanged check on every fixture. The comparison is equal when the deploy would skip the write, and different otherwise.
+- For a platform with a drift read-back, the verdict MUST be that platform's deploy unchanged check itself, called on the expected and held bodies, never a second implementation of it. The profile's differences only explain the verdict: on every fixture they MUST be non-empty exactly when the unchanged check says the deploy would write.
 - A rule that was not read, or whose platform has no read-back, MUST NOT be reported `in_sync`. It MUST be counted under its own state.
 - A tenant that accepts only `RELEASE` MUST be compared with committed objects alone. An inflight shard MUST NOT be applied to it.
-- A report MUST NOT print a field that the platform's profile marks secret. Values MUST be cut at a fixed length.
+- A report MUST NOT print a field that the platform's profile marks secret. Values MUST be cut at a fixed length. A `reason` MUST NOT carry the vendor's response text or the request's URL.
+- A run that fails for any cause other than drift MUST exit 2, never with drift's exit code.
 - Dry-run placeholders (send-time values, tenant reads) MUST NOT be compared as literal text.
 - Each object kind MUST define in sync as "the next deploy would send it nothing" for that kind, and MUST NOT be reported for a platform until its read and parity fixtures exist.
 - `opentide drift` MUST NOT write to a tenant or to the workspace. Only `opentide drift fix` writes, and only with `--yes`.
@@ -163,16 +164,20 @@ The normative core that `specs/drift.md` states, in RFC 2119 terms:
 
 #### 4.1 One definition
 
-A rule is in sync on a tenant exactly when the next deploy would send it nothing. That definition already exists in code: every built-in deploy reads a rule before writing it, and skips the write when the tenant holds what it would send. Drift makes that comparison explicit and shared:
+A rule is in sync on a tenant exactly when the next deploy would send it nothing. That definition already exists in code: every built-in deploy reads a rule before writing it, and skips the write when the tenant holds what it would send. Drift calls that check; it does not restate it:
 
 ```text
 expected = dry_run(rule, tenant)          # the body deploy would send
 held     = read_back(platform, tenant, remote_id)
-diff     = compare(expected, held, profile(platform))
-in_sync  ⇔ diff = ∅  ⇔  deploy would skip the write
+in_sync  = unchanged(platform, expected, held)   # the deploy's own check, the same function
+diff     = explain(expected, held, profile(platform))   # only when not in_sync
 ```
 
-The last equivalence is the parity requirement (1). Each platform with a read-back has a fixture per difference class (4.3) and a test that runs both the deploy's unchanged check and drift's comparison on it. A change to the deploy's comparison that drift does not follow fails the test.
+- **The verdict.** `in_sync` is the deploy's unchanged check, the function the deploy calls before it writes. A rule the check accepts is `in_sync` whatever the profile would list, and its differences are not reported.
+- **The explanation.** For a rule the check rejects, the profile (4.3) lists the fields that differ. The state is `drifted` even if the profile finds no field; the report then says that the next deploy would rewrite the rule and that no differing field was identified.
+- **Parity.** Each platform with a read-back has a fixture per difference class (4.3), and a test that, on each, the explanation is non-empty exactly when the check rejects. A change to the deploy's check cannot make drift's verdict wrong, because the verdict is the check. It can only leave a difference unexplained, which the parity fixtures catch.
+
+A first prototype compared with the profile alone, kept in step with each deploy by parity tests. Its review (opentidehq/opentide#3523) found the profile had already diverged from two deploys within days: false drift on every disabled Datadog rule, and false `in_sync` where a profile default accepted a member the deploy would replace.
 
 #### 4.2 Why not a raw diff
 
@@ -194,7 +199,7 @@ A raw diff reports six differences. One is drift: `properties.enabled`.
 
 #### 4.3 Profiles
 
-A profile is data, declared beside the platform's deploy:
+A profile is data, declared beside the platform's deploy. It explains a verdict and never decides one (4.1):
 
 | Field | Difference it absorbs | Example |
 |-------|-----------------------|---------|
@@ -280,6 +285,7 @@ opentide drift [--strategy PREVIEW|RELEASE]… [--platform P]… [--tenant T]…
 | 1 | `failed` | `drift_incomplete` | No drift, but some objects are `unreadable` or `not_reached`. |
 | 2 | `failed` | `drift_policy_invalid` | `drift.toml` does not read, or two of its rules match one field at the same specificity (13). |
 | 2 | `failed` | `usage_*` | A usage error. |
+| 2 | `failed` | the cause's own code | Any other failure that kept the comparison from running or its report from being written: the configuration does not load, the dry run fails, `output_not_written`. Exit 1 always means a finished comparison. |
 
 #### 8.3 Output
 
@@ -316,14 +322,14 @@ The `--json` envelope's `data`:
 
 - both values, `expected` (what the repository would send) and `observed` (what the tenant holds);
 - `direction`: the one that would apply under the run's `--to` and the drift policy (13), or `null` when none applies;
-- `expressible`: whether the repository can hold the observed value (14.3).
+- `expressible`: whether a write-back can hold the observed value (14.3). It is `false` for a field whose reverse mapping does not exist yet.
 
 The Markdown report has these parts, in order:
 
 - it starts with the line `<!-- opentide-drift -->`, so CI can find the issue it opened before;
 - a title, such as "2 objects out of step", "3 objects could not be read" or "tenants in sync";
 - a table per tenant counting each state;
-- a section per state listing its objects by kind, each with a table of the fields that differ and the direction that would apply;
+- a section per state listing its objects by kind, each with a table of the fields that differ and the direction that would apply; a path is printed in code spans with its backticks escaped, since a tenant chooses its keys;
 - a footer saying that nothing was written to any tenant.
 
 ### 9. Safety
@@ -345,6 +351,7 @@ Reports become issues, which everyone who can read the repository can read. A re
 - MUST NOT print paths the profile marks `secrets`;
 - MUST cut values at 240 characters;
 - MUST print differences only, never whole bodies;
+- MUST give a `reason` as the error's class and HTTP status with a fixed message (`refused (HTTP 403)`), never the vendor's response text or the request URL, which carry subscription, workspace, project and principal ids;
 - SHOULD redact resource ids that embed account identifiers, such as ARM ids with subscription ids;
 - SHOULD redact person identifiers, such as Kibana `created_by`, Datadog `creator` and Defender `createdBy`.
 
@@ -375,9 +382,10 @@ Drift is a property of the tenants, not of a change. The generated job:
 4. **Prune.** In `PREVIEW` scope, runs `opentide generate inflight prune` in its own workspace first, without committing, so that a shard a merge already superseded never stands in for the committed object.
 5. **Compare.** Runs `opentide --json drift --strategy <scope> --format markdown --output opentide-reports/drift.md > opentide-reports/drift.json`.
 6. **Report.**
-   - Exit 1: opens or updates one issue labelled `opentide-drift`, with the Markdown as its body and a comment per run while drift persists.
-   - Exit 0: closes that issue.
-   - Exit 2: fails the job and leaves the issue alone.
+   - Exit 1, with the Markdown report written: opens or updates one issue labelled `opentide-drift`, with the Markdown as its body and a comment per run while drift persists.
+   - Exit 0 with status `passed`: closes that issue.
+   - Exit 0 with status `skipped` (nothing could be compared): leaves the issue alone. A run that compared nothing never says the tenants are in sync.
+   - Exit 2, or exit 1 without a report: fails the job and leaves the issue alone.
 
    The Markdown also goes to the job summary, and both reports are kept as an artifact.
 7. **Fix.** The job never fixes toward a tenant: a deploy to production stays the production deploy's job. With `--drift-fix-pr` (off by default), it also runs `opentide drift fix --yes` for the findings whose drift policy says `repository` (13). It pushes the write-back to a branch `opentide/drift-fix-<date>` and opens or updates one pull request labelled `opentide-drift-fix`. A finding the policy leaves to the tenant, or to no direction, stays in the issue.
@@ -401,7 +409,7 @@ The header's `regenerate with` line records the flags, and a regenerate keeps th
 |----------|------|---------|-------|
 | GitHub | `.github/workflows/opentide-drift.yml` | `schedule` and `workflow_dispatch` with the inputs of 10.2. `permissions: contents: read, issues: write`; `environment: production` | `gh`: one open issue labelled `opentide-drift` |
 | Azure | `opentide-drift.yml` | `trigger: none`, `pr: none`, `schedules` on the default branch with `always: true`; runtime parameters for a manual run | none: the run fails and publishes the reports |
-| GitLab | a `drift` job in `.gitlab-ci.yml` | a pipeline schedule on the default branch with `OPENTIDE_DRIFT=true`; `OPENTIDE_DRIFT_STRATEGY`, `OPENTIDE_DRIFT_PLATFORM`, `OPENTIDE_DRIFT_TENANT` as schedule variables | the issues API with `OPENTIDE_DRIFT_TOKEN`; without it the job only fails |
+| GitLab | a `drift` job in `.gitlab-ci.yml`, with `environment: production` (and the staging environment in `PREVIEW` scope) so environment-scoped variables reach it | a pipeline schedule on the default branch with `OPENTIDE_DRIFT=true`; `OPENTIDE_DRIFT_STRATEGY`, `OPENTIDE_DRIFT_PLATFORM`, `OPENTIDE_DRIFT_TENANT` as schedule variables | the issues API with `OPENTIDE_DRIFT_TOKEN`; without it the job only fails |
 
 **GitLab schedules.** The generated `workflow:rules` admit every pipeline on the default branch, so a schedule there runs the whole pipeline, `deploy_production` included. With `--drift`, every other job starts with a rule that excludes schedules. That rule SHOULD be emitted whether or not drift is on (unresolved question 6).
 
@@ -599,7 +607,7 @@ Deletion on either side always needs `--delete`. Import always needs a marker or
 
 ## Drawbacks
 
-- **Two comparisons to keep in step.** Until deploy calls drift's comparison directly, a deploy change must be mirrored in its profile. The parity fixtures catch a mismatch, but only for the classes they cover.
+- **Explanations can lag.** The verdict is the deploy's own check, so it cannot diverge; but a deploy change the profile does not follow leaves a drifted rule with no field named. The parity fixtures catch that, for the classes they cover.
 - **Production credentials in a scheduled job.** The nightly job holds the same credentials as the production deploy, on a schedule rather than on a reviewed merge. Read-only credentials (9.2) are the mitigation; not every platform offers them.
 - **Load.** One read per rule per tenant per night. On Exabeam (100 requests a minute) or Carbon Black (N+1 reads) a large catalogue takes minutes. List endpoints would be cheaper and come with 2.0.
 - **Noise until the defects are fixed.** A platform with a deploy defect (11.2) reports the same drift every night. Its capability stays `no` until the defect is fixed.
@@ -612,7 +620,8 @@ Deletion on either side always needs `--delete`. Import always needs a marker or
 | Alternative | Why not |
 |-------------|---------|
 | **Raw JSON diff of the request and the response.** | Flags every rule on every platform (4.2). |
-| **A per-field mapping table written separately from deploy.** | A second source of truth, which drifts from deploy's own comparison. Reusing the unchanged check makes "in sync" mean exactly "nothing to deploy". |
+| **A per-field mapping table written separately from deploy.** | A second source of truth, which drifts from deploy's own comparison. Calling the unchanged check makes "in sync" mean exactly "nothing to deploy". |
+| **The profile decides, kept in step by parity tests.** | The prototype did this; its profile diverged from two deploys within days (4.1). Parity tests only cover the classes someone thought of. |
 | **Redeploy everything nightly.** | Overwrites console fixes that may be right, sends every rule, trips `max_changed_rules`, and reports nothing. |
 | **Hash the deployed body and store it in deployment state.** | Cheap to compare, but says nothing about which field changed, needs a write on every deploy, and fails on any server-side normalisation. |
 | **Run on every push to the default branch.** | Drift happens between pushes, and the production deploy just wrote every changed rule. A schedule finds what pushes cannot. |
