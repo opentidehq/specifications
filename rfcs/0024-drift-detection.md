@@ -508,10 +508,10 @@ kind = "rule"                      # the repository wins for every rule …
 direction = "tenant"
 
 [[policy]]
-kind = "rule"                      # … except a Splunk search disabled by hand in production
+kind = "rule"                      # … except a Splunk search tuned by hand in production
 platform = "splunk"
 tenant = "splunk-prod"
-fields = ["disabled"]
+fields = ["search"]
 direction = "repository"
 
 [[policy]]

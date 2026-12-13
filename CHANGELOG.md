@@ -4,7 +4,12 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## drift 1.3
 
-- The verdict no longer depends on the deploy reading first. 1.0 assumed every built-in deploy reads a rule before writing it; eight did not, which left their rules `unsupported` although drift can read them. In sync is now "the next deploy would change nothing"; the verdict is the platform's unchanged check, one pure function modelling the deploy's write, which a deploy that reads first must also use. A read-back may be a filtered or scanned list; HarfangLab reads YARA files by uuid.
+- Drift is a point-in-time check, independent of any deploy: an object is in sync when the tenant holds what the repository defines. The verdict is the platform's unchanged check, a pure function that a deploy skipping unchanged writes must also use; six deploys that never read before writing no longer leave their platforms `unsupported`.
+- From the independent review: a field a merge-update cannot clear is still drift; a disable expects what the platform's disable leaves; Sysdig membership under `DISABLEMENT`; placeholders inside strings and send-time values; `enabled` is not a 1:1 write-back; `autoDisabled` at its own member; `401`/`403` and a route `404` are `not_reached`; `--allow-drift` and `--to report` never pass an incomplete run; a `passed` run says how many were not compared; `--only` lists the rest as `excluded`; a fix never creates a `not_deployed` rule; `compiled/<name>.json` fixtures; a read-back is stated in its platform spec before `drift` is `yes`. Deploy verification is out of scope (specifications#172).
+
+## workspace 1.13
+
+- Drift job step 6: `--only repository` lists the rest as `excluded`; `drift_unresolved` keeps the pull request without failing the job.
 
 ## deployment 1.10
 
