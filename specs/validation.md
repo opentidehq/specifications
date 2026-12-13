@@ -91,7 +91,7 @@ Bindings resolve against the full workspace index in every scope, and their code
 
 ### Drift policy
 
-When a `drift.toml` exists in any configuration layer, validation MUST check it, in either scope, against [drift](drift.md#the-drift-policy): each layer's file, then the merged policy. Every fault is `drift_policy_invalid`, severity `error`, at the file, line and column [drift](drift.md#the-drift-policy) names; a file that does not read is this code, not a generic configuration error. `opentide drift` and `opentide drift fix` refuse to run on such a policy (exit 2).
+When a `drift.toml` exists in any configuration layer, validation MUST check it, in either scope, against [drift](drift.md#the-drift-policy): each layer's file on its own. Every fault is `drift_policy_invalid`, severity `error`, at the file, line and column [drift](drift.md#the-drift-policy) names; a file that does not read is this code, not a generic configuration error. `opentide drift` and `opentide drift fix` refuse to run on such a policy (exit 2).
 
 ### Backtest budgets
 
@@ -342,6 +342,7 @@ Validation MAY parallelize per-object work and ID scans; worker count is resolve
 - [platforms/index.md](platforms/index.md) — query validation allowlist, external rule ids
 - [deployment-state.md](deployment-state.md) — shard format and diagnostic codes
 - [backtest.md](backtest.md) — `backtest.toml` and its `backtest_*` codes
+- [drift.md](drift.md) — `drift.toml` and `drift_policy_invalid`
 - Object specs — field requirements validated by Pydantic
 
 ## Defaults & overrides

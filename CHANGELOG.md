@@ -9,7 +9,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
   - `platform` is a registry identifier. A kind of one platform narrowed to another is `drift_policy_invalid` (1.6 accepted a rule that could never match).
   - An empty `platform`, `tenant` or `fields`, and the root path as a pattern, are invalid.
   - A file that does not read is `drift_policy_invalid`. Faults name the file, line and column; an overlap names both rules.
-- Layering: `drift.toml` merges like any configuration file. The parent instance comes last and wins, and arrays replace. Each layer must read and be well typed; the other checks apply to the merged policy.
+- Layering: `drift.toml` merges like any configuration file. The parent instance comes last and wins, and arrays replace. Each layer's file passes every check on its own.
 - A `fields` rule never matches a finding with no field. A large `inflight_max_age` must not overflow.
 - `drift fix`:
   - `data.fixes` holds one entry per `drifted`, `missing`, `lingering` or `not_deployed` finding; 1.6 said one per finding.
