@@ -269,7 +269,7 @@ class SpecTextTests(unittest.TestCase):
 
     def test_spec_header(self) -> None:
         text = _read(SPEC)
-        for line in ('spec: drift', 'version: "1.8"', "schema_id: drift.policy::1.0", "status: normative"):
+        for line in ('spec: drift', 'version: "1.9"', "schema_id: drift.policy::1.0", "status: normative"):
             self.assertIn(line, text)
 
     def test_allow_drift_exits_zero_without_a_failure(self) -> None:
@@ -394,9 +394,9 @@ class SpecTextTests(unittest.TestCase):
             self.assertIn(part, text)
 
     def test_indexes(self) -> None:
-        self.assertIn("| Drift detection | 1.8 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| Drift detection | 1.9 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |", _read(ROOT / "SPECS.md"))
         changelog = _read(ROOT / "CHANGELOG.md")
-        for heading in ("drift 1.0", "workspace 1.12", "configuration 1.2", "deployment 1.9", "deployment 1.10", "deployment-state 1.17", "platforms 1.16", "platforms 1.17", "workspace 1.13", "drift 1.3", "drift 1.4", "drift 1.5", "drift 1.6", "drift 1.7", "drift 1.8, workspace 1.14, configuration 1.4", "platforms 1.18", "platforms 1.19", "platforms 1.20", "platform-sysdig 1.17", "platform-sentinel 1.4", "platform-datadog 1.4", "platform-bitdefender 1.6"):
+        for heading in ("drift 1.0", "workspace 1.12", "configuration 1.2", "deployment 1.9", "deployment 1.10", "deployment-state 1.17", "platforms 1.16", "platforms 1.17", "workspace 1.13", "drift 1.3", "drift 1.4", "drift 1.5", "drift 1.6", "drift 1.7", "drift 1.8, workspace 1.14, configuration 1.4", "drift 1.9", "platforms 1.18", "platforms 1.19", "platforms 1.20", "platform-sysdig 1.17", "platform-sentinel 1.4", "platform-datadog 1.4", "platform-bitdefender 1.6"):
             self.assertIn(f"\n## {heading}\n", changelog)
         index = _read(ROOT / "specs" / "platforms" / "index.md")
         self.assertIn("| Drift |", index)
@@ -459,7 +459,22 @@ def check_readback_fixtures(root: Path, case: unittest.TestCase) -> int:
             for expected_path in (platform / "expected").glob("*.json"):
                 case.assertTrue((platform / "held" / expected_path.name).is_file(), f"no held/{expected_path.name}")
             for reverse in sorted((platform / "reverse").glob("*.json")):
-                case.assertEqual(set(json.loads(_read(reverse))), {"field", "held", "text"}, reverse.name)
+                body = json.loads(_read(reverse))
+                keys = set(body)
+                case.assertTrue({"field", "held"} <= keys, reverse.name)
+                case.assertEqual(len(keys & {"text", "refused"}), 1, f"{reverse.name}: exactly one of text, refused")
+                case.assertEqual(keys - {"field", "held", "text", "refused", "index", "variant"}, set(), reverse.name)
+                if "text" in body:
+                    case.assertIsInstance(body["text"], (str, int), reverse.name)
+                    case.assertNotIsInstance(body["text"], bool, reverse.name)
+                if "refused" in body:
+                    case.assertIsInstance(body["refused"], str, reverse.name)
+                    case.assertTrue(body["refused"], reverse.name)
+                if "index" in body:
+                    case.assertIsInstance(body["index"], list, reverse.name)
+                    case.assertTrue(all(isinstance(i, int) and not isinstance(i, bool) and i >= 0 for i in body["index"]), reverse.name)
+                if "variant" in body:
+                    case.assertIsInstance(body["variant"], str, reverse.name)
             readme = _read(platform / "README.md") if (platform / "README.md").is_file() else ""
             case.assertIn("synthetic", readme, "README states the fixtures are synthetic")
             case.assertRegex(readme, r"at commit `[0-9a-f]{40}`", "README names the opentide commit")

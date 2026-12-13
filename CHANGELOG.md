@@ -2,6 +2,12 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## drift 1.9
+
+- Reverse fixtures may be `{field, held, refused}` for a held value that is not expressible; nothing is written, and the reason's wording is the implementation's.
+- Optional `index` (the held path's array indexes) and `variant` (which rule shape the case is written into).
+- `held` is exactly the read-back's value: a setting the platform answers as text is text.
+
 ## drift 1.8, workspace 1.14, configuration 1.4
 
 - The nightly drift job holds one environment's credentials and one deploy lock, so it runs one strategy:
