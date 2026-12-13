@@ -2,6 +2,13 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## backtest 1.1
+
+- A base with no counts (`unreachable` or `unsupported`) is no base: `max_increase` is not checked against it, as grandfathering already ignored it.
+- A lower-bound base still feeds `max_increase`; the rise it gives can only be overstated, so the check stays fail-closed.
+- The base is measured over the head's window.
+- No valid file changes meaning and no fixture's expected result changes. Found by the implementation review of opentide#3686.
+
 ## drift 1.8, workspace 1.14, configuration 1.4
 
 - The nightly drift job holds one environment's credentials and one deploy lock, so it runs one strategy:
