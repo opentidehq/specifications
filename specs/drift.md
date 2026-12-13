@@ -1,6 +1,6 @@
 ---
 spec: drift
-version: "1.0"
+version: "1.1"
 schema_id: drift.policy::1.0
 status: normative
 supersedes: null
@@ -180,7 +180,7 @@ opentide drift [--strategy PREVIEW|RELEASE]… [--platform P]… [--tenant T]…
 - `--format markdown` and `--format json` print the report as the whole of stdout, or write it to `--output`.
 - A pipeline's `all` scope ([configuration](configuration.md#drift-options)) is `--strategy PREVIEW --strategy RELEASE`; with no `--strategy`, every tenant in scope is compared.
 - `--output` with `--json` keeps the command's envelope on stdout and writes the report to the file. This is the form CI uses.
-- `--allow-drift` reports drift but exits 0, with status `issues` and `failure.code` `drift_found`, when every expectation was compared. A run with any `unreadable` or `not_reached` object still exits 1, with `drift_incomplete`, even when it also found drift: a run that could not read a tenant is never a pass.
+- `--allow-drift` reports drift but exits 0, with status `issues` and `failure` null (the envelope carries `failure` exactly when the exit code is not 0), when every expectation was compared. A run with any `unreadable` or `not_reached` object still exits 1, with `drift_incomplete`, even when it also found drift: a run that could not read a tenant is never a pass.
 
 #### Exit codes
 
@@ -188,7 +188,7 @@ opentide drift [--strategy PREVIEW|RELEASE]… [--platform P]… [--tenant T]…
 |-----:|----------|----------------|------|
 | 0 | `passed` | | Every compared object is `in_sync` or `inflight`. |
 | 0 | `skipped` | | Nothing could be compared: every expectation is `unsupported`. |
-| 1 | `issues` | `drift_found` | At least one object is `drifted`, `missing`, `lingering` or `not_deployed`. With `--allow-drift`: exit 0, status `issues`. |
+| 1 | `issues` | `drift_found` | At least one object is `drifted`, `missing`, `lingering` or `not_deployed`. With `--allow-drift`: exit 0, status `issues`, no `failure`. |
 | 1 | `failed` | `drift_incomplete` | No drift, but some objects are `unreadable` or `not_reached`. |
 | 2 | `failed` | `drift_policy_invalid` | `drift.toml` does not read, holds a key or value this spec does not define, or two of its rules match one field at the same specificity. |
 | 2 | `failed` | `usage_*` | A usage error. |
@@ -321,7 +321,7 @@ Drift reports these every night, because a redeploy does not repair them. They a
 | `crowdstrike` | Fixed ([opentide#3578](https://github.com/opentidehq/opentide/pull/3578)): an update sends removed tactics and techniques as `""`; PATCH drops nulls, so they stayed. Open: the deploy has no unchanged check, so no rule can be `in_sync`, and removed `start`/`end` stay ([opentide#3580](https://github.com/opentidehq/opentide/issues/3580)). |
 | `sentinel` | Fixed (opentide `0932dac`, 2026-12-11): the unchanged check rejects held members the body no longer sends, and ARM's PUT is a create-or-replace. Fields the repository no longer sent were kept. |
 | `elastic` | Fixed ([opentide#3582](https://github.com/opentidehq/opentide/pull/3582)): with an `actions` or `exceptions` table, a field it no longer sends is not copied back, so the `PUT` drops it and the check sees the difference. |
-| `harfanglab` | YARA rules are created without an id but deleted by uuid. |
+| `harfanglab` | Fixed ([opentide#3583](https://github.com/opentidehq/opentide/pull/3583)): a YARA file is created with the uuid as its `id` and put and deleted at `YaraFile/<uuid>/`. |
 
 A platform's `drift` capability is `yes` only once its read-back and parity fixtures have landed and the defects on its row are fixed ([platforms](platforms/index.md#platform-capability-matrix)).
 
@@ -566,3 +566,4 @@ opentide drift fix --to tenant --platform sysdig --yes
 | Version | Date | Notes |
 |---------|------|-------|
 | 1.0 | 2026-12-13 | Initial normative spec from accepted [RFC 0024](../rfcs/0024-drift-detection.md): the definition and the verdict, profiles, the expectation, the states, inflight reconciliation, `opentide drift` with its exit codes and report, safety, the object kinds, directions and the drift policy (`drift.policy::1.0`), and `opentide drift fix`. |
+| 1.1 | 2026-12-13 | `--allow-drift`'s exit 0 carries no `failure`, as the JSON envelope requires (`failure` exactly when the exit code is not 0); the code `drift_found` stays for exit 1. Found by the implementation review of opentide#3523. |
