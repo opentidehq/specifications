@@ -1,6 +1,6 @@
 ---
 spec: platform-sentinel-one
-version: "1.1"
+version: "1.2"
 schema_id: platform::sentinel_one::1.0
 status: normative
 supersedes: null
@@ -92,6 +92,19 @@ A `details.severity` value is sent as written. It does not pass through the `res
 
 The binding is the tenant's entry under `sentinel_one` in `.opentide/states/deployment/<uuid>.json`, a canonical decimal string. A create is refused when the shard directory is gitignored or the run cannot persist state. The decision order and codes are in [deployment-state.md](../deployment-state.md#deploy-decisions).
 
+### Drift read-back
+
+How [drift](../drift.md) reads a rule back. It only reads.
+
+- **Endpoint.** `GET /web/api/v2.1/cloud-detection/rules?ids=<id>`, one id, the STAR rule id from deployment state; the collection and the `ids` filter deploy and `opentide doctor --live` already use. An id that does not parse as a 64-bit integer is refused before any request (`unreadable`).
+- **Answer.** `{data: [...], errors, pagination: {nextCursor}}`. The rule is the one item of `data` whose `id` is the bound id, compared as text (`id` may be a string or a whole number; never as a float, since ids are near 1.9e18). The item holds the members deploy writes (`name`, `description`, `severity`, `status`, `queryType`, `queryLang`, `s1ql`, `expirationMode`, `expiration`, `networkQuarantine`, `treatAsThreat`, `coolOffSetting`, `correlationParams`) the scope id it sits in (`accountId`, `siteId` or `groupId`) and its parents' ids (a site rule carries its account), beside members SentinelOne writes (`id`, `createdAt`, `updatedAt`, `creator`, `creatorId`, `lastAlertTime`, `generatedAlerts`, `scope`, `accountName`, `siteName`, `groupName`), which are not compared.
+- **Verdict.** The update `PUT` replaces `data` whole, so each written member is compared both ways, a `null` being a member left out, and any other member the read holds with a value is `drifted` (`coolOffSettings` where deploy writes `coolOffSetting`, opentide#3599). The scope id must be the one the deploy's `filter` names, and a parent's id is not compared; a rule moved to another scope, a narrower one included (into a site or group under the written account), is `drifted`. A compiled body whose `filter` does not name exactly one id in exactly one of `accountIds`, `siteIds` and `groupIds`, or a disable whose `data.status` is not `Disabled`, is never in sync: `drifted`, noted `no_field_identified`.
+- **Not found.** A `2xx` whose `data` holds no item with the id, with no `errors` and no next page, is `missing`: the filtered list answered. A `404` whose `errors[].detail` or `errors[].title` names the id (a whole-number match) is `missing`. Any other `404` is `not_reached`. A body that is not that envelope, an item without a readable id, two items for the id, the id beside a non-empty `errors`, or an absent id beside an error or a next page, is `unreadable`, never `in_sync`.
+- **Disablement.** A rule expected disabled is in sync when held with `status: Disabled` and otherwise unchanged. This spec does not say what a disable does to a rule that is gone, so an absent rule is `missing` under `DISABLEMENT` too ([drift](../drift.md#the-expectation)). Under `DELETION` a rule is in sync only when absent, and `lingering` while held.
+- **Unverified.** The API reference is behind a sign-in and no recording holds a read: that `ids=` filters to the one id and answers the envelope above; that an unknown id answers `200` with an empty `data` rather than a `404`; the `404` body; whether a list without a scope filter answers rules of every scope the token reaches (a rule it omits reads `missing`, never `in_sync`); members the read holds beyond those deploy writes.
+
+The fixtures of this read-back are synthetic. It is implemented in opentide#3629 but not qualified, and the platform's `drift` capability stays `no`.
+
 ## Relationships
 
 - [platforms](index.md) — shared fields and external ids
@@ -156,3 +169,4 @@ Fixture: [fixtures/platforms/sentinel-one.yaml](../../fixtures/platforms/sentine
 |---------|------|-------|
 | 1.0 | 2026-09-30 | Initial field contract from the SentinelOne configuration model and deployer. |
 | 1.1 | 2026-10-16 | `rule_id_bundle` and the `rule_id::<tenant>` alias are removed and fail `external_id_in_rule`. Deploy reads and writes the STAR rule id in [deployment state](../deployment-state.md); `DISABLEMENT` and `DELETION` without a binding report `external_id_missing` ([RFC 0010](../../rfcs/0010-deployment-external-ids.md)). Schema id unchanged. |
+| 1.2 | 2026-12-13 | [Drift read-back](#drift-read-back): the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified, for [drift](../drift.md) 1.4 (opentide#3629, not qualified; fixtures synthetic). |

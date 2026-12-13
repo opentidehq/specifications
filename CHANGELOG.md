@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-sentinel-one 1.2
+
+- Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (SentinelOne); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
 ## platform-sysdig 1.18
 
 - Drift read-back: each kind's endpoint (`rule`, `sysdig_falco_definition`, `sysdig_policy_membership`, `sysdig_policy_name`), the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified; fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4). In sync is "the tenant holds what the repository defines" (drift 1.3), no longer "the next deploy would send it nothing".
