@@ -1,6 +1,6 @@
 ---
 spec: platform-sysdig
-version: "1.16"
+version: "1.17"
 schema_id: platform::sysdig::1.1
 status: normative
 supersedes: sysdig-1.0.md
@@ -571,6 +571,18 @@ The binding is only the object form. A bare id string, the form sysdig-1.0 descr
 
 A dry run sends nothing: it shows the rule body, and the joins and leaves computed from deployment state and the desired policies. A binding whose `name` differs from the block's shows `replace` with the old and the new name. It cannot know which desired policies already hold the rule, so its joins are those not recorded. With a snapshot, it also shows the offline policy checks. `deploy --json` adds, per rule and tenant, `policies.join`, `policies.leave`, `policies.unrecorded`, `policies.unresolved`, and for a replacement `replaces`. `policies.unresolved` holds the policies of `tenants.setup.policies` that a dry run cannot resolve: without a committed snapshot of the tenant their types are unknown offline, so which of them the rule's source joins is decided at deploy, by type, from the tenant's policy list ([Policy resolution](#policy-resolution)). They are never counted as joins, and a recorded policy among them is not shown as a leave. With a snapshot, and in a real run, `policies.unresolved` is empty. A dry run's `policies.unrecorded` is always empty, since only the tenant knows it. An entry of the `[[macros]]` and `[[lists]]` of `platforms/sysdig.toml` is a row of its own, in its place in the tenant's order, with the fields [sysdig-falco-1.0](sysdig-falco-1.0.md#plan-dry-run-and---json) gives it.
 
+### Drift
+
+[Drift](../drift.md) registers three kinds for `sysdig`, and the `rule` kind once its read-back lands. Each is in sync when the next deploy would send it nothing.
+
+| Kind | Key | In sync when | Read | Reverse mapping (toward the repository) |
+|------|-----|--------------|------|------------------------------------------|
+| sysdig_policy_membership | the rule's uuid and a policy id, on a tenant | [Reconcile](#reconcile) would join and leave nothing: each desired policy holds the rule, and no policy in `recorded` has lost it | `GET /api/v2/policies/{id}`, its `ruleNames` | the policy ids the rule is in, to the block's `policies`, only when the block sets them. Not expressible when the block sets none (the tenant chose the policies by type) |
+| sysdig_policy_name | a policy id of `tenants.setup.policies` | the policy's name on the tenant equals the `name` label (`sysdig_policy_renamed`) | `GET /api/v2/policies/{id}` | the policy's name, to the `name` label of its `[[tenants.setup.policies]]` table. Direction `repository` only: opentide never renames a policy |
+| `rule` | the rule's uuid | the [unchanged check](#unchanged-rules), explained by the profile | `GET /api/secure/rules/{id}` | not expressible: a rule's condition is compiled from the block's parts and expanded macros. A tuning's fields as `rule`'s 1:1 fields where the block holds them |
+
+A membership recorded by hand, in neither `recorded` nor `desired`, is not drift: deploy warns `sysdig_policy_unrecorded`, and drift reports it as a note. A rule that is in no enabled policy is disabled for drift's purposes. A rule whose body is in sync but which a policy no longer holds is `in_sync` as a `rule` and `drifted` as a sysdig_policy_membership.
+
 ### Diagnostics
 
 Advisories are [warnings](../validation.md#platform-advisories): validation reports them under their code and never rejects the rule.
@@ -657,6 +669,7 @@ Deployment state needs no migration: no Sysdig deployer state existed before thi
 - [workspace.md](../workspace.md) — `.opentide/catalogs/`
 - [rule-1.0.md](../objects/rule-1.0.md), [rule-1.1.md](../objects/rule-1.1.md) — `response.alert_severity`, `detection_model`, `description`
 - [validation.md](../validation.md) — static validation and query validation
+- [drift.md](../drift.md) — the Sysdig kinds, in sync and reverse mapping
 - [sysdig-1.0](sysdig-1.0.md) — the revision this replaces
 - [RFC 0028](../../rfcs/0028-sysdig-live-tenant-corrections.md) — the live observations and the design of this revision; [RFC 0014](../../rfcs/0014-sysdig-falco-platform.md) — the 1.0 design
 
@@ -742,6 +755,7 @@ The 1.0 fixtures ([rule-sysdig-1.0.yaml](../../fixtures/valid/rule-sysdig-1.0.ya
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.17 | 2026-12-13 | [Drift](#drift): the kinds sysdig_policy_membership and sysdig_policy_name, and `rule`, with their key, in sync, read, and reverse mapping ([RFC 0024](../../rfcs/0024-drift-detection.md)). |
 | 1.16 | 2026-12-12 | The organisation's Falco macros and lists are the top-level `[[macros]]` and `[[lists]]` of `platforms/sysdig.toml`, beside the tenants ([sysdig-falco-1.0](sysdig-falco-1.0.md) draft rev. 3, opentidehq/opentide#3560): a separate `platforms/sysdig-falco.toml` (1.13 to 1.15, opentide 1.3.0) is refused with `sysdig_falco_file_moved` and never read. Keys, codes, resolution and deploy are unchanged. |
 | 1.15 | 2026-12-12 | Plan, dry run, and `--json`: a rule row's `policies` gains `unresolved`, the tenant's listed policies a dry run cannot resolve without a committed snapshot. They are resolved by the source's type at deploy, never counted as joins, and a recorded one among them is not shown as a leave. It is empty with a snapshot and in a real run (opentidehq/opentide#3548, #3553). Additive. Schema id unchanged. |
 | 1.14 | 2026-12-11 | Deploy of the organisation's Falco definitions, the entries of `platforms/sysdig-falco.toml` ([sysdig-falco-1.0](sysdig-falco-1.0.md), [RFC 0029](../../rfcs/0029-falco-definitions.md), affected-specs rows (a) and (f); opentidehq/opentide#3457): deploy MAY create, update, and delete a Falco macro or list as such an entry, and no other way. Per tenant, entries that are created or updated go before any rule write, and appends that left the file after every rule delete; a failed entry holds back the rules that name it. Only a full run (with `RELEASE`, not narrowed) removes entries; a narrowed run writes only those its selected rules name, transitively. Their ids are kept in `.opentide/states/sysdig-falco/<tenant>.json` ([deployment-state](../deployment-state.md#sysdig-falco-definitions-state) 1.16). Schema id unchanged. |

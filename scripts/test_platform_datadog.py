@@ -607,7 +607,7 @@ class ListingTests(unittest.TestCase):
         text = _read(INDEX)
         self.assertIn("opentide ships fourteen detection platform integrations.", text)
         self.assertIn("| `datadog` | `platform::datadog::1.0` | [datadog-1.0.md](datadog-1.0.md) |", text)
-        self.assertIn("| `datadog` | Datadog Cloud SIEM | yes* | yes‖‖‖ | Datadog search syntax |", text)
+        self.assertIn("| `datadog` | Datadog Cloud SIEM | yes* | yes‖‖‖ | no | Datadog search syntax |", text)
 
     def test_spec_index_and_llms(self) -> None:
         specs = _read(ROOT / "SPECS.md")

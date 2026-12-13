@@ -29,6 +29,7 @@ This revision adds optional `metadata.reviewed`. [rule-1.0.md](rule-1.0.md) (`ru
 - `detection_model` when present MUST reference either a valid objective UUID or the UUID of a signal defined under an objective (`objective::1.0` or `objective::1.1`). A rule implements a whole objective or one of its signals; both are referenceable by design. A signal reference implements that signal, and the rule's objective is the signal's owning objective. Indirect coverage of other objectives is derived from signal bindings on `objective::1.1` ([objective-1.1.md](objective-1.1.md), draft). A rule has a single `detection_model`.
 - Platform blocks MUST validate against the platform schema identifier declared in each block's `schema` field.
 - `references` MAY be omitted.
+- A write-back by [drift fix](../drift.md#toward-the-repository) is an edit of the object: `metadata.modified` becomes the day of the fix and `metadata.version` rises as any edit's does ([versioning](../versioning.md)). It changes only fields with a reverse mapping and leaves the rest of the file byte for byte.
 - Registry-backed methods (`deploy`, `validate`, `document`) require a bound opentide registry at runtime — not part of static YAML validation.
 
 <Callout type="info">
@@ -216,6 +217,7 @@ configurations:
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.1 | 2026-12-13 | A write-back by drift fix is an edit: `metadata.modified` and `metadata.version` change as any edit's do ([drift](../drift.md#toward-the-repository), [RFC 0024](../../rfcs/0024-drift-detection.md)). The frontmatter `version` is the schema revision and does not change; `schema_id` stays `rule::1.1`. |
 | 1.1 | 2026-12-10 | `configurations.sysdig` is `platform::sysdig::1.1` ([sysdig-1.1.md](../platforms/sysdig-1.1.md), [RFC 0028](../../rfcs/0028-sysdig-live-tenant-corrections.md)): `policies` are Sysdig policy ids, and `source` is one of the Sysdig sources custom rules may use. A block that declares `platform::sysdig::1.0` is read under 1.1. `schema_id` unchanged. |
 | 1.1 | 2026-12-04 | `configurations.datadog` (`DatadogConfig`, `platform::datadog::1.0`, [datadog-1.0.md](../platforms/datadog-1.0.md)) is added, and a `system: datadog` hunt is in the Datadog search syntax ([RFC 0022](../../rfcs/0022-datadog-cloud-siem-platform.md)). Additive: every existing rule stays valid, and `schema_id` stays `rule::1.1`. |
 | 1.1 | 2026-11-25 | `configurations.microsoft_defender` (`MicrosoftDefenderConfig`, `platform::microsoft_defender::1.0`, [microsoft-defender-1.0.md](../platforms/microsoft-defender-1.0.md)) replaces `configurations.defender_for_endpoint`, which is removed and is now an unknown key ([RFC 0021](../../rfcs/0021-defender-graph-beta-detection-rules.md)). `schema_id` stays `rule::1.1`. |

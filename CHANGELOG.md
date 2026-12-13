@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## drift 1.0
+
+- First normative spec, [specs/drift.md](specs/drift.md) ([RFC 0024](rfcs/0024-drift-detection.md), [#123](https://github.com/opentidehq/specifications/issues/123)). `opentide drift` reads each deployed object back and reports every difference; it never writes. An object is `in_sync` exactly when the next deploy would send it nothing, and for a rule the verdict is the platform's own deploy check, called; a profile only explains it. States `in_sync`, `inflight`, `drifted`, `missing`, `lingering`, `not_deployed`, `unreadable`, `not_reached`, `unsupported`. Inflight reconciliation on `PREVIEW` tenants, with `stale_inflight` and `inflight_max_age`. Exit codes `drift_found`, `drift_incomplete`, `drift_policy_invalid`, and the `--json` and Markdown report. Redaction and read-only by construction. Object kinds `rule`, `sysdig_falco_definition`, `sysdig_policy_membership`, `sysdig_policy_name`. Directions `tenant` and `repository`, and the drift policy `.opentide/configurations/drift.toml` (`drift.policy::1.0`). `opentide drift fix` (a dry run unless `--yes`) with `drift_unresolved`, `drift_fix_failed`, `drift_fix_invalid`, `planned` and `data.fixes`. A platform's `drift` capability is `yes` only once its read-back and parity fixtures land and its deploy defects are fixed. Fixtures under `fixtures/drift/`, checked by `scripts/test_rfc_0024.py`.
+
 ## versioning 1.1
 
 - Every supported schema revision works for validation, deployment, documentation, export, query checks, promotion, sharing, and editor validation. A missing schema is an error. Migration is explicit and does not change `metadata.version` ([specifications#27](https://github.com/opentidehq/specifications/pull/27); implementation gap: [opentide#394](https://github.com/opentidehq/opentide/issues/394)).
@@ -45,6 +49,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## sysdig-falco 1.0
 
+- Draft rev. 4: the kind `sysdig_falco_definition` for [drift](specs/drift.md): its key, in sync, read, and reverse mapping (`condition` and `items` only) ([RFC 0024](rfcs/0024-drift-detection.md)).
 - Draft rev. 3: the entries move into the Sysdig platform file, the top-level `[[macros]]` and `[[lists]]` of `.opentide/configurations/platforms/sysdig.toml`, with the same keys, codes, resolution, deploy, and state. A separate `platforms/sysdig-falco.toml` (revisions 1 and 2, opentide 1.3.0) is refused with `sysdig_falco_file_moved` and never read (opentidehq/opentide#3560).
 - Draft rev. 2: offline, `sysdig_falco_base_missing` and `sysdig_falco_name_taken` are an error on a tenant with a committed snapshot and a warning on one without, as `falco_unknown_macro`; deploy preflight stays an error.
 - The deploy rows are applied: sysdig-1.1 1.14, deployment-state 1.16 (the state file), deployment 1.7 (`--retire-definitions`), workspace 1.10, and validation 1.27.
@@ -74,6 +79,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## rule 1.1
 
+- A write-back by drift fix is an edit of the object: `metadata.modified` and `metadata.version` change as any edit's do ([RFC 0024](rfcs/0024-drift-detection.md)). Additive; `schema_id` stays `rule::1.1`.
 - `configurations.datadog` (`DatadogConfig`, `platform::datadog::1.0`, [specs/platforms/datadog-1.0.md](specs/platforms/datadog-1.0.md)) is added, and a `system: datadog` hunt is in the Datadog search syntax ([RFC 0022](rfcs/0022-datadog-cloud-siem-platform.md)). Additive; `schema_id` stays `rule::1.1`.
 - `configurations.microsoft_defender` (`MicrosoftDefenderConfig`, `platform::microsoft_defender::1.0`, [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md)) replaces `configurations.defender_for_endpoint`, which is removed and is now an unknown key ([RFC 0021](rfcs/0021-defender-graph-beta-detection-rules.md)). `schema_id` stays `rule::1.1`.
 - `configurations.exabeam` (`ExabeamConfig`, `platform::exabeam::1.0`, [specs/platforms/exabeam-1.0.md](specs/platforms/exabeam-1.0.md)) is added, and a `system: exabeam` hunt is in the Exabeam Query Language ([RFC 0018](rfcs/0018-exabeam-platform.md)). Additive; `schema_id` stays `rule::1.1`.
@@ -91,6 +97,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## rule 1.0
 
+- A write-back by drift fix is an edit of the object: `metadata.modified` and `metadata.version` change as any edit's do ([RFC 0024](rfcs/0024-drift-detection.md)). Additive; `schema_id` stays `rule::1.0`.
 - `configurations.datadog` (`DatadogConfig`, `platform::datadog::1.0`, [specs/platforms/datadog-1.0.md](specs/platforms/datadog-1.0.md)) is added, and a `system: datadog` hunt is in the Datadog search syntax ([RFC 0022](rfcs/0022-datadog-cloud-siem-platform.md)). Additive; `schema_id` stays `rule::1.0`.
 - `configurations.microsoft_defender` (`MicrosoftDefenderConfig`, `platform::microsoft_defender::1.0`, [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md)) replaces `configurations.defender_for_endpoint`, which is removed and is now an unknown key ([RFC 0021](rfcs/0021-defender-graph-beta-detection-rules.md)). `schema_id` stays `rule::1.0`.
 - `configurations.exabeam` (`ExabeamConfig`, `platform::exabeam::1.0`, [specs/platforms/exabeam-1.0.md](specs/platforms/exabeam-1.0.md)) is added, and a `system: exabeam` hunt is in the Exabeam Query Language ([RFC 0018](rfcs/0018-exabeam-platform.md)). Additive; `schema_id` stays `rule::1.0`.
@@ -105,6 +112,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Correct `detection_model`: it references an objective UUID or the UUID of any signal defined under an objective. Both are referenceable by design; a signal reference implements that signal, and its owning objective is the rule's objective. The objective-only wording was wrong. New fixture `fixtures/cross-object/rule-references-signal.yaml`.
 - `detection_model` may name `objective::1.0` or `objective::1.1`. Indirect coverage comes from `reuse` ([RFC 0011](rfcs/0011-signal-reuse.md)).
 - Initial normative spec bootstrapped from opentide `models/rule.py` (exemplar template).
+
+## workspace 1.12
+
+- Inflight shards gain a second consumer, drift on tenants that accept `PREVIEW`; the CI jobs table gains `drift`; `.opentide/configurations/drift.toml` joins the configuration files ([RFC 0024](rfcs/0024-drift-detection.md)).
 
 ## workspace 1.11
 
@@ -157,6 +168,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Client sharing file `sharing.toml`, plus one generated ledger, `.opentide/states/sharing.jsonl`. `preview` writes no files.
 - Initial normative spec bootstrapped from opentide `paths.toml`.
 
+## configuration 1.2
+
+- `drift.toml` joins the overridable files, and the pipeline's drift options of `opentide setup ci --drift` are specified ([RFC 0024](rfcs/0024-drift-detection.md)).
+
 ## configuration 1.1
 
 - A platform file's `[[modifiers]]` follow the new [modifiers](specs/modifiers.md) spec ([RFC 0026](rfcs/0026-typed-tenant-modifiers.md)).
@@ -195,6 +210,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - `responders.vocab.toml` is retired. It shipped with `keys = []` while `response.responders` was pinned to it, so every authored value failed validation and no instance could fix it (vocabularies are not locally extensible). The alert handling team is per-organisation configuration: the field is free text defaulted from `[deployment] default_responders` (opentide#507).
 - Initial catalog of 36 bundled vocabularies copied from opentide.
 
+## deployment 1.9
+
+- Narrowed deploys: a deploy narrowed to the objects a drift fix names, a Falco definition entry by its key and a rule's policy membership on one tenant, beside `--uuid` and `--file` ([RFC 0024](rfcs/0024-drift-detection.md)). Additive.
+
 ## deployment 1.8
 
 - The Sysdig Falco macros and lists deployed and retired are the `[[macros]]` and `[[lists]]` of `platforms/sysdig.toml`.
@@ -231,6 +250,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 ## deployment 1.0
 
 - Initial normative spec bootstrapped from opentide `deployment.toml`.
+
+## deployment-state 1.17
+
+- `opentide drift` is a read-only consumer of bindings and of the Sysdig Falco state files; a missing binding is `not_deployed`; `drift fix` writes state only through the deploy it runs ([RFC 0024](rfcs/0024-drift-detection.md)).
 
 ## deployment-state 1.16
 
@@ -319,6 +342,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 ## metaschema-keywords 1.0
 
 - Initial normative spec bootstrapped from opentide `generation/schema_pipeline.py`.
+
+## platforms 1.16
+
+- A `drift` column in the capability matrix, `yes` or `no` per platform. Every row is `no`: no read-back has merged yet; Sentinel, Elastic and Datadog are in progress ([RFC 0024](rfcs/0024-drift-detection.md)).
 
 ## platforms 1.15
 
@@ -559,6 +586,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - `kill-process` and `suspend-process` without `field` compile to `config: {field: process.entity_id, overwrite: true}`, because Kibana rejects them without `config` ([opentide#562](https://github.com/opentidehq/opentide/pull/562)).
 - Live query validation through Kibana rule preview, and the Elasticsearch checks (ES|QL pre-flight, aggregation, timestamp, and indicator match fields) before every deploy. No offline check.
 - Fixtures `fixtures/valid/rule-elastic-1.0.yaml`, `fixtures/invalid/rule-elastic-esql-index.yaml`, and `fixtures/platforms/elastic.yaml`.
+
+## platform-sysdig 1.17
+
+- Drift: the kinds `sysdig_policy_membership`, `sysdig_policy_name` and `rule`, with their key, in sync, read, and reverse mapping ([RFC 0024](rfcs/0024-drift-detection.md)).
 
 ## platform-sysdig 1.16
 

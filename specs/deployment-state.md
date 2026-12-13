@@ -1,6 +1,6 @@
 ---
 spec: deployment-state
-version: "1.16"
+version: "1.17"
 schema_id: deployment.state::1.0
 status: normative
 supersedes: null
@@ -150,6 +150,12 @@ The organisation's Falco macros and lists for Sysdig ([sysdig-falco-1.0](platfor
 | `entries[].version` | integer | no | The entry's `version` as deploy last left it, at least 1 |
 
 A (kind, name, append) appears once: it is the key deploy addresses the entry by, so a renamed entry is a new key, and no replacement is recorded ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md#lifecycle)). Other keys, a duplicate key, unsorted entries, or a `tenant` that differs from the stem fail `deployment_state_shape`. Writers use the canonical form below, delete a file whose last entry is removed, and change only the entries the run addressed. The files are not read as shards: `.opentide/states/deployment/` holds shards only. Otherwise they are deployment state like the shards: [Writes](#writes), [the run cannot persist state](#the-run-cannot-persist-state) (a create of an entry in such a run is refused with `deployment_state_unpersisted` before the vendor call), [Git policy](#git-policy), and [Continuous integration](#continuous-integration) apply to `.opentide/states/sysdig-falco/` as to `.opentide/states/deployment/`, and the production write-back stages and replays both. The JSON Schema [schemas/sysdig.falco.state.1.0.schema.json](../schemas/sysdig.falco.state.1.0.schema.json) is a checker artefact, as the shard's is.
+
+### Drift
+
+`opentide drift` ([drift](drift.md)) is a read-only consumer of bindings and of the Sysdig Falco state files above. It reads the vendor ids from them, as every status and reporting interface does, and MUST NOT write, repair or remove either. A rule to deploy whose platform assigns ids and which has no binding on a tenant is reported `not_deployed`, and nothing is read from the tenant for it: drift never rediscovers an id by listing remote rules or matching titles. A rule to disable or delete with no binding is skipped, as [row 4](#deploy-decisions) leaves it.
+
+`opentide drift fix` writes deployment state only through the narrowed `opentide deploy` it runs ([deployment](deployment.md#narrowed-deploys)), under every rule of this spec: [deploy decisions](#deploy-decisions), [the run cannot persist state](#the-run-cannot-persist-state), and [continuous integration](#continuous-integration). The scheduled drift job never creates a state-backed rule, so it commits no state.
 
 ### Canonical form
 
@@ -306,6 +312,7 @@ The complete catalogue. `yaml_parse` and `invalid_uuid` are the existing generic
 - [validation.md](validation.md) — `external_id_in_rule` and shard validation
 - [workspace.md](workspace.md) — `.opentide/states/deployment/` and the production write-back
 - [sharing.md](sharing.md) — the other occupant of `.opentide/states/`
+- [drift.md](drift.md) — a read-only consumer of bindings and of the Sysdig Falco state files
 - [RFC 0007](../rfcs/0007-elastic-security-platform.md) — Elastic identity by `metadata.uuid`
 
 ## Defaults & overrides
@@ -380,6 +387,7 @@ Fixtures: [fixtures/deployment/valid/](../fixtures/deployment/valid/) and [fixtu
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.17 | 2026-12-13 | [Drift](#drift): `opentide drift` reads bindings and the Sysdig Falco state files and never writes them; a missing binding is `not_deployed`; `drift fix` writes state only through the deploy it runs ([drift](drift.md), [RFC 0024](../rfcs/0024-drift-detection.md)). |
 | 1.16 | 2026-12-11 | [Sysdig Falco definitions state](#sysdig-falco-definitions-state): `.opentide/states/sysdig-falco/<tenant>.json` (`sysdig.falco.state::1.0`) holds the Sysdig ids of a tenant's Falco macro and list entries, keyed by (kind, name, append), with an optional `version` ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md#deployment-state), [RFC 0029](../rfcs/0029-falco-definitions.md); opentidehq/opentide#3457). New JSON Schema `schemas/sysdig.falco.state.1.0.schema.json`; fixtures under `fixtures/deployment/sysdig-falco/`. Additive: shards are unchanged. |
 | 1.15 | 2026-12-11 | A Sysdig binding records whether its rule is a tuning (`tuning: true`) and whether the rule a replacement retires is one (`replaces_tuning: true`), so a delete, a prune, or a replacement's retire decides offline whether to leave policies, with no `GET` of the rule ([specifications#148](https://github.com/opentidehq/specifications/issues/148), [sysdig-1.1](platforms/sysdig-1.1.md#deployment-state) 1.8). Absent means false; `false` and a tuning with policies fail `deployment_state_shape`. The shard-format row for `sysdig` names `name` and `replaces_name`. The shard JSON Schema's `sysdigTenants` gains both keys. New valid fixture `00000000-0000-4000-8003-000000000012.json`; new invalid fixtures `sysdig-tuning-false.json` and `sysdig-tuning-policies.json`. Schema id unchanged. |
 | 1.14 | 2026-12-11 | A Sysdig binding is only the object form: a bare decimal string, the form sysdig-1.0 described, fails `deployment_state_shape` and is no longer read as name and policies unknown. Sysdig deploy had no users, so no shard holds one ([sysdig-1.1](platforms/sysdig-1.1.md#deployment-state) 1.4). The shard JSON Schema's `sysdigTenants` drops its `decimalId` branch. New invalid fixture `sysdig-bare-id.json`. Schema id unchanged. |
