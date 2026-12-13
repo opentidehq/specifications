@@ -327,6 +327,7 @@ class Precedence(unittest.TestCase):
             ("self_signal > duplicate_signal", "objective::1.1", "amber",
              [{"uuid": GREEN, "name": "d"}, {"reuse": GREEN}, {"reuse": GREEN}], ["self_signal", "self_signal"]),
             ("duplicate_signal > signal_tlp", "objective::1.1", "clear", [{"reuse": GREEN}, {"reuse": GREEN.upper()}], ["signal_tlp", "duplicate_signal"]),
+            ("signal_entry_mixed > unknown key", "objective::1.1", "green", [{"reuse": "x", "name": "n", "note": "n"}], ["signal_entry_mixed"]),
             ("unknown key > invalid_uuid", "objective::1.1", "green", [{"reuse": "not-a-uuid", "note": "n"}], ["unknown_key"]),
             ("an unresolved binding is not an earlier binding", "objective::1.1", "green",
              [{"reuse": "00000000-0000-4000-8099-000000000999"}, {"reuse": "00000000-0000-4000-8099-000000000999"}],
@@ -353,6 +354,7 @@ class Precedence(unittest.TestCase):
             ("objective::1.0", {"reuse": "not-a-uuid", "name": "x"}, "binding_requires_1_1"),
             ("objective::1.1", {"reuse": "not-a-uuid", "name": "x"}, "signal_entry_mixed"),
             ("objective::1.1", {"reuse": "not-a-uuid", "note": "x"}, "unknown_key"),
+            ("objective::1.1", {"note": "x"}, "signal_entry_mixed"),
             ("objective::1.1", {"reuse": "not-a-uuid"}, "invalid_uuid"),
         ]:
             with self.subTest(code=code), tempfile.TemporaryDirectory() as tmp:

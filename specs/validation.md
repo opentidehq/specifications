@@ -79,7 +79,7 @@ In `full` scope, validation MUST read every `*.json` file under `.opentide/state
 | Code | Check, step | When | Path |
 |------|-------------|------|------|
 | `binding_requires_1_1` | schema, 1 | an entry has a `reuse` key on `objective::1.0`; the entry's missing-field errors are not reported | `objective.signals[i].reuse` |
-| `signal_entry_mixed` | schema, 1 | on `objective::1.1`, `reuse` together with any definition field | `objective.signals[i]` |
+| `signal_entry_mixed` | schema, 1 | on `objective::1.1`, `reuse` together with any definition field, or an entry with neither | `objective.signals[i]` |
 | `invalid_uuid` | uuid-format | the `reuse` value is not a UUIDv4; on `objective::1.1`, a definition's `uuid` that is not | `objective.signals[i].reuse`, `objective.signals[i].uuid` |
 | `invalid_ref` | schema, 4 | the `reuse` value is not a signal definition in the library; on `objective::1.1`, a definition's `parent` that is not one | `objective.signals[i].reuse`, `objective.signals[i].parent` |
 | `self_signal` | schema, 4 | the binding names the `uuid` of a definition entry of the same objective | `objective.signals[i].reuse` |

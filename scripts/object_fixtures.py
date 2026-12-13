@@ -526,6 +526,15 @@ def validate_objective(doc: dict[str, Any], vocabs: dict[str, Vocab]) -> list[Ch
                 )
             )
             continue
+        if not has_reuse and not definition_fields:
+            errors.append(
+                CheckError(
+                    "signal_entry_mixed",
+                    "an entry is a definition or a reuse binding; this one is neither",
+                    f"objective.signals[{index}]",
+                )
+            )
+            continue
         unknown = sorted(set(signal) - {"reuse"}) if has_reuse else []
         if unknown:
             errors.append(
