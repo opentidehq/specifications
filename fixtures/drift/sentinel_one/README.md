@@ -28,4 +28,4 @@ only when it is added here with its origin named in this file. See the platform 
 
 The reverse fixtures in `reverse/` are synthetic too, copied from opentide `crates/opentide-compile/tests/fixtures/drift/sentinel_one/reverse/` at commit `71e1961c31ed947073ef578691924520da53b921`.
 
-Variants: `single_event`, the block is a single-event rule (without a variant, it is a correlation rule with sub-queries, written at `index`).
+Variants: `single_event`. In `single_event` the block is a single-event rule (without a variant, it is a correlation rule with sub-queries, written at `index`).

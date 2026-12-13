@@ -30,4 +30,4 @@ added here with its origin named in this file. See the platform spec's **Unverif
 
 The reverse fixtures in `reverse/` are synthetic too, copied from opentide `crates/opentide-compile/tests/fixtures/drift/sysdig/reverse/` at commit `71e1961c31ed947073ef578691924520da53b921`.
 
-Variants: `block_priority`, the platform block sets its own `priority` (without a variant, the rule's shared level is written).
+Variants: `block_priority`. In `block_priority` the platform block sets its own `priority` (without a variant, the rule's shared level is written).

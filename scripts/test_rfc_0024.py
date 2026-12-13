@@ -416,6 +416,15 @@ class SpecTextTests(unittest.TestCase):
             self.assertIn(f"`{result}`", text)
 
 
+_VARIANTS = re.compile(r"^Variants: (`[a-z][a-z0-9_]*`(?:, `[a-z][a-z0-9_]*`)*)\.", re.MULTILINE)
+
+
+def _readme_variants(platform: Path) -> set[str]:
+    """The names a platform README's `Variants:` line lists, as `name`, `name`."""
+    lines = _VARIANTS.findall(_read(platform / "README.md"))
+    return {name.strip("`") for line in lines for name in line.split(", ")}
+
+
 def check_readback_fixtures(root: Path, case: unittest.TestCase) -> int:
     """Checks each `<root>/<platform>/` read-back fixture set; returns how many."""
     platforms = [p for p in sorted(root.iterdir()) if p.is_dir() and p.name != "policy"] if root.is_dir() else []
@@ -471,7 +480,7 @@ def check_readback_fixtures(root: Path, case: unittest.TestCase) -> int:
                     case.assertNotIsInstance(body["text"], bool, reverse.name)
                 if "refused" in body:
                     case.assertIsInstance(body["refused"], str, reverse.name)
-                    case.assertTrue(body["refused"], reverse.name)
+                    case.assertRegex(body["refused"], r"^[a-z][a-z0-9_]*$", f"{reverse.name}: refused is a snake_case reason_code")
                 if "index" in body:
                     case.assertIsInstance(body["index"], list, reverse.name)
                     case.assertTrue(body["index"], f"{reverse.name}: an empty index says nothing")
@@ -479,7 +488,7 @@ def check_readback_fixtures(root: Path, case: unittest.TestCase) -> int:
                 if "variant" in body:
                     case.assertIsInstance(body["variant"], str, reverse.name)
                     case.assertTrue(body["variant"], reverse.name)
-                    case.assertIn(f"`{body['variant']}`", _read(platform / "README.md"), f"{reverse.name}: README lists the variant")
+                    case.assertIn(body["variant"], _readme_variants(platform), f"{reverse.name}: README's Variants: line lists it")
             readme = _read(platform / "README.md") if (platform / "README.md").is_file() else ""
             if any((platform / "reverse").glob("*.json")):
                 case.assertRegex(readme, r"reverse/` at commit `[0-9a-f]{40}`", "README names the reverse fixtures' commit")
@@ -527,8 +536,13 @@ class ReadbackFixtureTests(unittest.TestCase):
                 check_readback_fixtures(Path(tmp), unittest.TestCase())
             (platform / "README.md").write_text(
                 "synthetic, copied from opentide at commit `" + "a" * 40 + "`\n"
-                "reverse fixtures from `x/reverse/` at commit `" + "b" * 40 + "`; variants: `own`"
+                "reverse fixtures from `x/reverse/` at commit `" + "b" * 40 + "`; see `state`.\n"
+                "Variants: `own`, `other`. In `own` the block sets its own severity.\n"
             )
+            self.assertEqual(check_readback_fixtures(Path(tmp), self), 1)
+            reverse.write_text(json.dumps({"field": "severity", "held": "5", "text": 5, "variant": "other", "index": [0]}))
+            self.assertEqual(check_readback_fixtures(Path(tmp), self), 1)
+            reverse.write_text(json.dumps({"field": "severity", "held": "x", "refused": "outside_schema"}))
             self.assertEqual(check_readback_fixtures(Path(tmp), self), 1)
             for wrong in (
                 {"field": "severity", "held": "5"},
@@ -541,6 +555,9 @@ class ReadbackFixtureTests(unittest.TestCase):
                 {"field": "severity", "held": "5", "text": 5, "index": [-1]},
                 {"field": "severity", "held": "5", "text": 5, "variant": ""},
                 {"field": "severity", "held": "5", "text": 5, "variant": "unlisted"},
+                {"field": "severity", "held": "5", "text": 5, "variant": "state"},
+                {"field": "severity", "held": "5", "refused": "Outside Schema!"},
+                {"field": "severity", "held": "5", "refused": "outside-schema"},
                 {"field": "severity", "held": "5", "text": 5, "extra": 1},
             ):
                 reverse.write_text(json.dumps(wrong))

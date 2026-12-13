@@ -12,4 +12,4 @@ A recorded answer replaces a synthetic one only when it is added here with its o
 
 The reverse fixtures in `reverse/` are synthetic too, copied from opentide `crates/opentide-compile/tests/fixtures/drift/splunk/reverse/` at commit `71e1961c31ed947073ef578691924520da53b921`.
 
-Variants: `own_severity`, the platform block sets its own `trigger.severity` (without a variant, the rule's shared severity is written). `severity_as_a_float.json` holds `5.0`, an equivalent form the reverse mapping accepts; Splunk itself answers settings as text (`"5"`).
+Variants: `own_severity`. In `own_severity` the platform block sets its own `trigger.severity` (without a variant, the rule's shared severity is written). `severity_as_a_float.json` holds `5.0`, an equivalent form the reverse mapping accepts; Splunk itself answers settings as text (`"5"`).

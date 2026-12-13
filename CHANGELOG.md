@@ -6,9 +6,11 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Reverse fixtures may be `{field, held, refused}`, where `refused` is opentide's `reason_code` and nothing is written; optional `index` (the held path's array indexes) and `variant` (the rule shape, listed in each platform's README).
 - `text` is what the reverse mapping writes for `held`, and compiles back to a value equal to `held` under the field's comparison.
-- Fix rows gain `reason_code` (stable `snake_case`, implementation-defined and documented) and `reason` for `not_expressible`, `reported` and `failed`.
+- Fix rows gain `reason_code` (stable `snake_case`, implementation-defined and documented) and `reason` for `not_expressible`, `reported`, `failed` and `not_attempted`; a refused field at a path marked `secrets` is counted, never named.
 - A partly expressible finding writes what it can and is `not_expressible`; a failed write is `failed`. Two findings writing one field differently are both `not_expressible`, not `conflict`, and still write their other fields.
-- A run that fixes in both directions applies the write-back first and deploys from what it leaves. When the write-back is not applied (`drift_fix_invalid` or failed), no deploy starts.
+- A run that fixes in both directions applies the write-back first and deploys from what it leaves. When the write-back is not applied (the validate gate refuses it or any write fails), no deploy starts.
+- Fix rows gain `result: not_attempted` for a tenant-direction deploy that did not start: the write-back was not applied, or the deploy would send another finding's object (a Falco macro a rule names, a shared field) that the run does not resolve toward the tenant. It makes the run `drift_unresolved` and never `drift_fix_failed`.
+- Reverse fixtures' `refused` is checked as `snake_case`, and `variant` against the README's `Variants:` line.
 
 ## drift 1.8, workspace 1.14, configuration 1.4
 
