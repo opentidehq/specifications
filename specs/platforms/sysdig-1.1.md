@@ -1,6 +1,6 @@
 ---
 spec: platform-sysdig
-version: "1.17"
+version: "1.18"
 schema_id: platform::sysdig::1.1
 status: normative
 supersedes: sysdig-1.0.md
@@ -573,7 +573,7 @@ A dry run sends nothing: it shows the rule body, and the joins and leaves comput
 
 ### Drift
 
-[Drift](../drift.md) registers three kinds for `sysdig`, and the `rule` kind once its read-back lands. Each is in sync when the next deploy would send it nothing.
+[Drift](../drift.md) registers four kinds for `sysdig`: `rule` and the three below. Each is in sync when the tenant holds what the repository defines for it.
 
 | Kind | Key | In sync when | Read | Reverse mapping (toward the repository) |
 |------|-----|--------------|------|------------------------------------------|
@@ -582,6 +582,20 @@ A dry run sends nothing: it shows the rule body, and the joins and leaves comput
 | `rule` | the rule's uuid | the [unchanged check](#unchanged-rules), explained by the profile | `GET /api/secure/rules/{id}` | not expressible: a rule's condition is compiled from the block's parts and expanded macros. A tuning's fields as `rule`'s 1:1 fields where the block holds them |
 
 A membership recorded by hand, in neither `recorded` nor `desired`, is not drift: deploy warns `sysdig_policy_unrecorded`, and drift reports it as a note. A rule held by no policy in `recorded` is disabled for drift's purposes. A rule whose body is in sync but which a policy no longer holds is `in_sync` as a `rule` and `drifted` as a sysdig_policy_membership.
+
+### Drift read-back
+
+How [drift](../drift.md) reads each kind back. It only reads, and each tenant's policy listing and policy reads are made at most once per run.
+
+- **`rule`.** `GET /api/secure/rules/{id}`, the id from the rule's binding in deployment state. The answer is the rule object: `name`, `description`, `tags`, and `details` with `ruleType`, `append`, `source`, `condition.condition`, `output`, `priority`, `exceptions` and `minimumEngineVersion`. It is compared by the [unchanged check](#unchanged-rules), which ignores what Sysdig writes (`id`, `version`, `origin`, `details.description`, `condition.components`). A rule to disable also reads `GET /api/v2/policies`.
+- **sysdig_falco_definition.** `GET /api/secure/falco/macros/{id}` or `/api/secure/falco/lists/{id}`, the id from `.opentide/states/sysdig-falco/<tenant>.json`. The answer is `{id, name, append, origin, version, condition: {condition}}` for a macro, `items: {items}` in place of `condition` for a list. An enabled entry is expected as the file's (a condition with trailing white space ignored; items in order, so a reorder is `drifted`). An append the file no longer holds is expected absent and is `lingering` while held. A base the file no longer holds is retirable and not read ([sysdig-falco-1.0](sysdig-falco-1.0.md#drift)).
+- **sysdig_policy_membership.** `GET /api/v2/policies/{id}` for each policy desired or recorded for the rule, and the tenant's `GET /api/v2/policies` listing, read for `ruleNames`. One finding per policy desired or recorded: each desired policy holds the rule by name, and no recorded policy that is no longer desired holds it. Under `DISABLEMENT`, no policy of `recorded` ∪ `desired` holds it. A policy listed without `ruleNames` is `unreadable`, and a desired policy the tenant does not list is `missing`. Any other policy that holds the rule is a note, `sysdig_policy_unrecorded`, never drift.
+- **sysdig_policy_name.** `GET /api/v2/policies/{id}` for each policy of `tenants.setup.policies` with a `name` label. The policy's `name` is compared with the label, by the check behind `sysdig_policy_renamed`.
+- **Not found.** For every kind, a `404` whose body names the object's id (a whole-number match) is `missing`. Any other `404`, `401` or `403` is `not_reached`.
+- **Disablement and deletion.** A tuning's disable deletes it, so it is expected absent and `lingering` while held. Another rule expected disabled is in sync when absent. When held, it must pass the unchanged check and be held by no policy recorded in its binding. Under `DELETION`, a rule is in sync only when absent.
+- **Unverified.** The `404` bodies; whether the `GET /api/v2/policies` listing and `GET /api/v2/policies/{id}` answer `ruleNames`; the read form of the Falco `GET` (known only from deploy's own reads).
+
+The fixtures of these read-backs are synthetic: no recorded Sysdig answer exists. They are implemented in opentide (`rule` in #3627, the other kinds in #3628) but not qualified, and the platform's `drift` capability stays `no`.
 
 ### Diagnostics
 
@@ -755,6 +769,7 @@ The 1.0 fixtures ([rule-sysdig-1.0.yaml](../../fixtures/valid/rule-sysdig-1.0.ya
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.18 | 2026-12-13 | [Drift read-back](#drift-read-back): each kind's endpoint, not-found signal and answer, for drift 1.4. In sync is "the tenant holds what the repository defines", no longer "the next deploy would send it nothing" (drift 1.3). The read-backs are implemented (opentide#3627, opentide#3628) but not qualified: the fixtures are synthetic. |
 | 1.17 | 2026-12-13 | [Drift](#drift): the kinds sysdig_policy_membership and sysdig_policy_name, and `rule`, with their key, in sync, read, and reverse mapping ([RFC 0024](../../rfcs/0024-drift-detection.md)). |
 | 1.16 | 2026-12-12 | The organisation's Falco macros and lists are the top-level `[[macros]]` and `[[lists]]` of `platforms/sysdig.toml`, beside the tenants ([sysdig-falco-1.0](sysdig-falco-1.0.md) draft rev. 3, opentidehq/opentide#3560): a separate `platforms/sysdig-falco.toml` (1.13 to 1.15, opentide 1.3.0) is refused with `sysdig_falco_file_moved` and never read. Keys, codes, resolution and deploy are unchanged. |
 | 1.15 | 2026-12-12 | Plan, dry run, and `--json`: a rule row's `policies` gains `unresolved`, the tenant's listed policies a dry run cannot resolve without a committed snapshot. They are resolved by the source's type at deploy, never counted as joins, and a recorded one among them is not shown as a leave. It is empty with a snapshot and in a real run (opentidehq/opentide#3548, #3553). Additive. Schema id unchanged. |
