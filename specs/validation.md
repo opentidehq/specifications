@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.27"
+version: "1.28"
 schema_id: null
 status: normative
 supersedes: null
@@ -71,6 +71,25 @@ In `full` scope, validation MUST read every `*.json` file under `.opentide/state
 | `deployment_state_shape` | error | A shard is unreadable or violates `deployment.state::1.0` |
 | `deployment_state_platform` | error | A shard names a platform that is not state-backed |
 | `deployment_state_uuid_mismatch` | error | A shard's filename and `object_uuid` disagree or are not lowercase canonical |
+
+### Backtest budgets
+
+When `.opentide/configurations/backtest.toml` exists, validation MUST check it, in either scope, against [backtest](backtest.md#validation) and report its codes. `opentide backtest` refuses to run on a file with an `error`-level code (exit 2). `backtest_exception_too_long` and `backtest_exception_expired` compare `expires` with the current UTC date, not a commit date.
+
+| Code | Severity | When |
+|------|----------|------|
+| `backtest_unknown_key` | error | A key `backtest.toml` does not have |
+| `backtest_invalid_value` | error | A file that is not valid TOML, or a value of the wrong type or out of range (a non-canonical rule UUID, a blank `name`, `reason` or `owner`) |
+| `backtest_unknown_selector` | error | A condition names a platform, tenant, status or severity that does not exist |
+| `backtest_missing_key` | error | An override without `name` or `conditions`, or an exception without `name` or `rule` |
+| `backtest_empty_conditions` | error | An override whose `conditions` is empty or has an empty list, or that sets no budget key |
+| `backtest_duplicate_name` | error | Two overrides, or two exceptions, share a `name` |
+| `backtest_peak_below_mean` | error | A resolved budget has `daily_peak < daily_mean` |
+| `backtest_exception_incomplete` | error | An exception without `reason`, `owner`, `expires` or a budget key |
+| `backtest_exception_too_long` | error | `expires` is more than `max_exception_days` after today |
+| `backtest_exception_overlap` | error | Two exceptions for one rule both list a tenant, or both have no `tenants` |
+| `backtest_exception_expired` | warning | `expires` is before today; the exception no longer applies |
+| `backtest_exception_stale` | warning | An exception names a rule absent from the catalogue or a tenant the rule does not deploy to; it applies to nothing |
 
 ### Platform advisories
 
@@ -301,6 +320,7 @@ Validation MAY parallelize per-object work and ID scans; worker count is resolve
 - [metaschema-keywords.md](metaschema-keywords.md) — `tide.vocab`, `tide.meta.deprecation`
 - [platforms/index.md](platforms/index.md) — query validation allowlist, external rule ids
 - [deployment-state.md](deployment-state.md) — shard format and diagnostic codes
+- [backtest.md](backtest.md) — `backtest.toml` and its `backtest_*` codes
 - Object specs — field requirements validated by Pydantic
 
 ## Defaults & overrides
@@ -324,6 +344,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.28 | 2026-12-13 | Validation checks `backtest.toml` and reports the `backtest_*` codes ([backtest](backtest.md#validation), [RFC 0023](../rfcs/0023-backtesting-and-alert-budgets.md)). |
 | 1.27 | 2026-12-11 | In `full` scope, validation reads `.opentide/states/sysdig-falco/*.json` and reports `deployment_state_shape` for a file that breaks `sysdig.falco.state::1.0` (deployment-state 1.16). |
 | 1.26 | 2026-12-11 | The `falco::1.0` invalid fixtures of 1.25 are removed with the object family, withdrawn before any release. The Falco definitions file's codes (`sysdig_falco_config`, `sysdig_falco_tenant`, `falco_definition_name`, `falco_append_condition`, `sysdig_falco_duplicate`, `falco_definition_cycle`) are configuration errors, with their TOML fixtures under `fixtures/platforms/sysdig-falco/` ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md)). |
 | 1.25 | 2026-12-11 | The `falco::1.0` invalid fixtures are listed with their checker codes (`falco_definition_kind`, `falco_append_condition`, `falco_definition_name`, `falco_definition_platform`), as the object's model and workspace family land (falco-1.0 draft rev. 4, opentidehq/opentide#3513). |
