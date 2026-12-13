@@ -6,9 +6,9 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - The read endpoints table links the Sentinel, Datadog and Bitdefender read-backs, now stated in their platform specs, and notes each one. No requirement changes.
 
-## platforms 1.19
+## platforms 1.20
 
-- The Drift note: twelve read-backs are stated in their platform specs and implemented but not qualified (Sentinel, Datadog and Bitdefender join the nine). Every `drift` capability stays `no`.
+- The Drift note: Sentinel, Datadog and Bitdefender join the read-backs stated in their platform specs, implemented but not qualified; the note lists every platform. Every `drift` capability stays `no`.
 
 ## platform-sentinel 1.4
 
@@ -21,6 +21,18 @@ Per-spec change history. Breaking changes require a new spec file version and an
 ## platform-bitdefender 1.6
 
 - Drift read-back: the listing endpoint, the not-found rule, the shape of the answer, the disable and delete expectations, and what is unverified (Bitdefender); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
+## platform-sysdig 1.18
+
+- Drift read-back: each kind's endpoint (`rule`, `sysdig_falco_definition`, `sysdig_policy_membership`, `sysdig_policy_name`), the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified; fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4). In sync is "the tenant holds what the repository defines" (drift 1.3), no longer "the next deploy would send it nothing".
+
+## sysdig-falco 1.0 (draft rev. 5)
+
+- Drift: the read's not-found signal, linked to the read-back in sysdig-1.1.
+
+## platforms 1.19
+
+- The Drift note: Sysdig's read-backs are stated, implemented but not qualified.
 
 ## drift 1.4
 

@@ -276,7 +276,7 @@ sysdig-1.1's snapshot records per name in `macros.json` and `lists.json` `ids` (
 |------|------------|
 | Key | `{kind, name, append}` on a tenant, as the state file `.opentide/states/sysdig-falco/<tenant>.json` keys it |
 | In sync | the entry's condition (trailing white space ignored) or items (in order) equal those the file's enabled entry for that tenant would send ([Lifecycle](#lifecycle)) |
-| Read | `GET /api/secure/falco/macros/{id}` or `/api/secure/falco/lists/{id}`, by the id in the state file |
+| Read | `GET /api/secure/falco/macros/{id}` or `/api/secure/falco/lists/{id}`, by the id in the state file. A `404` whose body names the id is `missing`; any other `404` is `not_reached` ([sysdig-1.1 Drift read-back](sysdig-1.1.md#drift-read-back)) |
 | Directions | both |
 | Reverse mapping | a macro's `condition`, and a list's `items`, to the entry of `platforms/sysdig.toml` for that tenant. `description`, `tenants`, `append` and `enabled` are not expressible |
 
@@ -356,6 +356,7 @@ Fixtures, each the `[[lists]]` and `[[macros]]` tables of a `platforms/sysdig.to
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.0 (draft rev. 5) | 2026-12-13 | [Drift](#drift): the read's not-found signal, and a link to the read-back stated in sysdig-1.1 (drift 1.4). |
 | 1.0 (draft rev. 4) | 2026-12-13 | [Drift](#drift): the kind sysdig_falco_definition with its key, in sync, read, and reverse mapping ([RFC 0024](../../rfcs/0024-drift-detection.md)). |
 | 1.0 (draft rev. 3) | 2026-12-12 | The entries move into the Sysdig platform file: top-level `[[macros]]` and `[[lists]]` of `.opentide/configurations/platforms/sysdig.toml`, with the same keys, codes, resolution, deploy and state. A separate `platforms/sysdig-falco.toml`, the file of revisions 1 and 2 shipped in opentide 1.3.0, is refused with `sysdig_falco_file_moved` and never read (opentidehq/opentide#3560). `opentide setup --sysdig` keeps the entries when it rewrites the file. |
 | 1.0 (draft rev. 2) | 2026-12-12 | Offline, `sysdig_falco_base_missing` and `sysdig_falco_name_taken` follow `falco_unknown_macro`: an error on a tenant with a committed snapshot, a warning on one without; deploy's preflight stays an error. This was "error (warning offline)", which opentide's offline check did not follow for `sysdig_falco_base_missing` (opentidehq/opentide#3493 audit). |
