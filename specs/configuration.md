@@ -1,6 +1,6 @@
 ---
 spec: configuration
-version: "1.2"
+version: "1.3"
 schema_id: null
 status: normative
 supersedes: null
@@ -47,6 +47,7 @@ If bundled config lacks `global`, `paths` is aliased to `global`. If `platforms`
 | `documentation.toml` | Yes | Documentation generation settings |
 | `platforms/*.toml` | Yes | Per-platform connection and behavior, tenants, and [`[[modifiers]]`](modifiers.md) |
 | `drift.toml` | Yes | The drift policy: the direction per object kind, platform, tenant or field ([drift](drift.md#the-drift-policy), `drift.policy::1.0`) |
+| `backtest.toml` | Yes | Alert budgets: `[backtest]`, `[budget]`, `[[overrides]]` and `[[exceptions]]` ([backtest](backtest.md#the-budget-file), `backtest.policy::1.0`) |
 | `sharing.toml` | Yes | Every sharing integration block (`[[misp]]`), in one file |
 | `sharing/*` | **No** | Not a configuration location. Sharing blocks live in `sharing.toml`. |
 | Vocabulary `.vocab.toml` | **No** | Canonical in `specifications/vocabularies/` |
@@ -75,6 +76,12 @@ The generated file's header `regenerate with` line records the flags, and a rege
 
 The drift policy, `drift.toml`, is read from `.opentide/configurations/drift.toml` and is merged like any file there. Its keys, and the code `drift_policy_invalid`, are in [drift](drift.md#the-drift-policy).
 
+### Backtest
+
+The budget file, `backtest.toml`, is read from `.opentide/configurations/backtest.toml`. Its tables merge key by key like any file here; its `[[overrides]]` and `[[exceptions]]` merge entry by entry on `name`: unlike `sharing.toml`'s entries, which merge key by key, an entry whose name an earlier layer has replaces that entry whole, in place, keeping its position, and a new name is appended after the earlier layers' entries. In CI it is read from the trusted configuration. Its keys and codes are in [backtest](backtest.md#the-budget-file).
+
+A tenant in a platform file may carry `[tenants.backtest]`: `native_jobs` (Datadog) and a credential for backtests that replaces the tenant's `setup` credentials for them alone ([backtest](backtest.md#safety-and-cost)).
+
 ### Configuration discovery
 
 - Top-level `.toml` files in a configuration directory map to keys by filename (without `.toml`).
@@ -95,10 +102,11 @@ Path values in merged configuration MUST resolve to absolute paths, including le
 - [sharing.md](sharing.md) — single-file `sharing.toml`, integration arrays merged by `name`
 - [visibility.md](visibility.md) — `visibility.toml`, `visibility::1.0`
 - [drift.md](drift.md) — `drift.toml`, `drift.policy::1.0`, and the drift job's options
+- [backtest.md](backtest.md) — `backtest.toml`, `backtest.policy::1.0`, and `[tenants.backtest]`
 
 ## Defaults & overrides
 
-Package defaults ship in the PyPI wheel (`get_data_root()`). Clients deep-merge overrides from `.opentide/configurations/`. Scalar values replace; nested tables merge recursively; arrays replace. The one exception is `sharing.toml`, whose top-level arrays of tables merge entry by entry on `name` ([sharing.md](sharing.md)).
+Package defaults ship in the PyPI wheel (`get_data_root()`). Clients deep-merge overrides from `.opentide/configurations/`. Scalar values replace; nested tables merge recursively; arrays replace. The exceptions are `sharing.toml`, whose top-level arrays of tables merge entry by entry on `name` ([sharing.md](sharing.md)), and `backtest.toml`'s `[[overrides]]` and `[[exceptions]]`, which merge on `name` too, each entry replaced whole ([Backtest](#backtest)).
 
 ## Examples
 
@@ -108,6 +116,7 @@ Platform override pattern: `.opentide/configurations/platforms/sentinel.toml` wi
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.3 | 2026-12-13 | `backtest.toml` joins the overridable files; its `[[overrides]]` and `[[exceptions]]` merge by `name`; `[tenants.backtest]` in platform files ([backtest](backtest.md), [RFC 0023](../rfcs/0023-backtesting-and-alert-budgets.md)). |
 | 1.2 | 2026-12-13 | `drift.toml` joins the overridable files; the pipeline's [drift options](#drift-options) of `opentide setup ci --drift` ([drift](drift.md), [RFC 0024](../rfcs/0024-drift-detection.md)). |
 | 1.1 | 2026-12-10 | A platform file's `[[modifiers]]` follow [modifiers](modifiers.md) ([RFC 0026](../rfcs/0026-typed-tenant-modifiers.md)). |
 | 1.0 | 2026-09-28 | `sharing.toml` is overridable; its integration arrays (`[[misp]]`) merge by `name`. `sharing/` is not a configuration location. |

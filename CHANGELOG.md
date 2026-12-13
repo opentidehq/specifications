@@ -11,7 +11,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Indirect coverage: each indirect objective has one reason (`owns` when it owns a signal in S, else `shares`) and lists `S ∩ effective_signals` as its via-signals.
 - `fixtures/cross-object/signal-reuse/`: two workspaces with hand-written expected diagnostics, coverage, implementing rules and MISP relations; `scripts/test_rfc_0011.py` checks a reference reading of the rules against them.
 
-## validation 1.28
+## validation 1.29
 
 - [Signal bindings](specs/validation.md#signal-bindings): the `objective::1.1` codes (`binding_requires_1_1`, `signal_entry_mixed`, `invalid_uuid`, `invalid_ref`, `self_signal`, `duplicate_signal`, `signal_tlp`, `duplicate_id`), their order, checks and paths.
 
@@ -27,6 +27,21 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - History rows: `objective::1.1` is normative. No field change.
 
+## backtest 1.0
+
+- New spec from accepted [RFC 0023](rfcs/0023-backtesting-and-alert-budgets.md) (revision 3): `opentide backtest` counts the alerts a rule would have raised on each tenant it deploys to, over whole UTC days, and checks them against alert budgets in `backtest.toml` (`backtest.policy::1.0`): one `[budget]`, `[[overrides]]` in file order, expiring `[[exceptions]]`. The bundled file fails nothing; `breach = "error"` turns on a fail-closed gate. Statuses, levels, exit codes, fidelity (`native`, `replayed`, `estimated`), lower bounds, the command's output, the CI step, safety, calibration, and each platform's target fidelity.
+
+## configuration 1.3
+
+- `backtest.toml` joins the overridable files; its `[[overrides]]` and `[[exceptions]]` merge by `name`; `[tenants.backtest]` in platform files.
+
+## platforms 1.21
+
+- A `backtest` column in the capability matrix, `no` for every platform until its backtester lands; target fidelities in the note.
+
+## validation 1.28
+
+- Validation checks `backtest.toml` and reports the `backtest_*` codes.
 ## drift 1.6
 
 - Read-back conformance fixtures for every platform with a read-back are in `fixtures/drift/<platform>/` (synthetic, copied from opentide at a named commit, with the three Sysdig kinds).

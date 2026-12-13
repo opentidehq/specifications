@@ -457,7 +457,7 @@ opentide adds, in its own tests:
 | `specs/objects/objective-1.1.md` | New normative spec. `schema_id: objective::1.1`. Definition or binding. Library, owner, TLP, effective set. |
 | [specs/objects/objective-1.0.md](../specs/objects/objective-1.0.md) | Unchanged field tables. History row and relationship pointer: bindings are `objective::1.1`. Status stays `normative`. |
 | [specs/objects/rule-1.0.md](../specs/objects/rule-1.0.md), [rule-1.1.md](../specs/objects/rule-1.1.md) | `detection_model` names the direct DOM, or a signal and its owning DOM. The objective may be `objective::1.0` or `objective::1.1`. Indirect DOMs are derived. Field table unchanged. |
-| [specs/validation.md](../specs/validation.md) | 1.28: a "Signal bindings" section with the codes above, their precedence and paths. A binding on `objective::1.0` fails schema. Checker vs `opentide validate` split. |
+| [specs/validation.md](../specs/validation.md) | 1.29: a "Signal bindings" section with the codes above, their precedence and paths. A binding on `objective::1.0` fails schema. Checker vs `opentide validate` split. |
 | [specs/metaschema-keywords.md](../specs/metaschema-keywords.md) | `signal` model vocabulary. Binding key on the 1.1 metaschema only. Objective vocabulary lists both revisions, with every signal defined under them. |
 | [specs/workspace.md](../specs/workspace.md) | Artifact rows `objective.1.1.schema.json` and `objective.1.1.template.yaml`. |
 | [schemas/pins/objective.toml](../schemas/pins/objective.toml) | `["objective::1.1"]` copies the `objective::1.0` pins. |

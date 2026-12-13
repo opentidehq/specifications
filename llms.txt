@@ -20,6 +20,7 @@
 - specs/deployment.md
 - specs/deployment-state.md (schema_id: deployment.state::1.0)
 - specs/drift.md (schema_id: drift.policy::1.0)
+- specs/backtest.md (schema_id: backtest.policy::1.0)
 - specs/metaschema-keywords.md
 - specs/platforms/index.md
 - specs/platforms/sentinel-1.0.md (schema_id: platform::sentinel::1.0)
@@ -69,6 +70,7 @@
 - schemas/misp/opentide.definition.json: Pinned upstream MISP opentide object template (version 5)
 - fixtures/sharing/: Sharing TOML and golden MISP Event JSON
 - fixtures/drift/: Drift policy fixtures (valid and invalid drift.toml) and read-back conformance fixtures
+- fixtures/backtest/: backtest.toml fixtures (valid, invalid, warning), budget resolution and status cases, and their catalogue
 - fixtures/deployment/: Deployment-state conformance fixtures (shards and rules with legacy external-id keys)
 - fixtures/valid/: Valid conformance YAML
 - fixtures/platforms/: Per-platform rule-block examples
@@ -89,6 +91,7 @@
 - rfcs/0010-deployment-external-ids.md
 - rfcs/0011-signal-reuse.md
 - rfcs/0012-rule-document-shape.md
+- rfcs/0023-backtesting-and-alert-budgets.md
 - rfcs/0024-drift-detection.md
 
 ## Agent skills
