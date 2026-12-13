@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "interval",
+      "kind": "missing",
+      "expected": "5m",
+      "observed": null
+    }
+  ]
+}

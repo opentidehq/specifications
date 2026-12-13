@@ -2,6 +2,11 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## drift 1.5
+
+- Read-back conformance fixtures for every platform with a read-back are in `fixtures/drift/<platform>/` (synthetic, copied from opentide at a named commit, with the three Sysdig kinds).
+- `expected/<case>.json` is `{state, differences}`: `state` is a States value, and `differences` is non-empty exactly when `state` is `drifted`. It replaces `{in_sync, differences}`. The Sysdig layouts (rule, Falco definition, policy name, membership as an array of findings) are described in Fixtures.
+
 ## platform-sentinel-one 1.2
 
 - Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (SentinelOne); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).

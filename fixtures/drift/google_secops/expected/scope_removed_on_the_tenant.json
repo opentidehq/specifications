@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "scope",
+      "kind": "changed",
+      "expected": "analysts",
+      "observed": ""
+    }
+  ]
+}

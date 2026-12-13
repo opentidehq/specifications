@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "details.priority",
+      "kind": "changed",
+      "expected": "WARNING",
+      "observed": "CRITICAL"
+    }
+  ]
+}

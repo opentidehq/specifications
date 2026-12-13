@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "expected": "Word starts a shell",
+      "kind": "changed",
+      "observed": "Edited in the console",
+      "path": "description"
+    }
+  ]
+}

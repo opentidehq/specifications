@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "remediation_steps",
+      "kind": "added",
+      "expected": null,
+      "observed": "Isolate the host."
+    }
+  ]
+}

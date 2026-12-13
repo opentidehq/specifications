@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "alert\\.suppress\\.period",
+      "kind": "changed",
+      "expected": "",
+      "observed": "1h"
+    }
+  ]
+}

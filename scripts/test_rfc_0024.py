@@ -32,6 +32,12 @@ POLICY_KEYS = {"kind", "platform", "tenant", "fields", "direction"}
 STATES = ["in_sync", "inflight", "drifted", "missing", "lingering", "not_deployed", "unreadable", "not_reached", "unsupported"]
 CODES = ["drift_found", "drift_incomplete", "drift_policy_invalid", "drift_unresolved", "drift_fix_failed", "drift_fix_invalid", "planned"]
 DIFF_KINDS = {"changed", "missing", "added"}
+# drift 1.5: every platform with a read-back, and the Sysdig kinds, has a fixture directory.
+READBACK_DIRS = [
+    "bitdefender", "carbon_black_cloud", "crowdstrike", "datadog", "elastic", "exabeam", "google_secops", "graylog",
+    "harfanglab", "microsoft_defender", "sentinel", "sentinel_one", "splunk", "sysdig", "sysdig_falco_definition",
+    "sysdig_policy_membership", "sysdig_policy_name",
+]
 
 
 class PolicyError(Exception):
@@ -252,7 +258,7 @@ class SpecTextTests(unittest.TestCase):
 
     def test_spec_header(self) -> None:
         text = _read(SPEC)
-        for line in ('spec: drift', 'version: "1.4"', "schema_id: drift.policy::1.0", "status: normative"):
+        for line in ('spec: drift', 'version: "1.5"', "schema_id: drift.policy::1.0", "status: normative"):
             self.assertIn(line, text)
 
     def test_allow_drift_exits_zero_without_a_failure(self) -> None:
@@ -366,9 +372,9 @@ class SpecTextTests(unittest.TestCase):
             self.assertIn(part, text)
 
     def test_indexes(self) -> None:
-        self.assertIn("| Drift detection | 1.4 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| Drift detection | 1.5 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |", _read(ROOT / "SPECS.md"))
         changelog = _read(ROOT / "CHANGELOG.md")
-        for heading in ("drift 1.0", "workspace 1.12", "configuration 1.2", "deployment 1.9", "deployment 1.10", "deployment-state 1.17", "platforms 1.16", "platforms 1.17", "workspace 1.13", "drift 1.3", "drift 1.4", "platforms 1.18", "platform-sysdig 1.17"):
+        for heading in ("drift 1.0", "workspace 1.12", "configuration 1.2", "deployment 1.9", "deployment 1.10", "deployment-state 1.17", "platforms 1.16", "platforms 1.17", "workspace 1.13", "drift 1.3", "drift 1.4", "drift 1.5", "platforms 1.18", "platform-sysdig 1.17"):
             self.assertIn(f"\n## {heading}\n", changelog)
         index = _read(ROOT / "specs" / "platforms" / "index.md")
         self.assertIn("| Drift |", index)
@@ -397,37 +403,54 @@ def check_readback_fixtures(root: Path, case: unittest.TestCase) -> int:
             mapping = json.loads(_read(platform / "cases.json")) if (platform / "cases.json").is_file() else {}
             case.assertIsInstance(mapping, dict)
             for name, entry in mapping.items():
-                case.assertEqual(set(entry) - {"compiled"}, set(), name)
-                case.assertIsInstance(json.loads(_read(platform / "compiled" / f"{entry['compiled']}.json")), dict, name)
+                case.assertEqual(set(entry) - {"compiled", "input", "disabled", "expect", "scope"}, set(), name)
+                if "compiled" in entry:
+                    case.assertIsInstance(json.loads(_read(platform / "compiled" / f"{entry['compiled']}.json")), (dict, list), name)
             cases = sorted((platform / "held").glob("*.json"))
             if any(held.stem not in mapping for held in cases):
-                case.assertIsInstance(json.loads(_read(platform / "compiled.json")), dict, "cases without a mapping need compiled.json")
+                case.assertIsInstance(json.loads(_read(platform / "compiled.json")), (dict, list), "cases without a mapping need compiled.json")
             case.assertTrue(cases, "no held bodies")
             for held in cases:
                 json.loads(_read(held))
                 expected_path = platform / "expected" / held.name
                 case.assertTrue(expected_path.is_file(), f"no expected/{held.name}")
                 expected = json.loads(_read(expected_path))
-                case.assertEqual(set(expected), {"in_sync", "differences"}, held.name)
-                case.assertIsInstance(expected["in_sync"], bool)
-                diffs = expected["differences"]
-                case.assertIsInstance(diffs, list)
-                case.assertEqual(expected["in_sync"], not diffs, f"{held.name}: in_sync iff no differences")
-                for diff in diffs:
-                    case.assertIsInstance(diff, dict)
-                    case.assertEqual(set(diff) - {"path", "kind", "expected", "observed"}, set(), held.name)
-                    parse_path(diff["path"])
-                    case.assertIn(diff.get("kind"), DIFF_KINDS)
+                # drift 1.5: `{state, differences}`; sysdig_policy_membership is an array of findings with a `key` and `notes`.
+                findings = expected if isinstance(expected, list) else [expected]
+                case.assertTrue(findings, held.name)
+                if isinstance(expected, list):
+                    case.assertEqual(platform.name, "sysdig_policy_membership", f"{held.name}: only membership is an array")
+                for finding in findings:
+                    case.assertIsInstance(finding, dict, held.name)
+                    required = {"state", "differences"}
+                    allowed = required | ({"key", "notes"} if isinstance(expected, list) else set())
+                    case.assertTrue(required <= set(finding) <= allowed, f"{held.name}: keys {sorted(finding)}")
+                    case.assertIn(finding["state"], STATES, held.name)
+                    diffs = finding["differences"]
+                    case.assertIsInstance(diffs, list)
+                    case.assertEqual(finding["state"] == "drifted", bool(diffs), f"{held.name}: differences non-empty exactly when drifted")
+                    for diff in diffs:
+                        case.assertIsInstance(diff, dict)
+                        case.assertEqual(set(diff) - {"path", "kind", "expected", "observed"}, set(), held.name)
+                        parse_path(diff["path"])
+                        case.assertIn(diff.get("kind"), DIFF_KINDS)
             for expected_path in (platform / "expected").glob("*.json"):
                 case.assertTrue((platform / "held" / expected_path.name).is_file(), f"no held/{expected_path.name}")
             for reverse in sorted((platform / "reverse").glob("*.json")):
                 case.assertEqual(set(json.loads(_read(reverse))), {"field", "held", "text"}, reverse.name)
+            readme = _read(platform / "README.md") if (platform / "README.md").is_file() else ""
+            case.assertIn("synthetic", readme, "README states the fixtures are synthetic")
+            case.assertRegex(readme, r"at commit `[0-9a-f]{40}`", "README names the opentide commit")
     return len(platforms)
 
 
 class ReadbackFixtureTests(unittest.TestCase):
     def test_readback_fixtures(self) -> None:
         check_readback_fixtures(FIXTURES, self)
+
+    def test_every_platform_directory_is_present(self) -> None:
+        present = sorted(p.name for p in FIXTURES.iterdir() if p.is_dir() and p.name != "policy")
+        self.assertEqual(present, sorted(READBACK_DIRS))
 
     def test_checker_rejects_a_bad_fixture(self) -> None:
         import tempfile
@@ -438,10 +461,13 @@ class ReadbackFixtureTests(unittest.TestCase):
             (platform / "expected").mkdir()
             (platform / "compiled.json").write_text('{"enabled": true}')
             (platform / "held" / "disabled.json").write_text('{"enabled": false}')
-            good = {"in_sync": False, "differences": [{"path": "enabled", "kind": "changed", "expected": True, "observed": False}]}
+            good = {"state": "drifted", "differences": [{"path": "enabled", "kind": "changed", "expected": True, "observed": False}]}
             (platform / "expected" / "disabled.json").write_text(json.dumps(good))
+            with self.assertRaises(AssertionError):  # no README
+                check_readback_fixtures(Path(tmp), unittest.TestCase())
+            (platform / "README.md").write_text("synthetic, copied from opentide at commit `" + "a" * 40 + "`")
             self.assertEqual(check_readback_fixtures(Path(tmp), self), 1)
-            bad = {"in_sync": True, "differences": good["differences"]}
+            bad = {"state": "in_sync", "differences": good["differences"]}
             (platform / "expected" / "disabled.json").write_text(json.dumps(bad))
             with self.assertRaises(AssertionError):
                 check_readback_fixtures(Path(tmp), unittest.TestCase())

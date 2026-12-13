@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "alert\\.expires",
+      "kind": "changed",
+      "expected": "24h",
+      "observed": "48h"
+    }
+  ]
+}

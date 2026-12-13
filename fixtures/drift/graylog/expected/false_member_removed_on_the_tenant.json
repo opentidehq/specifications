@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "config.use_cron_scheduling",
+      "kind": "missing",
+      "expected": false,
+      "observed": null
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "expected": "cmd.exe starting powershell.exe.",
+      "kind": "changed",
+      "observed": "Edited in the console.",
+      "path": "description"
+    }
+  ]
+}
