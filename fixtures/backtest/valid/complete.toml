@@ -9,8 +9,8 @@ daily_mean = 5                 # default; mean alerts a day over the window
 daily_peak = 25                # default; alerts on the busiest UTC day
 max_increase = 2               # not set by default; alerts a day a change may add over the base
 breach = "error"               # default "warning"; "error" | "warning" | "info" | "off"
-unmeasured = "error"           # default: as breach; incomplete or unreachable results
-estimated_breach = "warning"   # default: as breach; an over-budget result graded estimated
+# unmeasured = "error"         # default: as breach; incomplete or unreachable results
+estimated_breach = "warning"   # default: as breach; an over-budget estimate, never above breach
 grandfather = true             # default; a rule already over budget may change if it gets no worse
 
 # Overrides apply top to bottom; each sets only the keys it names. Broad first, specific last.
@@ -30,8 +30,7 @@ daily_peak = 40
 [[overrides]]
 name = "informational"         # last: not triaged, so never gated, whatever matched above
 conditions = { severity = ["Informational"] }
-breach = "off"
-unmeasured = "off"
+breach = "off"                 # unmeasured follows it; estimated_breach is capped by it
 
 [[exceptions]]
 name = "DET-1432"

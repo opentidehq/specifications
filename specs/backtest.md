@@ -172,9 +172,10 @@ expires = 2027-01-15
 | `estimated_breach` | level | as `breach` | The level of an over-budget result whose fidelity is `estimated`. Never above `breach`. |
 | `grandfather` | boolean | `true` | Hold a rule that is already over budget on the base branch to "no worse" ([Adopting the gate](#adopting-the-gate)). |
 
-A level is `"error"`, `"warning"`, `"info"` or `"off"`. A key not set and with no default
+A level is `"error"`, `"warning"`, `"info"` or `"off"`, ordered `off` < `info` < `warning` < `error`. A key not set and with no default
 (`max_increase`) is not checked; "as `breach`" means the key takes the resolved `breach` of the same
-result, after every override and the exception. Durations are written `"30m"`, `"1h"`, `"14d"`.
+result, after every override and the exception. Durations are a positive whole number and a unit, `m`, `h` or `d`: `"30m"`, `"1h"`, `"14d"`.
+`flags` are free text and are not checked against a list.
 
 **`[[overrides]]`**
 
@@ -222,7 +223,7 @@ Each rule × tenant result gets one budget:
    later one wins.
 3. Apply the rule's exception for that tenant, if there is one that has not expired, the same way.
 4. Resolve `unmeasured` and `estimated_breach` that no step set to the resulting `breach`, and cap
-   `estimated_breach` at `breach`. A value a step set explicitly stays: `unmeasured = "error"` in
+   `estimated_breach` at `breach` (a higher value is lowered to it; its source is then `as breach`). A value a step set explicitly stays: `unmeasured = "error"` in
    `[budget]` does not follow a later override's `breach = "off"`, which is why the complete file
    leaves it to its default.
 
@@ -233,7 +234,8 @@ gets `daily_mean = 10` and `daily_peak = 40`, because `emea-splunk` comes after 
 entry can turn an informational rule's `breach` back on.
 
 When an exception for every tenant and one with `tenants` both match a rule and tenant, the one
-with `tenants` applies. Two exceptions that both list the tenant, or two for every tenant, are an
+with `tenants` applies; if it has expired, the one for every tenant applies, and the result still
+carries `exception_expired`. Overlap is checked whatever the expiry dates. Two exceptions that both list the tenant, or two for every tenant, are an
 error (`backtest_exception_overlap`).
 
 Every result records where each key came from (`budget.from`), and `opentide backtest --plan`
@@ -245,7 +247,7 @@ Rare parent of rundll32 on splunk-soc-emea
   daily_peak        40       override emea-splunk
   max_increase      2        [budget]
   breach            error    [budget]
-  unmeasured        error    [budget]
+  unmeasured        error    as breach
   estimated_breach  warning  [budget]
 ```
 
@@ -336,7 +338,7 @@ A change to one of them is in the diff, and the report names the override it sel
 | Code | Level | When | Failing example |
 |------|-------|------|-----------------|
 | `backtest_unknown_key` | error | A key the tables above do not have. | `[budget] alerts_per_day = 5` |
-| `backtest_invalid_value` | error | A value of the wrong type or out of range: a level, a duration, a number, a date. | `breach = "fail"` |
+| `backtest_invalid_value` | error | A file that is not valid TOML, or a value of the wrong type or out of range: a level, a duration, a number, a date, a rule UUID, an empty `reason` or `owner`. | `breach = "fail"` |
 | `backtest_unknown_selector` | error | A condition names a platform, tenant, status or severity that does not exist. | `conditions = { severity = ["high"] }` |
 | `backtest_missing_key` | error | An override without `name` or `conditions`, or an exception without `name` or `rule`. | `[[overrides]]` with only `daily_mean = 2` |
 | `backtest_empty_conditions` | error | An override whose `conditions` is empty or has an empty list, or that sets no budget key. | `conditions = {}` |
@@ -558,7 +560,7 @@ Each rule × tenant result has exactly one status. The first that applies, from 
 | `unreachable` | The tenant could not be queried: credentials refused, network, platform error. | `unmeasured` |
 | `unsupported` | No backtest for the platform or the rule's type. | `info` |
 | `would_deactivate` | The platform would have disabled the rule: a guardrail was crossed ([The alert model](#the-alert-model)). Never excepted. | `breach` (`estimated_breach` when `estimated`), but never below `warning` |
-| `excepted` | An exception applies, the result would be `over` without it, and with it the result is within budget or the exception sets `breach = "off"`. | `info` |
+| `excepted` | An exception applies, the result would be `over` without it, and with it the result is within budget or its resolved `breach` is `off`. | `info` |
 | `grandfathered` | Over budget, already over on the base, and no worse ([Adopting the gate](#adopting-the-gate)). | its level as `over`, but never above `warning` |
 | `over` | A budget key is breached: `daily_mean`, `daily_peak` or `max_increase` (a lower bound counts: more data can only add alerts). | `breach`; `estimated_breach` when the result is `estimated` and not a lower bound |
 | `incomplete` | A lower bound within budget, or an effective window under 3 days ([The window](#the-window), [Completeness](#completeness)). | `unmeasured` |
