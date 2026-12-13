@@ -3,7 +3,7 @@
 - **RFC:** 0023
 - **Title:** Backtesting and alert budgets
 - **Author:** opentide maintainers
-- **Status:** draft
+- **Status:** accepted
 - **Created:** 2026-12-03, first drafted in opentidehq/opentide as `docs/internal/rfc-backtest-alert-budgets.md` ([opentide#2568](https://github.com/opentidehq/opentide/pull/2568), closed in favour of this RFC)
 - **Revised:** 2026-12-04, after a full review: a simpler `backtest.toml`, corrected platform facts, and the implementation detail moved to an appendix ([Appendix C](#appendix-c-changes-from-the-first-draft))
 - **Revised:** 2026-12-13, rev. 3, after two independent reviews (usability; platform facts against opentide `70f2bac`): one switch turns the gate on, fewer keys, statuses and fidelities, and a position on every design question ([Appendix D](#appendix-d-changes-in-revision-3))
@@ -12,7 +12,7 @@
 - **Related:** [RFC 0010](0010-deployment-external-ids.md) (deployment state, which calibration reads), the platform RFCs [0007](0007-elastic-security-platform.md), [0014](0014-sysdig-falco-platform.md) to [0019](0019-google-secops-yara-l.md), [0021](0021-defender-graph-beta-detection-rules.md) and [0022](0022-datadog-cloud-siem-platform.md) (the blocks whose schedules and alert models this reads)
 - **Implementation:** opentidehq/opentide, to be tracked once accepted: the `opentide backtest` command, MCP `backtest_rule`, SDK `Connection.backtest`
 
-This RFC is a **draft**. It changes no spec, fixture or schema. On acceptance, the specs it names in [Affected specs](#1-affected-specs) land with their fixtures, `SPECS.md` and `CHANGELOG.md`.
+This RFC is **accepted** (revision 3). Its normative text is [`specs/backtest.md`](../specs/backtest.md) 1.0, which landed with the specs named in [Affected specs](#1-affected-specs), their fixtures, `SPECS.md` and `CHANGELOG.md`. Where this RFC and the spec differ, the spec wins.
 
 Research was done on 2026-12-03 against:
 
@@ -40,7 +40,7 @@ production: it deploys, it fires, someone tunes it. This RFC moves that measure 
   `backtest.toml` holds one default `[budget]` and any number of named `[[overrides]]` scoped by
   platform, tenant, severity, status or flags. Overrides apply top to bottom, as in
   `.gitattributes`. A budget for one rule is always an **exception**: a reason, an owner and an
-  expiry date at most 90 days out.
+  expiry date at most `max_exception_days` (90) out.
 - **One switch turns the gate on.** The bundled default reports and fails nothing. `breach =
   "error"` fails a pull request whose rule is over budget, and, unless `unmeasured` says otherwise,
   one whose rule could not be measured reliably: a check that cannot count never passes by default.
@@ -141,7 +141,8 @@ The normative core that `specs/backtest.md` states, in RFC 2119 terms:
   jobs) (9).
 - A backtest of a rule on a tenant MUST use the block and query text the deploy sends that tenant,
   after its modifiers and exclusions.
-- Every result MUST carry its fidelity, its effective window and its status.
+- Every result MUST carry its status and level; every measured result its fidelity and effective
+  window (`fidelity` is null for `skipped`, `unreachable` and `unsupported`).
 - A result whose count is known to be too low MUST be reported as a lower bound. A lower bound
   within budget MUST NOT be reported as `within`.
 - Budget resolution MUST follow 4.4: the budget depends only on the configuration, the rule and the
@@ -238,8 +239,8 @@ daily_mean = 5                 # default; mean alerts a day over the window
 daily_peak = 25                # default; alerts on the busiest UTC day
 max_increase = 2               # not set by default; alerts a day a change may add over the base
 breach = "error"               # default "warning"; "error" | "warning" | "info" | "off"
-unmeasured = "error"           # default: as breach; incomplete or unreachable results
-estimated_breach = "warning"   # default: as breach; an over-budget result graded estimated
+# unmeasured = "error"         # default: as breach; incomplete or unreachable results
+estimated_breach = "warning"   # default: as breach; an over-budget estimate, never above breach
 grandfather = true             # default; a rule already over budget may change if it gets no worse
 
 # Overrides apply top to bottom; each sets only the keys it names. Broad first, specific last.
@@ -259,8 +260,7 @@ daily_peak = 40
 [[overrides]]
 name = "informational"         # last: not triaged, so never gated, whatever matched above
 conditions = { severity = ["Informational"] }
-breach = "off"
-unmeasured = "off"
+breach = "off"                 # unmeasured follows it; estimated_breach is capped by it
 
 [[exceptions]]
 name = "DET-1432"
@@ -281,7 +281,7 @@ expires = 2027-01-15
 |-----|------|---------|---------|
 | `window` | duration, whole days, 1d–90d | `"14d"` | Length of the window (5.2). `--window` overrides it. |
 | `max_queries_per_rule` | integer ≥ 1 | `200` | Queries per rule per tenant before runs are sampled (5.6). |
-| `timeout` | duration | `"30m"` | Wall-clock bound for the whole command. Results not finished by then are `incomplete` (`timed_out`). |
+| `timeout` | duration | `"30m"` | Wall-clock bound for the whole command. Results not finished by then are lower bounds (`timed_out`). |
 | `max_exception_days` | integer, 1–365 | `90` | The furthest `expires` may be from the day it is validated (4.5). |
 
 **`[budget]`, and the same keys in `[[overrides]]` and `[[exceptions]]`**
@@ -291,7 +291,7 @@ expires = 2027-01-15
 | `daily_mean` | number ≥ 0 | `5` | Mean alerts a day over the effective window. |
 | `daily_peak` | integer ≥ 0 | `25` | Alerts on the busiest whole UTC day. Catches a bursty rule that a mean hides. MUST be ≥ `daily_mean` once resolved. |
 | `max_increase` | number ≥ 0 | not set | How many alerts a day a change may add to `daily_mean` over the rule's base version on the same tenant and window. Not checked for a rule, or a tenant, with no base. |
-| `breach` | level | `"warning"` | The level of a result over this budget. |
+| `breach` | level | `"warning"` | The level of a result over this budget. `"off"` still evaluates every limit; a breach is `over` at level `off`. |
 | `unmeasured` | level | as `breach` | The level of a result that could not be counted reliably: `incomplete` or `unreachable` (6.1). |
 | `estimated_breach` | level | as `breach` | The level of an over-budget result whose fidelity is `estimated`. Never above `breach`. |
 | `grandfather` | boolean | `true` | Hold a rule that is already over budget on the base branch to "no worse" (4.6). |
@@ -308,16 +308,16 @@ result, after every override and the exception. Durations are written `"30m"`, `
 | `conditions` | table | yes | Which results it applies to (below). |
 | budget keys | as above | at least one | The keys it sets. |
 
-**`conditions`**: the keys `status`, `flags` and `tenants` mean what they mean in
-[`[[modifiers]]`](https://github.com/opentidehq/specifications/blob/main/specs/modifiers.md), with
-three more:
+**`conditions`**: `status`, `flags` and `tenants` mean what they mean in
+[`[[modifiers]]`](https://github.com/opentidehq/specifications/blob/main/specs/modifiers.md);
+`platforms` and `severity` are added:
 
 | Key | Type | Matches |
 |-----|------|---------|
 | `platforms` | list of platform ids | The result's platform. |
 | `tenants` | list of tenant names | The result's tenant, on any platform unless `platforms` narrows it. |
 | `severity` | list of `Informational`, `Low`, `Medium`, `High`, `Critical` (exact case) | The rule's severity. |
-| `status` | list of status names (`DEVELOPMENT`, `PRODUCTION`, …) | The block's status. |
+| `status` | list of status names (`DEVELOPMENT`, `PRODUCTION`, …) | The block's own status, not the strategy it is measured under (5.1). |
 | `flags` | list of flags | Any one of the listed flags on the block. |
 
 A condition matches when every key it sets matches, and a key matches when any of its values does.
@@ -331,7 +331,7 @@ no `rules` condition: a budget for one rule is an exception, with its reason, ow
 | `name` | string | yes | Unique in the file; a ticket id works well. |
 | `rule` | rule UUID | yes | One rule. An exception never covers a condition. |
 | `tenants` | list of tenant names | no | Narrows it to these tenants. |
-| budget keys | as above | at least one | The budget while it lasts. `breach = "off"` lifts every limit; the rule is still measured and reported. |
+| budget keys | as above | at least one | The budget while it lasts. `breach = "off"` lifts every limit: a breach is still measured, at level `off`. |
 | `reason` | string | yes | Why the volume is acceptable. |
 | `owner` | string | yes | Who answers for it. |
 | `expires` | date | yes | The last day it applies, at most `max_exception_days` away. |
@@ -346,7 +346,9 @@ Each rule × tenant result gets one budget:
    later one wins.
 3. Apply the rule's exception for that tenant, if there is one that has not expired, the same way.
 4. Resolve `unmeasured` and `estimated_breach` that no step set to the resulting `breach`, and cap
-   `estimated_breach` at `breach`.
+   `estimated_breach` at `breach`. A value a step set explicitly stays: `unmeasured = "error"` in
+   `[budget]` does not follow a later override's `breach = "off"`, which is why the complete file
+   leaves it to its default.
 
 This is the rule `.gitattributes` and `.editorconfig` follow, so it reads top to bottom: put broad
 overrides first and specific ones last. In 4.2, a High-severity Splunk rule on `splunk-soc-emea`
@@ -354,7 +356,9 @@ gets `daily_mean = 10` and `daily_peak = 40`, because `emea-splunk` comes after 
 `precise-high` last to make severity win instead. `informational` comes last so that no later
 entry can turn an informational rule's `breach` back on.
 
-Two exceptions that match the same rule and tenant are an error (`backtest_exception_overlap`).
+When an exception for every tenant and one with `tenants` both match a rule and tenant, the one
+with `tenants` applies. Two exceptions that both list the tenant, or two for every tenant, are an
+error (`backtest_exception_overlap`).
 
 Every result records where each key came from (`budget.from`), and `opentide backtest --plan`
 prints it without a tenant:
@@ -377,8 +381,11 @@ expiry. It is how a rule that is noisy by design merges.
 - **It lands first.** In CI, budgets and exceptions come from the trusted configuration, the
   default branch's copy that `opentide setup ci` restores before any credential is used
   (`trusted_config`). A pull request therefore cannot raise its own budget. A rule over budget whose
-  exception the same pull request adds stays `over`, with the note `exception_pending`. The report
-  prints the exception to merge first, filled in from the measured values:
+  exception the same pull request adds stays `over`, with the note `exception_pending`: the head's
+  `backtest.toml` is read for that note alone, and a head file that fails validation is reported by
+  `validate`, not by the backtest. The report
+  prints the exception to merge first, filled in from the measured values with 20% headroom,
+  rounded up:
 
   ```toml
   # Over budget on sentinel-prod. To accept it, merge this into backtest.toml first:
@@ -386,8 +393,8 @@ expiry. It is how a rule that is noisy by design merges.
   name = "TODO-ticket"
   rule = "9f3c2a1e-0d4b-4c6e-8a2f-1b7d5e3c9a40"
   tenants = ["sentinel-prod"]
-  daily_mean = 42                # measured 41.2
-  daily_peak = 97                # measured 97
+  daily_mean = 50                # measured 41.2, plus 20% headroom
+  daily_peak = 117               # measured 97, plus 20% headroom
   reason = "TODO"
   owner = "TODO"
   expires = 2027-03-13           # today + max_exception_days
@@ -416,23 +423,24 @@ unrelated edit:
 - **Grandfathering.** With `grandfather = true` (the default), a changed rule whose base version is
   already over its budget on a tenant is held to "no worse": its head version passes when its
   `daily_mean` and `daily_peak` are each no higher than the base's, over the same window. The
-  result is `grandfathered`, at its `breach` level but never above `warning`. `max_increase`, when
-  set, still applies. A team that wants every touched rule brought under budget sets
-  `grandfather = false`, globally or in an override.
+  result is `grandfathered`, at its level as `over` but never above `warning`. "Over budget on the
+  base" uses the head's resolved budget. A base that is `incomplete` or `unreachable` grandfathers
+  nothing. A team that wants every touched rule brought under budget sets `grandfather = false`,
+  globally or in an override.
 
-The summary counts grandfathered results, and `opentide backtest --all` measures the whole
-catalogue against its budgets, so the debt is visible and can be burned down.
+`opentide backtest --all` measures the whole catalogue against its budgets, with no base: nothing
+is grandfathered, so every rule over budget is `over`. That is the debt report a team burns down.
 
 A rule whose change retires it (its status now maps to `DISABLEMENT` or `DELETION`, or its file is
-deleted) is `skipped` (`retired`): reported with its base rate as a negative change, never gated.
+deleted) is `skipped` (`retired`): no query is sent and nothing is gated.
 
 #### 4.7 Layers and trust
 
 `backtest.toml` follows [configuration.md](https://github.com/opentidehq/specifications/blob/main/specs/configuration.md):
 the bundled default, then the workspace's file, then a parent instance's; tables merge key by key.
 `[[overrides]]` and `[[exceptions]]` merge by `name`, as `sharing.toml`'s arrays do: an entry with a
-name already present replaces it in place, keeping its position, and a new name is appended after
-the earlier layers' entries. The bundled default ships `[backtest]` and `[budget]` with the defaults
+name already present replaces the whole entry in place, keeping its position, and a new name is
+appended after the earlier layers' entries. An inherited entry cannot be removed, only replaced. The bundled default ships `[backtest]` and `[budget]` with the defaults
 of 4.3, and no overrides or exceptions.
 
 The trusted configuration covers the whole `.opentide/configurations` directory, platform files
@@ -453,14 +461,19 @@ A change to one of them is in the diff, and the report names the override it sel
 |------|-------|------|-----------------|
 | `backtest_unknown_key` | error | A key the tables above do not have. | `[budget] alerts_per_day = 5` |
 | `backtest_invalid_value` | error | A value of the wrong type or out of range: a level, a duration, a number, a date. | `breach = "fail"` |
-| `backtest_unknown_selector` | error | A condition names a platform, tenant, status or severity that does not exist, or an exception names a rule UUID absent from the catalogue or a tenant the rule does not deploy to. | `conditions = { severity = ["high"] }` |
-| `backtest_empty_conditions` | error | An override with no `conditions`, or an empty one, or no budget key. | `conditions = {}` |
+| `backtest_unknown_selector` | error | A condition names a platform, tenant, status or severity that does not exist. | `conditions = { severity = ["high"] }` |
+| `backtest_missing_key` | error | An override without `name` or `conditions`, or an exception without `name` or `rule`. | `[[overrides]]` with only `daily_mean = 2` |
+| `backtest_empty_conditions` | error | An override whose `conditions` is empty or has an empty list, or that sets no budget key. | `conditions = {}` |
 | `backtest_duplicate_name` | error | Two overrides, or two exceptions, with one `name` in one file. | |
 | `backtest_peak_below_mean` | error | A resolved budget, for some rule and tenant, has `daily_peak < daily_mean`. Names the override or exception that set the larger mean. | an exception with `daily_mean = 60` and no `daily_peak`, under the bundled `daily_peak = 25` |
 | `backtest_exception_incomplete` | error | An exception without `reason`, `owner`, `expires`, or without a budget key. | |
 | `backtest_exception_too_long` | error | `expires` more than `max_exception_days` after today (UTC). | `expires = 2028-01-01` |
-| `backtest_exception_overlap` | error | Two exceptions match the same rule and tenant. | |
-| `backtest_exception_expired` | warning | `expires` is before today (UTC). | |
+| `backtest_exception_overlap` | error | Two exceptions for one rule both list a tenant, or both have no `tenants`. | |
+| `backtest_exception_expired` | warning | `expires` is before today (UTC). The exception no longer applies. | |
+| `backtest_exception_stale` | warning | An exception names a rule absent from the catalogue, or a tenant the rule does not deploy to. It applies to nothing, so a change that deletes a rule or a tenant is never blocked by the exception that names it. | |
+
+Platforms, tenants, statuses and severities are checked against the configuration the file is read
+with (in CI, the trusted one); rules against the catalogue being backtested (the head).
 
 ### 5. Measuring a rule
 
@@ -475,7 +488,7 @@ A change to one of them is in the diff, and the report names the override it sel
   under `PREVIEW`), which is why the released block is used.
 - `--as-deployed` asks a different question: it measures each rule where and as its current status
   deploys it, for example a `DEVELOPMENT` rule on its staging tenant.
-- Rules whose status maps to `INERT` are not measured; those that map to `DISABLEMENT` or
+- Rules whose status maps to `INERT` produce no result; those that map to `DISABLEMENT` or
   `DELETION` are `skipped` (`retired`) (4.6).
 - `--tenant` narrows the tenants. It never adds one the rule does not deploy to.
 
@@ -490,7 +503,8 @@ A change to one of them is in the diff, and the report names the override it sel
 - The **effective window** starts at the first run whose whole read span (5.3) has data on the
   tenant. When retention or a new tenant makes it shorter than `window`, the rate is computed over
   it and the result carries the note `clipped`. That is not a lower bound: the rate is measured on
-  fewer days, not undercounted. An effective window under 3 days is `incomplete`.
+  fewer days, not undercounted. An effective window under 3 days is `incomplete`, unless the
+  result is already `over`.
 
 #### 5.3 Schedules and runs
 
@@ -526,7 +540,8 @@ clock (event time or ingestion time). The first run therefore needs data from
 **Phase.** A real rule's runs are anchored to when it was enabled, not to the epoch. For a
 row-wise rule the anchor changes nothing. For an aggregating rule (a threshold, a
 `summarize ... by`, a `stats count by`) bucket edges move with it, and so can the count.
-`--phases N` replays at N evenly spaced anchors and gates on the highest count. The default is 1;
+`--phases N` replays at N evenly spaced anchors and gates on the highest `daily_mean` and the
+highest `daily_peak`, each over the anchors. The default is 1;
 `--plan` warns when an aggregating rule's `every` is over an hour.
 
 #### 5.4 The alert model
@@ -592,11 +607,13 @@ platform, the rule and `max_queries_per_rule` allow.
    correlation window and cool-off applied client-side.
 
 - **Cost bound.** Past `max_queries_per_rule` runs, the planner samples runs stratified by hour of
-  day and day of week, replays those, and extrapolates with a 90% interval. The result is
-  `estimated` with the note `sampled`, and the budget is checked against the interval's upper
-  bound.
-- **Self-check.** A folded replay re-sends a few runs (3) one by one and compares. A mismatch
-  downgrades the result to `estimated` with the note `self_check_mismatch`, and is a bug to file.
+  day and day of week, replays those, and extrapolates each day's count with a 90% interval. The
+  result is `estimated` with the note `sampled`. `daily_mean` and `daily_peak` are checked on their
+  upper bounds and reported as point estimates; grandfathering and `max_increase` compare point
+  estimates.
+- **Self-check.** A folded replay re-sends three runs one by one and compares. On a mismatch the
+  rule is measured run by run instead (sampled past the cost bound), with the note
+  `self_check_mismatch`, which is a bug to file.
 - **Time-relative text.** A query whose time functions cannot be rebased is replayed as written,
   `estimated`, with the note `time_relative_query`.
 - **Base on demand.** With `--changed`, the base version is measured only when it is needed: when
@@ -608,7 +625,7 @@ platform, the rule and `max_queries_per_rule` allow.
 |----------|---------|
 | `native` | The platform's own engine replayed the rule over the window. |
 | `replayed` | opentide replayed every run and applied the platform's alert model. |
-| `estimated` | Anything less: a sample of runs (with a 90% interval, checked on its upper bound), a streaming rule approximated by a search and client-side grouping, or a replay the self-check disagreed with. The notes say which. |
+| `estimated` | Anything less: a sample of runs (with a 90% interval, checked on its upper bound), a streaming rule approximated by a search and client-side grouping, a span past retention, or time functions that could not be rebased. The notes say which. |
 
 A result with no fidelity is `unsupported` (6.1). Every fidelity is checked against the budget; the
 level of an over-budget `estimated` result is `estimated_breach`, so a team that gates replays can
@@ -631,13 +648,14 @@ lists the reasons it may be too low; when it is not empty the count is a lower b
 A lower bound that is already over budget is `over`: more data can only make it worse. One within
 budget is `incomplete`, at `unmeasured`.
 
-A result's `notes` say what else a reader should know. None of them changes the count's direction:
+A result's `notes` say what else a reader should know. None of them makes the count a lower bound:
 
 | Note | Meaning |
 |------|---------|
 | `clipped` | The effective window is shorter than `window` (5.2). |
 | `sampled` | Runs were sampled under the cost bound (5.6). |
 | `streaming` | A streaming rule approximated by a search and client-side grouping (5.6). |
+| `retention_limit` | The rule's read span is longer than the platform's retention (a Microsoft Defender 24H rule's 30-day lookback), so it was approximated by one search over the window. |
 | `self_check_mismatch` | A folded replay disagreed with its self-check (5.6). |
 | `time_relative_query` | Time functions could not be rebased (5.6). |
 | `state_reset` | A chunked native backtest lost suppression state at chunk boundaries (Elastic's 60-second preview calls, SecOps's 14-day test window), so the count may be too high. It is checked as it is; the boundaries are listed. |
@@ -647,8 +665,9 @@ A result's `notes` say what else a reader should know. None of them changes the 
 
 **Data presence.** Zero alerts means quiet only if the rule's source had data. Each result also
 counts the source's events over the window with the rule's source filter alone (the table, index,
-data view, repository or stream, before the detection logic). `source_events: 0` makes the status
-`no_data`.
+data view, repository or stream, before the detection logic). A query that reads several sources
+counts each; `source_events` is their sum, and the status is `no_data` only when every source had
+none.
 
 ### 6. Results and the gate
 
@@ -661,10 +680,10 @@ Each rule × tenant result has exactly one status. The first that applies, from 
 | `skipped` | Nothing to measure: the compiled rule is identical on base and head (`reason: unchanged`), or the change retires the rule (`reason: retired`) (4.6). No query sent. | `off` |
 | `unreachable` | The tenant could not be queried: credentials refused, network, platform error. | `unmeasured` |
 | `unsupported` | No backtest for the platform or the rule's type. | `info` |
-| `would_deactivate` | The platform would have disabled the rule: a guardrail was crossed (5.4). Never excepted. | `breach`, but never below `warning` |
-| `excepted` | Over the budget without its exception, within the budget with it. | `info` |
-| `grandfathered` | Over budget, already over on the base, and no worse (4.6). | `breach`, but never above `warning` |
-| `over` | A budget key is breached: `daily_mean`, `daily_peak` or `max_increase` (a lower bound counts: more data can only add alerts). | `breach`, or `estimated_breach` when `estimated` |
+| `would_deactivate` | The platform would have disabled the rule: a guardrail was crossed (5.4). Never excepted. | `breach` (`estimated_breach` when `estimated`), but never below `warning` |
+| `excepted` | An exception applies, the result would be `over` without it, and with it the result is within budget or the exception sets `breach = "off"`. | `info` |
+| `grandfathered` | Over budget, already over on the base, and no worse (4.6). | its level as `over`, but never above `warning` |
+| `over` | A budget key is breached: `daily_mean`, `daily_peak` or `max_increase` (a lower bound counts: more data can only add alerts). | `breach`; `estimated_breach` when the result is `estimated` and not a lower bound |
 | `incomplete` | A lower bound within budget, or an effective window under 3 days (5.2, 5.8). | `unmeasured` |
 | `no_data` | The rule's source had no events in the window, so zero proves nothing (5.8). | `warning`, or `breach` when that is lower |
 | `within` | Within budget. | `off` |
@@ -674,7 +693,8 @@ Levels are ordered `off` < `info` < `warning` < `error`. A result at `off` is li
 
 With the bundled configuration (`breach = "warning"`), no status reaches `error`: the first release
 reports and fails nothing. One key, `breach = "error"`, turns on the whole gate, fail-closed:
-`over`, `would_deactivate`, `incomplete` and `unreachable` then fail.
+`over`, `would_deactivate`, `incomplete` and `unreachable` then fail. `unsupported` and `no_data`
+never fail: there is nothing to count, and the report says so.
 
 #### 6.2 Exit codes
 
@@ -682,11 +702,13 @@ reports and fails nothing. One key, `breach = "error"`, turns on the whole gate,
 |------|------|
 | 0 | No result at `error`. |
 | 1 | A result at `error`. |
-| 2 | Usage or configuration error (4.8), or a tenant's credential variables are unset. Never a pass. |
-| 3 | Partial: the only results at `error` are `unreachable`, as elsewhere in opentide. |
+| 2 | Usage error, or a `backtest.toml` with an `error`-level code (4.8). Never a pass. |
+| 3 | Partial: results are at `error`, and every one of them is `unreachable`. Any other result at `error` makes it 1. |
 
-Unset credential variables are a configuration error (2), named by the step; credentials the
-tenant refuses are `unreachable`. The generated CI step fails on any non-zero code.
+A tenant whose credential variables are unset, or whose credentials are refused, is `unreachable`
+(at `unmeasured`), and the report names the variables to set. So a pull request from a fork, or the
+first run before secrets exist, fails only once the gate is on. The generated CI step fails on any
+non-zero code.
 
 ### 7. The command
 
@@ -732,18 +754,20 @@ The `--json` envelope's `data`:
     "schedule": {"every": "1h", "lookback": "2h", "delay": "5m", "runs": 336},
     "alerts": 577,
     "daily_mean": 41.2,
-    "daily_peak": {"date": "2026-11-27", "alerts": 97},
+    "daily_peak": {"date": "2026-11-26", "alerts": 97},
     "daily": [38, 41, 29, 44, 40, 39, 97, 42, 35, 37, 31, 36, 33, 35],
     "interval": null,
     "source_events": 1840233,
     "lower_bound": [],
     "notes": [],
     "queries_sent": 2,
-    "base": {"daily_mean": 3.2, "daily_peak": {"date": "2026-11-27", "alerts": 9}},
+    "base": {"daily_mean": 3.2, "daily_peak": {"date": "2026-11-26", "alerts": 9}},
     "budget": {
       "daily_mean": 5, "daily_peak": 25, "max_increase": null, "breach": "error",
       "unmeasured": "error", "estimated_breach": "error", "grandfather": true,
-      "from": {"daily_mean": "[budget]", "daily_peak": "[budget]", "breach": "[budget]"}
+      "from": {"daily_mean": "[budget]", "daily_peak": "[budget]", "max_increase": "[budget]",
+               "breach": "[budget]", "unmeasured": "as breach", "estimated_breach": "as breach",
+               "grandfather": "[budget]"}
     },
     "breaches": ["daily_mean", "daily_peak"],
     "exception": null
@@ -754,8 +778,10 @@ The `--json` envelope's `data`:
 }
 ```
 
-- `reason` is set for `skipped` (`unchanged`, `retired`). `interval` is `{"low": …, "high": …}` for
-  a sampled result. `lower_bound` and `notes` take the values of 5.8. `budget.from` names, per key,
+- `reason` is set for `skipped` (`unchanged`, `retired`). `plan` is `native`, `folded`, `per_run`
+  or `estimate` (5.6). `interval` is `{"daily_mean": {"low": …, "high": …}, "daily_peak": {…}}`
+  for a sampled result. `exception` is `{"name": …, "owner": …, "expires": …}` when one applies or
+  is noted. `lower_bound` and `notes` take the values of 5.8. `budget.from` names, per key,
   `[budget]`, `override <name>`, `exception <name>` or `as breach`.
 - Durations are written as in `backtest.toml`, timestamps in RFC 3339.
 - **`--format table`** prints one row per result above `off`: rule, tenant, status, mean and peak
@@ -764,8 +790,8 @@ The `--json` envelope's `data`:
   warnings; per result the limit breached, the base, a sparkline of `daily`, the budget and where
   it came from, the command that reproduces it locally (`opentide backtest --uuid U --tenant T
   --samples 5`), and for an over-budget rule the exception to merge first (4.5).
-- **`--format sarif`** puts one result on each over-budget rule's file, so the breach shows on the
-  diff.
+- **`--format sarif`** puts one result on each rule's file for each result at `info` or above, so
+  the breach shows on the diff: `error` → `error`, `warning` → `warning`, `info` → `note`.
 - **Data stays out of reports.** Results carry counts, never rows. `--samples N` adds up to N
   grouping keys (the noisiest entities) to the JSON and the table only, never to Markdown or
   SARIF, because pull-request comments are widely readable.
@@ -1389,3 +1415,20 @@ current platform specs.
 
 - Every design question has a recorded position; the vendor probes remain, each holding its
   platform's `backtest` capability at `no` until settled.
+
+**Acceptance review**
+
+An adversarial review of this revision, before acceptance, settled what did not compose:
+
+- Unset or refused credentials are `unreachable`, never exit 2, so the bundled file fails no pull
+  request; exit 2 is a usage or `backtest.toml` error.
+- An exception naming a deleted rule or tenant is `backtest_exception_stale`, a warning, so a
+  deletion is never blocked by it. `backtest_missing_key` is added.
+- `breach = "off"` still evaluates the limits (`over` at level `off`); `excepted` covers an
+  exception with `breach = "off"`. A lower bound over budget is never softened by
+  `estimated_breach`. Grandfathering needs a measured base, and `--all` grandfathers nothing.
+- An exception with `tenants` wins over one for every tenant.
+- `status` matches the block's own status; `INERT` rules produce no result; `retention_limit`
+  joins the notes; the exception template adds 20% headroom; SARIF levels and `plan` values are
+  stated.
+

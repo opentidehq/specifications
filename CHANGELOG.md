@@ -2,6 +2,22 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## backtest 1.0
+
+- New spec from accepted [RFC 0023](rfcs/0023-backtesting-and-alert-budgets.md) (revision 3): `opentide backtest` counts the alerts a rule would have raised on each tenant it deploys to, over whole UTC days, and checks them against alert budgets in `backtest.toml` (`backtest.policy::1.0`): one `[budget]`, `[[overrides]]` in file order, expiring `[[exceptions]]`. The bundled file fails nothing; `breach = "error"` turns on a fail-closed gate. Statuses, levels, exit codes, fidelity (`native`, `replayed`, `estimated`), lower bounds, the command's output, the CI step, safety, calibration, and each platform's target fidelity.
+
+## configuration 1.3
+
+- `backtest.toml` joins the overridable files; its `[[overrides]]` and `[[exceptions]]` merge by `name`; `[tenants.backtest]` in platform files.
+
+## platforms 1.20
+
+- A `backtest` column in the capability matrix, `no` for every platform until its backtester lands; target fidelities in the note.
+
+## validation 1.28
+
+- Validation checks `backtest.toml` and reports the `backtest_*` codes.
+
 ## platform-sentinel-one 1.2
 
 - Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (SentinelOne); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).

@@ -1,0 +1,19 @@
+# expect: backtest_exception_overlap
+[[exceptions]]
+name = "DET-4004"             # every tenant of the rule
+rule = "9f3c2a1e-0d4b-4c6e-8a2f-1b7d5e3c9a40"
+daily_mean = 6
+daily_peak = 30
+reason = "First."
+owner = "soc-detection"
+expires = 2027-01-15
+
+[[exceptions]]
+name = "DET-4005"             # sentinel-prod is covered twice
+rule = "9f3c2a1e-0d4b-4c6e-8a2f-1b7d5e3c9a40"
+tenants = ["sentinel-prod"]
+daily_mean = 7
+daily_peak = 30
+reason = "Second."
+owner = "soc-detection"
+expires = 2027-01-15
