@@ -10,7 +10,7 @@
 - **Issue:** [opentidehq/specifications#118](https://github.com/opentidehq/specifications/issues/118)
 - **PR:** [opentidehq/specifications#119](https://github.com/opentidehq/specifications/pull/119) (first draft), [opentidehq/specifications#122](https://github.com/opentidehq/specifications/pull/122) (revision)
 - **Related:** [RFC 0010](0010-deployment-external-ids.md) (deployment state, which calibration reads), the platform RFCs [0007](0007-elastic-security-platform.md), [0014](0014-sysdig-falco-platform.md) to [0019](0019-google-secops-yara-l.md), [0021](0021-defender-graph-beta-detection-rules.md) and [0022](0022-datadog-cloud-siem-platform.md) (the blocks whose schedules and alert models this reads)
-- **Implementation:** opentidehq/opentide, to be tracked once accepted: the `opentide backtest` command, MCP `backtest_rule`, SDK `Connection.backtest`
+- **Implementation:** [opentidehq/opentide#3632](https://github.com/opentidehq/opentide/issues/3632) (epic, 35 sub-issues): the `opentide backtest` command, MCP `backtest_rule`, SDK `Connection.backtest`
 
 This RFC is **accepted** (revision 3). Its normative text is [`specs/backtest.md`](../specs/backtest.md) 1.0, which landed with the specs named in [Affected specs](#1-affected-specs), their fixtures, `SPECS.md` and `CHANGELOG.md`. Where this RFC and the spec differ, the spec wins.
 
