@@ -509,6 +509,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - The rule id is `metadata.uuid`: `PATCH`, then `POST` on 404. No deployment state.
 - Fixtures: `fixtures/platforms/microsoft-defender.yaml`, the complete block `microsoft-defender-complete.yaml` (also in the spec's Examples), request-body goldens, the beta property snapshot under `fixtures/platforms/microsoft-defender/`, and four invalid fixtures.
 
+## platform-splunk 1.2
+
+- A saved search the tenant holds disabled, under any strategy but `DISABLEMENT`, is not unchanged: the update sends `disabled = false` ([opentide#3577](https://github.com/opentidehq/opentide/issues/3577), [RFC 0024](rfcs/0024-drift-detection.md) §11.2). Schema id unchanged.
+
 ## platform-splunk 1.1
 
 - Optional `actions.allowed`: the tenant's enabled actions this rule may trigger (unset: all, `[]`: none). Modifiers edit the block as on every platform. Splunk's `savedsearches.conf` overlay, its gap-filling defaults and `allowed_actions` are removed: use `advanced."<key>"`, `fill` and `actions.allowed` ([RFC 0026](rfcs/0026-typed-tenant-modifiers.md)). `schema_id` stays `platform::splunk::1.0`.
