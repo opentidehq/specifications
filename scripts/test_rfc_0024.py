@@ -75,6 +75,13 @@ def parse_path(text: str) -> list[tuple[str, str]]:
             i += 1
         key = []
         while i < n and text[i] not in ".[":
+            if text[i] == "\\" and i + 1 < n and text[i + 1] == "e":
+                # drift 1.2: `\e` is the empty key, valid only as a whole key.
+                if key or (i + 2 < n and text[i + 2] not in ".["):
+                    raise ValueError(f"bad empty key in {text!r}")
+                key.append("\\e")
+                i += 2
+                continue
             if text[i] == "\\":
                 if i + 1 >= n or text[i + 1] not in ".[]*\\":
                     raise ValueError(f"bad escape in {text!r}")
@@ -228,7 +235,11 @@ class PolicyFixtureTests(unittest.TestCase):
         self.assertEqual(parse_path("queries[0].query"), [("key", "queries"), ("index", "0"), ("key", "query")])
         self.assertEqual(parse_path("a\\.b.c"), [("key", "a\\.b"), ("key", "c")])
         self.assertEqual(parse_path("tags[]"), [("key", "tags"), ("index", "[]")])
-        for bad in ("", ".a", "a..b", "[0]", "a[x]", "a\\q", "a]b"):
+        # drift 1.2: the empty key is `\e`, only as a whole key; `e` itself needs no escape.
+        self.assertEqual(parse_path("a.\\e.b"), [("key", "a"), ("key", "\\e"), ("key", "b")])
+        self.assertEqual(parse_path("\\e[0]"), [("key", "\\e"), ("index", "0")])
+        self.assertEqual(parse_path("e.a"), [("key", "e"), ("key", "a")])
+        for bad in ("", ".a", "a..b", "[0]", "a[x]", "a\\q", "a]b", "a\\e", "\\ea", "x.\\eb"):
             with self.subTest(bad), self.assertRaises(ValueError):
                 parse_path(bad)
 
@@ -241,7 +252,7 @@ class SpecTextTests(unittest.TestCase):
 
     def test_spec_header(self) -> None:
         text = _read(SPEC)
-        for line in ('spec: drift', 'version: "1.1"', "schema_id: drift.policy::1.0", "status: normative"):
+        for line in ('spec: drift', 'version: "1.2"', "schema_id: drift.policy::1.0", "status: normative"):
             self.assertIn(line, text)
 
     def test_allow_drift_exits_zero_without_a_failure(self) -> None:
@@ -278,7 +289,7 @@ class SpecTextTests(unittest.TestCase):
             self.assertIn(part, text)
 
     def test_indexes(self) -> None:
-        self.assertIn("| Drift detection | 1.1 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| Drift detection | 1.2 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |", _read(ROOT / "SPECS.md"))
         changelog = _read(ROOT / "CHANGELOG.md")
         for heading in ("drift 1.0", "workspace 1.12", "configuration 1.2", "deployment 1.9", "deployment-state 1.17", "platforms 1.16", "platform-sysdig 1.17"):
             self.assertIn(f"\n## {heading}\n", changelog)

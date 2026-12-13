@@ -1,6 +1,6 @@
 ---
 spec: drift
-version: "1.1"
+version: "1.2"
 schema_id: drift.policy::1.0
 status: normative
 supersedes: null
@@ -125,7 +125,7 @@ Numbers compare by value (`5` = `5.0`). Values the deploy copies from the tenant
 A difference's `path`, a profile's patterns (`server`, `default`, `durations`, `sets`, `secrets`) and a policy's `fields` share one syntax:
 
 - A path is the sequence of member keys and list indexes from the body's root: keys joined by `.`, an index written `[n]` after its list (`queries[0].query`, `properties.enabled`).
-- A key containing `.`, `[`, `]`, `*` or `\` is written with each such character preceded by `\`. Two different sequences of keys and indexes therefore never print the same path, and a path reads back as exactly one sequence.
+- A key containing `.`, `[`, `]`, `*` or `\` is written with each such character preceded by `\`. An empty key is written `\e`, and `\e` is valid only as a whole key (`a.\e.b`), so the empty key never prints as the root path, which is the empty string. Two different sequences of keys and indexes therefore never print the same path, and a path reads back as exactly one sequence. A string that follows none of these rules (a lone `\`, an unclosed `[`, `\e` beside other characters) is not a path.
 - In a pattern, `[]` matches any one list index and `*` matches any one key (`action.*`); an escaped `\*` is the literal key character. A pattern **matches** a path when both have the same number of segments and each segment matches.
 - A pattern **covers** a path when it matches the path or one of its prefixes. A profile's `server` and `secrets` patterns and a policy's `fields` apply to every path they cover: `fields = ["queries"]` takes `queries[0].query`, and nothing under a `secrets` path is printed. `default`, `durations` and `sets` apply to the path they match.
 
@@ -567,3 +567,4 @@ opentide drift fix --to tenant --platform sysdig --yes
 |---------|------|-------|
 | 1.0 | 2026-12-13 | Initial normative spec from accepted [RFC 0024](../rfcs/0024-drift-detection.md): the definition and the verdict, profiles, the expectation, the states, inflight reconciliation, `opentide drift` with its exit codes and report, safety, the object kinds, directions and the drift policy (`drift.policy::1.0`), and `opentide drift fix`. |
 | 1.1 | 2026-12-13 | `--allow-drift`'s exit 0 carries no `failure`, as the JSON envelope requires (`failure` exactly when the exit code is not 0); the code `drift_found` stays for exit 1. Found by the implementation review of opentide#3523. |
+| 1.2 | 2026-12-13 | Paths: an empty key is written `\e` (only as a whole key), so it never prints as the root path; a malformed string is not a path. Found while implementing the path module of opentide#3523. |
