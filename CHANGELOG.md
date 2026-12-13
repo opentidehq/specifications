@@ -4,12 +4,11 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## drift 1.9
 
-- Reverse fixtures may be `{field, held, refused}` for a held value that is not expressible; nothing is written, and the reason's wording is the implementation's.
-- Optional `index` (the held path's array indexes) and `variant` (which rule shape the case is written into).
-- `held` is exactly the read-back's value: a setting the platform answers as text is text.
+- Reverse fixtures may be `{field, held, refused}`, where `refused` is opentide's `reason_code` and nothing is written; optional `index` (the held path's array indexes) and `variant` (the rule shape, listed in each platform's README).
+- `text` is what the reverse mapping writes for `held`, and compiles back to a value equal to `held` under the field's comparison.
 - Fix rows gain `reason_code` (stable `snake_case`, implementation-defined and documented) and `reason` for `not_expressible`, `reported` and `failed`.
-- A partly expressible finding is `not_expressible` and lists what it writes; two findings writing one field differently are both `not_expressible`, not `conflict`.
-- With `--yes`, the write-back is applied before the deploys; the two are independent.
+- A partly expressible finding writes what it can and is `not_expressible`; a failed write is `failed`. Two findings writing one field differently are both `not_expressible`, not `conflict`, and still write their other fields.
+- A run that fixes in both directions applies the write-back first and deploys from what it leaves. When the write-back is not applied (`drift_fix_invalid` or failed), no deploy starts.
 
 ## drift 1.8, workspace 1.14, configuration 1.4
 

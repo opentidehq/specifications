@@ -462,6 +462,8 @@ def check_readback_fixtures(root: Path, case: unittest.TestCase) -> int:
                 body = json.loads(_read(reverse))
                 keys = set(body)
                 case.assertTrue({"field", "held"} <= keys, reverse.name)
+                case.assertIsInstance(body["field"], str, reverse.name)
+                case.assertTrue(body["field"], reverse.name)
                 case.assertEqual(len(keys & {"text", "refused"}), 1, f"{reverse.name}: exactly one of text, refused")
                 case.assertEqual(keys - {"field", "held", "text", "refused", "index", "variant"}, set(), reverse.name)
                 if "text" in body:
@@ -472,10 +474,15 @@ def check_readback_fixtures(root: Path, case: unittest.TestCase) -> int:
                     case.assertTrue(body["refused"], reverse.name)
                 if "index" in body:
                     case.assertIsInstance(body["index"], list, reverse.name)
+                    case.assertTrue(body["index"], f"{reverse.name}: an empty index says nothing")
                     case.assertTrue(all(isinstance(i, int) and not isinstance(i, bool) and i >= 0 for i in body["index"]), reverse.name)
                 if "variant" in body:
                     case.assertIsInstance(body["variant"], str, reverse.name)
+                    case.assertTrue(body["variant"], reverse.name)
+                    case.assertIn(f"`{body['variant']}`", _read(platform / "README.md"), f"{reverse.name}: README lists the variant")
             readme = _read(platform / "README.md") if (platform / "README.md").is_file() else ""
+            if any((platform / "reverse").glob("*.json")):
+                case.assertRegex(readme, r"reverse/` at commit `[0-9a-f]{40}`", "README names the reverse fixtures' commit")
             case.assertIn("synthetic", readme, "README states the fixtures are synthetic")
             case.assertRegex(readme, r"at commit `[0-9a-f]{40}`", "README names the opentide commit")
     return len(platforms)
@@ -484,6 +491,10 @@ def check_readback_fixtures(root: Path, case: unittest.TestCase) -> int:
 class ReadbackFixtureTests(unittest.TestCase):
     def test_readback_fixtures(self) -> None:
         check_readback_fixtures(FIXTURES, self)
+
+    def test_reverse_fixtures_are_present(self) -> None:
+        count = sum(1 for _ in FIXTURES.glob("*/reverse/*.json"))
+        self.assertGreaterEqual(count, 115)
 
     def test_every_platform_directory_is_present(self) -> None:
         present = sorted(p.name for p in FIXTURES.iterdir() if p.is_dir() and p.name != "policy")
@@ -508,6 +519,33 @@ class ReadbackFixtureTests(unittest.TestCase):
             (platform / "expected" / "disabled.json").write_text(json.dumps(bad))
             with self.assertRaises(AssertionError):
                 check_readback_fixtures(Path(tmp), unittest.TestCase())
+            (platform / "expected" / "disabled.json").write_text(json.dumps(good))
+            (platform / "reverse").mkdir()
+            reverse = platform / "reverse" / "case.json"
+            reverse.write_text(json.dumps({"field": "severity", "held": "5", "text": 5}))
+            with self.assertRaises(AssertionError):  # README names no reverse commit
+                check_readback_fixtures(Path(tmp), unittest.TestCase())
+            (platform / "README.md").write_text(
+                "synthetic, copied from opentide at commit `" + "a" * 40 + "`\n"
+                "reverse fixtures from `x/reverse/` at commit `" + "b" * 40 + "`; variants: `own`"
+            )
+            self.assertEqual(check_readback_fixtures(Path(tmp), self), 1)
+            for wrong in (
+                {"field": "severity", "held": "5"},
+                {"field": "severity", "held": "5", "text": 5, "refused": "x"},
+                {"field": "", "held": "5", "text": 5},
+                {"field": 1, "held": "5", "text": 5},
+                {"field": "severity", "held": "5", "text": True},
+                {"field": "severity", "held": "5", "refused": ""},
+                {"field": "severity", "held": "5", "text": 5, "index": []},
+                {"field": "severity", "held": "5", "text": 5, "index": [-1]},
+                {"field": "severity", "held": "5", "text": 5, "variant": ""},
+                {"field": "severity", "held": "5", "text": 5, "variant": "unlisted"},
+                {"field": "severity", "held": "5", "text": 5, "extra": 1},
+            ):
+                reverse.write_text(json.dumps(wrong))
+                with self.assertRaises(AssertionError, msg=json.dumps(wrong)):
+                    check_readback_fixtures(Path(tmp), unittest.TestCase())
 
 
 if __name__ == "__main__":
