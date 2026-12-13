@@ -4,7 +4,7 @@
 - **Title:** Drift detection: reconciling tenants with the repository
 - **Author:** opentide maintainers
 - **Status:** accepted
-- **Accepted:** 2026-12-13
+- **Accepted:** 2026-12-13 ([#166](https://github.com/opentidehq/specifications/pull/166))
 - **Created:** 2026-12-09
 - **Updated:** 2026-12-12: drift covers platform-level objects, not only rules (object kinds); each finding resolves toward the tenant or toward the repository; `opentide drift fix` applies the direction ([opentidehq/opentide#3555](https://github.com/opentidehq/opentide/issues/3555)). 2026-12-13: the verdict is the deploy's own unchanged check, called, and the profile only explains it; every failure that is not drift exits 2; reasons never carry vendor text; a skipped run never closes the issue (the review of opentidehq/opentide#3523).
 - **Issue:** [opentidehq/specifications#123](https://github.com/opentidehq/specifications/issues/123)
