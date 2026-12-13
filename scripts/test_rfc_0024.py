@@ -377,6 +377,17 @@ class SpecTextTests(unittest.TestCase):
         self.assertNotIn("lists one difference at the root path", _read(SPEC))
         self.assertNotRegex(index, r"\| `\w+` \|[^\n]*\| yes\*? \| yes[^\n]*\| yes \|")
 
+    def test_nightly_job_one_strategy(self) -> None:
+        specs = ROOT / "specs"
+        for path in specs.rglob("*.md"):
+            self.assertNotIn("OPENTIDE_DRIFT_STRATEGY", _read(path).split("## History")[0].replace("leftover `strategy` input or `OPENTIDE_DRIFT_STRATEGY` variable is not read", ""), path)
+        configuration = _read(specs / "configuration.md")
+        self.assertIn("`all` is a usage error", configuration)
+        workspace = _read(specs / "workspace.md")
+        self.assertIn("MUST NOT add, change or delete any file under `.opentide/inflight/`", workspace)
+        self.assertIn("| `deploy_staging` |", workspace)
+        self.assertIn("`OPENTIDE_DRIFT == \"true\"`", workspace)
+
     def test_fixture_layout_stated(self) -> None:
         text = _read(SPEC)
         for part in ("fixtures/drift/<platform>/", "compiled.json", "held/<case>.json", "expected/<case>.json"):
