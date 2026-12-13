@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## drift 1.2
+
+- Paths: an empty key is written `\e`, valid only as a whole key, so it never prints as the root path; a string that follows none of the rules is not a path.
+
 ## drift 1.1
 
 - `--allow-drift`'s exit 0 carries no `failure` (the JSON envelope has `failure` exactly when the exit code is not 0); `drift_found` stays the code of exit 1.
