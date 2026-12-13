@@ -28,6 +28,13 @@ KINDS = {
     "sysdig_policy_name": {"repository"},
 }
 TOP_KEYS = {"default", "inflight_max_age", "policy"}
+# drift 1.7: `platform` is a registry identifier (the built-in ones here; an
+# implementation adds its plugins), and a kind of one platform narrows only to it.
+PLATFORMS = {
+    "sentinel", "microsoft_defender", "splunk", "sentinel_one", "crowdstrike", "harfanglab", "carbon_black_cloud",
+    "elastic", "sysdig", "bitdefender", "graylog", "exabeam", "google_secops", "datadog",
+}
+KIND_PLATFORM = {"sysdig_falco_definition": "sysdig", "sysdig_policy_membership": "sysdig", "sysdig_policy_name": "sysdig"}
 POLICY_KEYS = {"kind", "platform", "tenant", "fields", "direction"}
 STATES = ["in_sync", "inflight", "drifted", "missing", "lingering", "not_deployed", "unreadable", "not_reached", "unsupported"]
 CODES = ["drift_found", "drift_incomplete", "drift_policy_invalid", "drift_unresolved", "drift_fix_failed", "drift_fix_invalid", "planned"]
@@ -164,6 +171,10 @@ def validate_policy(text: str) -> None:
         for key in ("platform", "tenant"):
             if key in rule and (not isinstance(rule[key], str) or not rule[key]):
                 raise PolicyError(f"bad {key}")
+        if "platform" in rule and rule["platform"] not in PLATFORMS:
+            raise PolicyError("unknown platform")
+        if "platform" in rule and KIND_PLATFORM.get(rule["kind"], rule["platform"]) != rule["platform"]:
+            raise PolicyError("kind not on platform")
         if "fields" in rule and (
             not isinstance(rule["fields"], list) or not rule["fields"] or not all(isinstance(f, str) for f in rule["fields"])
         ):
@@ -215,7 +226,7 @@ class PolicyFixtureTests(unittest.TestCase):
             self.assertEqual(tomllib.loads(block.group(1)), tomllib.loads(example))
 
     def test_policy_cases(self) -> None:
-        ok = 'default = "tenant"\n[[policy]]\nkind = "rule"\nplatform = "a"\ndirection = "tenant"\n[[policy]]\nkind = "rule"\nplatform = "b"\ndirection = "repository"\n'
+        ok = 'default = "tenant"\n[[policy]]\nkind = "rule"\nplatform = "sentinel"\ndirection = "tenant"\n[[policy]]\nkind = "rule"\nplatform = "splunk"\ndirection = "repository"\n'
         validate_policy(ok)  # same specificity, disjoint platforms
         with self.assertRaises(PolicyError):
             validate_policy('[[policy]]\nkind = "rule"\nfields = ["a"]\ndirection = "tenant"\n[[policy]]\nkind = "rule"\nfields = ["a", "b"]\ndirection = "repository"\n')
@@ -258,7 +269,7 @@ class SpecTextTests(unittest.TestCase):
 
     def test_spec_header(self) -> None:
         text = _read(SPEC)
-        for line in ('spec: drift', 'version: "1.6"', "schema_id: drift.policy::1.0", "status: normative"):
+        for line in ('spec: drift', 'version: "1.7"', "schema_id: drift.policy::1.0", "status: normative"):
             self.assertIn(line, text)
 
     def test_allow_drift_exits_zero_without_a_failure(self) -> None:
@@ -372,9 +383,9 @@ class SpecTextTests(unittest.TestCase):
             self.assertIn(part, text)
 
     def test_indexes(self) -> None:
-        self.assertIn("| Drift detection | 1.6 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| Drift detection | 1.7 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |", _read(ROOT / "SPECS.md"))
         changelog = _read(ROOT / "CHANGELOG.md")
-        for heading in ("drift 1.0", "workspace 1.12", "configuration 1.2", "deployment 1.9", "deployment 1.10", "deployment-state 1.17", "platforms 1.16", "platforms 1.17", "workspace 1.13", "drift 1.3", "drift 1.4", "drift 1.5", "drift 1.6", "platforms 1.18", "platforms 1.19", "platforms 1.20", "platform-sysdig 1.17", "platform-sentinel 1.4", "platform-datadog 1.4", "platform-bitdefender 1.6"):
+        for heading in ("drift 1.0", "workspace 1.12", "configuration 1.2", "deployment 1.9", "deployment 1.10", "deployment-state 1.17", "platforms 1.16", "platforms 1.17", "workspace 1.13", "drift 1.3", "drift 1.4", "drift 1.5", "drift 1.6", "drift 1.7", "platforms 1.18", "platforms 1.19", "platforms 1.20", "platform-sysdig 1.17", "platform-sentinel 1.4", "platform-datadog 1.4", "platform-bitdefender 1.6"):
             self.assertIn(f"\n## {heading}\n", changelog)
         index = _read(ROOT / "specs" / "platforms" / "index.md")
         self.assertIn("| Drift |", index)

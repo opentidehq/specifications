@@ -2,6 +2,13 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## drift 1.7
+
+- The drift policy: `platform` must be a registry identifier, and a kind can be narrowed only to a platform that has it. Empty `platform`, `tenant`, `fields` and path patterns are `drift_policy_invalid`. A `drift.toml` that does not read is `drift_policy_invalid`, not the layering's parse code, in `drift`, `drift fix` and `validate`. Faults name the file, line and column.
+- `drift.toml` layers like any configuration file: scalars and the `[[policy]]` array replace. A `fields` rule never matches a finding that has no field. A large `inflight_max_age` must not overflow.
+- `drift fix`: `data.fixes` holds one entry per `drifted`, `missing`, `lingering` or `not_deployed` finding. `--to report` gives `direction: null`, `action: report`, `result: reported`. `--to` overrides the policy's directions but still stops on an invalid policy.
+- The write-back's validation reads exactly what `validate` would read after the write; an overlay of the workspace qualifies.
+
 ## objective 1.1 (normative)
 
 - [RFC 0011](rfcs/0011-signal-reuse.md) is accepted and `objective::1.1` is normative. A signal entry is a definition or a `reuse` binding of a definition on another objective in the workspace.
