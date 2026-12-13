@@ -41,7 +41,7 @@ Budgets:
 Reports:
 
 - A report MUST carry counts, never rows. Grouping keys (`--samples`) MUST NOT appear in Markdown or SARIF output.
-- A run that fails for a cause other than a result's level MUST exit 2 or 3 as [Exit codes](#exit-codes) states, never 0.
+- A run that cannot start (a usage error, an invalid `backtest.toml`) MUST exit 2, never 0 ([Exit codes](#exit-codes)).
 
 ## Definition
 
@@ -58,7 +58,7 @@ Reports:
 | **Override** | A named `[[overrides]]` entry: budget keys for the results its `conditions` match. |
 | **Exception** | A reviewed, expiring budget for one rule, with a reason and an owner ([Exceptions](#exceptions)). |
 | **Grandfathered** | A changed rule already over budget on the base branch, held to "no worse" instead of to the budget ([Adopting the gate](#adopting-the-gate)). |
-| **Level** | What a result does to the check, in lint's vocabulary, ordered `off` < `info` < `warning` < `error`: `error` fails it, `warning` and `info` are reported, `off` is listed only in `--format json`. |
+| **Level** | What a result does to the check, as `validate`'s severities, ordered `off` < `info` < `warning` < `error`: `error` fails it, `warning` and `info` are reported, `off` is listed only in `--format json`. |
 | **Calibration** | Comparing the backtest of a deployed rule with the alerts the platform actually raised over the same window ([Calibration](#calibration)). |
 
 ### Scope
@@ -106,7 +106,7 @@ Every key, with the bundled default where the comment says `default`:
 ```toml
 [backtest]
 window = "14d"                 # default; whole UTC days
-max_queries_per_rule = 200     # default; per tenant, then runs are sampled ([Execution plans](#execution-plans))
+max_queries_per_rule = 200     # default; per tenant, then runs are sampled (see Execution plans)
 timeout = "30m"                # default; for the whole command; what has not finished is incomplete
 max_exception_days = 90        # default; the furthest an exception's expiry may be
 
@@ -172,7 +172,9 @@ expires = 2027-01-15
 | `estimated_breach` | level | as `breach` | The level of an over-budget result whose fidelity is `estimated`. Never above `breach`. |
 | `grandfather` | boolean | `true` | Hold a rule that is already over budget on the base branch to "no worse" ([Adopting the gate](#adopting-the-gate)). |
 
-A level is `"error"`, `"warning"`, `"info"` or `"off"`, ordered `off` < `info` < `warning` < `error`. A key not set and with no default
+A result is over a limit only when it is strictly greater: a mean of exactly `daily_mean`, a peak
+of exactly `daily_peak` and a rise of exactly `max_increase` are within. A level is `"error"`,
+`"warning"`, `"info"` or `"off"`, ordered `off` < `info` < `warning` < `error`. A key not set and with no default
 (`max_increase`) is not checked; "as `breach`" means the key takes the resolved `breach` of the same
 result, after every override and the exception. Durations are a positive whole number and a unit, `m`, `h` or `d`: `"30m"`, `"1h"`, `"14d"`.
 `flags` are free text and are not checked against a list.
@@ -302,8 +304,8 @@ unrelated edit:
   already over its budget on a tenant is held to "no worse": its head version passes when its
   `daily_mean` and `daily_peak` are each no higher than the base's, over the same window. The
   result is `grandfathered`, at its level as `over` but never above `warning`. "Over budget on the
-  base" uses the head's resolved budget. A base that is `incomplete` or `unreachable` grandfathers
-  nothing. A team that wants every touched rule brought under budget sets `grandfather = false`,
+  base" uses the head's resolved budget. A base that is unreachable, a lower bound, or measured
+  over an effective window under 3 days grandfathers nothing. A team that wants every touched rule brought under budget sets `grandfather = false`,
   globally or in an override.
 
 `opentide backtest --all` measures the whole catalogue against its budgets, with no base: nothing
@@ -338,7 +340,7 @@ A change to one of them is in the diff, and the report names the override it sel
 | Code | Level | When | Failing example |
 |------|-------|------|-----------------|
 | `backtest_unknown_key` | error | A key the tables above do not have. | `[budget] alerts_per_day = 5` |
-| `backtest_invalid_value` | error | A file that is not valid TOML, or a value of the wrong type or out of range: a level, a duration, a number, a date, a rule UUID, an empty `reason` or `owner`. | `breach = "fail"` |
+| `backtest_invalid_value` | error | A file that is not valid TOML, or a value of the wrong type or out of range: a level, a duration, a number, a date, a rule UUID that is not lowercase canonical, an empty or blank `name`, `reason` or `owner`. | `breach = "fail"` |
 | `backtest_unknown_selector` | error | A condition names a platform, tenant, status or severity that does not exist. | `conditions = { severity = ["high"] }` |
 | `backtest_missing_key` | error | An override without `name` or `conditions`, or an exception without `name` or `rule`. | `[[overrides]]` with only `daily_mean = 2` |
 | `backtest_empty_conditions` | error | An override whose `conditions` is empty or has an empty list, or that sets no budget key. | `conditions = {}` |
@@ -522,7 +524,7 @@ lists the reasons it may be too low; when it is not empty the count is a lower b
 | `aborted` | A native preview stopped early (Elastic `isAborted`). |
 | `partial` | The platform answered with a partial result (Log Analytics `LogsQueryPartialResult`). |
 | `timed_out` | `[backtest] timeout` passed before the result finished. |
-| `quota_exhausted` | The tenant's query quota was spent (Defender, 9). |
+| `quota_exhausted` | The tenant's query quota was spent (Microsoft Defender's per-tenant query-time quota). |
 
 A lower bound that is already over budget is `over`: more data can only make it worse. One within
 budget is `incomplete`, at `unmeasured`.
@@ -660,7 +662,7 @@ The `--json` envelope's `data`:
 - `reason` is set for `skipped` (`unchanged`, `retired`). `plan` is `native`, `folded`, `per_run`
   or `estimate` ([Execution plans](#execution-plans)). `interval` is `{"daily_mean": {"low": …, "high": …}, "daily_peak": {…}}`
   for a sampled result. `exception` is `{"name": …, "owner": …, "expires": …}` when one applies or
-  is noted. `lower_bound` and `notes` take the values of 5.8. `budget.from` names, per key,
+  is noted. `lower_bound` and `notes` take the values of [Completeness](#completeness). `budget.from` names, per key,
   `[budget]`, `override <name>`, `exception <name>` or `as breach`.
 - Durations are written as in `backtest.toml`, timestamps in RFC 3339.
 - **`--format table`** prints one row per result above `off`: rule, tenant, status, mean and peak
@@ -797,7 +799,7 @@ Per platform, the alert model a backtester reproduces:
 - `fixtures/backtest/resolution/`: a budget file, rule × tenant cases, and each case's resolved budget with `budget.from`.
 - `fixtures/backtest/status/`: measured results and their resolved budgets, with the status and level [Statuses and levels](#statuses-and-levels) gives them.
 
-A fixture that depends on the date names the date it is checked on. `scripts/test_rfc_0023.py` checks them with a reference reading of this spec, and checks this spec's tables against the RFC.
+Every fixture is checked on 2026-12-13 unless it names another date (`today = …`). `scripts/test_rfc_0023.py` checks them with a reference reading of this spec, and checks this spec's tables against the RFC.
 
 ## Relationships
 
@@ -826,7 +828,7 @@ A fixture that depends on the date names the date it is checked on. `scripts/tes
 | Time | 30 minutes for the command | `timeout` |
 | Exception length | 90 days at most | `max_exception_days` |
 | Writes on a tenant | none | `[tenants.backtest] native_jobs` (Datadog) |
-| Report format | `table` | `--format json|markdown|sarif` |
+| Report format | `table` | `--format` `json`, `markdown` or `sarif` |
 
 ## Examples
 

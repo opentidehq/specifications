@@ -230,7 +230,7 @@ Every key, with the bundled default where the comment says `default`:
 ```toml
 [backtest]
 window = "14d"                 # default; whole UTC days
-max_queries_per_rule = 200     # default; per tenant, then runs are sampled (5.6)
+max_queries_per_rule = 200     # default; per tenant, then runs are sampled (see Execution plans)
 timeout = "30m"                # default; for the whole command; what has not finished is incomplete
 max_exception_days = 90        # default; the furthest an exception's expiry may be
 
@@ -296,7 +296,9 @@ expires = 2027-01-15
 | `estimated_breach` | level | as `breach` | The level of an over-budget result whose fidelity is `estimated`. Never above `breach`. |
 | `grandfather` | boolean | `true` | Hold a rule that is already over budget on the base branch to "no worse" (4.6). |
 
-A level is `"error"`, `"warning"`, `"info"` or `"off"`, ordered `off` < `info` < `warning` < `error`. A key not set and with no default
+A result is over a limit only when it is strictly greater: a mean of exactly `daily_mean`, a peak
+of exactly `daily_peak` and a rise of exactly `max_increase` are within. A level is `"error"`,
+`"warning"`, `"info"` or `"off"`, ordered `off` < `info` < `warning` < `error`. A key not set and with no default
 (`max_increase`) is not checked; "as `breach`" means the key takes the resolved `breach` of the same
 result, after every override and the exception. Durations are a positive whole number and a unit, `m`, `h` or `d`: `"30m"`, `"1h"`, `"14d"`.
 `flags` are free text and are not checked against a list.
@@ -426,8 +428,8 @@ unrelated edit:
   already over its budget on a tenant is held to "no worse": its head version passes when its
   `daily_mean` and `daily_peak` are each no higher than the base's, over the same window. The
   result is `grandfathered`, at its level as `over` but never above `warning`. "Over budget on the
-  base" uses the head's resolved budget. A base that is `incomplete` or `unreachable` grandfathers
-  nothing. A team that wants every touched rule brought under budget sets `grandfather = false`,
+  base" uses the head's resolved budget. A base that is unreachable, a lower bound, or measured
+  over an effective window under 3 days grandfathers nothing. A team that wants every touched rule brought under budget sets `grandfather = false`,
   globally or in an override.
 
 `opentide backtest --all` measures the whole catalogue against its budgets, with no base: nothing
@@ -462,7 +464,7 @@ A change to one of them is in the diff, and the report names the override it sel
 | Code | Level | When | Failing example |
 |------|-------|------|-----------------|
 | `backtest_unknown_key` | error | A key the tables above do not have. | `[budget] alerts_per_day = 5` |
-| `backtest_invalid_value` | error | A file that is not valid TOML, or a value of the wrong type or out of range: a level, a duration, a number, a date, a rule UUID, an empty `reason` or `owner`. | `breach = "fail"` |
+| `backtest_invalid_value` | error | A file that is not valid TOML, or a value of the wrong type or out of range: a level, a duration, a number, a date, a rule UUID that is not lowercase canonical, an empty or blank `name`, `reason` or `owner`. | `breach = "fail"` |
 | `backtest_unknown_selector` | error | A condition names a platform, tenant, status or severity that does not exist. | `conditions = { severity = ["high"] }` |
 | `backtest_missing_key` | error | An override without `name` or `conditions`, or an exception without `name` or `rule`. | `[[overrides]]` with only `daily_mean = 2` |
 | `backtest_empty_conditions` | error | An override whose `conditions` is empty or has an empty list, or that sets no budget key. | `conditions = {}` |

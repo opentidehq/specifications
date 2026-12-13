@@ -1,4 +1,4 @@
-# File order (4.4 step 2): later overrides win. emea-splunk comes after precise-high, so for a High Splunk rule on
+# File order (Which budget applies, step 2): later overrides win. emea-splunk comes after precise-high, so for a High Splunk rule on
 # splunk-soc-emea the tenant's limits win; elsewhere precise-high applies; [budget] where nothing matches.
 
 

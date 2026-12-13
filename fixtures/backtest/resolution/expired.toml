@@ -1,4 +1,4 @@
-# An expired exception is ignored (4.5): the rule gets the budget it would have without it, and the note exception_expired.
+# An expired exception is ignored (Exceptions): the rule gets the budget it would have without it, and the note exception_expired.
 # Pinned today: 2026-12-13. DET-OLD expired yesterday; DET-LAST expires today and still applies.
 # sentinel-dev is not a tenant DET-OLD names, so no exception of that rule covers it and there is no note.
 

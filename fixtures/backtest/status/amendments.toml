@@ -1,4 +1,4 @@
-# Rev. 3 clarifications of 4.3 and 6.1: breach = "off" still evaluates limits; estimated_breach only for a measured count;
+# Clarifications of "Keys" and "Statuses and levels": breach = "off" still evaluates limits; estimated_breach only for a measured count;
 # a grandfathering base must be measured.
 
 [budgets.gate]

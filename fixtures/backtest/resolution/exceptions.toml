@@ -1,4 +1,4 @@
-# Exceptions apply last (4.4 step 3), after every override, and set only the keys they name.
+# Exceptions apply last (Which budget applies, step 3), after every override, and set only the keys they name.
 # DET-2: the informational override turned breach off; the exception turns it back on for that rule. unmeasured stays off:
 # the exception did not set it and a step (the override) already did.
 # DET-3 sets only breach = "off": unmeasured and estimated_breach then follow it. It has no tenants: it covers both Splunk tenants.

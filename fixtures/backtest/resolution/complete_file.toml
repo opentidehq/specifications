@@ -1,12 +1,12 @@
-# The complete file of 4.2 (../valid/complete.toml), resolved for the rule x tenant pairs of the catalogue.
-# The first case is the `--plan` listing of 4.4. Where a key comes from the bundled/[budget] defaults, its source is `[budget]`.
+# The complete file of "The complete file" (../valid/complete.toml), resolved for the rule x tenant pairs of the catalogue.
+# The first case is the `--plan` listing of "Which budget applies". Where a key comes from the bundled/[budget] defaults, its source is `[budget]`.
 # unmeasured is not set in the file: it follows breach (`as breach`). estimated_breach is `warning` in [budget]; on the informational rule it is capped at breach (off): `as breach`.
 
 today = 2026-12-13
 config_file = "../valid/complete.toml"
 
 [[case]]
-name = "4.4 plan listing"
+name = "the complete file, as --plan lists it"
 rule = "5b8e1c70-3a64-4f0e-9d21-6c4a7e8b2f13"
 platform = "splunk"
 tenant = "splunk-soc-emea"

@@ -1,4 +1,4 @@
-# 4.4 step 4: a value a step set explicitly stays. unmeasured = "error" in [budget] does not follow the later override's breach = "off";
+# "Which budget applies" step 4: a value a step set explicitly stays. unmeasured = "error" in [budget] does not follow the later override's breach = "off";
 # estimated_breach is not set, so it follows breach.
 
 

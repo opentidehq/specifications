@@ -1,4 +1,4 @@
-# What makes a result `over` (6.1: daily_mean, daily_peak or max_increase), `grandfathered` (4.6), `incomplete` and `no_data` (5.2, 5.8).
+# What makes a result `over` ("Statuses and levels": daily_mean, daily_peak or max_increase), `grandfathered` (Adopting the gate), `incomplete` and `no_data` ("The window", "Completeness").
 
 [budgets.gate]
 daily_mean = 5

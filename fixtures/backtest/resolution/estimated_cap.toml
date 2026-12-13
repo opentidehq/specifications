@@ -1,5 +1,5 @@
-# unmeasured and estimated_breach left unset follow the resulting breach, and estimated_breach is capped at breach (4.4 step 4).
-# level_if_over is the level of an over-budget result of the case's fidelity (6.1: estimated_breach when estimated, else breach).
+# unmeasured and estimated_breach left unset follow the resulting breach, and estimated_breach is capped at breach (Which budget applies, step 4).
+# level_if_over is the level of an over-budget result of the case's fidelity ("Statuses and levels": estimated_breach when estimated, else breach).
 # high-warn sets estimated_breach above its own breach: capped, and named `as breach`.
 
 

@@ -1,6 +1,6 @@
 [backtest]
 window = "14d"                 # default; whole UTC days
-max_queries_per_rule = 200     # default; per tenant, then runs are sampled (5.6)
+max_queries_per_rule = 200     # default; per tenant, then runs are sampled (see Execution plans)
 timeout = "30m"                # default; for the whole command; what has not finished is incomplete
 max_exception_days = 90        # default; the furthest an exception's expiry may be
 

@@ -1,4 +1,4 @@
-# The level column of 6.1 under different budgets. Levels are ordered off < info < warning < error.
+# The level column of "Statuses and levels" under different budgets. Levels are ordered off < info < warning < error.
 #   no_data: warning, or breach when that is lower.   would_deactivate: breach, never below warning.
 #   grandfathered: breach, never above warning.       unsupported: info.   excepted: info.
 

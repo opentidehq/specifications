@@ -1,4 +1,4 @@
-# An exception for every tenant and one with `tenants` are not an overlap: the one with `tenants` applies (4.4).
+# An exception for every tenant and one with `tenants` are not an overlap: the one with `tenants` applies (Which budget applies).
 [[exceptions]]
 name = "DET-6001"
 rule = "9f3c2a1e-0d4b-4c6e-8a2f-1b7d5e3c9a40"

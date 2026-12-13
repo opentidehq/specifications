@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Consistency tests for RFC 0023 (backtesting and alert budgets) and, once it exists, specs/backtest.md.
+"""Consistency tests for RFC 0023 (backtesting and alert budgets) and specs/backtest.md.
 
-The validator, the resolver and the status function below are a reference reading of the RFC's
-section 4 (`backtest.toml`), 4.4 (which budget applies), 6.1 (statuses and levels) and 6.2 (exit
-codes). They are not the opentide implementation.
+The validator, the resolver and the status function below are a reference reading of the spec's
+"The budget file", "Which budget applies", "Statuses and levels" and "Exit codes". They are not
+the opentide implementation.
 
-Choices this reading makes where the RFC is silent (the spec should settle each; see the report):
+Conventions of this reading, each stated in the spec:
 
 * **Source names.** `budget.from` names a key's source as `[budget]` (the bundled `[budget]` and the
   workspace's `[budget]` alike: the bundled file ships that table, 4.7, so a default is a `[budget]`
@@ -456,14 +456,15 @@ def rfc_status_rows(text: str) -> list[tuple[str, str]]:
     return [(r[0].strip("`"), r[-1]) for r in _rows(_between(text, "#### 6.1 Statuses", "#### 6.2"))]
 
 
-def rfc_key_table(name: str) -> set[str]:
-    text = _read(RFC)
+def rfc_key_table(name: str, doc: Path | None = None) -> set[str]:
+    text = _read(doc or RFC)
+    end_of_exceptions = "#### 4.4" if (doc or RFC) == RFC else "#### Which budget applies"
     bounds = {
         "backtest": ("**`[backtest]`**", "**`[budget]`, and the same keys"),
         "budget": ("**`[budget]`, and the same keys", "A level is"),
         "overrides": ("**`[[overrides]]`**", "**`conditions`**:"),
         "conditions": ("**`conditions`**:", "A condition matches"),
-        "exceptions": ("**`[[exceptions]]`**", "#### 4.4"),
+        "exceptions": ("**`[[exceptions]]`**", end_of_exceptions),
     }
     return {r[0].strip("`") for r in _rows(_between(text, *bounds[name]))}
 
@@ -694,11 +695,7 @@ class ResolutionTests(unittest.TestCase):
                 self.assertEqual(self.errors(config, today), [])
 
     def errors(self, config: dict[str, Any], today: datetime.date) -> list[tuple[str, str]]:
-        import json
-
-        # re-serialise through TOML-free validation: validate the parsed document directly
         text = _dump_toml(config)
-        self.assertEqual(tomllib.loads(text), json.loads(json.dumps(config, default=str)) if False else tomllib.loads(text))
         return [f for f in validate_backtest(text, CAT, today) if CODES[f[0]] == "error"]
 
     def test_cases(self) -> None:
@@ -729,7 +726,7 @@ class ResolutionTests(unittest.TestCase):
 
     def test_resolution_ignores_file_and_rule_order(self) -> None:
         # the budget depends on the configuration, the rule and the tenant only
-        config, today, cases = load_resolution(FIXTURES / "resolution" / "rfc_plan.toml")
+        config, today, cases = load_resolution(FIXTURES / "resolution" / "complete_file.toml")
         for case in reversed(cases):
             rule = CAT.rules[case["rule"]]
             first = resolve_budget(config, rule, case["tenant"], today)
@@ -891,7 +888,7 @@ class RfcTextTests(unittest.TestCase):
     def test_levels_are_the_documented_ones(self) -> None:
         text = _read(RFC)
         self.assertIn("Levels are ordered `off` < `info` < `warning` < `error`", text)
-        self.assertIn('A level is `"error"`, `"warning"`, `"info"` or `"off"`, ordered `off` < `info` < `warning` < `error`.', text)
+        self.assertIn('A level is `"error"`, `"warning"`, `"info"` or `"off"`, ordered `off` < `info` < `warning` < `error`.', " ".join(text.split()))
 
     def test_exit_code_rows(self) -> None:
         rows = re.findall(r"^\| ([0-3]) \| (.+?) \|$", _between(_read(RFC), "#### 6.2 Exit codes", "A tenant whose credential"), re.M)
@@ -957,8 +954,20 @@ class RfcTextTests(unittest.TestCase):
             self.assertTrue(_is_uuid(rule["uuid"]))
 
 
-@unittest.skipUnless(SPEC.is_file(), "specs/backtest.md has not landed yet")
 class SpecTests(unittest.TestCase):
+    def test_complete_block_is_the_complete_fixture(self) -> None:
+        block = re.search(r"```toml\n(\[backtest\]\nwindow.*?)```", _read(SPEC), re.S)
+        assert block is not None
+        self.assertEqual(block.group(1), _read(FIXTURES / "valid" / "complete.toml"))
+
+    def test_key_tables_match_the_rfc(self) -> None:
+        for name in ("backtest", "budget", "overrides", "conditions", "exceptions"):
+            self.assertEqual(rfc_key_table(name, SPEC), rfc_key_table(name), name)
+
+    def test_no_link_inside_a_code_block(self) -> None:
+        for block in re.findall(r"```.*?```", _read(SPEC), re.S):
+            self.assertNotRegex(block, r"\]\(#")
+
     def test_spec_header(self) -> None:
         text = _read(SPEC)
         for line in ("spec: backtest", "schema_id: backtest.policy::1.0"):

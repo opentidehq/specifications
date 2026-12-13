@@ -1,4 +1,4 @@
-# With the bundled configuration (breach = "warning") no status reaches `error` (6.1): the first release reports and fails nothing.
+# With the bundled configuration (breach = "warning") no status reaches `error` (Statuses and levels): the first release reports and fails nothing.
 # One result per status, under the bundled budget. The test also sweeps a grid of results under it.
 
 [budgets.bundled]

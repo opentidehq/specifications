@@ -1,4 +1,4 @@
-# When an exception for every tenant and one with `tenants` both match, the one with `tenants` applies (4.4): DET-B only, not layered on DET-A.
+# When an exception for every tenant and one with `tenants` both match, the one with `tenants` applies (Which budget applies): DET-B only, not layered on DET-A.
 
 today = 2026-12-13
 

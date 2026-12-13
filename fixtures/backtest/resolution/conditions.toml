@@ -1,4 +1,4 @@
-# Conditions (4.3): every key a condition sets must match, a key matches when any of its values does;
+# Conditions (Keys): every key a condition sets must match, a key matches when any of its values does;
 # `tenants` matches on any platform; `flags` matches when the block has any one of them.
 
 

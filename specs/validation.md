@@ -79,7 +79,7 @@ When `.opentide/configurations/backtest.toml` exists, validation MUST check it, 
 | Code | Severity | When |
 |------|----------|------|
 | `backtest_unknown_key` | error | A key `backtest.toml` does not have |
-| `backtest_invalid_value` | error | A file that is not valid TOML, or a value of the wrong type or out of range |
+| `backtest_invalid_value` | error | A file that is not valid TOML, or a value of the wrong type or out of range (a non-canonical rule UUID, a blank `name`, `reason` or `owner`) |
 | `backtest_unknown_selector` | error | A condition names a platform, tenant, status or severity that does not exist |
 | `backtest_missing_key` | error | An override without `name` or `conditions`, or an exception without `name` or `rule` |
 | `backtest_empty_conditions` | error | An override whose `conditions` is empty or has an empty list, or that sets no budget key |

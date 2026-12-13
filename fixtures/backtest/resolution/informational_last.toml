@@ -1,4 +1,4 @@
-# The informational override is last (4.2): no later entry can turn the rule's breach back on, whatever matched above.
+# The informational override is last ("The complete file"): no later entry can turn the rule's breach back on, whatever matched above.
 # estimated_breach follows breach, so it is off too.
 
 

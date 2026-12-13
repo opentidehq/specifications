@@ -1,4 +1,4 @@
-# Each override sets only the keys it names (4.4 step 2): the later entry sets daily_mean, the earlier one keeps daily_peak.
+# Each override sets only the keys it names (Which budget applies, step 2): the later entry sets daily_mean, the earlier one keeps daily_peak.
 
 
 [config.budget]
