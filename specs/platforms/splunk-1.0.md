@@ -1,6 +1,6 @@
 ---
 spec: platform-splunk
-version: "1.2"
+version: "1.3"
 schema_id: platform::splunk::1.0
 status: normative
 supersedes: null
@@ -188,6 +188,18 @@ Only `DISABLEMENT` sends `disabled`. A saved search that another strategy deploy
 
 Tenant modifiers in `splunk.toml` edit the block before it is compiled, as on every platform ([modifiers](../modifiers.md)). Splunk has no overlay of its own: a `savedsearches.conf` key is a path under `advanced`, gap-filling is `fill`, and the 1.2.0 `allowed_actions` is `actions.allowed`.
 
+### Drift read-back
+
+How [drift](../drift.md) reads a rule back. It only reads.
+
+- **Endpoint.** `GET saved/searches/<name>`. For a rule expected absent, the saved searches whose description carries the rule's UUID are listed: any of them is `lingering`.
+- **Verdict.** `SavedSearch::unchanged`, on the dry run's settings.
+- **Answer.** Booleans are compared as `1`/`0`. In `current` scheduling, the send-time minute and hour of `cron_schedule` match any value. `action.*` is redacted.
+- **Omitted settings.** An omitted typed setting is restored to Splunk's documented default (`alert.expires`, `alert.suppress*`, `alert.digest_mode`, `alert.severity`, `alert_condition`, `dispatch.earliest_time`, `dispatch.latest_time`); the rest are left to the tenant ([drift](../drift.md#deploy-defects)). The defaults' source is `savedsearches.conf.spec`, read from a mirror of v10.6.1.1 (docs.splunk.com refused the read).
+- **Unverified.** Those defaults against the tenant's version.
+
+The fixtures of this read-back are synthetic: no recorded Splunk answer exists, and the read-back is implemented but not qualified (the platform's `drift` capability stays `no`).
+
 ## Relationships
 
 - [platforms](index.md) — shared fields
@@ -260,3 +272,4 @@ Fixtures: [fixtures/platforms/splunk.yaml](../../fixtures/platforms/splunk.yaml)
 | 1.0 | 2026-09-30 | Initial field contract, including the splunk::2.x normalisation the engine already applies. |
 | 1.1 | 2026-12-10 | Optional `actions.allowed`. Tenant modifiers edit the block through [modifiers](../modifiers.md); Splunk's own `savedsearches.conf` overlay, its gap-filling defaults and `allowed_actions` are removed ([RFC 0026](../../rfcs/0026-typed-tenant-modifiers.md)). `schema_id` stays `platform::splunk::1.0`. |
 | 1.2 | 2026-12-13 | "Saved search enabled" is enforced: a saved search the tenant holds disabled, under any strategy but `DISABLEMENT`, is not unchanged, and the update sends `disabled = false` ([opentide#3577](https://github.com/opentidehq/opentide/issues/3577), [RFC 0024](../../rfcs/0024-drift-detection.md) §11.2). `schema_id` unchanged. |
+| 1.3 | 2026-12-13 | Drift read-back: the endpoint, the verdict (`SavedSearch::unchanged`), booleans as `1`/`0`, the send-time minute and hour of `cron_schedule` matching any value, `action.*` redacted, omitted typed settings at Splunk's documented defaults, and a rule expected absent `lingering` when a saved search's description carries its UUID ([drift](../drift.md) 1.4). Unverified: the defaults against the tenant's version. Fixtures synthetic. Schema id unchanged. |

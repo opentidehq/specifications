@@ -252,7 +252,7 @@ class SpecTextTests(unittest.TestCase):
 
     def test_spec_header(self) -> None:
         text = _read(SPEC)
-        for line in ('spec: drift', 'version: "1.3"', "schema_id: drift.policy::1.0", "status: normative"):
+        for line in ('spec: drift', 'version: "1.4"', "schema_id: drift.policy::1.0", "status: normative"):
             self.assertIn(line, text)
 
     def test_allow_drift_exits_zero_without_a_failure(self) -> None:
@@ -324,15 +324,48 @@ class SpecTextTests(unittest.TestCase):
         for kind in KINDS:
             self.assertIn(f"`{kind}`", text)
 
+    def test_readback_requirements_of_1_4(self) -> None:
+        """drift 1.4: the verdict and its explanation agree; a 404 is missing only when it identifies the rule."""
+        text = _read(SPEC)
+        for phrase in (
+            "A rule MUST be `drifted` only with at least one difference listed, and every listed difference MUST make it `drifted`",
+            "the verdict (the unchanged check) and its explanation MUST agree",
+            "A read's `404` MUST be `missing` only when the answer identifies the rule",
+            "its id in the error body, or an id absent from a filtered list that answered",
+            "Any other `404` is the route's: `not_reached` for the rest of the tenant",
+            "Uncertain is never `in_sync`",
+            "A deletion that archives expects the archived rule",
+            "an archived rule is in sync, a live one `lingering`",
+            "any held rule is `lingering`",
+            "[opentide#3607](https://github.com/opentidehq/opentide/pull/3607)",
+            "[opentide#3612](https://github.com/opentidehq/opentide/pull/3612)",
+            "[opentide#3610](https://github.com/opentidehq/opentide/issues/3610)",
+            "[opentide#3611](https://github.com/opentidehq/opentide/pull/3611)",
+            "[opentide#3619](https://github.com/opentidehq/opentide/issues/3619)",
+            "| 1.4 | 2026-12-13 |",
+        ):
+            self.assertIn(phrase, text, phrase)
+
+    def test_platform_readbacks_stated_and_unqualified(self) -> None:
+        """drift 1.4: nine platform specs state a read-back with its Unverified list; every drift capability stays no."""
+        for name in ("microsoft-defender", "splunk", "exabeam", "crowdstrike", "harfanglab", "graylog", "carbon-black-cloud", "google-secops"):
+            text = _read(ROOT / "specs" / "platforms" / f"{name}-1.0.md")
+            self.assertIn("### Drift read-back", text, name)
+            self.assertIn("**Unverified.**", text, name)
+            self.assertIn("synthetic", text, name)
+        index = _read(ROOT / "specs" / "platforms" / "index.md")
+        self.assertIn("implemented but not qualified", index)
+        self.assertNotRegex(index, r"\| `\w+` \|[^\n]*\| yes\*? \| yes[^\n]*\| yes \|")
+
     def test_fixture_layout_stated(self) -> None:
         text = _read(SPEC)
         for part in ("fixtures/drift/<platform>/", "compiled.json", "held/<case>.json", "expected/<case>.json"):
             self.assertIn(part, text)
 
     def test_indexes(self) -> None:
-        self.assertIn("| Drift detection | 1.3 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| Drift detection | 1.4 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |", _read(ROOT / "SPECS.md"))
         changelog = _read(ROOT / "CHANGELOG.md")
-        for heading in ("drift 1.0", "workspace 1.12", "configuration 1.2", "deployment 1.9", "deployment 1.10", "deployment-state 1.17", "platforms 1.16", "platforms 1.17", "workspace 1.13", "drift 1.3", "platform-sysdig 1.17"):
+        for heading in ("drift 1.0", "workspace 1.12", "configuration 1.2", "deployment 1.9", "deployment 1.10", "deployment-state 1.17", "platforms 1.16", "platforms 1.17", "workspace 1.13", "drift 1.3", "drift 1.4", "platforms 1.18", "platform-sysdig 1.17"):
             self.assertIn(f"\n## {heading}\n", changelog)
         index = _read(ROOT / "specs" / "platforms" / "index.md")
         self.assertIn("| Drift |", index)

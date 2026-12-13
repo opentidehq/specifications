@@ -1,6 +1,6 @@
 ---
 spec: platform-exabeam
-version: "1.0"
+version: "1.1"
 schema_id: platform::exabeam::1.0
 status: normative
 supersedes: null
@@ -317,6 +317,19 @@ Failure handling:
 
 **`opentide query`** sends the hunt as the `filter` of `POST /search/v2/events`, with `fields` set to the columns the query's leading `SELECT` names (each by its `AS` name when it has one, else as written), or `["*"]` when the query has no leading `SELECT` or selects `*`, the run's time range, and `limit` at most 3,000 (the API's default and the most it returns). The search is synchronous and has no job id. A runner that stops waiting closes the connection; the API has no cancel. Nothing is saved on the tenant.
 
+### Drift read-back
+
+How [drift](../drift.md) reads a rule back. It only reads.
+
+- **Endpoint.** `GET /correlation-rules/v2/rules/{ruleId}`, the id one encoded path segment, on the shared 100 requests a minute pacer. Source: developers.exabeam.com, reference `correlation-get-rule-by-id`.
+- **Answer.** A `RuleDetail` object: the body's members (`name`, `description`, `severity`, `enabled`, `testMode`, `sequencesConfig`, `suppressConfig`, `delayConfig`, `scheduleConfig`) plus the members Exabeam writes (`id`, `type`, `author`, `lastModifier`, `createdAt`, `updatedAt`, `lastTriggeredAt`, `timesTriggered`, `timesSuppressed`, `autoDisabled`).
+- **Not found.** A `404` whose `errors[]` body names the rule id is `missing`. Any other `404` is `not_reached`; `401`, `403` and `409` are `not_reached`; `5xx` and `400` are `unreadable`.
+- **Auto-disable.** `autoDisabled: true` is `drifted` at `autoDisabled`, unless the rule is expected disabled.
+- **Disablement.** Under `DISABLEMENT`, a rule that is absent or held disabled is in sync.
+- **Unverified.** The `404` body; the values of `type`; how omitted members are filled; the number and list forms of `sequencesConfig`.
+
+The fixtures of this read-back are synthetic: no recorded Exabeam answer exists, and the read-back is implemented but not qualified (the platform's `drift` capability stays `no`).
+
 ## Relationships
 
 - [Exabeam Query Language](../languages/exabeam-1.0.md) — the `query` of every sequence, and `system: exabeam` hunts
@@ -406,3 +419,4 @@ Invalid fixtures: [rule-exabeam-correlation-single.yaml](../../fixtures/invalid/
 |---------|------|-------|
 | 1.0 | 2026-11-25 | Prose only: Defender for Endpoint, now removed, is no longer cited as state-backed ([RFC 0021](../../rfcs/0021-defender-graph-beta-detection-rules.md)). No contract change. |
 | 1.0 | 2026-11-12 | Initial normative contract ([RFC 0018](../../rfcs/0018-exabeam-platform.md)): one correlation rule per block; sequences with any-match or threshold (`more_than`, `less_than`, `in`, `not_in`) conditions, in creation order; correlation, suppression, delay, schedule, outcomes; derived name, description (with ATT&CK), and severity; unique names (`exabeam_name_duplicate`) and a name check before create; whole-body `PUT`; the rule UUID in deployment state; `--live` filter checks and hunts through Search. |
+| 1.1 | 2026-12-13 | Drift read-back: the endpoint and its pacer, the `RuleDetail` answer, the not-found signal and the other statuses, `autoDisabled` as a difference, and the disablement expectation ([drift](../drift.md) 1.4). Unverified: the `404` body, `type` values, how omitted members are filled, the forms of `sequencesConfig`. Fixtures synthetic. Schema id unchanged. |

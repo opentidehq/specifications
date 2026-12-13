@@ -1,6 +1,6 @@
 ---
 spec: platform-crowdstrike
-version: "1.2"
+version: "1.3"
 schema_id: platform::crowdstrike::1.0
 status: normative
 supersedes: null
@@ -82,6 +82,18 @@ The rule comment records the contributors and that opentide performed the update
 
 An update (`PATCH`) sends `tactic` and `technique` as `""` when the block leaves them out, so a value removed from the block is cleared on the tenant; Falcon keeps a field an update omits. A create leaves them out.
 
+### Drift read-back
+
+How [drift](../drift.md) reads a rule back. It only reads.
+
+- **Endpoint.** `GET {api}/correlation-rules/entities/rules/v1?ids=<remote id>`, one id per call.
+- **Answer.** The envelope `{meta, resources: [rule], errors: []}`. The rule is the `resources` item whose `id` is the bound id.
+- **Not found.** An id absent from `resources` with `errors` empty, or a `404` naming the id, is `missing`. Any other `404` is `not_reached`.
+- **Disablement.** A rule that is absent is `missing`, even when expected disabled. Removed `start` and `end` stay on the tenant ([opentide#3580](https://github.com/opentidehq/opentide/issues/3580)) and read `drifted`.
+- **Unverified.** The not-found signal; the limit on ids; the members Falcon writes beyond those named.
+
+The fixtures of this read-back are synthetic: no recorded CrowdStrike answer exists, and the read-back is implemented but not qualified (the platform's `drift` capability stays `no`).
+
 ## Relationships
 
 - [platforms](index.md) — shared fields, no query validation, external ids
@@ -129,3 +141,4 @@ Fixture: [fixtures/platforms/crowdstrike.yaml](../../fixtures/platforms/crowdstr
 | 1.0 | 2026-09-30 | Initial field contract from the CrowdStrike configuration model and deployer. |
 | 1.1 | 2026-10-16 | `rule_id_bundle` and the `rule_id::<tenant>` alias are removed and fail `external_id_in_rule`. Deploy reads and writes the Falcon rule id in [deployment state](../deployment-state.md). `DISABLEMENT` updates the bound rule as `inactive` and every other deployed strategy sends `active`, matching [deployment.md](../deployment.md); the note recording the reversed mapping is removed. `DISABLEMENT` and `DELETION` without a binding report `external_id_missing` ([RFC 0010](../../rfcs/0010-deployment-external-ids.md)). Schema id unchanged. |
 | 1.2 | 2026-12-13 | An update sends `tactic` and `technique` as `""` when the block leaves them out, so the tenant's values are cleared; a create still leaves them out ([opentide#3576](https://github.com/opentidehq/opentide/issues/3576), [RFC 0024](../../rfcs/0024-drift-detection.md) §11.2). Schema id unchanged. |
+| 1.3 | 2026-12-13 | Drift read-back: the endpoint (one id per call), the envelope, the not-found signal, absent is `missing` even when expected disabled, removed `start` and `end` read `drifted` ([drift](../drift.md) 1.4). Unverified: the not-found signal, the id limit, members Falcon writes. Fixtures synthetic. Schema id unchanged. |
