@@ -281,7 +281,7 @@ class SpecTextTests(unittest.TestCase):
             "An action that disables expects what that platform's disable leaves",
             "no policy of `recorded` ∪ `desired`",
             "A placeholder inside a string",
-            "A held `autoDisabled: true` (Exabeam) or `status: autoDisabled` (Defender) MUST be rejected",
+            "A held `autoDisabled: true` (Exabeam) or `status: autoDisabled` (Defender) MUST be rejected unless the rule is expected disabled",
             "A credential is unset or refused (`401`, `403`)",
             "when no object is `unreadable` or `not_reached`",
             "423 in sync, 8 not compared",
