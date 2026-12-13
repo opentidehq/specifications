@@ -1,6 +1,6 @@
 ---
 spec: platform-carbon-black-cloud
-version: "1.2"
+version: "1.3"
 schema_id: platform::carbon_black_cloud::1.0
 status: normative
 supersedes: null
@@ -67,6 +67,20 @@ The report description is the Tide rule `description`.
 
 `metadata.uuid` is the IOC id, so a later deploy replaces that IOC instead of adding a second one.
 
+### Drift read-back
+
+How [drift](../drift.md) reads a rule back. It only reads.
+
+- **Endpoint.** `GET /threathunter/watchlistmgr/v3/orgs/{org_key}/watchlists`, the watchlist by name (the last match), then `GET .../reports/{id}` for each of its `report_ids`. The rule is the report whose `title` is the rule's report name; its IOC is the `iocs_v2` entry whose `id` is the rule's uuid.
+- **Expected body.** Drift compares against the compiler's deploy body, not the dry run's writes.
+- **Not found.** There is no per-rule signal: absent means no report of that title, or no watchlist. A `404` on the watchlist listing is `not_reached`; a `404` on a listed report is `unreadable`; `401` and `403` are `not_reached`.
+- **Shapes.** Listing: `{results: [{id, name, report_ids}]}`. Report: `{id, title, description, severity, tags, timestamp, iocs_v2: [{id, match_type, values, field, link}], link, visibility}`.
+- **Disablement.** The disable deletes, so a rule expected disabled is in sync only when absent.
+- **Shared reports.** Rules that share a report overwrite its description, so they can never all be in sync ([opentide#3619](https://github.com/opentidehq/opentide/issues/3619), a [deploy defect](../drift.md#deploy-defects)).
+- **Unverified.** The shapes beyond the deploy code; the members a real tenant adds; the report `404` body; `429`; the number forms of `severity` and `timestamp`.
+
+The fixtures of this read-back are synthetic: no recorded Carbon Black Cloud answer exists, and the read-back is implemented but not qualified (the platform's `drift` capability stays `no`).
+
 ## Relationships
 
 - [platforms](index.md) — shared fields, external ids
@@ -109,3 +123,4 @@ Fixture: [fixtures/platforms/carbon-black-cloud.yaml](../../fixtures/platforms/c
 | 1.0 | 2026-09-30 | Initial field contract from the Carbon Black configuration model, loader, and deployer. |
 | 1.1 | 2026-10-16 | `rule_id_bundle` is removed. Legacy external-id keys fail `external_id_in_rule`, and migration removes them as `external_id_unused` ([RFC 0010](../../rfcs/0010-deployment-external-ids.md)). Identity stays `metadata.uuid` for the IOC and the title for the report. Schema id unchanged. |
 | 1.2 | 2026-12-04 | The block table names its model (`CarbonBlackConfig`), so opentide's field descriptions are checked against it. `organizations` has no `organization` alias: opentide refuses that key as an unknown field. Schema id unchanged. |
+| 1.3 | 2026-12-13 | Drift read-back: the watchlist, report and IOC reads, the compiler's deploy body as the expectation, the not-found signal (none per rule), the shapes, and the disablement expectation (a disable deletes). Rules sharing a report are an open deploy defect ([drift](../drift.md) 1.4). Unverified: shapes beyond the deploy code, members a real tenant adds, the report `404` body, `429`, number forms. Fixtures synthetic. Schema id unchanged. |

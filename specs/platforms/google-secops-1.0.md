@@ -1,6 +1,6 @@
 ---
 spec: platform-google-secops
-version: "1.4"
+version: "1.5"
 schema_id: platform::google_secops::1.0
 status: normative
 supersedes: null
@@ -312,6 +312,20 @@ A diagnostic's `position` (1-based lines and columns, end inclusive) is mapped i
 
 **Query.** `opentide query --platform google_secops` sends a [`YaraLSearch`](../languages/yara-l-1.0.md#text-forms) to `GET <endpoint>/v1/<instance resource>:udmSearch` with `query`, `queryDialect=YL2`, `timeRange.startTime`, `timeRange.endTime`, and `limit` (at most 10,000; Google coerces more to 10,000). The method is read-only and saves nothing. It returns matched `events` for a filter search and `stats` for a search with `match` or `outcome`; `moreDataAvailable` or `stats.tooManyResults` is reported as a warning that the result is truncated. `opentide query --rule` is not supported for `google_secops`: a rule runs in the detection engine, and a retrohunt writes detections.
 
+### Drift read-back
+
+How [drift](../drift.md) reads a rule back. It only reads.
+
+- **Endpoint.** `GET <endpoint>/v1/<instance>/rules/<id>?view=FULL` and `GET <endpoint>/v1/<instance>/rules/<id>/deployment`, by the recorded id. The latest revision only, never a `revisionId`.
+- **Not found.** A `404` or `NOT_FOUND` on either read is `missing` only when `error.message` names the rule id. Any other `404` is `not_reached`.
+- **Rule.** `text` is compared exactly. `scope` is compared by id, an absent scope being global. Ignored: `name`, `etag`, `revisionId`, `revisionCreateTime`, `createTime`, `author`, `severity`, `metadata`, `compilationState`, `type`, `referenceLists`, `allowedRunFrequencies`, `displayName`.
+- **RuleDeployment.** `name`, `enabled`, `alerting`, `archived` (`false` is omitted), `runFrequency`, and `scheduleCustomizations` (`ensureEnrichmentCompleteness`, `lateArrivingDataAdjustment` as `<s>s`, where `1800s` equals `1800.000s`). Ignored: `executionState`, `lastAlertStatusChangeTime`, `producerRules`, `consumerRules`. `runFrequency` and the schedule are compared only when the block names `run_frequency`.
+- **Disablement.** Under `DISABLEMENT`, a rule held disabled or absent is in sync. An archived rule is left as it is.
+- **Deletion.** As in [drift](../drift.md#the-expectation): with `deletion = archive` an archived rule is in sync and a live one `lingering`; with `deletion = delete` any held rule is `lingering`.
+- **Unverified.** The wording of the not-found message; that `RuleDeployment` always carries `name`; that the rules `GET` always returns `text`.
+
+The fixtures of this read-back are synthetic: no recorded Google SecOps answer exists, and the read-back is implemented but not qualified (the platform's `drift` capability stays `no`).
+
 ## Relationships
 
 - [platforms](index.md): shared fields, capability matrix, external ids
@@ -418,3 +432,4 @@ Fixtures:
 | 1.3 | 2026-11-12 | A derived rule name that is a YARA-L keyword gets the prefix `r_`, as one that starts with a digit does: `rule any {` does not compile. |
 | 1.1 | 2026-11-12 | The derived meta no longer has `tactic`: Google documents a comma-separated list for `technique` only, and its coverage matrix derives tactics from techniques. `tactic` is no longer a reserved meta key, so a block may set one in `meta`. Schema id unchanged. |
 | 1.0 | 2026-11-11 | Initial field contract ([RFC 0019](../../rfcs/0019-google-secops-yara-l.md)): YARA-L sections as keys (`events`, `outcome`, `condition`, `setup`, `export` as text; `match` and `options` as YAML objects) assembled into a rule with derived name and meta; severity, priority, alerting, run frequency, schedule customizations; Chronicle API v1 deploy with the rule id in deployment state; archive by default on `DELETION`, never a forced delete; live validation with `verifyRuleText`; `opentide query` through `udmSearch`. |
+| 1.5 | 2026-12-13 | Drift read-back: the rule and deployment reads by the recorded id (latest revision only), the not-found signal, what is compared and ignored, the disablement and deletion expectations ([drift](../drift.md) 1.4). Unverified: the not-found message wording, that `RuleDeployment` always carries `name`, that the rules `GET` always returns `text`. Fixtures synthetic. Schema id unchanged. |

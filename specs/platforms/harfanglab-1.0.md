@@ -1,6 +1,6 @@
 ---
 spec: platform-harfanglab
-version: "1.7"
+version: "1.8"
 schema_id: platform::harfanglab::1.0
 status: normative
 supersedes: null
@@ -177,6 +177,17 @@ A YARA rule's `content` is `yara.signature` in the signature form, verbatim, and
 | `opentide validate query` (offline) | yes: the same YARA check, and a `.yar` or `.yara` file under the `harfanglab` profile |
 | `opentide validate query --live` | no (`supported: false`) |
 
+### Drift read-back
+
+How [drift](../drift.md) reads a rule back. It only reads.
+
+- **Endpoint.** `GET {url}/api/data/threat_intelligence/SigmaRule/{uuid}/` or `YaraFile/{uuid}/`.
+- **Answer.** A JSON object, the written members under the write's names. A YARA file is expected as its dry-run body has it.
+- **Not found.** A `404` with a JSON `detail` is `missing`. A route `404` answers the same way, so a wrong route reads every rule `missing`; that is never in sync, since a HarfangLab disable of an absent rule creates it. Any other `404` is `not_reached`.
+- **Unverified.** The read member names; whether `YaraFile` answers `enabled`, `block_on_agent` and `quarantine_on_agent` (if so, every YARA file reads `drifted` until this spec decides); the members HarfangLab writes (`id`, `creation_date`, `last_update`, `hits`, `rule_level`); the form of `source_id`.
+
+The fixtures of this read-back are synthetic: no recorded HarfangLab answer exists, and the read-back is implemented but not qualified (the platform's `drift` capability stays `no`).
+
 ## Relationships
 
 - [platforms](index.md) — shared fields, no query validation, external ids
@@ -278,3 +289,4 @@ Fixtures: [fixtures/platforms/harfanglab-sigma.yaml](../../fixtures/platforms/ha
 | 1.5 | 2026-11-16 | YARA profile: `yara_x_syntax: refused` replaces dialect `libyara4`, so YARA-X-only syntax is `yara_x_only_syntax`; the YARA language is YARA-X 1.x ([yara-1.0](../languages/yara-1.0.md) 1.6, [RFC 0020](../../rfcs/0020-yara-x-reference-language.md)). `harfanglab_yara_import` follows the new module set (`crx` and `zip` known, `magic` not). `harfanglab_yara_rule_name` is unchanged. Schema id unchanged. |
 | 1.6 | 2026-11-18 | A tenant takes both Sigma and YARA rules: the block's `sigma` or `yara` key selects the endpoint, and the tenant `type` setting (`Sigma` or `YARA`) is removed. Schema id unchanged. |
 | 1.7 | 2026-12-13 | The write addresses, stated: both kinds are `PUT` and `DELETE` at `<endpoint><uuid>/`, and a `PUT` answered 404 is a `POST` with the uuid as `id`. A YARA file was posted with no id and could not be updated or deleted by `metadata.uuid` ([opentide#3574](https://github.com/opentidehq/opentide/issues/3574), [RFC 0024](../../rfcs/0024-drift-detection.md) §11.2). A file an earlier deploy created under an id HarfangLab chose is created again under the uuid. Schema id unchanged. |
+| 1.8 | 2026-12-13 | Drift read-back: the endpoints for both kinds, the answer, the not-found signal (a route `404` reads `missing` too), and a YARA file expected as its dry-run body has it ([drift](../drift.md) 1.4). Unverified: read member names, whether `YaraFile` answers `enabled`, `block_on_agent` and `quarantine_on_agent`, server-written members, the `source_id` form. Fixtures synthetic. Schema id unchanged. |

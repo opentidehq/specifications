@@ -2,6 +2,52 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## drift 1.4
+
+- Two requirements: the verdict and its explanation agree: on every parity fixture a rule is `drifted` exactly when a difference is listed, and at run time a rejection with no profile field stays `drifted` with no difference, noted `no_field_identified`; a `404` is `missing` only when the answer identifies the rule, any other `404` is `not_reached`, and uncertain is never `in_sync`.
+- A deletion's expectation is what the platform's deletion leaves: Google SecOps `deletion = archive` expects the archived rule (a live one is `lingering`); `deletion = delete` expects none.
+- Deploy defects: Splunk send-time cron fixed (opentide#3607); new Splunk row (omitted typed settings restored in part, opentide#3612; removed settings open, opentide#3610); Elastic #3600 fixed (opentide#3611); new Carbon Black Cloud row, open (opentide#3619). The read endpoints table follows the platform specs.
+
+## platforms 1.18
+
+- The Drift note: nine read-backs are implemented but not qualified, because no tenant answer has been recorded. Every `drift` capability stays `no`.
+
+## platform-microsoft-defender 1.8
+
+- Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (Microsoft Defender); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
+## platform-splunk 1.3
+
+- Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (Splunk); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
+## platform-exabeam 1.1
+
+- Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (Exabeam); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
+## platform-crowdstrike 1.3
+
+- Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (CrowdStrike); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
+## platform-harfanglab 1.8
+
+- Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (HarfangLab); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
+## platform-graylog 1.2
+
+- Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (Graylog); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
+## platform-carbon-black-cloud 1.3
+
+- Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (Carbon Black Cloud); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
+## platform-google-secops 1.5
+
+- Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (Google SecOps); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
+## platform-elastic 1.5
+
+- The comparison is fixed (opentide#3611): omitted block keys must be empty or Kibana's documented default; `required_fields[].ecs` is ignored; a top-level `false` is not empty.
+
 ## drift 1.3
 
 - Drift is a point-in-time check, independent of any deploy: an object is in sync when the tenant holds what the repository defines. The verdict is the platform's unchanged check, a pure function that a deploy skipping unchanged writes must also use; six deploys that never read before writing no longer leave their platforms `unsupported`.
