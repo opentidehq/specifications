@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "expected": "active",
+      "kind": "changed",
+      "observed": "inactive",
+      "path": "status"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "description",
+      "kind": "changed",
+      "expected": "A process named nc was spawned.",
+      "observed": "edited"
+    }
+  ]
+}

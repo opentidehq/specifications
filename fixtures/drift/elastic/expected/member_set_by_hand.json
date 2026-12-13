@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "note",
+      "kind": "added",
+      "expected": null,
+      "observed": "hand edit"
+    }
+  ]
+}

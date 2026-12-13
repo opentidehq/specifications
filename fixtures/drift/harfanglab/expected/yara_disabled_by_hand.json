@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "enabled",
+      "kind": "added",
+      "expected": null,
+      "observed": false
+    }
+  ]
+}

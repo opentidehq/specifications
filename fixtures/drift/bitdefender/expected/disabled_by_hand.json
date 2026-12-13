@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "expected": 1,
+      "kind": "changed",
+      "observed": 0,
+      "path": "settings.status"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "message",
+      "kind": "missing",
+      "expected": "<redacted>",
+      "observed": null
+    }
+  ]
+}

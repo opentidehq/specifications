@@ -1,0 +1,13 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "properties.tactics",
+      "kind": "added",
+      "expected": null,
+      "observed": [
+        "Execution"
+      ]
+    }
+  ]
+}

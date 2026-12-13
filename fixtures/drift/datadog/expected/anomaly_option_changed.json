@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "options.anomalyDetectionOptions.detectionTolerance",
+      "kind": "changed",
+      "expected": 5,
+      "observed": 3
+    }
+  ]
+}

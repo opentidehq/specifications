@@ -1,0 +1,13 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "expected": {
+        "renotifyMinutes": 30
+      },
+      "kind": "missing",
+      "observed": null,
+      "path": "coolOffSetting"
+    }
+  ]
+}
