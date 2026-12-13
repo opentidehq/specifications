@@ -1,6 +1,6 @@
 ---
 spec: workspace
-version: "1.13"
+version: "1.14"
 schema_id: null
 status: normative
 supersedes: null
@@ -43,13 +43,17 @@ Threat, objective, and rule are the core families, which a healthy workspace has
 The `drift` job that `opentide setup ci --drift` generates ([drift](drift.md), options in [configuration](configuration.md#drift-options)) reads the tenants and writes nothing to them. It MUST:
 
 1. run on a schedule and by hand, on the default branch only, and MUST NOT run on a push, a pull request or a merge request;
-2. wait for a deploy in progress, so it never reads a tenant halfway through a write (GitLab: `resource_group: opentide-production`, and `opentide-staging` in `PREVIEW` scope; Azure Pipelines: the production stage's exclusive lock). On GitHub Actions, where the production deploy job MUST NOT be in a `concurrency` group ([deployment-state](deployment-state.md#continuous-integration) requirement 1), the job waits until no run of the generated deploy workflow is queued or in progress on the default branch, asking the Actions API, and fails (leaving the issue alone) if that takes longer than its timeout;
+2. use the credentials of one environment and wait for any deploy in progress there, so it does not read a tenant halfway through a write: production in `RELEASE` scope, staging in `PREVIEW` scope. The scope is fixed when the file is generated, and `setup ci` refuses `all` ([configuration](configuration.md#drift-options)).
+   - GitLab: `resource_group: opentide-production` or `opentide-staging`, the lock of the matching deploy job ([CI jobs](#ci-jobs)), with environment `production` or `staging/drift` and `action: access`, so that environment-scoped variables reach the job and no deployment is recorded.
+   - Azure Pipelines: a deployment job on the `production` or `staging` environment, whose Exclusive Lock check the matching deploy job also holds.
+   - GitHub Actions, where the production deploy job MUST NOT be in a `concurrency` group ([deployment-state](deployment-state.md#continuous-integration) requirement 1): in either scope the job waits until no `deploy_production` job on the default branch and no `deploy_staging` job on any branch is queued or in progress, asking the Actions jobs API, and fails (leaving the issue alone) if that takes longer than its timeout. The wait narrows the window but does not close it: a deploy that starts after it can overlap the read.
+   - A tenant that accepts both strategies is written by both deploy jobs, which hold different locks on GitLab and Azure ([opentide#3680](https://github.com/opentidehq/opentide/issues/3680)). There the job can read such a tenant while the other strategy's deploy writes it. A finding caused that way is transient: a later run clears it, and any write-back of it is a pull request a person reviews (step 6);
 3. check out the default branch's tip, which holds the production write-back and the inflight shards;
-4. in `PREVIEW` scope, run `opentide generate inflight prune` in its own workspace first, without committing;
-5. run `opentide --json drift --strategy <scope> --format markdown --output opentide-reports/drift.md` (the `all` scope gives both `--strategy PREVIEW --strategy RELEASE`), write the Markdown to the job summary and keep both reports as an artifact. Exit 1 with the Markdown report written opens or updates one issue labelled `opentide-drift`, with a comment per run while drift persists. Exit 0 with status `passed` closes that issue only when `summary.unsupported` is 0; with objects not compared, it comments and leaves it open. Exit 0 with status `skipped` leaves the issue alone: a run that compared nothing never says the tenants are in sync. Exit 2, or exit 1 without a report, fails the job and leaves the issue alone;
+4. in `PREVIEW` scope, run `opentide generate inflight prune` in its own workspace first, without committing. Steps 5 and 6 run in that pruned workspace, but the fix pull request's commits (step 6) MUST NOT add, change or delete any file under `.opentide/inflight/`;
+5. run `opentide --json drift --strategy <scope> --format markdown --output opentide-reports/drift.md`, with one `--platform` per `--drift-platform`, write the Markdown to the job summary and keep both reports as an artifact. Exit 1 with the Markdown report written opens or updates one issue labelled `opentide-drift`, with a comment per run while drift persists. Exit 0 with status `passed` closes that issue only when `summary.unsupported` is 0; with objects not compared, it comments and leaves it open. Exit 0 with status `skipped` leaves the issue alone: a run that compared nothing never says the tenants are in sync. Exit 2, or exit 1 without a report, fails the job and leaves the issue alone;
 6. never fix toward a tenant. With `--drift-fix-pr` (off by default) it MAY run `opentide drift fix --yes --only repository`, which writes back only the findings whose drift policy says `repository` and lists the rest as `excluded`, leaving them in the issue (an exit 1 `drift_unresolved` keeps the pull request and does not fail the job), push the write-back to a branch `opentide/drift-fix-<date>` and open or update one pull request labelled `opentide-drift-fix`. It MUST NOT commit to the default branch.
 
-When a GitLab pipeline has the `drift` job, every other job MUST start with a rule that excludes scheduled pipelines, so that a schedule on the default branch does not run the production deploy. That rule SHOULD be emitted whether or not drift is on.
+When a GitLab pipeline has the `drift` job, every other job MUST start with a rule that excludes scheduled pipelines and any pipeline with `OPENTIDE_DRIFT == "true"`, so that neither a drift schedule nor a drift pipeline run by hand on the default branch runs the production deploy. That rule SHOULD be emitted whether or not drift is on.
 
 ### `.opentide/` layout
 
@@ -183,6 +187,7 @@ A shard has a second consumer, [drift](drift.md#inflight): on a tenant that acce
 | `inflight_prune` | push to default branch | `opentide generate inflight prune` |
 | `share` | push to the default branch only, and only when setup selected the sharing stage | `opentide share push --changed` |
 | `drift` | schedule and manual run, on the default branch only; never a push, a pull request or a merge request | `opentide --json drift --strategy <scope> --format markdown --output opentide-reports/drift.md` ([Drift job](#drift-job)) |
+| `deploy_staging` | pull request / merge request | `opentide deploy --strategy PREVIEW`, in the same workflow or pipeline file as `deploy_production`; GitHub `environment: staging`; GitLab `resource_group: opentide-staging` and an environment under `staging/` (e.g. `staging/mr-$CI_MERGE_REQUEST_IID`), its variables scoped `staging/*`; Azure a deployment job on the `staging` environment |
 | `deploy_production` | push to the default branch | `opentide deploy --strategy RELEASE`, then the deployment-state write-back whenever the deploy started ([below](#production-deployment-state)) |
 
 `share` is the production release. Setup defaults the stage off (`--no-sharing`; the wizard checkbox is unchecked). `opentide setup` MUST NOT emit it, or any other `opentide share` command, on a pull request or merge request. The trigger, the setup choice, and the diff are specified in [sharing.md](sharing.md#setup).
@@ -221,6 +226,7 @@ Object fixtures assume the default layout: rules under `objects/rules/`, etc.
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.14 | 2026-12-13 | [Drift job](#drift-job): one environment and one lock per job, so the scope is fixed at generation and `all` is refused; GitLab `staging/drift` with `action: access`; Azure the environment's Exclusive Lock; GitHub waits for `deploy_production` on the default branch and `deploy_staging` on any branch in either scope; a tenant that accepts both strategies is a stated gap ([opentide#3680](https://github.com/opentidehq/opentide/issues/3680)); the fix pull request never touches `.opentide/inflight/`; one `--platform` per `--drift-platform`; a drift pipeline run by hand runs no other job. The CI jobs table gains `deploy_staging` and its lock ([configuration](configuration.md) 1.4). |
 | 1.12 | 2026-12-13 | Inflight shards gain a second consumer, drift on tenants that accept `PREVIEW`; the CI jobs table gains `drift` and the [Drift job](#drift-job); `.opentide/configurations/drift.toml` joins the configuration files ([drift](drift.md), [RFC 0024](../rfcs/0024-drift-detection.md)). |
 | 1.13 | 2026-12-13 | [Drift job](#drift-job): a `passed` run closes the issue only when nothing was left uncompared; step 6: `drift fix --only repository` lists the other findings as `excluded`, and its exit 1 `drift_unresolved` keeps the pull request without failing the job ([drift](drift.md) 1.3). |
 | 1.11 | 2026-12-12 | The Sysdig Falco macros and lists move into `platforms/sysdig.toml` (sysdig-1.1 1.16, sysdig-falco-1.0 draft rev. 3); a `platforms/sysdig-falco.toml` is refused with `sysdig_falco_file_moved`. |

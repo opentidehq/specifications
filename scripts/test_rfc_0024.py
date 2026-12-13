@@ -269,7 +269,7 @@ class SpecTextTests(unittest.TestCase):
 
     def test_spec_header(self) -> None:
         text = _read(SPEC)
-        for line in ('spec: drift', 'version: "1.7"', "schema_id: drift.policy::1.0", "status: normative"):
+        for line in ('spec: drift', 'version: "1.8"', "schema_id: drift.policy::1.0", "status: normative"):
             self.assertIn(line, text)
 
     def test_allow_drift_exits_zero_without_a_failure(self) -> None:
@@ -377,15 +377,26 @@ class SpecTextTests(unittest.TestCase):
         self.assertNotIn("lists one difference at the root path", _read(SPEC))
         self.assertNotRegex(index, r"\| `\w+` \|[^\n]*\| yes\*? \| yes[^\n]*\| yes \|")
 
+    def test_nightly_job_one_strategy(self) -> None:
+        specs = ROOT / "specs"
+        for path in specs.rglob("*.md"):
+            self.assertNotIn("OPENTIDE_DRIFT_STRATEGY", _read(path).split("## History")[0].replace("leftover `strategy` input or `OPENTIDE_DRIFT_STRATEGY` variable is not read", ""), path)
+        configuration = _read(specs / "configuration.md")
+        self.assertIn("`all` is a usage error", configuration)
+        workspace = _read(specs / "workspace.md")
+        self.assertIn("MUST NOT add, change or delete any file under `.opentide/inflight/`", workspace)
+        self.assertIn("| `deploy_staging` |", workspace)
+        self.assertIn("`OPENTIDE_DRIFT == \"true\"`", workspace)
+
     def test_fixture_layout_stated(self) -> None:
         text = _read(SPEC)
         for part in ("fixtures/drift/<platform>/", "compiled.json", "held/<case>.json", "expected/<case>.json"):
             self.assertIn(part, text)
 
     def test_indexes(self) -> None:
-        self.assertIn("| Drift detection | 1.7 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| Drift detection | 1.8 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |", _read(ROOT / "SPECS.md"))
         changelog = _read(ROOT / "CHANGELOG.md")
-        for heading in ("drift 1.0", "workspace 1.12", "configuration 1.2", "deployment 1.9", "deployment 1.10", "deployment-state 1.17", "platforms 1.16", "platforms 1.17", "workspace 1.13", "drift 1.3", "drift 1.4", "drift 1.5", "drift 1.6", "drift 1.7", "platforms 1.18", "platforms 1.19", "platforms 1.20", "platform-sysdig 1.17", "platform-sentinel 1.4", "platform-datadog 1.4", "platform-bitdefender 1.6"):
+        for heading in ("drift 1.0", "workspace 1.12", "configuration 1.2", "deployment 1.9", "deployment 1.10", "deployment-state 1.17", "platforms 1.16", "platforms 1.17", "workspace 1.13", "drift 1.3", "drift 1.4", "drift 1.5", "drift 1.6", "drift 1.7", "drift 1.8, workspace 1.14, configuration 1.4", "platforms 1.18", "platforms 1.19", "platforms 1.20", "platform-sysdig 1.17", "platform-sentinel 1.4", "platform-datadog 1.4", "platform-bitdefender 1.6"):
             self.assertIn(f"\n## {heading}\n", changelog)
         index = _read(ROOT / "specs" / "platforms" / "index.md")
         self.assertIn("| Drift |", index)
