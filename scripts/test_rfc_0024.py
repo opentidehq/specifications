@@ -48,6 +48,68 @@ def _specificity(rule: dict[str, Any]) -> int:
     return 1
 
 
+def parse_path(text: str) -> list[tuple[str, str]]:
+    """A path or pattern as segments: ("key", name) or ("index", n|"[]").
+
+    Keys are joined by `.`; `\\` escapes `.`, `[`, `]`, `*` and `\\` in a key;
+    `[n]` or `[]` follows a list (specs/drift.md, "Paths"). Raises ValueError.
+    """
+    segments: list[tuple[str, str]] = []
+    i, n = 0, len(text)
+    expect_key = True
+    while i < n:
+        if text[i] == "[":
+            end = text.find("]", i)
+            if end < 0 or not segments:
+                raise ValueError(f"bad index in {text!r}")
+            inner = text[i + 1 : end]
+            if inner != "" and not inner.isdigit():
+                raise ValueError(f"bad index in {text!r}")
+            segments.append(("index", inner or "[]"))
+            i = end + 1
+            expect_key = False
+            continue
+        if not expect_key:
+            if text[i] != ".":
+                raise ValueError(f"expected '.' in {text!r}")
+            i += 1
+        key = []
+        while i < n and text[i] not in ".[":
+            if text[i] == "\\":
+                if i + 1 >= n or text[i + 1] not in ".[]*\\":
+                    raise ValueError(f"bad escape in {text!r}")
+                key.append("\\" + text[i + 1])
+                i += 2
+            elif text[i] == "]":
+                raise ValueError(f"unescaped ']' in {text!r}")
+            else:
+                key.append(text[i])
+                i += 1
+        if not key:
+            raise ValueError(f"empty key in {text!r}")
+        segments.append(("key", "".join(key)))
+        expect_key = False
+    if not segments:
+        raise ValueError("empty path")
+    return segments
+
+
+def _segment_compatible(a: tuple[str, str], b: tuple[str, str]) -> bool:
+    if a[0] != b[0]:
+        return False
+    if a[0] == "index":
+        return a[1] == "[]" or b[1] == "[]" or a[1] == b[1]
+    return a[1] == "*" or b[1] == "*" or a[1] == b[1]
+
+
+def patterns_overlap(a: str, b: str) -> bool:
+    """Whether two patterns both cover some path: one is compatible with a
+    prefix of the other, segment by segment."""
+    sa, sb = parse_path(a), parse_path(b)
+    short, long_ = (sa, sb) if len(sa) <= len(sb) else (sb, sa)
+    return all(_segment_compatible(x, y) for x, y in zip(short, long_))
+
+
 def _may_match_same(a: dict[str, Any], b: dict[str, Any]) -> bool:
     """Whether two rules of one specificity can match one difference."""
     if a["kind"] != b["kind"]:
@@ -55,8 +117,8 @@ def _may_match_same(a: dict[str, Any], b: dict[str, Any]) -> bool:
     for key in ("platform", "tenant"):
         if key in a and key in b and a[key] != b[key]:
             return False
-    if "fields" in a and "fields" in b and not set(a["fields"]) & set(b["fields"]):
-        return False
+    if "fields" in a and "fields" in b:
+        return any(patterns_overlap(x, y) for x in a["fields"] for y in b["fields"])
     return True
 
 
@@ -93,6 +155,11 @@ def validate_policy(text: str) -> None:
             not isinstance(rule["fields"], list) or not rule["fields"] or not all(isinstance(f, str) for f in rule["fields"])
         ):
             raise PolicyError("bad fields")
+        for pattern in rule.get("fields", []):
+            try:
+                parse_path(pattern)
+            except ValueError as exc:
+                raise PolicyError(f"bad field pattern: {exc}") from exc
         if rule["direction"] != "report" and rule["direction"] not in KINDS[rule["kind"]]:
             raise PolicyError("kind does not support the direction")
     for i, a in enumerate(rules):
@@ -142,6 +209,29 @@ class PolicyFixtureTests(unittest.TestCase):
         with self.assertRaises(PolicyError):
             validate_policy("not toml [")
 
+    def test_overlap_is_static_and_covers_prefixes_and_wildcards(self) -> None:
+        def two(f1: str, f2: str, extra1: str = "", extra2: str = "") -> str:
+            return (f'[[policy]]\nkind = "rule"\n{extra1}fields = ["{f1}"]\ndirection = "tenant"\n'
+                    f'[[policy]]\nkind = "rule"\n{extra2}fields = ["{f2}"]\ndirection = "repository"\n')
+        for f1, f2 in (("items[]", "items[0]"), ("a.*", "a.b"), ("queries", "queries[0].query"), ("a.b", "a.b")):
+            with self.subTest((f1, f2)), self.assertRaises(PolicyError):
+                validate_policy(two(f1, f2))
+        # a platform unset on one side overlaps a set one
+        with self.assertRaises(PolicyError):
+            validate_policy(two("x", "x", 'platform = "splunk"\n'))
+        for f1, f2 in (("items[0]", "items[1]"), ("a.b", "a.c"), ("a.b", "c"), ("a\\\\.b", "a.b")):
+            with self.subTest((f1, f2)):
+                validate_policy(two(f1, f2))
+        validate_policy(two("x", "x", 'tenant = "t1"\n', 'tenant = "t2"\n'))
+
+    def test_paths(self) -> None:
+        self.assertEqual(parse_path("queries[0].query"), [("key", "queries"), ("index", "0"), ("key", "query")])
+        self.assertEqual(parse_path("a\\.b.c"), [("key", "a\\.b"), ("key", "c")])
+        self.assertEqual(parse_path("tags[]"), [("key", "tags"), ("index", "[]")])
+        for bad in ("", ".a", "a..b", "[0]", "a[x]", "a\\q", "a]b"):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                parse_path(bad)
+
 
 class SpecTextTests(unittest.TestCase):
     def test_rfc_is_accepted(self) -> None:
@@ -188,35 +278,73 @@ class SpecTextTests(unittest.TestCase):
             self.assertIn(f"\n## {heading}\n", changelog)
         index = _read(ROOT / "specs" / "platforms" / "index.md")
         self.assertIn("| Drift |", index)
-        rows = re.findall(r"^\| `(\w+)` \| .*? \| (no|yes) \| .*$", index, re.M)
+        header = next(line for line in index.splitlines() if line.startswith("| Identifier |") and "| Drift |" in line)
+        def cells(line: str) -> list[str]:
+            return [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+
+        column = cells(header).index("Drift")
+        rows = [line for line in index.splitlines() if re.match(r"^\| `\w+` \|", line) and len(cells(line)) == len(cells(header))]
         self.assertEqual(len(rows), 14)
+        for row in rows:
+            self.assertEqual(cells(row)[column], "no", row)  # no read-back has landed yet
+
+    def test_fix_results(self) -> None:
+        text = _read(SPEC)
+        for result in ("planned", "applied", "failed", "not_expressible", "no_direction", "conflict", "reported"):
+            self.assertIn(f"`{result}`", text)
+
+
+def check_readback_fixtures(root: Path, case: unittest.TestCase) -> int:
+    """Checks each `<root>/<platform>/` read-back fixture set; returns how many."""
+    platforms = [p for p in sorted(root.iterdir()) if p.is_dir() and p.name != "policy"] if root.is_dir() else []
+    for platform in platforms:
+        with case.subTest(platform.name):
+            compiled = json.loads(_read(platform / "compiled.json"))
+            case.assertIsInstance(compiled, dict)
+            cases = sorted((platform / "held").glob("*.json"))
+            case.assertTrue(cases, "no held bodies")
+            for held in cases:
+                json.loads(_read(held))
+                expected_path = platform / "expected" / held.name
+                case.assertTrue(expected_path.is_file(), f"no expected/{held.name}")
+                expected = json.loads(_read(expected_path))
+                case.assertEqual(set(expected), {"in_sync", "differences"}, held.name)
+                case.assertIsInstance(expected["in_sync"], bool)
+                diffs = expected["differences"]
+                case.assertIsInstance(diffs, list)
+                case.assertEqual(expected["in_sync"], not diffs, f"{held.name}: in_sync iff no differences")
+                for diff in diffs:
+                    case.assertIsInstance(diff, dict)
+                    case.assertEqual(set(diff) - {"path", "kind", "expected", "observed"}, set(), held.name)
+                    parse_path(diff["path"])
+                    case.assertIn(diff.get("kind"), DIFF_KINDS)
+            for expected_path in (platform / "expected").glob("*.json"):
+                case.assertTrue((platform / "held" / expected_path.name).is_file(), f"no held/{expected_path.name}")
+            for reverse in sorted((platform / "reverse").glob("*.json")):
+                case.assertEqual(set(json.loads(_read(reverse))), {"field", "held", "text"}, reverse.name)
+    return len(platforms)
 
 
 class ReadbackFixtureTests(unittest.TestCase):
     def test_readback_fixtures(self) -> None:
-        platforms = [p for p in sorted(FIXTURES.iterdir()) if p.is_dir() and p.name != "policy"] if FIXTURES.is_dir() else []
-        for platform in platforms:
-            with self.subTest(platform.name):
-                compiled = json.loads(_read(platform / "compiled.json"))
-                self.assertIsInstance(compiled, dict)
-                cases = sorted((platform / "held").glob("*.json"))
-                self.assertTrue(cases, "no held bodies")
-                for held in cases:
-                    json.loads(_read(held))
-                    expected_path = platform / "expected" / held.name
-                    self.assertTrue(expected_path.is_file(), f"no expected/{held.name}")
-                    expected = json.loads(_read(expected_path))
-                    self.assertEqual(set(expected), {"in_sync", "differences"}, held.name)
-                    self.assertIsInstance(expected["in_sync"], bool)
-                    diffs = expected["differences"]
-                    self.assertIsInstance(diffs, list)
-                    self.assertEqual(expected["in_sync"], not diffs, f"{held.name}: in_sync iff no differences")
-                    for diff in diffs:
-                        self.assertIsInstance(diff, dict)
-                        self.assertIn("path", diff)
-                        self.assertIn(diff.get("kind"), DIFF_KINDS)
-                for expected_path in (platform / "expected").glob("*.json"):
-                    self.assertTrue((platform / "held" / expected_path.name).is_file(), f"no held/{expected_path.name}")
+        check_readback_fixtures(FIXTURES, self)
+
+    def test_checker_rejects_a_bad_fixture(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            platform = Path(tmp) / "demo"
+            (platform / "held").mkdir(parents=True)
+            (platform / "expected").mkdir()
+            (platform / "compiled.json").write_text('{"enabled": true}')
+            (platform / "held" / "disabled.json").write_text('{"enabled": false}')
+            good = {"in_sync": False, "differences": [{"path": "enabled", "kind": "changed", "expected": True, "observed": False}]}
+            (platform / "expected" / "disabled.json").write_text(json.dumps(good))
+            self.assertEqual(check_readback_fixtures(Path(tmp), self), 1)
+            bad = {"in_sync": True, "differences": good["differences"]}
+            (platform / "expected" / "disabled.json").write_text(json.dumps(bad))
+            with self.assertRaises(AssertionError):
+                check_readback_fixtures(Path(tmp), unittest.TestCase())
 
 
 if __name__ == "__main__":

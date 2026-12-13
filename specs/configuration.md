@@ -71,7 +71,7 @@ The generated file's header `regenerate with` line records the flags, and a rege
 |----------|------|---------|
 | GitHub | `.github/workflows/opentide-drift.yml` | `schedule` and `workflow_dispatch` with the inputs above. `permissions: contents: read, issues: write`; `environment: production` |
 | Azure | `opentide-drift.yml` | `trigger: none`, `pr: none`, `schedules` on the default branch with `always: true`; runtime parameters for a manual run. No issue: the run fails and publishes the reports |
-| GitLab | a `drift` job in `.gitlab-ci.yml`, with `environment: production` (and the staging environment in `PREVIEW` scope) | a pipeline schedule on the default branch with `OPENTIDE_DRIFT=true`; `OPENTIDE_DRIFT_STRATEGY`, `OPENTIDE_DRIFT_PLATFORM`, `OPENTIDE_DRIFT_TENANT` as schedule variables. Issues through the issues API with `OPENTIDE_DRIFT_TOKEN`; without it the job only fails |
+| GitLab | a `drift` job in `.gitlab-ci.yml`, with `environment: production` (and the staging environment in `PREVIEW` scope) | a pipeline schedule on the default branch with `OPENTIDE_DRIFT=true`, or a pipeline run by hand on the default branch with that variable; `OPENTIDE_DRIFT_STRATEGY`, `OPENTIDE_DRIFT_PLATFORM`, `OPENTIDE_DRIFT_TENANT` as schedule variables. Issues through the issues API with `OPENTIDE_DRIFT_TOKEN`; without it the job only fails |
 
 The drift policy, `drift.toml`, is read from `.opentide/configurations/drift.toml` and is merged like any file there. Its keys, and the code `drift_policy_invalid`, are in [drift](drift.md#the-drift-policy).
 

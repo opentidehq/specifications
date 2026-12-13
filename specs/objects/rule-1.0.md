@@ -25,7 +25,7 @@ This document is the **exemplar spec** — all object specs follow the same sect
 - `detection_model` when present MUST reference either a valid objective UUID or the UUID of a signal defined under an objective (`objective::1.0` or `objective::1.1`). A rule implements a whole objective or one of its signals; both are referenceable by design. A signal reference implements that signal, and the rule's objective is the signal's owning objective. Indirect coverage of other objectives is derived from signal bindings on `objective::1.1` ([objective-1.1.md](objective-1.1.md), draft). A rule has a single `detection_model`.
 - Platform blocks MUST validate against the platform schema identifier declared in each block's `schema` field.
 - `references` MAY be omitted.
-- A write-back by [drift fix](../drift.md#toward-the-repository) is an edit of the object: `metadata.modified` becomes the day of the fix and `metadata.version` rises as any edit's does ([versioning](../versioning.md)). It changes only fields with a reverse mapping and leaves the rest of the file byte for byte.
+- A write-back by [drift fix](../drift.md#toward-the-repository) is an edit of the object: `metadata.modified` becomes the day of the fix and `metadata.version` rises by one step, an integer by 1 or a semantic version in its patch part ([drift](../drift.md#toward-the-repository)). It changes only fields with a reverse mapping and leaves the rest of the file byte for byte.
 - Registry-backed methods (`deploy`, `validate`, `document`) require a bound opentide registry at runtime — not part of static YAML validation.
 
 <Callout type="info">

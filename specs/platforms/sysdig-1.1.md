@@ -577,11 +577,11 @@ A dry run sends nothing: it shows the rule body, and the joins and leaves comput
 
 | Kind | Key | In sync when | Read | Reverse mapping (toward the repository) |
 |------|-----|--------------|------|------------------------------------------|
-| sysdig_policy_membership | the rule's uuid and a policy id, on a tenant | [Reconcile](#reconcile) would join and leave nothing: each desired policy holds the rule, and no policy in `recorded` has lost it | `GET /api/v2/policies/{id}`, its `ruleNames` | the policy ids the rule is in, to the block's `policies`, only when the block sets them. Not expressible when the block sets none (the tenant chose the policies by type) |
+| sysdig_policy_membership | the rule's uuid and a policy id, on a tenant | [Reconcile](#reconcile) would join and leave nothing: each desired policy holds the rule, and no policy in `recorded` that is no longer desired still holds it (for a disablement nothing is desired) | `GET /api/v2/policies/{id}`, its `ruleNames` | the policy ids the rule is in, to the block's `policies`, only when the block sets them. Not expressible when the block sets none (the tenant chose the policies by type) |
 | sysdig_policy_name | a policy id of `tenants.setup.policies` | the policy's name on the tenant equals the `name` label (`sysdig_policy_renamed`) | `GET /api/v2/policies/{id}` | the policy's name, to the `name` label of its `[[tenants.setup.policies]]` table. Direction `repository` only: opentide never renames a policy |
 | `rule` | the rule's uuid | the [unchanged check](#unchanged-rules), explained by the profile | `GET /api/secure/rules/{id}` | not expressible: a rule's condition is compiled from the block's parts and expanded macros. A tuning's fields as `rule`'s 1:1 fields where the block holds them |
 
-A membership recorded by hand, in neither `recorded` nor `desired`, is not drift: deploy warns `sysdig_policy_unrecorded`, and drift reports it as a note. A rule that is in no enabled policy is disabled for drift's purposes. A rule whose body is in sync but which a policy no longer holds is `in_sync` as a `rule` and `drifted` as a sysdig_policy_membership.
+A membership recorded by hand, in neither `recorded` nor `desired`, is not drift: deploy warns `sysdig_policy_unrecorded`, and drift reports it as a note. A rule held by no policy in `recorded` is disabled for drift's purposes. A rule whose body is in sync but which a policy no longer holds is `in_sync` as a `rule` and `drifted` as a sysdig_policy_membership.
 
 ### Diagnostics
 
