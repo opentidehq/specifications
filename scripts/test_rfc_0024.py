@@ -241,8 +241,14 @@ class SpecTextTests(unittest.TestCase):
 
     def test_spec_header(self) -> None:
         text = _read(SPEC)
-        for line in ('spec: drift', 'version: "1.0"', "schema_id: drift.policy::1.0", "status: normative"):
+        for line in ('spec: drift', 'version: "1.1"', "schema_id: drift.policy::1.0", "status: normative"):
             self.assertIn(line, text)
+
+    def test_allow_drift_exits_zero_without_a_failure(self) -> None:
+        """drift 1.1: the envelope carries `failure` exactly when the exit code is not 0."""
+        text = _read(SPEC)
+        self.assertIn("exits 0, with status `issues` and `failure` null", text)
+        self.assertNotIn("`failure.code` `drift_found`, when every expectation", text)
 
     def test_states_codes_and_exit_rows(self) -> None:
         text = _read(SPEC)
@@ -272,7 +278,7 @@ class SpecTextTests(unittest.TestCase):
             self.assertIn(part, text)
 
     def test_indexes(self) -> None:
-        self.assertIn("| Drift detection | 1.0 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| Drift detection | 1.1 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |", _read(ROOT / "SPECS.md"))
         changelog = _read(ROOT / "CHANGELOG.md")
         for heading in ("drift 1.0", "workspace 1.12", "configuration 1.2", "deployment 1.9", "deployment-state 1.17", "platforms 1.16", "platform-sysdig 1.17"):
             self.assertIn(f"\n## {heading}\n", changelog)

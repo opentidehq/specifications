@@ -1,6 +1,6 @@
 ---
 spec: drift
-version: "1.0"
+version: "1.1"
 schema_id: drift.policy::1.0
 status: normative
 supersedes: null
@@ -180,7 +180,7 @@ opentide drift [--strategy PREVIEW|RELEASE]… [--platform P]… [--tenant T]…
 - `--format markdown` and `--format json` print the report as the whole of stdout, or write it to `--output`.
 - A pipeline's `all` scope ([configuration](configuration.md#drift-options)) is `--strategy PREVIEW --strategy RELEASE`; with no `--strategy`, every tenant in scope is compared.
 - `--output` with `--json` keeps the command's envelope on stdout and writes the report to the file. This is the form CI uses.
-- `--allow-drift` reports drift but exits 0, with status `issues` and `failure.code` `drift_found`, when every expectation was compared. A run with any `unreadable` or `not_reached` object still exits 1, with `drift_incomplete`, even when it also found drift: a run that could not read a tenant is never a pass.
+- `--allow-drift` reports drift but exits 0, with status `issues` and `failure` null (the envelope carries `failure` exactly when the exit code is not 0), when every expectation was compared. A run with any `unreadable` or `not_reached` object still exits 1, with `drift_incomplete`, even when it also found drift: a run that could not read a tenant is never a pass.
 
 #### Exit codes
 
@@ -188,7 +188,7 @@ opentide drift [--strategy PREVIEW|RELEASE]… [--platform P]… [--tenant T]…
 |-----:|----------|----------------|------|
 | 0 | `passed` | | Every compared object is `in_sync` or `inflight`. |
 | 0 | `skipped` | | Nothing could be compared: every expectation is `unsupported`. |
-| 1 | `issues` | `drift_found` | At least one object is `drifted`, `missing`, `lingering` or `not_deployed`. With `--allow-drift`: exit 0, status `issues`. |
+| 1 | `issues` | `drift_found` | At least one object is `drifted`, `missing`, `lingering` or `not_deployed`. With `--allow-drift`: exit 0, status `issues`, no `failure`. |
 | 1 | `failed` | `drift_incomplete` | No drift, but some objects are `unreadable` or `not_reached`. |
 | 2 | `failed` | `drift_policy_invalid` | `drift.toml` does not read, holds a key or value this spec does not define, or two of its rules match one field at the same specificity. |
 | 2 | `failed` | `usage_*` | A usage error. |
@@ -566,3 +566,4 @@ opentide drift fix --to tenant --platform sysdig --yes
 | Version | Date | Notes |
 |---------|------|-------|
 | 1.0 | 2026-12-13 | Initial normative spec from accepted [RFC 0024](../rfcs/0024-drift-detection.md): the definition and the verdict, profiles, the expectation, the states, inflight reconciliation, `opentide drift` with its exit codes and report, safety, the object kinds, directions and the drift policy (`drift.policy::1.0`), and `opentide drift fix`. |
+| 1.1 | 2026-12-13 | `--allow-drift`'s exit 0 carries no `failure`, as the JSON envelope requires (`failure` exactly when the exit code is not 0); the code `drift_found` stays for exit 1. Found by the implementation review of opentide#3523. |

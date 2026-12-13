@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## drift 1.1
+
+- `--allow-drift`'s exit 0 carries no `failure` (the JSON envelope has `failure` exactly when the exit code is not 0); `drift_found` stays the code of exit 1.
+
 ## drift 1.0
 
 - First normative spec, [specs/drift.md](specs/drift.md) ([RFC 0024](rfcs/0024-drift-detection.md), [#123](https://github.com/opentidehq/specifications/issues/123)). `opentide drift` reads each deployed object back and reports every difference; it never writes. An object is `in_sync` exactly when the next deploy would send it nothing, and for a rule the verdict is the platform's own deploy check, called; a profile only explains it. States `in_sync`, `inflight`, `drifted`, `missing`, `lingering`, `not_deployed`, `unreadable`, `not_reached`, `unsupported`. Inflight reconciliation on `PREVIEW` tenants, with `stale_inflight` and `inflight_max_age`. Exit codes `drift_found`, `drift_incomplete`, `drift_policy_invalid`, and the `--json` and Markdown report. Redaction and read-only by construction. Object kinds `rule`, `sysdig_falco_definition`, `sysdig_policy_membership`, `sysdig_policy_name`. Directions `tenant` and `repository`, and the drift policy `.opentide/configurations/drift.toml` (`drift.policy::1.0`). `opentide drift fix` (a dry run unless `--yes`) with `drift_unresolved`, `drift_fix_failed`, `drift_fix_invalid`, `planned` and `data.fixes`. A platform's `drift` capability is `yes` only once its read-back and parity fixtures land and its deploy defects are fixed. Fixtures under `fixtures/drift/`, checked by `scripts/test_rfc_0024.py`.
