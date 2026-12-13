@@ -2,6 +2,26 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## drift 1.5
+
+- The read endpoints table links the Sentinel, Datadog and Bitdefender read-backs, now stated in their platform specs, and notes each one. No requirement changes.
+
+## platforms 1.19
+
+- The Drift note: twelve read-backs are stated in their platform specs and implemented but not qualified (Sentinel, Datadog and Bitdefender join the nine). Every `drift` capability stays `no`.
+
+## platform-sentinel 1.4
+
+- Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (Sentinel); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
+## platform-datadog 1.4
+
+- Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (Datadog); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
+## platform-bitdefender 1.6
+
+- Drift read-back: the listing endpoint, the not-found rule, the shape of the answer, the disable and delete expectations, and what is unverified (Bitdefender); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
 ## drift 1.4
 
 - Two requirements: the verdict and its explanation agree: on every parity fixture a rule is `drifted` exactly when a difference is listed, and at run time a rejection with no profile field stays `drifted` with no difference, noted `no_field_identified`; a `404` is `missing` only when the answer identifies the rule, any other `404` is `not_reached`, and uncertain is never `in_sync`.
