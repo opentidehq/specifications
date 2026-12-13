@@ -118,6 +118,15 @@ A profile is data, declared beside the platform's deploy. It explains a verdict 
 
 Numbers compare by value (`5` = `5.0`). Values the deploy copies from the tenant before writing, such as Kibana `exceptions_list` and `actions`, are copied the same way before comparing.
 
+#### Paths
+
+A difference's `path`, a profile's patterns (`server`, `default`, `durations`, `sets`, `secrets`) and a policy's `fields` share one syntax:
+
+- A path is the sequence of member keys and list indexes from the body's root: keys joined by `.`, an index written `[n]` after its list (`queries[0].query`, `properties.enabled`).
+- A key containing `.`, `[`, `]`, `*` or `\` is written with each such character preceded by `\`. Two different sequences of keys and indexes therefore never print the same path, and a path reads back as exactly one sequence.
+- In a pattern, `[]` matches any one list index and `*` matches any one key (`action.*`). A pattern matches a path only when both have the same number of segments and each segment matches; a pattern never matches a prefix or a suffix of a path.
+- A value under a path that a `secrets` pattern matches, at any depth below it, is never printed.
+
 #### Placeholders
 
 A dry run cannot know some values without a tenant: `<send-time:…>` (computed when the request is sent), `<tenant-read:…>` (read from the tenant first, such as Graylog notification ids resolved from aliases) and `<tenant:…>` (tenant settings). A path holding a placeholder is not compared in 1.0.
@@ -168,7 +177,7 @@ opentide drift [--strategy PREVIEW|RELEASE]… [--platform P]… [--tenant T]…
 - `--kind` limits the comparison to object kinds: `rule`, `sysdig_falco_definition`, `sysdig_policy_membership`, `sysdig_policy_name`. The default is every kind the platforms in scope register.
 - `--format markdown` and `--format json` print the report as the whole of stdout, or write it to `--output`.
 - `--output` with `--json` keeps the command's envelope on stdout and writes the report to the file. This is the form CI uses.
-- `--allow-drift` reports drift but exits 0, with status `issues`.
+- `--allow-drift` reports drift but exits 0, with status `issues`. It does not change `drift_incomplete`, which still exits 1: a run that could not read a tenant is never a pass.
 
 #### Exit codes
 
@@ -390,7 +399,7 @@ direction = "repository"
 | `policy.kind` | string | yes | An [object kind](#the-starting-kinds). |
 | `policy.platform` | string | no | A platform identifier. Narrows the rule. |
 | `policy.tenant` | string | no | A tenant name. Narrows the rule. |
-| `policy.fields` | array of strings | no | Difference paths. Narrows the rule. Not for a rule whose findings carry no field (`missing`, `lingering`, `not_deployed`). |
+| `policy.fields` | array of strings | no | Path patterns ([Paths](#paths)). Narrows the rule. Not for a rule whose findings carry no field (`missing`, `lingering`, `not_deployed`). |
 | `policy.direction` | string | yes | `report`, `tenant` or `repository`. |
 
 - **Matching.** Each difference takes the direction of the most specific rule that matches it. Specificity is, highest first: `fields`, then `tenant`, then `platform`, then `kind` alone, then `default`. A rule's specificity is that of the highest of the narrowing keys it sets. This order, fields over tenant over platform over kind, is the 1.0 position.
