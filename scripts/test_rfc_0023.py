@@ -383,9 +383,15 @@ def breaches(result: dict[str, Any], budget: dict[str, Any]) -> list[str]:
     if peak > budget["daily_peak"]:
         out.append("daily_peak")
     base = result.get("base")
-    if budget.get("max_increase") is not None and base is not None and mean - base["daily_mean"] > budget["max_increase"]:
+    if budget.get("max_increase") is not None and has_counts(base) and mean - base["daily_mean"] > budget["max_increase"]:
         out.append("max_increase")
     return out
+
+
+def has_counts(base: dict[str, Any] | None) -> bool:
+    """A base with counts: not missing, unreachable, unsupported or with a null fidelity. A lower bound still counts."""
+    return (base is not None and not base.get("unreachable") and not base.get("unsupported")
+            and ("fidelity" not in base or base["fidelity"] is not None))
 
 
 def status_and_level(
@@ -407,8 +413,7 @@ def status_and_level(
     if over:
         over_level = level_if_over(budget, None if result.get("lower_bound") else result.get("fidelity"))
         base = result.get("base")
-        measured = (base is not None and not base.get("unreachable") and not base.get("lower_bound")
-                    and base.get("effective_days", 14) >= 3)
+        measured = has_counts(base) and not base.get("lower_bound") and base.get("effective_days", 14) >= 3
         if (budget["grandfather"] and measured
                 and (base["daily_mean"] > budget["daily_mean"] or base["daily_peak"] > budget["daily_peak"])
                 and result["daily_mean"] <= base["daily_mean"] and result["daily_peak"] <= base["daily_peak"]):
@@ -848,6 +853,24 @@ class StatusTests(unittest.TestCase):
         for ok in (dict(base), dict(base, source_events=0), {"unsupported": True}, {"reason": "unchanged"}):
             with self.subTest(ok):
                 self.assertNotEqual(status_and_level(ok, gate)[1], "error")
+
+    def test_a_base_without_counts_is_no_base(self) -> None:
+        budget = dict(BUNDLED_BUDGET, max_increase=2)
+        head = {"fidelity": "replayed", "daily_mean": 4, "daily_peak": 10}
+        for base in ({"unreachable": True, "daily_mean": 0, "daily_peak": 0},
+                     {"unsupported": True, "daily_mean": 0, "daily_peak": 0},
+                     {"fidelity": None, "daily_mean": 0, "daily_peak": 0}):
+            with self.subTest(base):
+                self.assertEqual(status_and_level(dict(head, base=base), budget), ("within", "off"))
+        # a lower-bound base still feeds max_increase: the rise can only be overstated
+        lower = {"fidelity": "replayed", "lower_bound": ["truncated"], "daily_mean": 1, "daily_peak": 3}
+        self.assertEqual(status_and_level(dict(head, base=lower), budget), ("over", "warning"))
+        # ... but grandfathers nothing
+        over_head = {"fidelity": "replayed", "daily_mean": 9, "daily_peak": 30}
+        over_lower = dict(lower, daily_mean=12, daily_peak=40)
+        self.assertEqual(status_and_level(dict(over_head, base=over_lower), BUNDLED_BUDGET), ("over", "warning"))
+        self.assertEqual(status_and_level(dict(over_head, base=dict(over_lower, lower_bound=[])), BUNDLED_BUDGET),
+                         ("grandfathered", "warning"))
 
     def test_exit_codes(self) -> None:
         self.assertEqual(exit_code([("within", "off"), ("over", "warning")]), 0)

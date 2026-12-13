@@ -1,6 +1,6 @@
 ---
 spec: backtest
-version: "1.0"
+version: "1.1"
 schema_id: backtest.policy::1.0
 status: normative
 supersedes: null
@@ -166,7 +166,7 @@ expires = 2027-01-15
 |-----|------|---------|---------|
 | `daily_mean` | number ≥ 0 | `5` | Mean alerts a day over the effective window. |
 | `daily_peak` | integer ≥ 0 | `25` | Alerts on the busiest whole UTC day. Catches a bursty rule that a mean hides. MUST be ≥ `daily_mean` once resolved. |
-| `max_increase` | number ≥ 0 | not set | How many alerts a day a change may add to `daily_mean` over the rule's base version on the same tenant and window. Not checked for a rule, or a tenant, with no base. |
+| `max_increase` | number ≥ 0 | not set | How many alerts a day a change may add to `daily_mean` over the rule's base version on the same tenant and window. Not checked for a rule, or a tenant, with no base, or whose base has no counts (`unreachable` or `unsupported`). A base that is a lower bound is used as measured: the rise it gives can only be overstated. |
 | `breach` | level | `"warning"` | The level of a result over this budget. `"off"` still evaluates every limit; a breach is `over` at level `off`. |
 | `unmeasured` | level | as `breach` | The level of a result that could not be counted reliably: `incomplete` or `unreachable` ([Statuses and levels](#statuses-and-levels)). |
 | `estimated_breach` | level | as `breach` | The level of an over-budget result whose fidelity is `estimated`. Never above `breach`. |
@@ -304,8 +304,9 @@ unrelated edit:
   already over its budget on a tenant is held to "no worse": its head version passes when its
   `daily_mean` and `daily_peak` are each no higher than the base's, over the same window. The
   result is `grandfathered`, at its level as `over` but never above `warning`. "Over budget on the
-  base" uses the head's resolved budget. A base that is unreachable, a lower bound, or measured
-  over an effective window under 3 days grandfathers nothing. A team that wants every touched rule brought under budget sets `grandfather = false`,
+  base" uses the head's resolved budget, and the base is measured over the head's window. A base that is
+  unreachable or unsupported, a lower bound, or measured over an effective window under 3 days
+  grandfathers nothing. A team that wants every touched rule brought under budget sets `grandfather = false`,
   globally or in an override.
 
 `opentide backtest --all` measures the whole catalogue against its budgets, with no base: nothing
@@ -847,3 +848,4 @@ opentide backtest --calibrate --platform elastic --window 30d
 | Version | Date | Notes |
 |---------|------|-------|
 | 1.0 | 2026-12-13 | Initial normative spec from accepted [RFC 0023](../rfcs/0023-backtesting-and-alert-budgets.md), revision 3: `backtest.toml` (`backtest.policy::1.0`) with `[backtest]`, `[budget]`, `[[overrides]]` in file order and `[[exceptions]]`; the window, schedules, alert models, what counts, execution plans, fidelity and completeness; statuses, levels and exit codes; `opentide backtest`, its output, MCP and SDK; the CI step; safety and cost; calibration; each platform's target fidelity, `no` everywhere until its backtester lands. |
+| 1.1 | 2026-12-13 | Clarifications from the implementation review of opentide#3686: a base with no counts (`unreachable` or `unsupported`) is no base, for `max_increase` as for grandfathering; a lower-bound base still feeds `max_increase`, whose rise it can only overstate; the base is measured over the head's window. No change to a valid file or to any fixture's expected result. |
