@@ -24,11 +24,11 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Visibility | 1.2 | `visibility::1.0` | normative | [specs/visibility.md](specs/visibility.md) |
 | Vocabulary format | 1.0 | — | normative | [specs/vocabularies/format.md](specs/vocabularies/format.md) |
 | Vocabulary catalog | 1.0 | — | normative | [specs/vocabularies/catalog.md](specs/vocabularies/catalog.md) |
-| Deployment lifecycle | 1.9 | — | normative | [specs/deployment.md](specs/deployment.md) |
+| Deployment lifecycle | 1.10 | — | normative | [specs/deployment.md](specs/deployment.md) |
 | Deployment state | 1.17 | `deployment.state::1.0` | normative | [specs/deployment-state.md](specs/deployment-state.md) |
-| Drift detection | 1.2 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |
+| Drift detection | 1.3 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |
 | Metaschema keywords | 1.4 | — | normative | [specs/metaschema-keywords.md](specs/metaschema-keywords.md) |
-| Platforms | 1.16 | — | normative | [specs/platforms/index.md](specs/platforms/index.md) |
+| Platforms | 1.17 | — | normative | [specs/platforms/index.md](specs/platforms/index.md) |
 | Sentinel platform | 1.3 | `platform::sentinel::1.0` | normative | [specs/platforms/sentinel-1.0.md](specs/platforms/sentinel-1.0.md) |
 | Microsoft Defender platform | 1.7 | `platform::microsoft_defender::1.0` | normative | [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md) |
 | Defender for Endpoint platform (removed) | 1.4 | `platform::defender_for_endpoint::1.0` | deprecated | [specs/platforms/defender-for-endpoint-1.0.md](specs/platforms/defender-for-endpoint-1.0.md) |

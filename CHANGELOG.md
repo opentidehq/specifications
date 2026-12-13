@@ -2,6 +2,18 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## drift 1.3
+
+- The verdict no longer depends on the deploy reading first. 1.0 assumed every built-in deploy reads a rule before writing it; eight did not, which left their rules `unsupported` although drift can read them. In sync is now "the next deploy would change nothing"; the verdict is the platform's unchanged check, one pure function modelling the deploy's write, which a deploy that reads first must also use. A read-back may be a filtered or scanned list; HarfangLab reads YARA files by uuid.
+
+## deployment 1.10
+
+- Relationships follow drift 1.3: the unchanged check models this deploy's write.
+
+## platforms 1.17
+
+- The Drift note follows drift 1.3.
+
 ## drift 1.2
 
 - Paths: an empty key is written `\e`, valid only as a whole key, so it never prints as the root path; a string that follows none of the rules is not a path.

@@ -252,7 +252,7 @@ class SpecTextTests(unittest.TestCase):
 
     def test_spec_header(self) -> None:
         text = _read(SPEC)
-        for line in ('spec: drift', 'version: "1.2"', "schema_id: drift.policy::1.0", "status: normative"):
+        for line in ('spec: drift', 'version: "1.3"', "schema_id: drift.policy::1.0", "status: normative"):
             self.assertIn(line, text)
 
     def test_allow_drift_exits_zero_without_a_failure(self) -> None:
@@ -260,6 +260,16 @@ class SpecTextTests(unittest.TestCase):
         text = _read(SPEC)
         self.assertIn("exits 0, with status `issues` and `failure` null", text)
         self.assertNotIn("`failure.code` `drift_found`, when every expectation", text)
+
+    def test_verdict_does_not_need_a_deploy_read(self) -> None:
+        """drift 1.3: a deploy that writes without reading leaves its platform comparable."""
+        text = _read(SPEC)
+        self.assertIn("#### The unchanged check", text)
+        self.assertIn("A platform's deploy not reading before it writes MUST NOT make its rules `unsupported`", text)
+        self.assertIn("A deploy that reads a rule before writing it MUST decide with the same function", text)
+        self.assertNotIn("Every built-in deploy already reads a rule before writing it", text)
+        self.assertNotIn("would send it nothing", text)
+        self.assertNotIn("YARA by name", text)
 
     def test_states_codes_and_exit_rows(self) -> None:
         text = _read(SPEC)
@@ -289,7 +299,7 @@ class SpecTextTests(unittest.TestCase):
             self.assertIn(part, text)
 
     def test_indexes(self) -> None:
-        self.assertIn("| Drift detection | 1.2 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| Drift detection | 1.3 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |", _read(ROOT / "SPECS.md"))
         changelog = _read(ROOT / "CHANGELOG.md")
         for heading in ("drift 1.0", "workspace 1.12", "configuration 1.2", "deployment 1.9", "deployment-state 1.17", "platforms 1.16", "platform-sysdig 1.17"):
             self.assertIn(f"\n## {heading}\n", changelog)

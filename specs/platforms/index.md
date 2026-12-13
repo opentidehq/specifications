@@ -1,6 +1,6 @@
 ---
 spec: platforms
-version: "1.16"
+version: "1.17"
 schema_id: null
 status: normative
 supersedes: null
@@ -74,7 +74,7 @@ These specs describe the blocks as the engine accepts them today, including ever
 | `google_secops` | Google Security Operations (SIEM) | yes* | yes†† | no | YARA-L 2.0 | [google-secops-1.0](google-secops-1.0.md) |
 | `datadog` | Datadog Cloud SIEM | yes* | yes‖‖‖ | no | Datadog search syntax | [datadog-1.0](datadog-1.0.md) |
 
-**Drift** is `no` for every platform: no read-back and parity fixtures have merged yet. Sentinel, Elastic and Datadog are in progress. Of the known deploy defects ([drift](../drift.md#deploy-defects)), Sentinel's is fixed (opentide `0932dac`); Elastic's is still open. `yes` means [drift](../drift.md#platforms) reads rules of the platform back and compares them with the deploy's own unchanged check, with parity fixtures in `fixtures/drift/<platform>/`, and the platform's known deploy defects are fixed; a platform without it reports its rules `unsupported`, never `in_sync`.
+**Drift** is `no` for every platform: no read-back and parity fixtures have merged yet. Sentinel, Elastic and Datadog are in progress. The deploy defects known at drift 1.0 ([drift](../drift.md#deploy-defects)) are fixed except CrowdStrike's `start`/`end` (opentide#3580). `yes` means [drift](../drift.md#platforms) reads rules of the platform back and compares them with the platform's [unchanged check](../drift.md#the-unchanged-check), whether or not its deploy reads before writing, with parity fixtures in `fixtures/drift/<platform>/`, and the platform's known deploy defects are fixed; a platform without it reports its rules `unsupported`, never `in_sync`.
 
 \* Deploy requires a loaded deployer entry point and `enabled: true` in workspace configuration.
 
@@ -255,6 +255,7 @@ Vocabulary files are not platform configuration. See [configuration.md](../confi
 | Version | Date | Notes |
 |---------|------|-------|
 | 1.16 | 2026-12-13 | A `drift` column in the capability matrix, `yes` or `no` per platform, beside deploy and query validation ([drift](../drift.md), [RFC 0024](../../rfcs/0024-drift-detection.md)). Every row is `no`: no read-back has merged yet. |
+| 1.17 | 2026-12-13 | The Drift note follows [drift](../drift.md) 1.3: a platform is compared with its unchanged check whether or not its deploy reads first, and the deploy defects known at drift 1.0 are fixed but CrowdStrike's `start`/`end`. |
 | 1.15 | 2026-12-10 | Sysdig moves to `platform::sysdig::1.1` ([sysdig-1.1](sysdig-1.1.md), [RFC 0028](../../rfcs/0028-sysdig-live-tenant-corrections.md)): policies by id, a source registry, membership reconciled against deployment state. A block that declares `platform::sysdig::1.0` is read under 1.1's rules; [sysdig-1.0](sysdig-1.0.md) is deprecated. |
 | 1.13 | 2026-12-04 | Datadog Cloud SIEM joins the matrix as the fourteenth platform ([datadog-1.0](datadog-1.0.md), [RFC 0022](../../rfcs/0022-datadog-cloud-siem-platform.md)), as opentide 1.2.0 shipped it: `log_detection` rules through the v2 Security Monitoring API; live validation of the whole rule (in the `--live` allowlist) and offline checks of the [Datadog search syntax](../languages/datadog-1.0.md); the rule id lives in deployment state. |
 | 1.12 | 2026-12-01 | The Microsoft Defender detection-rule id is `opentide-` and `metadata.uuid` ([microsoft-defender-1.0](microsoft-defender-1.0.md#rule-id) 1.2), as Graph refuses an id that begins with a digit ([opentide#1886](https://github.com/opentidehq/opentide/issues/1886)). Still no stored id. |
