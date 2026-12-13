@@ -74,7 +74,7 @@ In `full` scope, validation MUST read every `*.json` file under `.opentide/state
 
 ### Signal bindings
 
-`objective::1.1` signal bindings ([objective-1.1](objects/objective-1.1.md), [RFC 0011](../rfcs/0011-signal-reuse.md#validation-codes)) and the signal library are checked with these codes, all errors. "Step" is the [schema check sub-step](#schema-check-sub-steps). A binding entry of `objective.signals` gets at most one code: the first that applies, in the order of the table from `binding_requires_1_1` down to `signal_tlp`. A definition's codes are independent of each other.
+`objective::1.1` signal bindings ([objective-1.1](objects/objective-1.1.md), [RFC 0011](../rfcs/0011-signal-reuse.md#validation-codes)) and the signal library are checked with these codes, all errors. "Step" is the [schema check sub-step](#schema-check-sub-steps). A binding entry of `objective.signals` gets at most one code: the first that applies, in the order of the table from `binding_requires_1_1` down to `signal_tlp`. An unknown key on a binding is the model's unknown-key error in the place of `signal_entry_mixed`. `invalid_uuid` comes from the `uuid-format` check and is not reported on the `reuse` value of an entry with an earlier code; `--check` changes which codes are reported, never which code an entry gets. A definition's codes are independent of each other. The library is the first occurrence of each definition UUID.
 
 | Code | Check, step | When | Path |
 |------|-------------|------|------|
@@ -83,7 +83,7 @@ In `full` scope, validation MUST read every `*.json` file under `.opentide/state
 | `invalid_uuid` | uuid-format | the `reuse` value is not a UUIDv4; on `objective::1.1`, a definition's `uuid` that is not | `objective.signals[i].reuse`, `objective.signals[i].uuid` |
 | `invalid_ref` | schema, 4 | the `reuse` value is not a signal definition in the library; on `objective::1.1`, a definition's `parent` that is not one | `objective.signals[i].reuse`, `objective.signals[i].parent` |
 | `self_signal` | schema, 4 | the binding names the `uuid` of a definition entry of the same objective | `objective.signals[i].reuse` |
-| `duplicate_signal` | schema, 4 | an earlier binding of the objective already named the UUID | `objective.signals[i].reuse` |
+| `duplicate_signal` | schema, 4 | an earlier binding of the objective already named the UUID and resolved | `objective.signals[i].reuse` |
 | `signal_tlp` | schema, 4 | the objective's `metadata.tlp` is less restrictive than the owning objective's (`clear` < `green` < `amber` < `amber+strict` < `red`) | `objective.signals[i].reuse` |
 | `duplicate_id` | id-uniqueness | an identifier (an object's `metadata.uuid`, a signal definition's `uuid`) was already used earlier in index order: families `threat`, `objective`, `rule`, then paths in byte order, then `metadata.uuid` before definitions in list order | `objective.signals[i].uuid`, `metadata.uuid` |
 
@@ -341,7 +341,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
-| 1.28 | 2026-12-13 | [Signal bindings](#signal-bindings): the `objective::1.1` codes, their order, paths and checks ([RFC 0011](../rfcs/0011-signal-reuse.md) accepted). A dangling binding is `invalid_ref` and a repeated signal definition UUID is `duplicate_id`; the draft codes `unresolved_signal` and `duplicate_signal_uuid` are retired before any release used them. |
+| 1.28 | 2026-12-13 | [Signal bindings](#signal-bindings): the `objective::1.1` codes, their order, paths and checks ([RFC 0011](../rfcs/0011-signal-reuse.md) accepted). A dangling binding is `invalid_ref` and a repeated signal definition UUID is `duplicate_id`; the draft codes `unresolved_signal` and `duplicate_signal_uuid` are retired before any release used them. [Steps 4 and 5](#schema-check-sub-steps) resolve every reference against the full workspace index in every scope, narrow runs included. |
 | 1.27 | 2026-12-11 | In `full` scope, validation reads `.opentide/states/sysdig-falco/*.json` and reports `deployment_state_shape` for a file that breaks `sysdig.falco.state::1.0` (deployment-state 1.16). |
 | 1.26 | 2026-12-11 | The `falco::1.0` invalid fixtures of 1.25 are removed with the object family, withdrawn before any release. The Falco definitions file's codes (`sysdig_falco_config`, `sysdig_falco_tenant`, `falco_definition_name`, `falco_append_condition`, `sysdig_falco_duplicate`, `falco_definition_cycle`) are configuration errors, with their TOML fixtures under `fixtures/platforms/sysdig-falco/` ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md)). |
 | 1.25 | 2026-12-11 | The `falco::1.0` invalid fixtures are listed with their checker codes (`falco_definition_kind`, `falco_append_condition`, `falco_definition_name`, `falco_definition_platform`), as the object's model and workspace family land (falco-1.0 draft rev. 4, opentidehq/opentide#3513). |

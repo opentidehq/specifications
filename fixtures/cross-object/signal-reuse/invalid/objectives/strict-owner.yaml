@@ -8,10 +8,6 @@ metadata:
   modified: "2026-12-13"
   tlp: amber+strict
 
-composition:
-  strategy: synergetic
-  description: Compose the strict owner signals
-
 objective:
   priority: High
   type: Threat

@@ -19,24 +19,23 @@ Specified by [RFC 0011](../../rfcs/0011-signal-reuse.md), accepted 2026-12-13. o
 ## Requirements
 
 - The document MUST declare `metadata.schema: objective::1.1`.
-- `name` and top-level `composition` MUST be present.
+- `name` MUST be present. A top-level `composition` is not a key of this schema: it is an unknown key, and the composition is `objective.composition`.
 - `objective` body MUST include at least one `signals` entry.
 - Each signal entry MUST be exactly one of: a definition, or a binding.
 - A definition MUST have `name`, `uuid`, `description`, `severity`, `methodology`, `entities`, and `data`. Its `uuid` MUST be a UUIDv4 (`invalid_uuid`, the `uuid-format` check; `objective::1.0` does not check a definition's `uuid`).
 - `entities` values MUST be stage-scoped as `<stage>::<key>` — `Host::Process`, not `Process` (see [RFC 0005](../../rfcs/0005-scoped-signal-entities.md)).
 - `metadata.reviewed` is not defined on this schema and MUST be rejected ([metadata.md](../metadata.md)).
-- A binding MUST be `reuse` set to the UUIDv4 of a signal definition in the workspace signal library (`invalid_uuid`, the `uuid-format` check, when it is not a UUIDv4), and MUST NOT include any definition field (`name`, `uuid`, `description`, `severity`, `methodology`, `entities`, `data`, `effort`, `detectors`, `examples`, `parent`): `signal_entry_mixed`. Any other key is the model's unknown-key error.
+- A binding MUST be `reuse` set to the UUIDv4 of a signal definition in the workspace signal library (`invalid_uuid`, the `uuid-format` check, when it is not a UUIDv4), and MUST NOT include any definition field (`name`, `uuid`, `description`, `severity`, `methodology`, `entities`, `data`, `effort`, `detectors`, `examples`, `parent`): `signal_entry_mixed`. Any other key is the model's unknown-key error, and no later code is reported for that entry.
 - A binding on a document whose `metadata.schema` is `objective::1.0` is invalid (`binding_requires_1_1`). The 1.0 missing-field errors for that entry MUST NOT be reported beside it.
-- `objective.composition` MUST mirror the top-level `composition` strategy and description.
 - `objective.threats` entries MUST reference valid threat UUIDs when cross-validation is enabled.
 - `references` MAY be omitted.
-- The signal library is every signal **definition** in the workspace object index (committed objective YAML, or an inflight shard that wins): each mapping with a `uuid` and no `reuse` under `objective.signals` of an indexed objective, whether or not that objective validates. An objective whose file does not parse contributes nothing. A binding whose `reuse` value is not a definition in that library is `invalid_ref`, whether the UUID is found nowhere or its first occurrence is an objective, a rule or a threat.
+- The signal library is the signal **definitions** in the workspace object index (committed objective YAML, or an inflight shard that wins) that are the first occurrence of their UUID in index order: each mapping with a `uuid` and no `reuse` under `objective.signals` of an indexed objective, whether or not that objective validates. An objective whose file does not parse contributes nothing. A binding whose `reuse` value is not a definition in that library is `invalid_ref`, whether the UUID is found nowhere or its first occurrence is an objective, a rule or a threat.
 - **Index order** is families in the order `threat`, `objective`, `rule`; inside a family, workspace paths in byte order; inside a file, `metadata.uuid` and then each definition in list order. A winning inflight shard takes the place of the document it replaces; a shard that adds an object comes after its family's committed objects.
-- Each definition UUID MUST have exactly one owning objective: the objective whose `signals[]` contains that definition. A definition UUID is an identifier like `metadata.uuid`: each identifier MUST be used once in the workspace (`duplicate_id`, the `id-uniqueness` check), reported on every occurrence after the first in index order, at `objective.signals[i].uuid` or `metadata.uuid`. The index MUST NOT keep last-writer-wins: a UUID resolves to its first occurrence, and a definition is in the library only when it is that first occurrence.
-- A binding whose UUID is the `uuid` of a definition entry of the same objective is `self_signal`, whoever owns that UUID. A binding whose UUID an earlier binding of the same objective already named is `duplicate_signal`.
+- Each definition UUID MUST have exactly one owning objective: the objective whose `signals[]` contains that definition. A definition UUID is an identifier like `metadata.uuid`: each identifier MUST be used once in the workspace (`duplicate_id`, the `id-uniqueness` check), reported on every occurrence after the first in index order, at `objective.signals[i].uuid` or `metadata.uuid`. The index MUST NOT keep last-writer-wins: a UUID resolves to its first occurrence, and a definition is in the library only when it is that first occurrence. A later definition adds nothing to its objective's effective signals and does not make it an owner.
+- A binding whose UUID is the `uuid` of a definition entry of the same objective is `self_signal`, whoever owns that UUID. A binding whose UUID an earlier binding of the same objective already named, and resolved, is `duplicate_signal`.
 - Every UUID comparison MUST ignore case: identity and `duplicate_id`, references and bindings. Authors SHOULD write the canonical lowercase form.
-- A binding entry gets at most one code, the first that applies in this order: `binding_requires_1_1`, `signal_entry_mixed`, `invalid_uuid`, `invalid_ref`, `self_signal`, `duplicate_signal`, `signal_tlp` ([validation.md](../validation.md#signal-bindings)). A definition's codes (`duplicate_id` and `invalid_uuid` on its `uuid`, `invalid_ref` on its `parent`) are independent of each other. Every code is an error. Paths are written `objective.signals[i].reuse`, positions counted from 0.
-- `effective_signals(objective)` is the ordered list of library UUIDs its entries name: each definition's `uuid` that is in the library, and each `reuse` value that resolves, in list order, each UUID once. A binding on `objective::1.0`, or mixed with definition fields, adds nothing. A binding that resolves but fails `signal_tlp` still counts.
+- A binding entry gets at most one code, the first that applies in this order: `binding_requires_1_1`, `signal_entry_mixed`, `invalid_uuid`, `invalid_ref`, `self_signal`, `duplicate_signal`, `signal_tlp` ([validation.md](../validation.md#signal-bindings)). A definition's codes (`duplicate_id` and `invalid_uuid` on its `uuid`, `invalid_ref` on its `parent`) are independent of each other. Every code is an error. Paths are written `objective.signals[i].reuse`, positions counted from 0. `invalid_uuid` comes from the `uuid-format` check and MUST NOT be reported on the `reuse` value of an entry with an earlier code; `--check` changes which codes are reported, never which code an entry gets.
+- `effective_signals(objective)` is the ordered list of library UUIDs its entries name: each definition entry that is the library definition of its `uuid`, and each `reuse` value that resolves, in list order, each UUID once. A binding on `objective::1.0`, or mixed with definition fields, adds nothing. A binding that resolves counts whatever code it gets (`self_signal`, `duplicate_signal`, `signal_tlp`).
 - TLP rank, least restrictive first, is `clear` < `green` < `amber` < `amber+strict` < `red`. A binding is valid when the consumer's `metadata.tlp` is the same rank as the owner's or stricter. A less restrictive consumer is `signal_tlp`. The check reads the two objectives' `metadata.tlp`, not `sharing.toml`. When either is not a `tlp` vocabulary value, `signal_tlp` is not reported (the vocabulary error is).
 - The index record for a definition MUST keep authored `parent` (a parent signal UUID, or absent) and MUST record the owning objective UUID separately as `owner`. Ingest MUST NOT write the objective UUID into `parent`. Relation walks use `owner` for the objective → signal hop.
 - `parent`, when set on an `objective::1.1` definition, MUST be a definition in the signal library (`invalid_ref`) and SHOULD name a signal in the same objective's effective set (no code is reported when it does not). It does not bind a signal and it does not change coverage. `objective::1.0` does not check `parent`.
@@ -56,20 +55,15 @@ Specified by [RFC 0011](../../rfcs/0011-signal-reuse.md), accepted 2026-12-13. o
 |-------|------|----------|---------|-------------|
 | `name` | string | yes | — | Objective display name |
 | `metadata` | ObjectMetadata | yes | — | See [metadata.md](../metadata.md). `metadata.schema` is `objective::1.1`. |
-| `composition` | ObjectiveComposition | yes | — | Top-level composition block |
 | `objective` | ObjectiveBody | yes | — | Detection objective body |
 | `references` | ObjectReferences | no | null | External and internal references |
 
-### `composition` / `objective.composition` (ObjectiveComposition)
+### `objective.composition` (ObjectiveComposition)
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `strategy` | string | yes | Detection composition strategy vocabulary |
 | `description` | string | yes | How signals compose |
-
-<Callout type="info">
-**Why composition appears twice.** The strategy is declared at the top level (`composition`) so it is visible without descending into the objective body, and mirrored inside `objective.composition` where the signals it governs live. The two blocks MUST carry the same `strategy` and `description`. Author both with identical values.
-</Callout>
 
 ### `objective` (ObjectiveBody)
 
@@ -79,7 +73,7 @@ Specified by [RFC 0011](../../rfcs/0011-signal-reuse.md), accepted 2026-12-13. o
 | `type` | string | yes | — | Detection type vocabulary |
 | `description` | string | yes | — | Objective narrative |
 | `signals` | list[Definition \| Binding] | yes | — | Detection signals (min 1) |
-| `composition` | ObjectiveComposition | yes | — | Nested composition (same semantics as top-level) |
+| `composition` | ObjectiveComposition | yes | — | Composition strategy and description |
 | `investment` | string | no | null | Investment level |
 | `threats` | list[string] | no | null | Threat vector UUIDs |
 | `mitre_attack` | list[string] | no | null | ATT&CK technique ids (`att&ck::1.2`) |
@@ -167,9 +161,6 @@ metadata:
   schema: objective::1.1
   version: 1
   tlp: amber
-composition:
-  strategy: synergetic
-  description: Compose movement signals with the shared logon signal
 objective:
   priority: High
   type: Threat
@@ -205,7 +196,7 @@ A rule with `detection_model` pointing at this objective covers it directly, and
 
 | Version | Date | Notes |
 |---------|------|-------|
-| 1.1 | 2026-12-13 | Normative: [RFC 0011](../../rfcs/0011-signal-reuse.md) accepted. A dangling binding is `invalid_ref` and a repeated identifier is `duplicate_id` at `objective.signals[i].uuid` or `metadata.uuid` (the draft's `unresolved_signal` and `duplicate_signal_uuid` never shipped). Index order; `self_signal` means the objective also defines the UUID. One code per binding entry, in a fixed order; a definition's codes are independent; every UUID comparison ignores case; on 1.1 a definition's `uuid` must be UUIDv4 and its `parent` must be in the library; narrow and inflight resolution; editor and migration requirements. Workspace fixtures [fixtures/cross-object/signal-reuse/](../../fixtures/cross-object/signal-reuse/). |
+| 1.1 | 2026-12-13 | Normative: [RFC 0011](../../rfcs/0011-signal-reuse.md) accepted. A dangling binding is `invalid_ref` and a repeated identifier is `duplicate_id` at `objective.signals[i].uuid` or `metadata.uuid` (the draft's `unresolved_signal` and `duplicate_signal_uuid` never shipped). Index order; `self_signal` means the objective also defines the UUID. One code per binding entry, in a fixed order; a definition's codes are independent; every UUID comparison ignores case; on 1.1 a definition's `uuid` must be UUIDv4 and its `parent` must be in the library; narrow and inflight resolution; editor and migration requirements. The library is the first occurrence of each definition UUID; a later duplicate adds nothing. No top-level `composition`. Workspace fixtures [fixtures/cross-object/signal-reuse/](../../fixtures/cross-object/signal-reuse/). |
 | 1.1 | 2026-11-02 | `signals[].data.logsources` names log sources as [visibility.md](../visibility.md#signal-references) defines them: a log source's name is its dataset. No field change. |
 | 1.1 | 2026-10-19 | Draft. `mitre_attack` is pinned to `att&ck::1.2` (ATT&CK 20.0), as in `objective::1.0` ([opentide#568](https://github.com/opentidehq/opentide/issues/568)). |
 | 1.1 | 2026-10-19 | Draft. Signal binding `reuse` ([RFC 0011](../../rfcs/0011-signal-reuse.md)). Field tables copy `objective::1.0` as of 2026-10-19 (`mitre_attack`, `alert_severity::1.0`, stage-scoped `entities`, `visibility.toml` log sources, integer `effort` with no pin). `objective::1.0` remains normative for definitions only. |

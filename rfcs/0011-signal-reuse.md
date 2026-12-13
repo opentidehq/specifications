@@ -58,8 +58,8 @@ This is an objective schema change. Coverage, the signal library, completion, an
 | DOM | A detection objective. |
 | definition | A signal entry with its own `name`, `uuid`, and so on: the `objective::1.0` shape. |
 | binding | A signal entry `{reuse: <uuid>}` on `objective::1.1`. |
-| signal library | Every definition in the workspace index ([Library and import](#library-and-import)). |
-| owner | The objective whose definition of a UUID is first in index order. |
+| signal library | The definitions in the workspace index that are the first occurrence of their UUID in index order ([Library and import](#library-and-import)). |
+| owner | The objective that holds the library definition of a UUID. |
 | consumer | An objective that binds a signal it does not define. |
 | index order | Families in the order `threat`, `objective`, `rule`. Inside a family, the workspace paths in byte order. Inside a file, `metadata.uuid`, then each definition in list order. |
 | effective signals | `effective_signals(O)`: the library UUIDs that O's entries name, in list order, each once. |
@@ -159,9 +159,9 @@ The binding is one library UUID. The normative key, used by [specs/objects/objec
 
 ### Library and import
 
-The **signal library** is every definition in the workspace index. A definition is a mapping that has a `uuid` and no `reuse` key, under `objective.signals` of an objective in the index. The objective may itself fail validation. An objective whose file does not parse is not in the index, and contributes nothing: bindings to its signals are `invalid_ref`.
+The **signal library** is the definitions in the workspace index that are the first occurrence of their UUID in index order. A definition is a mapping that has a `uuid` and no `reuse` key, under `objective.signals` of an objective in the index. The objective may itself fail validation. An objective whose file does not parse is not in the index, and contributes nothing: bindings to its signals are `invalid_ref`.
 
-- **Owner.** The objective whose `signals[]` contains the definition. Exactly one.
+- **Owner.** The objective whose `signals[]` contains the library definition. Exactly one. A later definition of the same UUID is `duplicate_id`, is not in the library, and makes its objective neither owner nor includer of that UUID.
 - **Imported.** The owner's document is in that index (committed object YAML, or an inflight shard that wins). A UUID typed from outside the index is not imported.
 - **Identity.** The library key is the definition's `uuid`. References point at that key. They are not separate keys.
 
@@ -169,11 +169,11 @@ The **signal library** is every definition in the workspace index. A definition 
 
 A signal definition's UUID is an identifier, like `metadata.uuid`. Each identifier, whether an object's `metadata.uuid` or a definition's `uuid`, MUST be used once in the workspace (`duplicate_id`, the `id-uniqueness` check). The code is reported on every occurrence after the first in index order, naming the first, at `metadata.uuid` or at `objective.signals[i].uuid`. The index MUST NOT keep last-writer-wins. A UUID resolves to its first occurrence in index order. A definition is in the library only when it is that first occurrence; the owner is its objective.
 
-A binding target that is not a definition in the library is `invalid_ref`. That covers a UUID found nowhere, and a UUID whose first occurrence is an objective, a rule or a threat. A binding whose UUID is the `uuid` of a definition entry of the same objective is `self_signal`, whoever owns that UUID. A binding whose UUID an earlier binding of the same objective already named is `duplicate_signal`.
+A binding target that is not a definition in the library is `invalid_ref`. That covers a UUID found nowhere, and a UUID whose first occurrence is an objective, a rule or a threat. A binding whose UUID is the `uuid` of a definition entry of the same objective is `self_signal`, whoever owns that UUID. A binding whose UUID an earlier binding of the same objective already named, and resolved, is `duplicate_signal`.
 
-`effective_signals(objective)` is the library UUIDs its entries name, in list order, each UUID once: each definition's `uuid` that is in the library, and each binding that resolves. A binding that does not resolve is left out. So is every entry of a binding on `objective::1.0`, or mixed with definition fields. A binding that resolves but fails `signal_tlp` is still an effective signal: the object fails validation, and coverage still reads it.
+`effective_signals(objective)` is the library UUIDs its entries name, in list order, each UUID once: each definition entry that is itself the library definition of its `uuid` (a later duplicate is not), and each binding that resolves. A binding that does not resolve is left out. So is every entry of a binding on `objective::1.0`, or mixed with definition fields. A binding that resolves counts whatever code it gets (`self_signal`, `duplicate_signal`, `signal_tlp`): the object fails validation, and coverage still reads it.
 
-Every UUID comparison ignores case: identity and `duplicate_id`, references (`detection_model`, `objective.threats[]`, `parent`), and bindings. Authors SHOULD write the canonical lowercase form. A reported or emitted UUID is lowercase, except a rule's MISP relation, which is `detection_model` as written ([specs/sharing/misp-1.0.md](../specs/sharing/misp-1.0.md)).
+Every UUID comparison ignores case: identity and `duplicate_id`, references (`detection_model`, `objective.threats[]`, `parent`), and bindings. Authors SHOULD write the canonical lowercase form. A reported or emitted UUID is lowercase, MISP relation values included ([specs/sharing/misp-1.0.md](../specs/sharing/misp-1.0.md)).
 
 Narrow validation (`--file`, `--uuid`, `--type`) still resolves references against the full workspace index, the same way threat UUID checks do. A binding's codes are reported on the consumer, when the consumer is in scope. A change to an owner can make a consumer invalid without touching it: raising the owner's TLP, or deleting the definition. A narrow run on the owner alone does not report that. Full validation, which CI runs, reports it on the consumer.
 
@@ -278,14 +278,14 @@ Documentation coverage graphs (`catalog.coverage_graph` and the pages that call 
 
 - The focused objective's effective signals, resolved to definition name and owner.
 - An edge from a binding objective to a foreign signal, distinct from the owner's edge (label `reuse` on the binding, owner edge unlabeled or `owns`).
-- Every rule whose direct DOM includes that signal, edge signal → rule `implements`.
+- Every rule whose S contains that signal ([Coverage](#coverage)), edge signal → rule `implements`.
 - Direct threats, and indirect threats marked partial with the via-signals.
 
 Explorer relation counts MUST include each covered DOM once. A reference is a relation between the consumer objective and the owner objective.
 
 ### Sharing
 
-On an objective, `opentide-relation` gains one value per distinct owner UUID of a bound signal, alongside the existing `objective.threats[]` values, also when the objective has no `threats`. Owners are counted once, however many of their signals are bound. An owner's UUID is emitted in lowercase. The objective itself is never one of its own relations: a `self_signal` binding adds no value. A binding that does not resolve has no owner and adds no value. Its object fails validation. Emission rules in [specs/sharing/misp-1.0.md](../specs/sharing/misp-1.0.md) stay: canonical lowercase UUIDs, one attribute per UUID, ascending order, still emitted when that owner was not shared to the block (informational note). Signal UUIDs are not relation values. The consumer document stores the binding key only. The definition remains on the owner document, so a receiver renders the signal from the owner event.
+On an objective, `opentide-relation` gains one value per distinct owner UUID of a bound signal, alongside the existing `objective.threats[]` values, also when the objective has no `threats`. Owners are counted once, however many of their signals are bound. Every relation value is emitted in lowercase: an owner's UUID, an `objective.threats[]` value, and a rule's `detection_model`. The objective itself is never one of its own relations: a binding whose owner is the objective itself adds no value. A binding that does not resolve has no owner and adds no value. Its object fails validation. Emission rules in [specs/sharing/misp-1.0.md](../specs/sharing/misp-1.0.md) stay: canonical lowercase UUIDs, one attribute per UUID, ascending order, still emitted when that owner was not shared to the block (informational note). Signal UUIDs are not relation values. The consumer document stores the binding key only. The definition remains on the owner document, so a receiver renders the signal from the owner event.
 
 A binding does not change the consumer's `content_hash` when the definition text changes. The owner's hash changes, and the owner is what gets re-shared.
 
@@ -293,7 +293,7 @@ A binding does not change the consumer's `content_hash` when the definition text
 
 Every code is severity `error`. "Step" is the schema check's sub-step ([specs/validation.md](../specs/validation.md#schema-check-sub-steps)). `duplicate_id` is the `id-uniqueness` check, and `invalid_uuid` the `uuid-format` check, as for every other UUID.
 
-**Precedence.** A binding entry gets at most one code. It is the first that applies, in the order of this table, from `binding_requires_1_1` down to `signal_tlp`. Any key on a binding besides `reuse` and the definition fields is the model's unknown-key error, in the place of `signal_entry_mixed`. A definition's codes are independent of each other: `duplicate_id` on its `uuid`, and on `objective::1.1` `invalid_uuid` on its `uuid` and `invalid_ref` on its `parent`.
+**Precedence.** A binding entry gets at most one code. It is the first that applies, in the order of this table, from `binding_requires_1_1` down to `signal_tlp`. Any key on a binding besides `reuse` and the definition fields is the model's unknown-key error, in the place of `signal_entry_mixed`, and no later code is reported for the entry. `invalid_uuid` comes from the `uuid-format` check, which runs before the schema check: it MUST NOT report the `reuse` value of an entry that already has an earlier code (an entry on `objective::1.0`, a mixed entry, an entry with an unknown key). Selecting checks with `--check` changes which codes are reported, never which code an entry gets. A definition's codes are independent of each other: `duplicate_id` on its `uuid`, and on `objective::1.1` `invalid_uuid` on its `uuid` and `invalid_ref` on its `parent`.
 
 | Code | Check, step | Condition | Path | Message (illustrative) | `--json` context | Proved by |
 |------|-------------|-----------|------|------------------------|------------------|-----------|
@@ -302,9 +302,9 @@ Every code is severity `error`. "Step" is the schema check's sub-step ([specs/va
 | `invalid_uuid` | uuid-format | the `reuse` value is not a UUIDv4 (either case); on `objective::1.1`, also a definition's `uuid` | `objective.signals[i].reuse`, `objective.signals[i].uuid` | must be a UUIDv4 | `value` | `fixtures/invalid/objective-signal-bad-uuid.yaml` |
 | `invalid_ref` | schema, 4 | the `reuse` value is not a definition in the library: absent, or first used by an objective, a rule or a threat. On `objective::1.1`, a definition's `parent` that is not in the library | `objective.signals[i].reuse`, `objective.signals[i].parent` | no signal definition `<uuid>` in the workspace | `value`, `family` (`signal`), `suggestion` when one is near | `signal-reuse/invalid`: `dangling.yaml` |
 | `self_signal` | schema, 4 | the `reuse` value is the `uuid` of a definition entry of this objective, whoever owns it | `objective.signals[i].reuse` | `<name>` is defined in this objective; list it once | `value`, `entry` (the definition's position) | `signal-reuse/invalid`: `self.yaml`, `recased.yaml` |
-| `duplicate_signal` | schema, 4 | an earlier binding of this objective already named the same UUID | `objective.signals[i].reuse` | `<name>` is already entry `<j>` of this objective (`j` counted from 0) | `value`, `entry` (the earlier binding's position) | `signal-reuse/invalid`: `dangling.yaml`, `too-open.yaml` |
+| `duplicate_signal` | schema, 4 | an earlier binding of this objective already named the same UUID and resolved | `objective.signals[i].reuse` | `<name>` is already entry `<j>` of this objective (`j` counted from 0) | `value`, `entry` (the earlier binding's position) | `signal-reuse/invalid`: `dangling.yaml`, `too-open.yaml` |
 | `signal_tlp` | schema, 4 | the consumer's `metadata.tlp` is less restrictive than the owner's | `objective.signals[i].reuse` | this objective is `TLP:<c>`; `<owner>` is `TLP:<o>`: a binding may not widen distribution | `value`, `owner`, `tlp`, `owner_tlp` | `signal-reuse/invalid`: `too-open.yaml`, `amber-consumer.yaml` |
-| `duplicate_id` | id-uniqueness | a definition's `uuid`, or an object's `metadata.uuid`, was already used earlier in index order | `objective.signals[i].uuid`, `metadata.uuid` | `<uuid>` is already used by `<first>` | the first occurrence's `name`, `file_name`, `file_path`, `field_path` (as today) | `signal-reuse/invalid`: `redefinition.yaml`, `recased.yaml`, `shadowed.yaml`, `rules/collision.yaml` |
+| `duplicate_id` | id-uniqueness | a definition's `uuid`, or an object's `metadata.uuid`, was already used earlier in index order | `objective.signals[i].uuid`, `metadata.uuid` | `<uuid>` is already used by `<first>` | `value`, and `original`: the first occurrence's `name`, `file_name`, `file_path`, `field_path` (as today) | `signal-reuse/invalid`: `redefinition.yaml`, `recased.yaml`, `shadowed.yaml`, `rules/collision.yaml` |
 
 `objective.signals` still requires one entry. When every entry is a binding that fails, each binding's code is reported and nothing else.
 
@@ -325,9 +325,6 @@ metadata:
   created: "2026-01-01"
   modified: "2026-01-02"
   tlp: green
-composition:
-  strategy: synergetic
-  description: Compose signals for credential access detection
 objective:
   priority: High
   type: Threat
@@ -360,9 +357,6 @@ metadata:
   created: "2026-01-01"
   modified: "2026-01-02"
   tlp: amber
-composition:
-  strategy: synergetic
-  description: Compose movement signals with the shared logon signal
 objective:
   priority: High
   type: Threat
@@ -407,7 +401,9 @@ A rule with `detection_model: 00000000-0000-4000-8099-000000000001` (the shared 
 | `fixtures/invalid/objective-1.0-signal-binding.yaml` | Binding on `metadata.schema: objective::1.0`. Code `binding_requires_1_1` only. |
 | `fixtures/invalid/objective-signal-entry-mixed.yaml` | Binding key plus `name`. Code `signal_entry_mixed`. |
 | `fixtures/invalid/objective-signal-bad-uuid.yaml` | Binding value is not a UUIDv4. Code `invalid_uuid`. |
-| `fixtures/valid/objective-1.0.yaml` | Unchanged definition. Still valid. |
+| `fixtures/invalid/objective-signal-unknown-key.yaml` | Binding with a key that is neither `reuse` nor a definition field. The model's unknown-key error only. |
+| `fixtures/invalid/objective-root-composition.yaml` | A top-level `composition`. Unknown key ([Decision 14](#decisions-at-acceptance)). |
+| `fixtures/valid/objective-1.0.yaml` | Unchanged definition, without the top-level `composition`. Still valid. |
 
 ### Test plan
 
@@ -435,13 +431,14 @@ The **invalid** workspace reaches every cross-file code, at its expected path. `
   - a dangling `parent` on 1.1.
 - `self.yaml`: a self binding.
 - `recased.yaml`: a redefinition in upper case (`duplicate_id`), bound by the same objective. That is `self_signal`, though Owner owns the UUID.
-- `redefinition.yaml`: a redefinition on 1.0, whose dangling `parent` is not reported.
+- `redefinition.yaml`: a redefinition on 1.0, whose dangling `parent` is not reported. It is not in the library, so Redefinition's effective signals are empty.
 - `shadowed.yaml`: a definition whose UUID a threat used first.
 - `rules/collision.yaml`: a rule whose `metadata.uuid` repeats a signal's (`duplicate_id` at `metadata.uuid`).
 - TLP: `clear` binding `green` and then binding it again, so `duplicate_signal` wins over `signal_tlp`; and `amber` binding `amber+strict`.
 - `uppercase.yaml`: a binding-only objective whose upper-case `reuse` resolves, with no diagnostic.
+- `rules/upper-model.yaml`: a rule whose upper-case `detection_model` resolves; its MISP relation is lowercase.
 
-`scripts/test_rfc_0011.py` also proves each pair of adjacent codes in [Precedence](#validation-codes) on a single entry, the TLP boundaries, and the fixture checker's first-code rule.
+`scripts/test_rfc_0011.py` also proves each pair of adjacent codes in [Precedence](#validation-codes) on a single entry, an unknown key on a binding, repeated bindings that do not resolve, the TLP boundaries, and the fixture checker's first-code rule and its 1.0 exemption.
 
 opentide adds, in its own tests:
 
@@ -498,12 +495,14 @@ Implementation: [opentide#587](https://github.com/opentidehq/opentide/issues/587
   - `REFERENCE_LEAVES` (`validate/objects.rs`) gains `reuse`, so a miss in the `signal` vocabulary is `invalid_ref`.
   - `Check::issue_codes` and `VALIDATION_CODES` (`validate/mod.rs`) gain the new codes.
   - `invalid_uuid` checks `reuse`, and a 1.1 definition's `uuid`.
-  - `relations()` no longer returns early when an objective has no `threats`.
+  - `relations()` no longer returns early when an objective has no `threats`, and lowercases every value it emits.
   - `vocabularies.rs` lists a signal once, under its owner from the index, not once per objective that defines it.
 - **Case and order.**
   - `id_rows` and `id_uniqueness`, `index_signals`, and the reference graph (`Graph::has`) fold case. Today only `Index::signal` does.
   - The `id-uniqueness` rows follow index order, family by family.
   - A `detection_model` resolves to its first occurrence, so the coverage resolver does not prefer the signal.
+  - `Index::lookup` tries rule, threat, objective today, the reverse of index order; it follows index order.
+  - The library keeps first occurrences only: a later definition of a UUID is neither in the `signal` vocabulary nor an effective signal of its objective.
 - **Fixtures**: this repository's objective fixtures and `fixtures/cross-object/signal-reuse/`, vendored under `tests/fixtures/specifications/`. `xtask spec-fields` checks the 1.1 field tables.
 
 ## Drawbacks
@@ -565,9 +564,11 @@ The draft's open questions, and the points the re-read against the Rust core rai
 7. **The editor** completes, hovers, navigates and finds references on signal UUIDs from the live index ([Language server](#language-server)). That was implicit in "completion and hover" in the draft. The Rust language server did not yet resolve signal UUIDs at all.
 8. **Order.** Index order decides which of two equal identifiers comes first. It is opentide's: families `threat`, `objective`, `rule`, then paths in byte order, then `metadata.uuid` before the definitions in list order. It decides the owner and where `duplicate_id` is reported, and a UUID used twice resolves to its first occurrence.
 9. **`self_signal` is about the entries, not ownership.** A binding of a UUID that the same objective also defines is `self_signal`, even when another objective owns it and the definition is `duplicate_id`. `duplicate_signal` is about earlier bindings only.
-10. **Case.** Every UUID comparison ignores case, not only the signal lookup. Before this RFC, a `detection_model` or a threat written in another case was `invalid_ref`. It now resolves. That widens what validates, and breaks nothing that validated.
+10. **Case.** Every UUID comparison ignores case, not only the signal lookup. Before this RFC, a `detection_model` or a threat written in another case was `invalid_ref`. It now resolves. That widens what validates, and breaks nothing that validated. MISP relation values are lowercased, so such a document also shares.
 11. **`invalid_uuid` stays the `uuid-format` check's code**, for `reuse` as for every UUID. On `objective::1.1` a definition's `uuid` is checked too. `objective::1.0` definitions are not, like their `parent`: no 1.0 document starts failing.
 12. **A definition's codes are independent.** The one-code rule is for a binding entry.
+13. **The library is first occurrences.** A later definition of a UUID is `duplicate_id` only: it is not in the library, adds nothing to its objective's effective signals, and does not make its objective an owner. The draft read "every definition", which let a duplicate act as a silent binding with no TLP check.
+14. **No top-level `composition`.** opentide has reported a root `composition` on an objective as an unknown key since 0.21; the composition is `objective.composition`. The `objective::1.0` spec still required both copies. This acceptance drops the root copy from `objective::1.0` and `objective::1.1` and from every fixture, as [RFC 0012](0012-rule-document-shape.md) proposed under "Other specs that name rule fields". It describes what has shipped and changes no implementation. The vocabulary pin `composition.strategy` stays in `schemas/pins/objective.toml` until opentide drops its copy.
 
 ## Unresolved questions
 

@@ -7,7 +7,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - [RFC 0011](rfcs/0011-signal-reuse.md) is accepted and `objective::1.1` is normative. A signal entry is a definition or a `reuse` binding of a definition on another objective in the workspace.
 - A dangling binding is `invalid_ref`, and a signal definition UUID used twice (or equal to an object's `metadata.uuid`) is `duplicate_id` from `id-uniqueness`, reported after the first in index order. The draft codes `unresolved_signal` and `duplicate_signal_uuid` never shipped and are retired.
 - An entry gets one code, in a fixed order; UUIDs compare without regard to case; on 1.1 a definition's `parent` must be a definition in the library; bindings resolve against the full index in narrow runs and honour inflight shards; editors complete, hover and navigate signal UUIDs from the live index; the forward migration rewrites only `metadata.schema`.
-- Index order is families `threat`, `objective`, `rule`, then paths in byte order, then `metadata.uuid` before definitions; a UUID resolves to its first occurrence. `self_signal` means the objective also defines the UUID, whoever owns it. A definition's codes are independent; on 1.1 its `uuid` must be UUIDv4 (`invalid_uuid`, check `uuid-format`).
+- Index order is families `threat`, `objective`, `rule`, then paths in byte order, then `metadata.uuid` before definitions; a UUID resolves to its first occurrence. `self_signal` means the objective also defines the UUID, whoever owns it. A definition's codes are independent; on 1.1 its `uuid` must be UUIDv4 (`invalid_uuid`, check `uuid-format`). The library is the first occurrence of each definition UUID: a later duplicate is `duplicate_id` only and adds nothing. An unknown key on a binding is the model's unknown-key error in `signal_entry_mixed`'s place.
 - Indirect coverage: each indirect objective has one reason (`owns` when it owns a signal in S, else `shares`) and lists `S ∩ effective_signals` as its via-signals.
 - `fixtures/cross-object/signal-reuse/`: two workspaces with hand-written expected diagnostics, coverage, implementing rules and MISP relations; `scripts/test_rfc_0011.py` checks a reference reading of the rules against them.
 
@@ -17,11 +17,16 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## misp 1.0
 
-- An objective's relation to the owner of a bound signal is lowercase, emitted without `threats`, and never the objective itself.
+- Every `opentide-relation` value is emitted lowercase, whatever case the source uses. An objective's relation to the owner of a bound signal is emitted without `threats`, and never the objective itself.
+
+## objective 1.0
+
+- A top-level `composition` is an unknown key, as opentide has reported since 0.21; the composition is `objective.composition`. The fixtures drop the root copy.
 
 ## objective 1.0, rule 1.0, rule 1.1
 
 - History rows: `objective::1.1` is normative. No field change.
+
 ## drift 1.6
 
 - Read-back conformance fixtures for every platform with a read-back are in `fixtures/drift/<platform>/` (synthetic, copied from opentide at a named commit, with the three Sysdig kinds).

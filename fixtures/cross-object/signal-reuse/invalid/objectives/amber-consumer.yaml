@@ -8,10 +8,6 @@ metadata:
   modified: "2026-12-13"
   tlp: amber
 
-composition:
-  strategy: synergetic
-  description: Compose the amber consumer signals
-
 objective:
   priority: High
   type: Threat

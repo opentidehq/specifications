@@ -153,6 +153,9 @@ class Workspace:
             if DEFINITION_FIELDS & set(entry):
                 report(at, "signal_entry_mixed")
                 continue
+            if set(entry) - {"reuse"}:
+                report(at, "unknown_key")  # the model's error, in signal_entry_mixed's place
+                continue
             if not is_v4(entry["reuse"]):
                 report(f"{at}.reuse", "invalid_uuid")
                 continue
@@ -173,10 +176,17 @@ class Workspace:
     def effective_signals(self, doc: dict[str, Any]) -> list[str]:
         out: list[str] = []
         binds = doc["metadata"]["schema"] == "objective::1.1"
+        own = doc["metadata"]["uuid"].lower()
         for entry in doc["objective"]["signals"]:
-            if "reuse" in entry and (not binds or DEFINITION_FIELDS & set(entry)):
-                continue
-            uuid = str(entry.get("reuse", entry.get("uuid"))).lower()
+            if "reuse" in entry:
+                if not binds or DEFINITION_FIELDS & set(entry):
+                    continue
+                uuid = str(entry["reuse"]).lower()
+            else:
+                uuid = str(entry.get("uuid")).lower()
+                # Only the library definition counts; a later duplicate adds nothing.
+                if uuid in self.library and self.library[uuid].owner != own:
+                    continue
             if uuid in self.library and uuid not in out:
                 out.append(uuid)
         return out
@@ -227,7 +237,7 @@ class Workspace:
         family = self.family(doc)
         if family == "rule":
             model = doc.get("detection_model")
-            return [model] if model else []  # verbatim
+            return [model.lower()] if model else []
         if family != "objective":
             return []
         own = doc["metadata"]["uuid"].lower()
@@ -317,6 +327,10 @@ class Precedence(unittest.TestCase):
             ("self_signal > duplicate_signal", "objective::1.1", "amber",
              [{"uuid": GREEN, "name": "d"}, {"reuse": GREEN}, {"reuse": GREEN}], ["self_signal", "self_signal"]),
             ("duplicate_signal > signal_tlp", "objective::1.1", "clear", [{"reuse": GREEN}, {"reuse": GREEN.upper()}], ["signal_tlp", "duplicate_signal"]),
+            ("unknown key > invalid_uuid", "objective::1.1", "green", [{"reuse": "not-a-uuid", "note": "n"}], ["unknown_key"]),
+            ("an unresolved binding is not an earlier binding", "objective::1.1", "green",
+             [{"reuse": "00000000-0000-4000-8099-000000000999"}, {"reuse": "00000000-0000-4000-8099-000000000999"}],
+             ["invalid_ref", "invalid_ref"]),
             ("amber+strict binds amber", "objective::1.1", "amber+strict", [{"reuse": AMBER}], []),
             ("amber binds amber", "objective::1.1", "amber", [{"reuse": AMBER}], []),
             ("green binds amber", "objective::1.1", "green", [{"reuse": AMBER}], ["signal_tlp"]),
@@ -338,6 +352,7 @@ class Precedence(unittest.TestCase):
         for schema, entry, code in [
             ("objective::1.0", {"reuse": "not-a-uuid", "name": "x"}, "binding_requires_1_1"),
             ("objective::1.1", {"reuse": "not-a-uuid", "name": "x"}, "signal_entry_mixed"),
+            ("objective::1.1", {"reuse": "not-a-uuid", "note": "x"}, "unknown_key"),
             ("objective::1.1", {"reuse": "not-a-uuid"}, "invalid_uuid"),
         ]:
             with self.subTest(code=code), tempfile.TemporaryDirectory() as tmp:
@@ -347,6 +362,21 @@ class Precedence(unittest.TestCase):
                 path.write_text(yaml.safe_dump(doc))
                 codes = [i.code for i in validate_fixture_file(path, vocabs) if i.path.startswith("objective.signals")]
                 self.assertEqual(codes, [code])
+
+    def test_fixture_checker_skips_1_0_definition_uuids(self) -> None:
+        import tempfile
+
+        vocabs = load_vocabularies(ROOT / "vocabularies")
+        doc = yaml.safe_load((ROOT / "fixtures" / "valid" / "objective-1.0.yaml").read_text())
+        for schema, codes in [("objective::1.0", []), ("objective::1.1", ["invalid_uuid"])]:
+            with self.subTest(schema=schema), tempfile.TemporaryDirectory() as tmp:
+                probe = dict(doc, metadata=dict(doc["metadata"], schema=schema))
+                signal = dict(doc["objective"]["signals"][0], uuid="00000000-0000-1000-8099-000000000001")
+                probe["objective"] = dict(doc["objective"], signals=[signal])
+                path = Path(tmp) / "probe.yaml"
+                path.write_text(yaml.safe_dump(probe))
+                found = [i.code for i in validate_fixture_file(path, vocabs) if i.path.startswith("objective.signals")]
+                self.assertEqual(found, codes)
 
 
 class RfcAndSpecsAgree(unittest.TestCase):
