@@ -256,6 +256,9 @@ def body(
     }
     if alert.get("recommendation"):
         template["recommendedActions"] = alert["recommendation"]
+    elif not create:
+        # opentide#3573: an update clears a recommendation the block no longer sets.
+        template["recommendedActions"] = ""
     derived = tactics(alert.get("techniques") or [], attack)
     if derived:
         template["tactics"] = derived
@@ -312,7 +315,7 @@ class SpecShapeTests(unittest.TestCase):
         self.assertEqual(meta["spec"], "platform-microsoft-defender")
         self.assertEqual(meta["schema_id"], SCHEMA)
         self.assertEqual(meta["status"], "normative")
-        self.assertEqual(meta["version"], "1.6")
+        self.assertEqual(meta["version"], "1.7")
         self.assertEqual(meta["supersedes"], "null")
         for needle in ("defender_for_endpoint", "defender-for-endpoint", "legacy binding", "opentide migrate"):
             self.assertNotIn(needle, text)
@@ -554,7 +557,10 @@ class GoldenTests(unittest.TestCase):
         self.assertEqual(set(map(len, action["automatedActions"].values())), {0})
         self.assertEqual(action["alertTemplate"]["customDetails"], {})
         self.assertEqual(action["organizationalScope"], {"deviceGroups": []})
+        # opentide#3573: an unset recommendation is cleared on update, omitted on create.
+        self.assertEqual(action["alertTemplate"]["recommendedActions"], "")
         create = body(rule, "RELEASE", self.attack, create=True)
+        self.assertNotIn("recommendedActions", create["detectionAction"]["alertTemplate"])
         self.assertNotIn("lookback", create["schedule"])
         for key in ("automatedActions", "organizationalScope"):
             self.assertNotIn(key, create["detectionAction"])
@@ -936,7 +942,7 @@ class CheckerTests(unittest.TestCase):
 class IndexTests(unittest.TestCase):
     def test_rows(self) -> None:
         specs = _read(ROOT / "SPECS.md")
-        self.assertIn("| Microsoft Defender platform | 1.6 | `platform::microsoft_defender::1.0` | normative | [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md) |", specs)
+        self.assertIn("| Microsoft Defender platform | 1.7 | `platform::microsoft_defender::1.0` | normative | [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md) |", specs)
         self.assertIn("| Defender for Endpoint platform (removed) | 1.4 | `platform::defender_for_endpoint::1.0` | deprecated | [specs/platforms/defender-for-endpoint-1.0.md](specs/platforms/defender-for-endpoint-1.0.md) |", specs)
         index = _read(PLATFORMS / "index.md")
         self.assertIn("| `microsoft_defender` | `platform::microsoft_defender::1.0` | [microsoft-defender-1.0.md](microsoft-defender-1.0.md) |", index)

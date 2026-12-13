@@ -1,6 +1,6 @@
 ---
 spec: platform-splunk
-version: "1.1"
+version: "1.2"
 schema_id: platform::splunk::1.0
 status: normative
 supersedes: null
@@ -184,6 +184,8 @@ The saved-search description is the Tide rule `description`. `response.responder
 | `DELETION` | Handled by deploy's removal path for the saved search |
 | any other | Saved search enabled |
 
+Only `DISABLEMENT` sends `disabled`. A saved search that another strategy deploys but that the tenant holds disabled (disabled by hand) is not unchanged: the update sends `disabled = false` ([opentide#3577](https://github.com/opentidehq/opentide/issues/3577)). A saved search the tenant holds enabled is not sent `disabled` at all.
+
 Tenant modifiers in `splunk.toml` edit the block before it is compiled, as on every platform ([modifiers](../modifiers.md)). Splunk has no overlay of its own: a `savedsearches.conf` key is a path under `advanced`, gap-filling is `fill`, and the 1.2.0 `allowed_actions` is `actions.allowed`.
 
 ## Relationships
@@ -257,3 +259,4 @@ Fixtures: [fixtures/platforms/splunk.yaml](../../fixtures/platforms/splunk.yaml)
 |---------|------|-------|
 | 1.0 | 2026-09-30 | Initial field contract, including the splunk::2.x normalisation the engine already applies. |
 | 1.1 | 2026-12-10 | Optional `actions.allowed`. Tenant modifiers edit the block through [modifiers](../modifiers.md); Splunk's own `savedsearches.conf` overlay, its gap-filling defaults and `allowed_actions` are removed ([RFC 0026](../../rfcs/0026-typed-tenant-modifiers.md)). `schema_id` stays `platform::splunk::1.0`. |
+| 1.2 | 2026-12-13 | "Saved search enabled" is enforced: a saved search the tenant holds disabled, under any strategy but `DISABLEMENT`, is not unchanged, and the update sends `disabled = false` ([opentide#3577](https://github.com/opentidehq/opentide/issues/3577), [RFC 0024](../../rfcs/0024-drift-detection.md) §11.2). `schema_id` unchanged. |

@@ -454,6 +454,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - `platform::defender_for_endpoint::1.0`. KQL custom detection: `query`, `alert.category`, `impacted_entities`, `scheduling` (`NRT`, `1H`, `3H`, `12H`, `24H`), response actions, and exclusions. Registry load requires `scope`.
 
+## platform-microsoft-defender 1.7
+
+- An update sends `recommendedActions: ""` when `alert.recommendation` is unset, so a recommendation removed from the block is cleared on the tenant; a create still omits it ([opentide#3573](https://github.com/opentidehq/opentide/issues/3573), [RFC 0024](rfcs/0024-drift-detection.md) §11.2). The minimal update golden gains the member. Schema id unchanged.
+
 ## platform-microsoft-defender 1.6
 
 - The limits Graph enforces when a rule is enabled, from write probes of benign disabled rules on a production tenant on 2026-12-11 ([opentide#3500](https://github.com/opentidehq/opentide/issues/3500)). Graph checks most of them at enable, not at create: a rule is created (`201`) and fails at its first enable (`400`).
@@ -505,6 +509,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - The rule id is `metadata.uuid`: `PATCH`, then `POST` on 404. No deployment state.
 - Fixtures: `fixtures/platforms/microsoft-defender.yaml`, the complete block `microsoft-defender-complete.yaml` (also in the spec's Examples), request-body goldens, the beta property snapshot under `fixtures/platforms/microsoft-defender/`, and four invalid fixtures.
 
+## platform-splunk 1.2
+
+- A saved search the tenant holds disabled, under any strategy but `DISABLEMENT`, is not unchanged: the update sends `disabled = false` ([opentide#3577](https://github.com/opentidehq/opentide/issues/3577), [RFC 0024](rfcs/0024-drift-detection.md) §11.2). Schema id unchanged.
+
 ## platform-splunk 1.1
 
 - Optional `actions.allowed`: the tenant's enabled actions this rule may trigger (unset: all, `[]`: none). Modifiers edit the block as on every platform. Splunk's `savedsearches.conf` overlay, its gap-filling defaults and `allowed_actions` are removed: use `advanced."<key>"`, `fill` and `actions.allowed` ([RFC 0026](rfcs/0026-typed-tenant-modifiers.md)). `schema_id` stays `platform::splunk::1.0`.
@@ -532,6 +540,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 ## platform-carbon-black-cloud 1.0
 
 - `platform::carbon_black_cloud::1.0`. Lucene IOC on an existing watchlist report. Severity comes from `response.alert_severity`.
+
+## platform-crowdstrike 1.2
+
+- An update sends `tactic` and `technique` as `""` when the block leaves them out, so a value removed from the block is cleared on the tenant; a create still leaves them out ([opentide#3576](https://github.com/opentidehq/opentide/issues/3576), [RFC 0024](rfcs/0024-drift-detection.md) §11.2). Schema id unchanged.
 
 ## platform-crowdstrike 1.1
 
