@@ -22,7 +22,7 @@ This document is the **exemplar spec** — all object specs follow the same sect
 - `severity` MUST be a value of the `alert_severity` vocabulary (pin `alert_severity::1.0`: `Informational`, `Low`, `Medium`, `High`, `Critical`; default: `Informational`). It is the rule's own severity, distinct from a threat's `severity`, which uses the `severity` (Threat Severity) incident scale.
 - `techniques` MUST be a list of ATT&CK technique ids from vocabulary `att&ck` (pin `att&ck::1.2`). The list MAY be empty.
 - `platforms` or `configurations` MUST contain at least one enabled platform block for deployable rules.
-- `detection_model` when present MUST reference either a valid objective UUID or the UUID of a signal defined under an objective (`objective::1.0` or `objective::1.1`). A rule implements a whole objective or one of its signals; both are referenceable by design. A signal reference implements that signal, and the rule's objective is the signal's owning objective. Indirect coverage of other objectives is derived from signal bindings on `objective::1.1` ([objective-1.1.md](objective-1.1.md), draft). A rule has a single `detection_model`.
+- `detection_model` when present MUST reference either a valid objective UUID or the UUID of a signal defined under an objective (`objective::1.0` or `objective::1.1`). A rule implements a whole objective or one of its signals; both are referenceable by design. A signal reference implements that signal, and the rule's objective is the signal's owning objective. Indirect coverage of other objectives is derived from signal bindings on `objective::1.1` ([objective-1.1.md](objective-1.1.md)). A rule has a single `detection_model`.
 - Platform blocks MUST validate against the platform schema identifier declared in each block's `schema` field.
 - `references` MAY be omitted.
 - A write-back by [drift fix](../drift.md#toward-the-repository) is an edit of the object: `metadata.modified` becomes the day of the fix and `metadata.version` rises by one step, an integer by 1 or a semantic version in its patch part ([drift](../drift.md#toward-the-repository)). It changes only fields with a reverse mapping and leaves the rest of the file byte for byte.
@@ -124,7 +124,7 @@ Shared block fields and the capability matrix are in [platforms/index.md](../pla
 - [metadata.md](../metadata.md) — identity and schema routing
 - [rule-1.1.md](rule-1.1.md) — minor revision with optional `metadata.reviewed`. This revision does not define that field and MUST reject it.
 - [objective-1.0.md](objective-1.0.md) — linked via `detection_model` (the objective, or one of its signals)
-- [objective-1.1.md](objective-1.1.md) — same link; `reuse` bindings add indirect coverage (draft)
+- [objective-1.1.md](objective-1.1.md) — same link; `reuse` bindings add indirect coverage
 - [deployment.md](../deployment.md) — `status` lifecycle and promotion
 - [platforms/index.md](../platforms/index.md) — platform blocks and deploy/validate capabilities
 - [validation.md](../validation.md) — schema, vocabulary, and query validation
@@ -199,6 +199,7 @@ configurations:
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.0 | 2026-12-13 | `objective::1.1` is normative ([RFC 0011](../../rfcs/0011-signal-reuse.md) accepted). No field change. |
 | 1.0 | 2026-12-13 | A write-back by drift fix is an edit: `metadata.modified` and `metadata.version` change as any edit's do ([drift](../drift.md#toward-the-repository), [RFC 0024](../../rfcs/0024-drift-detection.md)). The frontmatter `version` is the schema revision and does not change; `schema_id` stays `rule::1.0`. |
 | 1.0 | 2026-12-10 | `configurations.sysdig` is `platform::sysdig::1.1` ([sysdig-1.1.md](../platforms/sysdig-1.1.md), [RFC 0028](../../rfcs/0028-sysdig-live-tenant-corrections.md)): `policies` are Sysdig policy ids, and `source` is one of the Sysdig sources custom rules may use. A block that declares `platform::sysdig::1.0` is read under 1.1. `schema_id` unchanged. |
 | 1.0 | 2026-12-04 | `configurations.datadog` (`DatadogConfig`, `platform::datadog::1.0`, [datadog-1.0.md](../platforms/datadog-1.0.md)) is added, and a `system: datadog` hunt is in the Datadog search syntax ([RFC 0022](../../rfcs/0022-datadog-cloud-siem-platform.md)). Additive: every existing rule stays valid, and `schema_id` stays `rule::1.0`. |

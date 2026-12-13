@@ -13,7 +13,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Metadata | 1.2 | — | normative | [specs/metadata.md](specs/metadata.md) |
 | Threat object | 1.0 | `threat::1.0` | normative | [specs/objects/threat-1.0.md](specs/objects/threat-1.0.md) |
 | Objective object | 1.0 | `objective::1.0` | normative | [specs/objects/objective-1.0.md](specs/objects/objective-1.0.md) |
-| Objective object | 1.1 | `objective::1.1` | draft | [specs/objects/objective-1.1.md](specs/objects/objective-1.1.md) |
+| Objective object | 1.1 | `objective::1.1` | normative | [specs/objects/objective-1.1.md](specs/objects/objective-1.1.md) |
 | Rule object | 1.0 | `rule::1.0` | normative | [specs/objects/rule-1.0.md](specs/objects/rule-1.0.md) |
 | Rule object | 1.1 | `rule::1.1` | normative | [specs/objects/rule-1.1.md](specs/objects/rule-1.1.md) |
 | Falco definition object (withdrawn) | 1.0 | `falco::1.0` | deprecated | [specs/objects/falco-1.0.md](specs/objects/falco-1.0.md) |
@@ -51,7 +51,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Exabeam Query Language | 1.1 | — | normative | [specs/languages/exabeam-1.0.md](specs/languages/exabeam-1.0.md) |
 | YARA-L language | 1.1 | — | normative | [specs/languages/yara-l-1.0.md](specs/languages/yara-l-1.0.md) |
 | Datadog search syntax | 1.1 | — | normative | [specs/languages/datadog-1.0.md](specs/languages/datadog-1.0.md) |
-| Validation | 1.28 | — | normative | [specs/validation.md](specs/validation.md) |
+| Validation | 1.29 | — | normative | [specs/validation.md](specs/validation.md) |
 | Sharing | 1.3 | — | normative | [specs/sharing.md](specs/sharing.md) |
 | MISP connector | 1.0 | `sharing::misp::1.0` | normative | [specs/sharing/misp-1.0.md](specs/sharing/misp-1.0.md) |
 

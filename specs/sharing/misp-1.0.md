@@ -269,10 +269,10 @@ Updates touch the seven envelope fields, the tag set, and the one `opentide` obj
 | Family | Source | Emitted |
 |--------|--------|---------|
 | `threat` | — | zero relations |
-| `objective` | `objective.threats[]`, and on `objective::1.1` the owning objective UUID of each signal bound with `reuse` | one per distinct UUID |
+| `objective` | `objective.threats[]`, and on `objective::1.1` the owning objective UUID of each signal bound with `reuse` (lowercase; never the objective itself; also when `threats` is absent) | one per distinct UUID |
 | `rule` | top-level `detection_model`, verbatim: an objective UUID, or a signal UUID whose owning objective's Event carries the definition | zero or one |
 
-Values are 36-character lowercase canonical UUIDs of Tide objects (or, for a rule, a signal), never MISP Event or object UUIDs, at most one attribute per distinct UUID, ordered ascending. A non-canonical UUID fails the object. An absent, null, or empty source emits zero relations. A relation UUID whose object was not shared to that block is still emitted, with an informational note.
+Values are 36-character lowercase canonical UUIDs of Tide objects (or, for a rule, a signal), never MISP Event or object UUIDs, at most one attribute per distinct UUID, ordered ascending. A source UUID written in upper or mixed case is emitted lowercase, since UUIDs compare without regard to case ([RFC 0011](../../rfcs/0011-signal-reuse.md)). A value that is not a UUID fails the object. An absent, null, or empty source emits zero relations. A relation UUID whose object was not shared to that block is still emitted, with an informational note.
 
 No `extends_uuid` is set and no MISP event extension is created.
 
@@ -356,6 +356,7 @@ A block needs `name`, `url`, `api_key`, and `max_tlp`. It ships disabled, select
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.0 | 2026-12-13 | Every relation value is emitted lowercase, whatever case the source uses. An objective's relation to the owner of a bound signal is the owner's UUID, is emitted when the objective has no `threats`, and is never the objective itself ([RFC 0011](../../rfcs/0011-signal-reuse.md) accepted). |
 | 1.0 | 2026-10-19 | `objective::1.1` relations include the owner of each signal bound with `reuse` ([RFC 0011](../../rfcs/0011-signal-reuse.md)). |
 | 1.0 | 2026-10-06 | Technique-list sources are `threat.mitre_attack` and `objective.mitre_attack`. `rule.techniques` is unchanged. |
 | 1.0 | 2026-09-28 | Initial connector spec from accepted [RFC 0005](../../rfcs/0005-sharing-system.md). Pins upstream `opentide` template version 5. Minimal `[[misp]]` block; organisation from `metadata.organisation.uuid`, overridable per block; distribution derived from TLP. |

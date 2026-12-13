@@ -15,12 +15,11 @@ A detection objective defines what to detect: prioritized signals, composition s
 ## Requirements
 
 - The document MUST declare `metadata.schema: objective::1.0`.
-- `name` and top-level `composition` MUST be present.
+- `name` MUST be present. A top-level `composition` is not a key of this schema: it is an unknown key, and the composition is `objective.composition`.
 - `objective` body MUST include at least one `signals` entry.
 - Each signal MUST have `name`, `uuid`, `description`, `severity`, `methodology`, `entities`, and `data`.
 - `entities` values MUST be stage-scoped as `<stage>::<key>` — `Host::Process`, not `Process` — because the same key name is defined under more than one stage (see [RFC 0005](../../rfcs/0005-scoped-signal-entities.md)).
 - A signal binding (`reuse`) is not valid on this schema. Bindings require [`objective::1.1`](objective-1.1.md) (`binding_requires_1_1`).
-- `objective.composition` MUST mirror the top-level `composition` strategy and description.
 - `objective.threats` entries MUST reference valid threat UUIDs when cross-validation is enabled.
 - `references` MAY be omitted.
 
@@ -32,20 +31,15 @@ A detection objective defines what to detect: prioritized signals, composition s
 |-------|------|----------|---------|-------------|
 | `name` | string | yes | — | Objective display name |
 | `metadata` | ObjectMetadata | yes | — | See [metadata.md](../metadata.md) |
-| `composition` | ObjectiveComposition | yes | — | Top-level composition block |
 | `objective` | ObjectiveBody | yes | — | Detection objective body |
 | `references` | ObjectReferences | no | null | External and internal references |
 
-### `composition` / `objective.composition` (ObjectiveComposition)
+### `objective.composition` (ObjectiveComposition)
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `strategy` | string | yes | Detection composition strategy vocabulary |
 | `description` | string | yes | How signals compose |
-
-<Callout type="info">
-**Why composition appears twice.** The strategy is declared at the top level (`composition`) so it is visible without descending into the objective body, and mirrored inside `objective.composition` where the signals it governs live. The two blocks MUST carry the same `strategy` and `description`. Author both with identical values.
-</Callout>
 
 ### `objective` (ObjectiveBody)
 
@@ -55,7 +49,7 @@ A detection objective defines what to detect: prioritized signals, composition s
 | `type` | string | yes | — | Detection type vocabulary |
 | `description` | string | yes | — | Objective narrative |
 | `signals` | list[DetectionSignal] | yes | — | Detection signals (min 1) |
-| `composition` | ObjectiveComposition | yes | — | Nested composition (same semantics as top-level) |
+| `composition` | ObjectiveComposition | yes | — | Composition strategy and description |
 | `investment` | string | no | null | Investment level |
 | `threats` | list[string] | no | null | Threat vector UUIDs |
 | `mitre_attack` | list[string] | no | null | ATT&CK technique ids (`att&ck::1.2`) |
@@ -107,7 +101,7 @@ A detection objective defines what to detect: prioritized signals, composition s
 - [metadata.md](../metadata.md) — shared metadata
 - [threat-1.0.md](threat-1.0.md) — referenced by `objective.threats`
 - [rule-1.0.md](rule-1.0.md) — rules reference an objective, or a signal defined under it, via `detection_model`
-- [objective-1.1.md](objective-1.1.md) — same object, plus a `reuse` binding (draft). This schema stays normative for definition-only objectives.
+- [objective-1.1.md](objective-1.1.md) — same object, plus a `reuse` binding. This schema stays normative for definition-only objectives.
 - Vocabularies: `detection.composition`, `detection.types`, `detection.methodology`, `signal.entities`, `alert_severity`, `att&ck`
 
 ## Defaults & overrides
@@ -123,14 +117,11 @@ metadata:
   schema: objective::1.0
   version: 1
   tlp: clear
-composition:                          # top-level: mirrors objective.composition
-  strategy: synergetic
-  description: Compose signals for credential access detection
 objective:
   priority: High
   type: Threat
   description: Detect credential access techniques
-  composition:                        # same strategy + description as above
+  composition:
     strategy: synergetic
     description: Compose signals for credential access detection
   threats:
@@ -157,6 +148,8 @@ objective:
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.0 | 2026-12-13 | A top-level `composition` is not a key: it is an unknown key, as opentide has reported since 0.21, and `objective.composition` is the only composition ([RFC 0011](../../rfcs/0011-signal-reuse.md), decision 14). Fixtures drop the root copy. |
+| 1.0 | 2026-12-13 | `objective::1.1` is normative ([RFC 0011](../../rfcs/0011-signal-reuse.md) accepted); the relationship pointer no longer calls it a draft. No field change. A 1.0 document's `parent` is still not checked. |
 | 1.0 | 2026-11-02 | `signals[].data.logsources` names log sources as [visibility.md](../visibility.md#signal-references) defines them: a log source's name is its dataset. No field change. |
 | 1.0 | 2026-10-19 | `mitre_attack` is pinned to `att&ck::1.2` (ATT&CK 20.0). Additive: every `att&ck::1.1` technique still validates ([opentide#568](https://github.com/opentidehq/opentide/issues/568)). `schema_id` stays `objective::1.0`. |
 | 1.0 | 2026-10-19 | Signal bindings are [`objective::1.1`](objective-1.1.md) ([RFC 0011](../../rfcs/0011-signal-reuse.md)). Field tables unchanged. |

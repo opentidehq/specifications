@@ -483,9 +483,10 @@ def validate_objective(doc: dict[str, Any], vocabs: dict[str, Vocab]) -> list[Ch
     _require_vocab_name(tlp, vocabs.get("tlp"), path="metadata.tlp", errors=errors)
     _validate_reviewed(doc.get("metadata"), allowed=False, errors=errors)
 
-    composition = doc.get("composition")
-    if not isinstance(composition, dict):
-        errors.append(CheckError("missing_field", "top-level composition is required", "composition"))
+    # The composition is objective.composition; a root copy is an unknown key
+    # (RFC 0011, decision 14; opentide since 0.21).
+    if "composition" in doc:
+        errors.append(CheckError("unknown_key", "composition belongs under objective:", "composition"))
 
     body = doc.get("objective")
     if not isinstance(body, dict):
@@ -505,14 +506,8 @@ def validate_objective(doc: dict[str, Any], vocabs: dict[str, Vocab]) -> list[Ch
             continue
         has_reuse = "reuse" in signal
         definition_fields = [key for key in SIGNAL_DEFINITION_FIELDS if key in signal]
-        if has_reuse and definition_fields:
-            errors.append(
-                CheckError(
-                    "signal_entry_mixed",
-                    "reuse cannot be combined with definition fields",
-                    f"objective.signals[{index}]",
-                )
-            )
+        # One code per binding entry, in the order of RFC 0011's "Validation
+        # codes": binding_requires_1_1, signal_entry_mixed, invalid_uuid.
         if has_reuse and schema == "objective::1.0":
             errors.append(
                 CheckError(
@@ -521,6 +516,31 @@ def validate_objective(doc: dict[str, Any], vocabs: dict[str, Vocab]) -> list[Ch
                     f"objective.signals[{index}].reuse",
                 )
             )
+            continue
+        if has_reuse and definition_fields:
+            errors.append(
+                CheckError(
+                    "signal_entry_mixed",
+                    "reuse cannot be combined with definition fields",
+                    f"objective.signals[{index}]",
+                )
+            )
+            continue
+        if not has_reuse and not definition_fields:
+            errors.append(
+                CheckError(
+                    "signal_entry_mixed",
+                    "an entry is a definition or a reuse binding; this one is neither",
+                    f"objective.signals[{index}]",
+                )
+            )
+            continue
+        unknown = sorted(set(signal) - {"reuse"}) if has_reuse else []
+        if unknown:
+            errors.append(
+                CheckError("unknown_key", f"unknown keys on a binding: {unknown}", f"objective.signals[{index}]")
+            )
+            continue
         if has_reuse:
             _require_uuid_v4(signal.get("reuse"), path=f"objective.signals[{index}].reuse", errors=errors)
             continue
@@ -533,7 +553,8 @@ def validate_objective(doc: dict[str, Any], vocabs: dict[str, Vocab]) -> list[Ch
                         f"objective.signals[{index}].{required}",
                     )
                 )
-        _require_uuid_v4(signal.get("uuid"), path=f"objective.signals[{index}].uuid", errors=errors)
+        if schema != "objective::1.0":  # 1.0 definition uuids are not checked (RFC 0011, decision 11)
+            _require_uuid_v4(signal.get("uuid"), path=f"objective.signals[{index}].uuid", errors=errors)
         effort = signal.get("effort")
         if effort is not None and (isinstance(effort, bool) or not isinstance(effort, int)):
             errors.append(
@@ -2798,6 +2819,8 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "objective-signal-bad-uuid.yaml": "invalid_uuid",
     "objective-1.0-signal-binding.yaml": "binding_requires_1_1",
     "objective-effort-string.yaml": "invalid_effort",
+    "objective-root-composition.yaml": "unknown_key",
+    "objective-signal-unknown-key.yaml": "unknown_key",
     "rule-elastic-esql-index.yaml": "esql_source",
     "rule-search-language.yaml": "search_language",
     "rule-sysdig-tuning-output.yaml": "sysdig_tuning_keys",
