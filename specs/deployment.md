@@ -187,7 +187,7 @@ When both `proxy_user` and `proxy_password` are present, authenticated proxy is 
 - [platforms/index.md](platforms/index.md) — per-platform deployment
 - [deployment-state.md](deployment-state.md) — vendor-assigned rule ids, deploy decisions, and the production write-back
 - [metaschema-keywords.md](metaschema-keywords.md) — `tide.config.statuses` keyword
-- [drift.md](drift.md) — the verdict is the platform's unchanged check, which models this deploy's write and which a deploy that reads before writing uses too; fix narrows a deploy
+- [drift.md](drift.md) — the verdict is the platform's unchanged check, whether the tenant holds what the repository defines; a deploy that skips unchanged writes uses the same function; fix narrows a deploy
 
 ## Defaults & overrides
 
@@ -202,7 +202,7 @@ Default rule status in fixtures: `STAGING` — see [fixtures/valid/rule-1.0.yaml
 | Version | Date | Notes |
 |---------|------|-------|
 | 1.9 | 2026-12-13 | [Narrowed deploys](#narrowed-deploys): a deploy narrowed to the objects a drift fix names, beside `--uuid` and `--file`: a Falco definition entry by its key, a rule's policy membership on one tenant ([drift](drift.md), [RFC 0024](../rfcs/0024-drift-detection.md)). Additive. |
-| 1.10 | 2026-12-13 | Relationships: drift's verdict is the platform's unchanged check, which models this deploy's write ([drift](drift.md) 1.3). Where a deploy reads a rule before writing it, it skips the write exactly when that check accepts. |
+| 1.10 | 2026-12-13 | Relationships: drift's verdict is the platform's unchanged check, whether the tenant holds what the repository defines ([drift](drift.md) 1.3); a deploy that skips unchanged writes skips exactly when that check accepts. |
 | 1.0 | 2026-06-25 | Initial spec from opentide `deployment.toml` |
 | 1.1 | 2026-10-16 | Vendor-assigned rule ids: update, disablement, and deletion on Defender for Endpoint, SentinelOne, and CrowdStrike use the binding in [deployment state](deployment-state.md); creates require a destination that is not ignored and a run that can persist state; `external_id_missing` is a warning ([RFC 0010](../rfcs/0010-deployment-external-ids.md)). |
 | 1.2 | 2026-10-19 | `opentide deploy` selects only rule files placed directly in the configured rules directory; a rule file in a subfolder is not deployed ([specifications#16](https://github.com/opentidehq/specifications/pull/16)). |

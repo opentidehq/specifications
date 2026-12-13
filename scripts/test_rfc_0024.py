@@ -289,11 +289,18 @@ class SpecTextTests(unittest.TestCase):
             "`ci_cannot_create`",
             "compiled/<name>.json",
             "MUST be stated in its platform spec",
+            "unless the platform spec leaves that member to the tenant when the block omits it",
+            "a disable the platform carries out by deleting",
+            "which is reported and counted but is not drift found",
+            "It is drift, not a deploy defect",
+            "Every other case uses `compiled.json`",
         ):
             self.assertIn(phrase, text, phrase)
         self.assertNotIn("  | `rule` | the query or condition, `enabled`, severity |", text)
         self.assertNotIn('fields = ["disabled"]', text)
         self.assertNotIn("| `not_deployed` | deploy creates it |", text)
+        self.assertNotIn("exactly when the next deploy would change nothing", text)
+        self.assertNotIn("the one the deploy calls where it reads first", text)
 
     def test_states_codes_and_exit_rows(self) -> None:
         text = _read(SPEC)
@@ -350,17 +357,15 @@ def check_readback_fixtures(root: Path, case: unittest.TestCase) -> int:
     platforms = [p for p in sorted(root.iterdir()) if p.is_dir() and p.name != "policy"] if root.is_dir() else []
     for platform in platforms:
         with case.subTest(platform.name):
-            if (platform / "cases.json").is_file():
-                # drift 1.3: several compiled bodies, `cases.json` maps each case to one.
-                mapping = json.loads(_read(platform / "cases.json"))
-                case.assertIsInstance(mapping, dict)
-                for name, entry in mapping.items():
-                    case.assertEqual(set(entry) - {"compiled"}, set(), name)
-                    case.assertIsInstance(json.loads(_read(platform / "compiled" / f"{entry['compiled']}.json")), dict, name)
-            else:
-                compiled = json.loads(_read(platform / "compiled.json"))
-                case.assertIsInstance(compiled, dict)
+            # drift 1.3: `compiled.json`, plus `compiled/<name>.json` for the cases `cases.json` maps.
+            mapping = json.loads(_read(platform / "cases.json")) if (platform / "cases.json").is_file() else {}
+            case.assertIsInstance(mapping, dict)
+            for name, entry in mapping.items():
+                case.assertEqual(set(entry) - {"compiled"}, set(), name)
+                case.assertIsInstance(json.loads(_read(platform / "compiled" / f"{entry['compiled']}.json")), dict, name)
             cases = sorted((platform / "held").glob("*.json"))
+            if any(held.stem not in mapping for held in cases):
+                case.assertIsInstance(json.loads(_read(platform / "compiled.json")), dict, "cases without a mapping need compiled.json")
             case.assertTrue(cases, "no held bodies")
             for held in cases:
                 json.loads(_read(held))
