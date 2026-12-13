@@ -76,7 +76,7 @@ Out of 1.0, each `unsupported` or absent, never approximated silently:
 
 ### The budget file
 
-A new configuration file, `.opentide/configurations/backtest.toml`, with a bundled default, a
+The configuration file `.opentide/configurations/backtest.toml` has a bundled default, a
 typed model, a JSON Schema and checks in `validate`. Every key has a default, so a file only states
 what differs. It has three parts:
 
