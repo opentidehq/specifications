@@ -284,7 +284,7 @@ class ListingTests(unittest.TestCase):
         text = _read(INDEX)
         self.assertIn("opentide ships fourteen detection platform integrations.", text)
         self.assertIn("| `bitdefender` | `platform::bitdefender::1.0` | [bitdefender-1.0.md](bitdefender-1.0.md) |", text)
-        self.assertIn("| `bitdefender` | Bitdefender GravityZone | yes* | **no**¶ | GravityZone criteria or YARA |", text)
+        self.assertIn("| `bitdefender` | Bitdefender GravityZone | yes* | **no**¶ | no | GravityZone criteria or YARA |", text)
         self.assertIn("Excluded from `--live`: `crowdstrike`, `harfanglab`, `sysdig`, `bitdefender`.", text)
 
     def test_spec_index_and_llms(self) -> None:

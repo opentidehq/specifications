@@ -147,7 +147,7 @@ class HarfangLabSpecTests(unittest.TestCase):
 
     def test_platform_index(self) -> None:
         text = _read(ROOT / "specs" / "platforms" / "index.md")
-        self.assertIn("| `harfanglab` | HarfangLab | yes* | **no**§ | Sigma or YARA |", text)
+        self.assertIn("| `harfanglab` | HarfangLab | yes* | **no**§ | no | Sigma or YARA |", text)
         self.assertIn("At most one of `sigma` and `yara` (`harfanglab_rule_kind`)", text)
 
     def test_listings(self) -> None:

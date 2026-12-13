@@ -1,6 +1,6 @@
 ---
 spec: workspace
-version: "1.11"
+version: "1.12"
 schema_id: null
 status: normative
 supersedes: null
@@ -38,12 +38,26 @@ Registered objects list: `threat`, `objective`, `rule`.
 
 Threat, objective, and rule are the core families, which a healthy workspace has a directory for. An organisation's Falco macros and lists for Sysdig are not objects: they are platform configuration, the `[[macros]]` and `[[lists]]` of `.opentide/configurations/platforms/sysdig.toml` ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md), draft).
 
+#### Drift job
+
+The `drift` job that `opentide setup ci --drift` generates ([drift](drift.md), options in [configuration](configuration.md#drift-options)) reads the tenants and writes nothing to them. It MUST:
+
+1. run on a schedule and by hand, on the default branch only, and MUST NOT run on a push, a pull request or a merge request;
+2. wait for a deploy in progress, so it never reads a tenant halfway through a write (GitLab: `resource_group: opentide-production`, and `opentide-staging` in `PREVIEW` scope; Azure Pipelines: the production stage's exclusive lock). On GitHub Actions, where the production deploy job MUST NOT be in a `concurrency` group ([deployment-state](deployment-state.md#continuous-integration) requirement 1), the job waits until no run of the generated deploy workflow is queued or in progress on the default branch, asking the Actions API, and fails (leaving the issue alone) if that takes longer than its timeout;
+3. check out the default branch's tip, which holds the production write-back and the inflight shards;
+4. in `PREVIEW` scope, run `opentide generate inflight prune` in its own workspace first, without committing;
+5. run `opentide --json drift --strategy <scope> --format markdown --output opentide-reports/drift.md` (the `all` scope gives both `--strategy PREVIEW --strategy RELEASE`), write the Markdown to the job summary and keep both reports as an artifact. Exit 1 with the Markdown report written opens or updates one issue labelled `opentide-drift`, with a comment per run while drift persists. Exit 0 with status `passed` closes that issue. Exit 0 with status `skipped` leaves the issue alone: a run that compared nothing never says the tenants are in sync. Exit 2, or exit 1 without a report, fails the job and leaves the issue alone;
+6. never fix toward a tenant. With `--drift-fix-pr` (off by default) it MAY run `opentide drift fix --yes --only repository`, which writes back only the findings whose drift policy says `repository` and leaves the rest in the issue, push the write-back to a branch `opentide/drift-fix-<date>` and open or update one pull request labelled `opentide-drift-fix`. It MUST NOT commit to the default branch.
+
+When a GitLab pipeline has the `drift` job, every other job MUST start with a rule that excludes scheduled pipelines, so that a schedule on the default branch does not run the production deploy. That rule SHOULD be emitted whether or not drift is on.
+
 ### `.opentide/` layout
 
 | Path | Purpose | Client may override config? |
 |------|---------|----------------------------|
 | `.opentide/configurations/` | TOML overrides (paths, deployment, schema, platforms) | Yes |
 | `.opentide/configurations/platforms/` | Per-platform TOML; `sysdig.toml` also holds the organisation's Falco macros and lists per Sysdig tenant ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md)). A `sysdig-falco.toml` here is refused (`sysdig_falco_file_moved`) | Yes |
+| `.opentide/configurations/drift.toml` | The drift policy: the direction in which each kind of finding is resolved ([drift](drift.md#the-drift-policy), contract `drift.policy::1.0`) | Yes |
 | `.opentide/configurations/sharing.toml` | Every sharing integration block (`[[misp]]`) | Yes |
 | `.opentide/states/sharing.jsonl` | Current sharing synchronization ledger. One JSON object per line. Regenerable cache; SHOULD be gitignored. | No |
 | `.opentide/states/deployment/` | Deployment state: one `<uuid>.json` shard (`deployment.state::1.0`) per rule holding the vendor-assigned rule ids per platform and tenant (SentinelOne, CrowdStrike, Sysdig, Bitdefender, Graylog, Exabeam, Google SecOps). Authoritative; MUST be committed. | No |
@@ -148,6 +162,8 @@ CI writes one JSON file per changed object UUID under `.opentide/inflight/<uuid>
 
 Consumers overlay shards onto the committed registry when the shard object `metadata.version` is greater than the committed version, or equal with a wrapped shard (preview wins on ties). After merge to the default branch, `opentide generate inflight prune` removes shards superseded by committed YAML.
 
+A shard has a second consumer, [drift](drift.md#inflight): on a tenant that accepts only `PREVIEW`, the held version of a rule that matches a shard's object is `inflight`, not drift. Drift reads shards and never writes or removes one. A tenant that accepts only `RELEASE`, or both strategies, takes no shard. A shard older than `inflight_max_age` (default 14 days, by `written_at`) is reported as `stale_inflight` and is not applied.
+
 #### CI metadata sources
 
 | Platform | Detected when | Primary env vars |
@@ -166,6 +182,7 @@ Consumers overlay shards onto the committed registry when the shard object `meta
 | `inflight_shards` | pull request / merge request | `opentide generate inflight` |
 | `inflight_prune` | push to default branch | `opentide generate inflight prune` |
 | `share` | push to the default branch only, and only when setup selected the sharing stage | `opentide share push --changed` |
+| `drift` | schedule and manual run, on the default branch only; never a push, a pull request or a merge request | `opentide --json drift --strategy <scope> --format markdown --output opentide-reports/drift.md` ([Drift job](#drift-job)) |
 | `deploy_production` | push to the default branch | `opentide deploy --strategy RELEASE`, then the deployment-state write-back whenever the deploy started ([below](#production-deployment-state)) |
 
 `share` is the production release. Setup defaults the stage off (`--no-sharing`; the wizard checkbox is unchecked). `opentide setup` MUST NOT emit it, or any other `opentide share` command, on a pull request or merge request. The trigger, the setup choice, and the diff are specified in [sharing.md](sharing.md#setup).
@@ -189,6 +206,7 @@ Staging, pull-request, and merge-request deploy jobs MUST NOT commit deployment 
 - [configuration.md](configuration.md) — how `paths.toml` is merged and overridden
 - [deployment-state.md](deployment-state.md) — `.opentide/states/deployment/` and the production write-back
 - [versioning.md](versioning.md) — schema artifact naming
+- [drift.md](drift.md) — the second consumer of `.opentide/inflight/`, and `drift.toml`
 - Object specs — where instances are stored
 
 ## Defaults & overrides
@@ -203,6 +221,7 @@ Object fixtures assume the default layout: rules under `objects/rules/`, etc.
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.12 | 2026-12-13 | Inflight shards gain a second consumer, drift on tenants that accept `PREVIEW`; the CI jobs table gains `drift` and the [Drift job](#drift-job); `.opentide/configurations/drift.toml` joins the configuration files ([drift](drift.md), [RFC 0024](../rfcs/0024-drift-detection.md)). |
 | 1.11 | 2026-12-12 | The Sysdig Falco macros and lists move into `platforms/sysdig.toml` (sysdig-1.1 1.16, sysdig-falco-1.0 draft rev. 3); a `platforms/sysdig-falco.toml` is refused with `sysdig_falco_file_moved`. |
 | 1.10 | 2026-12-11 | `.opentide/states/sysdig-falco/`, the per-tenant state of the Sysdig Falco definitions ([deployment-state](deployment-state.md#sysdig-falco-definitions-state) 1.16). |
 | 1.9 | 2026-12-11 | The Falco definition family of 1.8 is removed before any release, with `objects/falco-definitions/`, `paths.objects.falco`, `falco.1.0.schema.json`, and `falco.1.0.template.yaml`: Falco macros and lists are Sysdig configuration, `.opentide/configurations/platforms/sysdig-falco.toml` ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md), [RFC 0029](../rfcs/0029-falco-definitions.md) rewritten). |

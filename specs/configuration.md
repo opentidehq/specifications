@@ -1,6 +1,6 @@
 ---
 spec: configuration
-version: "1.1"
+version: "1.2"
 schema_id: null
 status: normative
 supersedes: null
@@ -46,10 +46,34 @@ If bundled config lacks `global`, `paths` is aliased to `global`. If `platforms`
 | `visibility.toml` | Yes | Assets, log sources (each named by its dataset, with optional columns) and external detectors ([visibility.md](visibility.md)) |
 | `documentation.toml` | Yes | Documentation generation settings |
 | `platforms/*.toml` | Yes | Per-platform connection and behavior, tenants, and [`[[modifiers]]`](modifiers.md) |
+| `drift.toml` | Yes | The drift policy: the direction per object kind, platform, tenant or field ([drift](drift.md#the-drift-policy), `drift.policy::1.0`) |
 | `sharing.toml` | Yes | Every sharing integration block (`[[misp]]`), in one file |
 | `sharing/*` | **No** | Not a configuration location. Sharing blocks live in `sharing.toml`. |
 | Vocabulary `.vocab.toml` | **No** | Canonical in `specifications/vocabularies/` |
 | `.opentide/schemas/*` | **No** | Generated artifacts |
+
+### Drift options
+
+`opentide setup ci --drift` adds the nightly [drift job](workspace.md#drift-job) to the generated pipeline. These options set it:
+
+| Option | `setup ci` flag | Manual run input | Default | Effect |
+|--------|-----------------|------------------|---------|--------|
+| Tenants | `--drift-strategy` | `strategy` | `RELEASE` | `RELEASE`: production only. `PREVIEW`: staging, with inflight. `all`: both. |
+| Platforms | `--drift-platform`, repeatable | `platform` | every enabled platform | Limits the reads and the credentials mapped. |
+| Tenant | none | `tenant` | every tenant in scope | One tenant, for a check after an incident. |
+| Schedule | `--drift-schedule` | none | `17 3 * * *` UTC | The cron written to the file. GitLab keeps it in the pipeline schedule. |
+| Issue | `--drift-issue` / `--no-drift-issue` | none | on | Off: the run only fails and keeps its reports. |
+| Fix pull request | `--drift-fix-pr` | none | off | On: the findings whose policy says `repository` are written back on a branch and a pull request is opened. |
+
+The generated file's header `regenerate with` line records the flags, and a regenerate keeps them. Per provider:
+
+| Provider | File | Trigger |
+|----------|------|---------|
+| GitHub | `.github/workflows/opentide-drift.yml` | `schedule` and `workflow_dispatch` with the inputs above. `permissions: contents: read, issues: write`; `environment: production` |
+| Azure | `opentide-drift.yml` | `trigger: none`, `pr: none`, `schedules` on the default branch with `always: true`; runtime parameters for a manual run. No issue: the run fails and publishes the reports |
+| GitLab | a `drift` job in `.gitlab-ci.yml`, with `environment: production` (and the staging environment in `PREVIEW` scope) | a pipeline schedule on the default branch with `OPENTIDE_DRIFT=true`, or a pipeline run by hand on the default branch with that variable; `OPENTIDE_DRIFT_STRATEGY`, `OPENTIDE_DRIFT_PLATFORM`, `OPENTIDE_DRIFT_TENANT` as schedule variables. Issues through the issues API with `OPENTIDE_DRIFT_TOKEN`; without it the job only fails |
+
+The drift policy, `drift.toml`, is read from `.opentide/configurations/drift.toml` and is merged like any file there. Its keys, and the code `drift_policy_invalid`, are in [drift](drift.md#the-drift-policy).
 
 ### Configuration discovery
 
@@ -70,6 +94,7 @@ Path values in merged configuration MUST resolve to absolute paths, including le
 - [modifiers.md](modifiers.md) — `[[modifiers]]` in a platform file
 - [sharing.md](sharing.md) — single-file `sharing.toml`, integration arrays merged by `name`
 - [visibility.md](visibility.md) — `visibility.toml`, `visibility::1.0`
+- [drift.md](drift.md) — `drift.toml`, `drift.policy::1.0`, and the drift job's options
 
 ## Defaults & overrides
 
@@ -83,6 +108,7 @@ Platform override pattern: `.opentide/configurations/platforms/sentinel.toml` wi
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.2 | 2026-12-13 | `drift.toml` joins the overridable files; the pipeline's [drift options](#drift-options) of `opentide setup ci --drift` ([drift](drift.md), [RFC 0024](../rfcs/0024-drift-detection.md)). |
 | 1.1 | 2026-12-10 | A platform file's `[[modifiers]]` follow [modifiers](modifiers.md) ([RFC 0026](../rfcs/0026-typed-tenant-modifiers.md)). |
 | 1.0 | 2026-09-28 | `sharing.toml` is overridable; its integration arrays (`[[misp]]`) merge by `name`. `sharing/` is not a configuration location. |
 | 1.0 | 2026-06-25 | Initial spec from opentide `core/files.py` |

@@ -940,7 +940,7 @@ class IndexTests(unittest.TestCase):
         self.assertIn("| Defender for Endpoint platform (removed) | 1.4 | `platform::defender_for_endpoint::1.0` | deprecated | [specs/platforms/defender-for-endpoint-1.0.md](specs/platforms/defender-for-endpoint-1.0.md) |", specs)
         index = _read(PLATFORMS / "index.md")
         self.assertIn("| `microsoft_defender` | `platform::microsoft_defender::1.0` | [microsoft-defender-1.0.md](microsoft-defender-1.0.md) |", index)
-        self.assertIn("| `microsoft_defender` | Microsoft Defender | yes* | yes | KQL |", index)
+        self.assertIn("| `microsoft_defender` | Microsoft Defender | yes* | yes | no | KQL |", index)
         self.assertIn("`sentinel`, `microsoft_defender`, `splunk`", index)
         self.assertIn("| `microsoft_defender` | yes |", _read(ROOT / "specs" / "validation.md"))
         self.assertIn("specs/platforms/microsoft-defender-1.0.md (schema_id: platform::microsoft_defender::1.0)", _read(ROOT / "llms.txt"))

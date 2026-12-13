@@ -3,7 +3,8 @@
 - **RFC:** 0024
 - **Title:** Drift detection: reconciling tenants with the repository
 - **Author:** opentide maintainers
-- **Status:** draft
+- **Status:** accepted
+- **Accepted:** 2026-12-13 ([#166](https://github.com/opentidehq/specifications/pull/166))
 - **Created:** 2026-12-09
 - **Updated:** 2026-12-12: drift covers platform-level objects, not only rules (object kinds); each finding resolves toward the tenant or toward the repository; `opentide drift fix` applies the direction ([opentidehq/opentide#3555](https://github.com/opentidehq/opentide/issues/3555)). 2026-12-13: the verdict is the deploy's own unchanged check, called, and the profile only explains it; every failure that is not drift exits 2; reasons never carry vendor text; a skipped run never closes the issue (the review of opentidehq/opentide#3523).
 - **Issue:** [opentidehq/specifications#123](https://github.com/opentidehq/specifications/issues/123)
@@ -12,7 +13,7 @@
 - **Implementation:** a prototype on opentidehq/opentide branch `claude/charming-newton-j36p29`, the command, the JSON and Markdown reports, `setup ci --drift`, and read-backs for Sentinel, Elastic and Datadog.
 - **Name:** decided: the feature is **drift** (`opentide drift`, `setup ci --drift`, `drift_found`, `drift_incomplete`). It is never called hygiene, the prototype's first name, which the repository owner replaced on 2026-12-11 ([#123](https://github.com/opentidehq/specifications/issues/123)).
 
-This RFC is a **draft**. It changes no spec, fixture or schema. On acceptance, the specs it names in [Affected specs](#1-affected-specs) land with their fixtures, `SPECS.md` and `CHANGELOG.md`.
+This RFC is **accepted**. The specs it names in [Affected specs](#1-affected-specs) landed with it, with their fixtures, `SPECS.md` and `CHANGELOG.md`: [specs/drift.md](../specs/drift.md) and the minor bumps of the table below.
 
 Research was done on 2026-12-09 against:
 

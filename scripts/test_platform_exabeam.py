@@ -340,7 +340,7 @@ class ListingTests(unittest.TestCase):
         text = _read(INDEX)
         self.assertIn("opentide ships fourteen detection platform integrations.", text)
         self.assertIn("| `exabeam` | `platform::exabeam::1.0` | [exabeam-1.0.md](exabeam-1.0.md) |", text)
-        self.assertIn("| `exabeam` | Exabeam New-Scale SIEM | yes* | yes‖‖ | Exabeam Query Language |", text)
+        self.assertIn("| `exabeam` | Exabeam New-Scale SIEM | yes* | yes‖‖ | no | Exabeam Query Language |", text)
 
     def test_spec_index_and_llms(self) -> None:
         specs = _read(ROOT / "SPECS.md")

@@ -185,12 +185,12 @@ class ListingTests(unittest.TestCase):
         text = _read(INDEX)
         self.assertIn("opentide ships fourteen detection platform integrations.", text)
         self.assertIn("| `sysdig` | `platform::sysdig::1.1` | [sysdig-1.1.md](sysdig-1.1.md)", text)
-        self.assertIn("| `sysdig` | Sysdig Secure | yes* | **no**‡ | Falco condition | [sysdig-1.1](sysdig-1.1.md) |", text)
+        self.assertIn("| `sysdig` | Sysdig Secure | yes* | **no**‡ | no | Falco condition | [sysdig-1.1](sysdig-1.1.md) |", text)
         self.assertIn("Excluded from `--live`: `crowdstrike`, `harfanglab`, `sysdig`, `bitdefender`.", text)
 
     def test_spec_index_and_llms(self) -> None:
         specs = _read(ROOT / "SPECS.md")
-        self.assertIn("| 1.16 | `platform::sysdig::1.1` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |", specs)
+        self.assertIn("| 1.17 | `platform::sysdig::1.1` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |", specs)
         self.assertIn("| 1.4 | `platform::sysdig::1.0` | deprecated | [specs/platforms/sysdig-1.0.md](specs/platforms/sysdig-1.0.md) |", specs)
         self.assertIn("specs/platforms/sysdig-1.1.md (schema_id: platform::sysdig::1.1)", _read(ROOT / "llms.txt"))
         readme = _read(ROOT / "rfcs" / "README.md")

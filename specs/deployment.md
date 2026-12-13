@@ -1,6 +1,6 @@
 ---
 spec: deployment
-version: "1.8"
+version: "1.9"
 schema_id: null
 status: normative
 supersedes: null
@@ -138,6 +138,16 @@ Sysdig deletes a list that a macro names inside a value list, with its appends, 
 
 **`--retire-definitions`** deletes the run's retirable bases, after everything else on the tenant, each only when the checks of [sysdig-falco-1.0](platforms/sysdig-falco-1.0.md#retiring-a-base) hold (no failed rule on the tenant, a committed snapshot, and no reference by a workspace rule, by an entry of the file, by the snapshot's macros, or by an append someone else made). As `--prune`, it MUST be given on a run that includes the `RELEASE` strategy and is not narrowed with `--uuid` or `--file`, since the reference check reads the whole workspace; otherwise it is a usage error (exit 2). A dry run shows each base as a `retire` row and sends nothing. A base retired, or an append deleted, is a `delete` row of the deploy result.
 
+### Narrowed deploys
+
+A deploy MAY be narrowed to chosen objects with `--uuid` and `--file` for rules. [Drift fix](drift.md#toward-the-tenant) narrows a deploy to exactly the objects it fixes on one tenant:
+
+- a rule, by its uuid;
+- a Falco definition entry, by its key on the tenant, (kind, name, append) ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md#lifecycle));
+- a rule's policy membership on one tenant, which reconcile joins and leaves ([sysdig-1.1](platforms/sysdig-1.1.md#reconcile)).
+
+A narrowed deploy MUST apply everything a deploy applies (preflight, the write check, `max_changed_rules`, the order of definitions around rules, the refusal to create in a run that cannot keep its id) and MUST NOT delete a definition. The flag or interface that selects a definition entry is not specified here.
+
 ### `[promotion]`
 
 | Field | Type | Default | Description |
@@ -177,6 +187,7 @@ When both `proxy_user` and `proxy_password` are present, authenticated proxy is 
 - [platforms/index.md](platforms/index.md) — per-platform deployment
 - [deployment-state.md](deployment-state.md) — vendor-assigned rule ids, deploy decisions, and the production write-back
 - [metaschema-keywords.md](metaschema-keywords.md) — `tide.config.statuses` keyword
+- [drift.md](drift.md) — the verdict is this deploy's own unchanged check; fix narrows a deploy
 
 ## Defaults & overrides
 
@@ -190,6 +201,7 @@ Default rule status in fixtures: `STAGING` — see [fixtures/valid/rule-1.0.yaml
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.9 | 2026-12-13 | [Narrowed deploys](#narrowed-deploys): a deploy narrowed to the objects a drift fix names, beside `--uuid` and `--file`: a Falco definition entry by its key, a rule's policy membership on one tenant ([drift](drift.md), [RFC 0024](../rfcs/0024-drift-detection.md)). Additive. |
 | 1.0 | 2026-06-25 | Initial spec from opentide `deployment.toml` |
 | 1.1 | 2026-10-16 | Vendor-assigned rule ids: update, disablement, and deletion on Defender for Endpoint, SentinelOne, and CrowdStrike use the binding in [deployment state](deployment-state.md); creates require a destination that is not ignored and a run that can persist state; `external_id_missing` is a warning ([RFC 0010](../rfcs/0010-deployment-external-ids.md)). |
 | 1.2 | 2026-10-19 | `opentide deploy` selects only rule files placed directly in the configured rules directory; a rule file in a subfolder is not deployed ([specifications#16](https://github.com/opentidehq/specifications/pull/16)). |

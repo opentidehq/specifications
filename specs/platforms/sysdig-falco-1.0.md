@@ -268,6 +268,20 @@ A dry run sends nothing: it shows each entry's body per tenant, its place in the
 
 sysdig-1.1's snapshot records per name in `macros.json` and `lists.json` `ids` (every entry of the name), `appends` (the ids among them that append), and `managed` (the ids among them whose `origin` is `Sysdig`), beside the joined `condition` or `items` (1.11), and `entries`, each entry's own `id` and `condition` or `items` (1.13), so a name's text counts each entry once ([Resolution](#resolution)). The snapshot stays the tenant's truth: a deployed entry appears in it like any other, so a deploy that changes entries leaves the committed snapshot behind, and `sync sysdig --check` reports `sysdig_snapshot_drift` until the next sync.
 
+### Drift
+
+[Drift](../drift.md) registers the kind sysdig_falco_definition for `sysdig`:
+
+| Part | Definition |
+|------|------------|
+| Key | `{kind, name, append}` on a tenant, as the state file `.opentide/states/sysdig-falco/<tenant>.json` keys it |
+| In sync | the entry's condition (trailing white space ignored) or items (in order) equal those the file's enabled entry for that tenant would send ([Lifecycle](#lifecycle)) |
+| Read | `GET /api/secure/falco/macros/{id}` or `/api/secure/falco/lists/{id}`, by the id in the state file |
+| Directions | both |
+| Reverse mapping | a macro's `condition`, and a list's `items`, to the entry of `platforms/sysdig.toml` for that tenant. `description`, `tenants`, `append` and `enabled` are not expressible |
+
+An entry that names several tenants has one finding per tenant. A write-back that would change the entry for one tenant only is not expressible: 1.0 does not split an entry. A key with a state entry and no enabled entry in a full run is `lingering` (an append) or retirable (a base, not drift). A narrowed deploy never deletes a definition, so a `lingering` entry is fixed toward the tenant only by a full run.
+
 ### Diagnostics
 
 | Code | Level | When |
@@ -299,6 +313,7 @@ sysdig-1.1's snapshot records per name in `macros.json` and `lists.json` `ids` (
 - [deployment](../deployment.md) — runs, strategies, `--prune`
 - [validation](../validation.md) — configuration errors
 - [falco-1.0](../objects/falco-1.0.md) — the withdrawn object family this replaces
+- [drift.md](../drift.md) — the kind sysdig_falco_definition
 - [RFC 0029](../../rfcs/0029-falco-definitions.md) — design, probes, and alternatives
 
 ## Defaults & overrides
@@ -341,6 +356,7 @@ Fixtures, each the `[[lists]]` and `[[macros]]` tables of a `platforms/sysdig.to
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.0 (draft rev. 4) | 2026-12-13 | [Drift](#drift): the kind sysdig_falco_definition with its key, in sync, read, and reverse mapping ([RFC 0024](../../rfcs/0024-drift-detection.md)). |
 | 1.0 (draft rev. 3) | 2026-12-12 | The entries move into the Sysdig platform file: top-level `[[macros]]` and `[[lists]]` of `.opentide/configurations/platforms/sysdig.toml`, with the same keys, codes, resolution, deploy and state. A separate `platforms/sysdig-falco.toml`, the file of revisions 1 and 2 shipped in opentide 1.3.0, is refused with `sysdig_falco_file_moved` and never read (opentidehq/opentide#3560). `opentide setup --sysdig` keeps the entries when it rewrites the file. |
 | 1.0 (draft rev. 2) | 2026-12-12 | Offline, `sysdig_falco_base_missing` and `sysdig_falco_name_taken` follow `falco_unknown_macro`: an error on a tenant with a committed snapshot, a warning on one without; deploy's preflight stays an error. This was "error (warning offline)", which opentide's offline check did not follow for `sysdig_falco_base_missing` (opentidehq/opentide#3493 audit). |
 | 1.0 (draft) | 2026-12-11 | Draft ([RFC 0029](../../rfcs/0029-falco-definitions.md), rewritten): an organisation's Falco macros and lists are tenant configuration, `[[lists]]` and `[[macros]]` in `.opentide/configurations/platforms/sysdig-falco.toml`, each entry naming its tenants, replacing the `falco::1.0` object family of [falco-1.0](../objects/falco-1.0.md), withdrawn before any release. Resolution per tenant; deploy keyed per tenant by (kind, name, append) in `.opentide/states/sysdig-falco/<tenant>.json`, with no uuid and no replacement record. The deploy design of falco-1.0 (requests, preflight, ordering, write safety, retiring a base, failure handling) is kept. |
