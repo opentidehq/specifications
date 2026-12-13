@@ -2,6 +2,18 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-sysdig 1.18
+
+- Drift read-back: each kind's endpoint (`rule`, `sysdig_falco_definition`, `sysdig_policy_membership`, `sysdig_policy_name`), the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified; fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4). In sync is "the tenant holds what the repository defines" (drift 1.3), no longer "the next deploy would send it nothing".
+
+## sysdig-falco 1.0 (draft rev. 5)
+
+- Drift: the read's not-found signal, linked to the read-back in sysdig-1.1.
+
+## platforms 1.19
+
+- The Drift note: Sysdig's read-backs are stated, implemented but not qualified.
+
 ## drift 1.4
 
 - Two requirements: the verdict and its explanation agree: on every parity fixture a rule is `drifted` exactly when a difference is listed, and at run time a rejection with no profile field stays `drifted` with no difference, noted `no_field_identified`; a `404` is `missing` only when the answer identifies the rule, any other `404` is `not_reached`, and uncertain is never `in_sync`.
