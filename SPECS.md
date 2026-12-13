@@ -26,7 +26,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Vocabulary catalog | 1.0 | — | normative | [specs/vocabularies/catalog.md](specs/vocabularies/catalog.md) |
 | Deployment lifecycle | 1.10 | — | normative | [specs/deployment.md](specs/deployment.md) |
 | Deployment state | 1.17 | `deployment.state::1.0` | normative | [specs/deployment-state.md](specs/deployment-state.md) |
-| Drift detection | 1.6 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |
+| Drift detection | 1.7 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |
 | Backtesting and alert budgets | 1.0 | `backtest.policy::1.0` | normative | [specs/backtest.md](specs/backtest.md) |
 | Metaschema keywords | 1.4 | — | normative | [specs/metaschema-keywords.md](specs/metaschema-keywords.md) |
 | Platforms | 1.21 | — | normative | [specs/platforms/index.md](specs/platforms/index.md) |
@@ -51,7 +51,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Exabeam Query Language | 1.1 | — | normative | [specs/languages/exabeam-1.0.md](specs/languages/exabeam-1.0.md) |
 | YARA-L language | 1.1 | — | normative | [specs/languages/yara-l-1.0.md](specs/languages/yara-l-1.0.md) |
 | Datadog search syntax | 1.1 | — | normative | [specs/languages/datadog-1.0.md](specs/languages/datadog-1.0.md) |
-| Validation | 1.29 | — | normative | [specs/validation.md](specs/validation.md) |
+| Validation | 1.30 | — | normative | [specs/validation.md](specs/validation.md) |
 | Sharing | 1.3 | — | normative | [specs/sharing.md](specs/sharing.md) |
 | MISP connector | 1.0 | `sharing::misp::1.0` | normative | [specs/sharing/misp-1.0.md](specs/sharing/misp-1.0.md) |
 
