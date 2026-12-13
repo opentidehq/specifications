@@ -1,6 +1,6 @@
 ---
 spec: platform-elastic
-version: "1.2"
+version: "1.3"
 schema_id: platform::elastic::1.0
 status: normative
 supersedes: null
@@ -513,6 +513,8 @@ The base path is `<url>/api/detection_engine/rules` in space `default`, and `<ur
 | `concurrent_searches`, `items_per_search`, `meta` | detection-engine fields the create UI does not show |
 | `output_index`, `namespace`, `throttle` | legacy detection-rule fields |
 
+A block that has the table owns its fields: with an `actions` table, deploy MUST NOT copy back `actions`, `response_actions`, `timeline_id` or `timeline_title`, and with an `exceptions` table it MUST NOT copy back `exceptions_list`. A field that table no longer sends is left out of the `PUT`, so Kibana drops it, and a rule that still holds it non-empty is not unchanged. Without the table, the field stays preserved, because a person manages it in Kibana ([opentide#3575](https://github.com/opentidehq/opentide/issues/3575)).
+
 **Type changes.** Kibana cannot change `type` with `PUT`. When the remote `type` differs, deploy MUST `DELETE` the rule and `POST` the compiled body plus the preserved fields. The `rule_id` stays the same; Kibana assigns a new internal `id`, so execution history restarts.
 
 **Prebuilt rules.** A remote rule with `rule_source.type: external` (customised prebuilt rules included), or with `immutable: true` on versions without `rule_source`, is an Elastic prebuilt rule. Deploy MUST report an error for it and MUST NOT change it.
@@ -730,6 +732,7 @@ RFC 0007 has a complete rule for every rule type, and the compiled body of its E
 | Version | Date | Notes |
 |---------|------|-------|
 | 1.2 | 2026-11-20 | The marker tag that opens `tags` is `opentide`, lower case, as the product is spelt everywhere else (was `OpenTide`). A rule deployed under 1.1 or earlier keeps `OpenTide` until its next update, which replaces it. Schema id unchanged. |
+| 1.3 | 2026-12-13 | A block's `actions` or `exceptions` table owns its fields: deploy no longer copies back `actions`, `response_actions`, `timeline_id`, `timeline_title` (with `actions`) or `exceptions_list` (with `exceptions`) from the tenant, so a value the table no longer sends is dropped by the `PUT` and the rule is not unchanged while the tenant holds it ([opentide#3575](https://github.com/opentidehq/opentide/issues/3575), [RFC 0024](../../rfcs/0024-drift-detection.md) §11.2). Without the table they stay preserved. Schema id unchanged. |
 | 1.1 | 2026-10-23 | Optional tenant `setup.version`: the lowest stack version a tenant reaches, `MAJOR.MINOR` or `serverless` ([Stack version](#stack-version)). Static validation and editors MAY report syntax the lowest declared version across a rule's target tenants lacks; absent means the 8.19 floor. Deploy MUST NOT read the version from the cluster ([specifications#59](https://github.com/opentidehq/specifications/issues/59)). Schema id unchanged. |
 | 1.1 | 2026-10-23 | [Advisories](#advisories) carry stable codes, one per condition: `lookback_zero`, `lookback_long`, `threshold_lookback`, `esql_metadata_id`, `eql_maxspan_window`, `eql_maxspan_lookback`, `risk_band`, and `technique_not_enterprise`. The EQL `maxspan` advisory is split in two. A non-aggregating ES\|QL query is one with no `STATS` step; `INLINE STATS` does not count. Kibana 9.4 and later add `METADATA _id` themselves ([specifications#57](https://github.com/opentidehq/specifications/issues/57)). Schema id unchanged. |
 | 1.0 | 2026-10-19 | The tactic table follows ATT&CK v19 as `att&ck::1.2` (ATT&CK 20.0) publishes it: TA0005 is `Stealth`, and `Defense Impairment` is TA0112. Removed keys still staged `Defense Evasion` map to `Stealth` through the legacy-stage table. Without this, techniques staged only in those tactics emitted no `threat` entry ([opentide#568](https://github.com/opentidehq/opentide/issues/568)). |

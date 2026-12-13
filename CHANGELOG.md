@@ -581,6 +581,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - `platform::harfanglab::1.0`. Sigma or YARA rule. Identity is `metadata.uuid`. No query validator. Deploy requires one of `sigma` or `yara`; validation does not.
 
+## platform-elastic 1.3
+
+- A block's `actions` or `exceptions` table owns its fields: deploy no longer copies them back from the tenant, so a value the table no longer sends is dropped by the `PUT`, and the rule is not unchanged while the tenant holds it ([opentide#3575](https://github.com/opentidehq/opentide/issues/3575), [RFC 0024](rfcs/0024-drift-detection.md) §11.2). Without the table they stay preserved. Schema id unchanged.
+
 ## platform-elastic 1.2
 
 - The marker tag that opens a compiled rule's `tags` is `opentide`, lower case, as the product is spelt everywhere else (was `OpenTide`). Tenant and block tags follow it as before. A rule deployed under 1.1 or earlier keeps `OpenTide` until its next update replaces it, and Kibana matches tags case-sensitively, so a listing by tag filters on both while such rules remain. RFC 0007's examples follow. Schema id unchanged.
