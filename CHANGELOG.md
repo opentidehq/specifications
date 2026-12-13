@@ -7,6 +7,9 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Reverse fixtures may be `{field, held, refused}` for a held value that is not expressible; nothing is written, and the reason's wording is the implementation's.
 - Optional `index` (the held path's array indexes) and `variant` (which rule shape the case is written into).
 - `held` is exactly the read-back's value: a setting the platform answers as text is text.
+- Fix rows gain `reason_code` (stable `snake_case`, implementation-defined and documented) and `reason` for `not_expressible`, `reported` and `failed`.
+- A partly expressible finding is `not_expressible` and lists what it writes; two findings writing one field differently are both `not_expressible`, not `conflict`.
+- With `--yes`, the write-back is applied before the deploys; the two are independent.
 
 ## drift 1.8, workspace 1.14, configuration 1.4
 
