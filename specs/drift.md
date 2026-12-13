@@ -1,6 +1,6 @@
 ---
 spec: drift
-version: "1.8"
+version: "1.9"
 schema_id: drift.policy::1.0
 status: normative
 supersedes: null
@@ -294,7 +294,8 @@ Reports become issues, which everyone who can read the repository can read. A re
 - MUST NOT print paths the profile marks `secrets`;
 - MUST cut values at 240 characters;
 - MUST print differences only, never whole bodies;
-- MUST give a `reason` as the error's class and HTTP status with a fixed message, never the vendor's response text or the request URL, which carry subscription, workspace, project and principal ids;
+- MUST give a finding's `reason` (for `unreadable` and `not_reached`) as the error's class and HTTP status with a fixed message;
+- MUST NOT put in any `reason`, a fix row's included, the vendor's response text or the request URL, which carry subscription, workspace, project and principal ids;
 - SHOULD redact resource ids that embed account identifiers, such as ARM ids with subscription ids;
 - SHOULD redact person identifiers, such as Kibana `created_by`, Datadog `creator` and Defender `createdBy`.
 
@@ -454,9 +455,9 @@ opentide drift fix [--to tenant|repository|report] [--strategy …]… [--platfo
 | 0 | `planned` | | A dry run (no `--yes`) in which every finding has a planned action: the plan is printed, nothing is written. The dry run applies the write-back to a copy of the workspace and runs the validate gate, so it can end `drift_fix_invalid`. |
 | 0 | `skipped` | | The comparison was `skipped`: nothing could be compared. |
 | 0 | `passed` | | `--to report`: every finding is listed and none is fixed, as `opentide drift` would report them, but without drift's exit 1. A run with an `unreadable` or `not_reached` object is still `drift_incomplete`. |
-| 1 | `issues` | `drift_unresolved` | Some findings had no direction, or held a value the repository cannot express. Everything else was resolved (or planned). |
+| 1 | `issues` | `drift_unresolved` | Some findings had no direction, or held a value the repository cannot express or could not write (two findings writing one field), or a deploy did not start (`not_attempted`). Everything else was resolved (or planned). |
 | 1 | `failed` | `drift_fix_failed` | A deploy or a write-back failed. What landed is reported, and the rest is left as it was. |
-| 1 | `failed` | `drift_fix_invalid` | The write-back would fail `opentide validate`. Nothing was written to the workspace. |
+| 1 | `failed` | `drift_fix_invalid` | The write-back would fail `opentide validate`. Nothing was written to the workspace, and no deploy started. |
 | 1 | `failed` | `drift_incomplete` | Some objects could not be read, so they were neither compared nor fixed. |
 | 2 | `failed` | `usage_*`, `drift_policy_invalid` | A usage error, or a policy that is `drift_policy_invalid`. |
 | 2 | `failed` | the cause's own code | Any other failure that kept the comparison from running or the report from being written. |
@@ -470,8 +471,12 @@ The `--json` envelope's `data` holds the `summary`, `platforms` and `findings` o
 | `kind`, `key`, `platform`, `tenant`, `state` | The finding's own. A rule carries `uuid` as its key. |
 | `direction` | `tenant`, `repository` or `null`. |
 | `action` | One of `deploy`, `write_back`, `delete`, `import` or `report`. |
-| `result` | One of `planned`, `applied`, `failed`, `not_expressible`, `no_direction` (no rule or `--to` gives it a direction), `conflict` (its differences resolve to both directions; nothing is fixed) `reported` (the direction applies, but 1.0 only reports this state: see [Missing, lingering and unmanaged objects](#missing-lingering-and-unmanaged-objects); or the run is `--to report`) or `excluded` (`--only` leaves its direction out). `no_direction`, `conflict`, `not_expressible` and `reported` make the run `drift_unresolved`, except under `--to report`; `excluded` does not. |
-| `files` | For a write-back: the files it changed, and the paths in each. |
+| `result` | One of `planned`, `applied`, `failed`, `not_expressible`, `no_direction` (no rule or `--to` gives it a direction), `conflict` (its differences resolve to both directions; nothing is fixed), `reported` (the direction applies, but 1.0 only reports this state: see [Missing, lingering and unmanaged objects](#missing-lingering-and-unmanaged-objects); or the run is `--to report`), `not_attempted` (its deploy did not start: see [Toward the tenant](#toward-the-tenant) and [Order](#toward-the-repository)) or `excluded` (`--only` leaves its direction out). `no_direction`, `conflict`, `not_expressible`, `reported` and `not_attempted` make the run `drift_unresolved`, except under `--to report`; `excluded` does not. |
+| `files` | For a write-back: the files it changed (or, in a dry run, would change), and the paths in each. A partly expressible finding is `not_expressible` and still lists what it writes ([Toward the repository](#toward-the-repository)). |
+| `reason_code` | For `not_expressible`, `reported`, `failed` and `not_attempted`: a stable `snake_case` identifier of why, which the implementation defines and documents (for example `compiled_from_parts`, `shared_block`, `version_dependent`). Consumers group on it. When several fields of one finding are refused, it is the code of the first in the order of the finding's `differences`. Otherwise `null`. |
+| `reason` | Beside `reason_code`: a sentence for a person. For `not_expressible` it names every refused field, except that a field at a path the profile marks `secrets` is counted, never named; for `reported`, `failed` and `not_attempted` it states the cause. It follows [Safety](#safety): never the vendor's response text, the request URL, or a path or value the profile marks `secrets`. Otherwise `null`. |
+
+A member that is `null` may be left out, except `direction`, which every entry carries.
 
 A tenant fix carries the deploy's own rows for the objects it sent.
 
@@ -491,13 +496,15 @@ A fix toward the tenant is `opentide deploy` of exactly the drifted objects, wit
 - Falco definitions, by their key on the tenant;
 - a membership, by the rule's uuid on that tenant. Reconcile joins and leaves what is missing.
 
+A deploy can send more than its own object: a rule sends the Falco entries it names, and a field of the rule or its block feeds every tenant it is deployed to. In any run that deploys, a deploy starts only if each object it sends besides its own is, in this run, `in_sync`, `inflight`, sent by a deploy of this run that starts, or written back whole by its write-back. In a dry run, "starts" and "written back" are what the plan holds: the deploys it plans and the write-back on the gate's overlay. An object is sent whole, so a partly expressible one does not qualify. Otherwise the deploy does not start: its fix is `not_attempted` with a `reason_code` such as `definition_unresolved` (the object's own finding is `excluded`, `no_direction`, `conflict`, `not_expressible` or `reported`) or `not_compared` (`--kind` left the object's kind out, or it is `unreadable`, `not_reached` or `unsupported`), and the tenant keeps what it holds. Without this, a rule deploy would overwrite a tuned Falco macro that the policy sends to the repository, under `--only tenant` or `drift fix --kind rule`. The dry run marks the same fixes `not_attempted` as the run with `--yes` would ([Order](#toward-the-repository)).
+
 Everything deploy does applies: preflight, the write check, the order of definitions around rules, `max_changed_rules`, and the refusal to create in a run that cannot keep its id. A narrowed deploy never deletes a definition, so a `lingering` definition is deleted only by a full run, which `drift fix` names and does not start itself. A `lingering` rule is deleted with no flag, since its status already asks for it (`DELETION`, or a disable the platform carries out by deleting): the repository asked for it, and the deploy would delete it anyway. A `missing` object is created under the same rules as any create (under `DISABLEMENT`, only where the platform's disable creates); a `not_deployed` one is reported. The flag or interface by which a narrowed deploy selects a definition is not part of this spec.
 
 #### Toward the repository
 
 A write-back edits the workspace so that the next deploy would send what the tenant holds:
 
-- **Only managed fields.** It changes only fields that have a reverse mapping, the inverse of what deploy compiles, per platform and field. Each reverse mapping has fixtures: a held value, the text it writes, and a test that compiling that text yields the held value again. The 1:1 fields of 1.0:
+- **Only managed fields.** It changes only fields that have a reverse mapping, the inverse of what deploy compiles, per platform and field. Each reverse mapping has fixtures: a held value, the text the mapping writes for it, and a test that compiling that text yields a value equal to the held one under the field's comparison. The 1:1 fields of 1.0:
 
   | Kind | Fields | Written to |
   |------|--------|------------|
@@ -508,8 +515,11 @@ A write-back edits the workspace so that the next deploy would send what the ten
 
 - **Format-preserving.** Comments, key order, quoting and indentation are kept. Only the changed values are rewritten, and the rest of each file stays byte for byte.
 - **Object versions.** A write-back to an object is an edit of it: `metadata.modified` becomes the day of the fix, and `metadata.version` rises by one step: an integer by 1, a semantic version in its patch part ([rule-1.1](objects/rule-1.1.md), [versioning](versioning.md)). A write-back to a configuration file changes no object.
+- **Order.** A run that fixes in both directions applies the write-back first, and its deploys compile from the workspace as the write-back leaves it; the dry run plans them the same way, on the overlay of the validate gate. When the write-back is not applied, because the validate gate refuses it or any of its writes fails, no deploy of the run starts: each fix whose action is `deploy` or `delete` is `not_attempted` with a `reason_code` that says why, so the run's code stays the write-back's own (`drift_fix_invalid` or `drift_fix_failed`). A dry run whose gate refuses the write-back marks them the same way.
+- **Two findings, one field.** When two findings would write one field with different values, neither writes that field; both are `not_expressible` with a `reason_code` that says so, and each still writes its other fields, as a partly expressible finding does. This is not `result: conflict`, which is one object whose differences resolve to both directions.
+- **Partly expressible.** A finding with some fields the repository can hold and some it cannot writes the fields it can hold and is `not_expressible`, so it stays unresolved. A failure to write is `failed`, which wins over `not_expressible`, with the failure's `reason_code`. With `--yes`, `files` lists only what was written.
 - **Validated or nothing.** The whole write-back is applied to a copy of the workspace, and `opentide validate` must pass on it. The copy MUST be what `opentide validate` would read after the write, file for file, and nothing else: an overlay of what `validate` reads that answers the changed files with their new text satisfies this; a copy that loses a linked folder, reads a file `validate` would not read, or fails on a file `validate` never reads does not. If it fails, nothing is written (`drift_fix_invalid`), and the report names the finding that broke it.
-- **Not expressible.** A held value the repository cannot hold is reported with `not_expressible` and never written. Examples: a field opentide does not send, a value outside the block's schema, a Sentinel query compiled from parts, a Sysdig rule's expanded macros, a membership in a policy the tenant chose by type (the block sets no `policies`), a platform's own disable (`autoDisabled`, which MUST NOT become `enabled: false`), whether a rule is enabled on the tenant (it follows the rule's status, and choosing a status is a person's decision; the block's `enabled` means whether opentide deploys the rule at all), and a change to one tenant of an entry shared by several.
+- **Not expressible.** A held value the repository cannot hold, or cannot be written because another finding writes the same field differently, is reported with `not_expressible` and never written. Examples: a field opentide does not send, a value outside the block's schema, a Sentinel query compiled from parts, a Sysdig rule's expanded macros, a membership in a policy the tenant chose by type (the block sets no `policies`), a platform's own disable (`autoDisabled`, which MUST NOT become `enabled: false`), whether a rule is enabled on the tenant (it follows the rule's status, and choosing a status is a person's decision; the block's `enabled` means whether opentide deploys the rule at all), and a change to one tenant of an entry shared by several.
 - **In CI**, the write-back is pushed to a branch and opened as a pull request. It is never committed to the default branch.
 
 #### Missing, lingering and unmanaged objects
@@ -536,7 +546,12 @@ Read-back conformance fixtures live in this repository under `fixtures/drift/<pl
 
 Three Sysdig layouts differ from the table. The `sysdig` rule fixtures hold `{"rule", "policies", "recorded"}` in `held/<case>.json` (the rule's `GET`, or `null` for a `404` naming it; the policies' `ruleNames`; the policy ids deployment state records). `sysdig_falco_definition` and `sysdig_policy_name` hold the entry's or the policy's answer, or `null` for a `404` naming it, and each `expected/<case>.json` is the single-object form above. `sysdig_policy_membership` has one finding per policy desired or recorded, so its `expected/<case>.json` is an array of `{key, state, differences, notes}` with `key` `{rule, policy_id}`, each element following the rule above, and `notes` the finding's note codes (an information note for a policy a person added is `sysdig_policy_unrecorded`, never a finding of its own); its `held/<case>.json` is `{"policies": [...]}`. In every directory a `cases.json` entry may also carry `input` (members overlaid on `compiled.json`), `disabled`, `scope` (Google SecOps: the tenant's data access scope, which no body carries) or `expect: "absent"`, as that platform's README states.
 
-`fixtures/drift/policy/valid/*.toml` and `fixtures/drift/policy/invalid/*.toml` hold policy files. Each invalid file states the code it raises in a comment on its first line, `# expect: drift_policy_invalid`. The synthetic fixtures are copied from opentide, and each directory's README names the commit. Reverse fixtures, for each field with a reverse mapping, are `fixtures/drift/<platform>/reverse/<case>.json`: `{"field", "held", "text"}`, where compiling `text` yields `held` again. `scripts/test_rfc_0024.py` checks the policy fixtures and the structure of the read-back fixtures; the platform's own test checks that each held body yields exactly its expected differences.
+`fixtures/drift/policy/valid/*.toml` and `fixtures/drift/policy/invalid/*.toml` hold policy files. Each invalid file states the code it raises in a comment on its first line, `# expect: drift_policy_invalid`. The synthetic fixtures are copied from opentide, and each directory's README names the commit. Reverse fixtures, for each field with a reverse mapping, are `fixtures/drift/<platform>/reverse/<case>.json`, one of:
+
+- `{"field", "held", "text"}`: `text` (a string or an integer) is what the reverse mapping writes for `held`, and compiling it yields a value equal to `held` under the field's comparison (its normalisation, such as case, or a whole number written as text);
+- `{"field", "held", "refused"}`: `held` is not expressible in `field`, and nothing is written. `refused` is the `reason_code` opentide gives (for example `forward_normalises`, `outside_schema`); another implementation's code may differ, and the conformance check is that nothing is written.
+
+`held` is what the platform's read-back holds, so a setting the platform answers as text is text (`"5"`); a case may also hold an equivalent form the reverse mapping accepts, which its platform's README names. `field` is the reverse mapping's field id, a non-empty string. Two optional members: `index`, the array indexes in the held path, in order (`queries[1]` is `index: [1]`), which choose the block's array entry and the compiled entry to compare; and `variant`, which names the rule shape the case is written into when one field has several, such as a value the platform block sets itself instead of the rule's shared one. Each platform's README lists its variants on a line that starts `Variants:`. `scripts/test_rfc_0024.py` checks the policy fixtures and the structure of the read-back and reverse fixtures (that an equivalent `held` form is named in the README is left to review); the platform's own test checks that each held body yields exactly its expected differences.
 
 ### Diagnostics
 
@@ -545,15 +560,17 @@ Three Sysdig layouts differ from the table. The `sysdig` rule fixtures hold `{"r
 | `drift_found` | `opentide drift` | At least one object is drift. Exit 1. |
 | `drift_incomplete` | `opentide drift`, `opentide drift fix` | No drift, but some objects were not read. Exit 1. |
 | `drift_policy_invalid` | both | The drift policy does not read, or is ambiguous. Exit 2. |
-| `drift_unresolved` | `opentide drift fix` | A finding has no direction, or holds a value the repository cannot express. Exit 1. |
+| `drift_unresolved` | `opentide drift fix` | A finding has no direction, or holds a value the repository cannot express or could not write, or its deploy did not start. Exit 1. |
 | `drift_fix_failed` | `opentide drift fix` | A deploy or a write-back failed. Exit 1. |
-| `drift_fix_invalid` | `opentide drift fix` | The write-back would fail `opentide validate`. Exit 1. |
+| `drift_fix_invalid` | `opentide drift fix` | The write-back would fail `opentide validate`; nothing is written and no deploy starts. Exit 1. |
 | `planned` | `opentide drift fix` | A dry run's `status`. Exit 0. |
 | `stale_inflight` | finding note | A shard older than `inflight_max_age`. |
 | `no_field_identified` | finding note | The check rejects the rule, and no profile field differs. |
 | `ci_cannot_create` | finding note | A `not_deployed` rule on a tenant no CI run can create on. |
 | `sysdig_policy_unrecorded` | finding note | A membership a person added by hand. |
 | `conflict` | fix `result` | An object's differences resolve to both directions; nothing is fixed. |
+| `not_attempted` | fix `result` | A tenant-direction fix whose deploy did not start: the write-back was not applied, or the deploy would send another finding's object that the run does not resolve toward the tenant. |
+| `not_expressible` | fix `result` | A held value the repository cannot hold, or a field two findings would write differently; makes the run `drift_unresolved`. |
 | `excluded` | fix `result` | `--only` leaves the finding's direction out; it does not make the run `drift_unresolved`. |
 | `output_not_written` | both | The report could not be written. Exit 2. |
 
@@ -603,3 +620,4 @@ opentide drift fix --to tenant --platform sysdig --yes
 | 1.6 | 2026-12-13 | The read-back conformance fixtures of [Fixtures](#fixtures) land in this repository for every platform with a read-back (`fixtures/drift/<platform>/`, plus the Sysdig kinds), synthetic and copied from opentide at a named commit. `expected/<case>.json` is `{state, differences}` instead of `{in_sync, differences}`, because 1.3 and 1.4 have states beyond in_sync and drifted; `differences` is non-empty exactly when `state` is `drifted`, matching 1.4's "drifted exactly when a difference is listed". The Sysdig layouts are described beside the table. |
 | 1.7 | 2026-12-13 | From the implementation reviews of opentide#3669, #3670 and #3672. Neither `drift.policy::1.0` nor `drift fix` has shipped in a release, so the tightenings below change no file or report in use and need no new contract. Clarifications: `drift.toml` layers like any configuration file (the parent instance last and winning, arrays replace, a layer without `policy` keeps the earlier array; each layer's file passes every check on its own); faults name the file, line and column, and an overlap names both rules; a `fields` rule never matches a finding with no field and falls through to the rules without `fields`; no overflow on a large `inflight_max_age`; `--to` keeps `inflight_max_age` and still stops on an invalid policy; `--to report` gives `direction: null`, `action: report`, `result: reported`, and `--only` with it is a usage error; the write-back's validation reads exactly what `validate` would read after the write (an overlay qualifies). Tightenings: `platform` is a registry identifier, and a kind of one platform narrowed to another is invalid (1.6 accepted a rule that could never match); empty `platform`, `tenant` and `fields`, and the root path as a pattern (which would cover every path), are invalid; `opentide validate` checks `drift.toml` ([validation](validation.md#drift-policy) 1.30). JSON contract: `data.fixes` has one entry per `drifted`, `missing`, `lingering` or `not_deployed` finding, where 1.6 said one per finding; in sync, inflight and not compared have none. |
 | 1.8 | 2026-12-13 | The nightly job runs one strategy: `setup ci` refuses `all`, which `opentide drift --strategy all` still takes ([configuration](configuration.md) 1.4, [workspace](workspace.md) 1.14). Clarified: `--strategy` takes `all`, and `--platform` repeats as the synopsis already showed (opentide accepted only one `--platform`). |
+| 1.9 | 2026-12-13 | Fix rows gain `result: not_attempted`: a deploy starts only if every other object it sends is in sync, in flight, fixed toward the tenant or written back whole in the run, and no deploy starts when the write-back is not applied. Reverse fixtures may be `{field, held, refused}` (`refused` is opentide's `reason_code`), with optional `index` and `variant`; `text` is what the mapping writes and compiles back to a value equal to `held` under the field's comparison. Fix rows gain `reason_code` and `reason` for `not_expressible`, `reported`, `failed` and `not_attempted`. A partly expressible finding writes what it can and is `not_expressible`; a failed write is `failed`. Two findings writing one field differently are both `not_expressible`, not `conflict`. A run in both directions applies the write-back first and deploys from what it leaves. From the implementation reviews of opentide#3678 and the `drift fix --to repository` wiring plan. Neither `drift fix` nor its JSON has shipped in a release. |

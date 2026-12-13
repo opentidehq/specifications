@@ -9,3 +9,5 @@ Copied from [opentidehq/opentide](https://github.com/opentidehq/opentide) at com
 - `expected/<case>.json`: the state and differences the read-back gives each case, checked by hand against the case.
 
 A recorded answer replaces a synthetic one only when it is added here with its origin named in this file.
+
+The reverse fixtures in `reverse/` are synthetic too, copied from opentide `crates/opentide-compile/tests/fixtures/drift/datadog/reverse/` at commit `71e1961c31ed947073ef578691924520da53b921`.

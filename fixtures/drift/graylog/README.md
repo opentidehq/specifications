@@ -33,3 +33,5 @@ verdict and the differences the read-back must report.
 Graylog version is known to answer; it stands for any member the tenant holds
 as `false` and a deploy does not send. `unchanged` takes a `false` to be a
 value (the profile's `false_is_empty` is `false`), so it is a difference.
+
+The reverse fixtures in `reverse/` are synthetic too, copied from opentide `crates/opentide-compile/tests/fixtures/drift/graylog/reverse/` at commit `71e1961c31ed947073ef578691924520da53b921`.
