@@ -17,6 +17,11 @@ url = "https://app.eu3.sysdig.com"
 api_token = "$SYSDIG_SECURE_API_TOKEN"
 tags = ["managed_by_opentide"]
 
-[tenants.setup.policies]
-falco = [{ id = 101, name = "opentide runtime detections" }]
-awscloudtrail = [{ id = 102, name = "opentide AWS detections" }]
+[[tenants.setup.policies]]
+id = 101
+name = "opentide runtime detections"
+description = "Custom Falco rules for workloads and hosts."
+
+[[tenants.setup.policies]]
+id = 102
+name = "opentide AWS detections"

@@ -1,6 +1,6 @@
 ---
 spec: workspace
-version: "1.7"
+version: "1.11"
 schema_id: null
 status: normative
 supersedes: null
@@ -36,15 +36,18 @@ Defines the standard detection-repository directory layout scaffolded by `openti
 
 Registered objects list: `threat`, `objective`, `rule`.
 
+Threat, objective, and rule are the core families, which a healthy workspace has a directory for. An organisation's Falco macros and lists for Sysdig are not objects: they are platform configuration, the `[[macros]]` and `[[lists]]` of `.opentide/configurations/platforms/sysdig.toml` ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md), draft).
+
 ### `.opentide/` layout
 
 | Path | Purpose | Client may override config? |
 |------|---------|----------------------------|
 | `.opentide/configurations/` | TOML overrides (paths, deployment, schema, platforms) | Yes |
-| `.opentide/configurations/platforms/` | Per-platform TOML | Yes |
+| `.opentide/configurations/platforms/` | Per-platform TOML; `sysdig.toml` also holds the organisation's Falco macros and lists per Sysdig tenant ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md)). A `sysdig-falco.toml` here is refused (`sysdig_falco_file_moved`) | Yes |
 | `.opentide/configurations/sharing.toml` | Every sharing integration block (`[[misp]]`) | Yes |
 | `.opentide/states/sharing.jsonl` | Current sharing synchronization ledger. One JSON object per line. Regenerable cache; SHOULD be gitignored. | No |
 | `.opentide/states/deployment/` | Deployment state: one `<uuid>.json` shard (`deployment.state::1.0`) per rule holding the vendor-assigned rule ids per platform and tenant (SentinelOne, CrowdStrike, Sysdig, Bitdefender, Graylog, Exabeam, Google SecOps). Authoritative; MUST be committed. | No |
+| `.opentide/states/sysdig-falco/` | One `<tenant>.json` (`sysdig.falco.state::1.0`) per Sysdig tenant, holding the Sysdig ids of its Falco macro and list entries ([deployment-state](deployment-state.md#sysdig-falco-definitions-state)). Authoritative; MUST be committed. | No |
 | `.opentide/catalogs/sysdig/<tenant>/` | Read-only snapshot of a Sysdig tenant's policies, rule names, macros, and lists, written by `opentide sync sysdig` and read by validation ([sysdig-1.1](platforms/sysdig-1.1.md#tenant-snapshot)). SHOULD be committed. | No |
 | `.opentide/schemas/` | Generated JSON Schema | No |
 | `.opentide/templates/` | Generated YAML templates | No |
@@ -200,6 +203,10 @@ Object fixtures assume the default layout: rules under `objects/rules/`, etc.
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.11 | 2026-12-12 | The Sysdig Falco macros and lists move into `platforms/sysdig.toml` (sysdig-1.1 1.16, sysdig-falco-1.0 draft rev. 3); a `platforms/sysdig-falco.toml` is refused with `sysdig_falco_file_moved`. |
+| 1.10 | 2026-12-11 | `.opentide/states/sysdig-falco/`, the per-tenant state of the Sysdig Falco definitions ([deployment-state](deployment-state.md#sysdig-falco-definitions-state) 1.16). |
+| 1.9 | 2026-12-11 | The Falco definition family of 1.8 is removed before any release, with `objects/falco-definitions/`, `paths.objects.falco`, `falco.1.0.schema.json`, and `falco.1.0.template.yaml`: Falco macros and lists are Sysdig configuration, `.opentide/configurations/platforms/sysdig-falco.toml` ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md), [RFC 0029](../rfcs/0029-falco-definitions.md) rewritten). |
+| 1.8 | 2026-12-11 | The Falco definition family, `objects/falco-definitions/` (`paths.objects.falco`), with `falco.1.0.schema.json` and `falco.1.0.template.yaml` ([falco-1.0](objects/falco-1.0.md), draft; opentidehq/opentide#3513). The family is optional; threat, objective, and rule stay the core families. |
 | 1.7 | 2026-12-10 | `.opentide/catalogs/sysdig/<tenant>/`, the Sysdig tenant snapshot `opentide sync sysdig` writes ([sysdig-1.1](platforms/sysdig-1.1.md#tenant-snapshot), [RFC 0028](../rfcs/0028-sysdig-live-tenant-corrections.md)). |
 | 1.6 | 2026-11-25 | The shard directory no longer lists Microsoft Defender for Endpoint, which is removed; its replacement, `microsoft_defender`, keeps no shard ([RFC 0021](../rfcs/0021-defender-graph-beta-detection-rules.md)). |
 | 1.5 | 2026-10-20 | The production deploy job runs `opentide deploy --strategy RELEASE`; opentide 0.17.0 removed `--plan`. |

@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.23"
+version: "1.27"
 schema_id: null
 status: normative
 supersedes: null
@@ -63,7 +63,7 @@ When `--file`, `--uuid`, or `--type` filters match no objects, validation MUST e
 
 ### Deployment state
 
-In `full` scope, validation MUST read every `*.json` file under `.opentide/states/deployment/` and report the [deployment-state](deployment-state.md#diagnostics) codes: `deployment_state_shape`, `deployment_state_platform`, and `deployment_state_uuid_mismatch` (including two files that canonicalise to one uuid). Orphan shards are validated like any other. A rule with no shard is not an error. `narrow` scope MAY check only the shards of the selected rules plus any shard file passed directly.
+In `full` scope, validation MUST read every `*.json` file under `.opentide/states/deployment/` and report the [deployment-state](deployment-state.md#diagnostics) codes: `deployment_state_shape`, `deployment_state_platform`, and `deployment_state_uuid_mismatch` (including two files that canonicalise to one uuid). Orphan shards are validated like any other. A rule with no shard is not an error. `narrow` scope MAY check only the shards of the selected rules plus any shard file passed directly. It MUST also read every `*.json` file under `.opentide/states/sysdig-falco/` against `sysdig.falco.state::1.0` ([deployment-state](deployment-state.md#sysdig-falco-definitions-state)), and report `deployment_state_shape` for one that breaks it.
 
 | Code | Severity | When |
 |------|----------|------|
@@ -204,7 +204,7 @@ This repository’s CI (`scripts/object_fixtures.py`) is **not** `opentide valid
 | [fixtures/invalid/rule-microsoft-defender-custom-details-limit.yaml](../fixtures/invalid/rule-microsoft-defender-custom-details-limit.yaml) | `microsoft_defender_custom_details_limit` |
 | [fixtures/invalid/rule-microsoft-defender-placeholder-limit.yaml](../fixtures/invalid/rule-microsoft-defender-placeholder-limit.yaml) | `microsoft_defender_placeholder_limit` |
 | [fixtures/invalid/rule-microsoft-defender-lookback-max.yaml](../fixtures/invalid/rule-microsoft-defender-lookback-max.yaml) | `microsoft_defender_lookback` |
-| [fixtures/invalid/rule-datadog-method-sequence.yaml](../fixtures/invalid/rule-datadog-method-sequence.yaml) | `datadog_method_unsupported` |
+| [fixtures/invalid/rule-datadog-method-hardcoded.yaml](../fixtures/invalid/rule-datadog-method-hardcoded.yaml) | `datadog_method_unsupported` |
 | [fixtures/invalid/rule-datadog-window.yaml](../fixtures/invalid/rule-datadog-window.yaml) | `datadog_duration` |
 | [fixtures/invalid/rule-datadog-window-order.yaml](../fixtures/invalid/rule-datadog-window-order.yaml) | `datadog_window_order` |
 | [fixtures/invalid/rule-datadog-query-name.yaml](../fixtures/invalid/rule-datadog-query-name.yaml) | `datadog_query_name` |
@@ -215,6 +215,11 @@ This repository’s CI (`scripts/object_fixtures.py`) is **not** `opentide valid
 | [fixtures/invalid/rule-datadog-severity.yaml](../fixtures/invalid/rule-datadog-severity.yaml) | `datadog_severity` |
 | [fixtures/invalid/rule-datadog-case-name.yaml](../fixtures/invalid/rule-datadog-case-name.yaml) | `datadog_case_name` |
 | [fixtures/invalid/rule-datadog-tag.yaml](../fixtures/invalid/rule-datadog-tag.yaml) | `datadog_tag` |
+| [fixtures/invalid/rule-datadog-third-party-case-query.yaml](../fixtures/invalid/rule-datadog-third-party-case-query.yaml) | `datadog_third_party` |
+| [fixtures/invalid/rule-datadog-sequence-one-step.yaml](../fixtures/invalid/rule-datadog-sequence-one-step.yaml) | `datadog_sequence` |
+| [fixtures/invalid/rule-datadog-schedule-timezone.yaml](../fixtures/invalid/rule-datadog-schedule-timezone.yaml) | `datadog_schedule` |
+| [fixtures/invalid/rule-datadog-calculated-field-unscheduled.yaml](../fixtures/invalid/rule-datadog-calculated-field-unscheduled.yaml) | `datadog_calculated_field` |
+| [fixtures/invalid/rule-datadog-rules-not-signals.yaml](../fixtures/invalid/rule-datadog-rules-not-signals.yaml) | `datadog_rule_reference` |
 | [fixtures/sharing/invalid/unknown-distribution.toml](../fixtures/sharing/invalid/unknown-distribution.toml) | `unknown_key` |
 | [fixtures/sharing/invalid/legacy-targets-table.toml](../fixtures/sharing/invalid/legacy-targets-table.toml) | `unknown_key` |
 | [fixtures/sharing/invalid/duplicate-name.toml](../fixtures/sharing/invalid/duplicate-name.toml) | `duplicate_name` |
@@ -319,6 +324,10 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.27 | 2026-12-11 | In `full` scope, validation reads `.opentide/states/sysdig-falco/*.json` and reports `deployment_state_shape` for a file that breaks `sysdig.falco.state::1.0` (deployment-state 1.16). |
+| 1.26 | 2026-12-11 | The `falco::1.0` invalid fixtures of 1.25 are removed with the object family, withdrawn before any release. The Falco definitions file's codes (`sysdig_falco_config`, `sysdig_falco_tenant`, `falco_definition_name`, `falco_append_condition`, `sysdig_falco_duplicate`, `falco_definition_cycle`) are configuration errors, with their TOML fixtures under `fixtures/platforms/sysdig-falco/` ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md)). |
+| 1.25 | 2026-12-11 | The `falco::1.0` invalid fixtures are listed with their checker codes (`falco_definition_kind`, `falco_append_condition`, `falco_definition_name`, `falco_definition_platform`), as the object's model and workspace family land (falco-1.0 draft rev. 4, opentidehq/opentide#3513). |
+| 1.24 | 2026-12-11 | Datadog 1.2 ([datadog-1.0](platforms/datadog-1.0.md), [RFC 0031](../rfcs/0031-datadog-third-party-sequence-scheduled-rules.md)): the fixture checker applies `datadog_third_party`, `datadog_sequence`, `datadog_schedule`, `datadog_calculated_field`, and the block form of `datadog_rule_reference`, with one invalid fixture each; the `datadog_method_unsupported` fixture is renamed `rule-datadog-method-hardcoded.yaml`, as `sequence` is now a method. The workspace and deploy forms of `datadog_rule_reference` are left to opentide. |
 | 1.23 | 2026-12-11 | Microsoft Defender 1.6 ([microsoft-defender-1.0](platforms/microsoft-defender-1.0.md)): `microsoft_defender_custom_details_limit` and `microsoft_defender_placeholder_limit` are constraint errors and leave the platform advisories; `microsoft_defender_xdr_schedule` is retired and never reported. The invalid-fixture table lists the four new Defender fixtures and drops `rule-microsoft-defender-registry-key.yaml`. |
 | 1.22 | 2026-12-11 | Deployment-state 1.15: the Sysdig deployment-state fixtures `sysdig-tuning-false.json` and `sysdig-tuning-policies.json`, and the valid tuning shard `00000000-0000-4000-8003-000000000012.json`, are listed. |
 | 1.21 | 2026-12-11 | Sysdig 1.4 ([sysdig-1.1](platforms/sysdig-1.1.md)): `sysdig_policy_name` is removed, and the fixture checker reports a policy given by name as `sysdig_policy_id`; `rule-sysdig-policy-name.yaml` now expects it. The Sysdig deployment-state fixtures `sysdig-policy-name.json` and the new `sysdig-bare-id.json` (deployment-state 1.14) are listed. |

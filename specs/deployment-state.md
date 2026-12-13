@@ -1,6 +1,6 @@
 ---
 spec: deployment-state
-version: "1.15"
+version: "1.16"
 schema_id: deployment.state::1.0
 status: normative
 supersedes: null
@@ -117,6 +117,39 @@ Other keys fail `deployment_state_shape`, and so does a bare canonical decimal s
 Root keys other than `schema`, `object_uuid`, and `platforms` are allowed. A writer MUST preserve them, so a newer field survives an older CLI.
 
 The JSON Schema [schemas/deployment.state.1.0.schema.json](../schemas/deployment.state.1.0.schema.json) is a checker artifact for the file content. It cannot see the filename, so filename equality and the case rule below are checked by the reader, not by the schema.
+
+### Sysdig Falco definitions state
+
+The organisation's Falco macros and lists for Sysdig ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md)) are tenant configuration, not objects: they have no uuid and no shard. Each Sysdig tenant that holds entries has one state file, `.opentide/states/sysdig-falco/<tenant>.json` (`sysdig.falco.state::1.0`), beside the shard directory and committed with it:
+
+```json
+{
+  "entries": [
+    {
+      "append": false,
+      "id": "7311",
+      "kind": "list",
+      "name": "ci_runners",
+      "version": 2
+    }
+  ],
+  "schema": "sysdig.falco.state::1.0",
+  "tenant": "sysdig-eu3"
+}
+```
+
+| Key | Type | Required | Meaning |
+|-----|------|----------|---------|
+| `schema` | string | yes | `sysdig.falco.state::1.0` |
+| `tenant` | string | yes | The configured tenant `name`, equal to the file's stem |
+| `entries` | array | yes | Non-empty; one per entry deploy wrote or a person adopted, sorted by `kind`, `name`, then `append` (`false` first) |
+| `entries[].kind` | string | yes | `macro` or `list` |
+| `entries[].name` | string | yes | `^[A-Za-z_][A-Za-z0-9_]*$` |
+| `entries[].append` | boolean | yes | Whether the entry appends |
+| `entries[].id` | string | yes | The Sysdig id, a canonical decimal integer |
+| `entries[].version` | integer | no | The entry's `version` as deploy last left it, at least 1 |
+
+A (kind, name, append) appears once: it is the key deploy addresses the entry by, so a renamed entry is a new key, and no replacement is recorded ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md#lifecycle)). Other keys, a duplicate key, unsorted entries, or a `tenant` that differs from the stem fail `deployment_state_shape`. Writers use the canonical form below, delete a file whose last entry is removed, and change only the entries the run addressed. The files are not read as shards: `.opentide/states/deployment/` holds shards only. Otherwise they are deployment state like the shards: [Writes](#writes), [the run cannot persist state](#the-run-cannot-persist-state) (a create of an entry in such a run is refused with `deployment_state_unpersisted` before the vendor call), [Git policy](#git-policy), and [Continuous integration](#continuous-integration) apply to `.opentide/states/sysdig-falco/` as to `.opentide/states/deployment/`, and the production write-back stages and replays both. The JSON Schema [schemas/sysdig.falco.state.1.0.schema.json](../schemas/sysdig.falco.state.1.0.schema.json) is a checker artefact, as the shard's is.
 
 ### Canonical form
 
@@ -250,7 +283,7 @@ The complete catalogue. `yaml_parse` and `invalid_uuid` are the existing generic
 | `deployment_state_write_failed` | error | deploy | The vendor created or deleted the rule but the shard could not be updated. Includes the id. No rollback. |
 | `deployment_state_uuid_mismatch` | error | validate, deploy, migrate-state | Filename and `object_uuid` disagree or are not lowercase canonical, or two shard files canonicalise to the same uuid. Fail closed: no create for that rule. |
 | `deployment_state_platform` | error | validate, deploy, migrate-state | The shard names a platform that is not state-backed. |
-| `deployment_state_shape` | error | validate, deploy, migrate-state | The shard is unreadable or violates `deployment.state::1.0`. |
+| `deployment_state_shape` | error | validate, deploy, migrate-state | The shard is unreadable or violates `deployment.state::1.0`, or a [Sysdig Falco definitions state](#sysdig-falco-definitions-state) file is unreadable or violates `sysdig.falco.state::1.0`. |
 | `deployment_state_conflict` | CI replay diagnostic | production write-back | The same binding changed concurrently. This run's binding is kept, both values are printed, the state is published, and the job fails. |
 | `yaml_parse` | error | migrate-state | The rule file is not parseable YAML. That rule is untouched. |
 | `invalid_uuid` | error | migrate-state | The rule has no valid `metadata.uuid`, so no shard can be named. That rule is untouched. |
@@ -347,6 +380,7 @@ Fixtures: [fixtures/deployment/valid/](../fixtures/deployment/valid/) and [fixtu
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.16 | 2026-12-11 | [Sysdig Falco definitions state](#sysdig-falco-definitions-state): `.opentide/states/sysdig-falco/<tenant>.json` (`sysdig.falco.state::1.0`) holds the Sysdig ids of a tenant's Falco macro and list entries, keyed by (kind, name, append), with an optional `version` ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md#deployment-state), [RFC 0029](../rfcs/0029-falco-definitions.md); opentidehq/opentide#3457). New JSON Schema `schemas/sysdig.falco.state.1.0.schema.json`; fixtures under `fixtures/deployment/sysdig-falco/`. Additive: shards are unchanged. |
 | 1.15 | 2026-12-11 | A Sysdig binding records whether its rule is a tuning (`tuning: true`) and whether the rule a replacement retires is one (`replaces_tuning: true`), so a delete, a prune, or a replacement's retire decides offline whether to leave policies, with no `GET` of the rule ([specifications#148](https://github.com/opentidehq/specifications/issues/148), [sysdig-1.1](platforms/sysdig-1.1.md#deployment-state) 1.8). Absent means false; `false` and a tuning with policies fail `deployment_state_shape`. The shard-format row for `sysdig` names `name` and `replaces_name`. The shard JSON Schema's `sysdigTenants` gains both keys. New valid fixture `00000000-0000-4000-8003-000000000012.json`; new invalid fixtures `sysdig-tuning-false.json` and `sysdig-tuning-policies.json`. Schema id unchanged. |
 | 1.14 | 2026-12-11 | A Sysdig binding is only the object form: a bare decimal string, the form sysdig-1.0 described, fails `deployment_state_shape` and is no longer read as name and policies unknown. Sysdig deploy had no users, so no shard holds one ([sysdig-1.1](platforms/sysdig-1.1.md#deployment-state) 1.4). The shard JSON Schema's `sysdigTenants` drops its `decimalId` branch. New invalid fixture `sysdig-bare-id.json`. Schema id unchanged. |
 | 1.13 | 2026-12-10 | A Sysdig binding is `{id, name, policies, replaces?, replaces_name?}`: the rule id, its deployed name, the policy ids deploy recorded, and the rule a replacement is retiring with its name ([sysdig-1.1](platforms/sysdig-1.1.md#deployment-state), [RFC 0028](../rfcs/0028-sysdig-live-tenant-corrections.md)). The bare id sysdig-1.0 wrote still reads, as name and policies unknown. The shard JSON Schema maps `sysdig` to `sysdigTenants`. Schema id unchanged. |

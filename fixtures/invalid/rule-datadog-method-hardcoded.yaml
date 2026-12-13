@@ -1,16 +1,16 @@
-# A sequence rule, which platform::datadog::1.0 leaves to 1.x.
+# A hardcoded rule, which Datadog creates for itself alone.
 # Expected constraint code: datadog_method_unsupported.
-name: Datadog sequence method
+name: Datadog hardcoded method
 metadata:
   uuid: 00000000-0000-4000-8003-000000000120
   schema: rule::1.0
   version: 1
-  created: "2026-11-26"
-  modified: "2026-11-26"
+  created: "2026-12-11"
+  modified: "2026-12-11"
   tlp: clear
   author: Detection Engineering
 description: |
-  A sequence rule, which platform::datadog::1.0 leaves to 1.x.
+  A hardcoded rule, which Datadog creates for itself alone.
 configurations:
   datadog:
     schema: platform::datadog::1.0
@@ -18,6 +18,6 @@ configurations:
     queries:
       - query: source:okta @evt.outcome:FAILURE
     detection:
-      method: sequence
+      method: hardcoded
     cases:
       - condition: a > 5

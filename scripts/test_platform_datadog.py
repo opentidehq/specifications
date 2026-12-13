@@ -79,6 +79,11 @@ CONSTRAINTS = [
     "datadog_severity",
     "datadog_case_name",
     "datadog_tag",
+    "datadog_third_party",
+    "datadog_sequence",
+    "datadog_schedule",
+    "datadog_calculated_field",
+    "datadog_rule_reference",
 ]
 ADVISORIES = ["datadog_condition_mixed", "datadog_message_template"]
 DEPLOY_CODES = [
@@ -89,11 +94,14 @@ DEPLOY_CODES = [
     "datadog_rate_limited",
     "datadog_rule_invalid",
     "datadog_create_unconfirmed",
+    "datadog_create_confirmed",
+    "datadog_rule_duplicated",
     "datadog_concurrent_modification",
     "datadog_rule_missing",
     "datadog_rule_recreated",
     "datadog_rule_default",
     "datadog_request_failed",
+    "datadog_rule_reference",
 ]
 VALID = [
     "rule-datadog-threshold-1.0.yaml",
@@ -101,6 +109,10 @@ VALID = [
     "rule-datadog-new-value-1.0.yaml",
     "rule-datadog-anomaly-1.0.yaml",
     "rule-datadog-impossible-travel-1.0.yaml",
+    "rule-datadog-third-party-1.2.yaml",
+    "rule-datadog-sequence-1.2.yaml",
+    "rule-datadog-scheduled-1.2.yaml",
+    "rule-datadog-signal-correlation-1.2.yaml",
 ]
 # golden -> (source fixture, call)
 GOLDENS = {
@@ -115,6 +127,17 @@ GOLDENS = {
     "rule-datadog-then-1.1.create.api.json": ("rule-datadog-then-1.1.yaml", "create"),
     "rule-datadog-new-value-threshold-1.1.create.api.json": ("rule-datadog-new-value-threshold-1.1.yaml", "create"),
     "rule-datadog-impossible-travel-location-1.1.create.api.json": ("rule-datadog-impossible-travel-location-1.1.yaml", "create"),
+    "rule-datadog-third-party-1.2.create.api.json": ("rule-datadog-third-party-1.2.yaml", "create"),
+    "rule-datadog-third-party-1.2.update.api.json": ("rule-datadog-third-party-1.2.yaml", "update"),
+    "rule-datadog-sequence-1.2.create.api.json": ("rule-datadog-sequence-1.2.yaml", "create"),
+    "rule-datadog-scheduled-1.2.create.api.json": ("rule-datadog-scheduled-1.2.yaml", "create"),
+    "rule-datadog-signal-correlation-1.2.create.api.json": ("rule-datadog-signal-correlation-1.2.yaml", "create"),
+}
+# The deployment state the goldens are compiled against: the Datadog id each referenced rule holds on
+# the fixture tenant (specs/platforms/datadog-1.0.md#rule-references).
+STATE = {
+    "00000000-0000-4000-8003-000000000110": SAMPLE_RULE_ID,
+    "00000000-0000-4000-8003-000000000141": "k2p-8vn-4cx",
 }
 LIVE_GOLDEN = "rule-datadog-threshold-1.0.search.api.json"
 # specs/deployment.md, the bundled statuses the fixtures use.
@@ -198,21 +221,38 @@ def escape_template(text: str) -> str:
 
 def derived_message(rule: dict[str, Any], block: dict[str, Any]) -> str:
     """specs/platforms/datadog-1.0.md#message."""
-    method = (block.get("detection") or {}).get("method", "threshold")
-    window = (block.get("detection") or {}).get("window", "5m")
+    detection = block.get("detection") or {}
+    method = detection.get("method", "threshold")
+    window = detection.get("window", "5m")
     lines = []
     for index, query in enumerate(block["queries"]):
         name = query.get("name") or datadog_query_name(index)
         text = escape_template(query["query"].strip()).replace("`", "'")
-        lines.append(f"- Query `{name}` searches {query.get('from', 'logs')}: `{text}`")
-    if method == "new_value":
+        if method == "third_party":
+            lines.append(f"- Root query searches logs: `{text}`")
+        else:
+            lines.append(f"- Query `{name}` searches {query.get('from', 'logs')}: `{text}`")
+    if method in ("new_value", "sequence"):
         lines.append(f"- Detection method: {method}.")
     else:
         shown = "30m" if method == "anomaly" else window
         lines.append(f"- Detection method: {method}, over a {shown} window.")
+    previous = None
+    for step in detection.get("steps") or []:
+        line = f"- Step `{step['name']}`: `{escape_template(step['condition'].strip())}` over {step['window']}"
+        lines.append(f"{line}, within {step['within']} of `{previous}`." if previous else f"{line}.")
+        previous = step["name"]
+    schedule = block.get("schedule")
+    if schedule:
+        lines.append(f"- Runs on the schedule `{escape_template(schedule['rrule'])}` ({escape_template(schedule['timezone'])}).")
     for case in block["cases"]:
         label = escape_template(case.get("name") or "A case")
-        lines.append(f"- {label}: `{escape_template(case['condition'].strip())}`" if case.get("condition") else f"- {label}.")
+        if case.get("condition"):
+            lines.append(f"- {label}: `{escape_template(case['condition'].strip())}`")
+        elif case.get("query"):
+            lines.append(f"- {label}: query `{escape_template(case['query'].strip()).replace('`', chr(39))}`")
+        else:
+            lines.append(f"- {label}.")
     sections = [f"## Goal\n{escape_template(rule['description'].strip())}", "## Strategy\n" + "\n".join(lines)]
     procedure = (rule.get("response") or {}).get("procedure")
     if isinstance(procedure, dict):
@@ -228,7 +268,11 @@ def compile_query(index: int, query: dict[str, Any], method: str) -> dict[str, A
         out["name"] = query["name"]
     elif query.get("new_value") is None:
         out["name"] = datadog_query_name(index)
-    out["query"] = query["query"].strip()
+    text = query["query"].strip()
+    if query.get("rules"):
+        ids = " OR ".join(STATE[uuid] for uuid in query["rules"])
+        text = f"@workflow.rule.id:({ids})" + ("" if text == "*" else f" ({text})")
+    out["query"] = text
     source = query.get("from", "logs")
     out["dataSource"] = "security_signals" if source == "signals" else source
     metrics = distinct = None
@@ -259,8 +303,8 @@ def compile_options(block: dict[str, Any]) -> dict[str, Any]:
     signal = block.get("signal") or {}
     method = detection.get("method", "threshold")
     options: dict[str, Any] = {
-        "detectionMethod": "anomaly_detection" if method == "anomaly" else method,
-        "evaluationWindow": 0 if method == "new_value" else DATADOG_WINDOWS["30m" if method == "anomaly" else str(detection.get("window", "5m"))],
+        "detectionMethod": {"anomaly": "anomaly_detection", "sequence": "sequence_detection"}.get(method, method),
+        "evaluationWindow": 0 if method in ("new_value", "sequence") else DATADOG_WINDOWS["30m" if method == "anomaly" else str(detection.get("window", "5m"))],
         "keepAlive": DATADOG_WINDOWS[str(signal.get("keep_alive", "1h"))],
         "maxSignalDuration": DATADOG_WINDOWS[str(signal.get("max_duration", "1d"))],
         "decreaseCriticalityBasedOnEnv": signal.get("downgrade_non_production") is True,
@@ -296,7 +340,19 @@ def compile_options(block: dict[str, Any]) -> dict[str, Any]:
         if detection.get("detect_ip_transitions") is True:
             travel["detectIpTransition"] = True
         options["impossibleTravelOptions"] = travel
+    elif method == "sequence":
+        steps = detection["steps"]
+        options["sequenceDetectionOptions"] = {
+            "steps": [{"name": s["name"], "condition": s["condition"].strip(), "evaluationWindow": DATADOG_WINDOWS[s["window"]]} for s in steps],
+            "stepTransitions": [
+                {"parent": a["name"], "child": b["name"], "evaluationWindow": DATADOG_WINDOWS[b["within"]]} for a, b in zip(steps, steps[1:])
+            ],
+        }
     return options
+
+
+def notifications(entries: list[str], setup: dict[str, Any], strategy: str) -> list[str]:
+    return [] if strategy == "PREVIEW" else [n if n.startswith("@") else setup["notifications"][n] for n in entries]
 
 
 def build_body(rule: dict[str, Any], tenant: dict[str, Any], attack: dict[str, dict[str, Any]], strategy: str | None = None) -> dict[str, Any]:
@@ -306,21 +362,41 @@ def build_body(rule: dict[str, Any], tenant: dict[str, Any], attack: dict[str, d
     setup = tenant["setup"]
     method = (block.get("detection") or {}).get("method", "threshold")
     cases = []
+    third_party_cases = []
     for case in block["cases"]:
         out: dict[str, Any] = {"name": case.get("name") or "", "status": dd_severity(rule, case)}
         if case.get("condition"):
             out["condition"] = case["condition"].strip()
-        notify = [] if strategy == "PREVIEW" else case.get("notify") or []
-        out["notifications"] = [n if n.startswith("@") else setup["notifications"][n] for n in notify]
+        out["notifications"] = notifications(case.get("notify") or [], setup, strategy)
         cases.append(out)
+        if method == "third_party":
+            third_party_cases.append({"name": out["name"], "status": out["status"], "query": case["query"].strip(), "notifications": out["notifications"]})
     body: dict[str, Any] = {
         "name": block.get("name") or rule["name"],
         "type": "log_detection",
         "isEnabled": strategy != "DISABLEMENT",
-        "queries": [compile_query(i, q, method) for i, q in enumerate(block["queries"])],
-        "cases": cases,
-        "options": compile_options(block),
     }
+    if method == "third_party":
+        # Datadog derives queries and cases from thirdPartyCases, and refuses an update that sends them.
+        body["thirdPartyCases"] = third_party_cases
+    else:
+        body["queries"] = [compile_query(i, q, method) for i, q in enumerate(block["queries"])]
+        body["cases"] = cases
+    body["options"] = compile_options(block)
+    if method == "third_party":
+        detection = block["detection"]
+        options: dict[str, Any] = {}
+        if detection.get("signal_title"):
+            options["signalTitleTemplate"] = detection["signal_title"]
+        options["defaultStatus"] = detection.get("default_severity") or dd_severity(rule, {})
+        options["defaultNotifications"] = notifications(detection.get("default_notify") or [], setup, strategy)
+        options["rootQueries"] = [{"query": q["query"].strip(), "groupByFields": list(q.get("group_by") or [])} for q in block["queries"]]
+        body["options"]["thirdPartyRuleOptions"] = options
+    if block.get("schedule"):
+        schedule = block["schedule"]
+        body["schedulingOptions"] = {k: schedule[k] for k in ("rrule", "timezone", "start") if k in schedule}
+    if block.get("calculated_fields"):
+        body["calculatedFields"] = [{"name": f["name"], "expression": f["expression"]} for f in block["calculated_fields"]]
     signal = block.get("signal") or {}
     if signal.get("group_by"):
         body["groupSignalsBy"] = list(signal["group_by"])
@@ -336,11 +412,14 @@ def build_body(rule: dict[str, Any], tenant: dict[str, Any], attack: dict[str, d
 def with_defaults(body: dict[str, Any]) -> dict[str, Any]:
     """specs/platforms/datadog-1.0.md#unchanged-rules: what Datadog holds for a property left out."""
     out = json.loads(json.dumps(body))
-    for query in out["queries"]:
+    for query in out.get("queries", []):
         query.setdefault("hasOptionalGroupByFields", False)
     travel = out["options"].get("impossibleTravelOptions")
     if travel is not None:
         travel.setdefault("detectIpTransition", False)
+    if "schedulingOptions" not in out:
+        out["schedulingOptions"] = None
+        out.setdefault("calculatedFields", [])
     out.setdefault("groupSignalsBy", [])
     return out
 
@@ -484,14 +563,18 @@ class GoldenTests(unittest.TestCase):
         text = _read(SPEC)
         self.assertEqual(_json_after(text, "The complete fixture's first deploy sends:"), json.loads(_read(GOLDEN / GOLDENS_CREATE)))
         self.assertEqual(_json_after(text, "Its update, on a rule whose `GET` answered `version: 3`, sends:"), json.loads(_read(GOLDEN / "rule-datadog-threshold-1.0.update.api.json")))
-        self.assertEqual(_json_after(text, "**`--live`** on a `.datadog` file"), json.loads(_read(GOLDEN / LIVE_GOLDEN)))
+        self.assertEqual(_json_after(text, "**`--live` on a search**"), json.loads(_read(GOLDEN / LIVE_GOLDEN)))
 
     def test_rfc_shows_the_complete_block_and_the_goldens(self) -> None:
         text = _read(RFC)
         complete = _rule("rule-datadog-threshold-1.0.yaml")
         self.assertEqual(_yaml_after(text, "### 2. Complete block"), {"configurations": complete["configurations"]})
         self.assertEqual(_json_after(text, "The first deploy of the complete block sends"), json.loads(_read(GOLDEN / GOLDENS_CREATE)))
-        self.assertEqual(_json_after(text, "An update sends"), json.loads(_read(GOLDEN / "rule-datadog-threshold-1.0.update.api.json")))
+        # RFC 0022 predates the two update defaults 1.2 added (RFC 0031): the rest of the update is unchanged.
+        update = json.loads(_read(GOLDEN / "rule-datadog-threshold-1.0.update.api.json"))
+        for key in ("schedulingOptions", "calculatedFields"):
+            update["body"].pop(key)
+        self.assertEqual(_json_after(text, "An update sends"), update)
         self.assertEqual(_json_after(text, "A `DISABLEMENT` sends"), json.loads(_read(GOLDEN / "rule-datadog-threshold-1.0.disable.api.json")))
         minimal = yaml.safe_load(_read(FIXTURES / "platforms" / "datadog.yaml"))
         self.assertEqual(_yaml_after(text, "### 3. Minimal block"), {"configurations": minimal["configurations"]})
@@ -508,8 +591,11 @@ class GoldenTests(unittest.TestCase):
             table = spec.split(heading, 1)[1].split("\n### ", 1)[0]
             defined = set(re.findall(r"^\| `(\w+)` \|", table, flags=re.MULTILINE))
             with self.subTest(table=heading):
-                # Measures and method settings are one per query or method: the other fixtures carry them.
-                missing = defined - keys - {"count_distinct", "sum", "max", "new_value", "location"}
+                # Measures, method settings and the 1.2 forms are one per query, method or rule form: the other fixtures carry them.
+                missing = defined - keys - {
+                    "count_distinct", "sum", "max", "new_value", "location", "rules", "query",
+                    "signal_title", "default_severity", "default_notify", "steps", "schedule", "calculated_fields",
+                }
                 self.assertEqual(missing, set())
 
 
@@ -636,7 +722,27 @@ class CheckerTests(unittest.TestCase):
         self.assertEqual(check(signal={"group_by": ["@usr.email"]}, queries=[{"query": "x", "group_by": ["@usr.email"]}]), [])
         self.assertEqual(check(thresold=1), [("unknown_field", "thresold")])
         self.assertEqual(check(cases=[{"condition": "a > 5", "status": "high"}]), [("unknown_field", "cases[0].status")])
-        self.assertEqual(check(detection={"method": "sequence"}), [("datadog_method_unsupported", "detection.method")])
+        self.assertEqual(check(detection={"method": "hardcoded"}), [("datadog_method_unsupported", "detection.method")])
+        self.assertEqual(check(detection={"method": "signal_correlation"}), [("datadog_method_unsupported", "detection.method")])
+        third = {"detection": {"method": "third_party"}, "queries": [{"query": "source:x", "group_by": ["@host"]}]}
+        self.assertEqual(check(**third, cases=[{"query": "@severity:high", "severity": "high"}]), [])
+        self.assertEqual(check(**third, cases=[{"condition": "a > 1"}]), [("datadog_third_party", "cases[0]"), ("datadog_condition", "cases[0].condition")])
+        self.assertEqual(check(**third, cases=[{"query": "x", "condition": "a > 1"}]), [("datadog_condition", "cases[0].condition")])
+        self.assertEqual(check(detection={"method": "third_party"}, queries=[{"query": "x", "name": "a"}], cases=[{"query": "x"}]), [("datadog_third_party", "queries[0].name")])
+        self.assertEqual(check(cases=[{"condition": "a > 1", "query": "x"}]), [("datadog_third_party", "cases[0].query")])
+        steps = [{"name": "first", "condition": "a > 0", "window": "5m"}, {"name": "second", "condition": "b > 0", "window": "5m", "within": "1h"}]
+        seq = {"queries": [{"query": "x"}, {"query": "y"}], "cases": [{"condition": "second > 0"}]}
+        self.assertEqual(check(detection={"method": "sequence", "steps": steps}, **seq), [])
+        self.assertEqual(check(detection={"method": "sequence", "steps": steps[:1]}, **seq)[:1], [("datadog_sequence", "detection.steps")])
+        self.assertEqual(check(detection={"method": "sequence"}, **seq)[:1], [("datadog_detection_option", "detection")])
+        self.assertEqual(check(detection={"method": "sequence", "steps": [steps[0], {**steps[1], "within": None}]}, **seq)[:1], [("datadog_sequence", "detection.steps[1]")])
+        self.assertEqual(check(detection={"method": "sequence", "steps": steps}, queries=seq["queries"], cases=[{"condition": "a > 0"}]), [("datadog_condition", "cases[0].condition")])
+        self.assertEqual(check(schedule={"rrule": "FREQ=HOURLY;INTERVAL=1", "timezone": "UTC"}), [])
+        self.assertEqual(check(schedule={"rrule": "FREQ=HOURLY", "timezone": "Mars/Base"}), [("datadog_schedule", "schedule.timezone")])
+        self.assertEqual(check(schedule={"rrule": "RRULE:FREQ=HOURLY", "timezone": "UTC"}), [("datadog_schedule", "schedule.rrule")])
+        self.assertEqual(check(calculated_fields=[{"name": "dom", "expression": "lower(@x)"}]), [("datadog_calculated_field", "calculated_fields")])
+        self.assertEqual(check(queries=[{"query": "x", "rules": ["00000000-0000-4000-8003-000000000110"]}]), [("datadog_rule_reference", "queries[0].rules")])
+        self.assertEqual(check(queries=[{"query": "x", "from": "signals", "rules": ["00000000-0000-4000-8003-000000000110"]}]), [])
 
     def test_condition_grammar(self) -> None:
         self.assertEqual(parse_datadog_condition("failed > 10 && success > 0"), ([("failed", ">", "10"), ("success", ">", "0")], ["&&"]))

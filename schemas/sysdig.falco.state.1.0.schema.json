@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opentide.org/schemas/sysdig.falco.state.1.0.schema.json",
+  "title": "opentide Sysdig Falco definitions state",
+  "description": "The Sysdig ids of one tenant's Falco macro and list entries, stored at .opentide/states/sysdig-falco/<tenant>.json (specs/deployment-state.md, specs/platforms/sysdig-falco-1.0.md). The filename stem must equal tenant, and a (kind, name, append) appears once; JSON Schema cannot see either, so readers check them separately.",
+  "type": "object",
+  "required": [
+    "schema",
+    "tenant",
+    "entries"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "sysdig.falco.state::1.0"
+    },
+    "tenant": {
+      "type": "string",
+      "pattern": "^\\S(.*\\S)?$"
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    }
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "required": [
+        "kind",
+        "name",
+        "append",
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "macro",
+            "list"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "append": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

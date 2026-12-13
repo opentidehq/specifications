@@ -1,0 +1,26 @@
+{
+  "entries": [
+    {
+      "append": false,
+      "id": "7311",
+      "kind": "list",
+      "name": "ci_runners",
+      "version": 2
+    },
+    {
+      "append": false,
+      "id": "7320",
+      "kind": "macro",
+      "name": "ci_build_container"
+    },
+    {
+      "append": true,
+      "id": "7302",
+      "kind": "macro",
+      "name": "user_expected_terminal_shell_in_container_conditions",
+      "version": 1
+    }
+  ],
+  "schema": "sysdig.falco.state::1.0",
+  "tenant": "sysdig-eu3"
+}
