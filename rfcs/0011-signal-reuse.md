@@ -7,7 +7,7 @@
 - **Created:** 2026-09-29
 - **Accepted:** 2026-12-13
 - **Issue:** [#22](https://github.com/opentidehq/specifications/issues/22)
-- **PR:** [#23](https://github.com/opentidehq/specifications/pull/23) (draft), [#ACCEPT](https://github.com/opentidehq/specifications/pull/ACCEPT) (acceptance)
+- **PR:** [#23](https://github.com/opentidehq/specifications/pull/23) (draft), [#180](https://github.com/opentidehq/specifications/pull/180) (acceptance)
 - **Implementation:** [opentide#587](https://github.com/opentidehq/opentide/issues/587), [opentide#588](https://github.com/opentidehq/opentide/issues/588)
 
 ## Summary
