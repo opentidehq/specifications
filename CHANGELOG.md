@@ -2,6 +2,15 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## backtest 1.6
+
+Clarification from the second implementation review of opentide#3764 (zone-aware schedules):
+
+- A cron schedule fires several times a day when its hour field is `*`, has a step (`*/2`, `0/2`, `0-23/2`) or selects all 24 hours; a list or range short of all 24 hours is fixed to a local hour.
+- `BYHOUR` on any frequency, `HOURLY`, `MINUTELY` and `SECONDLY` included, is fixed to a local hour: once at the first of a repeated time.
+- An `HOURLY` recurrence without `BYMINUTE` or `BYSECOND`, or a `MINUTELY` one without `BYSECOND`, takes the missing field from `schedule.start`'s local clock, as RFC 5545 takes it from `DTSTART`.
+- No fixture's expected result changes.
+
 ## backtest 1.5
 
 Clarifications from the implementation reviews of opentide#3764 (zone-aware schedules) and opentide#3762 (the run path):
