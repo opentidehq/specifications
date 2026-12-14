@@ -5,7 +5,8 @@ Per-spec change history. Breaking changes require a new spec file version and an
 ## drift 1.10
 
 - A write-back the validate gate refuses leaves its `write_back` fixes `not_attempted` with a `reason_code` such as `write_back_invalid`, not `planned`; the findings the gate blames name the diagnostics in `reason`. A dry run marks them the same way.
-- The objects a deploy sends, which the allow-list checks, are those its own plan sends on every tenant it reaches, as its dry run would list them.
+- The objects a deploy sends, which the allow-list checks, are those its own plan sends to its tenant, as its dry run would list them.
+- `not_attempted` wins over `not_expressible` for a partly expressible finding whose write-back the gate refuses; `reason` still names the refused fields and `files` what would have been written.
 
 ## drift 1.9
 
