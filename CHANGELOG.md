@@ -2,6 +2,16 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## backtest 1.8
+
+Clarifications from the implementation reviews of opentide#3772 (the SDK's errors), #3773 (calibration), #3779 (retired tenants) and #3780 (`--samples`):
+
+- A tenant that a platform block's `tenants` list no longer names, while the block stays, is `skipped` (`retired`), like the tenants of a removed block.
+- An SDK names a Datadog job that may remain on the error it raises (`jobs`, with `job_may_remain`), as well as on standard error. A report still never names one.
+- `--samples N` keeps at most 20 grouping keys, counted exactly. A cached measurement that holds them is written readable by its owner only.
+- Calibration takes the version in force at an instant from the last first-parent commit at or before it, by commit time. A history that does not reach the window's start gives `history_unavailable`. The absolute error is |backtest − real| ÷ max(real, 1), with percentiles interpolated linearly between ranks.
+- No fixture's expected result changes.
+
 ## backtest 1.7
 
 Clarifications from the final implementation review of opentide#3764 (zone-aware schedules):
