@@ -12,6 +12,14 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Fix rows gain `result: not_attempted` for a tenant-direction deploy that did not start: the write-back was not applied, or the deploy would send another object (a Falco macro a rule names) that the run did not find in sync, in flight, sent by another of its deploys or written back whole, including one `--kind` left out. It makes the run `drift_unresolved` and never `drift_fix_failed`.
 - Reverse fixtures' `refused` is checked as `snake_case`, and `variant` against the README's `Variants:` line.
 
+## backtest 1.3
+
+From the implementation review of opentide#3689 (the `backtest.toml` model):
+
+- `daily_mean` and `max_increase` are finite numbers: TOML's `inf`, `-inf` and `nan` are `backtest_invalid_value`. No budget could mean them; the reference validator accepted them.
+- The reference validator rejects a blank `name` (`" "`), as the spec's `backtest_invalid_value` row already said.
+- No fixture's expected result changes.
+
 ## backtest 1.2
 
 Clarifications found by the implementation review of opentide#3687 (the simulator), where a platform's documentation leaves the order open:
