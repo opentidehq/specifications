@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import datetime
 import itertools
+import math
 import re
 import tomllib
 import unittest
@@ -97,7 +98,8 @@ class Catalogue:
 
 
 def _is_number(x: Any) -> bool:
-    return isinstance(x, (int, float)) and not isinstance(x, bool)
+    """A finite number: TOML's `inf` and `nan` are no limit (backtest 1.3)."""
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
 
 
 def _is_int(x: Any) -> bool:
@@ -194,8 +196,8 @@ def validate_backtest(text: str, catalogue: Catalogue, today: datetime.date = TO
     def check_name(entry: dict[str, Any], where: str) -> None:
         if "name" not in entry:
             add("backtest_missing_key", f"{where}: missing name")
-        elif not isinstance(entry["name"], str) or not entry["name"]:
-            add("backtest_invalid_value", f"{where}: name must be a non-empty string")
+        elif not isinstance(entry["name"], str) or not entry["name"].strip():
+            add("backtest_invalid_value", f"{where}: name must be a non-blank string")
 
     overrides = entries("overrides")
     for i, entry in enumerate(overrides):
@@ -634,6 +636,18 @@ class ValidatorCaseTests(unittest.TestCase):
         self.assertEqual(self.codes(exc("2026-12-12")), {"backtest_exception_expired"})
         self.assertEqual(self.codes(exc("2027-03-14", "[backtest]\nmax_exception_days = 91\n")), set())
         self.assertEqual(self.codes(exc("2028-01-01", "[backtest]\nmax_exception_days = 365\n")), {"backtest_exception_too_long"})
+
+    def test_blank_name_and_non_finite_limits(self) -> None:
+        override = '[[overrides]]\nname = {}\nconditions = {{ severity = ["High"] }}\ndaily_mean = 1\ndaily_peak = 5\n'
+        self.assertEqual(self.codes(override.format('"a"')), set())
+        self.assertEqual(self.codes(override.format('""')), {"backtest_invalid_value"})
+        self.assertEqual(self.codes(override.format('" "')), {"backtest_invalid_value"})
+        self.assertEqual(self.codes(override.format('"\\t"')), {"backtest_invalid_value"})
+        for key in ("daily_mean", "max_increase"):
+            for value in ("inf", "+inf", "-inf", "nan"):
+                with self.subTest(key=key, value=value):
+                    self.assertEqual(self.codes(f"[budget]\ndaily_peak = 50\n{key} = {value}\n"), {"backtest_invalid_value"})
+            self.assertEqual(self.codes(f"[budget]\ndaily_peak = 50\n{key} = 2.5\n"), set())
 
     def test_duplicate_names(self) -> None:
         override = '[[overrides]]\nname = "a"\nconditions = {{ severity = ["{}"] }}\ndaily_mean = 1\ndaily_peak = 5\n'
