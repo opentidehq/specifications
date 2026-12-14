@@ -1,6 +1,6 @@
 ---
 spec: backtest
-version: "1.4"
+version: "1.5"
 schema_id: backtest.policy::1.0
 status: normative
 supersedes: null
@@ -313,7 +313,9 @@ unrelated edit:
 is grandfathered, so every rule over budget is `over`. That is the debt report a team burns down.
 
 A rule whose change retires it (its status now maps to `DISABLEMENT` or `DELETION`, or its file is
-deleted) is `skipped` (`retired`): no query is sent and nothing is gated.
+deleted) is `skipped` (`retired`): no query is sent and nothing is gated. So is a rule on the
+tenants of a platform block the change removes: each tenant that block deployed to is reported
+`skipped` (`retired`), never left out of the report.
 
 #### Layers and trust
 
@@ -398,6 +400,13 @@ Every block reduces, offline and without a tenant, to a **schedule**:
 - **cron**: runs at each fire time of a cron expression in the block's time zone, each reading
   `earliest..latest` relative to it;
 - **streaming**: no runs; each matching event is a candidate alert at its own time, after `delay`.
+
+A run time is a real instant; its window is absolute, whatever the zone. Where the zone's clock
+changes, a schedule that fires several times a day (a cron whose hour field is `*` or a step, an
+`HOURLY`, `MINUTELY` or `SECONDLY` recurrence without `BYHOUR`) fires at every real instant whose
+local time matches: twice in a repeated hour, never in a skipped one. A schedule fixed to a local hour
+fires once: at the first of a repeated time, and a skipped time moves forward by the length of the
+gap. No vendor documents this, so it is **(unverified)** and the plan says so for a zone other than UTC.
 
 Run times of an interval schedule are `t_k = epoch + k·every`, so two backtests of one rule over one
 window enumerate the same runs. Run `t` reads `[t − delay − lookback, t − delay)` on the block's
@@ -870,3 +879,4 @@ opentide backtest --calibrate --platform elastic --window 30d
 | 1.2 | 2026-12-13 | Clarifications from the implementation review of opentide#3687 (the simulator): `daily` holds UTC days, the first partial, also in a clipped window; the trigger compares raw rows, per group for a per-group unit; whole-rule suppression is per run, per-group suppression per alert, and a window's end is exact; a folded alert passes the next run's suppression; a document dropped by a per-run cap may alert later; a Splunk result without a throttling field is one group (unverified). No change to a valid file or to any fixture's expected result. |
 | 1.3 | 2026-12-14 | From the implementation review of opentide#3689 (the file model): `daily_mean` and `max_increase` are finite (TOML `inf` and `nan` are `backtest_invalid_value`); the reference validator rejects a blank `name` as the spec already said. A file with an infinite or NaN limit, which no budget could mean, is now invalid; no fixture's expected result changes. |
 | 1.4 | 2026-12-14 | From the implementation review of opentide#3755 (Datadog historical jobs): under `native_jobs` a backtest cancels and deletes every job it creates, whatever ends the run, finds a job whose create got no readable answer by its name, and never resends such a create except after a `429`; a job it cannot confirm deleted gives the new note `job_may_remain` and is named on standard error, never in a report. No change to a valid file or to any fixture's expected result. |
+| 1.5 | 2026-12-14 | Clarifications from the implementation reviews of opentide#3764 (zone-aware schedules) and #3762 (the run path): run times are real instants with absolute windows; where a zone's clock changes, a schedule that fires several times a day fires at every matching instant (twice in a repeated hour) and one fixed to a local hour fires once (the first of a repeated time; a skipped time moves forward by the gap's length), unverified; a removed platform block reports its tenants `skipped` (`retired`). No change to a valid file or to any fixture's expected result. |
