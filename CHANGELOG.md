@@ -2,6 +2,15 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## backtest 1.4
+
+From the implementation review of opentide#3755 (Datadog historical jobs):
+
+- Under `native_jobs`, a backtest MUST cancel and delete every job it creates, whatever ends the run (an error, the `timeout`, an interrupt, a cut create request).
+- A job is named so that one whose create got no readable answer can be found by a read and deleted; such a create is never resent except after a `429`.
+- New note `job_may_remain`: a job the backtest could not confirm deleted. The job is named on standard error, never in a report.
+- No fixture's expected result changes.
+
 ## drift 1.10
 
 - A write-back the validate gate refuses leaves its `write_back` fixes `not_attempted` with a `reason_code` such as `write_back_invalid`, not `planned`; the findings the gate blames name the diagnostics in `reason`. A dry run marks them the same way.

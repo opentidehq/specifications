@@ -1,6 +1,6 @@
 ---
 spec: backtest
-version: "1.3"
+version: "1.4"
 schema_id: backtest.policy::1.0
 status: normative
 supersedes: null
@@ -560,6 +560,7 @@ A result's `notes` say what else a reader should know. None of them makes the co
 | `exception_pending` | The change adds an exception that would cover this result ([Exceptions](#exceptions)). |
 | `exception_expired` | The rule's exception has expired and no longer applies ([Exceptions](#exceptions)). |
 | `config_changed` | The change touches `.opentide/configurations/`, which was read from the base ([Layers and trust](#layers-and-trust)). |
+| `job_may_remain` | A Datadog historical job this backtest created could not be confirmed deleted ([Safety and cost](#safety-and-cost)). The job is named on standard error, never in a report. |
 
 **Data presence.** Zero alerts means quiet only if the rule's source had data. Each result also
 counts the source's events over the window with the rule's source filter alone (the table, index,
@@ -735,6 +736,8 @@ is restored and beside the live query step, on pull requests:
 | `native_jobs` | boolean | `false` | Datadog only: let the backtest run a historical job (beta; it creates a job object, notifies no one, and needs `security_monitoring_rules_write`). Any other platform: `backtest_unknown_key`. |
 | credential keys | as the tenant's `setup` | the tenant's `setup` credentials | A separate credential for backtests, with the same keys and environment-variable mapping as the tenant's `setup` credentials. It replaces them for backtests only. |
 
+**Jobs under `native_jobs`.** A backtest MUST cancel and delete every Datadog historical job it creates, whatever ends the run: an error, the `timeout`, an interrupt or a cut create request. It names each job so that one whose create got no readable answer can be found by a read and deleted. It MUST NOT resend a create that may have reached the tenant, except after a `429`. When it cannot confirm that a job is gone (the delete failed, the search for it did not finish, or the cleanup ran out of time), the result carries the note `job_may_remain` and the implementation names the job on standard error, so an operator can delete it. A job name is never written to a report.
+
 A read-only backtest credential is RECOMMENDED, not required: CI then holds no write scope for a backtest. A native plan that needs more than read (Elastic's rule preview, Datadog's jobs) falls back, with a read-only credential, to replay or estimate, and the result's fidelity says so.
 
 **Cost.** Backtests share the tenants' query capacity with the SOC's own hunting. An implementation MUST:
@@ -866,3 +869,4 @@ opentide backtest --calibrate --platform elastic --window 30d
 | 1.1 | 2026-12-13 | Clarifications from the implementation review of opentide#3686: a base with no counts (`unreachable` or `unsupported`) is no base, for `max_increase` as for grandfathering; a lower-bound base still feeds `max_increase`, whose rise it can only overstate; the base is measured over the head's window. No change to a valid file or to any fixture's expected result. |
 | 1.2 | 2026-12-13 | Clarifications from the implementation review of opentide#3687 (the simulator): `daily` holds UTC days, the first partial, also in a clipped window; the trigger compares raw rows, per group for a per-group unit; whole-rule suppression is per run, per-group suppression per alert, and a window's end is exact; a folded alert passes the next run's suppression; a document dropped by a per-run cap may alert later; a Splunk result without a throttling field is one group (unverified). No change to a valid file or to any fixture's expected result. |
 | 1.3 | 2026-12-14 | From the implementation review of opentide#3689 (the file model): `daily_mean` and `max_increase` are finite (TOML `inf` and `nan` are `backtest_invalid_value`); the reference validator rejects a blank `name` as the spec already said. A file with an infinite or NaN limit, which no budget could mean, is now invalid; no fixture's expected result changes. |
+| 1.4 | 2026-12-14 | From the implementation review of opentide#3755 (Datadog historical jobs): under `native_jobs` a backtest cancels and deletes every job it creates, whatever ends the run, finds a job whose create got no readable answer by its name, and never resends such a create except after a `429`; a job it cannot confirm deleted gives the new note `job_may_remain` and is named on standard error, never in a report. No change to a valid file or to any fixture's expected result. |
