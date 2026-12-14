@@ -1,6 +1,6 @@
 ---
 spec: backtest
-version: "1.7"
+version: "1.8"
 schema_id: backtest.policy::1.0
 status: normative
 supersedes: null
@@ -315,7 +315,8 @@ is grandfathered, so every rule over budget is `over`. That is the debt report a
 A rule whose change retires it (its status now maps to `DISABLEMENT` or `DELETION`, or its file is
 deleted) is `skipped` (`retired`): no query is sent and nothing is gated. So is a rule on the
 tenants of a platform block the change removes: each tenant that block deployed to is reported
-`skipped` (`retired`), never left out of the report.
+`skipped` (`retired`), never left out of the report. A tenant the block's `tenants` list no longer
+names (while the block stays) is retired the same way.
 
 #### Layers and trust
 
@@ -578,7 +579,7 @@ A result's `notes` say what else a reader should know. None of them makes the co
 | `exception_pending` | The change adds an exception that would cover this result ([Exceptions](#exceptions)). |
 | `exception_expired` | The rule's exception has expired and no longer applies ([Exceptions](#exceptions)). |
 | `config_changed` | The change touches `.opentide/configurations/`, which was read from the base ([Layers and trust](#layers-and-trust)). |
-| `job_may_remain` | A Datadog historical job this backtest created could not be confirmed deleted ([Safety and cost](#safety-and-cost)). The job is named on standard error, never in a report. |
+| `job_may_remain` | A Datadog historical job this backtest created could not be confirmed deleted ([Safety and cost](#safety-and-cost)). The job is named on standard error, never in a report; an SDK also names it on the error it raises (`jobs`). |
 
 **Data presence.** Zero alerts means quiet only if the rule's source had data. Each result also
 counts the source's events over the window with the rule's source filter alone (the table, index,
@@ -649,7 +650,8 @@ opentide backtest [--platform P]... [--tenant T]...
   a rule's lookback cannot fit in its platform's retention.
 - **`--as-deployed`** measures each rule as its current status deploys it ([Rules and tenants](#rules-and-tenants)).
 - **The cache** is local (`.opentide/cache/backtest/`, git-ignored) or the CI cache, keyed on the
-  compiled rule, the alert model, the tenant and the window.
+  compiled rule, the alert model, the tenant and the window. A measurement taken with `--samples`
+  keeps its grouping keys, so its file is readable by its owner only.
 
 #### Output
 
@@ -710,8 +712,8 @@ The `--json` envelope's `data`:
 - **`--format sarif`** puts one result on each rule's file for each result at `info` or above, so
   the breach shows on the diff: `error` → `error`, `warning` → `warning`, `info` → `note`.
 - **Data stays out of reports.** Results carry counts, never rows. `--samples N` adds up to N
-  grouping keys (the noisiest entities) to the JSON and the table only, never to Markdown or
-  SARIF, because pull-request comments are widely readable.
+  grouping keys (the noisiest entities, N at most 20, counted exactly) to the JSON and the table
+  only, never to Markdown or SARIF, because pull-request comments are widely readable.
 
 #### MCP and SDK
 
@@ -754,7 +756,7 @@ is restored and beside the live query step, on pull requests:
 | `native_jobs` | boolean | `false` | Datadog only: let the backtest run a historical job (beta; it creates a job object, notifies no one, and needs `security_monitoring_rules_write`). Any other platform: `backtest_unknown_key`. |
 | credential keys | as the tenant's `setup` | the tenant's `setup` credentials | A separate credential for backtests, with the same keys and environment-variable mapping as the tenant's `setup` credentials. It replaces them for backtests only. |
 
-**Jobs under `native_jobs`.** A backtest MUST cancel and delete every Datadog historical job it creates, whatever ends the run: an error, the `timeout`, an interrupt or a cut create request. It names each job so that one whose create got no readable answer can be found by a read and deleted. It MUST NOT resend a create that may have reached the tenant, except after a `429`. When it cannot confirm that a job is gone (the delete failed, the search for it did not finish, or the cleanup ran out of time), the result carries the note `job_may_remain` and the implementation names the job on standard error, so an operator can delete it. A job name is never written to a report.
+**Jobs under `native_jobs`.** A backtest MUST cancel and delete every Datadog historical job it creates, whatever ends the run: an error, the `timeout`, an interrupt or a cut create request. It names each job so that one whose create got no readable answer can be found by a read and deleted. It MUST NOT resend a create that may have reached the tenant, except after a `429`. When it cannot confirm that a job is gone (the delete failed, the search for it did not finish, or the cleanup ran out of time), the result carries the note `job_may_remain` and the implementation names the job on standard error, so an operator can delete it; an SDK also names it on the error it raises (`jobs`, with `job_may_remain` set). A job name is never written to a report.
 
 A read-only backtest credential is RECOMMENDED, not required: CI then holds no write scope for a backtest. A native plan that needs more than read (Elastic's rule preview, Datadog's jobs) falls back, with a read-only credential, to replay or estimate, and the result's fidelity says so.
 
@@ -771,10 +773,10 @@ A read-only backtest credential is RECOMMENDED, not required: CI then holds no w
 
 For a rule that is deployed and unchanged across a window, the platform's alert store holds the true count. `opentide backtest --calibrate`:
 
-1. selects deployed rules whose deployed version did not change during the window, by the deployment state's git history, and which were enabled throughout it;
+1. selects deployed rules whose deployed version did not change during the window, by the deployment state's git history, and which were enabled throughout it. The version in force at an instant is the one of the last first-parent commit at or before it, by commit time; a history that does not reach back to the window's start (a shallow clone) gives `history_unavailable` for the rule;
 2. backtests that version over the window;
 3. counts the real alerts over the same window, found by the vendor ids in `.opentide/states/deployment/`;
-4. reports, per platform and fidelity, the ratio backtest ÷ real, the median and p90 absolute error, and the rules furthest off. Rules whose alerts were closed in bulk, or whose platform suppression was edited by hand, are excluded when the store shows it.
+4. reports, per platform and fidelity, the ratio backtest ÷ real, the median and p90 absolute error (|backtest − real| ÷ max(real, 1), percentiles interpolated linearly between ranks), and the rules furthest off. Rules whose alerts were closed in bulk, or whose platform suppression was edited by hand, are excluded when the store shows it.
 
 | Platform | Alert store |
 |----------|-------------|
@@ -891,3 +893,4 @@ opentide backtest --calibrate --platform elastic --window 30d
 | 1.5 | 2026-12-14 | Clarifications from the implementation reviews of opentide#3764 (zone-aware schedules) and #3762 (the run path): run times are real instants with absolute windows; where a zone's clock changes, a schedule that fires several times a day fires at every matching instant (twice in a repeated hour) and one fixed to a local hour fires once (the first of a repeated time; a skipped time moves forward by the gap's length), unverified; a removed platform block reports its tenants `skipped` (`retired`). No change to a valid file or to any fixture's expected result. |
 | 1.6 | 2026-12-14 | Clarification from the second implementation review of opentide#3764: a cron hour field fires several times a day when it is `*`, has a step or selects all 24 hours, and is otherwise fixed to a local hour; `BYHOUR` on any frequency is fixed to a local hour; an `HOURLY` or `MINUTELY` recurrence takes an unset minute or second from `schedule.start`'s local clock. No change to a valid file or to any fixture's expected result. |
 | 1.7 | 2026-12-14 | Clarifications from the final implementation review of opentide#3764: a cron hour step that selects one hour (`2/24`) is fixed to a local hour; no recurrence run's local time is before `schedule.start`'s; an `HOURLY`, `MINUTELY` or `SECONDLY` recurrence with `INTERVAL` over 1 is `unsupported` where the zone changes its offset between the day before `schedule.start` and the window's end, naming the change. No change to a valid file or to any fixture's expected result. |
+| 1.8 | 2026-12-14 | Clarifications from the implementation reviews of opentide#3772, #3773, #3779 and #3780: a tenant the block's `tenants` list no longer names is `skipped` (`retired`); an SDK names a job that may remain on its error (`jobs`); `--samples` keeps at most 20 keys, counted exactly, and a cached measurement holding them is owner-readable only; calibration takes the deployed version by first-parent commit time, gives `history_unavailable` where history does not reach the window's start, and defines its absolute error and percentile interpolation. No change to a valid file or to any fixture's expected result. |
