@@ -2,6 +2,11 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## drift 1.10
+
+- A write-back the validate gate refuses leaves its `write_back` fixes `not_attempted` with a `reason_code` such as `write_back_invalid`, not `planned`; the findings the gate blames name the diagnostics in `reason`. A dry run marks them the same way.
+- The objects a deploy sends, which the allow-list checks, are those its own plan sends on every tenant it reaches, as its dry run would list them.
+
 ## drift 1.9
 
 - Reverse fixtures may be `{field, held, refused}`, where `refused` is opentide's `reason_code` and nothing is written; optional `index` (the held path's array indexes) and `variant` (the rule shape, listed in each platform's README).
