@@ -2,6 +2,15 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## backtest 1.5
+
+Clarifications from the implementation reviews of opentide#3764 (zone-aware schedules) and opentide#3762 (the run path):
+
+- A run time is a real instant and its window is absolute, whatever the zone.
+- Where a zone's clock changes, a schedule that fires several times a day fires at every real instant whose local time matches (twice in a repeated hour, never in a skipped one); a schedule fixed to a local hour fires once, at the first of a repeated time, and a skipped time moves forward by the gap's length. Unverified, and the plan says so for a zone other than UTC.
+- A change that removes a platform block reports each tenant of that block `skipped` (`retired`), never leaves it out.
+- No fixture's expected result changes.
+
 ## backtest 1.4
 
 From the implementation review of opentide#3755 (Datadog historical jobs):
