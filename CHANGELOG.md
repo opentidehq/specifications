@@ -2,6 +2,15 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## backtest 1.7
+
+Clarifications from the final implementation review of opentide#3764 (zone-aware schedules):
+
+- A cron hour step that selects only one hour (`2/24`) fires once a day, so it is fixed to a local hour.
+- No recurrence run's local time is before `schedule.start`'s, also where the start falls in a repeated or skipped time.
+- An `HOURLY`, `MINUTELY` or `SECONDLY` recurrence with `INTERVAL` over 1 counts its steps in local time. Where the zone changes its offset between the day before `schedule.start` and the window's end, the rule is `unsupported` on that tenant, and the result names the schedule, the zone and the first change. `INTERVAL=1` and every cron are modelled.
+- No fixture's expected result changes.
+
 ## backtest 1.6
 
 Clarification from the second implementation review of opentide#3764 (zone-aware schedules):

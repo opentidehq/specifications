@@ -1,6 +1,6 @@
 ---
 spec: backtest
-version: "1.6"
+version: "1.7"
 schema_id: backtest.policy::1.0
 status: normative
 supersedes: null
@@ -403,13 +403,19 @@ Every block reduces, offline and without a tenant, to a **schedule**:
 
 A run time is a real instant; its window is absolute, whatever the zone. Where the zone's clock
 changes, a schedule that fires several times a day (a cron whose hour field is `*`, has a step
-such as `*/2` or `0/2`, or selects all 24 hours; an `HOURLY`, `MINUTELY` or `SECONDLY` recurrence
-without `BYHOUR`) fires at every real instant whose local time matches: twice in a repeated hour,
+that selects more than one hour such as `*/2` or `0/2`, or selects all 24 hours; an `HOURLY`,
+`MINUTELY` or `SECONDLY` recurrence without `BYHOUR`) fires at every real instant whose local time matches: twice in a repeated hour,
 never in a skipped one. Every other schedule is fixed to a local hour, including a cron hour list or
-range short of all 24 hours and `BYHOUR` on any frequency; it fires once: at the first of a repeated
+range short of all 24 hours, a step that selects one hour (`2/24`), and `BYHOUR` on any frequency;
+it fires once: at the first of a repeated
 time, and a skipped time moves forward by the length of the gap. An `HOURLY` recurrence without
 `BYMINUTE` or `BYSECOND`, or a `MINUTELY` one without `BYSECOND`, takes the missing field from
-`schedule.start`'s local clock, as RFC 5545 takes it from `DTSTART`. No vendor documents this, so it is **(unverified)** and the plan says so for a zone other than UTC.
+`schedule.start`'s local clock, as RFC 5545 takes it from `DTSTART`, and no run's local time is
+before `schedule.start`'s. An `HOURLY`, `MINUTELY` or `SECONDLY` recurrence with `INTERVAL` over 1
+counts its steps in local time, which no instant arithmetic reproduces across a change: where the
+zone changes its offset between the day before `schedule.start` and the window's end, the rule is
+`unsupported` on that tenant, and the result names the schedule, the zone and the first change.
+`INTERVAL=1` and every cron are modelled. No vendor documents this, so it is **(unverified)** and the plan says so for a zone other than UTC.
 
 Run times of an interval schedule are `t_k = epoch + k·every`, so two backtests of one rule over one
 window enumerate the same runs. Run `t` reads `[t − delay − lookback, t − delay)` on the block's
@@ -590,7 +596,7 @@ Each rule × tenant result has exactly one status. The first that applies, from 
 |--------|------|-------|
 | `skipped` | Nothing to measure: the compiled rule is identical on base and head (`reason: unchanged`), or the change retires the rule (`reason: retired`) ([Adopting the gate](#adopting-the-gate)). No query sent. | `off` |
 | `unreachable` | The tenant could not be queried: credentials refused, network, platform error. | `unmeasured` |
-| `unsupported` | No backtest for the platform or the rule's type. | `info` |
+| `unsupported` | No backtest for the platform, the rule's type, or its schedule ([Schedules and runs](#schedules-and-runs)). | `info` |
 | `would_deactivate` | The platform would have disabled the rule: a guardrail was crossed ([The alert model](#the-alert-model)). Never excepted. | `breach` (`estimated_breach` when `estimated`), but never below `warning` |
 | `excepted` | An exception applies, the result would be `over` without it, and with it the result is within budget or its resolved `breach` is `off`. | `info` |
 | `grandfathered` | Over budget, already over on the base, and no worse ([Adopting the gate](#adopting-the-gate)). | its level as `over`, but never above `warning` |
@@ -884,3 +890,4 @@ opentide backtest --calibrate --platform elastic --window 30d
 | 1.4 | 2026-12-14 | From the implementation review of opentide#3755 (Datadog historical jobs): under `native_jobs` a backtest cancels and deletes every job it creates, whatever ends the run, finds a job whose create got no readable answer by its name, and never resends such a create except after a `429`; a job it cannot confirm deleted gives the new note `job_may_remain` and is named on standard error, never in a report. No change to a valid file or to any fixture's expected result. |
 | 1.5 | 2026-12-14 | Clarifications from the implementation reviews of opentide#3764 (zone-aware schedules) and #3762 (the run path): run times are real instants with absolute windows; where a zone's clock changes, a schedule that fires several times a day fires at every matching instant (twice in a repeated hour) and one fixed to a local hour fires once (the first of a repeated time; a skipped time moves forward by the gap's length), unverified; a removed platform block reports its tenants `skipped` (`retired`). No change to a valid file or to any fixture's expected result. |
 | 1.6 | 2026-12-14 | Clarification from the second implementation review of opentide#3764: a cron hour field fires several times a day when it is `*`, has a step or selects all 24 hours, and is otherwise fixed to a local hour; `BYHOUR` on any frequency is fixed to a local hour; an `HOURLY` or `MINUTELY` recurrence takes an unset minute or second from `schedule.start`'s local clock. No change to a valid file or to any fixture's expected result. |
+| 1.7 | 2026-12-14 | Clarifications from the final implementation review of opentide#3764: a cron hour step that selects one hour (`2/24`) is fixed to a local hour; no recurrence run's local time is before `schedule.start`'s; an `HOURLY`, `MINUTELY` or `SECONDLY` recurrence with `INTERVAL` over 1 is `unsupported` where the zone changes its offset between the day before `schedule.start` and the window's end, naming the change. No change to a valid file or to any fixture's expected result. |
