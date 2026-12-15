@@ -1,6 +1,6 @@
 ---
 spec: backtest
-version: "1.10"
+version: "1.11"
 schema_id: backtest.policy::1.0
 status: normative
 supersedes: null
@@ -422,6 +422,11 @@ Run times of an interval schedule are `t_k = epoch + k·every`, so two backtests
 window enumerate the same runs. Run `t` reads `[t − delay − lookback, t − delay)` on the block's
 clock (event time or ingestion time). The first run therefore needs data from
 `from − delay − lookback`, which `--plan` reports against the platform's retention.
+
+Elastic is the exception at the end: Kibana's range filter is `lte`, so its run `t` reads
+`[t − lookback, t]`, and an event stamped exactly at `t` is read by that run (and, where runs
+overlap, by the next, where Kibana's document dedup keeps it one alert). A replay of an Elastic
+rule includes the run's end instant.
 
 | Platform | `every` | `lookback` | `delay` | Clock |
 |----------|---------|------------|---------|-------|
@@ -899,3 +904,4 @@ opentide backtest --calibrate --platform elastic --window 30d
 | 1.8 | 2026-12-14 | Clarifications from the implementation reviews of opentide#3772, #3773, #3779 and #3780: a tenant the block's `tenants` list no longer names is `skipped` (`retired`); an SDK names a job that may remain on its error (`jobs`); `--samples` keeps at most 20 keys, counted exactly, and a cached measurement holding them is owner-readable only; calibration takes the deployed version by first-parent commit time, gives `history_unavailable` where history does not reach the window's start, and defines its absolute error and percentile interpolation. No change to a valid file or to any fixture's expected result. |
 | 1.9 | 2026-12-15 | From the live test of opentide's Elastic backtester: a `[tenants.backtest]` credential is not assumed read-only; the native plan is tried with it, a privilege refusal (`403`) falls back to replay or estimate, or `unsupported` with the reason where the rule has no replay, never `unreachable`; a `401` stays `unreachable`. No change to a valid file or to any fixture's expected result. |
 | 1.10 | 2026-12-15 | From the live tests of opentide's Graylog and Splunk backtesters (opentide#3809): a rule whose whole output does not count as an alert (Graylog `alert: false`, an Elastic `building_block` rule, Google SecOps with alerting off) is `skipped` with the new reason `not_counted`, and nothing is sent or gated; the new note `retention_unknown` says a retention asked for could not be read, so the window is not clipped; a Splunk rule with no `trigger.type` is one notable per run, as Splunk's default digest mode deploys it. No change to a valid file; a Splunk rule with no `trigger.type` counts one alert per run that returns a result instead of one per result. |
+| 1.11 | 2026-12-15 | From the live test of opentide's Elastic backtester: an Elastic run reads `[t − lookback, t]`, its end instant included, as Kibana's `lte` range filter does, and a replay does the same. No change to a valid file or to any fixture's expected result. |

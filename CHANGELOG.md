@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## backtest 1.11
+
+- An Elastic run reads `[t − lookback, t]`, its end instant included (Kibana's `lte`); a replay does the same.
+
 ## backtest 1.10
 
 - A rule whose whole output does not count as an alert is `skipped` (`not_counted`): nothing is sent or gated.
