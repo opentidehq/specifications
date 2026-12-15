@@ -1,6 +1,6 @@
 ---
 spec: platform-splunk
-version: "1.3"
+version: "1.4"
 schema_id: platform::splunk::1.0
 status: normative
 supersedes: null
@@ -186,6 +186,16 @@ The saved-search description is the Tide rule `description`. `response.responder
 
 Only `DISABLEMENT` sends `disabled`. A saved search that another strategy deploys but that the tenant holds disabled (disabled by hand) is not unchanged: the update sends `disabled = false` ([opentide#3577](https://github.com/opentidehq/opentide/issues/3577)). A saved search the tenant holds enabled is not sent `disabled` at all.
 
+**Order of an update.** Splunk validates each request on its own, so an update is sent as two requests where one setting needs another already set:
+
+- the first request carries every setting but `alert.suppress`, `is_scheduled`, `actions` and `search`; the second carries those, in that order;
+- a switch turned *off* (`alert.suppress`, `is_scheduled` set to `0`) goes in the first request, with the members it clears: Splunk refuses to clear `alert.suppress.period` while `alert.suppress` is on (HTTP 400 `suppression relative time cannot be the empty string`), and a cleared `cron_schedule` while `is_scheduled` is on;
+- an action dropped from `actions` leaves `actions` in the first request, before its switch is turned off; `alert_type` `always` goes in the request that clears `alert_comparator` and `alert_threshold`.
+
+Recorded on Splunk Enterprise 10.6.1.1 ([opentide#3840](https://github.com/opentidehq/opentide/pull/3840), [opentide#3847](https://github.com/opentidehq/opentide/pull/3847)).
+
+**A saved search that is not there.** Splunk's own answer for a saved search it does not hold is HTTP 404 with the message `Could not find object id=<name>`. Only that answer is "not there": a read gives none, a `DELETION` of it sends no `DELETE` and is `skipped` ("already gone from the tenant", [deployment](../deployment.md)), unless the rename cleanup deleted a copy, which is a delete. Any other 404 is the route: a wrong `app` answers `Action forbidden.`, a wrong path `Not Found`. The rule fails, and drift reports the tenant `not_reached` (`tenant route not found (HTTP 404)`). Any other failed answer to a delete's read or `DELETE` fails the rule and deletes nothing ([opentide#3857](https://github.com/opentidehq/opentide/pull/3857)).
+
 Tenant modifiers in `splunk.toml` edit the block before it is compiled, as on every platform ([modifiers](../modifiers.md)). Splunk has no overlay of its own: a `savedsearches.conf` key is a path under `advanced`, gap-filling is `fill`, and the 1.2.0 `allowed_actions` is `actions.allowed`.
 
 ### Drift read-back
@@ -195,10 +205,14 @@ How [drift](../drift.md) reads a rule back. It only reads.
 - **Endpoint.** `GET saved/searches/<name>`. For a rule expected absent, the saved searches whose description carries the rule's UUID are listed: any of them is `lingering`.
 - **Verdict.** `SavedSearch::unchanged`, on the dry run's settings.
 - **Answer.** Booleans are compared as `1`/`0`. In `current` scheduling, the send-time minute and hour of `cron_schedule` match any value. `action.*` is redacted.
-- **Omitted settings.** An omitted typed setting is restored to Splunk's documented default (`alert.expires`, `alert.suppress*`, `alert.digest_mode`, `alert.severity`, `alert_condition`, `dispatch.earliest_time`, `dispatch.latest_time`); the rest are left to the tenant ([drift](../drift.md#deploy-defects)). The defaults' source is `savedsearches.conf.spec`, read from a mirror of v10.6.1.1 (docs.splunk.com refused the read).
-- **Unverified.** Those defaults against the tenant's version.
+- **Omitted settings.** Every setting the compile can emit, omitted, holds a default, which drift compares and the update writes ([opentide#3610](https://github.com/opentidehq/opentide/issues/3610)):
+  - the ten settings `savedsearches.conf.spec` defaults: `alert.expires` (`24h`), `alert.suppress` (`0`), `alert.suppress.period`, `.fields`, `.group_name` (empty), `alert.digest_mode` (`1`), `alert.severity` (`3`), `alert_condition`, `dispatch.earliest_time`, `dispatch.latest_time` (empty). The source is the spec file of v10.6.1.1, read from a mirror (docs.splunk.com refused the read);
+  - the settings it does not default, as a saved search answered once each was cleared (recorded on 10.6.1.1): `cron_schedule` (empty), `is_scheduled` (`0`), `alert_type` (`always`), `alert_comparator`, `alert_threshold` (empty), `actions` (empty), `action.notable`, `action.risk`, `action.email`, `action.correlationsearch.enabled` (`0`).
+- **`actions`.** Compared as a set: Splunk answers the names sorted.
+- **An action's parameters.** For an action the rule turns on (`notable`, `risk`, `email`), an omitted parameter the compile can emit holds the value the tenant's `alert_actions` stanza gives it, read once per tenant and run from `GET alerts/alert_actions/<name>`. That value is compared and restored. If the stanza cannot be read, or the action is off, the parameter is left to the tenant. Also left to the tenant: `action.email.to`, because its stanza default is empty and Splunk refuses to clear it while email is on (`action.email.to is required if email action is enabled`); `action.correlationsearch.label` and `.annotations`, which have no stanza; `disabled` (the status decides it); and keys the compile never emits.
+- **Unverified.** These defaults against tenant versions other than 10.6.1.1.
 
-The fixtures of this read-back are synthetic: no recorded Splunk answer exists, and the read-back is implemented but not qualified (the platform's `drift` capability stays `no`).
+The fixtures of this read-back are synthetic, corrected from one recorded answer (`alert_type` `always`, [fixtures README](../../fixtures/drift/splunk/README.md)), and the read-back is implemented but not qualified (the platform's `drift` capability stays `no`).
 
 ## Relationships
 
@@ -273,3 +287,4 @@ Fixtures: [fixtures/platforms/splunk.yaml](../../fixtures/platforms/splunk.yaml)
 | 1.1 | 2026-12-10 | Optional `actions.allowed`. Tenant modifiers edit the block through [modifiers](../modifiers.md); Splunk's own `savedsearches.conf` overlay, its gap-filling defaults and `allowed_actions` are removed ([RFC 0026](../../rfcs/0026-typed-tenant-modifiers.md)). `schema_id` stays `platform::splunk::1.0`. |
 | 1.2 | 2026-12-13 | "Saved search enabled" is enforced: a saved search the tenant holds disabled, under any strategy but `DISABLEMENT`, is not unchanged, and the update sends `disabled = false` ([opentide#3577](https://github.com/opentidehq/opentide/issues/3577), [RFC 0024](../../rfcs/0024-drift-detection.md) §11.2). `schema_id` unchanged. |
 | 1.3 | 2026-12-13 | Drift read-back: the endpoint, the verdict (`SavedSearch::unchanged`), booleans as `1`/`0`, the send-time minute and hour of `cron_schedule` matching any value, `action.*` redacted, omitted typed settings at Splunk's documented defaults, and a rule expected absent `lingering` when a saved search's description carries its UUID ([drift](../drift.md) 1.4). Unverified: the defaults against the tenant's version. Fixtures synthetic. Schema id unchanged. |
+| 1.4 | 2026-12-15 | From a live Splunk Enterprise 10.6.1.1 run of `opentide drift`: every setting the compile can emit is compared and restored when the block omits it (the schedule, the trigger condition, `actions` as a set, each action's switch, the correlation search's switch). An enabled action's omitted parameter is read from the tenant's `alert_actions` stanza (not `action.email.to`). The order of an update's two requests. Only Splunk's `Could not find object` 404 means not there: a `DELETION` of it is `skipped`, and any other 404 is the route. Fixtures: `alert_type` `always` corrected. Schema id unchanged. |

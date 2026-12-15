@@ -2,6 +2,17 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-splunk 1.4
+
+- From a live Splunk Enterprise 10.6.1.1 run of `opentide drift`: every setting the compile can emit is compared and restored when the block omits it, and `actions` is compared as a set.
+- An enabled action's omitted parameter holds the tenant's `alert_actions` value (not `action.email.to`).
+- The order of an update's two requests.
+- Only Splunk's `Could not find object` 404 means not there: a `DELETION` of it is `skipped`; any other 404 is the route.
+
+## drift 1.11
+
+- Splunk's omitted-settings deploy defect is fixed; the members it leaves to the tenant are named in splunk-1.0 1.4.
+
 ## platform-elastic 1.6
 
 - From a live Kibana 9.3.0 run of `opentide drift`: each action's `uuid`, and the default `frequency` of an action sent without one, are Kibana's, not drift. Recorded fixtures (`recorded_*`).
