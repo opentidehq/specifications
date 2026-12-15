@@ -1,6 +1,6 @@
 ---
 spec: backtest
-version: "1.8"
+version: "1.9"
 schema_id: backtest.policy::1.0
 status: normative
 supersedes: null
@@ -758,7 +758,7 @@ is restored and beside the live query step, on pull requests:
 
 **Jobs under `native_jobs`.** A backtest MUST cancel and delete every Datadog historical job it creates, whatever ends the run: an error, the `timeout`, an interrupt or a cut create request. It names each job so that one whose create got no readable answer can be found by a read and deleted. It MUST NOT resend a create that may have reached the tenant, except after a `429`. When it cannot confirm that a job is gone (the delete failed, the search for it did not finish, or the cleanup ran out of time), the result carries the note `job_may_remain` and the implementation names the job on standard error, so an operator can delete it; an SDK also names it on the error it raises (`jobs`, with `job_may_remain` set). A job name is never written to a report.
 
-A read-only backtest credential is RECOMMENDED, not required: CI then holds no write scope for a backtest. A native plan that needs more than read (Elastic's rule preview, Datadog's jobs) falls back, with a read-only credential, to replay or estimate, and the result's fidelity says so.
+A read-only backtest credential is RECOMMENDED, not required: CI then holds no write scope for a backtest. A `[tenants.backtest]` credential is not assumed to be read-only: an implementation tries the native plan with it. When the tenant refuses that plan for privilege (Elastic's rule preview answering `403`), the rule falls back to replay or estimate and the result's fidelity says so; where the rule has no replay, it is `unsupported`, with the reason, never `unreachable`, since the tenant refused no search. A credential the tenant does not accept at all (`401`) is `unreachable`. Datadog's jobs are the exception: they are used only under `native_jobs`, whatever the credential can do.
 
 **Cost.** Backtests share the tenants' query capacity with the SOC's own hunting. An implementation MUST:
 
@@ -894,3 +894,4 @@ opentide backtest --calibrate --platform elastic --window 30d
 | 1.6 | 2026-12-14 | Clarification from the second implementation review of opentide#3764: a cron hour field fires several times a day when it is `*`, has a step or selects all 24 hours, and is otherwise fixed to a local hour; `BYHOUR` on any frequency is fixed to a local hour; an `HOURLY` or `MINUTELY` recurrence takes an unset minute or second from `schedule.start`'s local clock. No change to a valid file or to any fixture's expected result. |
 | 1.7 | 2026-12-14 | Clarifications from the final implementation review of opentide#3764: a cron hour step that selects one hour (`2/24`) is fixed to a local hour; no recurrence run's local time is before `schedule.start`'s; an `HOURLY`, `MINUTELY` or `SECONDLY` recurrence with `INTERVAL` over 1 is `unsupported` where the zone changes its offset between the day before `schedule.start` and the window's end, naming the change. No change to a valid file or to any fixture's expected result. |
 | 1.8 | 2026-12-14 | Clarifications from the implementation reviews of opentide#3772, #3773, #3779 and #3780: a tenant the block's `tenants` list no longer names is `skipped` (`retired`); an SDK names a job that may remain on its error (`jobs`); `--samples` keeps at most 20 keys, counted exactly, and a cached measurement holding them is owner-readable only; calibration takes the deployed version by first-parent commit time, gives `history_unavailable` where history does not reach the window's start, and defines its absolute error and percentile interpolation. No change to a valid file or to any fixture's expected result. |
+| 1.9 | 2026-12-15 | From the live test of opentide's Elastic backtester: a `[tenants.backtest]` credential is not assumed read-only; the native plan is tried with it, a privilege refusal (`403`) falls back to replay or estimate, or `unsupported` with the reason where the rule has no replay, never `unreachable`; a `401` stays `unreachable`. No change to a valid file or to any fixture's expected result. |
