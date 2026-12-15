@@ -29,7 +29,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Drift detection | 1.10 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |
 | Backtesting and alert budgets | 1.8 | `backtest.policy::1.0` | normative | [specs/backtest.md](specs/backtest.md) |
 | Metaschema keywords | 1.4 | — | normative | [specs/metaschema-keywords.md](specs/metaschema-keywords.md) |
-| Platforms | 1.21 | — | normative | [specs/platforms/index.md](specs/platforms/index.md) |
+| Platforms | 1.22 | — | normative | [specs/platforms/index.md](specs/platforms/index.md) |
 | Sentinel platform | 1.4 | `platform::sentinel::1.0` | normative | [specs/platforms/sentinel-1.0.md](specs/platforms/sentinel-1.0.md) |
 | Microsoft Defender platform | 1.8 | `platform::microsoft_defender::1.0` | normative | [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md) |
 | Defender for Endpoint platform (removed) | 1.4 | `platform::defender_for_endpoint::1.0` | deprecated | [specs/platforms/defender-for-endpoint-1.0.md](specs/platforms/defender-for-endpoint-1.0.md) |

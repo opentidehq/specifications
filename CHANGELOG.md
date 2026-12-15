@@ -156,6 +156,10 @@ Clarifications found by the implementation review of opentide#3687 (the simulato
 
 - `backtest.toml` joins the overridable files; its `[[overrides]]` and `[[exceptions]]` merge by `name`; `[tenants.backtest]` in platform files.
 
+## platforms 1.22
+
+- The `backtest` column names each platform's fidelity (`native`, `replayed`, `estimated`); HarfangLab, Sysdig and Bitdefender are `unsupported`.
+
 ## platforms 1.21
 
 - A `backtest` column in the capability matrix, `no` for every platform until its backtester lands; target fidelities in the note.
