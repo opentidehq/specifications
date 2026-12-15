@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## backtest 1.9
+
+- A `[tenants.backtest]` credential is not assumed read-only: the native plan is tried, and a privilege refusal falls back to replay or estimate, or `unsupported` where the rule has no replay; never `unreachable` when no search was refused.
+
 ## backtest 1.8
 
 Clarifications from the implementation reviews of opentide#3772 (the SDK's errors), #3773 (calibration), #3779 (retired tenants) and #3780 (`--samples`):
