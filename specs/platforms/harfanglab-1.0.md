@@ -1,6 +1,6 @@
 ---
 spec: platform-harfanglab
-version: "1.8"
+version: "1.9"
 schema_id: platform::harfanglab::1.0
 status: normative
 supersedes: null
@@ -163,7 +163,7 @@ Every non-private rule of a `signature` SHOULD set meta `context`. A missing `co
 | `DELETION` | The Sigma or YARA rule deleted by `metadata.uuid`. |
 | any other | Create or update by `metadata.uuid`. |
 
-Both kinds are addressed at `<endpoint><uuid>/`, the uuid one path segment: an update is a `PUT` there, a delete a `DELETE` there, and a `PUT` the tenant answers 404 is followed by a `POST` to `<endpoint>` whose body carries the uuid as `id`. A YARA file is therefore created under the id its update and delete use ([opentide#3574](https://github.com/opentidehq/opentide/issues/3574)).
+Both kinds are addressed at `<endpoint><uuid>/`, the uuid one path segment: an update is a `PUT` there, a delete a `DELETE` there (a 404 with a JSON `detail` is `skipped`, already gone, as [deployment](../deployment.md) says; any other 404 is the route's and fails the rule), and a `PUT` the tenant answers 404 is followed by a `POST` to `<endpoint>` whose body carries the uuid as `id`. A YARA file is therefore created under the id its update and delete use ([opentide#3574](https://github.com/opentidehq/opentide/issues/3574)).
 
 The tenant `source_id` is sent with the rule. A HarfangLab tenant takes both kinds of rule: the block's `sigma` or `yara` key alone selects the compiler and the HarfangLab endpoint (`SigmaRule` or `YaraFile`), for create, update, and delete. A tenant configuration carries no rule kind; an implementation MUST NOT skip or fail a rule because of a tenant setting about its kind.
 
@@ -290,3 +290,4 @@ Fixtures: [fixtures/platforms/harfanglab-sigma.yaml](../../fixtures/platforms/ha
 | 1.6 | 2026-11-18 | A tenant takes both Sigma and YARA rules: the block's `sigma` or `yara` key selects the endpoint, and the tenant `type` setting (`Sigma` or `YARA`) is removed. Schema id unchanged. |
 | 1.7 | 2026-12-13 | The write addresses, stated: both kinds are `PUT` and `DELETE` at `<endpoint><uuid>/`, and a `PUT` answered 404 is a `POST` with the uuid as `id`. A YARA file was posted with no id and could not be updated or deleted by `metadata.uuid` ([opentide#3574](https://github.com/opentidehq/opentide/issues/3574), [RFC 0024](../../rfcs/0024-drift-detection.md) §11.2). A file an earlier deploy created under an id HarfangLab chose is created again under the uuid. Schema id unchanged. |
 | 1.8 | 2026-12-13 | Drift read-back: the endpoints for both kinds, the answer, the not-found signal (a route `404` reads `missing` too), and a YARA file expected as its dry-run body has it ([drift](../drift.md) 1.4). Unverified: read member names, whether `YaraFile` answers `enabled`, `block_on_agent` and `quarantine_on_agent`, server-written members, the `source_id` form. Fixtures synthetic. Schema id unchanged. |
+| 1.9 | 2026-12-15 | A `DELETE` answered with a 404 that has a JSON `detail` is `skipped`, already gone; any other 404 fails the rule. HarfangLab failed the rule on every redeploy of a deletion already applied ([opentide#3844](https://github.com/opentidehq/opentide/pull/3844)). Schema id unchanged. |

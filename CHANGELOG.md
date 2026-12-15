@@ -2,6 +2,20 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-elastic 1.6
+
+- From a live Kibana 9.3.0 run of `opentide drift`: each action's `uuid`, and the default `frequency` of an action sent without one, are Kibana's, not drift. Recorded fixtures (`recorded_*`).
+- Write-back of `severity` and `risk_score`: both when the block sets `risk`, as one alert level when it does not.
+- A `DELETION` answered with Kibana's rule-not-found is `skipped`, already gone; a route 404 fails the rule.
+
+## platform-graylog 1.3
+
+- From a live Graylog 7.2.2 run of `opentide drift`: an aggregation's `config.event_limit: 0` and a template provider's `exclude_empty_fields: true` are Graylog's defaults, in sync only when not sent and held exactly. Recorded fixtures (`recorded_*`).
+
+## platform-harfanglab 1.9
+
+- A `DELETE` answered with a 404 that has a JSON `detail` is `skipped`, already gone; any other 404 fails the rule.
+
 ## backtest 1.12
 
 - A cut read under a `<`, `<=`, `==` or `!=` trigger is no bound: `incomplete` whatever its count, never a base for `max_increase` or `grandfathered`.
