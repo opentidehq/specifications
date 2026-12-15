@@ -4,7 +4,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## platform-splunk 1.4
 
-- From a live Splunk Enterprise 10.6.1.1 run of `opentide drift`: every setting the compile can emit is compared and restored when the block omits it, and `actions` is compared as a set.
+- From a live Splunk Enterprise 10.6.1.1 run of `opentide drift`: every setting the compile can emit has a default when the block omits it, restored where the tenant holds another non-empty value; `actions` is compared as a set.
 - An enabled action's omitted parameter holds the tenant's `alert_actions` value (not `action.email.to`).
 - The order of an update's two requests.
 - Only Splunk's `Could not find object` 404 means not there: a `DELETION` of it is `skipped`; any other 404 is the route.
