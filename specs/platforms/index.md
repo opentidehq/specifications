@@ -1,6 +1,6 @@
 ---
 spec: platforms
-version: "1.21"
+version: "1.22"
 schema_id: null
 status: normative
 supersedes: null
@@ -60,22 +60,22 @@ These specs describe the blocks as the engine accepts them today, including ever
 
 | Identifier | Display name | Deploy | Query validate | Drift | Detection language | Schema spec | Backtest |
 |------------|--------------|--------|----------------|-------|--------------------|-------------|----------|
-| `sentinel` | Microsoft Sentinel | yes* | yes | no | KQL | [sentinel-1.0](sentinel-1.0.md) | no |
-| `microsoft_defender` | Microsoft Defender | yes* | yes | no | KQL | [microsoft-defender-1.0](microsoft-defender-1.0.md) | no |
-| `splunk` | Splunk | yes | yes | no | SPL | [splunk-1.0](splunk-1.0.md) | no |
-| `sentinel_one` | SentinelOne | yes* | yes | no | S1QL | [sentinel-one-1.0](sentinel-one-1.0.md) | no |
-| `carbon_black_cloud` | VMware Carbon Black Cloud | yes | yes | no | Lucene | [carbon-black-cloud-1.0](carbon-black-cloud-1.0.md) | no |
-| `crowdstrike` | CrowdStrike Falcon | yes* | **no** | no | correlation filter | [crowdstrike-1.0](crowdstrike-1.0.md) | no |
-| `harfanglab` | HarfangLab | yes* | **no**§ | no | Sigma or YARA | [harfanglab-1.0](harfanglab-1.0.md) | no |
-| `elastic` | Elastic Security | yes* | yes† | no | KQL, Lucene, EQL, or ES\|QL, chosen by the block's `type` and `language` | [elastic-1.0](elastic-1.0.md) | no |
-| `sysdig` | Sysdig Secure | yes* | **no**‡ | no | Falco condition | [sysdig-1.1](sysdig-1.1.md) | no |
-| `bitdefender` | Bitdefender GravityZone | yes* | **no**¶ | no | GravityZone criteria or YARA | [bitdefender-1.0](bitdefender-1.0.md) | no |
-| `graylog` | Graylog | yes* | yes‖ | no | Graylog search syntax, with an aggregation condition | [graylog-1.0](graylog-1.0.md) | no |
-| `exabeam` | Exabeam New-Scale SIEM | yes* | yes‖‖ | no | Exabeam Query Language | [exabeam-1.0](exabeam-1.0.md) | no |
-| `google_secops` | Google Security Operations (SIEM) | yes* | yes†† | no | YARA-L 2.0 | [google-secops-1.0](google-secops-1.0.md) | no |
-| `datadog` | Datadog Cloud SIEM | yes* | yes‖‖‖ | no | Datadog search syntax | [datadog-1.0](datadog-1.0.md) | no |
+| `sentinel` | Microsoft Sentinel | yes* | yes | no | KQL | [sentinel-1.0](sentinel-1.0.md) | replayed |
+| `microsoft_defender` | Microsoft Defender | yes* | yes | no | KQL | [microsoft-defender-1.0](microsoft-defender-1.0.md) | replayed |
+| `splunk` | Splunk | yes | yes | no | SPL | [splunk-1.0](splunk-1.0.md) | replayed |
+| `sentinel_one` | SentinelOne | yes* | yes | no | S1QL | [sentinel-one-1.0](sentinel-one-1.0.md) | estimated |
+| `carbon_black_cloud` | VMware Carbon Black Cloud | yes | yes | no | Lucene | [carbon-black-cloud-1.0](carbon-black-cloud-1.0.md) | estimated |
+| `crowdstrike` | CrowdStrike Falcon | yes* | **no** | no | correlation filter | [crowdstrike-1.0](crowdstrike-1.0.md) | replayed |
+| `harfanglab` | HarfangLab | yes* | **no**§ | no | Sigma or YARA | [harfanglab-1.0](harfanglab-1.0.md) | unsupported |
+| `elastic` | Elastic Security | yes* | yes† | no | KQL, Lucene, EQL, or ES\|QL, chosen by the block's `type` and `language` | [elastic-1.0](elastic-1.0.md) | native |
+| `sysdig` | Sysdig Secure | yes* | **no**‡ | no | Falco condition | [sysdig-1.1](sysdig-1.1.md) | unsupported |
+| `bitdefender` | Bitdefender GravityZone | yes* | **no**¶ | no | GravityZone criteria or YARA | [bitdefender-1.0](bitdefender-1.0.md) | unsupported |
+| `graylog` | Graylog | yes* | yes‖ | no | Graylog search syntax, with an aggregation condition | [graylog-1.0](graylog-1.0.md) | replayed |
+| `exabeam` | Exabeam New-Scale SIEM | yes* | yes‖‖ | no | Exabeam Query Language | [exabeam-1.0](exabeam-1.0.md) | replayed |
+| `google_secops` | Google Security Operations (SIEM) | yes* | yes†† | no | YARA-L 2.0 | [google-secops-1.0](google-secops-1.0.md) | native |
+| `datadog` | Datadog Cloud SIEM | yes* | yes‖‖‖ | no | Datadog search syntax | [datadog-1.0](datadog-1.0.md) | estimated (native with `native_jobs`) |
 
-**Backtest** is `no` for every platform: no backtester has landed. Each platform's target fidelity is in [backtest](../backtest.md#platforms): `native` for Elastic and Google SecOps, `replayed` for Sentinel, Microsoft Defender, Splunk, CrowdStrike, Graylog and Exabeam, `estimated` for SentinelOne, Carbon Black Cloud and Datadog (`native` with `native_jobs`), and `unsupported` for HarfangLab, Sysdig and Bitdefender. A platform without a backtester reports its rules `unsupported`, never a count.
+**Backtest** names the fidelity each platform delivers ([backtest](../backtest.md#platforms)): every backtester, its recorded vendor answers and its semantics fixtures have landed. `native` for Elastic and Google SecOps, `replayed` for Sentinel, Microsoft Defender, Splunk, CrowdStrike, Graylog and Exabeam, `estimated` for SentinelOne, Carbon Black Cloud and Datadog (`native` for a tenant with `native_jobs`). HarfangLab, Sysdig and Bitdefender are `unsupported`: they have no backtester, and their rules are reported `unsupported`, never with a count.
 
 **Drift** is `no` for every platform: no read-back is qualified yet. The read-backs of Microsoft Defender, Splunk, Elastic, Exabeam, CrowdStrike, HarfangLab, Graylog, Carbon Black Cloud, Google SecOps, Sysdig (its four kinds), SentinelOne, Sentinel, Datadog and Bitdefender are stated in their platform specs under Drift read-back and implemented but not qualified, because no tenant answer has been recorded: their fixtures are synthetic. The open deploy defects ([drift](../drift.md#deploy-defects)) are CrowdStrike's `start`/`end` (opentide#3580), Splunk's removed settings (opentide#3610) and Carbon Black Cloud's shared reports (opentide#3619). `yes` means [drift](../drift.md#platforms) reads rules of the platform back and compares them with the platform's [unchanged check](../drift.md#the-unchanged-check), whether or not its deploy reads before writing, with parity fixtures in `fixtures/drift/<platform>/` and its read-back stated in its platform spec, and the platform's known deploy defects are fixed. A platform without a read-back and parity fixtures reports its rules `unsupported`, never `in_sync`; one that has them is compared even while an open deploy defect keeps its capability `no`, and the defect's field is reported `drifted`.
 
@@ -264,6 +264,7 @@ Vocabulary files are not platform configuration. See [configuration.md](../confi
 | 1.19 | 2026-12-13 | The Drift note: Sysdig's read-backs (`rule` and its three other kinds) are stated in [sysdig-1.1](sysdig-1.1.md#drift-read-back), implemented but not qualified; every `drift` capability stays `no`. |
 | 1.20 | 2026-12-13 | The Drift note: the read-backs of SentinelOne ([specifications #177](https://github.com/opentidehq/specifications/pull/177)), Sentinel, Datadog and Bitdefender are now stated in their platform specs, and the note lists every platform's; implemented but not qualified; every `drift` capability stays `no`. |
 | 1.21 | 2026-12-13 | A `backtest` column in the capability matrix, `no` for every platform until its backtester lands, and each platform's target fidelity in the note ([backtest](../backtest.md), [RFC 0023](../../rfcs/0023-backtesting-and-alert-budgets.md)). |
+| 1.22 | 2026-12-15 | The `backtest` column names each platform's fidelity, now that every backtester, its recorded answers and its semantics fixtures have landed: `native`, `replayed` or `estimated`, and `unsupported` for HarfangLab, Sysdig and Bitdefender ([backtest](../backtest.md), opentide [#3667](https://github.com/opentidehq/opentide/issues/3667)). |
 | 1.15 | 2026-12-10 | Sysdig moves to `platform::sysdig::1.1` ([sysdig-1.1](sysdig-1.1.md), [RFC 0028](../../rfcs/0028-sysdig-live-tenant-corrections.md)): policies by id, a source registry, membership reconciled against deployment state. A block that declares `platform::sysdig::1.0` is read under 1.1's rules; [sysdig-1.0](sysdig-1.0.md) is deprecated. |
 | 1.13 | 2026-12-04 | Datadog Cloud SIEM joins the matrix as the fourteenth platform ([datadog-1.0](datadog-1.0.md), [RFC 0022](../../rfcs/0022-datadog-cloud-siem-platform.md)), as opentide 1.2.0 shipped it: `log_detection` rules through the v2 Security Monitoring API; live validation of the whole rule (in the `--live` allowlist) and offline checks of the [Datadog search syntax](../languages/datadog-1.0.md); the rule id lives in deployment state. |
 | 1.12 | 2026-12-01 | The Microsoft Defender detection-rule id is `opentide-` and `metadata.uuid` ([microsoft-defender-1.0](microsoft-defender-1.0.md#rule-id) 1.2), as Graph refuses an id that begins with a digit ([opentide#1886](https://github.com/opentidehq/opentide/issues/1886)). Still no stored id. |
