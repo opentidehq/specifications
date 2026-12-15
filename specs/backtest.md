@@ -1,6 +1,6 @@
 ---
 spec: backtest
-version: "1.9"
+version: "1.10"
 schema_id: backtest.policy::1.0
 status: normative
 supersedes: null
@@ -489,7 +489,7 @@ A budget counts what reaches the SOC's queue. Each platform's unit:
 |----------|--------|--------------------------------------------------|
 | `sentinel` | Alerts, one per run or per result (`grouping.event`) | Incidents (`grouping.alert`) |
 | `microsoft_defender` | Alerts, one per result, or one per run with `alert.grouping = single_alert` | — |
-| `splunk` | Notables (findings), one per run (`trigger.type = once`) or one per result | Throttled results; risk-based finding detections are out of scope |
+| `splunk` | Notables (findings), one per run (`trigger.type = once`, or no type) or one per result | Throttled results; risk-based finding detections are out of scope |
 | `elastic` | Alerts | `building_block` rules, and the building-block alerts of EQL sequences |
 | `google_secops` | Detections, when the block's `alerting` is on in the measured strategy | Detections with alerting off (`detections`) |
 | `datadog` | Signals | Notifications |
@@ -498,6 +498,8 @@ A budget counts what reaches the SOC's queue. Each platform's unit:
 | `exabeam` | Triggers whose `outcome` is `alert` or `case` | `outcome = none`; triggers under `test_mode` |
 | `sentinel_one` | Alerts | — |
 | `carbon_black_cloud` | Alerts | Raw watchlist hits |
+
+A rule whose whole output is in the right-hand column (a Graylog definition with `alert: false`, an Elastic `building_block` rule, a Google SecOps rule with alerting off in the measured strategy) is `skipped` (`not_counted`): no query is sent and nothing is gated. Output that does not count inside a rule that does (the building-block alerts of an EQL sequence) is left out of its count.
 
 Every severity counts. A team that does not triage informational alerts gives them their own
 override (`breach = "off"`, [The complete file](#the-complete-file)).
@@ -570,6 +572,7 @@ A result's `notes` say what else a reader should know. None of them makes the co
 | Note | Meaning |
 |------|---------|
 | `clipped` | The effective window is shorter than `window` ([The window](#the-window)). |
+| `retention_unknown` | The platform's retention was asked for and could not be read (no permission, a partial answer, or a tenant that cannot say), so the window is not clipped: the rate is over the days asked for, and a day before the data begins counts as a quiet day. |
 | `sampled` | Runs were sampled under the cost bound ([Execution plans](#execution-plans)). |
 | `streaming` | A streaming rule approximated by a search and client-side grouping ([Execution plans](#execution-plans)). |
 | `retention_limit` | The rule's read span is longer than the platform's retention (a Microsoft Defender 24H rule's 30-day lookback), so it was approximated by one search over the window. |
@@ -595,7 +598,7 @@ Each rule × tenant result has exactly one status. The first that applies, from 
 
 | Status | When | Level |
 |--------|------|-------|
-| `skipped` | Nothing to measure: the compiled rule is identical on base and head (`reason: unchanged`), or the change retires the rule (`reason: retired`) ([Adopting the gate](#adopting-the-gate)). No query sent. | `off` |
+| `skipped` | Nothing to measure: the compiled rule is identical on base and head (`reason: unchanged`), the change retires the rule (`reason: retired`) ([Adopting the gate](#adopting-the-gate)), or nothing the rule raises counts as an alert ([What counts as an alert](#what-counts-as-an-alert); `reason: not_counted`). No query sent. | `off` |
 | `unreachable` | The tenant could not be queried: credentials refused, network, platform error. | `unmeasured` |
 | `unsupported` | No backtest for the platform, the rule's type, or its schedule ([Schedules and runs](#schedules-and-runs)). | `info` |
 | `would_deactivate` | The platform would have disabled the rule: a guardrail was crossed ([The alert model](#the-alert-model)). Never excepted. | `breach` (`estimated_breach` when `estimated`), but never below `warning` |
@@ -697,7 +700,7 @@ The `--json` envelope's `data`:
 }
 ```
 
-- `reason` is set for `skipped` (`unchanged`, `retired`). `plan` is `native`, `folded`, `per_run`
+- `reason` is set for `skipped` (`unchanged`, `retired`, `not_counted`). `plan` is `native`, `folded`, `per_run`
   or `estimate` ([Execution plans](#execution-plans)). `interval` is `{"daily_mean": {"low": …, "high": …}, "daily_peak": {…}}`
   for a sampled result. `exception` is `{"name": …, "owner": …, "expires": …}` when one applies or
   is noted. `lower_bound` and `notes` take the values of [Completeness](#completeness). `budget.from` names, per key,
@@ -821,7 +824,7 @@ Per platform, the alert model a backtester reproduces:
 
 - **Sentinel.** `trigger.operator`/`threshold` per run. `grouping.event = SingleAlert`: one alert per triggering run; `AlertPerResult`: one per row, capped at 150 with the 150th a summary (NRT: 30) **(unverified)**. `alert.suppression` stops the whole rule for its duration after an alert. No cross-run dedup: overlapping lookbacks raise duplicates. Incident grouping (`grouping.alert`) is reported, not budgeted.
 - **Microsoft Defender.** One alert per result (`alert.grouping = alert_per_event`); one per run with `single_alert`, which does not merge alerts across runs. A cap of 150 per run and deduplication of runs that see the same entities **(unverified)**. Saving a rule raises real alerts over the past 30 days, so a backtest never creates one.
-- **Splunk** (`platform::splunk::1.0`). `trigger.condition`, `comparator` and `threshold` per run; `trigger.type = once`: one notable per run, else one per result; `trigger.throttling` (`fields`, `duration`) per group, statefully, a result that lacks a throttling field being one group of the empty value **(unverified)**; `trigger.custom_condition` appended to the replayed search. Relative time modifiers are reproduced by `now = t`. A later block revision brings its own extraction with the same semantics.
+- **Splunk** (`platform::splunk::1.0`). `trigger.condition`, `comparator` and `threshold` per run; `trigger.type = once`, or no `trigger.type` (Splunk's default `alert.digest_mode = 1`, which a deploy that sets no type leaves in place): one notable per run that returns a result; any other type: one per result; `trigger.throttling` (`fields`, `duration`) per group, statefully, a result that lacks a throttling field being one group of the empty value **(unverified)**; `trigger.custom_condition` appended to the replayed search. Relative time modifiers are reproduced by `now = t`. A later block revision brings its own extraction with the same semantics.
 - **Elastic.** Kibana's own: `scheduling.max_alerts` per run, threshold, new terms, EQL sequences, `suppression`, and document dedup across overlapping runs (none for ES|QL results without `_id`). `building_block` rules, and the building-block alerts of EQL sequences, do not count.
 - **Google SecOps.** The test rule's own, with `options.suppression_window`. Detections count only when the block's `alerting` is on in the measured strategy; otherwise they are reported as `detections` and not budgeted. A day past 10,000 detections for one rule version is `would_deactivate`.
 - **Datadog.** `cases[].condition` on aggregates per `detection.window` and `group_by`; an open signal per `signal.group_by` absorbs matches within `signal.keep_alive` (default 1h), until `signal.max_duration` (default 1d). `new_value` and `sequence` (per entity over `detection.steps[].window` and `within`) are estimated; scheduled rules (`schedule.rrule`) run at their recurrences.
@@ -895,3 +898,4 @@ opentide backtest --calibrate --platform elastic --window 30d
 | 1.7 | 2026-12-14 | Clarifications from the final implementation review of opentide#3764: a cron hour step that selects one hour (`2/24`) is fixed to a local hour; no recurrence run's local time is before `schedule.start`'s; an `HOURLY`, `MINUTELY` or `SECONDLY` recurrence with `INTERVAL` over 1 is `unsupported` where the zone changes its offset between the day before `schedule.start` and the window's end, naming the change. No change to a valid file or to any fixture's expected result. |
 | 1.8 | 2026-12-14 | Clarifications from the implementation reviews of opentide#3772, #3773, #3779 and #3780: a tenant the block's `tenants` list no longer names is `skipped` (`retired`); an SDK names a job that may remain on its error (`jobs`); `--samples` keeps at most 20 keys, counted exactly, and a cached measurement holding them is owner-readable only; calibration takes the deployed version by first-parent commit time, gives `history_unavailable` where history does not reach the window's start, and defines its absolute error and percentile interpolation. No change to a valid file or to any fixture's expected result. |
 | 1.9 | 2026-12-15 | From the live test of opentide's Elastic backtester: a `[tenants.backtest]` credential is not assumed read-only; the native plan is tried with it, a privilege refusal (`403`) falls back to replay or estimate, or `unsupported` with the reason where the rule has no replay, never `unreachable`; a `401` stays `unreachable`. No change to a valid file or to any fixture's expected result. |
+| 1.10 | 2026-12-15 | From the live tests of opentide's Graylog and Splunk backtesters (opentide#3809): a rule whose whole output does not count as an alert (Graylog `alert: false`, an Elastic `building_block` rule, Google SecOps with alerting off) is `skipped` with the new reason `not_counted`, and nothing is sent or gated; the new note `retention_unknown` says a retention asked for could not be read, so the window is not clipped; a Splunk rule with no `trigger.type` is one notable per run, as Splunk's default digest mode deploys it. No change to a valid file; a Splunk rule with no `trigger.type` counts one alert per run that returns a result instead of one per result. |
