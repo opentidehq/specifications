@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## backtest 1.10
+
+- A rule whose whole output does not count as an alert is `skipped` (`not_counted`): nothing is sent or gated.
+
 ## backtest 1.9
 
 - A `[tenants.backtest]` credential is not assumed read-only: the native plan is tried, and a privilege refusal falls back to replay or estimate, or `unsupported` where the rule has no replay; never `unreachable` when no search was refused.

@@ -1,6 +1,6 @@
 ---
 spec: backtest
-version: "1.9"
+version: "1.10"
 schema_id: backtest.policy::1.0
 status: normative
 supersedes: null
@@ -499,6 +499,8 @@ A budget counts what reaches the SOC's queue. Each platform's unit:
 | `sentinel_one` | Alerts | — |
 | `carbon_black_cloud` | Alerts | Raw watchlist hits |
 
+A rule whose whole output is in the right-hand column (a Graylog definition with `alert: false`, an Elastic `building_block` rule, a Google SecOps rule with alerting off in the measured strategy) is `skipped` (`not_counted`): no query is sent and nothing is gated. Output that does not count inside a rule that does (the building-block alerts of an EQL sequence) is left out of its count.
+
 Every severity counts. A team that does not triage informational alerts gives them their own
 override (`breach = "off"`, [The complete file](#the-complete-file)).
 
@@ -595,7 +597,7 @@ Each rule × tenant result has exactly one status. The first that applies, from 
 
 | Status | When | Level |
 |--------|------|-------|
-| `skipped` | Nothing to measure: the compiled rule is identical on base and head (`reason: unchanged`), or the change retires the rule (`reason: retired`) ([Adopting the gate](#adopting-the-gate)). No query sent. | `off` |
+| `skipped` | Nothing to measure: the compiled rule is identical on base and head (`reason: unchanged`), the change retires the rule (`reason: retired`) ([Adopting the gate](#adopting-the-gate)), or nothing the rule raises counts as an alert ([What counts as an alert](#what-counts-as-an-alert); `reason: not_counted`). No query sent. | `off` |
 | `unreachable` | The tenant could not be queried: credentials refused, network, platform error. | `unmeasured` |
 | `unsupported` | No backtest for the platform, the rule's type, or its schedule ([Schedules and runs](#schedules-and-runs)). | `info` |
 | `would_deactivate` | The platform would have disabled the rule: a guardrail was crossed ([The alert model](#the-alert-model)). Never excepted. | `breach` (`estimated_breach` when `estimated`), but never below `warning` |
@@ -697,7 +699,7 @@ The `--json` envelope's `data`:
 }
 ```
 
-- `reason` is set for `skipped` (`unchanged`, `retired`). `plan` is `native`, `folded`, `per_run`
+- `reason` is set for `skipped` (`unchanged`, `retired`, `not_counted`). `plan` is `native`, `folded`, `per_run`
   or `estimate` ([Execution plans](#execution-plans)). `interval` is `{"daily_mean": {"low": …, "high": …}, "daily_peak": {…}}`
   for a sampled result. `exception` is `{"name": …, "owner": …, "expires": …}` when one applies or
   is noted. `lower_bound` and `notes` take the values of [Completeness](#completeness). `budget.from` names, per key,
@@ -895,3 +897,4 @@ opentide backtest --calibrate --platform elastic --window 30d
 | 1.7 | 2026-12-14 | Clarifications from the final implementation review of opentide#3764: a cron hour step that selects one hour (`2/24`) is fixed to a local hour; no recurrence run's local time is before `schedule.start`'s; an `HOURLY`, `MINUTELY` or `SECONDLY` recurrence with `INTERVAL` over 1 is `unsupported` where the zone changes its offset between the day before `schedule.start` and the window's end, naming the change. No change to a valid file or to any fixture's expected result. |
 | 1.8 | 2026-12-14 | Clarifications from the implementation reviews of opentide#3772, #3773, #3779 and #3780: a tenant the block's `tenants` list no longer names is `skipped` (`retired`); an SDK names a job that may remain on its error (`jobs`); `--samples` keeps at most 20 keys, counted exactly, and a cached measurement holding them is owner-readable only; calibration takes the deployed version by first-parent commit time, gives `history_unavailable` where history does not reach the window's start, and defines its absolute error and percentile interpolation. No change to a valid file or to any fixture's expected result. |
 | 1.9 | 2026-12-15 | From the live test of opentide's Elastic backtester: a `[tenants.backtest]` credential is not assumed read-only; the native plan is tried with it, a privilege refusal (`403`) falls back to replay or estimate, or `unsupported` with the reason where the rule has no replay, never `unreachable`; a `401` stays `unreachable`. No change to a valid file or to any fixture's expected result. |
+| 1.10 | 2026-12-15 | From the live test of opentide's Graylog backtester (opentide#3809): a rule whose whole output does not count as an alert (Graylog `alert: false`, an Elastic `building_block` rule, Google SecOps with alerting off) is `skipped` with the new reason `not_counted`; nothing is sent or gated. No change to a valid file or to any fixture's expected result. |
