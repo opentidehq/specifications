@@ -10,11 +10,11 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## platform-graylog 1.3
 
-- From a live Graylog 7.2.2 run of `opentide drift`: an aggregation's `config.event_limit: 0` and a template provider's `exclude_empty_fields: true` are Graylog's defaults, in sync only when not sent and held exactly. Recorded fixtures (`recorded_*`).
+- From a live Graylog 7.2.2 run of `opentide drift`: an aggregation's `config.event_limit: 0` and a `field_spec` provider's `exclude_empty_fields: true` are Graylog's defaults, in sync only when not sent and held at that value. Recorded fixtures (`recorded_*`).
 
 ## platform-harfanglab 1.9
 
-- A `DELETE` answered with a 404 that has a JSON `detail` is `skipped`, already gone; any other 404 fails the rule.
+- A `DELETE` answered with a 404 whose JSON has a string `detail` is `skipped`, already gone; any other 404 fails the rule.
 
 ## backtest 1.12
 
