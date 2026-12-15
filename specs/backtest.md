@@ -1,6 +1,6 @@
 ---
 spec: backtest
-version: "1.11"
+version: "1.12"
 schema_id: backtest.policy::1.0
 status: normative
 supersedes: null
@@ -166,7 +166,7 @@ expires = 2027-01-15
 |-----|------|---------|---------|
 | `daily_mean` | finite number ≥ 0 | `5` | Mean alerts a day over the effective window. |
 | `daily_peak` | integer ≥ 0 | `25` | Alerts on the busiest whole UTC day. Catches a bursty rule that a mean hides. MUST be ≥ `daily_mean` once resolved. |
-| `max_increase` | finite number ≥ 0 | not set | How many alerts a day a change may add to `daily_mean` over the rule's base version on the same tenant and window. Not checked for a rule, or a tenant, with no base, or whose base has no counts (`unreachable` or `unsupported`). A base that is a lower bound is used as measured: the rise it gives can only be overstated. |
+| `max_increase` | finite number ≥ 0 | not set | How many alerts a day a change may add to `daily_mean` over the rule's base version on the same tenant and window. Not checked for a rule, or a tenant, with no base, or whose base has no counts (`unreachable` or `unsupported`). A base that is a lower bound is used as measured: the rise it gives can only be overstated. A cut base under a `<`, `<=`, `==` or `!=` trigger is no bound ([Completeness](#completeness)), and `max_increase` is not checked against it. |
 | `breach` | level | `"warning"` | The level of a result over this budget. `"off"` still evaluates every limit; a breach is `over` at level `off`. |
 | `unmeasured` | level | as `breach` | The level of a result that could not be counted reliably: `incomplete` or `unreachable` ([Statuses and levels](#statuses-and-levels)). |
 | `estimated_breach` | level | as `breach` | The level of an over-budget result whose fidelity is `estimated`. Never above `breach`. |
@@ -572,6 +572,12 @@ lists the reasons it may be too low; when it is not empty the count is a lower b
 A lower bound that is already over budget is `over`: more data can only make it worse. One within
 budget is `incomplete`, at `unmeasured`.
 
+That holds while a run's trigger can only be met by more rows (`>`, `>=`, or no threshold). Under a
+`<`, `<=`, `==` or `!=` trigger a cut read can add an alert as well as drop one, so its count is no
+bound at all: the result is `incomplete`, at `unmeasured`, over budget or not; `lower_bound` still
+names the cut; reports do not mark the count as "at least"; and it is not used as a base for
+`max_increase` or `grandfathered`, nor to fill an exception's headroom.
+
 A result's `notes` say what else a reader should know. None of them makes the count a lower bound:
 
 | Note | Meaning |
@@ -905,3 +911,4 @@ opentide backtest --calibrate --platform elastic --window 30d
 | 1.9 | 2026-12-15 | From the live test of opentide's Elastic backtester: a `[tenants.backtest]` credential is not assumed read-only; the native plan is tried with it, a privilege refusal (`403`) falls back to replay or estimate, or `unsupported` with the reason where the rule has no replay, never `unreachable`; a `401` stays `unreachable`. No change to a valid file or to any fixture's expected result. |
 | 1.10 | 2026-12-15 | From the live tests of opentide's Graylog and Splunk backtesters (opentide#3809): a rule whose whole output does not count as an alert (Graylog `alert: false`, an Elastic `building_block` rule, Google SecOps with alerting off) is `skipped` with the new reason `not_counted`, and nothing is sent or gated; the new note `retention_unknown` says a retention asked for could not be read, so the window is not clipped; a Splunk rule with no `trigger.type` is one notable per run, as Splunk's default digest mode deploys it. No change to a valid file; a Splunk rule with no `trigger.type` counts one alert per run that returns a result instead of one per result. |
 | 1.11 | 2026-12-15 | From the live test of opentide's Elastic backtester: an Elastic run reads `[t − lookback, t]`, its end instant included, as Kibana's `lte` range filter does, and a replay does the same. No change to a valid file or to any fixture's expected result. |
+| 1.12 | 2026-12-15 | From opentide#3825: a cut read under a `<`, `<=`, `==` or `!=` trigger is not a lower bound, since fewer rows can add an alert as well as drop one; such a result is `incomplete` whatever its count, and is never a base for `max_increase` or `grandfathered`. No change to a valid file; a cut result of such a rule that was `over` is `incomplete`. |
