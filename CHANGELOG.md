@@ -8,6 +8,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - An enabled action's omitted parameter holds the tenant's `alert_actions` value (not `action.email.to`).
 - The order of an update's two requests.
 - Only Splunk's `Could not find object` 404 means not there: a `DELETION` of it is `skipped`; any other 404 is the route.
+- The words Splunk stores as `1` or `0` in a text setting, and only those, equal a held boolean.
 
 ## drift 1.11
 
