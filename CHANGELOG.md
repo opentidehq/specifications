@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## backtest 1.12
+
+- A cut read under a `<`, `<=`, `==` or `!=` trigger is no bound: `incomplete` whatever its count, never a base for `max_increase` or `grandfathered`.
+
 ## backtest 1.11
 
 - An Elastic run reads `[t − lookback, t]`, its end instant included (Kibana's `lte`); a replay does the same.
