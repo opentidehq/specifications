@@ -2590,6 +2590,17 @@ def _defender_column(value: Any, path: str) -> list[CheckError]:
     return [CheckError("microsoft_defender_column", "a column name is a non-blank string", path)]
 
 
+def validate_carbon_black_block(block: dict[str, Any]) -> list[CheckError]:
+    """The platform::carbon_black_cloud::1.0 constraint code a block alone shows (specs/platforms/carbon-black-cloud-1.0.md#constraints).
+
+    `report` was removed in 1.4: each rule is its own report, titled with its `name`. The workspace check
+    `carbon_black_report_collision` is left to opentide.
+    """
+    if "report" in block:
+        return [CheckError("carbon_black_report_removed", "report was removed: the report's title is the rule's name", "configurations.carbon_black_cloud.report")]
+    return []
+
+
 def validate_microsoft_defender_block(block: dict[str, Any]) -> list[CheckError]:
     """The platform::microsoft_defender::1.0 constraint codes (specs/platforms/microsoft-defender-1.0.md#constraints)."""
     base = "configurations.microsoft_defender"
@@ -2752,6 +2763,8 @@ def validate_rule(doc: dict[str, Any], vocabs: dict[str, Vocab]) -> list[CheckEr
         errors.extend(validate_google_secops_block(configurations["google_secops"]))
     if isinstance(configurations, dict) and isinstance(configurations.get("microsoft_defender"), dict):
         errors.extend(validate_microsoft_defender_block(configurations["microsoft_defender"]))
+    if isinstance(configurations, dict) and isinstance(configurations.get("carbon_black_cloud"), dict):
+        errors.extend(validate_carbon_black_block(configurations["carbon_black_cloud"]))
     if isinstance(configurations, dict) and isinstance(configurations.get("exabeam"), dict):
         errors.extend(validate_exabeam_block(configurations["exabeam"], doc.get("name")))
     if isinstance(configurations, dict) and isinstance(configurations.get("datadog"), dict):
@@ -2857,6 +2870,7 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "rule-microsoft-defender-entity-field.yaml": "microsoft_defender_entity_mapping",
     "rule-microsoft-defender-action-target.yaml": "microsoft_defender_action_target",
     "rule-microsoft-defender-unknown-key.yaml": "unknown_field",
+    "rule-carbon-black-report.yaml": "carbon_black_report_removed",
     "rule-microsoft-defender-entity-identifiers.yaml": "microsoft_defender_entity_identifier",
     "rule-microsoft-defender-custom-details-limit.yaml": "microsoft_defender_custom_details_limit",
     "rule-microsoft-defender-placeholder-limit.yaml": "microsoft_defender_placeholder_limit",

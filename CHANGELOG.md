@@ -12,6 +12,21 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - A `DELETION` reads the definition first, as Graylog answers 204 to the `DELETE` of an id it does not have: a `404` `Event definition <id> doesn't exist` sends no `DELETE`, removes the binding and is `skipped`, already gone; any other failed read fails the rule and keeps the binding.
 - The not-found signal, for drift and deploy, is that exact message under a `404`.
 
+## platform-carbon-black-cloud 1.4
+
+One rule, one report ([RFC 0032](rfcs/0032-carbon-black-one-rule-one-report.md), [opentide#3619](https://github.com/opentidehq/opentide/issues/3619)). Breaking: a block that sets `report` no longer validates.
+
+- `report` is removed from the block. A block that sets it fails `carbon_black_report_removed`; migration removes the key.
+- The report's title is the rule's trimmed `name`, and it holds exactly one IOC, the rule's (`id` `metadata.uuid`, `values` the query). An update replaces `iocs_v2`, `description`, `tags` and `severity`: no merged tags, no severity that only rises.
+- Two rules that would deploy to one report (same trimmed `name`, same watchlist, a tenant both reach) fail `carbon_black_report_collision`.
+- Reports shared before 1.4: a deploy takes the rule's IOC out of every other report of the watchlist that holds it, and deletes a report it leaves empty (warnings `report_ioc_removed`, `report_auto_deleted`).
+- A report the watchlist refuses after its create is deleted again; when that fails, the failure names its id ([opentide#3682](https://github.com/opentidehq/opentide/issues/3682)).
+- Drift: a foreign IOC in the rule's report is `drifted`. Fixtures: `fixtures/invalid/rule-carbon-black-report.yaml`; in `fixtures/drift/carbon_black_cloud/`, the shared-report cases are replaced by foreign-IOC cases (`another_ioc_*`, `disabled_report_holds_another_ioc`, `ioc_member_set_on_the_tenant`), copied from opentide#3920.
+
+## drift 1.12
+
+- Carbon Black Cloud's shared-report deploy defect is fixed: reports are no longer shared (platform-carbon-black-cloud 1.4).
+
 ## platform-splunk 1.4
 
 - From a live Splunk Enterprise 10.6.1.1 run of `opentide drift`: every setting the compile can emit has a default when the block omits it, restored where the tenant holds another non-empty value; `actions` is compared as a set.
