@@ -1,6 +1,6 @@
 ---
 spec: drift
-version: "1.11"
+version: "1.12"
 schema_id: drift.policy::1.0
 status: normative
 supersedes: null
@@ -345,7 +345,7 @@ A deploy defect is a field the deploy never repairs: its write leaves the field 
 | `elastic` | Fixed ([opentide#3582](https://github.com/opentidehq/opentide/pull/3582)): with an `actions` or `exceptions` table, a field it no longer sends is not copied back, so the `PUT` drops it and the check sees the difference. |
 | `elastic` | Fixed ([opentide#3611](https://github.com/opentidehq/opentide/pull/3611), was [#3600](https://github.com/opentidehq/opentide/issues/3600)): omitted block keys must be empty or Kibana's documented default (`max_signals` 100, `interval` 5m, `from` now-6m, `to` now); Kibana's `required_fields[].ecs` is ignored; a top-level `false` is not empty. |
 | `harfanglab` | Fixed ([opentide#3583](https://github.com/opentidehq/opentide/pull/3583)): a YARA file is created with the uuid as its `id` and put and deleted at `YaraFile/<uuid>/`. |
-| `carbon_black_cloud` | Open ([opentide#3619](https://github.com/opentidehq/opentide/issues/3619)): rules sharing a report overwrite its description, so they can never all be in sync. |
+| `carbon_black_cloud` | Fixed ([opentide#3619](https://github.com/opentidehq/opentide/issues/3619)): rules sharing a report overwrote its description, so they could never all be in sync. Reports are no longer shared: each rule is its own report, holding its IOC alone ([carbon-black-cloud-1.0](platforms/carbon-black-cloud-1.0.md) 1.4). |
 
 A platform's `drift` capability is `yes` only once its read-back and parity fixtures have landed and the defects on its row are fixed ([platforms](platforms/index.md#platform-capability-matrix)).
 
@@ -623,3 +623,4 @@ opentide drift fix --to tenant --platform sysdig --yes
 | 1.9 | 2026-12-13 | Fix rows gain `result: not_attempted`: a deploy starts only if every other object it sends is in sync, in flight, fixed toward the tenant or written back whole in the run, and no deploy starts when the write-back is not applied. Reverse fixtures may be `{field, held, refused}` (`refused` is opentide's `reason_code`), with optional `index` and `variant`; `text` is what the mapping writes and compiles back to a value equal to `held` under the field's comparison. Fix rows gain `reason_code` and `reason` for `not_expressible`, `reported`, `failed` and `not_attempted`. A partly expressible finding writes what it can and is `not_expressible`; a failed write is `failed`. Two findings writing one field differently are both `not_expressible`, not `conflict`. A run in both directions applies the write-back first and deploys from what it leaves. From the implementation reviews of opentide#3678 and the `drift fix --to repository` wiring plan. Neither `drift fix` nor its JSON has shipped in a release. |
 | 1.10 | 2026-12-14 | A write-back the validate gate refuses leaves its `write_back` fixes `not_attempted` (not `planned`), the blamed findings naming the diagnostics in `reason`, in a dry run too. The objects a deploy sends are those its own plan sends to its tenant. `not_attempted` wins over `not_expressible`. From the review of the `drift fix --to repository` wiring (opentide#3700). |
 | 1.11 | 2026-12-15 | Splunk's deploy defect of omitted settings is fixed; the members Splunk leaves to the tenant are its keys the compile never emits and the action parameters [splunk-1.0](platforms/splunk-1.0.md#drift-read-back) 1.4 names. |
+| 1.12 | 2026-12-16 | Carbon Black Cloud's shared-report deploy defect is fixed: a rule is its own report, holding its IOC alone, and a foreign IOC in it is `drifted` ([carbon-black-cloud-1.0](platforms/carbon-black-cloud-1.0.md) 1.4, [RFC 0032](../rfcs/0032-carbon-black-one-rule-one-report.md)). |

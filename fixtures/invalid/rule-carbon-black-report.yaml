@@ -1,0 +1,23 @@
+# A block that still names its report (removed in platform-carbon-black-cloud 1.4).
+# Expected constraint code: carbon_black_report_removed.
+name: Carbon Black invalid block (rule-carbon-black-report.yaml)
+metadata:
+  uuid: 00000000-0000-4000-8003-0000000000cb
+  schema: rule::1.0
+  version: 1
+  created: "2026-01-01"
+  modified: "2026-01-02"
+  tlp: clear
+  author: Detection Engineering
+description: |
+  Invalid Carbon Black Cloud block fixture.
+response:
+  alert_severity: High
+configurations:
+  carbon_black_cloud:
+    enabled: true
+    schema: platform::carbon_black_cloud::1.0
+    status: STAGING
+    query: process_name:cmd.exe
+    watchlist: opentide
+    report: Shared detections
