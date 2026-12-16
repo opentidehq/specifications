@@ -2,6 +2,16 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-sentinel 1.5
+
+- A `DELETION` reads the rule first, as ARM answers the `DELETE` of a rule the workspace does not hold with `204`: ARM's not-found sends no `DELETE` and is `skipped`, already gone; any other failed read fails the rule.
+- ARM's not-found, for drift and deploy, needs `not found` in the message and the rule id as `'<id>'` or `/<id>'`; a `NotFound` that only quotes the request's path is the route's.
+
+## platform-graylog 1.4
+
+- A `DELETION` reads the definition first, as Graylog answers 204 to the `DELETE` of an id it does not have: a `404` `Event definition <id> doesn't exist` sends no `DELETE`, removes the binding and is `skipped`, already gone; any other failed read fails the rule and keeps the binding.
+- The not-found signal, for drift and deploy, is that exact message under a `404`.
+
 ## platform-splunk 1.4
 
 - From a live Splunk Enterprise 10.6.1.1 run of `opentide drift`: every setting the compile can emit has a default when the block omits it, restored where the tenant holds another non-empty value; `actions` is compared as a set.
