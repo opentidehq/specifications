@@ -1,6 +1,6 @@
 ---
 spec: platform-sentinel
-version: "1.4"
+version: "1.5"
 schema_id: platform::sentinel::1.0
 status: normative
 supersedes: null
@@ -185,8 +185,12 @@ The Sent column is the duration. An implementation MAY zero-pad the time fields 
 | Block status strategy | Sentinel result |
 |-----------------------|-----------------|
 | `DISABLEMENT` | Rule updated with `enabled: false` |
-| `DELETION` | Analytics rule deleted by `metadata.uuid` |
+| `DELETION` | Read first: the `GET` of the rule by `metadata.uuid` a write makes, as ARM answers the `DELETE` of a rule the workspace does not hold with `204`. Held: the analytics rule is deleted by `metadata.uuid`. ARM's not-found for the rule ([below](#not-found)): no `DELETE`, and the rule is `skipped`, already gone ([deployment](../deployment.md)). Any other failed read fails the rule and sends no `DELETE` |
 | any other | Rule created or updated with `enabled: true` |
+
+#### Not found
+
+ARM's answer for a rule the workspace does not hold is a `404` whose `error.code` is `ResourceNotFound` or `NotFound` and whose `error.message` contains `not found` and the rule id as a token of its own, `'<id>'` or `/<id>'` (ARM's `The Resource '…/alertRules/<id>' under resource group '<group>' was not found.`, Sentinel's `Alert rule with id '<id>' was not found.`), each compared without regard to case. Any other `404` is the route's: a parent's code (`ResourceGroupNotFound`, `SubscriptionNotFound`, `ParentResourceNotFound`, `WorkspaceNotFound`), a body that is not an ARM error, a message that names another resource or none, or one that only quotes the request's path. Those words under another status are not a missing rule either. A `DELETION` and the [drift read-back](#drift-read-back) read the same signal.
 
 The rule display name is the Tide rule `name`. The description is the Tide rule `description`. Severity prefers `alert.severity`, then `response.alert_severity`.
 
@@ -195,7 +199,7 @@ The rule display name is the Tide rule `name`. The description is the Tide rule 
 How [drift](../drift.md) reads a rule back. It only reads.
 
 - **Endpoint.** `GET https://management.azure.com/subscriptions/<subscription>/resourceGroups/<group>/providers/Microsoft.OperationalInsights/workspaces/<workspace>/providers/Microsoft.SecurityInsights/alertRules/<uuid>?api-version=2025-10-01-preview`, the read a deploy makes before its `PUT`, by the rule id deployment state records (`metadata.uuid`).
-- **Not found.** A `404` is `missing` only when `error.code` is `ResourceNotFound` or `NotFound` and `error.message` contains the rule id, both compared without regard to case. Any other `404` (a workspace or resource group that does not exist, a route) is `not_reached` ([opentide#3630](https://github.com/opentidehq/opentide/pull/3630)). A `401` or `403` is `not_reached` for the rest of the tenant; a `5xx` is `unavailable`; any other status is `refused`; a `2xx` that is not JSON is `unreadable`. Never `in_sync`.
+- **Not found.** A `404` is `missing` only when it is ARM's [not-found](#not-found) for the rule. Any other `404` (a workspace or resource group that does not exist, a route) is `not_reached` ([opentide#3630](https://github.com/opentidehq/opentide/pull/3630)). A `401` or `403` is `not_reached` for the rest of the tenant; a `5xx` is `unavailable`; any other status is `refused`; a `2xx` that is not JSON is `unreadable`. Never `in_sync`.
 - **Answer.** The ARM resource, `kind` and `properties`. The verdict is the deploy's own check, `holds`: a `PUT` replaces the whole rule, so every member the body sends has the same value on the tenant, and every other member held is one ARM writes itself (`etag`, `id`, `name`, `type`, `systemData`, `properties.lastModifiedUtc`), is empty (`null`, `false`, `""`, `[]`, `{}`), or is ARM's default trigger (`triggerOperator` `GreaterThan`, `triggerThreshold` `0`). A member the block once set and no longer sets, still held with a value, is a difference. `queryFrequency`, `queryPeriod`, `suppressionDuration`, and `groupingConfiguration.lookbackDuration` are compared by their seconds (`PT1H` equals `PT01H00M00S`). `enabled` must be answered. A placeholder in the compiled body stands for the value the tenant holds at that path.
 - **Disablement.** The expectation is `enabled: false` in the body the deploy sends, compared like any other member. An absent rule is `missing`, even when expected disabled: a Sentinel disable is a create-or-replace `PUT`, which creates the rule.
 - **Deletion.** As in [drift](../drift.md#the-expectation): a rule absent is in sync, a rule held is `lingering`.
@@ -275,3 +279,4 @@ Fixture: [fixtures/platforms/sentinel.yaml](../../fixtures/platforms/sentinel.ya
 | 1.2 | 2026-11-03 | `alert.techniques` takes [ATT&CK v18](#attck-techniques) technique and sub-technique ids only, the version Sentinel is aligned to: the active techniques and sub-techniques of the ATT&CK 18.1 Enterprise, Mobile, and ICS matrices. The list is Sentinel's, not the `att&ck` vocabulary's. Deploy sends sub-technique ids in `subTechniques` and their parents in `techniques` ([opentide#686](https://github.com/opentidehq/opentide/issues/686)). A non-structural narrowing: schema id unchanged. |
 | 1.3 | 2026-11-23 | [ATT&CK techniques](#attck-techniques): `alert.techniques` and `alert.tactics` are sent when set, and the rule's objective's techniques otherwise; they used to be replaced by the objective's. A resolved id newer than v18 is sent as its v18 replacement or parent instead of being left out, and deploy warns for each id it maps or leaves out (opentide#1801, opentide#1810). Schema id unchanged. |
 | 1.4 | 2026-12-13 | Drift read-back: the ARM `GET` by the recorded id, the not-found signal (a `404` with ARM's `ResourceNotFound` or `NotFound` naming the rule id; any other `404` is `not_reached`, opentide#3630), the other statuses, `holds` as the verdict with the members ARM writes and its default trigger, durations by their seconds, and the disablement and deletion expectations ([drift](../drift.md) 1.4). Unverified: that a missing workspace never answers `ResourceNotFound` naming the rule id, ARM's exact code, the answer's shape against a recorded answer, the members ARM writes, the default trigger of other kinds. Fixtures synthetic. Schema id unchanged. |
+| 1.5 | 2026-12-16 | `DELETION` reads the rule first (the `GET` a write makes), as ARM answers the `DELETE` of a rule the workspace does not hold with `204`: ARM's [not-found](#not-found) sends no `DELETE` and is `skipped`, already gone; any other failed read fails the rule ([opentide#3849](https://github.com/opentidehq/opentide/issues/3849)). The not-found signal, of drift and deploy, also needs `not found` in the message and the rule id as a token (`'<id>'` or `/<id>'`), so a `NotFound` that only quotes the request's path is the route's. Unverified, as in 1.4: what a missing or un-onboarded workspace answers. Schema id unchanged. |

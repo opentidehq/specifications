@@ -2,6 +2,20 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-sentinel 1.5
+
+- A `DELETION` reads the rule first, as ARM answers the `DELETE` of a rule the workspace does not hold with `204`: ARM's not-found sends no `DELETE` and is `skipped`, already gone; any other failed read fails the rule.
+- ARM's not-found, for drift and deploy, needs `not found` in the message and the rule id as `'<id>'` or `/<id>'`; a `NotFound` that only quotes the request's path is the route's.
+
+## platform-graylog 1.4
+
+- A `DELETION` reads the definition first, as Graylog answers 204 to the `DELETE` of an id it does not have: a `404` `Event definition <id> doesn't exist` sends no `DELETE`, removes the binding and is `skipped`, already gone; any other failed read fails the rule and keeps the binding.
+- The not-found signal, for drift and deploy, is that exact message under a `404`.
+
+## drift 1.13
+
+- The read endpoints table states Sentinel's and Graylog's tightened not-found signals (platform-sentinel 1.5, platform-graylog 1.4).
+
 ## platform-carbon-black-cloud 1.4
 
 One rule, one report ([RFC 0032](rfcs/0032-carbon-black-one-rule-one-report.md), [opentide#3619](https://github.com/opentidehq/opentide/issues/3619)). Breaking: a block that sets `report` no longer validates.
