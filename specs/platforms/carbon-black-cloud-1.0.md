@@ -1,6 +1,6 @@
 ---
 spec: platform-carbon-black-cloud
-version: "1.3"
+version: "1.4"
 schema_id: platform::carbon_black_cloud::1.0
 status: normative
 supersedes: null
@@ -10,16 +10,21 @@ supersedes: null
 
 ## Summary
 
-`configurations.carbon_black_cloud` is a Carbon Black Cloud Enterprise EDR watchlist report. The detection text is a Lucene query stored as an IOC. Query validation is supported. The IOC id is the Tide rule's `metadata.uuid`. The report is matched by title inside a watchlist that must already exist on the console.
+`configurations.carbon_black_cloud` is a Carbon Black Cloud Enterprise EDR watchlist report. The detection text is a Lucene query stored as an IOC. Query validation is supported. Each rule is its own report: the report's title is the Tide rule's `name`, and it holds exactly one IOC, whose id is the rule's `metadata.uuid` and whose value is the query. Reports are never shared between rules. The report is matched by title inside a watchlist that must already exist on the console.
 
 Shared fields are defined in [platforms](index.md#shared-platform-block).
 
 ## Requirements
 
 - Static validation MUST require a non-blank `query`.
-- `organizations`, `watchlist`, `report`, and `tags` MAY be omitted and still validate.
+- `organizations`, `watchlist`, and `tags` MAY be omitted and still validate.
+- The block has no `report` key (removed in 1.4). A block that sets one MUST fail validation with `carbon_black_report_removed`, an error at `configurations.carbon_black_cloud.report` whose message says the key was removed and that the report's title is the rule's `name`; a generic unknown-key error MUST NOT be reported for it as well. Migration removes the key (`opentide migrate carbon-black-report`).
+- Validation MUST fail with `carbon_black_report_collision`, an error at `configurations.carbon_black_cloud` of each rule involved, when two rules would deploy to one report: their trimmed `name`s are equal and their watchlists (the block's, else the tenant's) are equal on a tenant both blocks reach. Every block with a non-blank `query` counts, whatever its status, because a retirement finds its report by the same title.
 - Registry load MUST accept `organization` as an alias of `organizations`.
 - Deploy MUST collapse newlines in `query` to spaces.
+- The report a deploy writes MUST be titled with the rule's trimmed `name` and MUST hold exactly one IOC: `{"id": <metadata.uuid>, "match_type": "query", "values": [<query>]}`. An update replaces the report's `iocs_v2`, `description`, `tags`, and `severity`; it never merges them with what the tenant holds.
+- Deploy MUST take the rule's IOC out of every other report of the watchlist that holds it (see [Reports shared before 1.4](#reports-shared-before-14)).
+- When the watchlist refuses a report the deploy just created, deploy MUST delete that report, best effort, and fail the rule. If the delete fails too, the failure MUST name the report's id.
 - Deploy MUST refuse to create a report on a watchlist that does not already exist.
 - Legacy external-id keys are invalid. `rule_id_bundle`, `rule_id`, and `rule_id::<tenant>` fail `external_id_in_rule`. Migration removes them as `external_id_unused`; the IOC remains addressed by `metadata.uuid` and the report by title.
 - Severity MUST be taken from `response.alert_severity`. The block has no severity field.
@@ -33,8 +38,21 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 | `query` | string | yes | — | Lucene query. Multiline in YAML. Deploy joins lines with spaces. |
 | `organizations` | list[string] | optional | null | Accepted. The current deployer targets the tenant the run selects and does not filter on this list. |
 | `watchlist` | string | optional | null | Watchlist name. Deploy uses the tenant watchlist when omitted. The watchlist must already exist. |
-| `report` | string | optional | null | Report title. Deploy uses the Tide rule `name` when omitted. |
 | `tags` | list[string] | optional | null | Extra report tags, appended after the tags opentide always writes. |
+
+### Constraints
+
+| Code | Constraint |
+|------|------------|
+| `carbon_black_report_removed` | The block has no `report` key. Through 1.3 it named the report; since 1.4 the report's title is the rule's `name`. Error. Migration removes the key. |
+| `carbon_black_report_collision` | Workspace check: no two rules deploy to one report, that is no two blocks with a non-blank `query` share a trimmed rule `name` and a watchlist (the block's `watchlist`, else the tenant's `setup.watchlist`) on a tenant both reach. Error, on each rule; the message names the other rules. |
+
+| Code | `field_path` |
+|------|--------------|
+| `carbon_black_report_removed` | `report` |
+| `carbon_black_report_collision` | the block |
+
+Paths are under `configurations.carbon_black_cloud`. Fixture: [fixtures/invalid/rule-carbon-black-report.yaml](../../fixtures/invalid/rule-carbon-black-report.yaml).
 
 ### Report tags and severity
 
@@ -62,21 +80,34 @@ The report description is the Tide rule `description`.
 
 | Block status strategy | Carbon Black result |
 |-----------------------|---------------------|
-| `DISABLEMENT` or `DELETION` | The report is deleted when its title is the rule `name`. When the report title is a shared report (`report` names something else) the IOC is removed, and the report is deleted only if that IOC was the last one. |
-| any other | IOC upserted. A missing report is created and attached to the watchlist. An existing report whose title is the Tide rule `name` is updated, and its severity is replaced whenever the mapped score differs. A shared report (the `report` title is not the rule `name`) is updated too, but its severity rises only when the new score is higher. |
+| `DISABLEMENT` or `DELETION` | The report titled with the rule `name` is deleted, whatever IOCs it holds. No report of that title: nothing to do. |
+| any other | A missing report is created with the rule's IOC alone and added to the watchlist. An existing report titled with the rule `name` is replaced: its `iocs_v2` becomes the rule's IOC alone (an IOC of any other id is removed), and its `description`, `tags`, and `severity` become the rule's. A report the tenant already holds as the deploy would send it is not written. |
 
 `metadata.uuid` is the IOC id, so a later deploy replaces that IOC instead of adding a second one.
+
+The create is a `POST .../reports`, then a `PUT .../watchlists/{id}` that adds the new report's id to the watchlist's `report_ids`. A report the watchlist does not list is one no later deploy finds, so when the `PUT` fails the deploy deletes the report it created (`DELETE .../reports/{id}`) and fails the rule with the `PUT`'s error. When that delete fails too, the failure names the report's id, which no deployment state keeps.
+
+#### Reports shared before 1.4
+
+Through 1.3 a block's `report` could name a report other rules used too, so one report held several rules' IOCs. After 1.4 such a rule deploys to its own report on its next deploy, and the old report would still hold its IOC, so the rule would alert twice. On every deploy of a rule, whatever its status, deploy MUST:
+
+1. read every report of the watchlist (it reads them all to find the rule's own);
+2. in each report other than the rule's own that holds an IOC whose id is the rule's `metadata.uuid`, remove that IOC (`PUT .../reports/{id}`, the report otherwise as held);
+3. delete such a report (`DELETE .../reports/{id}`) when it is left with no IOC.
+
+Each such change is reported as an unraised warning naming the report: `report_ioc_removed` when the report keeps other IOCs, `report_auto_deleted` when it was deleted. This happens after the rule's own report is written, so the rule is never without a report that alerts. A report titled with another rule's `name` that holds this rule's IOC is that other rule's report: its own deploy also removes the foreign IOC, and either deploy leaves the same result.
 
 ### Drift read-back
 
 How [drift](../drift.md) reads a rule back. It only reads.
 
-- **Endpoint.** `GET /threathunter/watchlistmgr/v3/orgs/{org_key}/watchlists`, the watchlist by name (the last match), then `GET .../reports/{id}` for each of its `report_ids`. The rule is the report whose `title` is the rule's report name; its IOC is the `iocs_v2` entry whose `id` is the rule's uuid.
+- **Endpoint.** `GET /threathunter/watchlistmgr/v3/orgs/{org_key}/watchlists`, the watchlist by name (the last match), then `GET .../reports/{id}` for each of its `report_ids`. The rule is the report whose `title` is the rule's trimmed `name` (the last of that title); its IOC is the `iocs_v2` entry whose `id` is the rule's uuid.
 - **Expected body.** Drift compares against the compiler's deploy body, not the dry run's writes.
 - **Not found.** There is no per-rule signal: absent means no report of that title, or no watchlist. A `404` on the watchlist listing is `not_reached`; a `404` on a listed report is `unreadable`; `401` and `403` are `not_reached`.
 - **Shapes.** Listing: `{results: [{id, name, report_ids}]}`. Report: `{id, title, description, severity, tags, timestamp, iocs_v2: [{id, match_type, values, field, link}], link, visibility}`.
 - **Disablement.** The disable deletes, so a rule expected disabled is in sync only when absent.
-- **Shared reports.** Rules that share a report overwrite its description, so they can never all be in sync ([opentide#3619](https://github.com/opentidehq/opentide/issues/3619), a [deploy defect](../drift.md#deploy-defects)).
+- **One IOC.** The rule's report holding any IOC besides the rule's own is `drifted`, with an `added` difference at `iocs_v2.<that IOC's id>`; the deploy replaces `iocs_v2`. The report is compared with its IOCs keyed by id, so their order is never a difference.
+- **The rule's IOC in another report.** A report reached by another title is not the rule's, and is not part of the rule's verdict: the deploy removes the rule's IOC from it ([Reports shared before 1.4](#reports-shared-before-14)).
 - **Unverified.** The shapes beyond the deploy code; the members a real tenant adds; the report `404` body; `429`; the number forms of `severity` and `timestamp`.
 
 The fixtures of this read-back are synthetic: no recorded Carbon Black Cloud answer exists, and the read-back is implemented but not qualified (the platform's `drift` capability stays `no`).
@@ -94,7 +125,7 @@ The fixtures of this read-back are synthetic: no recorded Carbon Black Cloud ans
 | Field | Default |
 |-------|---------|
 | `watchlist` | tenant setup `watchlist` |
-| `report` | Tide rule `name` |
+| Report title | Tide rule `name`, trimmed |
 | Severity | `response.alert_severity`, else `Low` |
 | IOC id | `metadata.uuid` |
 
@@ -108,7 +139,6 @@ configurations:
     status: STAGING
     query: process_name:cmd.exe
     watchlist: opentide
-    report: Suspicious command processor
     tags:
       - windows
       - execution
@@ -124,3 +154,4 @@ Fixture: [fixtures/platforms/carbon-black-cloud.yaml](../../fixtures/platforms/c
 | 1.1 | 2026-10-16 | `rule_id_bundle` is removed. Legacy external-id keys fail `external_id_in_rule`, and migration removes them as `external_id_unused` ([RFC 0010](../../rfcs/0010-deployment-external-ids.md)). Identity stays `metadata.uuid` for the IOC and the title for the report. Schema id unchanged. |
 | 1.2 | 2026-12-04 | The block table names its model (`CarbonBlackConfig`), so opentide's field descriptions are checked against it. `organizations` has no `organization` alias: opentide refuses that key as an unknown field. Schema id unchanged. |
 | 1.3 | 2026-12-13 | Drift read-back: the watchlist, report and IOC reads, the compiler's deploy body as the expectation, the not-found signal (none per rule), the shapes, and the disablement expectation (a disable deletes). Rules sharing a report are an open deploy defect ([drift](../drift.md) 1.4). Unverified: shapes beyond the deploy code, members a real tenant adds, the report `404` body, `429`, number forms. Fixtures synthetic. Schema id unchanged. |
+| 1.4 | 2026-12-16 | One rule, one report ([RFC 0032](../../rfcs/0032-carbon-black-one-rule-one-report.md), [opentide#3619](https://github.com/opentidehq/opentide/issues/3619)): `report` is removed, and a block that sets it fails `carbon_black_report_removed`; migration removes the key. The report's title is the rule's `name`, and it holds exactly one IOC, the rule's: an update replaces `iocs_v2`, `tags`, and `severity` (no merged tags, no severity that only rises). Two rules that would deploy to one report fail `carbon_black_report_collision`. A deploy removes the rule's IOC from any other report of the watchlist and deletes a report it leaves empty. A report the watchlist refuses is deleted again, its id named when that fails ([opentide#3682](https://github.com/opentidehq/opentide/issues/3682)). Drift: a foreign IOC in the rule's report is `drifted`; the shared-report deploy defect is fixed ([drift](../drift.md) 1.12). Schema id unchanged, as in 1.1. |
