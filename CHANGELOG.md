@@ -2,6 +2,14 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-sysdig 1.19
+
+- Deleting a binding reads the rule first: a `404` is the rule gone only when the rule-name lookup answers a list without its id. Then no policy is left, no `DELETE` is sent, the binding is removed, and the rule is `skipped`, already gone. A failed read or lookup fails the rule with nothing written.
+
+## platform-google-secops 1.6
+
+- A `DELETION`'s `NOT_FOUND` is confirmed against the instance's rule list, every page: only a list without the rule is `skipped`, already gone; a list that names it or fails fails the rule and keeps the binding. A `404` without Google's envelope fails the rule.
+
 ## platform-sentinel 1.5
 
 - A `DELETION` reads the rule first, as ARM answers the `DELETE` of a rule the workspace does not hold with `204`: ARM's not-found sends no `DELETE` and is `skipped`, already gone; any other failed read fails the rule.
