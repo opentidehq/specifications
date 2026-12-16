@@ -11,7 +11,7 @@ One rule, one report ([RFC 0032](rfcs/0032-carbon-black-one-rule-one-report.md),
 - Two rules that would deploy to one report (same trimmed `name`, same watchlist, a tenant both reach) fail `carbon_black_report_collision`.
 - Reports shared before 1.4: a deploy takes the rule's IOC out of every other report of the watchlist that holds it, and deletes a report it leaves empty (warnings `report_ioc_removed`, `report_auto_deleted`).
 - A report the watchlist refuses after its create is deleted again; when that fails, the failure names its id ([opentide#3682](https://github.com/opentidehq/opentide/issues/3682)).
-- Drift: a foreign IOC in the rule's report is `drifted`. Fixtures: the shared-report cases are replaced by foreign-IOC cases; `fixtures/invalid/rule-carbon-black-report.yaml`.
+- Drift: a foreign IOC in the rule's report is `drifted`. Fixtures: `fixtures/invalid/rule-carbon-black-report.yaml`; in `fixtures/drift/carbon_black_cloud/`, the shared-report cases are replaced by foreign-IOC cases (`another_ioc_*`, `disabled_report_holds_another_ioc`, `ioc_member_set_on_the_tenant`), copied from opentide#3920.
 
 ## drift 1.12
 

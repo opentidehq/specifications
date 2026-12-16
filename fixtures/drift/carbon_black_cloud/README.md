@@ -8,13 +8,12 @@ written from the Python suite's mocks), and the connector's own deploy code
 adds to a report or an IOC (`link`, `field`, `visibility`, others) is not
 established; see "Unverified" in the pull request that added them.
 
-Copied from [opentidehq/opentide](https://github.com/opentidehq/opentide) at commit `70f2bac1e76e2501d309f8ef69046e3b59bd001b` (`development`), `crates/opentide-connectors/tests/fixtures/drift/carbon_black_cloud/`. The only change is in `expected/`: each file is rewritten to the `state` form of [drift 1.6](../../../specs/drift.md#fixtures) (`state` replaces `in_sync`; `differences` is non-empty exactly when `state` is `drifted`). No case is added or changed.
+Copied from [opentidehq/opentide](https://github.com/opentidehq/opentide) at commit `5c0275817133f15c408996cad7ef3329656263e5` (branch `fix/carbon-black-one-rule-one-report`, [opentide#3920](https://github.com/opentidehq/opentide/pull/3920)), `crates/opentide-connectors/tests/fixtures/drift/carbon_black_cloud/`, unchanged. Since [platform-carbon-black-cloud](../../../specs/platforms/carbon-black-cloud-1.0.md) 1.4 a rule is its own report, holding its IOC alone: the shared-report cases are gone (`compiled/shared-report.json`, `shared_*`), and the foreign-IOC cases below replace them.
 
 ## Layout
 
 ```text
-compiled.json                the body a deploy hands the Deployer (own report)
-compiled/shared-report.json  the same rule, its report shared with other rules
+compiled.json                the body a deploy hands the Deployer
 held/<case>.json             the report `GET .../reports/<id>` answers; `null`
                              when the watchlist holds no report of that title
 expected/<case>.json         {"state", "differences"}
@@ -41,12 +40,10 @@ cases.json                   per case: "compiled", "disabled"
 | `timestamp_is_the_deploys_own` | read-form quirk: the report's `timestamp` is the deploy's | `in_sync` |
 | `tags_in_another_order` | read-form quirk: tags are a set | `in_sync` |
 | `members_the_tenant_writes` | read-form quirk: members a deploy sends back whole (`link`, `visibility`), an IOC without its `field` | `in_sync` |
-| `shared_report_as_deployed` | a report shared with another rule: its IOC and tags are kept | `in_sync` |
-| `shared_report_ioc_order` | IOC order is not drift | `in_sync` |
-| `shared_report_keeps_a_higher_severity` | a shared report keeps the severity another rule raised | `in_sync` |
-| `shared_report_ioc_removed_by_hand` | the rule's IOC taken out of a shared report | `drifted` |
-| `shared_report_description_of_another_rule` | a deploy writes its own rule's description over a shared report's | `drifted` |
-| `shared_disabled_ioc_still_held` | a disabled rule whose IOC is still in a shared report | `lingering` |
-| `shared_disabled_ioc_gone` | a disabled rule whose IOC is out of the shared report | `in_sync` |
+| `ioc_member_set_on_the_tenant` | member added on the tenant (the IOC's `field`), which the deploy's `PUT` drops | `drifted` |
+| `another_ioc_in_the_report` | the report holds another IOC after the rule's: a rule's report holds its IOC alone | `drifted` |
+| `another_ioc_before_the_rules` | the same, before the rule's: IOC order is not drift | `drifted` |
+| `another_ioc_in_place_of_the_rules` | the report titled with the rule's name holds another IOC and not the rule's | `drifted` |
+| `disabled_report_holds_another_ioc` | a disabled rule's report, holding another IOC too: the disable deletes it | `lingering` |
 
 The reverse fixtures in `reverse/` are synthetic too, copied from opentide `crates/opentide-compile/tests/fixtures/drift/carbon_black_cloud/reverse/` at commit `71e1961c31ed947073ef578691924520da53b921`.
