@@ -68,7 +68,7 @@ No `[live]` row: no Splunk tenant was available to this work. Each row of the fi
 | Endpoint | the tenant's `url` and `port` (management port, 8089 by default), as for saved searches | `[opentide]` |
 | Authentication | `Authorization: Bearer <token>`, the tenant's `setup.token`, as saved searches use | `[opentide]` |
 | Namespace | `servicesNS/nobody/<app>`: owner `nobody` makes the stanza an app object, written to `etc/apps/<app>/local/macros.conf` | `[rest]` |
-| Permissions | a role that can write the app's knowledge objects and change their ACL (`admin_all_objects` or write on the app); the same as writing saved searches into the app, plus `global` sharing where an entry asks for it | `[rest]`, documented, not probed |
+| Permissions | the capability `admin_all_objects` (the `admin` role, or a role granted it): every macro write under `servicesNS/nobody` (create, update, `/acl`, delete) answers `403` without it, although the same token writes saved searches there | `[rest]`, probed 2026-12-17 on Splunk 9.4.18 and 10.6.1.1 (P7) |
 | Error shape | `{"messages": [{"type": "ERROR", "text": ...}]}`, HTTP 400, 404 (`Could not find object id=<stanza>`), 409 (exists) | `[rest]`, documented, not probed |
 | Rate limits | none documented for the management API | `[rest]` |
 
@@ -557,7 +557,7 @@ No Splunk tenant was available. Each wire behaviour is documented, not probed; t
 6. **Rename.** Can a stanza be renamed through `configs/conf-macros` (`/move`)? *Position:* not used: a rename is a new identity, the old one retirable.
 7. **`updated` after a write and after an ACL change.** *Position:* any change of `updated` with different content is `splunk_macro_changed`; an ACL-only change is caught by comparing `sharing`.
 8. **Delete of a macro in use.** Does Splunk refuse, or do the callers fail at their next run? *Position:* not refused; callers fail ("cannot be found"); hence the retire checks.
-9. **The token's role.** Is the role that writes saved searches into the app enough to write its macros and set `global` sharing? *Position:* yes for the app; `global` may need `admin_all_objects`; a `403` is reported as for saved searches.
+9. **The token's role.** Is the role that writes saved searches into the app enough to write its macros and set `global` sharing? *Position (revised after probe P7, 2026-12-17):* no. A `power` token that writes saved searches gets `403 ... requires capability: admin_all_objects` on every macro write under `servicesNS/nobody`; the token needs `admin_all_objects`. The `403` is reported as `splunk_macro_failed` with Splunk's text. Related probe facts: a create through `servicesNS/nobody` leaves the owner as the token's user, so the `/acl` call (owner `nobody`) always follows a create; an ACL-only call moves `updated`; Splunk has no rename (`name=` on an update creates an empty stanza), so an update never sends `name`.
 
 ## Test plan
 

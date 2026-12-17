@@ -45,6 +45,7 @@ Validation of rules:
 
 Deploy:
 
+- The tenant's token MUST hold the capability `admin_all_objects` (probed: a role that writes saved searches but lacks it gets `403` on every macro write). Deploy reports that `403` as `splunk_macro_failed` with Splunk's text.
 - Deploy MUST write a macro to a tenant only as an entry of the file, through the requests of [Requests](#requests), with owner `nobody`, into the entry's app.
 - Deploy MUST record each macro it creates in the tenant's [state file](#deployment-state), and MUST NOT write, delete or adopt a macro the state file does not record. An identity the tenant already holds unrecorded is `splunk_macro_name_taken`.
 - Within a tenant run, deploy MUST write macros before the saved searches that call them, a macro after the macros it calls, and delete macros after the saved searches ([Ordering](#ordering)).
@@ -84,7 +85,7 @@ tenants = ["splunk-prod"]
 | `tenants` | array of strings | yes | — | none | The Splunk tenants the entry is defined on; non-empty |
 | `enabled` | boolean | no | `true` | none | `false` reads the entry as absent |
 
-`tenants` and `enabled` are never sent. The owner is always `nobody`. A definition is sent as written: calls in it are not expanded, since they resolve on the tenant.
+`tenants` and `enabled` are never sent. The owner is always `nobody`: a create through `servicesNS/nobody` leaves the owner as the token's user (probed), so the sharing call follows every create. An update never sends `name`: Splunk would create an empty stanza of that name (probed; there is no rename). A definition is sent as written: calls in it are not expanded, since they resolve on the tenant.
 
 **Why `private` is refused.** A private macro is visible only to its owner. opentide writes saved searches as `nobody`, app-shared, and they run as their owner, so a private macro could not be called by the searches it exists for.
 
@@ -425,3 +426,4 @@ Fixtures, the `[[macros]]` tables of a `platforms/splunk.toml` whose tenants are
 | Version | Date | Notes |
 |---------|------|-------|
 | 1.0 (draft) | 2026-12-17 | Draft ([RFC 0033](../../rfcs/0033-splunk-search-macros.md); opentidehq/opentide#3554, #3555): an organisation's Splunk search macros as `[[macros]]` of `platforms/splunk.toml`, each naming its tenants; identity (name, arity, app); resolution through the file, the snapshot and, without a snapshot, the catalogue; validation by expansion; deploy through `configs/conf-macros` with its ACL, before the saved searches; retiring on `--retire-definitions` only; the state file `splunk.macros.state::1.0`; `opentide sync splunk`; the drift kind `splunk_search_macro`. Wire behaviour documented, not probed. |
+| 1.0 (draft) probes | 2026-12-17 | Probed on Splunk 9.4.18 and 10.6.1.1 (P1 to P7): the token needs `admin_all_objects`; a create leaves the owner as the token's user; an ACL call moves `updated`; no rename exists. Other positions held. |
