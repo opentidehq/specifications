@@ -1,6 +1,6 @@
 ---
 spec: platform-sentinel-one
-version: "1.2"
+version: "1.3"
 schema_id: platform::sentinel_one::1.0
 status: normative
 supersedes: null
@@ -87,7 +87,7 @@ A `details.severity` value is sent as written. It does not pass through the `res
 | Block status strategy | SentinelOne result |
 |-----------------------|--------------------|
 | `DISABLEMENT` | Update the bound remote rule with STAR status `Disabled`; without a binding, report `external_id_missing` and make no HTTP call. |
-| `DELETION` | Delete the bound remote rule and remove the binding after successful deletion; without a binding, report `external_id_missing`. |
+| `DELETION` | `DELETE /web/api/v2.1/cloud-detection/rules` with `{"filter": {"ids": [<id>]}}`, then the read the [drift read-back](#drift-read-back) makes, after every `DELETE`. The console answers a filter naming an id it does not hold with `400` `Could not find rule with id: <id>`, and its `200` counts in `data.affected` a rule it only disabled (one still activating, or an `Active` one); the notes say to list the ids again and delete those still listed ([SentinelOne's notes on its API](https://github.com/Sentinel-One/ai-siem/blob/main/plugins/s1-secops-skills/skills/mgmt-console-api/references/detection-rules.md), 2026-12-17). A read is clean when it is a `2xx` whose `data` holds no item for the id (no `errors`, no next page). After a `200` whose `affected` is not `0` (or that does not say): a clean read removes the binding (the rule was deleted); a read that still holds the rule sends the `DELETE` again and reads again, three passes at most; still held after the third, the rule fails (`the console still lists the rule (<status>) after 3 deletes`) and keeps the binding. After a `400`, a `404`, or a `200` with `affected` `0`: a clean read makes the rule `skipped`, already gone ([deployment](../deployment.md)), unless an earlier pass's `200` matched it (then it was deleted), and removes the binding. A read answered otherwise (a `404` included), or a rule still held after a `DELETE` that did not match it, fails the rule with the `DELETE`'s answer and what the read showed, and keeps the binding; so does a `DELETE` answered any other status, with no read. Without a binding, report `external_id_missing`. |
 | any other | STAR status `Active`. Update when a binding exists; otherwise create and durably record the returned id. |
 
 The binding is the tenant's entry under `sentinel_one` in `.opentide/states/deployment/<uuid>.json`, a canonical decimal string. A create is refused when the shard directory is gitignored or the run cannot persist state. The decision order and codes are in [deployment-state.md](../deployment-state.md#deploy-decisions).
@@ -170,3 +170,4 @@ Fixture: [fixtures/platforms/sentinel-one.yaml](../../fixtures/platforms/sentine
 | 1.0 | 2026-09-30 | Initial field contract from the SentinelOne configuration model and deployer. |
 | 1.1 | 2026-10-16 | `rule_id_bundle` and the `rule_id::<tenant>` alias are removed and fail `external_id_in_rule`. Deploy reads and writes the STAR rule id in [deployment state](../deployment-state.md); `DISABLEMENT` and `DELETION` without a binding report `external_id_missing` ([RFC 0010](../../rfcs/0010-deployment-external-ids.md)). Schema id unchanged. |
 | 1.2 | 2026-12-13 | [Drift read-back](#drift-read-back): the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified, for [drift](../drift.md) 1.4 (opentide#3629, not qualified; fixtures synthetic). |
+| 1.3 | 2026-12-17 | `DELETION`: a `DELETE` answered `400` (the console's `Could not find rule with id`), `404`, or `200` with `affected` `0` is read back (`GET ?ids=`); only a `2xx` that does not hold the rule is `skipped`, already gone, and removes the binding; any other read fails the rule and keeps it ([opentide#3849](https://github.com/opentidehq/opentide/issues/3849)). A `200` `DELETE` is read back too, since the console may count in `affected` a rule it only disabled: a rule still held is deleted again, three passes at most, then fails and keeps the binding. Unverified: the `400`'s words and the disable-only delete, from SentinelOne's notes and not a recording; how many passes a live console needs. Schema id unchanged. |

@@ -1,6 +1,6 @@
 ---
 spec: drift
-version: "1.13"
+version: "1.14"
 schema_id: drift.policy::1.0
 status: normative
 supersedes: null
@@ -319,7 +319,7 @@ Rule names and queries are already in the repository, so the report adds no new 
 | `microsoft_defender` | Graph beta `GET /security/rules/detectionRules/{id}` | `opentide-` id prefix | A `404` naming the rule id is `missing`, any other `404` `not_reached`; members Graph writes itself ignored; tactics as sets; `status: autoDisabled` is `drifted` at `status` ([microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#drift-read-back)) |
 | `splunk` | `GET saved/searches/<name>` (Atom) | description line `opentide rule <uuid>` | Booleans as `1`/`0`; the verdict is `SavedSearch::unchanged`; the send-time minute and hour of `cron_schedule` match any value; `action.*` redacted; a rule expected absent is `lingering` if any saved search's description carries its uuid ([splunk-1.0](platforms/splunk-1.0.md#drift-read-back)) |
 | `sentinel_one` | `GET /web/api/v2.1/cloud-detection/rules?ids=` | none | A list filtered to one id: an empty `data` is `missing`; ids near 1.9e18: never parse as floats |
-| `crowdstrike` | `GET /correlation-rules/entities/rules/v1?ids=` | `comment` prefix | One id per call; an id absent from `resources` with `errors` empty, or a `404` naming the id, is `missing`; absent is `missing` even when expected disabled; removed `start`/`end` stay and read `drifted` ([crowdstrike-1.0](platforms/crowdstrike-1.0.md#drift-read-back)) |
+| `crowdstrike` | `GET /correlation-rules/entities/rules/v1?ids=` | `comment` prefix | One id per call; the rule is the item whose `id` or `rule_id` is the bound id; an id absent from `resources` with `errors` empty or only of `code` `404`, or a `404` naming the id, is `missing`; absent is `missing` even when expected disabled; removed `start`/`end` stay and read `drifted` ([crowdstrike-1.0](platforms/crowdstrike-1.0.md#drift-read-back)) |
 | `harfanglab` | `SigmaRule/{uuid}/`, `YaraFile/{uuid}/` | none | Both kinds by uuid ([harfanglab-1.0](platforms/harfanglab-1.0.md#drift-read-back)); a `404` with a JSON `detail` is `missing`, so a wrong route reads every rule `missing`; a YARA file is expected as its dry-run body has it |
 | `carbon_black_cloud` | watchlist, report, IOC | report title | Watchlist by name, then each report; no per-rule not-found, absent means no report of that title; compares the compiler's deploy body; a disable deletes, so expected-disabled is in sync only when absent ([carbon-black-cloud-1.0](platforms/carbon-black-cloud-1.0.md#drift-read-back)) |
 | `elastic` | `GET /api/detection_engine/rules?rule_id=` | tags | Per space; omitted block keys must be empty or Kibana's default; `required_fields[].ecs` ignored; `revision` and `updated_by` as evidence ([elastic-1.0](platforms/elastic-1.0.md)) |
@@ -625,3 +625,4 @@ opentide drift fix --to tenant --platform sysdig --yes
 | 1.11 | 2026-12-15 | Splunk's deploy defect of omitted settings is fixed; the members Splunk leaves to the tenant are its keys the compile never emits and the action parameters [splunk-1.0](platforms/splunk-1.0.md#drift-read-back) 1.4 names. |
 | 1.12 | 2026-12-16 | Carbon Black Cloud's shared-report deploy defect is fixed: a rule is its own report, holding its IOC alone, and a foreign IOC in it is `drifted` ([carbon-black-cloud-1.0](platforms/carbon-black-cloud-1.0.md) 1.4, [RFC 0032](../rfcs/0032-carbon-black-one-rule-one-report.md)). |
 | 1.13 | 2026-12-16 | The read endpoints table follows the tightened not-found signals: Sentinel's `404` says `not found` and names the rule id as `'<id>'` or `/<id>'` ([sentinel-1.0](platforms/sentinel-1.0.md#not-found) 1.5), Graylog's is `Event definition <id> doesn't exist` ([graylog-1.0](platforms/graylog-1.0.md#drift-read-back) 1.4). No requirement changes here (opentide#3849). |
+| 1.14 | 2026-12-17 | The read endpoints table states CrowdStrike's read: the rule by `id` or `rule_id`, and a `200` whose only errors have `code` `404` is `missing` (platform-crowdstrike 1.4). |

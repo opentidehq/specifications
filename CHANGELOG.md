@@ -16,7 +16,21 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## platform-exabeam 1.2
 
-- A `DELETION` whose `DELETE` answers `404` is gone only when the tenant's rule list, unfiltered and matched on `id`, does not hold the rule; a list that holds it, fails or is not a list of rules with ids fails the rule and keeps the binding.
+- A `DELETION` whose `DELETE` answers `404`, or a `DISABLEMENT` whose `PUT` does, is gone only when the tenant's rule list, unfiltered and matched on `id`, does not hold the rule; a list that holds it, fails or is not a list of rules with ids fails the rule and keeps the binding.
+
+## platform-crowdstrike 1.4
+
+- A `DELETION` whose `DELETE` answers `404` or `409` reads the rule back: only a `2xx` that does not hold it is `skipped`, already gone, and removes the binding. A rule held `deleting` is read again, three reads at most; any other read, or a rule still `deleting` after the third, fails the rule and keeps the binding.
+- Drift finds the rule by `id` or `rule_id` (Falcon's `id` is the version's), and reads a `200` whose only errors have `code` `404` as `missing`.
+
+## platform-sentinel-one 1.3
+
+- A `DELETION` whose `DELETE` answers `400` (`Could not find rule with id`), `404`, or `200` with `affected` `0` reads the rule back: only a `2xx` that does not hold it is `skipped`, already gone, and removes the binding; any other read fails the rule and keeps the binding.
+- Every `200` `DELETE` is read back too, since the console counts in `affected` a rule it only disabled: a rule still held is deleted again, three passes at most, then fails and keeps the binding.
+
+## drift 1.14
+
+- The read endpoints table states CrowdStrike's read by `id` or `rule_id` and its `200` with a `404` error (platform-crowdstrike 1.4).
 
 ## platform-sentinel 1.5
 
