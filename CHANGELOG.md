@@ -2,6 +2,11 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## workspace 1.15, deployment-state 1.18, configuration 1.5
+
+- A tenant that accepts both `PREVIEW` and `RELEASE` (both listed, or no `strategies`) is written by the staging and the production deploy, and read by the drift job, under locks of their own ([opentide#3680](https://github.com/opentidehq/opentide/issues/3680)). [Workspace](specs/workspace.md#tenants-that-accept-both-strategies): where the staging deploy is generated, or the drift job runs in `PREVIEW` scope, GitLab's `deploy_staging`, `deploy_production` and `drift` jobs share `resource_group: opentide-deploy`.
+- GitHub Actions keeps the production job outside any `concurrency` group (deployment-state CI requirement 1), and Azure Pipelines one lock per environment. `opentide setup ci` warns on both, naming each tenant, the race, and the fix: list one strategy per tenant.
+
 ## platform-sysdig 1.19
 
 - Deleting a binding reads the rule first: a `404` is the rule gone only when the rule-name lookup answers a list without its id. Then no policy is left, no `DELETE` is sent, the binding is removed, and the rule is `skipped`, already gone. A failed read or lookup, or a lookup that still lists the id after the read's `404`, fails the rule with nothing written.

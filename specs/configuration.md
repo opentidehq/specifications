@@ -1,6 +1,6 @@
 ---
 spec: configuration
-version: "1.4"
+version: "1.5"
 schema_id: null
 status: normative
 supersedes: null
@@ -72,7 +72,7 @@ The generated file's header `regenerate with` line records the flags, and a rege
 |----------|------|---------|
 | GitHub | `.github/workflows/opentide-drift.yml` | `schedule` and `workflow_dispatch` with the inputs above. `permissions: contents: read, issues: write` (and `contents: write`, `pull-requests: write` with `--drift-fix-pr`); `environment: production`, or `staging` in `PREVIEW` scope |
 | Azure | `opentide-drift.yml` | `trigger: none`, `pr: none`, `schedules` on the default branch with `always: true`; runtime parameters for a manual run; a deployment job on the `production` environment, or `staging` in `PREVIEW` scope, whose Exclusive Lock check the matching deploy job also holds. No issue: the run fails and publishes the reports |
-| GitLab | a `drift` job in `.gitlab-ci.yml`, with `environment: production` and `resource_group: opentide-production`, or `environment: staging/drift` and `opentide-staging` in `PREVIEW` scope, each with `action: access` | a pipeline schedule on the default branch with `OPENTIDE_DRIFT=true`, or a pipeline run by hand on the default branch with that variable; `OPENTIDE_DRIFT_PLATFORM`, `OPENTIDE_DRIFT_TENANT` as schedule variables. Issues through the issues API with `OPENTIDE_DRIFT_TOKEN`; without it the job only fails |
+| GitLab | a `drift` job in `.gitlab-ci.yml`, with `environment: production` and `resource_group: opentide-production`, or `environment: staging/drift` and `opentide-staging` in `PREVIEW` scope, each with `action: access`, and `resource_group: opentide-deploy` instead where the deploy jobs share one lock ([workspace](workspace.md#tenants-that-accept-both-strategies)) | a pipeline schedule on the default branch with `OPENTIDE_DRIFT=true`, or a pipeline run by hand on the default branch with that variable; `OPENTIDE_DRIFT_PLATFORM`, `OPENTIDE_DRIFT_TENANT` as schedule variables. Issues through the issues API with `OPENTIDE_DRIFT_TOKEN`; without it the job only fails |
 
 The drift policy, `drift.toml`, is read from `.opentide/configurations/drift.toml` and is merged like any file there. Its keys, and the code `drift_policy_invalid`, are in [drift](drift.md#the-drift-policy).
 
@@ -116,6 +116,7 @@ Platform override pattern: `.opentide/configurations/platforms/sentinel.toml` wi
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.5 | 2026-12-17 | Drift options: GitLab's `drift` job takes `resource_group: opentide-deploy` where a tenant accepts both strategies ([workspace](workspace.md#tenants-that-accept-both-strategies) 1.15, [opentide#3680](https://github.com/opentidehq/opentide/issues/3680)). |
 | 1.4 | 2026-12-13 | Drift options: the strategy is fixed at generation, and `all` is a usage error (a recorded one too), because a job holds one environment and one lock; GitHub's job takes `staging` in `PREVIEW` scope, GitLab's `staging/drift` with `action: access`, Azure's the matching environment; `--no-drift-fix-pr` pairs with `--drift-fix-pr`. |
 | 1.3 | 2026-12-13 | `backtest.toml` joins the overridable files; its `[[overrides]]` and `[[exceptions]]` merge by `name`; `[tenants.backtest]` in platform files ([backtest](backtest.md), [RFC 0023](../rfcs/0023-backtesting-and-alert-budgets.md)). |
 | 1.2 | 2026-12-13 | `drift.toml` joins the overridable files; the pipeline's [drift options](#drift-options) of `opentide setup ci --drift` ([drift](drift.md), [RFC 0024](../rfcs/0024-drift-detection.md)). |
