@@ -1,6 +1,6 @@
 ---
 spec: deployment
-version: "1.10"
+version: "1.11"
 schema_id: null
 status: normative
 supersedes: null
@@ -23,6 +23,7 @@ Defines rule deployment statuses, promotion strategy, proxy settings, and debug 
 - For SentinelOne and CrowdStrike, update, disablement, and deletion MUST use the tenant binding in [deployment state](deployment-state.md). A `RELEASE` or `PREVIEW` action with no binding MUST NOT create a remote rule unless the deployment-state destination is not ignored and the binding can be durably retained.
 - `opentide deploy` MUST NOT retire a rule whose file was deleted unless `--prune` is given on a run that includes the `RELEASE` strategy ([Retiring deleted rules](#retiring-deleted-rules)). Without it, a deploy MUST report the retirable rules and send nothing for them.
 - `opentide deploy` MUST NOT delete a Sysdig base macro or list of `platforms/sysdig.toml` (its `[[macros]]` and `[[lists]]`) unless `--retire-definitions` is given ([Retiring Falco definitions](#retiring-falco-definitions)).
+- `opentide deploy` MUST NOT delete a Splunk search macro unless `--retire-definitions` is given ([Retiring Splunk search macros](#retiring-splunk-search-macros)), and MUST NOT write or delete a macro that is not an entry of `platforms/splunk.toml`'s `[[macros]]` recorded in, or created into, the tenant's macros state file.
 - `opentide deploy` MUST select only the rule files placed directly in the configured rules directory (`paths.objects.rule`, see [workspace layout](workspace.md)). A rule file in a subdirectory of that folder MUST NOT be deployed.
 
 ## Definition
@@ -138,6 +139,12 @@ Sysdig deletes a list that a macro names inside a value list, with its appends, 
 
 **`--retire-definitions`** deletes the run's retirable bases, after everything else on the tenant, each only when the checks of [sysdig-falco-1.0](platforms/sysdig-falco-1.0.md#retiring-a-base) hold (no failed rule on the tenant, a committed snapshot, and no reference by a workspace rule, by an entry of the file, by the snapshot's macros, or by an append someone else made). As `--prune`, it MUST be given on a run that includes the `RELEASE` strategy and is not narrowed with `--uuid` or `--file`, since the reference check reads the whole workspace; otherwise it is a usage error (exit 2). A dry run shows each base as a `retire` row and sends nothing. A base retired, or an append deleted, is a `delete` row of the deploy result.
 
+### Retiring Splunk search macros
+
+The organisation's Splunk search macros are the `[[macros]]` entries of `.opentide/configurations/platforms/splunk.toml`, each on the tenants it names ([splunk-macros-1.0](platforms/splunk-macros-1.0.md), draft). Like Falco definitions, they carry no status and promotion does not apply. A full run (one that includes `RELEASE` and is not narrowed with `--uuid` or `--file`) creates or updates every enabled entry on each Splunk tenant it opens, before the saved searches; a narrowed run writes only the macros its selected rules call, transitively, and retires nothing ([splunk-macros-1.0](platforms/splunk-macros-1.0.md#lifecycle)). When an entry leaves the file for a tenant (it is removed, set `enabled = false`, loses the tenant, or changes its name, argument count or app), a full run reports the macro the tenant's state file records as retirable (`splunk_macro_retirable`, a warning, with its known callers), and keeps it on the tenant and in state. Splunk does not refuse to delete a macro that a saved search calls, and opentide cannot see every caller, so a macro is never deleted as a side effect.
+
+**`--retire-definitions`** also deletes the run's retirable Splunk macros, after the tenant's saved searches, each only when the checks of [splunk-macros-1.0](platforms/splunk-macros-1.0.md#retiring-a-macro) hold: no failed or held-back saved search on the tenant, a committed snapshot, a removable stanza, and no caller among the workspace's rules, the file's entries, the snapshot's macros, and the tenant's saved searches and macros read live just before the delete. The flag's conditions are those of [Retiring Falco definitions](#retiring-falco-definitions): a run that includes `RELEASE` and is not narrowed, otherwise a usage error (exit 2). A dry run shows each macro as a `retire` row and sends nothing; a macro retired is a `delete` row of the deploy result.
+
 ### Narrowed deploys
 
 A deploy MAY be narrowed to chosen objects with `--uuid` and `--file` for rules. [Drift fix](drift.md#toward-the-tenant) narrows a deploy to exactly the objects it fixes on one tenant:
@@ -145,6 +152,7 @@ A deploy MAY be narrowed to chosen objects with `--uuid` and `--file` for rules.
 - a rule, by its uuid;
 - a Falco definition entry, by its key on the tenant, (kind, name, append) ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md#lifecycle));
 - a rule's policy membership on one tenant, which reconcile joins and leaves ([sysdig-1.1](platforms/sysdig-1.1.md#reconcile)).
+- a Splunk search macro, by its key on the tenant, (app, name, arity) ([splunk-macros-1.0](platforms/splunk-macros-1.0.md#lifecycle)).
 
 A narrowed deploy MUST apply everything a deploy applies (preflight, the write check, `max_changed_rules`, the order of definitions around rules, the refusal to create in a run that cannot keep its id) and MUST NOT delete a definition. The flag or interface that selects a definition entry is not specified here.
 
@@ -203,6 +211,7 @@ Default rule status in fixtures: `STAGING` — see [fixtures/valid/rule-1.0.yaml
 |---------|------|-------|
 | 1.9 | 2026-12-13 | [Narrowed deploys](#narrowed-deploys): a deploy narrowed to the objects a drift fix names, beside `--uuid` and `--file`: a Falco definition entry by its key, a rule's policy membership on one tenant ([drift](drift.md), [RFC 0024](../rfcs/0024-drift-detection.md)). Additive. |
 | 1.10 | 2026-12-13 | Relationships: drift's verdict is the platform's unchanged check, whether the tenant holds what the repository defines ([drift](drift.md) 1.3); a deploy that skips unchanged writes skips exactly when that check accepts. |
+| 1.11 | 2026-12-17 | [Retiring Splunk search macros](#retiring-splunk-search-macros): the `[[macros]]` of `platforms/splunk.toml` deploy before the saved searches; one that leaves the file is retirable and deleted only on `--retire-definitions`, which now covers Splunk macros, under the retire checks of [splunk-macros-1.0](platforms/splunk-macros-1.0.md#retiring-a-macro). [Narrowed deploys](#narrowed-deploys): a Splunk macro by its key (app, name, arity) ([RFC 0033](../rfcs/0033-splunk-search-macros.md)). Additive. |
 | 1.0 | 2026-06-25 | Initial spec from opentide `deployment.toml` |
 | 1.1 | 2026-10-16 | Vendor-assigned rule ids: update, disablement, and deletion on Defender for Endpoint, SentinelOne, and CrowdStrike use the binding in [deployment state](deployment-state.md); creates require a destination that is not ignored and a run that can persist state; `external_id_missing` is a warning ([RFC 0010](../rfcs/0010-deployment-external-ids.md)). |
 | 1.2 | 2026-10-19 | `opentide deploy` selects only rule files placed directly in the configured rules directory; a rule file in a subfolder is not deployed ([specifications#16](https://github.com/opentidehq/specifications/pull/16)). |

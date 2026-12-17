@@ -1,6 +1,6 @@
 ---
 spec: workspace
-version: "1.15"
+version: "1.16"
 schema_id: null
 status: normative
 supersedes: null
@@ -36,7 +36,7 @@ Defines the standard detection-repository directory layout scaffolded by `openti
 
 Registered objects list: `threat`, `objective`, `rule`.
 
-Threat, objective, and rule are the core families, which a healthy workspace has a directory for. An organisation's Falco macros and lists for Sysdig are not objects: they are platform configuration, the `[[macros]]` and `[[lists]]` of `.opentide/configurations/platforms/sysdig.toml` ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md), draft).
+Threat, objective, and rule are the core families, which a healthy workspace has a directory for. An organisation's Falco macros and lists for Sysdig are not objects: they are platform configuration, the `[[macros]]` and `[[lists]]` of `.opentide/configurations/platforms/sysdig.toml` ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md), draft). Nor are an organisation's Splunk search macros: they are the `[[macros]]` of `.opentide/configurations/platforms/splunk.toml` ([splunk-macros-1.0](platforms/splunk-macros-1.0.md), draft).
 
 #### Drift job
 
@@ -60,13 +60,15 @@ When a GitLab pipeline has the `drift` job, every other job MUST start with a ru
 | Path | Purpose | Client may override config? |
 |------|---------|----------------------------|
 | `.opentide/configurations/` | TOML overrides (paths, deployment, schema, platforms) | Yes |
-| `.opentide/configurations/platforms/` | Per-platform TOML; `sysdig.toml` also holds the organisation's Falco macros and lists per Sysdig tenant ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md)). A `sysdig-falco.toml` here is refused (`sysdig_falco_file_moved`) | Yes |
+| `.opentide/configurations/platforms/` | Per-platform TOML; `sysdig.toml` also holds the organisation's Falco macros and lists per Sysdig tenant ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md)), and `splunk.toml` its Splunk search macros per Splunk tenant ([splunk-macros-1.0](platforms/splunk-macros-1.0.md)). A `sysdig-falco.toml` here is refused (`sysdig_falco_file_moved`) | Yes |
 | `.opentide/configurations/drift.toml` | The drift policy: the direction in which each kind of finding is resolved ([drift](drift.md#the-drift-policy), contract `drift.policy::1.0`) | Yes |
 | `.opentide/configurations/sharing.toml` | Every sharing integration block (`[[misp]]`) | Yes |
 | `.opentide/states/sharing.jsonl` | Current sharing synchronization ledger. One JSON object per line. Regenerable cache; SHOULD be gitignored. | No |
 | `.opentide/states/deployment/` | Deployment state: one `<uuid>.json` shard (`deployment.state::1.0`) per rule holding the vendor-assigned rule ids per platform and tenant (SentinelOne, CrowdStrike, Sysdig, Bitdefender, Graylog, Exabeam, Google SecOps). Authoritative; MUST be committed. | No |
 | `.opentide/states/sysdig-falco/` | One `<tenant>.json` (`sysdig.falco.state::1.0`) per Sysdig tenant, holding the Sysdig ids of its Falco macro and list entries ([deployment-state](deployment-state.md#sysdig-falco-definitions-state)). Authoritative; MUST be committed. | No |
+| `.opentide/states/splunk-macros/` | One `<tenant>.json` (`splunk.macros.state::1.0`) per Splunk tenant, recording the search macros opentide deployed there ([deployment-state](deployment-state.md#splunk-search-macros-state)). Authoritative; MUST be committed. | No |
 | `.opentide/catalogs/sysdig/<tenant>/` | Read-only snapshot of a Sysdig tenant's policies, rule names, macros, and lists, written by `opentide sync sysdig` and read by validation ([sysdig-1.1](platforms/sysdig-1.1.md#tenant-snapshot)). SHOULD be committed. | No |
+| `.opentide/catalogs/splunk/<tenant>/` | Read-only snapshot of a Splunk tenant's search macros (`meta.json`, `macros.json`), written by `opentide sync splunk` and read by validation and deploy ([splunk-macros-1.0](platforms/splunk-macros-1.0.md#snapshot)). SHOULD be committed. | No |
 | `.opentide/schemas/` | Generated JSON Schema | No |
 | `.opentide/templates/` | Generated YAML templates | No |
 | `.opentide/exports/` | Generated exports | No |
@@ -239,6 +241,7 @@ Object fixtures assume the default layout: rules under `objects/rules/`, etc.
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.16 | 2026-12-17 | `platforms/splunk.toml` holds the organisation's Splunk search macros (`[[macros]]`, [splunk-macros-1.0](platforms/splunk-macros-1.0.md), draft); `.opentide/states/splunk-macros/<tenant>.json` and `.opentide/catalogs/splunk/<tenant>/` join the layout ([RFC 0033](../rfcs/0033-splunk-search-macros.md)). |
 | 1.15 | 2026-12-17 | [Tenants that accept both strategies](#tenants-that-accept-both-strategies): where such a tenant is written by the staging and the production deploy, GitLab's deploy jobs and drift job share `resource_group: opentide-deploy`; GitHub keeps each deploy job's own `concurrency` group and Azure one lock per environment, and `setup ci` warns on both, naming each tenant. The drift job's gap is closed on GitLab and stated on GitHub and Azure ([opentide#3680](https://github.com/opentidehq/opentide/issues/3680), [deployment-state](deployment-state.md) 1.18, [configuration](configuration.md) 1.5). |
 | 1.14 | 2026-12-13 | [Drift job](#drift-job): one environment and one lock per job, so the scope is fixed at generation and `all` is refused; GitLab `staging/drift` with `action: access`; Azure the environment's Exclusive Lock; GitHub waits for `deploy_production` on the default branch and `deploy_staging` on any branch in either scope; a tenant that accepts both strategies is a stated gap ([opentide#3680](https://github.com/opentidehq/opentide/issues/3680)); the fix pull request never touches `.opentide/inflight/`; one `--platform` per `--drift-platform`; a drift pipeline run by hand runs no other job. The CI jobs table gains `deploy_staging` and its lock ([configuration](configuration.md) 1.4). |
 | 1.12 | 2026-12-13 | Inflight shards gain a second consumer, drift on tenants that accept `PREVIEW`; the CI jobs table gains `drift` and the [Drift job](#drift-job); `.opentide/configurations/drift.toml` joins the configuration files ([drift](drift.md), [RFC 0024](../rfcs/0024-drift-detection.md)). |

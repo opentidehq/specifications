@@ -26,6 +26,8 @@ KINDS = {
     "sysdig_falco_definition": {"tenant", "repository"},
     "sysdig_policy_membership": {"tenant", "repository"},
     "sysdig_policy_name": {"repository"},
+    # drift 1.15: Splunk search macros (splunk-macros-1.0, RFC 0033).
+    "splunk_search_macro": {"tenant", "repository"},
 }
 TOP_KEYS = {"default", "inflight_max_age", "policy"}
 # drift 1.7: `platform` is a registry identifier (the built-in ones here; an
@@ -34,7 +36,8 @@ PLATFORMS = {
     "sentinel", "microsoft_defender", "splunk", "sentinel_one", "crowdstrike", "harfanglab", "carbon_black_cloud",
     "elastic", "sysdig", "bitdefender", "graylog", "exabeam", "google_secops", "datadog",
 }
-KIND_PLATFORM = {"sysdig_falco_definition": "sysdig", "sysdig_policy_membership": "sysdig", "sysdig_policy_name": "sysdig"}
+KIND_PLATFORM = {"sysdig_falco_definition": "sysdig", "sysdig_policy_membership": "sysdig", "sysdig_policy_name": "sysdig",
+                 "splunk_search_macro": "splunk"}
 POLICY_KEYS = {"kind", "platform", "tenant", "fields", "direction"}
 STATES = ["in_sync", "inflight", "drifted", "missing", "lingering", "not_deployed", "unreadable", "not_reached", "unsupported"]
 CODES = ["drift_found", "drift_incomplete", "drift_policy_invalid", "drift_unresolved", "drift_fix_failed", "drift_fix_invalid", "planned"]
@@ -43,7 +46,7 @@ DIFF_KINDS = {"changed", "missing", "added"}
 READBACK_DIRS = [
     "bitdefender", "carbon_black_cloud", "crowdstrike", "datadog", "elastic", "exabeam", "google_secops", "graylog",
     "harfanglab", "microsoft_defender", "sentinel", "sentinel_one", "splunk", "sysdig", "sysdig_falco_definition",
-    "sysdig_policy_membership", "sysdig_policy_name",
+    "sysdig_policy_membership", "sysdig_policy_name", "splunk_search_macro",
 ]
 
 
@@ -269,7 +272,7 @@ class SpecTextTests(unittest.TestCase):
 
     def test_spec_header(self) -> None:
         text = _read(SPEC)
-        for line in ('spec: drift', 'version: "1.14"', "schema_id: drift.policy::1.0", "status: normative"):
+        for line in ('spec: drift', 'version: "1.15"', "schema_id: drift.policy::1.0", "status: normative"):
             self.assertIn(line, text)
 
     def test_allow_drift_exits_zero_without_a_failure(self) -> None:
@@ -394,9 +397,9 @@ class SpecTextTests(unittest.TestCase):
             self.assertIn(part, text)
 
     def test_indexes(self) -> None:
-        self.assertIn("| Drift detection | 1.14 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| Drift detection | 1.15 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |", _read(ROOT / "SPECS.md"))
         changelog = _read(ROOT / "CHANGELOG.md")
-        for heading in ("drift 1.0", "workspace 1.12", "configuration 1.2", "deployment 1.9", "deployment 1.10", "deployment-state 1.17", "platforms 1.16", "platforms 1.17", "workspace 1.13", "drift 1.3", "drift 1.4", "drift 1.5", "drift 1.6", "drift 1.7", "drift 1.8, workspace 1.14, configuration 1.4", "drift 1.9", "drift 1.10", "drift 1.11", "drift 1.12", "drift 1.13", "drift 1.14", "platforms 1.18", "platforms 1.19", "platforms 1.20", "platform-sysdig 1.17", "platform-sentinel 1.4", "platform-datadog 1.4", "platform-bitdefender 1.6"):
+        for heading in ("drift 1.0", "workspace 1.12", "configuration 1.2", "deployment 1.9", "deployment 1.10", "deployment-state 1.17", "platforms 1.16", "platforms 1.17", "workspace 1.13", "drift 1.3", "drift 1.4", "drift 1.5", "drift 1.6", "drift 1.7", "drift 1.8, workspace 1.14, configuration 1.4", "drift 1.9", "drift 1.10", "drift 1.11", "drift 1.12", "drift 1.13", "drift 1.14", "drift 1.15", "platforms 1.18", "platforms 1.19", "platforms 1.20", "platform-sysdig 1.17", "platform-sentinel 1.4", "platform-datadog 1.4", "platform-bitdefender 1.6"):
             self.assertIn(f"\n## {heading}\n", changelog)
         index = _read(ROOT / "specs" / "platforms" / "index.md")
         self.assertIn("| Drift |", index)

@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.30"
+version: "1.31"
 schema_id: null
 status: normative
 supersedes: null
@@ -63,7 +63,7 @@ When `--file`, `--uuid`, or `--type` filters match no objects, validation MUST e
 
 ### Deployment state
 
-In `full` scope, validation MUST read every `*.json` file under `.opentide/states/deployment/` and report the [deployment-state](deployment-state.md#diagnostics) codes: `deployment_state_shape`, `deployment_state_platform`, and `deployment_state_uuid_mismatch` (including two files that canonicalise to one uuid). Orphan shards are validated like any other. A rule with no shard is not an error. `narrow` scope MAY check only the shards of the selected rules plus any shard file passed directly. It MUST also read every `*.json` file under `.opentide/states/sysdig-falco/` against `sysdig.falco.state::1.0` ([deployment-state](deployment-state.md#sysdig-falco-definitions-state)), and report `deployment_state_shape` for one that breaks it.
+In `full` scope, validation MUST read every `*.json` file under `.opentide/states/deployment/` and report the [deployment-state](deployment-state.md#diagnostics) codes: `deployment_state_shape`, `deployment_state_platform`, and `deployment_state_uuid_mismatch` (including two files that canonicalise to one uuid). Orphan shards are validated like any other. A rule with no shard is not an error. `narrow` scope MAY check only the shards of the selected rules plus any shard file passed directly. It MUST also read every `*.json` file under `.opentide/states/sysdig-falco/` against `sysdig.falco.state::1.0` ([deployment-state](deployment-state.md#sysdig-falco-definitions-state)), and report `deployment_state_shape` for one that breaks it. Likewise every `*.json` file under `.opentide/states/splunk-macros/` against `splunk.macros.state::1.0` ([deployment-state](deployment-state.md#splunk-search-macros-state)).
 
 | Code | Severity | When |
 |------|----------|------|
@@ -71,6 +71,12 @@ In `full` scope, validation MUST read every `*.json` file under `.opentide/state
 | `deployment_state_shape` | error | A shard is unreadable or violates `deployment.state::1.0` |
 | `deployment_state_platform` | error | A shard names a platform that is not state-backed |
 | `deployment_state_uuid_mismatch` | error | A shard's filename and `object_uuid` disagree or are not lowercase canonical |
+
+### Splunk search macros
+
+When `platforms/splunk.toml` holds `[[macros]]` ([splunk-macros-1.0](platforms/splunk-macros-1.0.md), draft), validation MUST check them in either scope. `splunk_macro_config`, `splunk_macro_tenant`, `splunk_macro_name`, `splunk_macro_args`, `splunk_macro_duplicate`, `splunk_macro_cycle` and `splunk_macro_definition` are configuration errors, reported at the file, the entry's index and the key, with their TOML fixtures under `fixtures/platforms/splunk-macros/`. A configuration error sets `VALIDATION_ERROR_RAISED` whether or not a rule is selected.
+
+A Splunk rule's query is then checked against its tenants' macros: each backtick call is resolved (the file, then the tenant's committed snapshot under `.opentide/catalogs/splunk/<tenant>/`, then the engine's catalogue only when there is no snapshot) and expanded before the SPL engine parses it. The codes are `splunk_macro_call`, `splunk_macro_unknown` (an error with a snapshot, a warning without), `splunk_macro_arity` (a warning when only the catalogue knows the name), `splunk_macro_not_deployed`, `splunk_macro_not_visible`, `splunk_macro_depth`, `splunk_macro_expansion`, and `splunk_macro_cycle`, each reported at the call in the rule ([splunk-macros-1.0](platforms/splunk-macros-1.0.md#resolution)). With a snapshot, offline validation also reports `splunk_macro_name_taken`. The deploy and sync codes of that spec are not validation's.
 
 ### Signal bindings
 
@@ -366,6 +372,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.31 | 2026-12-17 | [Splunk search macros](#splunk-search-macros): the `[[macros]]` of `platforms/splunk.toml` are checked as configuration (`splunk_macro_config`, `splunk_macro_tenant`, `splunk_macro_name`, `splunk_macro_args`, `splunk_macro_duplicate`, `splunk_macro_cycle`, `splunk_macro_definition`), and a Splunk rule's macro calls are resolved and expanded (`splunk_macro_call`, `splunk_macro_unknown`, `splunk_macro_arity`, `splunk_macro_not_deployed`, `splunk_macro_not_visible`, `splunk_macro_depth`, `splunk_macro_expansion`). In `full` scope, validation reads `.opentide/states/splunk-macros/*.json` against `splunk.macros.state::1.0` ([splunk-macros-1.0](platforms/splunk-macros-1.0.md), draft; [RFC 0033](../rfcs/0033-splunk-search-macros.md)). |
 | 1.30 | 2026-12-13 | [Drift policy](#drift-policy): validation checks `drift.toml` and reports `drift_policy_invalid` ([drift](drift.md) 1.7). |
 | 1.29 | 2026-12-13 | [Signal bindings](#signal-bindings): the `objective::1.1` codes, their order, paths and checks ([RFC 0011](../rfcs/0011-signal-reuse.md) accepted). A dangling binding is `invalid_ref` and a repeated signal definition UUID is `duplicate_id`; the draft codes `unresolved_signal` and `duplicate_signal_uuid` are retired before any release used them. [Steps 4 and 5](#schema-check-sub-steps) resolve every reference against the full workspace index in every scope, narrow runs included. |
 | 1.28 | 2026-12-13 | Validation checks `backtest.toml` and reports the `backtest_*` codes ([backtest](backtest.md#validation), [RFC 0023](../rfcs/0023-backtesting-and-alert-budgets.md)). |
