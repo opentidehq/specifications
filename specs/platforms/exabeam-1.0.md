@@ -1,6 +1,6 @@
 ---
 spec: platform-exabeam
-version: "1.1"
+version: "1.2"
 schema_id: platform::exabeam::1.0
 status: normative
 supersedes: null
@@ -274,7 +274,7 @@ Exabeam is **state-backed**, like SentinelOne, CrowdStrike, Sysdig, and Bitdefen
 - **Where.** `platforms.exabeam.<tenant>` in `.opentide/states/deployment/<uuid>.json`. The tenant key is the configured tenant `name`, whitespace-stripped.
 - **Shape.** The `id` of the create response, a UUID, stored lower-case and canonical. It matches `^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`.
 - **No orphan creates.** Deploy MUST NOT create a rule unless the returned id can be kept (`deployment_state_ignored`, `deployment_state_unpersisted`), as on every state-backed platform.
-- **Writes.** The binding is written as soon as the create returns, and removed after a successful `DELETE`, a `404` on delete, or the `DISABLEMENT`-on-missing path below.
+- **Writes.** The binding is written as soon as the create returns, and removed after a successful `DELETE`, or a `404` to a `DELETION`'s `DELETE` or a `DISABLEMENT`'s `PUT` that the rule list confirms (below).
 
 **Authentication.** Deploy gets a token with `POST /auth/v1/token` (`{"client_id", "client_secret", "grant_type": "client_credentials"}`) and sends `Authorization: Bearer <token>`. It requests one token per tenant per run and reuses it. A `401` whose body says the token expired gets one new token and one retry. Exabeam allows 50 token requests per 5 minutes per source IP and asks clients to keep to a few tokens a day. A key the token endpoint refuses (`400`, `401`, `403`) stops the tenant with `exabeam_tenant_unauthorized`. A token that cannot be had otherwise (no answer, another error, an answer with no `access_token`) stops the tenant with `exabeam_tenant_unreachable`: the request that needed it was never sent, so a create that needed it is not unconfirmed.
 
@@ -284,8 +284,8 @@ Exabeam is **state-backed**, like SentinelOne, CrowdStrike, Sysdig, and Bitdefen
 |-----------------------|---------|---------------|
 | `PREVIEW`, `RELEASE`, `UNIVERSAL` | none | The [name check](#deploy), then `POST /correlation-rules/v2/rules` with the [compiled body](#compiled-body); `201` returns the rule, whose `id` is recorded |
 | `PREVIEW`, `RELEASE`, `UNIVERSAL` | present | `PUT /correlation-rules/v2/rules/{id}` with the whole compiled body |
-| `DISABLEMENT` | present | `PUT` with the whole compiled body and `enabled: false` |
-| `DELETION` | present | `DELETE /correlation-rules/v2/rules/{id}`, then the binding is removed |
+| `DISABLEMENT` | present | `PUT` with the whole compiled body and `enabled: false`. A `404` is confirmed against the rule list as under `DELETION`: only a list without the bound id removes the binding, with `exabeam_rule_missing` and nothing created; otherwise the rule fails (`exabeam_request_failed`) and keeps the binding |
+| `DELETION` | present | `DELETE /correlation-rules/v2/rules/{id}`, then the binding is removed. A `404` is confirmed against the tenant's rule list, `GET /correlation-rules/v2/rules` without `nameContains` (a `--prune` delete has no body, so no name), under the [name check](#deploy)'s shape rules, each item an object with an `id`: a `2xx` list with no rule whose `id` is the bound id is gone, `skipped`, already gone ([deployment](../deployment.md)), and the binding is removed with `exabeam_rule_missing`; a list that holds the id, fails, or is not such a list fails the rule (`exabeam_request_failed`) and keeps the binding. |
 | `DISABLEMENT`, `DELETION` | none | `external_id_missing` (warning), no call |
 
 A `PUT` sets `enabled` too, so deploy never calls `/enable` or `/disable` separately.
@@ -294,7 +294,7 @@ A `PUT` sets `enabled` too, so deploy never calls `/enable` or `/disable` separa
 
 Failure handling:
 
-- **Rule gone.** A `PUT` answered `404` warns `exabeam_rule_recreated` and creates the rule again. That create is a create in every respect: the no-orphan refusals, the name check, and the unconfirmed-create and no-id handling below all apply. The stale binding stays until the new create returns an id, which replaces it; when the create is refused or unconfirmed, the stale binding is kept, and the next run's `PUT` gets `404` again and repeats the name check, so it cannot create a second rule. Under `DISABLEMENT` it creates nothing, removes the binding, and warns `exabeam_rule_missing`. A `DELETE` answered `404` succeeds and removes the binding.
+- **Rule gone.** A `PUT` answered `404` warns `exabeam_rule_recreated` and creates the rule again. That create is a create in every respect: the no-orphan refusals, the name check, and the unconfirmed-create and no-id handling below all apply. The stale binding stays until the new create returns an id, which replaces it; when the create is refused or unconfirmed, the stale binding is kept, and the next run's `PUT` gets `404` again and repeats the name check, so it cannot create a second rule. Under `DISABLEMENT` it creates nothing. A `DISABLEMENT`'s `PUT` or a `DELETE` answered `404`, which a route answers too, is confirmed against the rule list (the `DELETION` row): only a list without the id removes the binding and warns `exabeam_rule_missing`; otherwise the rule fails and keeps the binding.
 - **No id.** A `2xx` create answer whose `id` is not a UUID, or that is not a rule at all, fails the rule with `exabeam_create_no_id`, naming the rule `name` so the operator can remove it in the console.
 - **Unconfirmed create.** A create with no answer (timeout, connection reset) or a `5xx` answer MUST NOT be retried. It fails the rule with `exabeam_create_unconfirmed`, naming the rule. Exabeam may have created the rule, and deploy never lists rules to find it.
 - **Rejected.** A `400` fails the rule with `exabeam_request_rejected` and Exabeam's `errors[].code`, `message`, and `fields`, and the `traceId`.
@@ -326,7 +326,7 @@ How [drift](../drift.md) reads a rule back. It only reads.
 - **Not found.** A `404` whose `errors[]` body names the rule id is `missing`. Any other `404` is `not_reached`; `401`, `403` and `409` are `not_reached`; `5xx` and `400` are `unreadable`.
 - **Auto-disable.** `autoDisabled: true` is `drifted` at `autoDisabled`, unless the rule is expected disabled.
 - **Disablement.** Under `DISABLEMENT`, a rule that is absent or held disabled is in sync.
-- **Unverified.** The `404` body; the values of `type`; how omitted members are filled; the number and list forms of `sequencesConfig`.
+- **Unverified.** The `404` body; that the rule list answers without `nameContains`, and lists every rule then (a refusal fails the rule; it never counts as gone); the values of `type`; how omitted members are filled; the number and list forms of `sequencesConfig`.
 
 The fixtures of this read-back are synthetic: no recorded Exabeam answer exists, and the read-back is implemented but not qualified (the platform's `drift` capability stays `no`).
 
@@ -419,4 +419,5 @@ Invalid fixtures: [rule-exabeam-correlation-single.yaml](../../fixtures/invalid/
 |---------|------|-------|
 | 1.0 | 2026-11-25 | Prose only: Defender for Endpoint, now removed, is no longer cited as state-backed ([RFC 0021](../../rfcs/0021-defender-graph-beta-detection-rules.md)). No contract change. |
 | 1.0 | 2026-11-12 | Initial normative contract ([RFC 0018](../../rfcs/0018-exabeam-platform.md)): one correlation rule per block; sequences with any-match or threshold (`more_than`, `less_than`, `in`, `not_in`) conditions, in creation order; correlation, suppression, delay, schedule, outcomes; derived name, description (with ATT&CK), and severity; unique names (`exabeam_name_duplicate`) and a name check before create; whole-body `PUT`; the rule UUID in deployment state; `--live` filter checks and hunts through Search. |
+| 1.2 | 2026-12-17 | `DELETION` and `DISABLEMENT`: a `DELETE` or a disabling `PUT` answered `404` is the rule gone only when the tenant's rule list, unfiltered and matched on `id`, does not hold it; a list that holds it, fails or is not a list of rules with ids fails the rule (`exabeam_request_failed`) and keeps the binding ([opentide#3849](https://github.com/opentidehq/opentide/issues/3849)). Unverified: the unfiltered listing, from the API reference and not a recording. Schema id unchanged. |
 | 1.1 | 2026-12-13 | Drift read-back: the endpoint and its pacer, the `RuleDetail` answer, the not-found signal and the other statuses, `autoDisabled` as a difference, and the disablement expectation ([drift](../drift.md) 1.4). Unverified: the `404` body, `type` values, how omitted members are filled, the forms of `sequencesConfig`. Fixtures synthetic. Schema id unchanged. |

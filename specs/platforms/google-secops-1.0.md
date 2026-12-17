@@ -1,6 +1,6 @@
 ---
 spec: platform-google-secops
-version: "1.5"
+version: "1.6"
 schema_id: platform::google_secops::1.0
 status: normative
 supersedes: null
@@ -277,8 +277,8 @@ opentide never sends `force=true`: that deletes the rule's detections, which are
 
 | Situation | Behaviour |
 |-----------|-----------|
-| `get`, `get deployment`, `update text`, `update scope`, or `update deployment` answers 404 | Create the rule again and replace the binding, with the `google_secops_rule_recreated` warning. Under `DISABLEMENT` or `DELETION`, create nothing, remove the binding, and warn `google_secops_rule_missing`. |
-| `DELETE` answers 404 | Success. The binding is removed. |
+| `get`, `get deployment`, `update text`, `update scope`, or `update deployment` answers 404 | Create the rule again and replace the binding, with the `google_secops_rule_recreated` warning. Under `DISABLEMENT`, create nothing, remove the binding, and warn `google_secops_rule_missing`. Under `DELETION`, see the next row. |
+| Under `DELETION`, the `DELETE`, `get deployment` or `update deployment` answers `404` with `NOT_FOUND` in Google's error envelope | A project, location or instance that does not exist answers `NOT_FOUND` too, so deploy lists the instance's rules (`GET rules?pageSize=1000`, every page by `pageToken`, as `rules.list` serves them). A list that answers and holds no rule whose `name` ends in `/rules/<id>` confirms the rule gone: nothing was deleted, the binding is removed, the rule is `skipped`, already gone ([deployment](../deployment.md)), and `google_secops_rule_missing` is warned. A list that still names the rule, or that fails, a page that is not a JSON object (an empty body, a `204`, a JSON list or other value; Google leaves `rules` out of an empty page, `{}`), a page whose `rules` is not a list of named rules, or a `nextPageToken` already seen on the listing, fails the rule (`google_secops_request_failed`) and keeps the binding. A `404` without that envelope (a proxy's page, an endpoint that is not the Chronicle API) fails the rule and keeps the binding, and no list is read. |
 | `update text` or `update scope` answers 409 (`ABORTED`, etag mismatch) | `google_secops_rule_conflict`: the rule changed between get and update. No retry in the same run. |
 | A create answers 2xx without a rule id in `name`, or with a body that is not JSON | `google_secops_create_no_id` |
 | A create gets no answer (timeout, reset) or a 5xx | `google_secops_create_unconfirmed`. Deploy does not resend it: the rule may exist, and the operator binds or removes it. |
@@ -433,3 +433,4 @@ Fixtures:
 | 1.1 | 2026-11-12 | The derived meta no longer has `tactic`: Google documents a comma-separated list for `technique` only, and its coverage matrix derives tactics from techniques. `tactic` is no longer a reserved meta key, so a block may set one in `meta`. Schema id unchanged. |
 | 1.0 | 2026-11-11 | Initial field contract ([RFC 0019](../../rfcs/0019-google-secops-yara-l.md)): YARA-L sections as keys (`events`, `outcome`, `condition`, `setup`, `export` as text; `match` and `options` as YAML objects) assembled into a rule with derived name and meta; severity, priority, alerting, run frequency, schedule customizations; Chronicle API v1 deploy with the rule id in deployment state; archive by default on `DELETION`, never a forced delete; live validation with `verifyRuleText`; `opentide query` through `udmSearch`. |
 | 1.5 | 2026-12-13 | Drift read-back: the rule and deployment reads by the recorded id (latest revision only), the not-found signal, what is compared and ignored, the disablement and deletion expectations ([drift](../drift.md) 1.4). Unverified: the not-found message wording, that `RuleDeployment` always carries `name`, that the rules `GET` always returns `text`. Fixtures synthetic. Schema id unchanged. |
+| 1.6 | 2026-12-17 | `DELETION`: Google's `NOT_FOUND` (a `404` with it in the error envelope) to the `DELETE` or to the archive's read and writes is confirmed against the instance's rule list, every page. Only a list that answers without the rule, every page a JSON object and no page token repeated, makes it `skipped`, already gone, and removes the binding; a list that names it or fails fails the rule and keeps the binding, since a project, location or instance that does not exist answers `NOT_FOUND` too. A `404` without the envelope fails the rule and keeps the binding: the `DELETE answers 404` row that called it a success is replaced ([opentide#3849](https://github.com/opentidehq/opentide/issues/3849), opentide#3933). Unverified: what a missing instance answers to `rules.list`, from the API reference and not a recording. Schema id unchanged. |

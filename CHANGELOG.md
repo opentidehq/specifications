@@ -2,6 +2,22 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-sysdig 1.19
+
+- Deleting a binding reads the rule first: a `404` is the rule gone only when the rule-name lookup answers a list without its id. Then no policy is left, no `DELETE` is sent, the binding is removed, and the rule is `skipped`, already gone. A failed read or lookup, or a lookup that still lists the id after the read's `404`, fails the rule with nothing written.
+
+## platform-google-secops 1.6
+
+- A `DELETION`'s `NOT_FOUND` is confirmed against the instance's rule list, every page: only a list without the rule is `skipped`, already gone; a list that names it or fails fails the rule and keeps the binding, and only a JSON object is a page; a page token seen before ends the list unconfirmed. A `404` without Google's envelope fails the rule.
+
+## platform-datadog 1.5
+
+- Under `DELETION` or `DISABLEMENT`, a `404` to the `GET`, the `PUT` or the `DELETE` is the rule gone only when the organisation's custom rules, listed after it (every page), lack its id; a list that holds the id or fails fails the rule and keeps the binding. `isDeleted: true` is gone as read.
+
+## platform-exabeam 1.2
+
+- A `DELETION` whose `DELETE` answers `404`, or a `DISABLEMENT` whose `PUT` does, is gone only when the tenant's rule list, unfiltered and matched on `id`, does not hold the rule; a list that holds it, fails or is not a list of rules with ids fails the rule and keeps the binding.
+
 ## platform-crowdstrike 1.4
 
 - A `DELETION` whose `DELETE` answers `404` or `409` reads the rule back: only a `2xx` that does not hold it is `skipped`, already gone, and removes the binding. A rule held `deleting` is read again, three reads at most; any other read, or a rule still `deleting` after the third, fails the rule and keeps the binding.

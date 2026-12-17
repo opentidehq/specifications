@@ -1,6 +1,6 @@
 ---
 spec: platform-sysdig
-version: "1.18"
+version: "1.19"
 schema_id: platform::sysdig::1.1
 status: normative
 supersedes: sysdig-1.0.md
@@ -483,8 +483,10 @@ Sysdig refuses to delete a rule that a policy holds (`400`, `still being used by
 **Delete the binding**, for `DELETION` and for `--prune` of an orphan shard:
 
 1. when the binding has `replaces`, retire that rule under `replaces_name`, as a tuning when the binding has `replaces_tuning` (the binding always carries `replaces_name` with `replaces`: deployment state refuses one without it);
-2. retire the rule `id` under the binding's `name`, as a tuning when the binding has `tuning`;
-3. remove the binding.
+2. read the rule (`GET /api/secure/rules/{id}`). A 2xx: retire the rule `id` under the binding's `name`, as a tuning when the binding has `tuning`. A `404`, which a route answers too, is the rule gone only when the rule-name lookup (`GET /api/secure/rules/groups?name=<binding name>`) answers a 2xx list in which no rule has the id: then no policy is left and no `DELETE` is sent, since Sysdig refuses to delete a rule a policy holds and a policy that holds the name holds another rule of that name. A lookup that still lists the id fails the rule with nothing written (`read rule <id> answered 404, but the rule-name lookup still lists it`) and keeps the binding: the read's path answered `404` for a rule the tenant lists, and a `DELETE` on that path could take its own `404` for done. Any other answer to the read, a lookup that fails, or one that is not a list of rules each with an `id`, fails the rule with nothing written and keeps the binding;
+3. remove the binding. A rule step 2 found gone with nothing written (step 1 retired nothing) is `skipped`, already gone ([deployment](../deployment.md)); one whose step 1 wrote is a delete.
+
+A binding without a `name` (not one opentide writes) skips the read and the lookup, and retires the rule as before.
 
 A replacement's steps 4 and 5 retire the old rule only. A `400 still being used by policies` on a `DELETE` (a policy joined the rule after the list was read) fails with `sysdig_rule_in_use`, and the binding stays as it was before that retire. Retiring `replaces` first means a pruned orphan from an unfinished replacement leaves no rule running.
 
@@ -769,6 +771,7 @@ The 1.0 fixtures ([rule-sysdig-1.0.yaml](../../fixtures/valid/rule-sysdig-1.0.ya
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.19 | 2026-12-17 | [Delete and prune](#delete-and-prune): deleting the binding reads the rule first. A `404` is the rule gone only when the rule-name lookup answers a list without its id; then nothing is written (no policy left, no `DELETE`), the binding is removed, and the rule is `skipped`, already gone. A failed read or lookup, or a lookup that still lists the id after the read's `404`, fails the rule with nothing written ([opentide#3849](https://github.com/opentidehq/opentide/issues/3849)). Before, every policy holding the name was left first, and the `DELETE`'s `404` counted as deleted, which could take another rule of that name out of its policies. Unverified: the read's and the lookup's answers for a missing rule, from the stand-in tenant and not a recording. Schema id unchanged. |
 | 1.18 | 2026-12-13 | [Drift read-back](#drift-read-back): each kind's endpoint, not-found signal and answer, for drift 1.4. The Drift table's membership row under a disablement is `recorded` ∪ `desired`, as drift 1.3 has it, no longer "nothing is desired". In sync is "the tenant holds what the repository defines", no longer "the next deploy would send it nothing" (drift 1.3). The read-backs are implemented (opentide#3627, opentide#3628) but not qualified: the fixtures are synthetic. |
 | 1.17 | 2026-12-13 | [Drift](#drift): the kinds sysdig_policy_membership and sysdig_policy_name, and `rule`, with their key, in sync, read, and reverse mapping ([RFC 0024](../../rfcs/0024-drift-detection.md)). |
 | 1.16 | 2026-12-12 | The organisation's Falco macros and lists are the top-level `[[macros]]` and `[[lists]]` of `platforms/sysdig.toml`, beside the tenants ([sysdig-falco-1.0](sysdig-falco-1.0.md) draft rev. 3, opentidehq/opentide#3560): a separate `platforms/sysdig-falco.toml` (1.13 to 1.15, opentide 1.3.0) is refused with `sysdig_falco_file_moved` and never read. Keys, codes, resolution and deploy are unchanged. |
