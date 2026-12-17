@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-sentinel-one 1.4
+
+- The cool-off is the member `coolOffSettings` (plural) of the rule's `data`, not `coolOffSetting` ([opentide#3599](https://github.com/opentidehq/opentide/issues/3599), [opentide#3979](https://github.com/opentidehq/opentide/pull/3979)): the spec names it with SentinelOne's citations, and the drift read-back compares it; a tenant holding the singular is `drifted`. The SentinelOne drift fixtures follow (`cool_off_as_plural_name` became `cool_off_as_singular_name`). Schema id unchanged.
+
 ## workspace 1.15, deployment-state 1.18, configuration 1.5
 
 - A tenant that accepts both `PREVIEW` and `RELEASE` (both listed, or no `strategies`) is written by the staging and the production deploy, and read by the drift job, under locks of their own ([opentide#3680](https://github.com/opentidehq/opentide/issues/3680)). [Workspace](specs/workspace.md#tenants-that-accept-both-strategies): where the staging deploy is generated, or the drift job runs in `PREVIEW` scope, GitLab's `deploy_staging`, `deploy_production` and `drift` jobs share `resource_group: opentide-deploy`.
