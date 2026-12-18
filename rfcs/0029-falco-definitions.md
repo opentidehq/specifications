@@ -1,15 +1,16 @@
 # RFC 0029: Falco definitions, an organisation's macros and lists as tenant configuration
 
 - **RFC:** 0029
-- **Title:** Falco definitions: an organisation's own Falco macros and lists, and its appends to Sysdig's hooks, as per-tenant configuration
+- **Title:** Falco definitions: an organisation's macros and lists as tenant configuration
 - **Type:** platform
 - **Author:** opentide maintainers
-- **Status:** draft
+- **Status:** accepted
 - **Created:** 2026-12-11
+- **Accepted:** 2026-12-18. The normative text is [specs/platforms/sysdig-falco-1.0.md](../specs/platforms/sysdig-falco-1.0.md) 1.0; [specs/objects/falco-1.0.md](../specs/objects/falco-1.0.md) is withdrawn.
 - **Updated:** 2026-12-11. Rewritten, by the user's decision: definitions are `[[macros]]` and `[[lists]]` of `.opentide/configurations/platforms/sysdig-falco.toml`, each naming its tenants, and no longer `falco::1.0` objects. The write probes' findings (F10 to F16) and every settled deploy question carry over.
-- **Spec:** [specs/platforms/sysdig-falco-1.0.md](../specs/platforms/sysdig-falco-1.0.md) 1.0 (draft), replacing [specs/objects/falco-1.0.md](../specs/objects/falco-1.0.md) (withdrawn); amendments to [sysdig-1.1](../specs/platforms/sysdig-1.1.md) and four other specs ([§1](#1-affected-specs))
+- **Spec:** [specs/platforms/sysdig-falco-1.0.md](../specs/platforms/sysdig-falco-1.0.md) 1.0, replacing [specs/objects/falco-1.0.md](../specs/objects/falco-1.0.md) (withdrawn); amendments to [sysdig-1.1](../specs/platforms/sysdig-1.1.md) and four other specs ([§1](#1-affected-specs))
 - **Issue:** [opentidehq/opentide#3457](https://github.com/opentidehq/opentide/issues/3457), part of [#3459](https://github.com/opentidehq/opentide/issues/3459)
-- **Implementation:** in progress in opentidehq/opentide: resolution with [#3493](https://github.com/opentidehq/opentide/issues/3493), deploy with #3457
+- **Implementation:** done in opentidehq/opentide 1.3.0 and 1.3.1: [#3493](https://github.com/opentidehq/opentide/issues/3493) (resolution), [#3457](https://github.com/opentidehq/opentide/issues/3457) (deploy), [#3560](https://github.com/opentidehq/opentide/issues/3560) (move into `sysdig.toml`)
 - **Related:** [RFC 0028](0028-sysdig-live-tenant-corrections.md) (sysdig-1.1, the snapshot, write safety), [RFC 0014](0014-sysdig-falco-platform.md) (why a rule's own macros and lists are expanded, not deployed), [RFC 0010](0010-deployment-external-ids.md) (deployment state)
 
 This is a platform RFC: it adds deploy calls and a lifecycle to the Sysdig platform, and amends [sysdig-1.1](../specs/platforms/sysdig-1.1.md). Its "block" is the definitions file, `sysdig-falco.toml`. The rule block that names its definitions is shown beside it.
@@ -97,7 +98,7 @@ The normative text is [specs/platforms/sysdig-falco-1.0.md](../specs/platforms/s
 
 | Spec | Version | Change |
 |------|---------|--------|
-| [specs/platforms/sysdig-falco-1.0.md](../specs/platforms/sysdig-falco-1.0.md) | new, 1.0, draft | The file, its validation, its resolution, and its deployment to Sysdig |
+| [specs/platforms/sysdig-falco-1.0.md](../specs/platforms/sysdig-falco-1.0.md) | new, 1.0 | The file, its validation, its resolution, and its deployment to Sysdig |
 | [specs/objects/falco-1.0.md](../specs/objects/falco-1.0.md) | withdrawn | `status: deprecated`, superseded by sysdig-falco-1.0. Never released, so nothing migrates |
 | [specs/platforms/sysdig-1.1.md](../specs/platforms/sysdig-1.1.md) | 1.11, then 1.13 and after | (a) Requirements, Deploy: "It MUST NOT create, update, or delete a Falco macro or list on a tenant" gains "except as an entry of `sysdig-falco.toml`". (b) Requirements: the resolution bullet gains the file's entries for the tenant, between a block's own and the snapshot. (c) Tenant snapshot: the "Bare macro or list name" row, likewise. (d) Tenant snapshot: `macros.json` and `lists.json` record per name `ids`, `appends`, and `managed` beside the joined text ([§10](#10-query-validation-and-the-snapshot); applied in 1.11). (e) Diagnostics: the "When" of `falco_unknown_macro` and `falco_unknown_list` names the file's step, and `sysdig_falco_not_deployed` is added. (f) Lifecycle: the definition step runs before the rule step, and the delete step after it |
 | [specs/deployment-state.md](../specs/deployment-state.md) | with the deploy | The per-tenant state file `.opentide/states/sysdig-falco/<tenant>.json` (`sysdig.falco.state::1.0`), its schema and fixtures |

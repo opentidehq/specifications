@@ -2,7 +2,7 @@
 spec: splunk-macros
 version: "1.0"
 schema_id: splunk.macros::1.0
-status: draft
+status: normative
 supersedes: null
 ---
 
@@ -22,7 +22,7 @@ Splunk names a macro's stanza `name` when it takes no argument and `name(n)` whe
 
 This is not the `macros` key that opentide 0.20.0 accepted on a `visibility.toml` dataset and 0.20.1 removed ("Splunk macros are not declared", [visibility](../visibility.md)). That key only listed macro names as visible data; nothing deployed or checked them. These entries carry the macro itself: its definition, its arguments, where it lives, and who may call it.
 
-It is a draft: the design of [RFC 0033](../../rfcs/0033-splunk-search-macros.md), normative with its implementation ([opentidehq/opentide#3554](https://github.com/opentidehq/opentide/issues/3554); drift [#3555](https://github.com/opentidehq/opentide/issues/3555)). Its wire behaviour is taken from Splunk's documentation and SDK and was **not probed on a tenant** ([Unverified](#unverified)). Applied in splunk-1.0 1.5, deployment-state 1.19, deployment 1.11, workspace 1.16, validation 1.31, configuration 1.6, and drift 1.15.
+It is normative: the design of [RFC 0033](../../rfcs/0033-splunk-search-macros.md), implemented in opentide by #3993, #3996 and #3997 ([opentidehq/opentide#3554](https://github.com/opentidehq/opentide/issues/3554); drift [#3555](https://github.com/opentidehq/opentide/issues/3555)). Its wire behaviour is taken from Splunk's documentation and SDK and was then probed on Splunk 9.4.18 and 10.6.1.1 ([Unverified](#unverified) says what was not). Applied in splunk-1.0 1.5, deployment-state 1.19, deployment 1.11, workspace 1.16, validation 1.31, configuration 1.6, and drift 1.15.
 
 ## Requirements
 
@@ -354,7 +354,7 @@ An entry that names several tenants has one finding per tenant; a write-back tha
 
 ### Unverified
 
-No Splunk tenant was available to this draft. Every wire behaviour above is documented (Splunk's REST reference, `macros.conf.spec` of Splunk Enterprise 10.6, Splunk's Python SDK), not probed. Before this spec is normative, RFC 0033's [test plan](../../rfcs/0033-splunk-search-macros.md#test-plan) probes: create and read through `configs/conf-macros` in an app namespace (and that a create beside a global stanza of another app is not a `409`); the ACL call and whether omitting `perms` resets them; `iseval` as `1`/`0`; `validation` and `errormsg` on a call; argument trimming; rename; `updated` after a write and after an ACL change; and the delete of a macro a saved search calls.
+The spec was first written without a Splunk tenant, from Splunk's REST reference, `macros.conf.spec` of Splunk Enterprise 10.6 and Splunk's Python SDK. RFC 0033's [test plan](../../rfcs/0033-splunk-search-macros.md#test-plan) was then run on Splunk 9.4.18 and 10.6.1.1 (probes P1 to P7, 2026-12-17) and on 10.6.1.1 with ESCU's macros (2026-12-18): every position held, and the two corrections they found are in the text (the token needs `admin_all_objects`; a create leaves the token's user as the owner). Still not probed: the snapshot of a tenant with Splunk Enterprise Security installed (P8), which needs a licence. A statement marked *documented, not probed* above is one of these.
 
 ## Relationships
 
@@ -425,6 +425,7 @@ Fixtures, the `[[macros]]` tables of a `platforms/splunk.toml` whose tenants are
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.0 | 2026-12-18 | Normative: implemented in opentide by #3993 (offline), #3996 (deploy and `opentide sync splunk`) and #3997 (drift), with the fixes #4027, #4029, #4033 and #4034; RFC 0033 accepted. No change to the requirements. The probes recorded below are reflected in the text ([Unverified](#unverified)). |
 | 1.0 (draft) | 2026-12-17 | Draft ([RFC 0033](../../rfcs/0033-splunk-search-macros.md); opentidehq/opentide#3554, #3555): an organisation's Splunk search macros as `[[macros]]` of `platforms/splunk.toml`, each naming its tenants; identity (name, arity, app); resolution through the file, the snapshot and, without a snapshot, the catalogue; validation by expansion; deploy through `configs/conf-macros` with its ACL, before the saved searches; retiring on `--retire-definitions` only; the state file `splunk.macros.state::1.0`; `opentide sync splunk`; the drift kind `splunk_search_macro`. Wire behaviour documented, not probed. |
 | 1.0 (draft) review | 2026-12-18 | Aligned with the implementation review: expansion budget, create confirmation whatever the owner, unreadable state is an error, layers not read, `layered_entry`, drift plan issues are `unreadable`. |
 | 1.0 (draft) ESCU | 2026-12-18 | Probed on Splunk 10.6.1.1 with ESCU's 2,537 macros (built from splunk/security_content): a stanza an app ships cannot be deleted (`400`), not reverted, so `splunk_macro_managed`'s reason is that refusal. Sync, resolution, expansion, adoption of an ESCU `*_filter` macro, drift and retire held as specified. |

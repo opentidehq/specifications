@@ -201,7 +201,7 @@ Tenant modifiers in `splunk.toml` edit the block before it is compiled, as on ev
 
 ### Search macros
 
-A rule's `query` may call search macros (`` `name` ``, `` `name(a, b)` ``). The organisation's own macros are the top-level `[[macros]]` of `platforms/splunk.toml`, beside `[[tenants]]`, each naming its tenants ([splunk-macros-1.0](splunk-macros-1.0.md), draft, contract `splunk.macros::1.0`). For this block:
+A rule's `query` may call search macros (`` `name` ``, `` `name(a, b)` ``). The organisation's own macros are the top-level `[[macros]]` of `platforms/splunk.toml`, beside `[[tenants]]`, each naming its tenants ([splunk-macros-1.0](splunk-macros-1.0.md), contract `splunk.macros::1.0`). For this block:
 
 - **Validation.** Each call is resolved for every tenant the rule deploys to, in the tenant's `setup.app`: the file, then the tenant's snapshot (`opentide sync splunk`), then, without a snapshot, the bundled catalogue. The search is then checked with its macros expanded ([splunk-macros-1.0](splunk-macros-1.0.md#expansion)). The `query` itself is deployed as written: calls are not expanded into the saved search.
 - **Deploy.** Deploy writes a macro only as an entry of the file. Per tenant, the file's macros are written before the saved searches, and macros are retired after them, only with `deploy --retire-definitions` ([splunk-macros-1.0](splunk-macros-1.0.md#ordering)). A macro that fails holds back the saved searches that call it.
@@ -229,7 +229,7 @@ The fixtures of this read-back are synthetic, corrected from one recorded answer
 - [configuration.md](../configuration.md) — tenant `correlation_searches`, `frequency_scheduling`, `actions_enabled`
 - [modifiers.md](../modifiers.md) — tenant `[[modifiers]]`, which edit this block per tenant
 - [validation.md](../validation.md) — SPL query validation
-- [splunk-macros-1.0.md](splunk-macros-1.0.md) — the organisation's search macros, `[[macros]]` of `splunk.toml` (draft)
+- [splunk-macros-1.0.md](splunk-macros-1.0.md) — the organisation's search macros, `[[macros]]` of `splunk.toml`
 
 ## Defaults & overrides
 

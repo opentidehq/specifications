@@ -153,7 +153,7 @@ A (kind, name, append) appears once: it is the key deploy addresses the entry by
 
 ### Splunk search macros state
 
-The organisation's Splunk search macros ([splunk-macros-1.0](platforms/splunk-macros-1.0.md), draft) are tenant configuration, not objects: they have no uuid, no shard, and no vendor-assigned id. Each Splunk tenant that holds macros opentide deployed has one state file, `.opentide/states/splunk-macros/<tenant>.json` (`splunk.macros.state::1.0`), beside the shard directory and committed with it. It records which identities opentide owns on the tenant, so that deploy never writes or deletes a macro it did not create or that a person did not adopt:
+The organisation's Splunk search macros ([splunk-macros-1.0](platforms/splunk-macros-1.0.md)) are tenant configuration, not objects: they have no uuid, no shard, and no vendor-assigned id. Each Splunk tenant that holds macros opentide deployed has one state file, `.opentide/states/splunk-macros/<tenant>.json` (`splunk.macros.state::1.0`), beside the shard directory and committed with it. It records which identities opentide owns on the tenant, so that deploy never writes or deletes a macro it did not create or that a person did not adopt:
 
 ```json
 {

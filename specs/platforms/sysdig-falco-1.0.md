@@ -2,7 +2,7 @@
 spec: sysdig-falco
 version: "1.0"
 schema_id: sysdig.falco::1.0
-status: draft
+status: normative
 supersedes: ../objects/falco-1.0.md
 ---
 
@@ -16,7 +16,7 @@ Rules name a definition as they name any macro or list. A rule block's own `macr
 
 Sysdig assigns every entry an integer id, which a per-tenant state file keeps, keyed by the entry's kind, name, and append flag ([Deployment state](#deployment-state)). Definitions deploy before the rules that name them. An append is deleted once its entry or its tenant leaves the file. A base is never deleted automatically in 1.0: it is reported as retirable, and deleted only on request ([Retiring a base](#retiring-a-base)).
 
-This spec replaces the `falco::1.0` object family of [falco-1.0](../objects/falco-1.0.md), withdrawn before any release. It is a draft: it is the design of [RFC 0029](../../rfcs/0029-falco-definitions.md), and becomes normative with its implementation ([opentidehq/opentide#3457](https://github.com/opentidehq/opentide/issues/3457), [#3493](https://github.com/opentidehq/opentide/issues/3493)). Resolution is applied in sysdig-1.1 1.13, and the deploy rows in sysdig-1.1 1.14 (the deploy requirement and lifecycle), deployment-state 1.16 (the state file), deployment 1.7 (`--retire-definitions`), workspace 1.10, and validation 1.27.
+This spec replaces the `falco::1.0` object family of [falco-1.0](../objects/falco-1.0.md), withdrawn before any release. It is normative: it is the design of [RFC 0029](../../rfcs/0029-falco-definitions.md), implemented by [opentidehq/opentide#3457](https://github.com/opentidehq/opentide/issues/3457), [#3493](https://github.com/opentidehq/opentide/issues/3493) and [#3560](https://github.com/opentidehq/opentide/issues/3560) (opentide 1.3.0 and 1.3.1). Resolution is applied in sysdig-1.1 1.13, and the deploy rows in sysdig-1.1 1.14 (the deploy requirement and lifecycle), deployment-state 1.16 (the state file), deployment 1.7 (`--retire-definitions`), workspace 1.10, and validation 1.27.
 
 ## Requirements
 
@@ -356,6 +356,7 @@ Fixtures, each the `[[lists]]` and `[[macros]]` tables of a `platforms/sysdig.to
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.0 | 2026-12-18 | Normative: implemented in opentide 1.3.0 and 1.3.1; RFC 0029 accepted. No change to the requirements. |
 | 1.0 (draft rev. 5) | 2026-12-13 | [Drift](#drift): the read's not-found signal, and a link to the read-back stated in sysdig-1.1 (drift 1.4). |
 | 1.0 (draft rev. 4) | 2026-12-13 | [Drift](#drift): the kind sysdig_falco_definition with its key, in sync, read, and reverse mapping ([RFC 0024](../../rfcs/0024-drift-detection.md)). |
 | 1.0 (draft rev. 3) | 2026-12-12 | The entries move into the Sysdig platform file: top-level `[[macros]]` and `[[lists]]` of `.opentide/configurations/platforms/sysdig.toml`, with the same keys, codes, resolution, deploy and state. A separate `platforms/sysdig-falco.toml`, the file of revisions 1 and 2 shipped in opentide 1.3.0, is refused with `sysdig_falco_file_moved` and never read (opentidehq/opentide#3560). `opentide setup --sysdig` keeps the entries when it rewrites the file. |

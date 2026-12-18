@@ -1,14 +1,15 @@
 # RFC 0033: Splunk search macros, maintained in the repository, deployed, and used to validate rules
 
 - **RFC:** 0033
-- **Title:** Splunk search macros: an organisation's macros as per-tenant configuration of `platforms/splunk.toml`, deployed before the saved searches that call them, expanded when rules are validated, and a drift kind
+- **Title:** Splunk search macros: maintained, deployed, and used to validate rules
 - **Type:** platform
 - **Author:** opentide maintainers
-- **Status:** draft
+- **Status:** accepted
 - **Created:** 2026-12-17
-- **Spec:** [specs/platforms/splunk-macros-1.0.md](../specs/platforms/splunk-macros-1.0.md) 1.0 (draft); amendments to [splunk-1.0](../specs/platforms/splunk-1.0.md) 1.5, [drift](../specs/drift.md) 1.15, [deployment-state](../specs/deployment-state.md) 1.19, [deployment](../specs/deployment.md) 1.11, [workspace](../specs/workspace.md) 1.16, [validation](../specs/validation.md) 1.31, [configuration](../specs/configuration.md) 1.6 ([§1](#1-affected-specs))
+- **Accepted:** 2026-12-18. The normative text is [specs/platforms/splunk-macros-1.0.md](../specs/platforms/splunk-macros-1.0.md) 1.0 and the amendments listed in [§1](#1-affected-specs). Implemented in opentide, see Implementation. No Splunk tenant was available when the RFC was written; its test plan's probes P1 to P7 were run afterwards on Splunk 9.4.18 and 10.6.1.1 and held, with two corrections now in the spec (the token needs `admin_all_objects`; a create leaves the token's user as the owner). P8, with Enterprise Security, was not run. The text below is kept as written.
+- **Spec:** [specs/platforms/splunk-macros-1.0.md](../specs/platforms/splunk-macros-1.0.md) 1.0; amendments to [splunk-1.0](../specs/platforms/splunk-1.0.md) 1.5, [drift](../specs/drift.md) 1.15, [deployment-state](../specs/deployment-state.md) 1.19, [deployment](../specs/deployment.md) 1.11, [workspace](../specs/workspace.md) 1.16, [validation](../specs/validation.md) 1.31, [configuration](../specs/configuration.md) 1.6 ([§1](#1-affected-specs))
 - **Issue:** [opentidehq/opentide#3554](https://github.com/opentidehq/opentide/issues/3554) (macros in TOML, deploy, validation) and [opentidehq/opentide#3555](https://github.com/opentidehq/opentide/issues/3555) (drift over platform-level objects: the Splunk macro kind)
-- **Implementation:** not started. Planned in opentidehq/opentide as three stacked pull requests: (A) the configuration model, its checks, resolution, expansion, diagnostics and the language server, offline; (B) the connector, the state file, deploy ordering and `opentide sync splunk`; (C) the drift kind `splunk_search_macro`. Then a companion pull request on opentidehq/skills (the Splunk skill, `coverage.json`).
+- **Implementation:** done in opentidehq/opentide, all merged 2026-12-18: [#3993](https://github.com/opentidehq/opentide/pull/3993) (A: the configuration model, its checks, resolution, expansion, diagnostics and the language server, offline), [#3996](https://github.com/opentidehq/opentide/pull/3996) (B: the connector, the state file, deploy ordering and `opentide sync splunk`), [#3997](https://github.com/opentidehq/opentide/pull/3997) (C: the drift kind `splunk_search_macro`); fixes [#4027](https://github.com/opentidehq/opentide/pull/4027), [#4029](https://github.com/opentidehq/opentide/pull/4029), [#4033](https://github.com/opentidehq/opentide/pull/4033) and [#4034](https://github.com/opentidehq/opentide/pull/4034). The issues [#3554](https://github.com/opentidehq/opentide/issues/3554) and [#3555](https://github.com/opentidehq/opentide/issues/3555) are closed.
 - **Related:** [RFC 0029](0029-falco-definitions.md) and [sysdig-falco-1.0](../specs/platforms/sysdig-falco-1.0.md) (the same model for Sysdig's Falco macros and lists, which this mirrors), [RFC 0024](0024-drift-detection.md) (drift's object kinds; its 12.2 row for Splunk macros is replaced by [§14](#14-drift)), [RFC 0030](0030-splunk-2.0-saved-searches.md) (Splunk 2.0, draft, independent of this), [RFC 0013](0013-visibility-logsource-is-a-dataset.md) (which removed the `macros` dataset key)
 
 This is a platform RFC: it adds deploy calls, a lifecycle, a state file and a snapshot to the Splunk platform. Its "block" is the `[[macros]]` array of `platforms/splunk.toml`; the rule block that calls a macro is shown beside it. **No Splunk tenant was available**: every wire behaviour below is from Splunk's documentation and SDK, marked *documented, not probed*, and the probes to run are listed in the [test plan](#test-plan).
@@ -100,7 +101,7 @@ The normative text is [specs/platforms/splunk-macros-1.0.md](../specs/platforms/
 
 | Spec | Version | Change |
 |------|---------|--------|
-| [specs/platforms/splunk-macros-1.0.md](../specs/platforms/splunk-macros-1.0.md) | new, 1.0, draft | The entries, their constraints, resolution, expansion, deploy, state, snapshot, drift kind and codes |
+| [specs/platforms/splunk-macros-1.0.md](../specs/platforms/splunk-macros-1.0.md) | new, 1.0 | The entries, their constraints, resolution, expansion, deploy, state, snapshot, drift kind and codes |
 | [specs/platforms/splunk-1.0.md](../specs/platforms/splunk-1.0.md) | 1.4 to 1.5 | A pointer section: `platforms/splunk.toml` holds `[[macros]]`; macros deploy before saved searches; calls are resolved and expanded. Block schema unchanged |
 | [specs/drift.md](../specs/drift.md) | 1.14 to 1.15 | The kind `splunk_search_macro`: scope, `--kind`, the starting kinds, toward the tenant, the reverse mapping, the fixture layout |
 | [specs/deployment-state.md](../specs/deployment-state.md) | 1.18 to 1.19 | The state file `.opentide/states/splunk-macros/<tenant>.json` (`splunk.macros.state::1.0`), its JSON Schema, drift reads it |
