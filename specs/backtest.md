@@ -1,6 +1,6 @@
 ---
 spec: backtest
-version: "1.12"
+version: "1.13"
 schema_id: backtest.policy::1.0
 status: normative
 supersedes: null
@@ -821,7 +821,7 @@ Each platform's `backtest` capability in the [capability matrix](platforms/index
 | `microsoft_defender` | `replayed`; `estimated` when the read span exceeds retention (a 24H rule's 30-day lookback) | Graph `runHuntingQuery` | 30-day retention; 100,000 rows; query-time quota |
 | `splunk` | `replayed`; `estimated` for `scheduling.type = "Real Time"` | Search jobs with `earliest_time`, `latest_time` and `now` per run, or folded | Search concurrency |
 | `crowdstrike` | `replayed` | NG-SIEM query jobs | Concurrent searches shared with production |
-| `graylog` | `replayed` | `POST /api/search/messages` and `/api/search/aggregate` | Cluster load |
+| `graylog` | `replayed` | `POST /api/search/messages` and `/api/search/aggregate`; on Graylog 6.3, `POST /api/views/search/sync` for counts of the whole and per time bucket (below) | Cluster load |
 | `exabeam` | `replayed` | `POST /search/v2/events` with `groupBy`, windowed client-side | 100 requests a minute; 31 days |
 | `sentinel_one` | `estimated` | PowerQuery over the window, then correlation and cool-off client-side | Deep Visibility retention |
 | `carbon_black_cloud` | `estimated` | Process search, distinct `process_guid` per report over the watchlist's rolling hour | 30 days; 1,000 POSTs per 5 minutes |
@@ -841,6 +841,7 @@ Per platform, the alert model a backtester reproduces:
 - **Datadog.** `cases[].condition` on aggregates per `detection.window` and `group_by`; an open signal per `signal.group_by` absorbs matches within `signal.keep_alive` (default 1h), until `signal.max_duration` (default 1d). `new_value` and `sequence` (per entity over `detection.steps[].window` and `within`) are estimated; scheduled rules (`schedule.rrule`) run at their recurrences.
 - **CrowdStrike.** `details.trigger = summary`: one outcome per non-empty run; `verbose`: one per row, capped at 50 per run. `details.outcome` `detection` and `incident` both count. Runs outside `schedule.start`..`end` are dropped. Guardrail of 50 outcomes a day (100 for a rule that runs at most once a day) **(unverified)**.
 - **Graylog.** Filter-only: one event per message per run, capped by `event_limit`, and once per hop when `schedule.window` exceeds the interval. Aggregation: one event per `group_by` bucket meeting the condition. Only definitions with `alert: true` count.
+  - **Graylog 6.3.** `POST /api/search/aggregate` takes `field` and `limit` in a grouping on 6.3 and answers a `timeunit` grouping with HTTP 400 (`Unable to map property timeunit`); it also refuses an empty grouping. When it does, a count of the whole (a rule with no `group_by`, the data-presence count, and the bins) is one pivot of `POST /api/views/search/sync`: a `count()` series, and for bins a `time` row grouping of the same unit, on the rule's streams and absolute time range. That request runs a search and stores nothing, and the least-privilege token can run it ([opentide#4043](https://github.com/opentidehq/opentide/pull/4043)). The tenant is found to be a 6.3 by that 400, once, and the backtester MUST NOT read `GET /api/system` for it (it needs `system:read`). Graylog 7.x, and a count with `group_by` fields (`field` and `limit`), use `/api/search/aggregate` as before.
 - **Exabeam.** Runs every 4 minutes over 4 minutes ending `delay` before the run, masked to the block's `schedule`; `sequences[].threshold` per `group_by`; `correlation.within`; `suppression`. Only `outcome` `alert` or `case` counts, and nothing under `test_mode` (the block's, else the tenant's). Guardrails **(unverified)**.
 - **SentinelOne.** Single event: one alert per match. Correlation: `time_window`, `matches_required` and `match_in_order` per entity. `condition.cool_off` statefully, when deploy sends it.
 - **Carbon Black Cloud.** Alerts grouped by `threat_id` **(unverified)** over distinct `process_guid` per report. Raw watchlist hits do not count.
@@ -912,3 +913,4 @@ opentide backtest --calibrate --platform elastic --window 30d
 | 1.10 | 2026-12-15 | From the live tests of opentide's Graylog and Splunk backtesters (opentide#3809): a rule whose whole output does not count as an alert (Graylog `alert: false`, an Elastic `building_block` rule, Google SecOps with alerting off) is `skipped` with the new reason `not_counted`, and nothing is sent or gated; the new note `retention_unknown` says a retention asked for could not be read, so the window is not clipped; a Splunk rule with no `trigger.type` is one notable per run, as Splunk's default digest mode deploys it. No change to a valid file; a Splunk rule with no `trigger.type` counts one alert per run that returns a result instead of one per result. |
 | 1.11 | 2026-12-15 | From the live test of opentide's Elastic backtester: an Elastic run reads `[t − lookback, t]`, its end instant included, as Kibana's `lte` range filter does, and a replay does the same. No change to a valid file or to any fixture's expected result. |
 | 1.12 | 2026-12-15 | From opentide#3825: a cut read under a `<`, `<=`, `==` or `!=` trigger is not a lower bound, since fewer rows can add an alert as well as drop one; such a result is `incomplete` whatever its count, and is never a base for `max_increase` or `grandfathered`. No change to a valid file; a cut result of such a rule that was `over` is `incomplete`. |
+| 1.13 | 2026-12-18 | From the platform tier against Graylog 6.3.5 ([opentide#4043](https://github.com/opentidehq/opentide/pull/4043), opentide#4020): a Graylog 6.3 backtest counts through `POST /api/views/search/sync` where `/api/search/aggregate` refuses a `timeunit` grouping; Graylog 7.x is unchanged. No change to a file or a result. |
