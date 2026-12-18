@@ -2,6 +2,13 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-elastic 1.7
+
+From the nightly platform tier against real Kibana 8.19.25 and 9.5.6. Corrections to what Kibana does, as the product now does it; no key, block shape or request golden changes. Schema id unchanged.
+
+- Kibana's rule preview does not catch a Lucene syntax error (`process.name:(` passes); the Query validation text that said it did is corrected. Live validation (`opentide validate query --live`) asks Elasticsearch to parse each Lucene query: `POST <sources>/_validate/query?explain=true&ignore_unavailable=true&allow_no_indices=true` with a `query_string` body (`analyze_wildcard: true`), for the event query of a `query`, `threshold`, `new_terms` or `threat_match` rule and a `threat_match`'s `threat.query` on `threat.index` (`*` when no source is named). `valid: false` or a `400` rejects the rule; zero shards is a warning; `401` or `403` fails the tenant. A deploy does not send it ([opentide#4042](https://github.com/opentidehq/opentide/pull/4042), [opentide#4011](https://github.com/opentidehq/opentide/issues/4011)).
+- Drift: an indicator match rule sent without `threat.indicator_path` is held with `threat_indicator_path: "threat.indicator"`, and a machine learning rule's string `job_id` is answered as a list of one; both are in sync ([opentide#4038](https://github.com/opentidehq/opentide/pull/4038), [#4010](https://github.com/opentidehq/opentide/issues/4010), [#4012](https://github.com/opentidehq/opentide/issues/4012)).
+
 ## splunk-macros 1.0 (normative)
 
 - [splunk-macros-1.0](specs/platforms/splunk-macros-1.0.md) is `status: normative` and [RFC 0033](rfcs/0033-splunk-search-macros.md) is accepted, as opentide implements it: [opentide#3993](https://github.com/opentidehq/opentide/pull/3993) (offline: configuration, resolution, expansion, diagnostics), [#3996](https://github.com/opentidehq/opentide/pull/3996) (deploy and `opentide sync splunk`), [#3997](https://github.com/opentidehq/opentide/pull/3997) (the drift kind `splunk_search_macro`), with the fixes [#4027](https://github.com/opentidehq/opentide/pull/4027), [#4029](https://github.com/opentidehq/opentide/pull/4029), [#4033](https://github.com/opentidehq/opentide/pull/4033) and [#4034](https://github.com/opentidehq/opentide/pull/4034); [opentide#3554](https://github.com/opentidehq/opentide/issues/3554) and [#3555](https://github.com/opentidehq/opentide/issues/3555) are closed. No change to the requirements. Its Unverified section now records the probes run on Splunk 9.4.18 and 10.6.1.1. References to the spec drop "draft".
