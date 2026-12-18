@@ -5,358 +5,324 @@
 - **Author:** @behemothsecurity
 - **Status:** draft
 - **Created:** 2026-10-14
-- **Amended:** 2026-11-22: `malapi.vocab.toml` was removed from the repository in 2026-11 for licensing reasons ([opentide#1753](https://github.com/opentidehq/opentide/issues/1753)). The mentions of `malapi` below record the vocabulary set when this RFC was drafted.
+- **Amended:** 2026-12-18: re-baselined against specifications `main` (c7f5c36) and opentide `development` after [RFC 0003](0003-per-key-vocabulary-versioning.md) was accepted. `malapi` is gone ([opentide#1753](https://github.com/opentidehq/opentide/issues/1753)), so there are 33 vocabulary files and four with `[[stages]]` tables; pins name `att&ck::1.2`; opentide's implementation is Rust (`crates/opentide-schema/src/vocab/`). The design changed: scoping is declared once, on the vocabulary file, instead of on each pin entry (see [Alternatives](#alternatives) for why the pin-table form was dropped), and `threat.chaining` is resolved as unscoped. Earlier drafts are in this file's git history.
 - **Issue:** [#39](https://github.com/opentidehq/specifications/issues/39)
-- **Status note (2026-12-18):** not started. Before review, re-baseline: malapi was removed (four staged vocabularies, 33 files, not 35); the example pin `att&ck::1.1` is now `att&ck::1.2`; the Python path `src/opentide/validation/field_vocab.py` is now Rust (`crates/opentide-schema/src/vocab/`); opentide rejects table-valued pins today (`crates/opentide-schema/src/vocab/pins.rs`), so the table form needs an opentide change first.
 
 ## Summary
 
-This repository is the normative source for opentide's taxonomy, but it publishes that taxonomy
-as documents for people rather than as a contract for machines. The gap is not cosmetic: a
-consumer reading only this repository **cannot determine whether a field's authored values are
-stage-prefixed**, because `tide.vocab.scoped` is specified here and declared nowhere here. This
-RFC makes the vocabulary contract readable without inference: it extends the existing
-`schemas/pins/*.toml` manifests to carry per-field vocabulary keywords, ships a generated and
-CI-verified vocabulary index, holds `specs/vocabularies/catalog.md` to the directory it
-describes, and gives a vocabulary a way to be deprecated in place instead of deleted.
+This repository is the normative source for opentide's taxonomy, but a machine reading it
+**cannot tell whether a field's authored values are stage-prefixed** without inferring it from
+the shape of a TOML key, and the inference is already wrong in one of the four staged
+vocabularies. This RFC:
 
-Every part is additive. No key is added or removed, no field changes meaning, and no object
-schema revision is required.
+1. adds a top-level `scoped` boolean to the vocabulary format, so a vocabulary says once,
+   explicitly, whether its authored values are `<stage>::<key>`;
+2. ships a generated, CI-verified `vocabularies/index.json` that publishes each vocabulary's
+   metadata and, per object schema revision, each pinned field with its contract and its scoping;
+3. holds `specs/vocabularies/catalog.md` to the directory it describes;
+4. gives a vocabulary a way to be deprecated in place, with a sunset date, instead of deleted.
+
+Pin manifests (`schemas/pins/*.toml`) keep their present form. No vocabulary key is added or
+removed, and no object schema revision is required.
 
 ## Motivation
 
-### The contract hole
+### The contract is inferred, and the inference disagrees with itself
 
-`specs/vocabularies/format.md` is normative about staged vocabularies:
+`specs/vocabularies/format.md` states:
 
 > A field bound to a staged vocabulary MUST declare `tide.vocab.scoped`, and its authored values
-> MUST be `<stage>::<key>`. The prefix is what tells two stages' identically-named keys apart,
-> and omitting it makes those values unreachable (see [RFC 0005](0005-scoped-signal-entities.md)).
+> MUST be `<stage>::<key>`.
 
-`specs/metaschema-keywords.md` declares the keyword's type. `specs/objects/threat-1.0.md` goes
-further and calls the unscoped form invalid:
+Nothing in this repository defines "staged" precisely, and nothing declares which fields set
+`tide.vocab.scoped`. The format's `stages` key takes two unrelated shapes:
 
-> Each `ThreatActor.name` MUST be a scoped `actors::1.0` value (`<stage>::<id>`, for example
-> `att&ck::G0007` or `misp::<uuid>`). Unscoped ids are invalid.
+| Shape | Files | What it means today |
+|-------|-------|---------------------|
+| `[[stages]]` tables (`id`, `name`, `description`) | `actors`, `chaining_relations`, `signal.entities`, `surface` | stage namespaces, or a grouping |
+| `stages = ["…"]` string list | `att&ck`, `killchain` | a classification (tactics, phases); values stay bare |
 
-And yet **no artifact in this repository says which fields set that flag.** It is specified here
-and implemented in `opentide` (`src/opentide/validation/field_vocab.py` reads it off
-`field_schema`). A consumer that has only this repository must guess.
+Every consumer has had to invent the same rule: *a `[[stages]]` table array means scoped
+values.* [website#43](https://github.com/opentidehq/website/pull/43) does it in
+`scripts/lib/vocab-derive.mjs`; opentide's editor does it in
+`crates/opentide-analysis/src/tide/vocab_model.rs`. The rule is documented nowhere, and for
+`chaining_relations` it is wrong:
 
-`schemas/pins/*.toml` is where the answer belongs. Those files already call themselves the
-*"machine-readable source of truth"* for pin tables, and they already bind field path to
-vocabulary contract — but only that:
+- authored threats, opentide's documentation and its `chaining_relation_unknown` check all use
+  bare relations (`relation: preceeds`);
+- opentide's model sets no `tide.vocab.scoped` on `threat.chaining`;
+- opentide's editor, applying the shape rule, offers `sequence::preceeds` and treats a bare
+  `preceeds` as unknown (`crates/opentide-analysis/src/tide/vocabs.rs` tests exactly that);
+- `format.md`, read literally, says the editor is right and every authored chaining relation is
+  invalid.
 
-```toml
-["objective::1.0"]
-"objective.signals.entities" = "signal.entities::1.0"
-"metadata.tlp" = "tlp::1.0"
-```
+One implementation contradicts itself because the specification gave it nothing to read. The
+same gap made `opentidehq/website` render `Account`, `Accept` and bare actor names where the
+specification requires `Host::Account`, `Internet::Accept` and `att&ck::G1028`.
 
-Nothing there distinguishes `objective.signals.entities`, which takes `Host::Account`, from
-`metadata.tlp`, which takes a bare `clear`.
-
-### What it costs downstream
-
-`opentidehq/website` rendered wrong values for three of the five staged vocabularies — `Account`
-for `signal.entities`, `Accept` for `malapi`, and a bare actor name for `actors`, where the
-specification requires `Host::Account`, `Internet::Accept` and `att&ck::G1028`. Having no flag to
-read, a human transcribed the values and they drifted unnoticed.
-
-[website#43](https://github.com/opentidehq/website/pull/43) fixed it by **inferring** scoping
-from the shape of the `stages` declaration: a `[[stages]]` table array implies scoped values,
-while a plain string array — `att&ck`'s and `killchain`'s tactic lists — does not. That heuristic
-is correct today and is documented nowhere. It exists only because the authoritative flag is
-unreachable, and it is exactly the kind of private reimplementation the authority model in
-[RFC 0001](0001-authority-model.md) exists to prevent.
+`chaining_relations` shows why the shape cannot be the rule: its relation names are unique across
+its three stages, and its stages (`sequence`, `atomicity`, `support`) group relations for display,
+as `att&ck`'s tactics do. The reason [RFC 0005](0005-scoped-signal-entities.md) gave for
+prefixing, telling identically-named keys of two stages apart, does not arise.
 
 ### Retirement has no path
 
 Retiring `responders` ([#38](https://github.com/opentidehq/specifications/pull/38)) deleted
-`responders.vocab.toml` outright. Downstream, that froze the website's deploys for roughly twenty
-hours.
+`responders.vocab.toml` outright; downstream, the website's deploys froze for about twenty hours.
+Per-key retirement is well specified (`removed`, [RFC 0003](0003-per-key-vocabulary-versioning.md));
+there is no file-level equivalent. `GOVERNANCE.md` holds object specs to a stricter rule than
+vocabularies get: *"the old file is marked `deprecated`, never deleted."*
 
-Per-*key* retirement is well specified — `removed` carries the contract line a key leaves at —
-but there is no file-level equivalent, and `GOVERNANCE.md` already holds object specs to a
-stricter rule than vocabularies get:
+### The catalogue is not checked
 
-> a breaking object change gets a new spec file (e.g. `rule-1.1.md`) and the old file is marked
-> `deprecated`, never deleted.
-
-A vocabulary should not be weaker than an object spec here.
+`specs/vocabularies/catalog.md` is hand-maintained and is what downstream consumers read first.
+`scripts/validate.py` validates each TOML, its `field`, its keys and the pins, but never compares
+the catalogue with `vocabularies/`.
 
 ### Resolution is not publishable
 
-[RFC 0003](0003-per-key-vocabulary-versioning.md) defines a contract as the resolved key set —
-`version <= M.m` and not `removed`. That resolver lives only in `opentide`. A consumer wanting
-"the values of `signal.entities::1.0`" must either reimplement per-key resolution and stage
-expansion, or parse thirty-five TOML files including the 1.3 MB `att&ck.vocab.toml`. The honest
-reading is that the resolved contract — the thing RFC 0003 defines — is currently unpublished.
+RFC 0003 defines a contract as the resolved key set (`version <= M.m`, not `removed`). A consumer
+that wants the shape of `objective::1.1`'s vocabulary fields must parse 33 TOML files, including
+the 1.3 MB `att&ck.vocab.toml`, and reimplement scoping and stage expansion.
 
 ## Detailed design
 
-### 1. Per-field vocabulary keywords in `schemas/pins/*.toml`
+### 1. Scoping is declared by the vocabulary
 
-Affected paths: `schemas/pins/threat.toml`, `schemas/pins/objective.toml`,
-`schemas/pins/rule.toml`, `specs/metaschema-keywords.md`, `specs/vocabularies/format.md`.
+Affected paths: `schemas/vocabulary.schema.json`, `specs/vocabularies/format.md`,
+`specs/metaschema-keywords.md`, `vocabularies/{actors,signal.entities,surface}.vocab.toml`.
 
-A pin entry's value MAY be a table instead of a string. A bare string keeps its exact present
-meaning, so **every existing entry and every existing consumer is unaffected**.
+A vocabulary file MAY declare a top-level `scoped` boolean, default `false`.
 
 | Key | Type | Required | Default | Meaning |
 |-----|------|:--------:|:-------:|---------|
-| `vocab` | string | yes | — | Vocabulary contract id, `field::major.minor`. Identical to today's bare string |
-| `scoped` | boolean | no | `false` | Authored values are `<stage>::<key>`. Mirrors `tide.vocab.scoped` |
-| `stages` | list[string] | no | every stage the vocabulary declares | Narrows the field to these stage ids. Mirrors `tide.vocab.stages` |
+| `scoped` | boolean | no | `false` | Authored values are `<stage>::<key>` for every field bound to this vocabulary |
 
-A consumer MUST treat a string value `S` as equivalent to `{ vocab = S }` with the defaults above.
+Requirements:
 
-A field bound to a staged vocabulary MUST declare `scoped = true`. A field bound to an unstaged
-vocabulary MUST NOT declare `scoped = true`.
+- `scoped = true` requires `[[stages]]` tables, and every key MUST declare `tide.vocab.stages`
+  naming one or more declared stage ids.
+- When `scoped` is `false`, stages (either shape) are a classification only: authored values are
+  the bare key, and a key's name or id MUST be unique in the file.
+- Every field bound to a scoped vocabulary takes `<stage>::<key>` values; every field bound to an
+  unscoped vocabulary takes bare keys. A field cannot override its vocabulary.
+- `tide.vocab.scoped` remains the metaschema keyword, now derived: an implementation MUST set it
+  on exactly the fields bound to a scoped vocabulary. `format.md`'s rule is restated in these
+  terms, replacing "staged".
+- A consumer MUST NOT infer scoping from the shape of `stages`.
 
-```toml
-["objective::1.0"]
-"metadata.tlp" = "tlp::1.0"
-"composition.strategy" = "detection.composition::1.0"
-"objective.composition.strategy" = "detection.composition::1.0"
-"objective.type" = "detection.types::1.0"
-"objective.signals.severity" = "alert_severity::1.0"
-"objective.signals.methodology" = "detection.methodology::1.0"
-"objective.signals.entities" = { vocab = "signal.entities::1.0", scoped = true }
-"objective.signals.effort" = "efforts::1.0"
-"objective.mitre_attack" = "att&ck::1.1"
-```
+The three vocabularies whose values are prefixed today declare it:
 
 ```toml
-["threat::1.0"]
-"metadata.tlp" = "tlp::1.0"
-"criticality" = "criticality::1.0"
-"threat.severity" = "severity::1.0"
-"threat.impact" = "impact::1.0"
-"threat.leverage" = "leverage::1.0"
-"threat.viability" = "viability::1.0"
-"threat.surface" = { vocab = "surface::1.0", scoped = true }
-"threat.mitre_attack" = "att&ck::1.1"
-"threat.actors.name" = { vocab = "actors::1.1", scoped = true }
-"threat.killchain" = "killchain::1.0"
-"threat.chaining" = { vocab = "chaining_relations::1.0", scoped = true }
+name = "Signal Entities"
+field = "signal.entities"
+scoped = true
 ```
 
-The five staged vocabularies are `actors`, `chaining_relations`, `malapi`, `signal.entities` and
-`surface`. `att&ck` and `killchain` declare `stages` as a plain string list — tactic and phase
-classification, not a value prefix — and stay bare.
+`actors`, `signal.entities` and `surface` set `scoped = true`. `chaining_relations` keeps its
+`[[stages]]` tables and leaves `scoped` unset: its relations stay bare, which is what authored
+threats and opentide's validation already use. This settles `threat.chaining` against the literal
+reading of `format.md` 1.1, and against opentide's editor, which must follow (see
+[Implementation](#implementation) and [opentide#4073](https://github.com/opentidehq/opentide/issues/4073)).
 
-`schemas/pins/rule.toml` needs no change. Both its sections, `rule::1.0` and `rule::1.1`, pin
-only `tlp`, `severity`, `att&ck` and `alert_severity`, none of which is staged, so every entry
-stays in string form.
-
-`malapi` is staged but **no pin binds it** — it appears only in
-`specs/vocabularies/catalog.md`. That is not an error today, but it means the per-field rule
-above can never be exercised for it, which is the argument for the orphan check in §3.
+`tide.vocab.stages` on a **field** (narrowing a field to some of a vocabulary's stages) stays in
+`metaschema-keywords.md` but no field uses it; this RFC adds no machine-readable form for it. A
+field that needs narrowing gets one, in the pins, in the RFC that introduces it.
 
 ### 2. A generated vocabulary index
 
-Affected paths: new `vocabularies/index.json`, new `scripts/generate_vocabulary_index.py`,
+Affected paths: new `vocabularies/index.json`, new `scripts/vocabulary_index.py`,
 `specs/vocabularies/format.md`.
 
-Committed to the tree so a consumer can read it from a tag or a submodule pin without running
-anything, and regenerated plus verified in CI so it cannot go stale.
+Committed, so a consumer can read it from a commit or a submodule without running anything, and
+regenerated and compared in CI so it cannot go stale. It holds metadata, counts and bindings, not
+resolved enums.
 
 ```json
 {
-  "source": {
-    "commit": "<sha of the tree it was generated from>",
-    "generated_by": "scripts/generate_vocabulary_index.py"
-  },
-  "count": 35,
+  "generated_by": "scripts/vocabulary_index.py",
+  "count": 33,
   "vocabularies": [
     {
       "field": "signal.entities",
       "file": "signal.entities.vocab.toml",
       "name": "Signal Entities",
-      "description": "...",
-      "reference": "",
       "key": "name",
-      "staged": true,
+      "scoped": true,
       "stages": ["Host", "Network", "Cloud"],
+      "contracts": ["1.0"],
       "key_count": 28,
       "value_count": 35,
       "deprecated": null
     }
-  ]
+  ],
+  "bindings": {
+    "objective::1.1": {
+      "objective.signals.entities": { "contract": "signal.entities::1.0", "scoped": true },
+      "metadata.tlp": { "contract": "tlp::1.0", "scoped": false }
+    }
+  }
 }
 ```
 
 | Field | Type | Meaning |
 |-------|------|---------|
-| `field` | string | The field path the vocabulary constrains |
-| `file` | string | Source filename under `vocabularies/` |
-| `name`, `description`, `reference` | string | Copied from the file's top level |
+| `field`, `file`, `name` | string | From the file |
 | `key` | `"name"` \| `"id"` | The entry key, as the file declares it |
-| `staged` | boolean | The file declares `[[stages]]` tables |
-| `stages` | list[string] | Declared stage ids, empty when unstaged |
+| `scoped` | boolean | The file's `scoped` (§1) |
+| `stages` | list[string] | Stage ids, from either shape; empty when none |
+| `contracts` | list[string] | Contract lines the keys introduce (`version` and `removed` values, sorted) |
 | `key_count` | integer | `[[keys]]` entries |
-| `value_count` | integer | Authored values after stage expansion |
-| `deprecated` | object \| null | See §4 |
+| `value_count` | integer | Authored values: keys times their stages when scoped, else `key_count` |
+| `deprecated` | object \| null | §4 |
+| `bindings` | object | Per object schema revision in `schemas/pins/`, each field path's contract and its vocabulary's `scoped` |
 
-`key_count` and `value_count` differ exactly when a key belongs to several stages. RFC 0005
-states `signal.entities` resolves to 35 values over 28 keys; publishing both numbers makes that
-checkable rather than rediscoverable.
+`bindings` is the per-field flag consumers asked for in [#39](https://github.com/opentidehq/specifications/issues/39),
+derived rather than authored, so it cannot disagree with the vocabulary or the pins. Today
+`value_count` is 35 over 28 keys for `signal.entities` (RFC 0005's numbers), 900 over 895 for
+`surface` and 1,323 for `actors`. The index carries no commit hash, so regenerating it is
+deterministic and an unrelated commit does not change it.
 
-This RFC deliberately does **not** put the resolved enum itself in the index. A full resolved
-dump of `att&ck`, `actors` and `surface` is megabytes and would churn the diff of every content
-change. Publishing resolved enums per contract revision is worth doing and is listed under
-unresolved questions.
-
-### 3. CI holds the catalogue to the directory
+### 3. CI holds the catalogue, the index and the pins together
 
 Affected paths: `scripts/validate.py`, `specs/vocabularies/catalog.md`.
 
-`validate.py` today validates each TOML against `schemas/vocabulary.schema.json`, forbids a
-top-level `version`, checks `field` matches the filename stem, detects duplicate keys, and
-validates pin shape. It never compares the catalogue to the directory, so
-`specs/vocabularies/catalog.md` — hand-maintained, and the thing downstream consumers scrape
-today — can silently diverge.
-
 `validate.py` MUST additionally fail when:
 
-- a `*.vocab.toml` file exists that the catalogue does not list, or the catalogue lists a file
-  that does not exist
-- a catalogue row's `field` column disagrees with the file's declared `field`
-- `vocabularies/index.json` is stale against the TOMLs
-- a pin entry names a vocabulary contract no file provides
-- a `*.vocab.toml` file exists that no pin entry references, and it is not deprecated — the
-  converse of the check above. `malapi` is in this state today, so this check lands as a warning
-  and is promoted to an error once each orphan is either bound or deprecated
-- a field bound to a staged vocabulary omits `scoped = true`, or a field bound to an unstaged
-  vocabulary declares it
+- a `*.vocab.toml` file is not in the catalogue, or the catalogue lists a file that does not exist;
+- a catalogue row's `Field` disagrees with the file's `field`, or the `Total:` line with the count;
+- `vocabularies/index.json` differs from what `scripts/vocabulary_index.py` generates;
+- a pin names a vocabulary no file provides;
+- a §1 requirement fails: `scoped = true` without `[[stages]]` tables, a key of a scoped vocabulary
+  without a declared stage, or a duplicate key in an unscoped one;
+- a vocabulary's `keys` is empty and it is not deprecated (§4).
 
-The catalogue's `Total:` line MUST agree with the file count.
+Seventeen vocabularies are bound by no pin today (`att&ck.groups`, `collection`, `datasources`,
+`efforts`, `feasibility`, `level`, `maturity`, `mitigations`, `objectives`, `pap`, `resources`,
+`rsit`, `scheduling`, `sectors`, `sophistication`, `tier`, `violation`). That is not an error:
+the index shows it (a vocabulary with no `bindings` entry), and whether each should be pinned or
+deprecated is tracked separately.
 
-### 4. File-level deprecation, and a sunset window
+### 4. File-level deprecation, with a sunset
 
 Affected paths: `schemas/vocabulary.schema.json`, `specs/vocabularies/format.md`,
 `specs/versioning.md`, `GOVERNANCE.md`.
 
-A vocabulary file MAY declare a top-level `deprecated` table. A deprecated vocabulary stays in
-the tree and stays in the catalogue, marked.
+A vocabulary file MAY declare a top-level `deprecated` table. A deprecated vocabulary stays in the
+tree, in the catalogue (marked) and in the index.
 
 | Key | Type | Required | Meaning |
 |-----|------|:--------:|---------|
 | `since` | string | yes | ISO date the deprecation was published |
 | `sunset` | string | yes | ISO date on or after which the file MAY be removed |
 | `reason` | string | yes | Why it is going away |
-| `replacement` | string | no | The `field` of the vocabulary that replaces it, when there is one |
+| `replacement` | string | no | The `field` of the vocabulary that replaces it |
 
 ```toml
 name = "Responders"
 field = "responders"
-description = "..."
 
 [deprecated]
 since = "2026-10-13"
 sunset = "2027-04-13"
-reason = "Shipped with keys = [] while the rule schema pinned a field to it, so no instance could validate a value. Now a deployment.toml configuration enum."
-# replacement omitted: there is no successor vocabulary
+reason = "Shipped with keys = [] while the rule schema pinned a field to it. Now a deployment.toml configuration enum."
 ```
 
-Requirements:
-
-- A vocabulary MUST NOT be deleted before its `sunset` date. This mirrors the existing rule that
-  a superseded object spec is marked `deprecated`, never deleted
-- `sunset` MUST be at least one hundred and eighty days after `since`, giving consumers two
-  quarters to migrate
-- A pin MUST NOT bind a field to a deprecated vocabulary in a **new** schema revision; existing
-  revisions keep theirs until they are themselves superseded
-- A vocabulary whose `keys` is empty MUST be either deprecated or removed — the `responders`
-  failure mode, where a field pinned to an empty vocabulary made every instance unvalidatable,
-  becomes a CI error
+- A vocabulary MUST NOT be deleted before its `sunset`, mirroring "never deleted" for object specs.
+- `sunset` MUST be at least 180 days after `since`.
+- A new object schema revision MUST NOT pin a deprecated vocabulary; existing revisions keep theirs.
+- An empty `keys` list is allowed only on a deprecated vocabulary (the `responders` failure mode).
 
 ### Schema ID impact
 
-None. No object schema revision changes. Per RFC 0003 and the precedent RFC 0005 set when
-`threat.surface` was scoped, declaring scoping adds and removes no key and so triggers no
-vocabulary contract revision.
+None. No object schema revision and no vocabulary contract changes: per RFC 0003, declaring
+scoping adds and removes no key. The pins are unchanged.
 
 ### Fixture changes
 
 Under `fixtures/`:
 
-- `valid/pins-scoped-field.toml` — a pin entry in table form with `scoped = true`
-- `invalid/pins-staged-field-unscoped.toml` — a staged vocabulary bound without `scoped`
-- `invalid/pins-unstaged-field-scoped.toml` — the converse
-- `valid/vocabulary-deprecated.vocab.toml` — a file-level `deprecated` table
-- `invalid/vocabulary-deprecated-short-sunset.vocab.toml` — a sunset under 180 days
-- `invalid/vocabulary-empty-keys.vocab.toml` — empty `keys` with no deprecation
+- `valid/vocabulary-scoped.vocab.toml`: `scoped = true`, every key staged
+- `valid/vocabulary-staged-unscoped.vocab.toml`: `[[stages]]` tables, `scoped` unset, unique keys
+- `invalid/vocabulary-scoped-no-stages.vocab.toml`
+- `invalid/vocabulary-scoped-key-unstaged.vocab.toml`
+- `invalid/vocabulary-unscoped-duplicate-key.vocab.toml`
+- `valid/vocabulary-deprecated.vocab.toml`
+- `invalid/vocabulary-deprecated-short-sunset.vocab.toml`
+- `invalid/vocabulary-empty-keys.vocab.toml`
+- `valid/threat-chaining-bare.yaml`: `relation: preceeds`
 
 ### Vocabulary impact
 
-No vocabulary's keys change. Five files are confirmed staged in the index (`actors`,
-`chaining_relations`, `malapi`, `signal.entities`, `surface`); the other thirty are not.
+`actors`, `signal.entities` and `surface` gain `scoped = true`. No key changes.
+
+### Implementation
+
+opentide reads vocabulary files with unknown top-level keys preserved
+(`VocabMetadata.extra`), and the pin files are unchanged, so the specification change cannot break
+the vocabulary sync (`vocab-upstream.yml`). opentide then:
+
+- derives `tide.vocab.scoped` from the bound vocabulary's `scoped`, or fails a test when the
+  model's attribute disagrees with it;
+- reads `scoped` in the editor's vocabulary model instead of the `[[stages]]` shape, which makes
+  `threat.chaining` bare there too;
+- exposes `scoped` in the `opentide://vocabularies` MCP resources.
+
+`opentidehq/website` reads `scoped` (or `index.json`) instead of the shape rule.
 
 ## Drawbacks
 
-- **A generated file in the tree churns diffs.** `vocabularies/index.json` changes whenever a
-  vocabulary does. It is small by design — metadata and counts, no resolved enums — and the
-  alternative, leaving consumers to parse 1.3 MB of TOML, is worse.
-- **Two shapes for a pin value.** A reader must handle string and table. The alternative, a
-  flag day converting every entry to table form, breaks every existing consumer for cosmetic
-  uniformity.
-- **A 180-day sunset slows cleanup.** A vocabulary known to be unusable sits in the tree for two
-  quarters. That is the cost of consumers being able to pin; `responders` is the argument for
-  paying it.
-- **CI gets stricter.** A contributor adding a vocabulary must update the catalogue and
-  regenerate the index. Both are mechanical and the second is a script; today the same
-  contributor can silently desynchronise the catalogue instead.
+- **A generated file in the tree.** `index.json` changes whenever a vocabulary's counts do. It is
+  small (no enums, no commit hash), and the alternative is every consumer parsing 1.3 MB of TOML.
+- **A 180-day sunset slows cleanup.** An unusable vocabulary sits in the tree for two quarters;
+  `responders` is the argument for paying that.
+- **Stricter CI.** A new vocabulary needs a catalogue row and a regenerated index; both are
+  mechanical, and the second is a script.
+- **"Staged" and "scoped" become two words.** A reader must learn that stages can group without
+  prefixing. That distinction already exists in the data (`att&ck`, `killchain`,
+  `chaining_relations`); the RFC names it instead of leaving it to inference.
 
 ## Alternatives
 
-**Leave scoping to be inferred from the `[[stages]]` shape.** Rejected: it is what
-[website#43](https://github.com/opentidehq/website/pull/43) does today, and it is undocumented,
-unversioned, and duplicated per consumer. It also cannot express a field that narrows to a
-subset of stages, which `tide.vocab.stages` already allows.
+**Per-field `scoped` in the pin manifests (this RFC's earlier draft).** Pin values become either a
+string or `{ vocab, scoped, stages }`. Rejected: `format.md` already forbids a field from being
+scoped differently from its vocabulary, so the flag would be repeated on every pin entry of every
+schema revision, with CI checking that the copies agree: two places to disagree for one fact. It
+also needs a second pin value shape that opentide rejects today (`pins.rs` requires strings) and
+every consumer must handle, and its one extra capability, per-field stage narrowing, has no user.
 
-**Publish scoping from `opentide` instead.** Rejected: it inverts the authority model in
-RFC 0001. The specs are the normative source and `opentide` implements them; a consumer should
-not have to install a Python package to learn how to spell a value.
+**Keep inferring from the `[[stages]]` shape, and write it down.** Rejected: it would make every
+authored `threat.chaining` relation invalid, for no gain, since chaining keys never collide. Or it
+would need an exception for `chaining_relations`, which is a flag by another name.
 
-**A new standalone manifest holding field bindings and scoping.** Rejected: `schemas/pins/*.toml`
-already is that manifest, already binds field to contract, and already describes itself as the
-machine-readable source of truth. A second file would create two places to disagree.
+**Make `chaining_relations` scoped, as `format.md` 1.1 reads.** Rejected: it rewrites every
+authored chaining relation (`sequence::preceeds`) to disambiguate keys that are already unique,
+and contradicts opentide's validation and documentation. RFC 0005's single rule still holds:
+every scoped vocabulary prefixes, without exception; the RFC only stops "has `[[stages]]` tables"
+from implying "scoped".
 
-**Put the resolved enums in the index.** Deferred, not rejected. It is the most useful artifact
-for a consumer, and too large to carry in one churning file. It wants its own addressing scheme —
-see below.
+**Publish scoping from opentide.** Rejected: it inverts the authority model of
+[RFC 0001](0001-authority-model.md).
 
-**Generate JSON Schema here instead.** Rejected: GOVERNANCE.md already settles this. Generated
-JSON Schema is for editor and router validation, never for authoring normative changes.
+**Put the resolved enums in the index.** Deferred: the most useful artifact, but megabytes for
+`att&ck`, `actors` and `surface`, churning on every content change. See below.
 
 ## Unresolved questions
 
-- **Resolved enums.** What is the right artifact for "the values of `signal.entities::1.0`"? A
-  file per contract revision under `schemas/enums/`, built on release rather than committed, is
-  the obvious shape, but the churn and size tradeoff needs a decision.
-- **Tags and releases.** `git tag` in this repository returns nothing, so no consumer can pin a
-  specification version — `opentidehq/website` pins a raw commit SHA in a submodule. This has no
-  spec-text impact and is separable from this RFC, but it is the cheapest fix on the list.
-  Should it be folded in, or tracked separately?
-- **Sunset enforcement.** Should CI fail once a deprecated vocabulary is past its `sunset` and
-  still present, or is that a maintainer's judgement?
-- **Does `rule` need scoped pins?** Resolved during review: no. `rule::1.0` and `rule::1.1` pin
-  only unstaged vocabularies. See §1.
-- **Orphan vocabularies.** `malapi` is staged and bound by no pin. Should an unbound vocabulary
-  be an error, a permanent warning, or evidence that a pin is missing somewhere?
-- **RFC numbering.** `0005` is used twice in `rfcs/README.md`
-  (`0005-scoped-signal-entities.md` and `0005-sharing-system.md`). Worth correcting separately,
-  and noted here so this RFC's `0009` is not built on a miscount.
+- **Resolved enums.** A file per contract revision, built at release rather than committed, is the
+  likely shape. It needs release tags first.
+- **Tags and releases.** This repository has no tags and no releases; the website pins a submodule
+  commit. Separable from this RFC and the cheapest fix on the list.
+- **Sunset enforcement.** Should CI fail once a deprecated vocabulary is past its `sunset`?
+- **Unpinned vocabularies.** Should each of the seventeen be pinned to a field, deprecated, or left
+  as reference data?
 
 ## References
 
-- [#39](https://github.com/opentidehq/specifications/issues/39) — the spec-change issue this RFC answers
-- [#38](https://github.com/opentidehq/specifications/pull/38) — retired `responders`; the deletion this RFC gives a path for
-- [website#43](https://github.com/opentidehq/website/pull/43) — downstream fix, and the `[[stages]]`-shape heuristic it had to invent
-- [RFC 0001](0001-authority-model.md) — authority model and change process
-- [RFC 0003](0003-per-key-vocabulary-versioning.md) — per-key vocabulary versioning and schema pins
-- [RFC 0005](0005-scoped-signal-entities.md) — stage-scoped `signal.entities`, and one prefixing rule for every staged vocabulary
-- `specs/objects/threat-1.0.md` — "Unscoped ids are invalid"
-- `specs/metaschema-keywords.md` — declares `tide.vocab.scoped`
+- [#39](https://github.com/opentidehq/specifications/issues/39): the spec-change issue this RFC answers
+- [#38](https://github.com/opentidehq/specifications/pull/38): retired `responders` by deletion
+- [website#43](https://github.com/opentidehq/website/pull/43): the downstream `[[stages]]`-shape rule
+- [RFC 0001](0001-authority-model.md): authority model
+- [RFC 0003](0003-per-key-vocabulary-versioning.md): per-key vocabulary versioning and schema pins
+- [RFC 0005](0005-scoped-signal-entities.md): one prefixing rule for every staged vocabulary
+- `specs/vocabularies/format.md`, `specs/metaschema-keywords.md`, `specs/objects/threat-1.0.md`
