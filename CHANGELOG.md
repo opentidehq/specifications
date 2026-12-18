@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## deployment 1.12
+
+- [Failed runs](specs/deployment.md#failed-runs): a deploy that sent and failed with no failed rule reports `failure.code` `authentication_failed` when every tenant that failed refused its credential (an HTTP `401`, or a role the tenant refuses), naming the first under `tenant` and every one under `refused_tenants` when several refused, as `opentide validate query --live` and `doctor` do; any other such run is `command_failed`, and a failed rule is `issues_found`. A deploy reported `command_failed` for a refused credential before ([opentide#4014](https://github.com/opentidehq/opentide/issues/4014)). Additive to the spec, which named no code; exit codes unchanged.
+
 ## platform-elastic 1.7
 
 From the nightly platform tier against real Kibana 8.19.25 and 9.5.6. Corrections to what Kibana does, as the product now does it; no key, block shape or request golden changes. Schema id unchanged.

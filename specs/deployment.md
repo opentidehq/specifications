@@ -1,6 +1,6 @@
 ---
 spec: deployment
-version: "1.11"
+version: "1.12"
 schema_id: null
 status: normative
 supersedes: null
@@ -98,6 +98,18 @@ For SentinelOne and CrowdStrike, update, disablement, and deletion require the t
 | `INERT` | Not deployed | Not deployed |
 
 A rule that carries `rule_id`, `rule_id_bundle`, or `rule_id::<tenant>` on any platform block is refused before any platform client is built (`external_id_in_rule`). Deploy continues with independent rules and exits 1 when any selected rule reported an error. The strategies themselves are unchanged. Microsoft Defender, Sentinel, Splunk, HarfangLab, Carbon Black Cloud, and Elastic address rules without a vendor-assigned id and never use deployment state. Microsoft Defender's rule id is `metadata.uuid`: an update that finds no rule creates it ([microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#deploy)).
+
+### Failed runs
+
+A run that sends exits 1 when a rule, a tenant or a platform failed. A tenant that cannot take any rule (its credentials refused, its host unreachable, its setup unusable) fails the tenant, not a rule: each of its rules that was not sent is `not_attempted`, and the result lists the tenant under `failures` with its `platform`, `tenant` and `error`, and no rule. The run's `failure.code` says why it failed:
+
+| `failure.code` | When |
+|----------------|------|
+| `issues_found` | A rule failed, whatever else failed with it. A rule the tenant refuses, a `403` on its write among them, is a failed rule. |
+| `authentication_failed` | No rule failed, and every tenant that failed refused its credential: an HTTP `401`, or a role the tenant refuses, as the platform's own code says it (`<platform>_tenant_unauthorized`, `sentinel_one_unauthorized`, ...). `tenant` names the first such tenant; `refused_tenants` names every one when several refused. |
+| `command_failed` | Any other run that failed with no failed rule: a tenant that cannot be reached, an unset credential variable, a setup that cannot be used, a gateway's error, or tenants that failed for different causes. |
+
+The code is the run's, one cause or none. `authentication_failed` is the code `opentide validate query --live` and `opentide doctor` report for the same refusal; the platform specs keep their own codes for the tenant's `failures` entry and log line. The exit code is 1 for each. A refusal of the credential that comes after a write may have landed fails the rule it came on, and so is `issues_found`.
 
 ### Retiring deleted rules
 
@@ -212,6 +224,7 @@ Default rule status in fixtures: `STAGING` — see [fixtures/valid/rule-1.0.yaml
 | 1.9 | 2026-12-13 | [Narrowed deploys](#narrowed-deploys): a deploy narrowed to the objects a drift fix names, beside `--uuid` and `--file`: a Falco definition entry by its key, a rule's policy membership on one tenant ([drift](drift.md), [RFC 0024](../rfcs/0024-drift-detection.md)). Additive. |
 | 1.10 | 2026-12-13 | Relationships: drift's verdict is the platform's unchanged check, whether the tenant holds what the repository defines ([drift](drift.md) 1.3); a deploy that skips unchanged writes skips exactly when that check accepts. |
 | 1.11 | 2026-12-17 | [Retiring Splunk search macros](#retiring-splunk-search-macros): the `[[macros]]` of `platforms/splunk.toml` deploy before the saved searches; one that leaves the file is retirable and deleted only on `--retire-definitions`, which now covers Splunk macros, under the retire checks of [splunk-macros-1.0](platforms/splunk-macros-1.0.md#retiring-a-macro). [Narrowed deploys](#narrowed-deploys): a Splunk macro by its key (app, name, arity) ([RFC 0033](../rfcs/0033-splunk-search-macros.md)). Additive. |
+| 1.12 | 2026-12-18 | [Failed runs](#failed-runs): the run's `failure.code` when no rule failed is `authentication_failed` when every tenant that failed refused its credential (`tenant`, `refused_tenants`), as `validate query --live` and `doctor` report it, and `command_failed` otherwise; it was `command_failed` for both. A failed rule is `issues_found`. Documents what opentide does ([opentide#4014](https://github.com/opentidehq/opentide/issues/4014)). |
 | 1.0 | 2026-06-25 | Initial spec from opentide `deployment.toml` |
 | 1.1 | 2026-10-16 | Vendor-assigned rule ids: update, disablement, and deletion on Defender for Endpoint, SentinelOne, and CrowdStrike use the binding in [deployment state](deployment-state.md); creates require a destination that is not ignored and a run that can persist state; `external_id_missing` is a warning ([RFC 0010](../rfcs/0010-deployment-external-ids.md)). |
 | 1.2 | 2026-10-19 | `opentide deploy` selects only rule files placed directly in the configured rules directory; a rule file in a subfolder is not deployed ([specifications#16](https://github.com/opentidehq/specifications/pull/16)). |
