@@ -6,7 +6,7 @@ status: normative
 supersedes: null
 ---
 
-# Detection rule (`rule::1.1`)
+# Detection rule (MDR, `rule::1.1`)
 
 ## Summary
 

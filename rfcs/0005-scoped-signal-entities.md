@@ -4,7 +4,7 @@
 - **Title:** Stage-scoped signal.entities, and one prefixing rule for every staged vocabulary
 - **Status:** accepted
 - **Created:** 2026-10-13
-- **Note:** shares number 0005 with [RFC 0005 (sharing system)](0005-sharing-system.md); both keep the number because they are cited by it.
+- **Note:** shares number 0005 with [RFC 0005 (sharing system)](0005-sharing-system.md); both keep the number because other documents already cite them by it.
 
 ## Summary
 

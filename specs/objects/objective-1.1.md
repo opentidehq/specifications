@@ -6,7 +6,7 @@ status: normative
 supersedes: null
 ---
 
-# Detection objective (`objective::1.1`)
+# Detection objective (DOM, `objective::1.1`)
 
 ## Summary
 
