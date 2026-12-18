@@ -1,6 +1,6 @@
 ---
 spec: platform-splunk
-version: "1.2"
+version: "1.5"
 schema_id: platform::splunk::1.0
 status: normative
 supersedes: null
@@ -186,7 +186,41 @@ The saved-search description is the Tide rule `description`. `response.responder
 
 Only `DISABLEMENT` sends `disabled`. A saved search that another strategy deploys but that the tenant holds disabled (disabled by hand) is not unchanged: the update sends `disabled = false` ([opentide#3577](https://github.com/opentidehq/opentide/issues/3577)). A saved search the tenant holds enabled is not sent `disabled` at all.
 
+**Order of an update.** An update is sent as two requests, so that a switch is turned on only once the settings it needs are set:
+
+- each request opens with `search`: the tenant's held search in the first request, the new one in the second;
+- the first request carries every other setting but `alert.suppress`, `is_scheduled` and `actions`; the second carries those, in that order, and is not sent when it holds nothing new;
+- a switch turned *off* (`alert.suppress` or `is_scheduled` set to `0`) goes in the first request, with the members it clears. Splunk refuses to clear `alert.suppress.period` while `alert.suppress` is on (HTTP 400 `suppression relative time cannot be the empty string`). `is_scheduled` is treated the same way; no refusal is recorded for it;
+- `actions` with the dropped names removed goes in the first request, because Splunk refuses `action.email.to` set to empty while `actions` lists `email`; names added wait for the second request.
+
+Recorded on Splunk Enterprise 10.6.1.1 ([opentide#3840](https://github.com/opentidehq/opentide/pull/3840), [opentide#3847](https://github.com/opentidehq/opentide/pull/3847)).
+
+**A saved search that is not there.** Splunk's own answer for a saved search it does not hold is HTTP 404 with the message `Could not find object id=<name>`. Only that answer is "not there": a read gives none, a `DELETION` of it sends no `DELETE` (a `DELETE` answered the same way counts as done) and is `skipped` ("already gone from the tenant", [deployment](../deployment.md)), unless the rename cleanup deleted a copy, which is a delete. Any other 404 is the route: a wrong `app` answers `Action forbidden.`, a wrong path `Not Found`. The rule fails, and drift reports the tenant `not_reached` (`tenant route not found (HTTP 404)`). Any other failed answer to a delete's read or `DELETE` fails the rule and deletes nothing ([opentide#3857](https://github.com/opentidehq/opentide/pull/3857)).
+
 Tenant modifiers in `splunk.toml` edit the block before it is compiled, as on every platform ([modifiers](../modifiers.md)). Splunk has no overlay of its own: a `savedsearches.conf` key is a path under `advanced`, gap-filling is `fill`, and the 1.2.0 `allowed_actions` is `actions.allowed`.
+
+### Search macros
+
+A rule's `query` may call search macros (`` `name` ``, `` `name(a, b)` ``). The organisation's own macros are the top-level `[[macros]]` of `platforms/splunk.toml`, beside `[[tenants]]`, each naming its tenants ([splunk-macros-1.0](splunk-macros-1.0.md), draft, contract `splunk.macros::1.0`). For this block:
+
+- **Validation.** Each call is resolved for every tenant the rule deploys to, in the tenant's `setup.app`: the file, then the tenant's snapshot (`opentide sync splunk`), then, without a snapshot, the bundled catalogue. The search is then checked with its macros expanded ([splunk-macros-1.0](splunk-macros-1.0.md#expansion)). The `query` itself is deployed as written: calls are not expanded into the saved search.
+- **Deploy.** Deploy writes a macro only as an entry of the file. Per tenant, the file's macros are written before the saved searches, and macros are retired after them, only with `deploy --retire-definitions` ([splunk-macros-1.0](splunk-macros-1.0.md#ordering)). A macro that fails holds back the saved searches that call it.
+
+### Drift read-back
+
+How [drift](../drift.md) reads a rule back. It only reads.
+
+- **Endpoint.** `GET saved/searches/<name>`. For a rule expected absent, the saved searches whose description carries the rule's UUID are listed: any of them is `lingering`.
+- **Verdict.** `SavedSearch::unchanged`, on the dry run's settings.
+- **Answer.** Booleans are compared as `1`/`0`. Splunk stores some words sent to a text setting as a boolean: `t`, `T`, `true`, `True`, `TRUE`, `yes`, `Yes`, `YES` as `1`, and `f`, `F`, `false`, `False`, `FALSE`, `no`, `No`, `NO` as `0`. A held `1` or `0` equals a sent word only in that set; any other text (`y`, `on`, `off`, `n`, a word with spaces) is kept as sent and compared as text (recorded on 10.6.1.1, [opentide#3859](https://github.com/opentidehq/opentide/pull/3859)). In `current` scheduling, the send-time minute and hour of `cron_schedule` match any value. `action.*` is redacted.
+- **Omitted settings.** Every setting the compile can emit has a default for when the block omits it ([opentide#3610](https://github.com/opentidehq/opentide/issues/3610)). A setting the tenant holds at another non-empty value is `drifted` and the update restores the default. A setting the tenant holds empty, or does not answer at all, is left as it is. The defaults:
+  - the ten settings `savedsearches.conf.spec` defaults: `alert.expires` (`24h`), `alert.suppress` (`0`), `alert.suppress.period`, `.fields`, `.group_name` (empty), `alert.digest_mode` (`1`), `alert.severity` (`3`), `alert_condition`, `dispatch.earliest_time`, `dispatch.latest_time` (empty). The source is the spec file of v10.6.1.1, read from a mirror (docs.splunk.com refused the read);
+  - the settings it does not default, as a saved search answered once each was cleared (recorded on 10.6.1.1): `cron_schedule` (empty), `is_scheduled` (`0`), `alert_type` (`always`), `alert_comparator`, `alert_threshold` (empty), `actions` (empty), `action.notable`, `action.risk`, `action.email`, `action.correlationsearch.enabled` (`0`).
+- **`actions`.** Compared as a set: Splunk answers the names sorted.
+- **An action's parameters.** For an action the rule turns on (`notable`, `risk`, `email`), an omitted parameter the compile can emit holds the value the tenant's `alert_actions` stanza gives it, read once per tenant and run from `GET alerts/alert_actions/<name>`. That value is compared and restored on the same terms as a default. If the stanza cannot be read, or the action is off, the parameter is left to the tenant. A failed read is not retried in that run and is not reported. Also left to the tenant: `action.email.to`, because its stanza default is empty and Splunk refuses to clear it while email is on (`action.email.to is required if email action is enabled`); `action.correlationsearch.label` and `.annotations`, which are not read from any `alert_actions` stanza; and keys the compile never emits. `disabled` has no default: only `DISABLEMENT` sends it, and a saved search the tenant holds disabled is sent `disabled = false` ([Deploy](#deploy)).
+- **Unverified.** These defaults against tenant versions other than 10.6.1.1.
+
+The fixtures of this read-back are synthetic, corrected from one recorded answer (`alert_type` `always`, [fixtures README](../../fixtures/drift/splunk/README.md)), and the read-back is implemented but not qualified (the platform's `drift` capability stays `no`).
 
 ## Relationships
 
@@ -195,6 +229,7 @@ Tenant modifiers in `splunk.toml` edit the block before it is compiled, as on ev
 - [configuration.md](../configuration.md) — tenant `correlation_searches`, `frequency_scheduling`, `actions_enabled`
 - [modifiers.md](../modifiers.md) — tenant `[[modifiers]]`, which edit this block per tenant
 - [validation.md](../validation.md) — SPL query validation
+- [splunk-macros-1.0.md](splunk-macros-1.0.md) — the organisation's search macros, `[[macros]]` of `splunk.toml` (draft)
 
 ## Defaults & overrides
 
@@ -260,3 +295,6 @@ Fixtures: [fixtures/platforms/splunk.yaml](../../fixtures/platforms/splunk.yaml)
 | 1.0 | 2026-09-30 | Initial field contract, including the splunk::2.x normalisation the engine already applies. |
 | 1.1 | 2026-12-10 | Optional `actions.allowed`. Tenant modifiers edit the block through [modifiers](../modifiers.md); Splunk's own `savedsearches.conf` overlay, its gap-filling defaults and `allowed_actions` are removed ([RFC 0026](../../rfcs/0026-typed-tenant-modifiers.md)). `schema_id` stays `platform::splunk::1.0`. |
 | 1.2 | 2026-12-13 | "Saved search enabled" is enforced: a saved search the tenant holds disabled, under any strategy but `DISABLEMENT`, is not unchanged, and the update sends `disabled = false` ([opentide#3577](https://github.com/opentidehq/opentide/issues/3577), [RFC 0024](../../rfcs/0024-drift-detection.md) §11.2). `schema_id` unchanged. |
+| 1.3 | 2026-12-13 | Drift read-back: the endpoint, the verdict (`SavedSearch::unchanged`), booleans as `1`/`0`, the send-time minute and hour of `cron_schedule` matching any value, `action.*` redacted, omitted typed settings at Splunk's documented defaults, and a rule expected absent `lingering` when a saved search's description carries its UUID ([drift](../drift.md) 1.4). Unverified: the defaults against the tenant's version. Fixtures synthetic. Schema id unchanged. |
+| 1.4 | 2026-12-15 | From a live Splunk Enterprise 10.6.1.1 run of `opentide drift`: every setting the compile can emit has a default when the block omits it, compared and restored where the tenant holds another non-empty value (the schedule, the trigger condition, `actions` as a set, each action's switch, the correlation search's switch). An enabled action's omitted parameter is read from the tenant's `alert_actions` stanza (not `action.email.to`). The order of an update's two requests (`search` first in each). Only Splunk's `Could not find object` 404 means not there: a `DELETION` of it is `skipped`, and any other 404 is the route. The words Splunk stores as a boolean. Fixtures: `alert_type` `always` corrected. Schema id unchanged. |
+| 1.5 | 2026-12-17 | [Search macros](#search-macros): a pointer to [splunk-macros-1.0](splunk-macros-1.0.md) (draft, [RFC 0033](../../rfcs/0033-splunk-search-macros.md)): `platforms/splunk.toml` holds the organisation's `[[macros]]`; a rule's calls are resolved per tenant and checked expanded; macros deploy before the saved searches and retire after them. The block and `schema_id` are unchanged. |

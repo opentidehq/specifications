@@ -1,6 +1,6 @@
 ---
 spec: deployment-state
-version: "1.17"
+version: "1.19"
 schema_id: deployment.state::1.0
 status: normative
 supersedes: null
@@ -151,9 +151,44 @@ The organisation's Falco macros and lists for Sysdig ([sysdig-falco-1.0](platfor
 
 A (kind, name, append) appears once: it is the key deploy addresses the entry by, so a renamed entry is a new key, and no replacement is recorded ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md#lifecycle)). Other keys, a duplicate key, unsorted entries, or a `tenant` that differs from the stem fail `deployment_state_shape`. Writers use the canonical form below, delete a file whose last entry is removed, and change only the entries the run addressed. The files are not read as shards: `.opentide/states/deployment/` holds shards only. Otherwise they are deployment state like the shards: [Writes](#writes), [the run cannot persist state](#the-run-cannot-persist-state) (a create of an entry in such a run is refused with `deployment_state_unpersisted` before the vendor call), [Git policy](#git-policy), and [Continuous integration](#continuous-integration) apply to `.opentide/states/sysdig-falco/` as to `.opentide/states/deployment/`, and the production write-back stages and replays both. The JSON Schema [schemas/sysdig.falco.state.1.0.schema.json](../schemas/sysdig.falco.state.1.0.schema.json) is a checker artefact, as the shard's is.
 
+### Splunk search macros state
+
+The organisation's Splunk search macros ([splunk-macros-1.0](platforms/splunk-macros-1.0.md), draft) are tenant configuration, not objects: they have no uuid, no shard, and no vendor-assigned id. Each Splunk tenant that holds macros opentide deployed has one state file, `.opentide/states/splunk-macros/<tenant>.json` (`splunk.macros.state::1.0`), beside the shard directory and committed with it. It records which identities opentide owns on the tenant, so that deploy never writes or deletes a macro it did not create or that a person did not adopt:
+
+```json
+{
+  "entries": [
+    {
+      "app": "search",
+      "arity": 2,
+      "name": "corp_process_by_user",
+      "owner": "nobody",
+      "sharing": "app",
+      "updated": "2026-12-16T14:02:11+00:00"
+    }
+  ],
+  "schema": "splunk.macros.state::1.0",
+  "tenant": "splunk-prod"
+}
+```
+
+| Key | Type | Required | Meaning |
+|-----|------|----------|---------|
+| `schema` | string | yes | `splunk.macros.state::1.0` |
+| `tenant` | string | yes | The configured tenant `name`, equal to the file's stem |
+| `entries` | array | yes | Non-empty; one per macro deploy wrote or a person adopted, sorted by `app`, `name`, then `arity` |
+| `entries[].app` | string | yes | The app the stanza is in, non-blank |
+| `entries[].name` | string | yes | `^[A-Za-z0-9_-]+$`, without the argument count |
+| `entries[].arity` | integer | yes | The number of arguments, at least 0 |
+| `entries[].owner` | string | yes | `nobody` |
+| `entries[].sharing` | string | yes | `app` or `global`, as deploy last left it |
+| `entries[].updated` | string | no | The stanza's `updated` as deploy last read it back; absent on an adopted macro until deploy writes it |
+
+An (app, name, arity) appears once: it is the identity deploy addresses the stanza by, so a rename, a change of argument count or a move to another app is a new identity, and no replacement is recorded ([splunk-macros-1.0](platforms/splunk-macros-1.0.md#lifecycle)). Other keys, a duplicate identity, unsorted entries, an `owner` other than `nobody`, a `sharing` other than `app` or `global`, or a `tenant` that differs from the stem fail `deployment_state_shape`. Writers use the canonical form, delete a file whose last entry is removed, and change only the entries the run addressed. Otherwise the files are deployment state as the Sysdig Falco state files are: [Writes](#writes), [the run cannot persist state](#the-run-cannot-persist-state) (a create of a macro in such a run is refused with `deployment_state_unpersisted` before the vendor call), [Git policy](#git-policy), and [Continuous integration](#continuous-integration) apply to `.opentide/states/splunk-macros/` as to `.opentide/states/deployment/`, and the production write-back stages and replays it too. The JSON Schema [schemas/splunk.macros.state.1.0.schema.json](../schemas/splunk.macros.state.1.0.schema.json) is a checker artefact; fixtures are under [fixtures/deployment/splunk-macros/](../fixtures/deployment/splunk-macros/).
+
 ### Drift
 
-`opentide drift` ([drift](drift.md)) is a read-only consumer of bindings and of the Sysdig Falco state files above. It reads the vendor ids from them, as every status and reporting interface does, and MUST NOT write, repair or remove either. A rule to deploy whose platform assigns ids and which has no binding on a tenant is reported `not_deployed`, and nothing is read from the tenant for it: drift never rediscovers an id by listing remote rules or matching titles. A rule to disable or delete with no binding is skipped, as [row 4](#deploy-decisions) leaves it.
+`opentide drift` ([drift](drift.md)) is a read-only consumer of bindings, of the Sysdig Falco state files and of the Splunk search macros state files above. It reads the vendor ids from them, as every status and reporting interface does, and MUST NOT write, repair or remove either. A rule to deploy whose platform assigns ids and which has no binding on a tenant is reported `not_deployed`, and nothing is read from the tenant for it: drift never rediscovers an id by listing remote rules or matching titles. A rule to disable or delete with no binding is skipped, as [row 4](#deploy-decisions) leaves it.
 
 `opentide drift fix` writes deployment state only through the narrowed `opentide deploy` it runs ([deployment](deployment.md#narrowed-deploys)), under every rule of this spec: [deploy decisions](#deploy-decisions), [the run cannot persist state](#the-run-cannot-persist-state), and [continuous integration](#continuous-integration). The scheduled drift job never creates a state-backed rule, so it commits no state.
 
@@ -251,7 +286,7 @@ A migration is complete when the default branch contains, in one commit, every r
 
 These requirements apply to the production deploy job that `opentide setup` and `opentide setup ci` generate for GitHub Actions, GitLab CI, and Azure Pipelines. That job runs `opentide deploy --strategy RELEASE` on a push to the default branch and is the only generated job that commits deployment state.
 
-1. **Queue production jobs where the provider queues without dropping runs.** GitHub Actions MUST NOT place the production job in a `concurrency` group: GitHub keeps one pending run per group and cancels an older pending run even with `cancel-in-progress: false`, and a production run deploys only its own commit's diff, so the cancelled commit's rules would never deploy and nothing would report it. Overlapping GitHub runs are bounded by requirements 2 and 5, which turn a double create into a reported `deployment_state_conflict`. GitLab CI MUST set `resource_group: opentide-production`. Azure Pipelines MUST use the strongest serialisation available from YAML (`lockBehavior: sequential` on the production stage) and the generated file MUST state that Azure serialises the job only when an Exclusive Lock check is configured on the protected resource the stage uses. Without that check Azure cannot serialise from YAML; requirements 2 and 5 then bound the damage.
+1. **Queue production jobs where the provider queues without dropping runs.** GitHub Actions MUST NOT place the production job in a `concurrency` group: GitHub keeps one pending run per group and cancels an older pending run even with `cancel-in-progress: false`, and a production run deploys only its own commit's diff, so the cancelled commit's rules would never deploy and nothing would report it. Overlapping GitHub runs are bounded by requirements 2 and 5, which turn a double create into a reported `deployment_state_conflict`. GitLab CI MUST set `resource_group: opentide-production`, or `opentide-deploy` where the workspace has a tenant that accepts both strategies and the staging deploy (or a `PREVIEW` drift job) can write it: the production, staging and drift jobs then hold one group, so a production deploy and a pull-request deploy never write the tenant at once ([workspace](workspace.md#tenants-that-accept-both-strategies)). GitHub Actions and Azure Pipelines keep the locks of each job, which do not cover the other job's writes, and `opentide setup ci` warns for such a tenant. Azure Pipelines MUST use the strongest serialisation available from YAML (`lockBehavior: sequential` on the production stage) and the generated file MUST state that Azure serialises the job only when an Exclusive Lock check is configured on the protected resource the stage uses. Without that check Azure cannot serialise from YAML; requirements 2 and 5 then bound the damage.
 2. **Overlay the default-branch state before deploying.** Before the dry run and the deploy, the job MUST fetch the default branch and replace `.opentide/states/deployment/` in the working tree with the tip's copy. It MUST remove the directory first, so deletions on the tip hold, and MUST leave it absent when the tip has none. The tip descends from the triggering commit, so it already holds that commit's state plus every later production write-back.
 3. **Write back whenever the deploy started**, including after a partial failure, a cancellation, or a timeout:
    - GitHub Actions: `if: ${{ always() && steps.deploy.outcome != 'skipped' }}`.
@@ -387,6 +422,8 @@ Fixtures: [fixtures/deployment/valid/](../fixtures/deployment/valid/) and [fixtu
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.19 | 2026-12-17 | [Splunk search macros state](#splunk-search-macros-state): `.opentide/states/splunk-macros/<tenant>.json` (`splunk.macros.state::1.0`) records the Splunk macros opentide deployed to a tenant, keyed by (app, name, arity), with `owner`, `sharing` and an optional `updated` ([splunk-macros-1.0](platforms/splunk-macros-1.0.md#deployment-state), [RFC 0033](../rfcs/0033-splunk-search-macros.md); opentidehq/opentide#3554). New JSON Schema `schemas/splunk.macros.state.1.0.schema.json`; fixtures under `fixtures/deployment/splunk-macros/`. [Drift](#drift) reads them. Additive: shards are unchanged. Schema id unchanged. |
+| 1.18 | 2026-12-17 | CI requirement 1: GitLab's production job holds `resource_group: opentide-deploy`, shared with the staging deploy and a `PREVIEW` drift job, where a tenant accepts both strategies; GitHub's and Azure's locks stay per job, and `setup ci` warns on both ([workspace](workspace.md#tenants-that-accept-both-strategies) 1.15, [opentide#3680](https://github.com/opentidehq/opentide/issues/3680)). Schema id unchanged. |
 | 1.17 | 2026-12-13 | [Drift](#drift): `opentide drift` reads bindings and the Sysdig Falco state files and never writes them; a missing binding is `not_deployed`; `drift fix` writes state only through the deploy it runs ([drift](drift.md), [RFC 0024](../rfcs/0024-drift-detection.md)). |
 | 1.16 | 2026-12-11 | [Sysdig Falco definitions state](#sysdig-falco-definitions-state): `.opentide/states/sysdig-falco/<tenant>.json` (`sysdig.falco.state::1.0`) holds the Sysdig ids of a tenant's Falco macro and list entries, keyed by (kind, name, append), with an optional `version` ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md#deployment-state), [RFC 0029](../rfcs/0029-falco-definitions.md); opentidehq/opentide#3457). New JSON Schema `schemas/sysdig.falco.state.1.0.schema.json`; fixtures under `fixtures/deployment/sysdig-falco/`. Additive: shards are unchanged. |
 | 1.15 | 2026-12-11 | A Sysdig binding records whether its rule is a tuning (`tuning: true`) and whether the rule a replacement retires is one (`replaces_tuning: true`), so a delete, a prune, or a replacement's retire decides offline whether to leave policies, with no `GET` of the rule ([specifications#148](https://github.com/opentidehq/specifications/issues/148), [sysdig-1.1](platforms/sysdig-1.1.md#deployment-state) 1.8). Absent means false; `false` and a tuning with policies fail `deployment_state_shape`. The shard-format row for `sysdig` names `name` and `replaces_name`. The shard JSON Schema's `sysdigTenants` gains both keys. New valid fixture `00000000-0000-4000-8003-000000000012.json`; new invalid fixtures `sysdig-tuning-false.json` and `sysdig-tuning-policies.json`. Schema id unchanged. |

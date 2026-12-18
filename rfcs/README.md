@@ -27,7 +27,7 @@ An RFC that adds or reworks a platform also follows the [platform-rfc skill](htt
 | [0008](0008-rule-reviewed-date.md) | Optional review date on detection rules | draft |
 | [0009](0009-machine-readable-vocabulary-contract.md) | A machine-readable vocabulary contract | draft |
 | [0010](0010-deployment-external-ids.md) | Deployment external ids | accepted |
-| [0011](0011-signal-reuse.md) | Signal reuse across detection objectives | draft |
+| [0011](0011-signal-reuse.md) | Signal reuse across detection objectives | accepted |
 | [0012](0012-rule-document-shape.md) | Rules should read like the other objects | draft |
 | [0013](0013-visibility-logsource-is-a-dataset.md) | A log source is a dataset, with its columns | accepted |
 | [0014](0014-sysdig-falco-platform.md) | Sysdig Secure and Falco detection platform | accepted |
@@ -39,7 +39,7 @@ An RFC that adds or reworks a platform also follows the [platform-rfc skill](htt
 | [0020](0020-yara-x-reference-language.md) | YARA-X 1.x is the reference YARA language | accepted |
 | [0021](0021-defender-graph-beta-detection-rules.md) | Microsoft Defender on the Graph beta custom detection contract | accepted |
 | [0022](0022-datadog-cloud-siem-platform.md) | Datadog Cloud SIEM and the Datadog search syntax | accepted |
-| [0023](0023-backtesting-and-alert-budgets.md) | Backtesting and alert budgets | draft |
+| [0023](0023-backtesting-and-alert-budgets.md) | Backtesting and alert budgets | accepted |
 | [0024](0024-drift-detection.md) | Drift detection: reconciling tenants with the repository | accepted |
 | [0025](0025-exclusions-on-every-platform.md) | Exclusions on every platform | draft |
 | [0026](0026-typed-tenant-modifiers.md) | Typed tenant modifiers | accepted |
@@ -48,7 +48,9 @@ An RFC that adds or reworks a platform also follows the [platform-rfc skill](htt
 | [0029](0029-falco-definitions.md) | Falco definitions: an organisation's macros and lists as tenant configuration | draft |
 | [0030](0030-splunk-2.0-saved-searches.md) | Splunk 2.0: the saved search as Splunk shows it | draft |
 | [0031](0031-datadog-third-party-sequence-scheduled-rules.md) | Datadog 1.2: third-party, sequence, and scheduled rules, and rule references | accepted |
-| [0032](0032-deploy-verification.md) | Deploy verification: read each rule back after a deploy writes it | draft |
+| [0032](0032-carbon-black-one-rule-one-report.md) | Carbon Black Cloud 1.4: one rule, one report; the block's `report` key removed | accepted |
+| [0033](0033-splunk-search-macros.md) | Splunk search macros: maintained, deployed, and used to validate rules | draft |
+| [0034](0034-deploy-verification.md) | Deploy verification: read each rule back after a deploy writes it | draft |
 
 ## Numbering
 

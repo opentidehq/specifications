@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "config.series[0].type",
+      "kind": "changed",
+      "expected": "count",
+      "observed": "max"
+    }
+  ]
+}

@@ -20,11 +20,13 @@
 - specs/deployment.md
 - specs/deployment-state.md (schema_id: deployment.state::1.0)
 - specs/drift.md (schema_id: drift.policy::1.0)
+- specs/backtest.md (schema_id: backtest.policy::1.0)
 - specs/metaschema-keywords.md
 - specs/platforms/index.md
 - specs/platforms/sentinel-1.0.md (schema_id: platform::sentinel::1.0)
 - specs/platforms/microsoft-defender-1.0.md (schema_id: platform::microsoft_defender::1.0)
 - specs/platforms/splunk-1.0.md (schema_id: platform::splunk::1.0)
+- specs/platforms/splunk-macros-1.0.md (Splunk search macros per tenant, draft)
 - specs/platforms/sentinel-one-1.0.md (schema_id: platform::sentinel_one::1.0)
 - specs/platforms/carbon-black-cloud-1.0.md (schema_id: platform::carbon_black_cloud::1.0)
 - specs/platforms/crowdstrike-1.0.md (schema_id: platform::crowdstrike::1.0)
@@ -50,7 +52,7 @@
 
 - specs/objects/threat-1.0.md (schema_id: threat::1.0)
 - specs/objects/objective-1.0.md (schema_id: objective::1.0)
-- specs/objects/objective-1.1.md (schema_id: objective::1.1, draft)
+- specs/objects/objective-1.1.md (schema_id: objective::1.1)
 - specs/objects/rule-1.0.md (schema_id: rule::1.0)
 - specs/objects/rule-1.1.md (schema_id: rule::1.1)
 - specs/objects/falco-1.0.md (schema_id: falco::1.0, deprecated: withdrawn, see specs/platforms/sysdig-falco-1.0.md)
@@ -69,6 +71,7 @@
 - schemas/misp/opentide.definition.json: Pinned upstream MISP opentide object template (version 5)
 - fixtures/sharing/: Sharing TOML and golden MISP Event JSON
 - fixtures/drift/: Drift policy fixtures (valid and invalid drift.toml) and read-back conformance fixtures
+- fixtures/backtest/: backtest.toml fixtures (valid, invalid, warning), budget resolution and status cases, and their catalogue
 - fixtures/deployment/: Deployment-state conformance fixtures (shards and rules with legacy external-id keys)
 - fixtures/valid/: Valid conformance YAML
 - fixtures/platforms/: Per-platform rule-block examples
@@ -89,6 +92,7 @@
 - rfcs/0010-deployment-external-ids.md
 - rfcs/0011-signal-reuse.md
 - rfcs/0012-rule-document-shape.md
+- rfcs/0023-backtesting-and-alert-budgets.md
 - rfcs/0024-drift-detection.md
 
 ## Agent skills

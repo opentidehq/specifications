@@ -2,6 +2,406 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## splunk-macros 1.0 (draft)
+
+- New draft spec [splunk-macros-1.0](specs/platforms/splunk-macros-1.0.md) (`splunk.macros::1.0`, [RFC 0033](rfcs/0033-splunk-search-macros.md); [opentide#3554](https://github.com/opentidehq/opentide/issues/3554), [opentide#3555](https://github.com/opentidehq/opentide/issues/3555)): an organisation's Splunk search macros as top-level `[[macros]]` of `platforms/splunk.toml`, each naming its tenants, keyed on a tenant by (app, name, argument count).
+- Keys `name`, `args`, `definition`, `iseval`, `validation`, `errormsg`, `description`, `app`, `sharing` (`app` or `global`), `tenants`, `enabled`; configuration codes `splunk_macro_config`, `splunk_macro_tenant`, `splunk_macro_name`, `splunk_macro_args`, `splunk_macro_duplicate`, `splunk_macro_cycle`, `splunk_macro_definition`.
+- A Splunk rule's macro calls are resolved (the file, the tenant's snapshot, the engine's catalogue) and expanded before the SPL check: `splunk_macro_call`, `splunk_macro_unknown`, `splunk_macro_arity`, `splunk_macro_not_deployed`, `splunk_macro_not_visible`, `splunk_macro_depth`, `splunk_macro_expansion`.
+- Deploy writes macros through `configs/conf-macros` and their ACL before the saved searches that call them, records them in `.opentide/states/splunk-macros/<tenant>.json` (`splunk.macros.state::1.0`), and retires them only under `--retire-definitions`. `opentide sync splunk` writes the snapshot `.opentide/catalogs/splunk/<tenant>/`. Every wire behaviour is documented, not probed.
+- Probed with ESCU on Splunk 10.6.1.1: a stanza an app ships answers `400` to a delete (`cannot be deleted in config=macros`), its local copy included, so `splunk_macro_managed`'s reason is Splunk's refusal, not a revert to the app's default.
+
+## drift 1.15
+
+- The kind `splunk_search_macro` for `splunk`: key `{app, name, arity}`, read `GET /servicesNS/nobody/<app>/configs/conf-macros/<stanza>`, both directions, reverse mapping of the managed fields; fixtures in `fixtures/drift/splunk_search_macro/`, synthetic. `--kind` takes it. RFC 0024's placeholder row is superseded.
+
+## platform-splunk 1.5
+
+- A pointer to the search macros of `splunk.toml` ([splunk-macros-1.0](specs/platforms/splunk-macros-1.0.md)).
+
+## deployment-state 1.19
+
+- The Splunk search macros state file, `.opentide/states/splunk-macros/<tenant>.json` (`splunk.macros.state::1.0`), with its schema `schemas/splunk.macros.state.1.0.schema.json`.
+
+## deployment 1.11
+
+- `--retire-definitions` covers Splunk search macros; a narrowed deploy may select a macro by its key and never deletes one.
+
+## workspace 1.16
+
+- `splunk.toml` holds `[[macros]]`; `.opentide/states/splunk-macros/` and `.opentide/catalogs/splunk/<tenant>/` join the layout.
+
+## validation 1.31
+
+- [Splunk search macros](specs/validation.md#splunk-search-macros): the macro configuration codes and the rule codes; the macros state files are read in `full` scope.
+
+## configuration 1.6
+
+- `platforms/*.toml` names `sysdig.toml`'s and `splunk.toml`'s `[[macros]]`.
+
+## platform-sentinel-one 1.4
+
+- The cool-off is the member `coolOffSettings` (plural) of the rule's `data`, not `coolOffSetting` ([opentide#3599](https://github.com/opentidehq/opentide/issues/3599), [opentide#3979](https://github.com/opentidehq/opentide/pull/3979)): the spec names it with SentinelOne's citations, and the drift read-back compares it; a tenant holding the singular is `drifted`. The SentinelOne drift fixtures follow (`cool_off_as_plural_name` became `cool_off_as_singular_name`). Schema id unchanged.
+
+## workspace 1.15, deployment-state 1.18, configuration 1.5
+
+- A tenant that accepts both `PREVIEW` and `RELEASE` (both listed, or no `strategies`) is written by the staging and the production deploy, and read by the drift job, under locks of their own ([opentide#3680](https://github.com/opentidehq/opentide/issues/3680)). [Workspace](specs/workspace.md#tenants-that-accept-both-strategies): where the staging deploy is generated, or the drift job runs in `PREVIEW` scope, GitLab's `deploy_staging`, `deploy_production` and `drift` jobs share `resource_group: opentide-deploy`.
+- GitHub Actions keeps each deploy job's own `concurrency` group, and Azure Pipelines one lock per environment. `opentide setup ci` warns on both, naming each tenant, the race, and the fix: list one strategy per tenant. Whether a shared GitHub group with `queue: max` would meet deployment-state CI requirement 1 is left open (RFC 0024, unresolved question 5).
+
+## platform-sysdig 1.19
+
+- Deleting a binding reads the rule first: a `404` is the rule gone only when the rule-name lookup answers a list without its id. Then no policy is left, no `DELETE` is sent, the binding is removed, and the rule is `skipped`, already gone. A failed read or lookup, or a lookup that still lists the id after the read's `404`, fails the rule with nothing written.
+
+## platform-google-secops 1.6
+
+- A `DELETION`'s `NOT_FOUND` is confirmed against the instance's rule list, every page: only a list without the rule is `skipped`, already gone; a list that names it or fails fails the rule and keeps the binding, and only a JSON object is a page; a page token seen before ends the list unconfirmed. A `404` without Google's envelope fails the rule.
+
+## platform-datadog 1.5
+
+- Under `DELETION` or `DISABLEMENT`, a `404` to the `GET`, the `PUT` or the `DELETE` is the rule gone only when the organisation's custom rules, listed after it (every page), lack its id; a list that holds the id or fails fails the rule and keeps the binding. `isDeleted: true` is gone as read.
+
+## platform-exabeam 1.2
+
+- A `DELETION` whose `DELETE` answers `404`, or a `DISABLEMENT` whose `PUT` does, is gone only when the tenant's rule list, unfiltered and matched on `id`, does not hold the rule; a list that holds it, fails or is not a list of rules with ids fails the rule and keeps the binding.
+
+## platform-crowdstrike 1.4
+
+- A `DELETION` whose `DELETE` answers `404` or `409` reads the rule back: only a `2xx` that does not hold it is `skipped`, already gone, and removes the binding. A rule held `deleting` is read again, three reads at most; any other read, or a rule still `deleting` after the third, fails the rule and keeps the binding.
+- Drift finds the rule by `id` or `rule_id` (Falcon's `id` is the version's), and reads a `200` whose only errors have `code` `404` as `missing`.
+
+## platform-sentinel-one 1.3
+
+- A `DELETION` whose `DELETE` answers `400` (`Could not find rule with id`), `404`, or `200` with `affected` `0` reads the rule back: only a `2xx` that does not hold it is `skipped`, already gone, and removes the binding; any other read fails the rule and keeps the binding.
+- Every `200` `DELETE` is read back too, since the console counts in `affected` a rule it only disabled: a rule still held is deleted again, three passes at most, then fails and keeps the binding.
+
+## drift 1.14
+
+- The read endpoints table states CrowdStrike's read by `id` or `rule_id` and its `200` with a `404` error (platform-crowdstrike 1.4).
+
+## platform-sentinel 1.5
+
+- A `DELETION` reads the rule first, as ARM answers the `DELETE` of a rule the workspace does not hold with `204`: ARM's not-found sends no `DELETE` and is `skipped`, already gone; any other failed read fails the rule.
+- ARM's not-found, for drift and deploy, needs `not found` in the message and the rule id as `'<id>'` or `/<id>'`; a `NotFound` that only quotes the request's path is the route's.
+
+## platform-graylog 1.4
+
+- A `DELETION` reads the definition first, as Graylog answers 204 to the `DELETE` of an id it does not have: a `404` `Event definition <id> doesn't exist` sends no `DELETE`, removes the binding and is `skipped`, already gone; any other failed read fails the rule and keeps the binding.
+- The not-found signal, for drift and deploy, is that exact message under a `404`.
+
+## drift 1.13
+
+- The read endpoints table states Sentinel's and Graylog's tightened not-found signals (platform-sentinel 1.5, platform-graylog 1.4).
+
+## platform-carbon-black-cloud 1.4
+
+One rule, one report ([RFC 0032](rfcs/0032-carbon-black-one-rule-one-report.md), [opentide#3619](https://github.com/opentidehq/opentide/issues/3619)). Breaking: a block that sets `report` no longer validates.
+
+- `report` is removed from the block. A block that sets it fails `carbon_black_report_removed`; migration removes the key.
+- The report's title is the rule's trimmed `name`, and it holds exactly one IOC, the rule's (`id` `metadata.uuid`, `values` the query). An update replaces `iocs_v2`, `description`, `tags` and `severity`: no merged tags, no severity that only rises.
+- Two rules that would deploy to one report (same trimmed `name`, same watchlist, a tenant both reach) fail `carbon_black_report_collision`.
+- Reports shared before 1.4: a deploy takes the rule's IOC out of every other report of the watchlist that holds it, and deletes a report it leaves empty (warnings `report_ioc_removed`, `report_auto_deleted`).
+- A report the watchlist refuses after its create is deleted again; when that fails, the failure names its id ([opentide#3682](https://github.com/opentidehq/opentide/issues/3682)).
+- Drift: a foreign IOC in the rule's report is `drifted`. Fixtures: `fixtures/invalid/rule-carbon-black-report.yaml`; in `fixtures/drift/carbon_black_cloud/`, the shared-report cases are replaced by foreign-IOC cases (`another_ioc_*`, `disabled_report_holds_another_ioc`, `ioc_member_set_on_the_tenant`), copied from opentide#3920.
+
+## drift 1.12
+
+- Carbon Black Cloud's shared-report deploy defect is fixed: reports are no longer shared (platform-carbon-black-cloud 1.4).
+
+## platform-splunk 1.4
+
+- From a live Splunk Enterprise 10.6.1.1 run of `opentide drift`: every setting the compile can emit has a default when the block omits it, restored where the tenant holds another non-empty value; `actions` is compared as a set.
+- An enabled action's omitted parameter holds the tenant's `alert_actions` value (not `action.email.to`).
+- The order of an update's two requests.
+- Only Splunk's `Could not find object` 404 means not there: a `DELETION` of it is `skipped`; any other 404 is the route.
+- The words Splunk stores as `1` or `0` in a text setting, and only those, equal a held boolean.
+
+## drift 1.11
+
+- Splunk's omitted-settings deploy defect is fixed; the members it leaves to the tenant are named in splunk-1.0 1.4.
+
+## platform-elastic 1.6
+
+- From a live Kibana 9.3.0 run of `opentide drift`: each action's `uuid`, and the default `frequency` of an action sent without one, are Kibana's, not drift. Recorded fixtures (`recorded_*`).
+- Write-back of `severity` and `risk_score`: both when the block sets `risk`, as one alert level when it does not.
+- A `DELETION` answered with Kibana's rule-not-found is `skipped`, already gone; a route 404 fails the rule.
+
+## platform-graylog 1.3
+
+- From a live Graylog 7.2.2 run of `opentide drift`: an aggregation's `config.event_limit: 0` and a `field_spec` provider's `exclude_empty_fields: true` are Graylog's defaults, in sync only when not sent and held at that value. Recorded fixtures (`recorded_*`).
+
+## platform-harfanglab 1.9
+
+- A `DELETE` answered with a 404 whose JSON has a string `detail` is `skipped`, already gone; any other 404 fails the rule.
+
+## backtest 1.12
+
+- A cut read under a `<`, `<=`, `==` or `!=` trigger is no bound: `incomplete` whatever its count, never a base for `max_increase` or `grandfathered`.
+
+## backtest 1.11
+
+- An Elastic run reads `[t − lookback, t]`, its end instant included (Kibana's `lte`); a replay does the same.
+
+## backtest 1.10
+
+- A rule whose whole output does not count as an alert is `skipped` (`not_counted`): nothing is sent or gated.
+- The note `retention_unknown`: a retention asked for could not be read, so the window is not clipped.
+- A Splunk rule with no `trigger.type` is one notable per run that returns a result (Splunk's default digest mode).
+
+## backtest 1.9
+
+- A `[tenants.backtest]` credential is not assumed read-only: the native plan is tried, and a privilege refusal falls back to replay or estimate, or `unsupported` where the rule has no replay; never `unreachable` when no search was refused.
+
+## backtest 1.8
+
+Clarifications from the implementation reviews of opentide#3772 (the SDK's errors), #3773 (calibration), #3779 (retired tenants) and #3780 (`--samples`):
+
+- A tenant that a platform block's `tenants` list no longer names, while the block stays, is `skipped` (`retired`), like the tenants of a removed block.
+- An SDK names a Datadog job that may remain on the error it raises (`jobs`, with `job_may_remain`), as well as on standard error. A report still never names one.
+- `--samples N` keeps at most 20 grouping keys, counted exactly. A cached measurement that holds them is written readable by its owner only.
+- Calibration takes the version in force at an instant from the last first-parent commit at or before it, by commit time. A history that does not reach the window's start gives `history_unavailable`. The absolute error is |backtest − real| ÷ max(real, 1), with percentiles interpolated linearly between ranks.
+- No fixture's expected result changes.
+
+## backtest 1.7
+
+Clarifications from the final implementation review of opentide#3764 (zone-aware schedules):
+
+- A cron hour step that selects only one hour (`2/24`) fires once a day, so it is fixed to a local hour.
+- No recurrence run's local time is before `schedule.start`'s, also where the start falls in a repeated or skipped time.
+- An `HOURLY`, `MINUTELY` or `SECONDLY` recurrence with `INTERVAL` over 1 counts its steps in local time. Where the zone changes its offset between the day before `schedule.start` and the window's end, the rule is `unsupported` on that tenant, and the result names the schedule, the zone and the first change. `INTERVAL=1` and every cron are modelled.
+- No fixture's expected result changes.
+
+## backtest 1.6
+
+Clarification from the second implementation review of opentide#3764 (zone-aware schedules):
+
+- A cron schedule fires several times a day when its hour field is `*`, has a step (`*/2`, `0/2`, `0-23/2`) or selects all 24 hours; a list or range short of all 24 hours is fixed to a local hour.
+- `BYHOUR` on any frequency, `HOURLY`, `MINUTELY` and `SECONDLY` included, is fixed to a local hour: once at the first of a repeated time.
+- An `HOURLY` recurrence without `BYMINUTE` or `BYSECOND`, or a `MINUTELY` one without `BYSECOND`, takes the missing field from `schedule.start`'s local clock, as RFC 5545 takes it from `DTSTART`.
+- No fixture's expected result changes.
+
+## backtest 1.5
+
+Clarifications from the implementation reviews of opentide#3764 (zone-aware schedules) and opentide#3762 (the run path):
+
+- A run time is a real instant and its window is absolute, whatever the zone.
+- Where a zone's clock changes, a schedule that fires several times a day fires at every real instant whose local time matches (twice in a repeated hour, never in a skipped one); a schedule fixed to a local hour fires once, at the first of a repeated time, and a skipped time moves forward by the gap's length. Unverified, and the plan says so for a zone other than UTC.
+- A change that removes a platform block reports each tenant of that block `skipped` (`retired`), never leaves it out.
+- No fixture's expected result changes.
+
+## backtest 1.4
+
+From the implementation review of opentide#3755 (Datadog historical jobs):
+
+- Under `native_jobs`, a backtest MUST cancel and delete every job it creates, whatever ends the run (an error, the `timeout`, an interrupt, a cut create request).
+- A job is named so that one whose create got no readable answer can be found by a read and deleted; such a create is never resent except after a `429`.
+- New note `job_may_remain`: a job the backtest could not confirm deleted. The job is named on standard error, never in a report.
+- No fixture's expected result changes.
+
+## drift 1.10
+
+- A write-back the validate gate refuses leaves its `write_back` fixes `not_attempted` with a `reason_code` such as `write_back_invalid`, not `planned`; the findings the gate blames name the diagnostics in `reason`. A dry run marks them the same way.
+- The objects a deploy sends, which the allow-list checks, are those its own plan sends to its tenant, as its dry run would list them.
+- `not_attempted` wins over `not_expressible` for a partly expressible finding whose write-back the gate refuses; `reason` still names the refused fields and `files` what would have been written.
+
+## drift 1.9
+
+- Reverse fixtures may be `{field, held, refused}`, where `refused` is opentide's `reason_code` and nothing is written; optional `index` (the held path's array indexes) and `variant` (the rule shape, listed in each platform's README).
+- `text` is what the reverse mapping writes for `held`, and compiles back to a value equal to `held` under the field's comparison.
+- Fix rows gain `reason_code` (stable `snake_case`, implementation-defined and documented) and `reason` for `not_expressible`, `reported`, `failed` and `not_attempted`; a refused field at a path marked `secrets` is counted, never named.
+- A partly expressible finding writes what it can and is `not_expressible`; a failed write is `failed`. Two findings writing one field differently are both `not_expressible`, not `conflict`, and still write their other fields.
+- A run that fixes in both directions applies the write-back first and deploys from what it leaves. When the write-back is not applied (the validate gate refuses it or any write fails), no deploy starts.
+- Fix rows gain `result: not_attempted` for a tenant-direction deploy that did not start: the write-back was not applied, or the deploy would send another object (a Falco macro a rule names) that the run did not find in sync, in flight, sent by another of its deploys or written back whole, including one `--kind` left out. It makes the run `drift_unresolved` and never `drift_fix_failed`.
+- Reverse fixtures' `refused` is checked as `snake_case`, and `variant` against the README's `Variants:` line.
+
+## backtest 1.3
+
+From the implementation review of opentide#3689 (the `backtest.toml` model):
+
+- `daily_mean` and `max_increase` are finite numbers: TOML's `inf`, `-inf` and `nan` are `backtest_invalid_value`. No budget could mean them; the reference validator accepted them.
+- The reference validator rejects a blank `name` (`" "`), as the spec's `backtest_invalid_value` row already said.
+- No fixture's expected result changes.
+
+## backtest 1.2
+
+Clarifications found by the implementation review of opentide#3687 (the simulator), where a platform's documentation leaves the order open:
+
+- `daily` holds UTC days, the first partial, also when the effective window starts inside a day.
+- The trigger compares the run's raw row count; for a per-group unit, each group's own count.
+- Whole-rule suppression is decided per run, per-group suppression per alert; a window ends exactly at its start plus `duration`; a suppressed alert never extends it; a folded alert passes the next run's suppression.
+- Deduplication by document marks a document seen when it raises an alert, so one dropped by a per-run cap may alert in a later overlapping run.
+- A Splunk result without a throttling field is one group of the empty value (unverified).
+- No valid file changes meaning, and no fixture's expected result changes.
+
+## backtest 1.1
+
+- A base with no counts (`unreachable` or `unsupported`) is no base: `max_increase` is not checked against it, as grandfathering already ignored it.
+- A lower-bound base still feeds `max_increase`; the rise it gives can only be overstated, so the check stays fail-closed.
+- The base is measured over the head's window.
+- No valid file changes meaning and no fixture's expected result changes. Found by the implementation review of opentide#3686.
+
+## drift 1.8, workspace 1.14, configuration 1.4
+
+- The nightly drift job holds one environment's credentials and one deploy lock, so it runs one strategy:
+  - `RELEASE` is production (GitLab `resource_group: opentide-production`) and `PREVIEW` is staging (`opentide-staging`; GitHub `environment: staging`).
+  - `setup ci --drift-strategy all` is a usage error; `opentide drift --strategy all` still works by hand.
+  - The strategy is fixed at generation: no manual-run input or schedule variable changes it.
+- GitHub's job waits, in either scope, for `deploy_production` on the default branch and `deploy_staging` on any branch. GitLab uses `staging/drift` with `action: access`; Azure uses the matching environment's Exclusive Lock.
+- The CI jobs table gains `deploy_staging` and its lock.
+- A tenant that accepts both strategies is written by two deploy jobs with different locks; this is a stated gap (opentide#3680).
+- A GitLab drift pipeline run by hand runs no other job.
+- The fix pull request never touches `.opentide/inflight/`.
+- `--no-drift-fix-pr` turns a recorded `--drift-fix-pr` off on a regenerate.
+- Clarified: `opentide drift --platform` repeats, as the synopsis showed; the job passes one per `--drift-platform`.
+
+## drift 1.7
+
+- Neither `drift.policy::1.0` nor `drift fix` has shipped, so the tightenings below need no new contract.
+- The drift policy:
+  - `platform` is a registry identifier. A kind of one platform narrowed to another is `drift_policy_invalid` (1.6 accepted a rule that could never match).
+  - An empty `platform`, `tenant` or `fields`, and the root path as a pattern, are invalid.
+  - A file that does not read is `drift_policy_invalid`. Faults name the file, line and column; an overlap names both rules.
+- Layering: `drift.toml` merges like any configuration file. The parent instance comes last and wins, and arrays replace. Each layer's file passes every check on its own.
+- A `fields` rule never matches a finding with no field. A large `inflight_max_age` must not overflow.
+- `drift fix`:
+  - `data.fixes` holds one entry per `drifted`, `missing`, `lingering` or `not_deployed` finding; 1.6 said one per finding.
+  - `--to report` gives `direction: null`, `action: report`, `result: reported`, and `--only` with it is a usage error.
+  - `--to` keeps `inflight_max_age`, and still stops on an invalid policy.
+- The write-back's validation reads exactly what `validate` would read after the write; an overlay qualifies.
+
+## validation 1.30
+
+- [Drift policy](specs/validation.md#drift-policy): validation checks `drift.toml` in every layer and reports `drift_policy_invalid`.
+
+## objective 1.1 (normative)
+
+- [RFC 0011](rfcs/0011-signal-reuse.md) is accepted and `objective::1.1` is normative. A signal entry is a definition or a `reuse` binding of a definition on another objective in the workspace.
+- A dangling binding is `invalid_ref`, and a signal definition UUID used twice (or equal to an object's `metadata.uuid`) is `duplicate_id` from `id-uniqueness`, reported after the first in index order. The draft codes `unresolved_signal` and `duplicate_signal_uuid` never shipped and are retired.
+- An entry gets one code, in a fixed order; UUIDs compare without regard to case; on 1.1 a definition's `parent` must be a definition in the library; bindings resolve against the full index in narrow runs and honour inflight shards; editors complete, hover and navigate signal UUIDs from the live index; the forward migration rewrites only `metadata.schema`.
+- Index order is families `threat`, `objective`, `rule`, then paths in byte order, then `metadata.uuid` before definitions; a UUID resolves to its first occurrence. `self_signal` means the objective also defines the UUID, whoever owns it. A definition's codes are independent; on 1.1 its `uuid` must be UUIDv4 (`invalid_uuid`, check `uuid-format`). The library is the first occurrence of each definition UUID: a later duplicate is `duplicate_id` only and adds nothing. An unknown key on a binding is the model's unknown-key error in `signal_entry_mixed`'s place.
+- Indirect coverage: each indirect objective has one reason (`owns` when it owns a signal in S, else `shares`) and lists `S ∩ effective_signals` as its via-signals.
+- `fixtures/cross-object/signal-reuse/`: two workspaces with hand-written expected diagnostics, coverage, implementing rules and MISP relations; `scripts/test_rfc_0011.py` checks a reference reading of the rules against them.
+
+## validation 1.29
+
+- [Signal bindings](specs/validation.md#signal-bindings): the `objective::1.1` codes (`binding_requires_1_1`, `signal_entry_mixed`, `invalid_uuid`, `invalid_ref`, `self_signal`, `duplicate_signal`, `signal_tlp`, `duplicate_id`), their order, checks and paths.
+
+## misp 1.0
+
+- Every `opentide-relation` value is emitted lowercase, whatever case the source uses. An objective's relation to the owner of a bound signal is emitted without `threats`, and never the objective itself.
+
+## objective 1.0
+
+- A top-level `composition` is an unknown key, as opentide has reported since 0.21; the composition is `objective.composition`. The fixtures drop the root copy.
+
+## objective 1.0, rule 1.0, rule 1.1
+
+- History rows: `objective::1.1` is normative. No field change.
+
+## backtest 1.0
+
+- New spec from accepted [RFC 0023](rfcs/0023-backtesting-and-alert-budgets.md) (revision 3): `opentide backtest` counts the alerts a rule would have raised on each tenant it deploys to, over whole UTC days, and checks them against alert budgets in `backtest.toml` (`backtest.policy::1.0`): one `[budget]`, `[[overrides]]` in file order, expiring `[[exceptions]]`. The bundled file fails nothing; `breach = "error"` turns on a fail-closed gate. Statuses, levels, exit codes, fidelity (`native`, `replayed`, `estimated`), lower bounds, the command's output, the CI step, safety, calibration, and each platform's target fidelity.
+
+## configuration 1.3
+
+- `backtest.toml` joins the overridable files; its `[[overrides]]` and `[[exceptions]]` merge by `name`; `[tenants.backtest]` in platform files.
+
+## platforms 1.22
+
+- The `backtest` column names each platform's fidelity (`native`, `replayed`, `estimated`); HarfangLab, Sysdig and Bitdefender are `unsupported`.
+
+## platforms 1.21
+
+- A `backtest` column in the capability matrix, `no` for every platform until its backtester lands; target fidelities in the note.
+
+## validation 1.28
+
+- Validation checks `backtest.toml` and reports the `backtest_*` codes.
+## drift 1.6
+
+- Read-back conformance fixtures for every platform with a read-back are in `fixtures/drift/<platform>/` (synthetic, copied from opentide at a named commit, with the three Sysdig kinds).
+- `expected/<case>.json` is `{state, differences}`: `state` is a States value, and `differences` is non-empty exactly when `state` is `drifted`. It replaces `{in_sync, differences}`. The Sysdig layouts (rule, Falco definition, policy name, membership as an array of findings) are described in Fixtures.
+
+## drift 1.5
+
+- The read endpoints table links the Sentinel, Datadog and Bitdefender read-backs, now stated in their platform specs, and notes each one. No requirement changes.
+
+## platforms 1.20
+
+- The Drift note: Sentinel, Datadog and Bitdefender join the read-backs stated in their platform specs, implemented but not qualified; the note lists every platform. Every `drift` capability stays `no`.
+
+## platform-sentinel 1.4
+
+- Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (Sentinel); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
+## platform-datadog 1.4
+
+- Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (Datadog); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
+## platform-bitdefender 1.6
+
+- Drift read-back: the listing endpoint, the not-found rule, the shape of the answer, the disable and delete expectations, and what is unverified (Bitdefender); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
+## platform-sentinel-one 1.2
+
+- Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (SentinelOne); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
+## platform-sysdig 1.18
+
+- Drift read-back: each kind's endpoint (`rule`, `sysdig_falco_definition`, `sysdig_policy_membership`, `sysdig_policy_name`), the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified; fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4). In sync is "the tenant holds what the repository defines" (drift 1.3), no longer "the next deploy would send it nothing".
+
+## sysdig-falco 1.0 (draft rev. 5)
+
+- Drift: the read's not-found signal, linked to the read-back in sysdig-1.1.
+
+## platforms 1.19
+
+- The Drift note: Sysdig's read-backs are stated, implemented but not qualified.
+
+## drift 1.4
+
+- Two requirements: the verdict and its explanation agree: on every parity fixture a rule is `drifted` exactly when a difference is listed, and at run time a rejection with no profile field stays `drifted` with no difference, noted `no_field_identified`; a `404` is `missing` only when the answer identifies the rule, any other `404` is `not_reached`, and uncertain is never `in_sync`.
+- A deletion's expectation is what the platform's deletion leaves: Google SecOps `deletion = archive` expects the archived rule (a live one is `lingering`); `deletion = delete` expects none.
+- Deploy defects: Splunk send-time cron fixed (opentide#3607); new Splunk row (omitted typed settings restored in part, opentide#3612; removed settings open, opentide#3610); Elastic #3600 fixed (opentide#3611); new Carbon Black Cloud row, open (opentide#3619). The read endpoints table follows the platform specs.
+
+## platforms 1.18
+
+- The Drift note: nine read-backs are implemented but not qualified, because no tenant answer has been recorded. Every `drift` capability stays `no`.
+
+## platform-microsoft-defender 1.8
+
+- Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (Microsoft Defender); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
+## platform-splunk 1.3
+
+- Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (Splunk); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
+## platform-exabeam 1.1
+
+- Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (Exabeam); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
+## platform-crowdstrike 1.3
+
+- Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (CrowdStrike); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
+## platform-harfanglab 1.8
+
+- Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (HarfangLab); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
+## platform-graylog 1.2
+
+- Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (Graylog); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
+## platform-carbon-black-cloud 1.3
+
+- Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (Carbon Black Cloud); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
+## platform-google-secops 1.5
+
+- Drift read-back: the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified (Google SecOps); fixtures synthetic, `drift` stays `no` ([drift](specs/drift.md) 1.4).
+
+## platform-elastic 1.5
+
+- The comparison is fixed (opentide#3611): omitted block keys must be empty or Kibana's documented default; `required_fields[].ecs` is ignored; a top-level `false` is not empty.
+
 ## drift 1.3
 
 - Drift is a point-in-time check, independent of any deploy: an object is in sync when the tenant holds what the repository defines. The verdict is the platform's unchanged check, a pure function that a deploy skipping unchanged writes must also use; six deploys that never read before writing no longer leave their platforms `unsupported`.

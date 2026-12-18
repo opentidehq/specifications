@@ -483,9 +483,10 @@ def validate_objective(doc: dict[str, Any], vocabs: dict[str, Vocab]) -> list[Ch
     _require_vocab_name(tlp, vocabs.get("tlp"), path="metadata.tlp", errors=errors)
     _validate_reviewed(doc.get("metadata"), allowed=False, errors=errors)
 
-    composition = doc.get("composition")
-    if not isinstance(composition, dict):
-        errors.append(CheckError("missing_field", "top-level composition is required", "composition"))
+    # The composition is objective.composition; a root copy is an unknown key
+    # (RFC 0011, decision 14; opentide since 0.21).
+    if "composition" in doc:
+        errors.append(CheckError("unknown_key", "composition belongs under objective:", "composition"))
 
     body = doc.get("objective")
     if not isinstance(body, dict):
@@ -505,14 +506,8 @@ def validate_objective(doc: dict[str, Any], vocabs: dict[str, Vocab]) -> list[Ch
             continue
         has_reuse = "reuse" in signal
         definition_fields = [key for key in SIGNAL_DEFINITION_FIELDS if key in signal]
-        if has_reuse and definition_fields:
-            errors.append(
-                CheckError(
-                    "signal_entry_mixed",
-                    "reuse cannot be combined with definition fields",
-                    f"objective.signals[{index}]",
-                )
-            )
+        # One code per binding entry, in the order of RFC 0011's "Validation
+        # codes": binding_requires_1_1, signal_entry_mixed, invalid_uuid.
         if has_reuse and schema == "objective::1.0":
             errors.append(
                 CheckError(
@@ -521,6 +516,31 @@ def validate_objective(doc: dict[str, Any], vocabs: dict[str, Vocab]) -> list[Ch
                     f"objective.signals[{index}].reuse",
                 )
             )
+            continue
+        if has_reuse and definition_fields:
+            errors.append(
+                CheckError(
+                    "signal_entry_mixed",
+                    "reuse cannot be combined with definition fields",
+                    f"objective.signals[{index}]",
+                )
+            )
+            continue
+        if not has_reuse and not definition_fields:
+            errors.append(
+                CheckError(
+                    "signal_entry_mixed",
+                    "an entry is a definition or a reuse binding; this one is neither",
+                    f"objective.signals[{index}]",
+                )
+            )
+            continue
+        unknown = sorted(set(signal) - {"reuse"}) if has_reuse else []
+        if unknown:
+            errors.append(
+                CheckError("unknown_key", f"unknown keys on a binding: {unknown}", f"objective.signals[{index}]")
+            )
+            continue
         if has_reuse:
             _require_uuid_v4(signal.get("reuse"), path=f"objective.signals[{index}].reuse", errors=errors)
             continue
@@ -533,7 +553,8 @@ def validate_objective(doc: dict[str, Any], vocabs: dict[str, Vocab]) -> list[Ch
                         f"objective.signals[{index}].{required}",
                     )
                 )
-        _require_uuid_v4(signal.get("uuid"), path=f"objective.signals[{index}].uuid", errors=errors)
+        if schema != "objective::1.0":  # 1.0 definition uuids are not checked (RFC 0011, decision 11)
+            _require_uuid_v4(signal.get("uuid"), path=f"objective.signals[{index}].uuid", errors=errors)
         effort = signal.get("effort")
         if effort is not None and (isinstance(effort, bool) or not isinstance(effort, int)):
             errors.append(
@@ -2569,6 +2590,17 @@ def _defender_column(value: Any, path: str) -> list[CheckError]:
     return [CheckError("microsoft_defender_column", "a column name is a non-blank string", path)]
 
 
+def validate_carbon_black_block(block: dict[str, Any]) -> list[CheckError]:
+    """The platform::carbon_black_cloud::1.0 constraint code a block alone shows (specs/platforms/carbon-black-cloud-1.0.md#constraints).
+
+    `report` was removed in 1.4: each rule is its own report, titled with its `name`. The workspace check
+    `carbon_black_report_collision` is left to opentide.
+    """
+    if "report" in block:
+        return [CheckError("carbon_black_report_removed", "report was removed: the report's title is the rule's name", "configurations.carbon_black_cloud.report")]
+    return []
+
+
 def validate_microsoft_defender_block(block: dict[str, Any]) -> list[CheckError]:
     """The platform::microsoft_defender::1.0 constraint codes (specs/platforms/microsoft-defender-1.0.md#constraints)."""
     base = "configurations.microsoft_defender"
@@ -2731,6 +2763,8 @@ def validate_rule(doc: dict[str, Any], vocabs: dict[str, Vocab]) -> list[CheckEr
         errors.extend(validate_google_secops_block(configurations["google_secops"]))
     if isinstance(configurations, dict) and isinstance(configurations.get("microsoft_defender"), dict):
         errors.extend(validate_microsoft_defender_block(configurations["microsoft_defender"]))
+    if isinstance(configurations, dict) and isinstance(configurations.get("carbon_black_cloud"), dict):
+        errors.extend(validate_carbon_black_block(configurations["carbon_black_cloud"]))
     if isinstance(configurations, dict) and isinstance(configurations.get("exabeam"), dict):
         errors.extend(validate_exabeam_block(configurations["exabeam"], doc.get("name")))
     if isinstance(configurations, dict) and isinstance(configurations.get("datadog"), dict):
@@ -2798,6 +2832,8 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "objective-signal-bad-uuid.yaml": "invalid_uuid",
     "objective-1.0-signal-binding.yaml": "binding_requires_1_1",
     "objective-effort-string.yaml": "invalid_effort",
+    "objective-root-composition.yaml": "unknown_key",
+    "objective-signal-unknown-key.yaml": "unknown_key",
     "rule-elastic-esql-index.yaml": "esql_source",
     "rule-search-language.yaml": "search_language",
     "rule-sysdig-tuning-output.yaml": "sysdig_tuning_keys",
@@ -2834,6 +2870,7 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "rule-microsoft-defender-entity-field.yaml": "microsoft_defender_entity_mapping",
     "rule-microsoft-defender-action-target.yaml": "microsoft_defender_action_target",
     "rule-microsoft-defender-unknown-key.yaml": "unknown_field",
+    "rule-carbon-black-report.yaml": "carbon_black_report_removed",
     "rule-microsoft-defender-entity-identifiers.yaml": "microsoft_defender_entity_identifier",
     "rule-microsoft-defender-custom-details-limit.yaml": "microsoft_defender_custom_details_limit",
     "rule-microsoft-defender-placeholder-limit.yaml": "microsoft_defender_placeholder_limit",

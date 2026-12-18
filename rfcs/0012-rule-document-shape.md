@@ -435,7 +435,7 @@ Migration is forward-only and idempotent.
 - `specs/deployment.md`: promotion rewrites block statuses (`configurations.*` on 1.x, `rule.detection.*` on 2.0).
 - `specs/validation.md`: the codes above.
 - `specs/metaschema-keywords.md`: model vocabularies for `signals` and `covered_by`.
-- `specs/objects/objective-1.0.md` and `objective-1.1.md`: drop the top-level `composition`, which opentide 1.0 already reports as an unknown key. This fixes spec drift in the same change, because this RFC is about objects reading alike.
+- `specs/objects/objective-1.0.md` and `objective-1.1.md`: drop the top-level `composition`, which opentide 1.0 already reports as an unknown key. Done when [RFC 0011](0011-signal-reuse.md) was accepted (decision 14).
 - [RFC 0011](0011-signal-reuse.md): direct coverage of a `rule::2.0` file is `rule.signals`.
 
 ### Fixtures

@@ -1,0 +1,13 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "detectionAction.alertTemplate.customDetails",
+      "kind": "missing",
+      "expected": {
+        "CommandLine": "ProcessCommandLine"
+      },
+      "observed": null
+    }
+  ]
+}

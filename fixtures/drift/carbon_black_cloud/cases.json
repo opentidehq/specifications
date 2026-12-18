@@ -1,0 +1,11 @@
+{
+  "disabled_still_held": {
+    "disabled": true
+  },
+  "disabled_and_gone": {
+    "disabled": true
+  },
+  "disabled_report_holds_another_ioc": {
+    "disabled": true
+  }
+}

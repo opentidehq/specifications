@@ -1,0 +1,35 @@
+{
+  "flat_body_of_6_3": {
+    "compiled": "flat"
+  },
+  "placeholders_stand_in_for_the_held_ids": {
+    "compiled": "with-placeholder"
+  },
+  "placeholder_does_not_hide_another_change": {
+    "compiled": "with-placeholder"
+  },
+  "disablement_held_disabled": {
+    "disabled": true
+  },
+  "disablement_of_an_enabled_rule": {
+    "disabled": true
+  },
+  "disablement_of_an_edited_rule": {
+    "disabled": true
+  },
+  "recorded_aggregation_after_deploy": {
+    "compiled": "recorded_aggregation"
+  },
+  "event_limit_7_on_the_tenant_none_sent": {
+    "compiled": "recorded_aggregation"
+  },
+  "exclude_empty_fields_false_on_the_tenant": {
+    "compiled": "recorded_aggregation"
+  },
+  "event_limit_answered_as_float_zero": {
+    "compiled": "recorded_aggregation"
+  },
+  "recorded_filter_after_deploy": {
+    "compiled": "recorded_filter"
+  }
+}

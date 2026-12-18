@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "expected": "High",
+      "kind": "changed",
+      "observed": "Critical",
+      "path": "severity"
+    }
+  ]
+}

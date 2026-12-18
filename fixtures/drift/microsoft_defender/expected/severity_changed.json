@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "detectionAction.alertTemplate.severity",
+      "kind": "changed",
+      "expected": "high",
+      "observed": "low"
+    }
+  ]
+}

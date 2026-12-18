@@ -1,6 +1,6 @@
 ---
 spec: platform-microsoft-defender
-version: "1.7"
+version: "1.8"
 schema_id: platform::microsoft_defender::1.0
 status: normative
 supersedes: null
@@ -548,6 +548,18 @@ Every code carries the platform identifier, `microsoft_defender_`, as every othe
 
 `opentide validate query --platform microsoft_defender --live` runs the compiled query against the tenant's advanced hunting. It sends no detection rule.
 
+### Drift read-back
+
+How [drift](../drift.md) reads a rule back. It only reads.
+
+- **Endpoint.** Graph beta `GET /security/rules/detectionRules/opentide-<uuid>` ([rule id](#rule-id)).
+- **Not found.** A `404` whose body contains the rule id is `missing`. Any other `404` is `not_reached`.
+- **Answer.** The detection rule. The members Graph writes itself are ignored. Tactics are compared as a set, by both deploy and drift. `status: autoDisabled` is a difference at `status`, unless the rule is expected disabled.
+- **Disablement.** Under `DISABLEMENT`, a rule that is absent or held disabled is in sync.
+- **Unverified.** Graph's wording of a missing rule's `404`.
+
+The fixtures of this read-back are synthetic: no recorded Graph answer exists, and the read-back is implemented but not qualified (the platform's `drift` capability stays `no`).
+
 ## Relationships
 
 - [platforms](index.md) — shared fields and external ids
@@ -811,3 +823,4 @@ Fixtures:
 | 1.2 | 2026-12-01 | What opentide 1.1 learned on tenants ([opentide#1895](https://github.com/opentidehq/opentide/issues/1895)). The Defender rule id is `opentide-` and the lowercase canonical `metadata.uuid`, because Graph refuses an id that begins with a digit ([opentide#1886](https://github.com/opentidehq/opentide/issues/1886)); a rule under another id is not addressed, and a create blocked by another rule's display name or alert title fails with `microsoft_defender_rule_conflict`. New constraint `microsoft_defender_entity_identifier`: a `registry_values` mapping sets `key` (observed, [opentide#1884](https://github.com/opentidehq/opentide/issues/1884)), with every kind's evidence in [Entity identifiers](#entity-identifiers). New advisories `microsoft_defender_impacted_asset_identifier`, `microsoft_defender_custom_details_limit`, and `microsoft_defender_placeholder_limit` ([opentide#1890](https://github.com/opentidehq/opentide/issues/1890)). [Query checks](#query-checks) of the block against its query's output ([opentide#1885](https://github.com/opentidehq/opentide/issues/1885), [opentide#1890](https://github.com/opentidehq/opentide/issues/1890)). An unset `alert.grouping` or `incident` is sent as Graph's default (`alertPerEvent`, `false`), not omitted ([opentide#1891](https://github.com/opentidehq/opentide/issues/1891), [#112](https://github.com/opentidehq/specifications/issues/112)). The goldens' URL and create `id` change; a minimal fixture and its update golden, and an invalid fixture, are added. Schema id unchanged. |
 | 1.1 | 2026-11-25 | Tenant setup (`tenant_id`, `client_id`, `client_secret`, `ssl`; unknown keys fail), the app registration's Graph permissions, sign-in, and the tenant check; errors and retries (`PATCH` and `POST` never resent after a transient answer); the plan, dry run, and `--json` rows; a minimal example. Written down from the deployer RFC 0021 describes; no block or request change. Schema id unchanged. |
 | 1.0 | 2026-11-25 | `platform::microsoft_defender::1.0`: Microsoft Defender custom detection rules on the Microsoft Graph beta custom detection contract ([RFC 0021](../../rfcs/0021-defender-graph-beta-detection-rules.md)). Every writable beta property is modelled, or listed as not modelled with its reason, and checked against a snapshot of the docs. The keys: `schedule` (an ISO 8601 frequency, and a beta lookback), `alert` (tactics derived from techniques, custom details, beta event grouping), `entities` (seventeen entity kinds), `actions` (sixteen automated actions), `scope.device_groups`, and beta `incident`. `status` follows the deployment status. Constraints are those the Graph docs state, plus marked opentide shape rules. The Defender rule id is `metadata.uuid`; no deployment state. |
+| 1.8 | 2026-12-13 | Drift read-back: the endpoint, the not-found signal, the answer's shape and what is ignored, tactics as a set, `autoDisabled` as a difference, and the disablement expectation ([drift](../drift.md) 1.4). Unverified: Graph's wording of a missing rule's `404`. Fixtures synthetic. Schema id unchanged. |

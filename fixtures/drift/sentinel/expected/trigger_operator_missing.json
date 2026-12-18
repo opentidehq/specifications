@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "properties.triggerOperator",
+      "kind": "missing",
+      "expected": "GreaterThan",
+      "observed": null
+    }
+  ]
+}

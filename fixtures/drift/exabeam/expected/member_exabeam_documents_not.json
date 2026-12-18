@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "futureMember",
+      "kind": "added",
+      "expected": null,
+      "observed": "x"
+    }
+  ]
+}

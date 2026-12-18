@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.27"
+version: "1.31"
 schema_id: null
 status: normative
 supersedes: null
@@ -32,7 +32,7 @@ opentide validates detection content through a structured pipeline: ID uniquenes
 
 | Check | Identifier | Default | Description |
 |-------|------------|---------|-------------|
-| ID uniqueness | `id-uniqueness` | yes | No duplicate `metadata.uuid` across YAML files |
+| ID uniqueness | `id-uniqueness` | yes | No UUID used twice among objects' `metadata.uuid` and objective signal definitions' `uuid`, compared without regard to case |
 | UUID format | `uuid-format` | yes | Every UUID must be valid UUIDv4 |
 | Schema | `schema` | yes | Pydantic model validation + vocab + cross-ref |
 | CVE | `cve` | no | CVE reference integrity (optional flag) |
@@ -50,7 +50,7 @@ When `schema` is enabled, for each in-scope object the implementation MUST, in o
 
 The model-validation step reports a legacy external-id key as `external_id_in_rule` rather than as an unknown key ([platforms/index.md](platforms/index.md#external-rule-ids)). The key is checked at the root of every platform block only; a key of the same name nested inside `alert`, `query`, `exclusions`, or another field is not a legacy key.
 
-Steps 4 and 5 resolve cross-object links; they run whenever the `schema` check runs against a full workspace scope where the referenced objects are present.
+Steps 4 and 5 resolve cross-object links against the full workspace index, in every scope; they run whenever the `schema` check runs.
 
 ### Validation scope
 
@@ -63,7 +63,7 @@ When `--file`, `--uuid`, or `--type` filters match no objects, validation MUST e
 
 ### Deployment state
 
-In `full` scope, validation MUST read every `*.json` file under `.opentide/states/deployment/` and report the [deployment-state](deployment-state.md#diagnostics) codes: `deployment_state_shape`, `deployment_state_platform`, and `deployment_state_uuid_mismatch` (including two files that canonicalise to one uuid). Orphan shards are validated like any other. A rule with no shard is not an error. `narrow` scope MAY check only the shards of the selected rules plus any shard file passed directly. It MUST also read every `*.json` file under `.opentide/states/sysdig-falco/` against `sysdig.falco.state::1.0` ([deployment-state](deployment-state.md#sysdig-falco-definitions-state)), and report `deployment_state_shape` for one that breaks it.
+In `full` scope, validation MUST read every `*.json` file under `.opentide/states/deployment/` and report the [deployment-state](deployment-state.md#diagnostics) codes: `deployment_state_shape`, `deployment_state_platform`, and `deployment_state_uuid_mismatch` (including two files that canonicalise to one uuid). Orphan shards are validated like any other. A rule with no shard is not an error. `narrow` scope MAY check only the shards of the selected rules plus any shard file passed directly. It MUST also read every `*.json` file under `.opentide/states/sysdig-falco/` against `sysdig.falco.state::1.0` ([deployment-state](deployment-state.md#sysdig-falco-definitions-state)), and report `deployment_state_shape` for one that breaks it. Likewise every `*.json` file under `.opentide/states/splunk-macros/` against `splunk.macros.state::1.0` ([deployment-state](deployment-state.md#splunk-search-macros-state)).
 
 | Code | Severity | When |
 |------|----------|------|
@@ -71,6 +71,52 @@ In `full` scope, validation MUST read every `*.json` file under `.opentide/state
 | `deployment_state_shape` | error | A shard is unreadable or violates `deployment.state::1.0` |
 | `deployment_state_platform` | error | A shard names a platform that is not state-backed |
 | `deployment_state_uuid_mismatch` | error | A shard's filename and `object_uuid` disagree or are not lowercase canonical |
+
+### Splunk search macros
+
+When `platforms/splunk.toml` holds `[[macros]]` ([splunk-macros-1.0](platforms/splunk-macros-1.0.md), draft), validation MUST check them in either scope. `splunk_macro_config`, `splunk_macro_tenant`, `splunk_macro_name`, `splunk_macro_args`, `splunk_macro_duplicate`, `splunk_macro_cycle` and `splunk_macro_definition` are configuration errors, reported at the file, the entry's index and the key, with their TOML fixtures under `fixtures/platforms/splunk-macros/`. A configuration error sets `VALIDATION_ERROR_RAISED` whether or not a rule is selected.
+
+A Splunk rule's query is then checked against its tenants' macros: each backtick call is resolved (the file, then the tenant's committed snapshot under `.opentide/catalogs/splunk/<tenant>/`, then the engine's catalogue only when there is no snapshot) and expanded before the SPL engine parses it. The codes are `splunk_macro_call`, `splunk_macro_unknown` (an error with a snapshot, a warning without), `splunk_macro_arity` (a warning when only the catalogue knows the name), `splunk_macro_not_deployed`, `splunk_macro_not_visible`, `splunk_macro_depth`, `splunk_macro_expansion`, and `splunk_macro_cycle`, each reported at the call in the rule ([splunk-macros-1.0](platforms/splunk-macros-1.0.md#resolution)). With a snapshot, offline validation also reports `splunk_macro_name_taken`. The deploy and sync codes of that spec are not validation's.
+
+### Signal bindings
+
+`objective::1.1` signal bindings ([objective-1.1](objects/objective-1.1.md), [RFC 0011](../rfcs/0011-signal-reuse.md#validation-codes)) and the signal library are checked with these codes, all errors. "Step" is the [schema check sub-step](#schema-check-sub-steps). A binding entry of `objective.signals` gets at most one code: the first that applies, in the order of the table from `binding_requires_1_1` down to `signal_tlp`. An unknown key on a binding is the model's unknown-key error in the place of `signal_entry_mixed`. `invalid_uuid` comes from the `uuid-format` check and is not reported on the `reuse` value of an entry with an earlier code; `--check` changes which codes are reported, never which code an entry gets. A definition's codes are independent of each other. The library is the first occurrence of each definition UUID.
+
+| Code | Check, step | When | Path |
+|------|-------------|------|------|
+| `binding_requires_1_1` | schema, 1 | an entry has a `reuse` key on `objective::1.0`; the entry's missing-field errors are not reported | `objective.signals[i].reuse` |
+| `signal_entry_mixed` | schema, 1 | on `objective::1.1`, `reuse` together with any definition field, or an entry with neither | `objective.signals[i]` |
+| `invalid_uuid` | uuid-format | the `reuse` value is not a UUIDv4; on `objective::1.1`, a definition's `uuid` that is not | `objective.signals[i].reuse`, `objective.signals[i].uuid` |
+| `invalid_ref` | schema, 4 | the `reuse` value is not a signal definition in the library; on `objective::1.1`, a definition's `parent` that is not one | `objective.signals[i].reuse`, `objective.signals[i].parent` |
+| `self_signal` | schema, 4 | the binding names the `uuid` of a definition entry of the same objective | `objective.signals[i].reuse` |
+| `duplicate_signal` | schema, 4 | an earlier binding of the objective already named the UUID and resolved | `objective.signals[i].reuse` |
+| `signal_tlp` | schema, 4 | the objective's `metadata.tlp` is less restrictive than the owning objective's (`clear` < `green` < `amber` < `amber+strict` < `red`) | `objective.signals[i].reuse` |
+| `duplicate_id` | id-uniqueness | an identifier (an object's `metadata.uuid`, a signal definition's `uuid`) was already used earlier in index order: families `threat`, `objective`, `rule`, then paths in byte order, then `metadata.uuid` before definitions in list order | `objective.signals[i].uuid`, `metadata.uuid` |
+
+Bindings resolve against the full workspace index in every scope, and their codes are reported on the binding objective. Every UUID comparison ignores case. Paths count list positions from 0; `--json` gives them as `field_path` arrays. [fixtures/cross-object/signal-reuse/](../fixtures/cross-object/signal-reuse/) holds two workspaces with the expected diagnostics.
+
+### Drift policy
+
+When a `drift.toml` exists in any configuration layer, validation MUST check it, in either scope, against [drift](drift.md#the-drift-policy): each layer's file on its own. Every fault is `drift_policy_invalid`, severity `error`, at the file, line and column [drift](drift.md#the-drift-policy) names; a file that does not read is this code, not a generic configuration error. `opentide drift` and `opentide drift fix` refuse to run on such a policy (exit 2).
+
+### Backtest budgets
+
+When `.opentide/configurations/backtest.toml` exists, validation MUST check it, in either scope, against [backtest](backtest.md#validation) and report its codes. `opentide backtest` refuses to run on a file with an `error`-level code (exit 2). `backtest_exception_too_long` and `backtest_exception_expired` compare `expires` with the current UTC date, not a commit date.
+
+| Code | Severity | When |
+|------|----------|------|
+| `backtest_unknown_key` | error | A key `backtest.toml` does not have |
+| `backtest_invalid_value` | error | A file that is not valid TOML, or a value of the wrong type or out of range (a non-canonical rule UUID, a blank `name`, `reason` or `owner`) |
+| `backtest_unknown_selector` | error | A condition names a platform, tenant, status or severity that does not exist |
+| `backtest_missing_key` | error | An override without `name` or `conditions`, or an exception without `name` or `rule` |
+| `backtest_empty_conditions` | error | An override whose `conditions` is empty or has an empty list, or that sets no budget key |
+| `backtest_duplicate_name` | error | Two overrides, or two exceptions, share a `name` |
+| `backtest_peak_below_mean` | error | A resolved budget has `daily_peak < daily_mean` |
+| `backtest_exception_incomplete` | error | An exception without `reason`, `owner`, `expires` or a budget key |
+| `backtest_exception_too_long` | error | `expires` is more than `max_exception_days` after today |
+| `backtest_exception_overlap` | error | Two exceptions for one rule both list a tenant, or both have no `tenants` |
+| `backtest_exception_expired` | warning | `expires` is before today; the exception no longer applies |
+| `backtest_exception_stale` | warning | An exception names a rule absent from the catalogue or a tenant the rule does not deploy to; it applies to nothing |
 
 ### Platform advisories
 
@@ -301,6 +347,8 @@ Validation MAY parallelize per-object work and ID scans; worker count is resolve
 - [metaschema-keywords.md](metaschema-keywords.md) — `tide.vocab`, `tide.meta.deprecation`
 - [platforms/index.md](platforms/index.md) — query validation allowlist, external rule ids
 - [deployment-state.md](deployment-state.md) — shard format and diagnostic codes
+- [backtest.md](backtest.md) — `backtest.toml` and its `backtest_*` codes
+- [drift.md](drift.md) — `drift.toml` and `drift_policy_invalid`
 - Object specs — field requirements validated by Pydantic
 
 ## Defaults & overrides
@@ -324,6 +372,10 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.31 | 2026-12-17 | [Splunk search macros](#splunk-search-macros): the `[[macros]]` of `platforms/splunk.toml` are checked as configuration (`splunk_macro_config`, `splunk_macro_tenant`, `splunk_macro_name`, `splunk_macro_args`, `splunk_macro_duplicate`, `splunk_macro_cycle`, `splunk_macro_definition`), and a Splunk rule's macro calls are resolved and expanded (`splunk_macro_call`, `splunk_macro_unknown`, `splunk_macro_arity`, `splunk_macro_not_deployed`, `splunk_macro_not_visible`, `splunk_macro_depth`, `splunk_macro_expansion`). In `full` scope, validation reads `.opentide/states/splunk-macros/*.json` against `splunk.macros.state::1.0` ([splunk-macros-1.0](platforms/splunk-macros-1.0.md), draft; [RFC 0033](../rfcs/0033-splunk-search-macros.md)). |
+| 1.30 | 2026-12-13 | [Drift policy](#drift-policy): validation checks `drift.toml` and reports `drift_policy_invalid` ([drift](drift.md) 1.7). |
+| 1.29 | 2026-12-13 | [Signal bindings](#signal-bindings): the `objective::1.1` codes, their order, paths and checks ([RFC 0011](../rfcs/0011-signal-reuse.md) accepted). A dangling binding is `invalid_ref` and a repeated signal definition UUID is `duplicate_id`; the draft codes `unresolved_signal` and `duplicate_signal_uuid` are retired before any release used them. [Steps 4 and 5](#schema-check-sub-steps) resolve every reference against the full workspace index in every scope, narrow runs included. |
+| 1.28 | 2026-12-13 | Validation checks `backtest.toml` and reports the `backtest_*` codes ([backtest](backtest.md#validation), [RFC 0023](../rfcs/0023-backtesting-and-alert-budgets.md)). |
 | 1.27 | 2026-12-11 | In `full` scope, validation reads `.opentide/states/sysdig-falco/*.json` and reports `deployment_state_shape` for a file that breaks `sysdig.falco.state::1.0` (deployment-state 1.16). |
 | 1.26 | 2026-12-11 | The `falco::1.0` invalid fixtures of 1.25 are removed with the object family, withdrawn before any release. The Falco definitions file's codes (`sysdig_falco_config`, `sysdig_falco_tenant`, `falco_definition_name`, `falco_append_condition`, `sysdig_falco_duplicate`, `falco_definition_cycle`) are configuration errors, with their TOML fixtures under `fixtures/platforms/sysdig-falco/` ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md)). |
 | 1.25 | 2026-12-11 | The `falco::1.0` invalid fixtures are listed with their checker codes (`falco_definition_kind`, `falco_append_condition`, `falco_definition_name`, `falco_definition_platform`), as the object's model and workspace family land (falco-1.0 draft rev. 4, opentidehq/opentide#3513). |

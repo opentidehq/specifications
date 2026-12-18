@@ -1,0 +1,11 @@
+{
+  "state": "drifted",
+  "differences": [
+    {
+      "path": "runFrequency",
+      "kind": "changed",
+      "expected": "LIVE",
+      "observed": "DAILY"
+    }
+  ]
+}

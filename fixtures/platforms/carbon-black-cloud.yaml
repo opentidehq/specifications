@@ -19,7 +19,6 @@ configurations:
     status: STAGING
     query: process_name:cmd.exe
     watchlist: opentide
-    report: Suspicious command processor
     tags:
       - windows
       - execution

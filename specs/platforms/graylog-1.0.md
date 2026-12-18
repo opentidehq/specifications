@@ -1,6 +1,6 @@
 ---
 spec: platform-graylog
-version: "1.1"
+version: "1.4"
 schema_id: platform::graylog::1.0
 status: normative
 supersedes: null
@@ -376,7 +376,7 @@ POST /api/search/validate
 | `PREVIEW`, `RELEASE`, `UNIVERSAL` | none | `POST /api/events/definitions?schedule=true` with the create body for the version. The returned `id` is recorded at once. |
 | `PREVIEW`, `RELEASE`, `UNIVERSAL` | present | `PUT /api/events/definitions/{id}?schedule=true` with the whole definition and its `id` |
 | `DISABLEMENT` | present | `PUT /api/events/definitions/{id}?schedule=false`, as above |
-| `DELETION` | present | `DELETE /api/events/definitions/{id}`. Any 2xx removes the binding. Graylog answers 204 for an id it does not have. |
+| `DELETION` | present | `GET /api/events/definitions/{id}` first: Graylog answers 204 to the `DELETE` of an id it does not have, so only the read tells a definition gone from one deleted. Held (2xx): `DELETE /api/events/definitions/{id}`, and any 2xx removes the binding. A `404` whose JSON `message` is `Event definition <id> doesn't exist` (compared without regard to case): no `DELETE`, the binding is removed, and the rule is `skipped`, already gone ([deployment](../deployment.md)). Any other failed read (another `404`, such as a route's that quotes the id; those words under another status; a `403`; a `5xx`) fails the rule, sends no `DELETE`, and keeps the binding. |
 | `DISABLEMENT`, `DELETION` | none | `external_id_missing` (warning), no call |
 
 Deploy never reads `state` from a create response: it may say `DISABLED` while the definition is scheduled.
@@ -404,6 +404,20 @@ Deploy never reads `state` from a create response: it may say `DISABLED` while t
 | `opentide validate query` (offline) | the block's `query`, and `.lucene` query files under `--platform graylog` |
 | `opentide validate query --live` | yes: `POST /api/search/validate` per tenant, with the block's streams and a relative range of `window` (a query file: no streams, 300 seconds). `ERROR` explanations are errors; `WARNING` and `INFO` explanations are warnings, with Graylog's line and column. |
 | `opentide query` | yes: `POST /api/search/messages`, read-only, language `lucene` in the Graylog dialect. On 6.3 and 7.0, Graylog splits a requested field name on `.`. The runner then requests no dotted field and reads the whole message instead. |
+
+### Drift read-back
+
+How [drift](../drift.md) reads a rule back. It only reads.
+
+- **Endpoint.** `GET /api/events/definitions/{definitionId}`, 24 hex digits, from deployment state. Source: Graylog `EventDefinitionsResource.get`.
+- **Answer.** The bare `EventDefinitionDto`: `id`, `title`, `description`, `priority`, `alert`, `config`, `field_spec`, `key_spec`, `notification_settings`, `notifications`, and `tags` and `tactics_techniques` (7.2 and later); and the state Graylog writes (`state` ENABLED or DISABLED, which is the schedule, `storage`, `scheduler`, `updated_at`, `matched_at`, `_entity_source`).
+- **Not found.** A `404` whose JSON `message` is `Event definition <id> doesn't exist` for the id (compared without regard to case) is `missing`, the signal a `DELETION` reads too. Any other `404`, one that quotes the id in other words included, is `not_reached`. `403` is `not_reached`: the permission is checked before the lookup.
+- **Disablement.** Under `DISABLEMENT`, a rule that is absent or held disabled is in sync.
+- **Versions.** A tenant below 7.2 reads `drifted`.
+- **Defaults Graylog writes.** An aggregation is answered with `config.event_limit: 0`, and each provider of `field_spec` (template or lookup) with `exclude_empty_fields: true`. For an aggregation a deploy sends no `event_limit` (a filter sends the block's), and no deploy sends `exclude_empty_fields`. Each is in sync only when the deploy does not send it and the tenant holds that default (`event_limit` `0` or `0.0`; `exclude_empty_fields` `true`); any other value (`event_limit: 7`, `exclude_empty_fields: false`) is a difference ([opentide#3838](https://github.com/opentidehq/opentide/pull/3838)). A definition made through the API answers `scheduler: null` and no `_entity_source`, and a filter's `config.type` is `aggregation-v1` too.
+- **Unverified.** The `404` text, which comes from the source and not from a recording.
+
+The fixtures named `recorded_*`, and the cases built from them, are recorded from Graylog 7.2.2 (OpenSearch 2.19.1, MongoDB 7); the rest are synthetic. The read-back is implemented but not qualified (the platform's `drift` capability stays `no`).
 
 ## Relationships
 
@@ -484,3 +498,6 @@ Fixtures:
 |---------|------|-------|
 | 1.0 | 2026-11-11 | Initial field contract ([RFC 0017](../../rfcs/0017-graylog-platform.md)): one `aggregation-v1` event definition per block. Query, aggregation condition grammar, event-field value forms, and string-or-list fields. Graylog 6.3, 7.0, 7.1, and 7.2, each request built for the detected version. The event definition id in deployment state; `--live` through `/api/search/validate`. |
 | 1.1 | 2026-11-11 | Clarifications from the engine's oracle run against Graylog 7.2.2 and 6.3.5: Graylog refuses `\b` and `\B` (`graylog_regex_unsupported`); `graylog_regex_quote` is a paired quote, an unpaired one being `lucene_regexp`; new `graylog_open_range` (error) for an open range bound, which Graylog's validator refuses; the failure table names `graylog_tenant_unreachable`, `graylog_request_failed`, and a create answered without an `id`; conditions nest at most 32 deep; `@` is a regex operator (`graylog_regex_operator`); `graylog_regex_unsupported` names every `(?…)` group; a `DISABLEMENT` skips the pre-save query check; `_exists_:source` for every message, since the validator refuses `*` and `*:*`. Schema id unchanged. |
+| 1.2 | 2026-12-13 | Drift read-back: the endpoint, the `EventDefinitionDto` answer, the not-found signal, `403` as `not_reached`, the disablement expectation, and tenants below 7.2 reading `drifted` ([drift](../drift.md) 1.4). Unverified: the empty members a real Graylog answers, the `404` text. Fixtures synthetic. Schema id unchanged. |
+| 1.3 | 2026-12-15 | From a live Graylog 7.2.2 run of `opentide drift`: an aggregation's `config.event_limit: 0` and a `field_spec` provider's `exclude_empty_fields: true` are Graylog's defaults, in sync only when not sent and held at that value; the answer of a definition made through the API; recorded fixtures. Schema id unchanged. |
+| 1.4 | 2026-12-16 | `DELETION` reads the definition first (`GET`), as Graylog answers 204 to the `DELETE` of an id it does not have: its own `404` `Event definition <id> doesn't exist` sends no `DELETE`, removes the binding and is `skipped`, already gone; any other failed read fails the rule and keeps the binding ([opentide#3849](https://github.com/opentidehq/opentide/issues/3849)). The not-found signal, of drift and deploy, is that exact message under a `404`, no longer any message that contains the id. Unverified: the `404` text, from the source and not a recording. Schema id unchanged. |

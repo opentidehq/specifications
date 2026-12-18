@@ -1,6 +1,6 @@
 ---
 spec: platform-sysdig
-version: "1.17"
+version: "1.19"
 schema_id: platform::sysdig::1.1
 status: normative
 supersedes: sysdig-1.0.md
@@ -483,8 +483,10 @@ Sysdig refuses to delete a rule that a policy holds (`400`, `still being used by
 **Delete the binding**, for `DELETION` and for `--prune` of an orphan shard:
 
 1. when the binding has `replaces`, retire that rule under `replaces_name`, as a tuning when the binding has `replaces_tuning` (the binding always carries `replaces_name` with `replaces`: deployment state refuses one without it);
-2. retire the rule `id` under the binding's `name`, as a tuning when the binding has `tuning`;
-3. remove the binding.
+2. read the rule (`GET /api/secure/rules/{id}`). A 2xx: retire the rule `id` under the binding's `name`, as a tuning when the binding has `tuning`. A `404`, which a route answers too, is the rule gone only when the rule-name lookup (`GET /api/secure/rules/groups?name=<binding name>`) answers a 2xx list in which no rule has the id: then no policy is left and no `DELETE` is sent, since Sysdig refuses to delete a rule a policy holds and a policy that holds the name holds another rule of that name. A lookup that still lists the id fails the rule with nothing written (`read rule <id> answered 404, but the rule-name lookup still lists it`) and keeps the binding: the read's path answered `404` for a rule the tenant lists, and a `DELETE` on that path could take its own `404` for done. Any other answer to the read, a lookup that fails, or one that is not a list of rules each with an `id`, fails the rule with nothing written and keeps the binding;
+3. remove the binding. A rule step 2 found gone with nothing written (step 1 retired nothing) is `skipped`, already gone ([deployment](../deployment.md)); one whose step 1 wrote is a delete.
+
+A binding without a `name` (not one opentide writes) skips the read and the lookup, and retires the rule as before.
 
 A replacement's steps 4 and 5 retire the old rule only. A `400 still being used by policies` on a `DELETE` (a policy joined the rule after the list was read) fails with `sysdig_rule_in_use`, and the binding stays as it was before that retire. Retiring `replaces` first means a pruned orphan from an unfinished replacement leaves no rule running.
 
@@ -573,15 +575,29 @@ A dry run sends nothing: it shows the rule body, and the joins and leaves comput
 
 ### Drift
 
-[Drift](../drift.md) registers three kinds for `sysdig`, and the `rule` kind once its read-back lands. Each is in sync when the next deploy would send it nothing.
+[Drift](../drift.md) registers four kinds for `sysdig`: `rule` and the three below. Each is in sync when the tenant holds what the repository defines for it.
 
 | Kind | Key | In sync when | Read | Reverse mapping (toward the repository) |
 |------|-----|--------------|------|------------------------------------------|
-| sysdig_policy_membership | the rule's uuid and a policy id, on a tenant | [Reconcile](#reconcile) would join and leave nothing: each desired policy holds the rule, and no policy in `recorded` that is no longer desired still holds it (for a disablement nothing is desired) | `GET /api/v2/policies/{id}`, its `ruleNames` | the policy ids the rule is in, to the block's `policies`, only when the block sets them. Not expressible when the block sets none (the tenant chose the policies by type) |
+| sysdig_policy_membership | the rule's uuid and a policy id, on a tenant | each desired policy holds the rule, and no policy in `recorded` that is no longer desired still holds it, as [Reconcile](#reconcile) leaves it. For a disablement, no policy of `recorded` ∪ `desired` (desired computed as for an active status) holds it | `GET /api/v2/policies/{id}`, its `ruleNames` | the policy ids the rule is in, to the block's `policies`, only when the block sets them. Not expressible when the block sets none (the tenant chose the policies by type) |
 | sysdig_policy_name | a policy id of `tenants.setup.policies` | the policy's name on the tenant equals the `name` label (`sysdig_policy_renamed`) | `GET /api/v2/policies/{id}` | the policy's name, to the `name` label of its `[[tenants.setup.policies]]` table. Direction `repository` only: opentide never renames a policy |
 | `rule` | the rule's uuid | the [unchanged check](#unchanged-rules), explained by the profile | `GET /api/secure/rules/{id}` | not expressible: a rule's condition is compiled from the block's parts and expanded macros. A tuning's fields as `rule`'s 1:1 fields where the block holds them |
 
-A membership recorded by hand, in neither `recorded` nor `desired`, is not drift: deploy warns `sysdig_policy_unrecorded`, and drift reports it as a note. A rule held by no policy in `recorded` is disabled for drift's purposes. A rule whose body is in sync but which a policy no longer holds is `in_sync` as a `rule` and `drifted` as a sysdig_policy_membership.
+A membership recorded by hand, in neither `recorded` nor `desired`, is not drift: deploy warns `sysdig_policy_unrecorded`, and drift reports it as a note. For the `rule` kind, a rule held by no policy in `recorded` is disabled; the sysdig_policy_membership kind also reads the desired policies. A rule whose body is in sync but which a policy no longer holds is `in_sync` as a `rule` and `drifted` as a sysdig_policy_membership.
+
+### Drift read-back
+
+How [drift](../drift.md) reads each kind back. It only reads. A tenant's policy listing, and each policy read by id, is made at most once per run when it succeeds; a failed read that does not stop the tenant is made again for the next object.
+
+- **`rule`.** `GET /api/secure/rules/{id}`, the id from the rule's binding in deployment state. The answer is the rule object: `name`, `description`, `tags`, and `details` with `ruleType`, `append`, `source`, `condition.condition`, `output`, `priority`, `exceptions` and `minimumEngineVersion`. It is compared by the [unchanged check](#unchanged-rules), which ignores what Sysdig writes (`id`, `version`, `origin`, `details.description`, `condition.components`). A held rule expected disabled, other than a tuning, also reads the `GET /api/v2/policies` listing for the `ruleNames` of the policies its binding records: a recorded policy listed without `ruleNames` is `unreadable`, and a binding that records no policies is `unreadable`, never `in_sync`.
+- **sysdig_falco_definition.** `GET /api/secure/falco/macros/{id}` or `/api/secure/falco/lists/{id}`, the id from `.opentide/states/sysdig-falco/<tenant>.json`. The answer is `{id, name, append, origin, version, condition: {condition}}` for a macro, `items: {items}` in place of `condition` for a list. An enabled entry is expected as the file's (a condition with trailing white space ignored; items in order, so a reorder is `drifted`). An append the file no longer holds is expected absent and is `lingering` while held. A base the file no longer holds is retirable and not read ([sysdig-falco-1.0](sysdig-falco-1.0.md#drift)).
+- **sysdig_policy_membership.** `GET /api/v2/policies/{id}` for each policy desired or recorded for the rule, read for its `ruleNames`; the tenant's `GET /api/v2/policies` listing resolves the desired policies of a block that names none (by type) and finds the other policies that hold the rule. One finding per policy desired or recorded: each desired policy holds the rule by name, and no recorded policy that is no longer desired holds it. Under `DISABLEMENT`, no policy of `recorded` ∪ `desired` (desired computed as for an active status) holds it. A policy whose answer by id has no `ruleNames` is `unreadable`. A desired policy whose read by id is a `404` naming it is `missing` when the rule is expected active; a gone policy that is only recorded, or under `DISABLEMENT`, counts as left and is `in_sync`. Any other policy that holds the rule is a note, `sysdig_policy_unrecorded`, never drift.
+- **sysdig_policy_name.** `GET /api/v2/policies/{id}` for each policy of `tenants.setup.policies` with a `name` label. The policy's `name` is compared with the label, by the check behind `sysdig_policy_renamed`.
+- **Not found.** For every kind, a `404` whose body names the object's id (a whole-number match) is `missing`. Any other `404`, `401` or `403` is `not_reached`.
+- **Disablement and deletion.** A tuning's disable deletes it, so it is expected absent and `lingering` while held. Another rule expected disabled is in sync when absent. When held, it must pass the unchanged check and be held by no policy recorded in its binding. Under `DELETION`, a rule is in sync only when absent.
+- **Unverified.** The `404` bodies; whether the `GET /api/v2/policies` listing and `GET /api/v2/policies/{id}` answer `ruleNames`; the read form of the Falco `GET` (known only from deploy's own reads).
+
+The fixtures of these read-backs are synthetic: no recorded Sysdig answer exists. They are implemented in opentide (`rule` in #3627, the other kinds in #3628) but not qualified, and the platform's `drift` capability stays `no`.
 
 ### Diagnostics
 
@@ -755,6 +771,8 @@ The 1.0 fixtures ([rule-sysdig-1.0.yaml](../../fixtures/valid/rule-sysdig-1.0.ya
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.19 | 2026-12-17 | [Delete and prune](#delete-and-prune): deleting the binding reads the rule first. A `404` is the rule gone only when the rule-name lookup answers a list without its id; then nothing is written (no policy left, no `DELETE`), the binding is removed, and the rule is `skipped`, already gone. A failed read or lookup, or a lookup that still lists the id after the read's `404`, fails the rule with nothing written ([opentide#3849](https://github.com/opentidehq/opentide/issues/3849)). Before, every policy holding the name was left first, and the `DELETE`'s `404` counted as deleted, which could take another rule of that name out of its policies. Unverified: the read's and the lookup's answers for a missing rule, from the stand-in tenant and not a recording. Schema id unchanged. |
+| 1.18 | 2026-12-13 | [Drift read-back](#drift-read-back): each kind's endpoint, not-found signal and answer, for drift 1.4. The Drift table's membership row under a disablement is `recorded` ∪ `desired`, as drift 1.3 has it, no longer "nothing is desired". In sync is "the tenant holds what the repository defines", no longer "the next deploy would send it nothing" (drift 1.3). The read-backs are implemented (opentide#3627, opentide#3628) but not qualified: the fixtures are synthetic. |
 | 1.17 | 2026-12-13 | [Drift](#drift): the kinds sysdig_policy_membership and sysdig_policy_name, and `rule`, with their key, in sync, read, and reverse mapping ([RFC 0024](../../rfcs/0024-drift-detection.md)). |
 | 1.16 | 2026-12-12 | The organisation's Falco macros and lists are the top-level `[[macros]]` and `[[lists]]` of `platforms/sysdig.toml`, beside the tenants ([sysdig-falco-1.0](sysdig-falco-1.0.md) draft rev. 3, opentidehq/opentide#3560): a separate `platforms/sysdig-falco.toml` (1.13 to 1.15, opentide 1.3.0) is refused with `sysdig_falco_file_moved` and never read. Keys, codes, resolution and deploy are unchanged. |
 | 1.15 | 2026-12-12 | Plan, dry run, and `--json`: a rule row's `policies` gains `unresolved`, the tenant's listed policies a dry run cannot resolve without a committed snapshot. They are resolved by the source's type at deploy, never counted as joins, and a recorded one among them is not shown as a leave. It is empty with a snapshot and in a real run (opentidehq/opentide#3548, #3553). Additive. Schema id unchanged. |
