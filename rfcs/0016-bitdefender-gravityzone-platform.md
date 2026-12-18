@@ -278,11 +278,8 @@ The catalogue is data, not spec prose: the language server's `catalogs/bitdefend
 ```toml
 [platform]
 enabled = true
-identifier = "bitdefender"
 name = "Bitdefender GravityZone"
-subschema = "Bitdefender GravityZone"
 description = "Custom detection and YARA detection rules for GravityZone EDR/XDR."
-flags = []
 
 [[tenants]]
 name = "gravityzone-eu"

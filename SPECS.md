@@ -19,7 +19,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Falco definition object (withdrawn) | 1.0 | `falco::1.0` | deprecated | [specs/objects/falco-1.0.md](specs/objects/falco-1.0.md) |
 | Workspace layout | 1.16 | — | normative | [specs/workspace.md](specs/workspace.md) |
 | Inflight preview shard | 1.0 | `inflight.shard::1.0` | normative | [specs/workspace.md](specs/workspace.md#inflight-preview-shards) |
-| Configuration | 1.6 | — | normative | [specs/configuration.md](specs/configuration.md) |
+| Configuration | 1.7 | — | normative | [specs/configuration.md](specs/configuration.md) |
 | Tenant modifiers | 1.0 | — | normative | [specs/modifiers.md](specs/modifiers.md) |
 | Visibility | 1.2 | `visibility::1.0` | normative | [specs/visibility.md](specs/visibility.md) |
 | Vocabulary format | 1.0 | — | normative | [specs/vocabularies/format.md](specs/vocabularies/format.md) |
@@ -29,7 +29,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Drift detection | 1.15 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |
 | Backtesting and alert budgets | 1.12 | `backtest.policy::1.0` | normative | [specs/backtest.md](specs/backtest.md) |
 | Metaschema keywords | 1.4 | — | normative | [specs/metaschema-keywords.md](specs/metaschema-keywords.md) |
-| Platforms | 1.22 | — | normative | [specs/platforms/index.md](specs/platforms/index.md) |
+| Platforms | 1.23 | — | normative | [specs/platforms/index.md](specs/platforms/index.md) |
 | Sentinel platform | 1.5 | `platform::sentinel::1.0` | normative | [specs/platforms/sentinel-1.0.md](specs/platforms/sentinel-1.0.md) |
 | Microsoft Defender platform | 1.8 | `platform::microsoft_defender::1.0` | normative | [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md) |
 | Defender for Endpoint platform (removed) | 1.4 | `platform::defender_for_endpoint::1.0` | deprecated | [specs/platforms/defender-for-endpoint-1.0.md](specs/platforms/defender-for-endpoint-1.0.md) |

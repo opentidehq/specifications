@@ -2,6 +2,19 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platforms 1.23
+
+- Block `status` is required on every platform ([specifications#50](https://github.com/opentidehq/specifications/issues/50)): the shared block, the static-validation bar and the defaults say so, and the generated-schema drift row `every platform | status` is dropped. A correction to match opentide ([opentide#493](https://github.com/opentidehq/opentide/pull/493), [RFC 0007](rfcs/0007-elastic-security-platform.md) section 8); platform `schema_id`s unchanged.
+- The `[platform]` table of a platform file takes `enabled`, `name` and `description` only, stated once in [The `[platform]` table](specs/platforms/index.md#the-platform-table) ([specifications#78](https://github.com/opentidehq/specifications/issues/78)). The examples in the platform specs, RFCs 0007, 0016 and 0017, and five `fixtures/platforms/*/tenant.toml` files drop `identifier`, `subschema` and `flags`, which opentide refuses as unknown keys. `scripts/platform_config_keys.py`, run by `scripts/validate.py` and its tests, checks every `[platform]` table in the specs, RFCs and fixtures against the key list.
+
+## configuration 1.7
+
+- A platform file is keyed by its filename stem alone, and the keys of its `[platform]` table are those of [platforms](specs/platforms/index.md#the-platform-table); `platform.identifier` and `tide.identifier` are not keys ([specifications#78](https://github.com/opentidehq/specifications/issues/78)).
+
+## rule 1.0, rule 1.1
+
+- History rows: the configurations block row marks a platform block's `status` required ([specifications#50](https://github.com/opentidehq/specifications/issues/50)). No field change; `schema_id`s unchanged.
+
 ## splunk-macros 1.0 (draft)
 
 - New draft spec [splunk-macros-1.0](specs/platforms/splunk-macros-1.0.md) (`splunk.macros::1.0`, [RFC 0033](rfcs/0033-splunk-search-macros.md); [opentide#3554](https://github.com/opentidehq/opentide/issues/3554), [opentide#3555](https://github.com/opentidehq/opentide/issues/3555)): an organisation's Splunk search macros as top-level `[[macros]]` of `platforms/splunk.toml`, each naming its tenants, keyed on a tenant by (app, name, argument count).

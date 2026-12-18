@@ -239,11 +239,8 @@ Keys are sent in the order of this table. The [goldens](#examples) are the exact
 ```toml
 [platform]
 enabled = true
-identifier = "exabeam"
 name = "Exabeam New-Scale SIEM"
-subschema = "Exabeam New-Scale SIEM"
 description = "Correlation rules for Exabeam New-Scale Security Operations Platform."
-flags = []
 
 [[tenants]]
 name = "exabeam-eu"

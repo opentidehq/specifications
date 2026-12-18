@@ -120,11 +120,8 @@ Not authored, because a detection engineer does not set them on those screens: s
 ```toml
 [platform]
 enabled = true
-identifier = "elastic"
 name = "Elastic Security"
-subschema = "Elastic Security"
 description = "Elastic Security detection rules via the Kibana detection engine API."
-flags = []
 
 [[tenants]]
 name = "elastic-staging"

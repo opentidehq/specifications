@@ -363,10 +363,8 @@ A request body never carries a field the detected version does not define (V2). 
 ```toml
 [platform]
 enabled = true
-identifier = "graylog"
 name = "Graylog"
 description = "Graylog event definitions."
-flags = []
 
 [[tenants]]
 name = "graylog-prod"

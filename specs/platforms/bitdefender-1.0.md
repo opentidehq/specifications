@@ -224,11 +224,8 @@ Each tag is normalised. A tag shorter than 2 characters is dropped, and a tag lo
 ```toml
 [platform]
 enabled = true
-identifier = "bitdefender"
 name = "Bitdefender GravityZone"
-subschema = "Bitdefender GravityZone"
 description = "Custom detection and YARA detection rules for GravityZone EDR/XDR."
-flags = []
 
 [[tenants]]
 name = "gravityzone-eu"
