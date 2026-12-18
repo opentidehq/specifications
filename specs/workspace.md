@@ -1,6 +1,6 @@
 ---
 spec: workspace
-version: "1.16"
+version: "1.17"
 schema_id: null
 status: normative
 supersedes: null
@@ -88,6 +88,7 @@ When a GitLab pipeline has the `drift` job, every other job MUST start with a ru
 | Family | Artifact filename |
 |--------|-------------------|
 | threat | `threat.1.0.schema.json` |
+| threat | `threat.1.1.schema.json` |
 | objective | `objective.1.0.schema.json` |
 | objective | `objective.1.1.schema.json` |
 | rule | `rule.1.0.schema.json` |
@@ -104,6 +105,7 @@ Inflight shard schema source of truth: [schemas/inflight.shard.1.0.schema.json](
 | Family | Template filename |
 |--------|-------------------|
 | threat | `threat.1.0.template.yaml` |
+| threat | `threat.1.1.template.yaml` |
 | objective | `objective.1.0.template.yaml` |
 | objective | `objective.1.1.template.yaml` |
 | rule | `rule.1.0.template.yaml` |
@@ -241,6 +243,7 @@ Object fixtures assume the default layout: rules under `objects/rules/`, etc.
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.17 | 2026-12-18 | The generated artifacts of `threat::1.1` (`threat.1.1.schema.json`, `threat.1.1.template.yaml`), as `objective::1.1` has ([threat-1.1](objects/threat-1.1.md)). |
 | 1.16 | 2026-12-17 | `platforms/splunk.toml` holds the organisation's Splunk search macros (`[[macros]]`, [splunk-macros-1.0](platforms/splunk-macros-1.0.md)); `.opentide/states/splunk-macros/<tenant>.json` and `.opentide/catalogs/splunk/<tenant>/` join the layout ([RFC 0033](../rfcs/0033-splunk-search-macros.md)). |
 | 1.15 | 2026-12-17 | [Tenants that accept both strategies](#tenants-that-accept-both-strategies): where such a tenant is written by the staging and the production deploy, GitLab's deploy jobs and drift job share `resource_group: opentide-deploy`; GitHub keeps each deploy job's own `concurrency` group and Azure one lock per environment, and `setup ci` warns on both, naming each tenant. The drift job's gap is closed on GitLab and stated on GitHub and Azure ([opentide#3680](https://github.com/opentidehq/opentide/issues/3680), [deployment-state](deployment-state.md) 1.18, [configuration](configuration.md) 1.5). |
 | 1.14 | 2026-12-13 | [Drift job](#drift-job): one environment and one lock per job, so the scope is fixed at generation and `all` is refused; GitLab `staging/drift` with `action: access`; Azure the environment's Exclusive Lock; GitHub waits for `deploy_production` on the default branch and `deploy_staging` on any branch in either scope; a tenant that accepts both strategies is a stated gap ([opentide#3680](https://github.com/opentidehq/opentide/issues/3680)); the fix pull request never touches `.opentide/inflight/`; one `--platform` per `--drift-platform`; a drift pipeline run by hand runs no other job. The CI jobs table gains `deploy_staging` and its lock ([configuration](configuration.md) 1.4). |

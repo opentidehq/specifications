@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.31"
+version: "1.32"
 schema_id: null
 status: normative
 supersedes: null
@@ -21,6 +21,8 @@ opentide validates detection content through a structured pipeline: ID uniquenes
 - Object UUIDs MUST be unique across the workspace registry.
 - Cross-object references MUST resolve to existing objects when checked.
 - Threat `chaining` relationships MUST reference valid targets when checked.
+- A threat `chaining` relation MUST be a relation of the `chaining_relations` contract the document's schema pins, written `<stage>::<relation>` (`sequence::precedes`); an implementation MAY accept the bare relation as a shorthand ([threat-1.1](objects/threat-1.1.md)). An unknown relation is `chaining_relation_unknown`.
+- A relation that a pinned contract still holds but a later contract replaces is deprecated, and validation reports it as a warning that names the replacement. `preceeds` (and `sequence::preceeds`) on a `threat::1.0` document is the one case: valid by the pin, with a warning naming `sequence::precedes`. On a `threat::1.1` document it is outside the pinned contract (`chaining_relations::2.0`) and is reported with the same replacement named ([threat-1.0](objects/threat-1.0.md), [threat-1.1](objects/threat-1.1.md)).
 - Query validation MUST only be offered for platforms in the query-validation allowlist (see [platforms/index.md](platforms/index.md)).
 - Platforms without query validators MUST return `supported: false` — not fake success.
 - The schema check MUST report `external_id_in_rule` for `rule_id`, `rule_id_bundle`, or `rule_id::<tenant>` at the root of any platform block and MUST suppress the redundant generic unknown-key diagnostic for that same field.
@@ -202,6 +204,9 @@ This repository’s CI (`scripts/object_fixtures.py`) is **not** `opentide valid
 | [fixtures/invalid/threat-actor-unscoped.yaml](../fixtures/invalid/threat-actor-unscoped.yaml) | `actor_unscoped` |
 | [fixtures/invalid/threat-actor-wrong-stage.yaml](../fixtures/invalid/threat-actor-wrong-stage.yaml) | `actor_unknown` |
 | [fixtures/invalid/threat-missing-body.yaml](../fixtures/invalid/threat-missing-body.yaml) | `missing_threat_body` |
+| [fixtures/valid/threat-1.1.yaml](../fixtures/valid/threat-1.1.yaml) | Passes `threat::1.1`; chaining relations are `sequence::precedes` and `sequence::succeeds` |
+| [fixtures/valid/threat-chaining-preceeds-1.0.yaml](../fixtures/valid/threat-chaining-preceeds-1.0.yaml) | Passes `threat::1.0` with the deprecated `preceeds` (a deprecation warning in `opentide validate`) |
+| [fixtures/invalid/threat-chaining-preceeds-1.1.yaml](../fixtures/invalid/threat-chaining-preceeds-1.1.yaml) | Fails `schema`/vocabulary on `threat::1.1`; checker code `chaining_relation_unknown` |
 | [fixtures/invalid/rule-bad-uuid.yaml](../fixtures/invalid/rule-bad-uuid.yaml) | `invalid_uuid` |
 | [fixtures/invalid/rule-unknown-schema.yaml](../fixtures/invalid/rule-unknown-schema.yaml) | `unknown_schema` |
 | [fixtures/invalid/rule-missing-metadata.yaml](../fixtures/invalid/rule-missing-metadata.yaml) | `missing_metadata` |
@@ -372,6 +377,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.32 | 2026-12-18 | Chaining relations are scoped, `<stage>::<relation>`, with the bare relation an optional shorthand; `preceeds` is a deprecated misspelling of `precedes`, valid with a warning on `threat::1.0` and outside `chaining_relations::2.0` on `threat::1.1`. The fixture checker proves `chaining_relation_unknown` ([RFC 0009](../rfcs/0009-machine-readable-vocabulary-contract.md), [opentide#4073](https://github.com/opentidehq/opentide/issues/4073)). |
 | 1.31 | 2026-12-17 | [Splunk search macros](#splunk-search-macros): the `[[macros]]` of `platforms/splunk.toml` are checked as configuration (`splunk_macro_config`, `splunk_macro_tenant`, `splunk_macro_name`, `splunk_macro_args`, `splunk_macro_duplicate`, `splunk_macro_cycle`, `splunk_macro_definition`), and a Splunk rule's macro calls are resolved and expanded (`splunk_macro_call`, `splunk_macro_unknown`, `splunk_macro_arity`, `splunk_macro_not_deployed`, `splunk_macro_not_visible`, `splunk_macro_depth`, `splunk_macro_expansion`). In `full` scope, validation reads `.opentide/states/splunk-macros/*.json` against `splunk.macros.state::1.0` ([splunk-macros-1.0](platforms/splunk-macros-1.0.md); [RFC 0033](../rfcs/0033-splunk-search-macros.md)). |
 | 1.30 | 2026-12-13 | [Drift policy](#drift-policy): validation checks `drift.toml` and reports `drift_policy_invalid` ([drift](drift.md) 1.7). |
 | 1.29 | 2026-12-13 | [Signal bindings](#signal-bindings): the `objective::1.1` codes, their order, paths and checks ([RFC 0011](../rfcs/0011-signal-reuse.md) accepted). A dangling binding is `invalid_ref` and a repeated signal definition UUID is `duplicate_id`; the draft codes `unresolved_signal` and `duplicate_signal_uuid` are retired before any release used them. [Steps 4 and 5](#schema-check-sub-steps) resolve every reference against the full workspace index in every scope, narrow runs included. |
