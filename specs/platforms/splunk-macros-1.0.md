@@ -190,7 +190,7 @@ Before the first write of an entry on a tenant, deploy reads its stanza in its a
 
 A macro that exists on the tenant and that the state file does not record is adopted by writing it into the tenant's state file by hand, as `{app, name, arity, owner, sharing}`. The next deploy reads it, and from then on updates it like any recorded macro. This is how an organisation brings a macro it already runs, or a customisable macro an app ships (ESCU's `*_filter` macros), under the file. Deploy never adopts on its own.
 
-A stanza an app ships in its `default/macros.conf` answers `acl.removable` false. Writing it creates the app's `local/` copy, which Splunk's precedence applies over the default: that is how Splunk documents customising one. Such a macro is updated, never deleted ([Retiring a macro](#retiring-a-macro)).
+A stanza an app ships in its `default/macros.conf` answers `acl.removable` false. Writing it creates the app's `local/` copy, which Splunk's precedence applies over the default: that is how Splunk documents customising one. Splunk refuses to delete such a stanza through `configs/conf-macros`, the local copy included: `400` `Object id=<stanza> cannot be deleted in config=macros.` (probed on 10.6.1.1 with ESCU). Such a macro is updated, never deleted ([Retiring a macro](#retiring-a-macro)); going back to the app's definition is an update to that definition.
 
 #### Ordering
 
@@ -234,7 +234,7 @@ Splunk does not refuse to delete a macro that a saved search calls: the search t
 
 1. no saved search of the run on that tenant failed or was held back (otherwise `splunk_macro_retire_skipped`, warning);
 2. the tenant has a committed snapshot (otherwise `splunk_macro_unverified`, error);
-3. the stanza is removable: `acl.removable` is not false (otherwise `splunk_macro_managed`, error: an app ships it, and a delete would only revert it to the app's default);
+3. the stanza is removable: `acl.removable` is not false (otherwise `splunk_macro_managed`, error: an app ships it, and Splunk refuses its delete, [Adoption](#adoption));
 4. nothing calls it (otherwise `splunk_macro_in_use`, error, naming each caller): no workspace rule that deploys to the tenant and no entry of the file for the tenant resolves a call to its identity; no macro of the snapshot does; and, read live just before the `DELETE`, no saved search and no macro of the tenant whose text holds a backtick call of its name and arity in an app that can see it.
 
 A `DELETE` that answers `404` naming the stanza succeeds. Then the state entry is removed.
@@ -427,4 +427,5 @@ Fixtures, the `[[macros]]` tables of a `platforms/splunk.toml` whose tenants are
 |---------|------|-------|
 | 1.0 (draft) | 2026-12-17 | Draft ([RFC 0033](../../rfcs/0033-splunk-search-macros.md); opentidehq/opentide#3554, #3555): an organisation's Splunk search macros as `[[macros]]` of `platforms/splunk.toml`, each naming its tenants; identity (name, arity, app); resolution through the file, the snapshot and, without a snapshot, the catalogue; validation by expansion; deploy through `configs/conf-macros` with its ACL, before the saved searches; retiring on `--retire-definitions` only; the state file `splunk.macros.state::1.0`; `opentide sync splunk`; the drift kind `splunk_search_macro`. Wire behaviour documented, not probed. |
 | 1.0 (draft) review | 2026-12-18 | Aligned with the implementation review: expansion budget, create confirmation whatever the owner, unreadable state is an error, layers not read, `layered_entry`, drift plan issues are `unreadable`. |
+| 1.0 (draft) ESCU | 2026-12-18 | Probed on Splunk 10.6.1.1 with ESCU's 2,537 macros (built from splunk/security_content): a stanza an app ships cannot be deleted (`400`), not reverted, so `splunk_macro_managed`'s reason is that refusal. Sync, resolution, expansion, adoption of an ESCU `*_filter` macro, drift and retire held as specified. |
 | 1.0 (draft) probes | 2026-12-17 | Probed on Splunk 9.4.18 and 10.6.1.1 (P1 to P7): the token needs `admin_all_objects`; a create leaves the owner as the token's user; an ACL call moves `updated`; no rename exists. Other positions held. |
