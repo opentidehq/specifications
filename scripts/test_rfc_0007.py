@@ -973,7 +973,7 @@ class PlatformConfigTests(unittest.TestCase):
     def test_platform_toml(self) -> None:
         _, body = _fence("platform-toml")
         config = tomllib.loads(body)
-        self.assertEqual(config["platform"]["identifier"], "elastic")
+        self.assertLessEqual(set(config["platform"]), {"enabled", "name", "description"})
         documented: set[str] = set()
         required: set[str] = set()
         for row in _table("setup-table"):

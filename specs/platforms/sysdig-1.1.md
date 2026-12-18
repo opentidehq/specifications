@@ -271,11 +271,8 @@ A tuning gets no derived tags: Falco does not append tags to an existing rule.
 ```toml
 [platform]
 enabled = true
-identifier = "sysdig"
 name = "Sysdig Secure"
-subschema = "Sysdig Secure"
 description = "Falco rules for Sysdig Secure runtime threat detection."
-flags = []
 
 [[tenants]]
 name = "sysdig-eu3"

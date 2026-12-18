@@ -105,7 +105,7 @@ Shared fields on every platform configuration:
 | `enabled` | boolean | no | `false` | Whether this platform block is active |
 | `name` | string | no | `""` | Platform-specific rule name |
 | `schema` | string | no | null | Platform schema ID, e.g. `platform::sentinel::1.0` |
-| `status` | string | no | null | Platform-specific deployment status |
+| `status` | string | yes | none | Platform-specific deployment status, required on every platform block ([platforms](../platforms/index.md#shared-platform-block)) |
 | `flags` | list[string] | no | null | Platform flags |
 | `tenants` | list[string] | no | null | Target tenant identifiers |
 | `contributors` | list[string] | no | null | Platform contributors |
@@ -217,6 +217,7 @@ configurations:
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.1 | 2026-12-18 | Correction, no new contract: a platform block's `status` is required on every platform, as opentide has made it since [opentide#493](https://github.com/opentidehq/opentide/pull/493) and [RFC 0007](../../rfcs/0007-elastic-security-platform.md) §8 says; the configurations block row said optional ([specifications#50](https://github.com/opentidehq/specifications/issues/50)). `schema_id` stays `rule::1.1`. |
 | 1.1 | 2026-12-13 | `objective::1.1` is normative ([RFC 0011](../../rfcs/0011-signal-reuse.md) accepted). No field change. |
 | 1.1 | 2026-12-13 | A write-back by drift fix is an edit: `metadata.modified` and `metadata.version` change as any edit's do ([drift](../drift.md#toward-the-repository), [RFC 0024](../../rfcs/0024-drift-detection.md)). The frontmatter `version` is the schema revision and does not change; `schema_id` stays `rule::1.1`. |
 | 1.1 | 2026-12-10 | `configurations.sysdig` is `platform::sysdig::1.1` ([sysdig-1.1.md](../platforms/sysdig-1.1.md), [RFC 0028](../../rfcs/0028-sysdig-live-tenant-corrections.md)): `policies` are Sysdig policy ids, and `source` is one of the Sysdig sources custom rules may use. A block that declares `platform::sysdig::1.0` is read under 1.1. `schema_id` unchanged. |

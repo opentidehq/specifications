@@ -189,11 +189,8 @@ Line `n` of a section text (after its leading blank lines) is line `L + n` of th
 ```toml
 [platform]
 enabled = true
-identifier = "google_secops"
 name = "Google Security Operations"
-subschema = "Google SecOps SIEM"
 description = "YARA-L 2.0 detection rules for Google SecOps SIEM."
-flags = []
 
 [[tenants]]
 name = "secops-eu"

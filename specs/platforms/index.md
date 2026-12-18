@@ -1,6 +1,6 @@
 ---
 spec: platforms
-version: "1.22"
+version: "1.23"
 schema_id: null
 status: normative
 supersedes: null
@@ -113,13 +113,13 @@ This is the static-validation bar. Deploy adds the constraints in each platform 
 
 | Platform | Required when the block is present |
 |----------|-------------------------------------|
-| `sentinel` | `query`, `scheduling`, `alert` |
-| `microsoft_defender` | `query` and `schedule` (with `frequency`). Every block also meets the [Microsoft Defender constraints](microsoft-defender-1.0.md#constraints) |
-| `splunk` | `query`, or legacy `search` which fills `query` |
-| `sentinel_one` | `condition` (with `type`) |
-| `carbon_black_cloud` | `query` |
-| `crowdstrike` | `details` (with `trigger` and `outcome`), `schedule` (with `frequency` and `lookback`), `query` |
-| `harfanglab` | no platform field is required; `maturity`, `confidence`, and `action` have defaults. At most one of `sigma` and `yara` (`harfanglab_rule_kind`). Deploy requires one of them |
+| `sentinel` | `status`, `query`, `scheduling`, `alert` |
+| `microsoft_defender` | `status`, `query` and `schedule` (with `frequency`). Every block also meets the [Microsoft Defender constraints](microsoft-defender-1.0.md#constraints) |
+| `splunk` | `status`, and `query`, or legacy `search` which fills `query` |
+| `sentinel_one` | `status`, `condition` (with `type`) |
+| `carbon_black_cloud` | `status`, `query` |
+| `crowdstrike` | `status`, `details` (with `trigger` and `outcome`), `schedule` (with `frequency` and `lookback`), `query` |
+| `harfanglab` | `status`; no other platform field is required, and `maturity`, `confidence`, and `action` have defaults. At most one of `sigma` and `yara` (`harfanglab_rule_kind`). Deploy requires one of them |
 | `sysdig` | `status`, and `condition`, or `append_to_rule` with `condition` or `exceptions`. Every block also meets the [Sysdig constraints](sysdig-1.1.md#constraints) |
 | `bitdefender` | `status`, and exactly one of `detection` and `yara`. Every block also meets the [Bitdefender constraints](bitdefender-1.0.md#constraints) |
 | `graylog` | `status` and `query`. Every block also meets the [Graylog constraints](graylog-1.0.md#constraints) |
@@ -137,7 +137,7 @@ Every block includes these fields. Platform specs do not repeat them except wher
 | `enabled` | `enabled` | boolean | optional | `false` | When `true`, the block is active for deploy. A rule with no enabled block is still valid. |
 | `name` | `name` | string | optional | `""` | Platform-specific rule name. Empty means the deployer uses the rule `name`, where that platform has a name field. |
 | `platform_schema` | `schema` | string | optional | null | Schema identifier. Canonical value: `platform::<identifier>::1.0`. Templates emit it. Validation does not require it. |
-| `status` | `status` | string | optional | null | Deployment status for this block. When set, it MUST be a status name from [deployment.md](../deployment.md). `DISABLEMENT` disables an existing rule; `DELETION` removes it. Other strategies deploy it enabled. Required on `elastic` ([elastic-1.0](elastic-1.0.md)), `sysdig` ([sysdig-1.1](sysdig-1.1.md)), `bitdefender` ([bitdefender-1.0](bitdefender-1.0.md)), `graylog` ([graylog-1.0](graylog-1.0.md)), `exabeam` ([exabeam-1.0](exabeam-1.0.md)), `google_secops` ([google-secops-1.0](google-secops-1.0.md)), and `datadog` ([datadog-1.0](datadog-1.0.md)). |
+| `status` | `status` | string | required | none | Deployment status for this block, on every platform. It MUST be a status name from [deployment.md](../deployment.md): the deploy planner selects on it. A block without it is invalid. `DISABLEMENT` disables an existing rule; `DELETION` removes it. Other strategies deploy it enabled. |
 | `flags` | `flags` | list[string] | optional | null | Free-form flags. A [modifier](../modifiers.md)'s `conditions.flags` matches on them, on every platform. |
 | `tenants` | `tenants` | list[string] | optional | null | Tenant names this block targets. Empty or omitted means every tenant the run reaches. |
 | `contributors` | `contributors` | list[string] | optional | null | People credited on the platform rule. CrowdStrike joins them into the rule comment. |
@@ -156,11 +156,23 @@ Workspace TOML enables a platform and holds tenant credentials. It is not the ru
 ```toml
 [platform]
 enabled = false
-identifier = "sentinel"
 name = "Microsoft Sentinel"
 description = "Microsoft Sentinel analytics rules"
-flags = []
 ```
+
+A platform file is identified by its file name: `platforms/sentinel.toml` is the `sentinel` platform. It holds no identifier key. Its top-level keys are `platform`, `modifiers` (an array of tables), and `tenants` (an array of tables), plus the arrays a platform spec adds (`sysdig.toml`'s `[[macros]]` and `[[lists]]`, `splunk.toml`'s `[[macros]]`).
+
+#### The `[platform]` table
+
+`[platform]` takes these keys and no others:
+
+| Key | Type | Required | Default | Description |
+|-----|------|----------|---------|-------------|
+| `enabled` | boolean | optional | `false` | Load the platform and deploy to it. |
+| `name` | string | optional | null | Display name of the platform. |
+| `description` | string | optional | `""` | What the platform is. |
+
+Any other key under `[platform]` is an unknown key and fails configuration load with `unknown_key`, on every platform. That includes `identifier`, `subschema`, and `flags`, which earlier examples carried: the platform's identity is its file name, and `flags` belong to a rule's platform block (the [shared block](#shared-platform-block)), not to the file. A `[tide]` table is unknown too. The repository's fixture checker (`scripts/platform_config_keys.py`) asserts that every `[platform]` table in a TOML example in this repository, in a spec or a fixture, uses only these keys.
 
 All bundled platforms default to `enabled = false`. Enable one by setting `enabled = true` under `[platform]`. Tenant tables, [modifiers](../modifiers.md), and secrets live in the same file and are configuration, not part of `platform::<identifier>::1.0`. A modifier cannot edit the shared fields `status`, `enabled`, `flags`, `tenants`, or `schema`.
 
@@ -195,7 +207,6 @@ Published JSON Schema is built from the models plus a `required` overlay. The ov
 
 | Platform | Overlay `required` beyond the model |
 |----------|--------------------------------------|
-| every platform | `status` |
 | `sentinel` | `grouping`, `entities` |
 | `splunk` | `scheduling` |
 
@@ -244,7 +255,7 @@ Deployers register via `opentide.platforms` entry points. Validators load from `
 |---------|---------|----------|
 | Platform enabled | `false` in bundled TOML | `.opentide/configurations/platforms/<id>.toml` |
 | Block `enabled` | `false` | Per-block YAML |
-| Block `status` | null (rule-level status still applies to the rule). Required on `elastic`, `sysdig`, `bitdefender`, `graylog`, `exabeam`, `google_secops`, and `datadog`, with no default. | Per-block YAML |
+| Block `status` | none: required on every platform, with no default. The rule-level `status` does not stand in for it. | Per-block YAML |
 | Block `schema` | omitted | Templates write `platform::<identifier>::1.0` |
 
 Vocabulary files are not platform configuration. See [configuration.md](../configuration.md).
@@ -265,6 +276,7 @@ Vocabulary files are not platform configuration. See [configuration.md](../confi
 | 1.20 | 2026-12-13 | The Drift note: the read-backs of SentinelOne ([specifications #177](https://github.com/opentidehq/specifications/pull/177)), Sentinel, Datadog and Bitdefender are now stated in their platform specs, and the note lists every platform's; implemented but not qualified; every `drift` capability stays `no`. |
 | 1.21 | 2026-12-13 | A `backtest` column in the capability matrix, `no` for every platform until its backtester lands, and each platform's target fidelity in the note ([backtest](../backtest.md), [RFC 0023](../../rfcs/0023-backtesting-and-alert-budgets.md)). |
 | 1.22 | 2026-12-15 | The `backtest` column names each platform's fidelity, now that every backtester, its recorded answers and its semantics fixtures have landed: `native`, `replayed` or `estimated`, and `unsupported` for HarfangLab, Sysdig and Bitdefender ([backtest](../backtest.md), opentide [#3667](https://github.com/opentidehq/opentide/issues/3667)). |
+| 1.23 | 2026-12-18 | Block `status` is required on every platform, in the shared block, the static-validation bar and the defaults; the generated-schema drift row `every platform \| status` is dropped, as the model requires it ([specifications#50](https://github.com/opentidehq/specifications/issues/50)). The `[platform]` table of a platform file takes `enabled`, `name` and `description` only: the examples no longer show `identifier`, `subschema` or `flags`, which opentide refuses as unknown keys, and a fixture checker holds it ([specifications#78](https://github.com/opentidehq/specifications/issues/78)). Corrections, no new contract; platform `schema_id`s stay `::1.0`. |
 | 1.15 | 2026-12-10 | Sysdig moves to `platform::sysdig::1.1` ([sysdig-1.1](sysdig-1.1.md), [RFC 0028](../../rfcs/0028-sysdig-live-tenant-corrections.md)): policies by id, a source registry, membership reconciled against deployment state. A block that declares `platform::sysdig::1.0` is read under 1.1's rules; [sysdig-1.0](sysdig-1.0.md) is deprecated. |
 | 1.13 | 2026-12-04 | Datadog Cloud SIEM joins the matrix as the fourteenth platform ([datadog-1.0](datadog-1.0.md), [RFC 0022](../../rfcs/0022-datadog-cloud-siem-platform.md)), as opentide 1.2.0 shipped it: `log_detection` rules through the v2 Security Monitoring API; live validation of the whole rule (in the `--live` allowlist) and offline checks of the [Datadog search syntax](../languages/datadog-1.0.md); the rule id lives in deployment state. |
 | 1.12 | 2026-12-01 | The Microsoft Defender detection-rule id is `opentide-` and `metadata.uuid` ([microsoft-defender-1.0](microsoft-defender-1.0.md#rule-id) 1.2), as Graph refuses an id that begins with a digit ([opentide#1886](https://github.com/opentidehq/opentide/issues/1886)). Still no stored id. |
