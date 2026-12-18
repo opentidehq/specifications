@@ -11,7 +11,7 @@
 
 ## Summary
 
-After `opentide deploy` writes a rule, it MAY read the rule back by its remote id and check, with the platform's [unchanged check](../specs/drift.md#the-unchanged-check), that the tenant holds what was sent. A rule the tenant does not hold as sent is a deploy finding, `deploy_unverified`, with its differences. Verification is about soundness: it finds a deploy defect, or a vendor that accepted a write and kept something else, at the moment of the write.
+After `opentide deploy` writes a rule, it MAY read the rule back by its remote id and check, with the platform's [unchanged check](../specs/drift.md#the-unchanged-check), that the tenant holds what was sent. A rule the tenant does not hold as sent is a deploy warning, `deploy_unverified`, with its differences. Verification is about soundness: it finds a deploy defect, or a vendor that accepted a write and kept something else, at the moment of the write.
 
 ## Motivation
 
@@ -53,8 +53,8 @@ A deleted rule is verified absent (the read answers missing). A rule the deploy 
 
 - Verification MUST NOT write. It reads only the rules the run wrote, once each, after the write.
 - A rejected rule MUST NOT be rewritten by the same run.
-- A run with an `unverified` rule MUST exit 1 with `deploy_unverified`, after every other rule was attempted, unless `--allow-unverified`.
-- A read that fails MUST be reported per rule (`verify_unreadable`) and MUST NOT count as verified.
+- An `unverified` rule MUST be reported as `deploy_unverified` at severity warning, and MUST NOT by itself change the deploy's exit code. A difference after a write may be the vendor keeping something else, but it may as well be opentide reading the vendor's answer wrongly (a read-back or an unchanged check that does not yet know a form the vendor returns), so it is not proof that the deploy failed. `--strict` promotes it to an error, as it does other warnings.
+- A read that fails MUST be reported per rule as `verify_unreadable`, at severity warning, and MUST NOT count as verified.
 - A platform with no read-back MUST report `verify_unsupported` for its rules under `--verify`, never `verified`.
 - Reports MUST apply drift's redaction: no `secrets` paths, values cut at 240 characters, differences only.
 
@@ -68,7 +68,7 @@ One read per written rule. A platform with a request budget (Exabeam, 100 reques
 
 ### Output
 
-`--json` rows gain `verified: true | false | null` and, when false, `differences`. The text line reads `✓ updated · verified` or `✗ unverified`.
+`--json` rows gain `verified: true | false | null` and, when false, `differences`. The text line reads `✓ updated · verified` or `⚠ updated · unverified`.
 
 ### Fixtures
 
@@ -77,7 +77,7 @@ The drift parity fixtures serve both features. Each platform that supports verif
 ## Drawbacks
 
 - One extra request per written rule, and latency from the consistency window.
-- A false `unverified` from an unchanged check that is too strict. The check is built to fail safe for drift (uncertain is changed), which under verification shows as noise. The parity fixtures bound it.
+- A false `unverified` from an unchanged check that is too strict, or from a read-back that misreads the vendor's answer. That is why it is a warning. The check is built to fail safe for drift (uncertain is changed), which under verification shows as noise. The parity fixtures bound it.
 
 ## Alternatives
 
@@ -88,7 +88,7 @@ The drift parity fixtures serve both features. Each platform that supports verif
 ## Unresolved questions
 
 1. Opt-in (`--verify`) or default in CI for production tenants?
-2. Exit code: `deploy_unverified` at exit 1, or a warning at exit 0 by default?
+2. Resolved (maintainers, 2026-12-18): `deploy_unverified` is a warning at exit 0; `--strict` makes it an error. See Requirements.
 3. Should a rejected rule be retried once (write again), or never?
 4. The per-platform consistency windows.
 
@@ -96,4 +96,4 @@ The drift parity fixtures serve both features. Each platform that supports verif
 
 - [opentidehq/specifications#172](https://github.com/opentidehq/specifications/issues/172)
 - [RFC 0024](0024-drift-detection.md) §11.2, the deploy defects that motivated this
-- [drift](../specs/drift.md) 1.3, the unchanged check and the read-backs
+- [drift](../specs/drift.md) 1.15, the unchanged check and the read-backs
