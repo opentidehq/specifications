@@ -19,7 +19,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Falco definition object (withdrawn) | 1.0 | `falco::1.0` | deprecated | [specs/objects/falco-1.0.md](specs/objects/falco-1.0.md) |
 | Workspace layout | 1.16 | — | normative | [specs/workspace.md](specs/workspace.md) |
 | Inflight preview shard | 1.0 | `inflight.shard::1.0` | normative | [specs/workspace.md](specs/workspace.md#inflight-preview-shards) |
-| Configuration | 1.6 | — | normative | [specs/configuration.md](specs/configuration.md) |
+| Configuration | 1.7 | — | normative | [specs/configuration.md](specs/configuration.md) |
 | Tenant modifiers | 1.0 | — | normative | [specs/modifiers.md](specs/modifiers.md) |
 | Visibility | 1.2 | `visibility::1.0` | normative | [specs/visibility.md](specs/visibility.md) |
 | Vocabulary format | 1.0 | — | normative | [specs/vocabularies/format.md](specs/vocabularies/format.md) |
@@ -29,19 +29,19 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Drift detection | 1.15 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |
 | Backtesting and alert budgets | 1.12 | `backtest.policy::1.0` | normative | [specs/backtest.md](specs/backtest.md) |
 | Metaschema keywords | 1.4 | — | normative | [specs/metaschema-keywords.md](specs/metaschema-keywords.md) |
-| Platforms | 1.22 | — | normative | [specs/platforms/index.md](specs/platforms/index.md) |
+| Platforms | 1.23 | — | normative | [specs/platforms/index.md](specs/platforms/index.md) |
 | Sentinel platform | 1.5 | `platform::sentinel::1.0` | normative | [specs/platforms/sentinel-1.0.md](specs/platforms/sentinel-1.0.md) |
 | Microsoft Defender platform | 1.8 | `platform::microsoft_defender::1.0` | normative | [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md) |
 | Defender for Endpoint platform (removed) | 1.4 | `platform::defender_for_endpoint::1.0` | deprecated | [specs/platforms/defender-for-endpoint-1.0.md](specs/platforms/defender-for-endpoint-1.0.md) |
 | Splunk platform | 1.5 | `platform::splunk::1.0` | normative | [specs/platforms/splunk-1.0.md](specs/platforms/splunk-1.0.md) |
-| Splunk search macros | 1.0 | `splunk.macros::1.0` | draft | [specs/platforms/splunk-macros-1.0.md](specs/platforms/splunk-macros-1.0.md) |
+| Splunk search macros | 1.0 | `splunk.macros::1.0` | normative | [specs/platforms/splunk-macros-1.0.md](specs/platforms/splunk-macros-1.0.md) |
 | SentinelOne platform | 1.4 | `platform::sentinel_one::1.0` | normative | [specs/platforms/sentinel-one-1.0.md](specs/platforms/sentinel-one-1.0.md) |
-| Carbon Black Cloud platform | 1.4 | `platform::carbon_black_cloud::1.0` | normative | [specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md) |
+| Carbon Black Cloud platform | 1.5 | `platform::carbon_black_cloud::1.0` | normative | [specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md) |
 | CrowdStrike platform | 1.4 | `platform::crowdstrike::1.0` | normative | [specs/platforms/crowdstrike-1.0.md](specs/platforms/crowdstrike-1.0.md) |
 | HarfangLab platform | 1.9 | `platform::harfanglab::1.0` | normative | [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md) |
 | Elastic Security platform | 1.6 | `platform::elastic::1.0` | normative | [specs/platforms/elastic-1.0.md](specs/platforms/elastic-1.0.md) |
 | Sysdig Secure platform | 1.19 | `platform::sysdig::1.1` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |
-| Sysdig Falco definitions | 1.0 | `sysdig.falco::1.0` | draft | [specs/platforms/sysdig-falco-1.0.md](specs/platforms/sysdig-falco-1.0.md) |
+| Sysdig Falco definitions | 1.0 | `sysdig.falco::1.0` | normative | [specs/platforms/sysdig-falco-1.0.md](specs/platforms/sysdig-falco-1.0.md) |
 | Sysdig Secure platform (replaced) | 1.4 | `platform::sysdig::1.0` | deprecated | [specs/platforms/sysdig-1.0.md](specs/platforms/sysdig-1.0.md) |
 | Bitdefender GravityZone platform | 1.6 | `platform::bitdefender::1.0` | normative | [specs/platforms/bitdefender-1.0.md](specs/platforms/bitdefender-1.0.md) |
 | Graylog platform | 1.4 | `platform::graylog::1.0` | normative | [specs/platforms/graylog-1.0.md](specs/platforms/graylog-1.0.md) |

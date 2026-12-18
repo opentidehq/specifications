@@ -2,6 +2,31 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## splunk-macros 1.0 (normative)
+
+- [splunk-macros-1.0](specs/platforms/splunk-macros-1.0.md) is `status: normative` and [RFC 0033](rfcs/0033-splunk-search-macros.md) is accepted, as opentide implements it: [opentide#3993](https://github.com/opentidehq/opentide/pull/3993) (offline: configuration, resolution, expansion, diagnostics), [#3996](https://github.com/opentidehq/opentide/pull/3996) (deploy and `opentide sync splunk`), [#3997](https://github.com/opentidehq/opentide/pull/3997) (the drift kind `splunk_search_macro`), with the fixes [#4027](https://github.com/opentidehq/opentide/pull/4027), [#4029](https://github.com/opentidehq/opentide/pull/4029), [#4033](https://github.com/opentidehq/opentide/pull/4033) and [#4034](https://github.com/opentidehq/opentide/pull/4034); [opentide#3554](https://github.com/opentidehq/opentide/issues/3554) and [#3555](https://github.com/opentidehq/opentide/issues/3555) are closed. No change to the requirements. Its Unverified section now records the probes run on Splunk 9.4.18 and 10.6.1.1. References to the spec drop "draft".
+
+## sysdig-falco 1.0 (normative)
+
+- [sysdig-falco-1.0](specs/platforms/sysdig-falco-1.0.md) is `status: normative` and [RFC 0029](rfcs/0029-falco-definitions.md) is accepted, as implemented in opentide 1.3.0 and 1.3.1 ([opentide#3457](https://github.com/opentidehq/opentide/issues/3457), [#3493](https://github.com/opentidehq/opentide/issues/3493), [#3560](https://github.com/opentidehq/opentide/issues/3560)). No change to the requirements. [falco-1.0](specs/objects/falco-1.0.md) stays withdrawn. References to the spec drop "draft".
+
+## platforms 1.23
+
+- Block `status` is required on every platform ([specifications#50](https://github.com/opentidehq/specifications/issues/50)): the shared block, the static-validation bar and the defaults say so, and the generated-schema drift row `every platform | status` is dropped. A correction to match opentide ([opentide#493](https://github.com/opentidehq/opentide/pull/493), [RFC 0007](rfcs/0007-elastic-security-platform.md) section 8); platform `schema_id`s unchanged.
+- The `[platform]` table of a platform file takes `enabled`, `name` and `description` only, stated once in [The `[platform]` table](specs/platforms/index.md#the-platform-table) ([specifications#78](https://github.com/opentidehq/specifications/issues/78)). The examples in the platform specs, RFCs 0007, 0016 and 0017, and five `fixtures/platforms/*/tenant.toml` files drop `identifier`, `subschema` and `flags`, which opentide refuses as unknown keys. `scripts/platform_config_keys.py`, run by `scripts/validate.py` and its tests, checks every `[platform]` table in the specs, RFCs and fixtures against the key list.
+
+## configuration 1.7
+
+- A platform file is keyed by its filename stem alone, and the keys of its `[platform]` table are those of [platforms](specs/platforms/index.md#the-platform-table); `platform.identifier` and `tide.identifier` are not keys ([specifications#78](https://github.com/opentidehq/specifications/issues/78)).
+
+## rule 1.0, rule 1.1
+
+- History rows: the configurations block row marks a platform block's `status` required ([specifications#50](https://github.com/opentidehq/specifications/issues/50)). No field change; `schema_id`s unchanged.
+
+## platform-carbon-black-cloud 1.5
+
+- The first report tag is the block `status`, now required on every platform block ([specifications#50](https://github.com/opentidehq/specifications/issues/50)); the note that an omitted `status` is tagged `None` is removed.
+
 ## splunk-macros 1.0 (draft)
 
 - New draft spec [splunk-macros-1.0](specs/platforms/splunk-macros-1.0.md) (`splunk.macros::1.0`, [RFC 0033](rfcs/0033-splunk-search-macros.md); [opentide#3554](https://github.com/opentidehq/opentide/issues/3554), [opentide#3555](https://github.com/opentidehq/opentide/issues/3555)): an organisation's Splunk search macros as top-level `[[macros]]` of `platforms/splunk.toml`, each naming its tenants, keyed on a tenant by (app, name, argument count).

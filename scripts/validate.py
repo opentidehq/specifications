@@ -15,6 +15,7 @@ from object_fixtures import (
     validate_fixture_file,
 )
 from deployment_state_fixtures import check_deployment_fixtures
+from platform_config_keys import check_platform_config_keys
 from sharing_fixtures import check_sharing_fixtures
 from visibility_fixtures import check_visibility_fixtures
 
@@ -494,6 +495,7 @@ def main() -> int:
     errors.extend(check_sharing_fixtures())
     errors.extend(check_visibility_fixtures())
     errors.extend(check_deployment_fixtures())
+    errors.extend(check_platform_config_keys())
 
     if errors:
         print("validation failed:", file=sys.stderr)

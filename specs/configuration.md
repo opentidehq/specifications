@@ -1,6 +1,6 @@
 ---
 spec: configuration
-version: "1.6"
+version: "1.7"
 schema_id: null
 status: normative
 supersedes: null
@@ -19,7 +19,7 @@ opentide merges bundled package configuration with optional client overrides fro
 - Merge order MUST be: bundled package → bundled platforms → client workspace → parent instance (if applicable).
 - Vocabulary files MUST NOT be overridden by clients; extensions use `schema.toml` only.
 - Files under `.opentide/schemas/` MUST NOT be treated as configuration overrides.
-- Platform configurations MUST be keyed by `platform.identifier`, `tide.identifier`, or filename stem.
+- Platform configurations MUST be keyed by filename stem (`platforms/<id>.toml`). The `[platform]` table takes `enabled`, `name` and `description` only; any other key, `identifier`, `subschema` and `flags` included, is an unknown key ([platforms](platforms/index.md#the-platform-table)).
 
 ## Definition
 
@@ -45,7 +45,7 @@ If bundled config lacks `global`, `paths` is aliased to `global`. If `platforms`
 | `schema.toml` | Yes | Template defaults, vocabulary extensions |
 | `visibility.toml` | Yes | Assets, log sources (each named by its dataset, with optional columns) and external detectors ([visibility.md](visibility.md)) |
 | `documentation.toml` | Yes | Documentation generation settings |
-| `platforms/*.toml` | Yes | Per-platform connection and behavior, tenants, and [`[[modifiers]]`](modifiers.md); `sysdig.toml` also holds Falco `[[macros]]` and `[[lists]]` ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md)), and `splunk.toml` the organisation's Splunk search `[[macros]]` ([splunk-macros-1.0](platforms/splunk-macros-1.0.md), draft) |
+| `platforms/*.toml` | Yes | Per-platform connection and behavior, tenants, and [`[[modifiers]]`](modifiers.md); `sysdig.toml` also holds Falco `[[macros]]` and `[[lists]]` ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md)), and `splunk.toml` the organisation's Splunk search `[[macros]]` ([splunk-macros-1.0](platforms/splunk-macros-1.0.md)) |
 | `drift.toml` | Yes | The drift policy: the direction per object kind, platform, tenant or field ([drift](drift.md#the-drift-policy), `drift.policy::1.0`) |
 | `backtest.toml` | Yes | Alert budgets: `[backtest]`, `[budget]`, `[[overrides]]` and `[[exceptions]]` ([backtest](backtest.md#the-budget-file), `backtest.policy::1.0`) |
 | `sharing.toml` | Yes | Every sharing integration block (`[[misp]]`), in one file |
@@ -117,7 +117,8 @@ Platform override pattern: `.opentide/configurations/platforms/sentinel.toml` wi
 
 | Version | Date | Notes |
 |---------|------|-------|
-| 1.6 | 2026-12-17 | `platforms/splunk.toml` holds the organisation's Splunk search macros as `[[macros]]` ([splunk-macros-1.0](platforms/splunk-macros-1.0.md), draft; [RFC 0033](../rfcs/0033-splunk-search-macros.md)); the array replaces, layer over layer, like any array. |
+| 1.7 | 2026-12-18 | Platform files are keyed by filename stem alone, and the keys of `[platform]` are named once, in [platforms](platforms/index.md#the-platform-table): `enabled`, `name`, `description`. `platform.identifier` and `tide.identifier` are not keys ([specifications#78](https://github.com/opentidehq/specifications/issues/78)). A correction to the examples, no new contract. |
+| 1.6 | 2026-12-17 | `platforms/splunk.toml` holds the organisation's Splunk search macros as `[[macros]]` ([splunk-macros-1.0](platforms/splunk-macros-1.0.md); [RFC 0033](../rfcs/0033-splunk-search-macros.md)); the array replaces, layer over layer, like any array. |
 | 1.5 | 2026-12-17 | Drift options: GitLab's `drift` job takes `resource_group: opentide-deploy` where a tenant accepts both strategies ([workspace](workspace.md#tenants-that-accept-both-strategies) 1.15, [opentide#3680](https://github.com/opentidehq/opentide/issues/3680)). |
 | 1.4 | 2026-12-13 | Drift options: the strategy is fixed at generation, and `all` is a usage error (a recorded one too), because a job holds one environment and one lock; GitHub's job takes `staging` in `PREVIEW` scope, GitLab's `staging/drift` with `action: access`, Azure's the matching environment; `--no-drift-fix-pr` pairs with `--drift-fix-pr`. |
 | 1.3 | 2026-12-13 | `backtest.toml` joins the overridable files; its `[[overrides]]` and `[[exceptions]]` merge by `name`; `[tenants.backtest]` in platform files ([backtest](backtest.md), [RFC 0023](../rfcs/0023-backtesting-and-alert-budgets.md)). |

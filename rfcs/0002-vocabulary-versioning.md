@@ -2,8 +2,9 @@
 
 - **RFC:** 0002
 - **Title:** Vocabulary identifier versioning and schema pins
-- **Status:** proposed
+- **Status:** superseded
 - **Created:** 2026-06-26
+- **Superseded:** by [RFC 0003](0003-per-key-vocabulary-versioning.md) ([PR #3](https://github.com/opentidehq/specifications/pull/3)); the file-level approach of [PR #2](https://github.com/opentidehq/specifications/pull/2) was closed unmerged. The normative text is [specs/vocabularies/format.md](../specs/vocabularies/format.md) 1.1, which forbids a file-level version.
 
 ## Summary
 

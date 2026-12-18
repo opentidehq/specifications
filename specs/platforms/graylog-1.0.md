@@ -294,11 +294,8 @@ At most 64 are sent. On 7.2 and later they are `tactics_techniques`. Before 7.2,
 ```toml
 [platform]
 enabled = true
-identifier = "graylog"
 name = "Graylog"
-subschema = "Graylog"
 description = "Graylog event definitions (Filter & Aggregation)."
-flags = []
 
 [[tenants]]
 name = "graylog-prod"

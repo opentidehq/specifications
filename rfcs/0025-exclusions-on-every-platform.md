@@ -8,6 +8,7 @@
 - **Issue:** [opentidehq/specifications#120](https://github.com/opentidehq/specifications/issues/120)
 - **Related:** [RFC 0021](0021-defender-graph-beta-detection-rules.md) (Defender `exclusions`), [RFC 0007](0007-elastic-security-platform.md) (Elastic `exceptions`), [RFC 0014](0014-sysdig-falco-platform.md) (Falco `exceptions`), [RFC 0016](0016-bitdefender-gravityzone-platform.md) (GravityZone exclusion rules refused), [RFC 0013](0013-visibility-logsource-is-a-dataset.md) (log source columns), [RFC 0023](0023-backtesting-and-alert-budgets.md) (exceptions with a mandatory expiry; per-tenant backtests), [RFC 0005](0005-sharing-system.md) (what sharing exports)
 - **Implementation:** opentidehq/opentide, to be tracked once accepted: the shared exclusion model in `opentide-schema`, the per-language compilers in `opentide-compile`, the native writers in `opentide-connectors`, `opentide exclusions`, MCP `list_exclusions`
+- **Status note (2026-12-18):** not started; no opentide implementation.
 
 This RFC is a **draft**. It changes no spec, fixture or schema. On acceptance, the specs it names in [Affected specs](#1-affected-specs) land with their fixtures, `SPECS.md` and `CHANGELOG.md`.
 
@@ -95,7 +96,7 @@ DeviceProcessEvents
 | `specs/platforms/sentinel-1.0.md`, `microsoft-defender-1.0.md`, `defender-for-endpoint-1.0.md` | `SentinelExclusion` / `DefenderExclusion` become the shared `Exclusion`; `query` and `let` kept as the KQL `raw` form ([Compatibility](#11-compatibility-and-upgrade-path)) |
 | the twelve other `specs/platforms/*-1.0.md` | an **Exclusions** section: the mode, the compile target, the operators supported, the native object and its ownership rules |
 | `specs/platforms/elastic-1.0.md` | `exceptions` unchanged; `exclusions` compile into items of the rule's `rule_default` exception list |
-| `specs/platforms/sysdig-1.0.md` | `exceptions` unchanged; `exclusions` compile into extra Falco exceptions, per tenant |
+| `specs/platforms/sysdig-1.1.md` | `exceptions` unchanged; `exclusions` compile into extra Falco exceptions, per tenant |
 | `specs/platforms/bitdefender-1.0.md` | `exclusions` is `unsupported`; the refusal of GravityZone exclusion rules is unchanged |
 | `specs/languages/*.md` | each language spec names its negated-filter form and its string escaping, which the compile tables reference |
 | `specs/workspace.md` | `paths.objects.exclusion` (default `objects/exclusions/`); the policy table `[exclusions]` in `deployment.toml` |
@@ -456,7 +457,7 @@ Rollout, each step shippable alone:
 ## References
 
 - [specs/platforms/sentinel-1.0.md](../specs/platforms/sentinel-1.0.md#exclusions-sentinelexclusion), [microsoft-defender-1.0.md](../specs/platforms/microsoft-defender-1.0.md#exclusions-defenderexclusion) — today's exclusions
-- [specs/platforms/elastic-1.0.md](../specs/platforms/elastic-1.0.md#exceptions-elasticexceptions), [sysdig-1.0.md](../specs/platforms/sysdig-1.0.md#exceptions-sysdigexception), [bitdefender-1.0.md](../specs/platforms/bitdefender-1.0.md) — vendor-native exceptions
+- [specs/platforms/elastic-1.0.md](../specs/platforms/elastic-1.0.md#exceptions-elasticexceptions), [sysdig-1.1.md](../specs/platforms/sysdig-1.1.md#exceptions-sysdigexception), [bitdefender-1.0.md](../specs/platforms/bitdefender-1.0.md) — vendor-native exceptions
 - opentidehq/opentide `crates/opentide-compile/src/kql.rs` (`compile_query`), `crates/opentide-kql/src/lib.rs` (`compile_kql_query`) — the two KQL compilers
 - Elastic, "Rule exceptions" and the Exception lists API (`expire_time`, `rule_default`, value lists)
 - Falco, "Rule exceptions" (`fields`, `comps`, `values`)
