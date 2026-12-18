@@ -27,7 +27,8 @@ A threat vector describes an adversary capability or scenario: severity, impact,
 - `references` MAY be omitted.
 - `threat.terrain` MUST be a non-empty explanatory string describing where and how the threat operates.
 - `threat.surface` MUST be a non-empty list of `surface::1.0` vocabulary values.
-- `threat.chaining` entries MUST reference valid chaining relation vocabulary values when present.
+- `threat.chaining` entries MUST reference valid chaining relation vocabulary values (`chaining_relations::1.0`) when present. A relation is written `<stage>::<relation>` (`sequence::succeeds`), as every staged vocabulary is ([format.md](../vocabularies/format.md#staged-vocabularies)); because relation names are unique across the vocabulary's stages, an implementation MAY also accept the bare relation (`succeeds`) as a shorthand. The scoped form is canonical and is the one an implementation suggests.
+- The relation `preceeds` of `chaining_relations::1.0` is a misspelling of `precedes`, and is deprecated. It stays valid on `threat::1.0`, as `preceeds` and as `sequence::preceeds`, because this schema pins `chaining_relations::1.0`. An implementation SHOULD accept it with a deprecation warning that names `sequence::precedes`, so a workspace written against 1.0 keeps validating. `precedes` is not a `chaining_relations::1.0` relation: it is valid from [`threat::1.1`](threat-1.1.md), and a migration from 1.0 to 1.1 rewrites `metadata.schema` and every `preceeds` relation.
 
 ## Definition
 
@@ -95,7 +96,9 @@ threat:
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| (relation keys) | string | per entry | Chaining relation from `chaining_relations` vocabulary |
+| `vector` | string (UUIDv4) | yes | — | UUID of the chained threat vector |
+| `relation` | string | yes | — | Chaining relation from `chaining_relations::1.0`, written `<stage>::<relation>` (bare relation accepted as a shorthand) |
+| `description` | string | no | null | Why the two vectors are chained |
 
 ## Relationships
 
@@ -103,6 +106,7 @@ threat:
 - [objective-1.0.md](objective-1.0.md) and [objective-1.1.md](objective-1.1.md) — objectives MAY reference threat UUIDs in `objective.threats`
 - [rule-1.0.md](rule-1.0.md) — rules link to objectives, or their signals, via `detection_model`
 - [schemas/pins/threat.toml](../../schemas/pins/threat.toml) — vocabulary pins for `threat::1.0` (`threat.actors.name`, `threat.impact`, `threat.leverage`, …)
+- [threat-1.1.md](threat-1.1.md) — same object, with `chaining_relations::2.0` (`precedes`). This schema stays normative.
 - Vocabularies: `criticality`, `severity`, `impact`, `leverage`, `viability`, `surface`, `att&ck`, `actors`, `killchain`, `chaining_relations`
 
 ## Defaults & overrides
@@ -145,6 +149,7 @@ threat:
 ```
 
 - Valid: [fixtures/valid/threat-1.0.yaml](../../fixtures/valid/threat-1.0.yaml)
+- Valid (deprecated `preceeds`, with a deprecation warning naming `precedes`): [fixtures/valid/threat-chaining-preceeds-1.0.yaml](../../fixtures/valid/threat-chaining-preceeds-1.0.yaml)
 - Invalid (missing threat body): [fixtures/invalid/threat-missing-body.yaml](../../fixtures/invalid/threat-missing-body.yaml)
 - Invalid (`impact` as scalar string): [fixtures/invalid/threat-impact-as-string.yaml](../../fixtures/invalid/threat-impact-as-string.yaml)
 - Invalid (semicolon-packed `leverage` string): [fixtures/invalid/threat-leverage-semicolon.yaml](../../fixtures/invalid/threat-leverage-semicolon.yaml)
@@ -164,6 +169,7 @@ threat:
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.0 | 2026-12-18 | Chaining relations are written `<stage>::<relation>`, the bare relation accepted as a shorthand, and the `chaining` entry is defined (`vector`, `relation`, `description`). `preceeds` is a misspelling of `precedes`: still valid here (this schema pins `chaining_relations::1.0`), deprecated, and replaced by [`threat::1.1`](threat-1.1.md) ([opentide#4073](https://github.com/opentidehq/opentide/issues/4073), [specifications#219](https://github.com/opentidehq/specifications/pull/219)). `schema_id` stays `threat::1.0`. |
 | 1.0 | 2026-10-19 | `mitre_attack` is pinned to `att&ck::1.2` (ATT&CK 20.0). Additive: every `att&ck::1.1` technique still validates ([opentide#568](https://github.com/opentidehq/opentide/issues/568)). `schema_id` stays `threat::1.0`. |
 | 1.0 | 2026-10-06 | Technique list key is `mitre_attack`, pinned to `att&ck::1.1`. Vocabulary id stays `att&ck`. `schema_id` stays `threat::1.0`. |
 | 1.0 | 2026-09-16 | Correct `impact` and `leverage` to non-empty `list[string]`; forbid semicolon packing and first-token collapse ([#12](https://github.com/opentidehq/specifications/issues/12)). Correct `actors` to `list[ThreatActor]` with scoped `name`; pin path is `threat.actors.name` ([#11](https://github.com/opentidehq/specifications/issues/11)). Write-up correction of 1.0 — `schema_id` stays `threat::1.0`. |

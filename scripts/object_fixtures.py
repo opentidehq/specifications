@@ -26,8 +26,11 @@ UUID_V4 = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
 )
 REGISTERED_SCHEMAS = frozenset(
-    {"threat::1.0", "objective::1.0", "objective::1.1", "rule::1.0", "rule::1.1"}
+    {"threat::1.0", "threat::1.1", "objective::1.0", "objective::1.1", "rule::1.0", "rule::1.1"}
 )
+THREAT_SCHEMAS = frozenset({"threat::1.0", "threat::1.1"})
+# The chaining_relations contract each threat schema pins (schemas/pins/threat.toml).
+THREAT_CHAINING_CONTRACT = {"threat::1.0": (1, 0), "threat::1.1": (2, 0)}
 RULE_SCHEMAS = frozenset({"rule::1.0", "rule::1.1"})
 OBJECTIVE_SCHEMAS = frozenset({"objective::1.0", "objective::1.1"})
 SIGNAL_DEFINITION_FIELDS = (
@@ -60,6 +63,8 @@ PACKED_SEPARATOR = ";"
 class VocabKey:
     identity: str
     stages: frozenset[str]
+    version: tuple[int, int] = (1, 0)
+    removed: tuple[int, int] | None = None
 
 
 @dataclass
@@ -86,6 +91,18 @@ class Vocab:
     def has_scoped(self, token: str) -> bool:
         return token in self.scoped_identities()
 
+    def resolve(self, contract: tuple[int, int]) -> "Vocab":
+        """The keys of contract ``field::M.m`` (RFC 0003): ``version <= M.m`` and not ``removed``."""
+        return Vocab(
+            field=self.field,
+            key_mode=self.key_mode,
+            keys=[
+                item
+                for item in self.keys
+                if item.version <= contract and (item.removed is None or item.removed > contract)
+            ],
+        )
+
 
 @dataclass(frozen=True)
 class CheckError:
@@ -110,6 +127,13 @@ def _stages_of(entry: dict[str, Any]) -> frozenset[str]:
     return frozenset()
 
 
+def _contract_of(raw: Any, default: tuple[int, int] | None) -> tuple[int, int] | None:
+    if not isinstance(raw, str) or not re.fullmatch(r"\d+\.\d+", raw):
+        return default
+    major, minor = raw.split(".")
+    return (int(major), int(minor))
+
+
 def load_vocabularies(vocab_dir: Path) -> dict[str, Vocab]:
     index: dict[str, Vocab] = {}
     for path in sorted(vocab_dir.glob("*.vocab.toml")):
@@ -123,7 +147,14 @@ def load_vocabularies(vocab_dir: Path) -> dict[str, Vocab]:
             identity = entry.get("id") if key_mode == "id" else entry.get("name")
             if identity is None:
                 continue
-            vocab.keys.append(VocabKey(identity=str(identity), stages=_stages_of(entry)))
+            vocab.keys.append(
+                VocabKey(
+                    identity=str(identity),
+                    stages=_stages_of(entry),
+                    version=_contract_of(entry.get("version"), (1, 0)) or (1, 0),
+                    removed=_contract_of(entry.get("removed"), None),
+                )
+            )
         index[field_name] = vocab
     return index
 
@@ -423,7 +454,7 @@ def validate_threat(doc: dict[str, Any], vocabs: dict[str, Vocab]) -> list[Check
     _require_non_empty_string(doc.get("name"), code="missing_field", path="name", errors=errors)
     _require_vocab_name(doc.get("criticality"), vocabs.get("criticality"), path="criticality", errors=errors)
     schema = _validate_metadata(doc.get("metadata"), errors)
-    if schema and schema != "threat::1.0":
+    if schema and schema not in THREAT_SCHEMAS:
         errors.append(CheckError("unknown_schema", f"threat fixture has schema {schema!r}", "metadata.schema"))
     tlp = (doc.get("metadata") or {}).get("tlp") if isinstance(doc.get("metadata"), dict) else None
     _require_vocab_name(tlp, vocabs.get("tlp"), path="metadata.tlp", errors=errors)
@@ -468,7 +499,71 @@ def validate_threat(doc: dict[str, Any], vocabs: dict[str, Vocab]) -> list[Check
                 _validate_threat_actor(
                     actor, vocabs.get("actors"), path=f"threat.actors[{index}]", errors=errors
                 )
+
+    chaining = body.get("chaining", None)
+    if chaining is not None:
+        _validate_threat_chaining(
+            chaining, vocabs.get("chaining_relations"), schema=schema, errors=errors
+        )
     return errors
+
+
+CHAINING_ENTRY_KEYS = frozenset({"vector", "relation", "description"})
+
+
+def _validate_threat_chaining(
+    chaining: Any,
+    vocab: Vocab | None,
+    *,
+    schema: str | None,
+    errors: list[CheckError],
+) -> None:
+    """Check ``threat.chaining`` against the ``chaining_relations`` contract the schema pins.
+
+    The canonical authored relation is ``<stage>::<relation>`` (``sequence::precedes``). The
+    bare relation is accepted as a shorthand, because relation names are unique across stages.
+    ``preceeds`` is a deprecated misspelling: it is in ``chaining_relations::1.0`` (so valid on
+    ``threat::1.0``, which implementations SHOULD warn about) and removed at ``2.0`` (so not
+    valid on ``threat::1.1``).
+    """
+    if not isinstance(chaining, list):
+        errors.append(CheckError("chaining_not_list", "threat.chaining MUST be a list", "threat.chaining"))
+        return
+    contract = THREAT_CHAINING_CONTRACT.get(schema or "", (1, 0))
+    resolved = vocab.resolve(contract) if vocab is not None else None
+    for index, entry in enumerate(chaining):
+        path = f"threat.chaining[{index}]"
+        if not isinstance(entry, dict):
+            errors.append(
+                CheckError("chaining_entry_invalid", "a chaining entry MUST be a mapping", path)
+            )
+            continue
+        for key in sorted(set(entry) - CHAINING_ENTRY_KEYS, key=str):
+            errors.append(
+                CheckError("chaining_entry_invalid", f"unknown chaining key {key!r}", f"{path}.{key}")
+            )
+        _require_uuid_v4(entry.get("vector"), path=f"{path}.vector", errors=errors)
+        relation = entry.get("relation")
+        if not isinstance(relation, str) or not relation.strip():
+            errors.append(
+                CheckError("chaining_entry_invalid", "relation MUST be a non-empty string", f"{path}.relation")
+            )
+            continue
+        if resolved is None:
+            continue
+        if resolved.has_scoped(relation) or resolved.has_unscoped(relation):
+            continue
+        hint = ""
+        bare = relation.split("::", 1)[-1]
+        if bare == "preceeds":
+            hint = " (`preceeds` is a misspelling removed at chaining_relations::2.0; write `sequence::precedes`)"
+        errors.append(
+            CheckError(
+                "chaining_relation_unknown",
+                f"{relation!r} is not a chaining relation of the contract {schema} pins{hint}",
+                f"{path}.relation",
+            )
+        )
 
 
 def validate_objective(doc: dict[str, Any], vocabs: dict[str, Vocab]) -> list[CheckError]:
@@ -2779,7 +2874,7 @@ def validate_document(doc: Any, vocabs: dict[str, Vocab]) -> list[CheckError]:
         return [CheckError("invalid_yaml", "fixture MUST parse to a mapping")]
     metadata = doc.get("metadata")
     schema = metadata.get("schema") if isinstance(metadata, dict) else None
-    if schema == "threat::1.0" or "threat" in doc:
+    if schema in THREAT_SCHEMAS or "threat" in doc:
         return validate_threat(doc, vocabs)
     if schema in OBJECTIVE_SCHEMAS or "objective" in doc:
         return validate_objective(doc, vocabs)
@@ -2822,6 +2917,8 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "threat-actor-unscoped.yaml": "actor_unscoped",
     "threat-actor-wrong-stage.yaml": "actor_unknown",
     "threat-surface-unscoped.yaml": "surface_unscoped",
+    "threat-chaining-preceeds-1.1.yaml": "chaining_relation_unknown",
+    "threat-chaining-wrong-stage.yaml": "chaining_relation_unknown",
     "rule-bad-uuid.yaml": "invalid_uuid",
     "rule-unknown-schema.yaml": "unknown_schema",
     "rule-missing-metadata.yaml": "missing_metadata",

@@ -2,6 +2,29 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## threat 1.1
+
+- **Chaining relations are scoped: `<stage>::<relation>`, canonical `sequence::precedes`.** The project owner settled it ([opentide#4073](https://github.com/opentidehq/opentide/issues/4073), [specifications#219](https://github.com/opentidehq/specifications/pull/219)): `prefix::verb` is the one model of a staged vocabulary, as [format](specs/vocabularies/format.md#staged-vocabularies) says. [RFC 0009](rfcs/0009-machine-readable-vocabulary-contract.md) is amended: `chaining_relations` sets `scoped = true` with `actors`, `signal.entities` and `surface`, and no longer leaves `threat.chaining` bare. Because relation names are unique across stages, an implementation MAY also accept the bare relation as a shorthand; the scoped form is the canonical and suggested one.
+- **`preceeds` was a misspelling; the relation is `precedes`.** `vocabularies/chaining_relations.vocab.toml`: `precedes` is a new key at `version = "2.0"` and `preceeds` gets `removed = "2.0"` ([RFC 0003](rfcs/0003-per-key-vocabulary-versioning.md): a rename is a major contract). `chaining_relations::1.0` is unchanged; `chaining_relations::2.0` has `precedes` and not `preceeds`. "occuring" is "occurring" in the descriptions.
+- **[threat-1.1](specs/objects/threat-1.1.md) is a new schema revision** (`threat::1.1`): the same object as `threat::1.0` with `threat.chaining` pinned to `chaining_relations::2.0` in `schemas/pins/threat.toml`; every other pin is equal. A published revision's pin never moves, so `threat::1.0` keeps `chaining_relations::1.0` and stays normative. Implementations SHOULD keep accepting `preceeds` and `sequence::preceeds` on `threat::1.0` with a deprecation warning that names `sequence::precedes`, so workspaces written against 1.0 keep validating; on `threat::1.1` they are reported with that replacement.
+- `scripts/object_fixtures.py` checks `threat.chaining` against the contract the schema pins (`chaining_relation_unknown`); new fixtures `valid/threat-1.1.yaml`, `valid/threat-chaining-bare.yaml`, `valid/threat-chaining-preceeds-1.0.yaml`, `invalid/threat-chaining-preceeds-1.1.yaml`, `invalid/threat-chaining-wrong-stage.yaml`.
+
+## threat 1.0
+
+- History row, `schema_id` unchanged: the `chaining` entry is defined (`vector`, `relation`, `description`), a relation is written `<stage>::<relation>` (the bare relation accepted as a shorthand), and `preceeds` is a deprecated misspelling, still valid here because this schema pins `chaining_relations::1.0`.
+
+## chaining_relations 2.0
+
+- `precedes` replaces the misspelled `preceeds` (`precedes` `version = "2.0"`, `preceeds` `removed = "2.0"`); `chaining_relations::1.0` is unchanged. Pinned by `threat::1.1` only.
+
+## validation 1.32
+
+- Chaining relations are scoped and checked against the contract the schema pins; `preceeds` is a deprecation warning on `threat::1.0` and an error naming `precedes` on `threat::1.1`. The fixture checker proves `chaining_relation_unknown`.
+
+## workspace 1.17
+
+- The generated artifacts of `threat::1.1`: `threat.1.1.schema.json` and `threat.1.1.template.yaml`.
+
 ## deployment 1.13
 
 - [Failed runs](specs/deployment.md#failed-runs): a deploy that sent and failed with no failed rule reports `failure.code` `tenant_unreachable` when every tenant that failed could not be reached (a refused or dropped connection, an unknown host, a proxy, or an untrusted certificate), naming the first under `tenant` and every one under `unreachable_tenants` when several, as `opentide validate query --live` does; it reported `command_failed` before ([opentide#4014](https://github.com/opentidehq/opentide/issues/4014)). A tenant that answered too slowly stays `command_failed`; exit codes unchanged.
