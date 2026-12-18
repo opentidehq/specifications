@@ -422,7 +422,7 @@ A macro carries no status. The rule strategies `INERT`, `PREVIEW`, `RELEASE`, `U
 
 **Settled: retiring** (the issue's "deleted only with an explicit flag and when no deployed saved search uses it"). Splunk does not refuse to delete a macro a saved search calls (documented, not probed), and opentide cannot see every caller, so a macro is never deleted as a side effect. `--retire-definitions` (the flag Falco definitions use, extended) deletes a retirable macro only when no saved search of the run on the tenant failed or was held back, the tenant has a committed snapshot, the stanza is removable, and nothing calls it: no workspace rule or file entry for the tenant, no snapshot macro, and, read live just before the `DELETE`, no saved search or macro of the tenant whose text calls it where it is visible.
 
-**Adoption.** An unrecorded macro, an organisation's own or an app's customisable one (ESCU's `*_filter`), is adopted by writing `{app, name, arity, owner, sharing}` into the state file by hand. Deploy never adopts on its own. A shipped stanza (`acl.removable` false) is updated in the app's `local/`, never deleted (`splunk_macro_managed`).
+**Adoption.** An unrecorded macro, an organisation's own or an app's customisable one (ESCU's `*_filter`), is adopted by writing `{app, name, arity, owner, sharing}` into the state file by hand. Deploy never adopts on its own. A shipped stanza (`acl.removable` false) is updated in the app's `local/`, never deleted (`splunk_macro_managed`; Splunk refuses the delete, probed with ESCU).
 
 **State.** `.opentide/states/splunk-macros/<tenant>.json`, `splunk.macros.state::1.0` ([fixture](../fixtures/deployment/splunk-macros/valid/splunk-prod.json)):
 

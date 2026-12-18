@@ -8,6 +8,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Keys `name`, `args`, `definition`, `iseval`, `validation`, `errormsg`, `description`, `app`, `sharing` (`app` or `global`), `tenants`, `enabled`; configuration codes `splunk_macro_config`, `splunk_macro_tenant`, `splunk_macro_name`, `splunk_macro_args`, `splunk_macro_duplicate`, `splunk_macro_cycle`, `splunk_macro_definition`.
 - A Splunk rule's macro calls are resolved (the file, the tenant's snapshot, the engine's catalogue) and expanded before the SPL check: `splunk_macro_call`, `splunk_macro_unknown`, `splunk_macro_arity`, `splunk_macro_not_deployed`, `splunk_macro_not_visible`, `splunk_macro_depth`, `splunk_macro_expansion`.
 - Deploy writes macros through `configs/conf-macros` and their ACL before the saved searches that call them, records them in `.opentide/states/splunk-macros/<tenant>.json` (`splunk.macros.state::1.0`), and retires them only under `--retire-definitions`. `opentide sync splunk` writes the snapshot `.opentide/catalogs/splunk/<tenant>/`. Every wire behaviour is documented, not probed.
+- Probed with ESCU on Splunk 10.6.1.1: a stanza an app ships answers `400` to a delete (`cannot be deleted in config=macros`), its local copy included, so `splunk_macro_managed`'s reason is Splunk's refusal, not a revert to the app's default.
 
 ## drift 1.15
 
