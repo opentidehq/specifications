@@ -1,11 +1,8 @@
 # A Sysdig tenant for platform::sysdig::1.1 (illustrative ids).
 [platform]
 enabled = true
-identifier = "sysdig"
 name = "Sysdig Secure"
-subschema = "Sysdig Secure"
 description = "Falco rules for Sysdig Secure runtime threat detection."
-flags = []
 
 [[tenants]]
 name = "sysdig-eu3"

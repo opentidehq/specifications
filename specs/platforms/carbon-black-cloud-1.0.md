@@ -1,6 +1,6 @@
 ---
 spec: platform-carbon-black-cloud
-version: "1.4"
+version: "1.5"
 schema_id: platform::carbon_black_cloud::1.0
 status: normative
 supersedes: null
@@ -58,7 +58,7 @@ Paths are under `configurations.carbon_black_cloud`. Fixture: [fixtures/invalid/
 
 Deploy always tags the report with:
 
-1. The block `status`, stringified. An omitted `status` is the string `None`.
+1. The block `status` (required on every platform block, [platforms](index.md#shared-platform-block)).
 2. When the rule has `detection_model`: that UUID (an objective, or a signal under one), then the ATT&CK technique ids resolved from it.
 3. `tags` from this block.
 
@@ -155,3 +155,4 @@ Fixture: [fixtures/platforms/carbon-black-cloud.yaml](../../fixtures/platforms/c
 | 1.2 | 2026-12-04 | The block table names its model (`CarbonBlackConfig`), so opentide's field descriptions are checked against it. `organizations` has no `organization` alias: opentide refuses that key as an unknown field. Schema id unchanged. |
 | 1.3 | 2026-12-13 | Drift read-back: the watchlist, report and IOC reads, the compiler's deploy body as the expectation, the not-found signal (none per rule), the shapes, and the disablement expectation (a disable deletes). Rules sharing a report are an open deploy defect ([drift](../drift.md) 1.4). Unverified: shapes beyond the deploy code, members a real tenant adds, the report `404` body, `429`, number forms. Fixtures synthetic. Schema id unchanged. |
 | 1.4 | 2026-12-16 | One rule, one report ([RFC 0032](../../rfcs/0032-carbon-black-one-rule-one-report.md), [opentide#3619](https://github.com/opentidehq/opentide/issues/3619)): `report` is removed, and a block that sets it fails `carbon_black_report_removed`; migration removes the key. The report's title is the rule's `name`, and it holds exactly one IOC, the rule's: an update replaces `iocs_v2`, `tags`, and `severity` (no merged tags, no severity that only rises). Two rules that would deploy to one report fail `carbon_black_report_collision`. A deploy removes the rule's IOC from any other report of the watchlist and deletes a report it leaves empty. A report the watchlist refuses is deleted again, its id named when that fails ([opentide#3682](https://github.com/opentidehq/opentide/issues/3682)). Drift: a foreign IOC in the rule's report is `drifted`; the shared-report deploy defect is fixed ([drift](../drift.md) 1.12). Schema id unchanged, as in 1.1. |
+| 1.5 | 2026-12-18 | The first report tag is the block `status`, which every platform block requires ([specifications#50](https://github.com/opentidehq/specifications/issues/50)): the note on an omitted `status` becoming the tag `None` is removed, as no valid block omits it. Schema id unchanged. |
