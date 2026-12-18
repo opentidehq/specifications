@@ -34,6 +34,12 @@ From the nightly platform tier against real Kibana 8.19.25 and 9.5.6. Correction
 
 - The first report tag is the block `status`, now required on every platform block ([specifications#50](https://github.com/opentidehq/specifications/issues/50)); the note that an omitted `status` is tagged `None` is removed.
 
+## platform-graylog 1.6
+
+From the product's answer to [opentide#4019](https://github.com/opentidehq/opentide/issues/4019): the notification check of 1.5 stays optional, but is no longer skipped silently. No key, block shape or request golden changes. Schema id unchanged.
+
+- When deploy cannot read a notification a rule names before a create or an update (a `403` for want of `eventnotifications:read`, a `404` that is not Graylog's `Notification <id> doesn't exist`, a `5xx`), it warns `graylog_notification_unchecked`, once for each rule, naming each id and the HTTP status (a `403` names the missing permission) and saying that Graylog will not check the id either. The deploy goes on, so the least-privilege token still deploys; Graylog's own `doesn't exist` still fails the rule as `graylog_definition_invalid`. The tenant setup says `eventnotifications:read` is optional.
+
 ## platform-graylog 1.5
 
 From the nightly platform tier against real Graylog 6.3 and 7.2 ([opentide#4016](https://github.com/opentidehq/opentide/issues/4016) to [#4021](https://github.com/opentidehq/opentide/issues/4021), [#4024](https://github.com/opentidehq/opentide/issues/4024)). The spec states what Graylog does and what the product now does about it; no key, block shape or request golden changes (the added requests are reads). Schema id unchanged.
