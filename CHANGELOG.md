@@ -15,6 +15,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - History rows: the configurations block row marks a platform block's `status` required ([specifications#50](https://github.com/opentidehq/specifications/issues/50)). No field change; `schema_id`s unchanged.
 
+## platform-carbon-black-cloud 1.5
+
+- The first report tag is the block `status`, now required on every platform block ([specifications#50](https://github.com/opentidehq/specifications/issues/50)); the note that an omitted `status` is tagged `None` is removed.
+
 ## splunk-macros 1.0 (draft)
 
 - New draft spec [splunk-macros-1.0](specs/platforms/splunk-macros-1.0.md) (`splunk.macros::1.0`, [RFC 0033](rfcs/0033-splunk-search-macros.md); [opentide#3554](https://github.com/opentidehq/opentide/issues/3554), [opentide#3555](https://github.com/opentidehq/opentide/issues/3555)): an organisation's Splunk search macros as top-level `[[macros]]` of `platforms/splunk.toml`, each naming its tenants, keyed on a tenant by (app, name, argument count).
