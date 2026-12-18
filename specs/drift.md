@@ -1,6 +1,6 @@
 ---
 spec: drift
-version: "1.14"
+version: "1.15"
 schema_id: drift.policy::1.0
 status: normative
 supersedes: null
@@ -77,14 +77,14 @@ Policy:
 In 1.0:
 
 - `opentide drift` over every object the repository deploys, or one kind, platform, strategy or tenant.
-- The kinds `rule`, `sysdig_falco_definition`, `sysdig_policy_membership` and `sysdig_policy_name`. A platform is `unsupported` until its read-back and parity fixtures land.
+- The kinds `rule`, `sysdig_falco_definition`, `sysdig_policy_membership`, `sysdig_policy_name` and `splunk_search_macro` (1.15). A platform is `unsupported` until its read-back and parity fixtures land.
 - Inflight reconciliation on tenants that accept `PREVIEW`.
 - Directions, the drift policy, and `opentide drift fix`: toward the tenant for every kind deploy can write; toward the repository for the fields with a 1:1 reverse mapping.
 
 Out of 1.0, reserved for a later version:
 
 - **Unmanaged objects**: objects on a tenant that the repository does not hold. Reporting them needs list endpoints and an ownership marker per platform. Import and delete of one are never done in bulk.
-- **Other object kinds**: exception lists, notification channels, Carbon Black watchlists as a whole, and Splunk search macros until deploy writes them.
+- **Other object kinds**: exception lists, notification channels, Carbon Black watchlists as a whole, and Splunk search macros that the repository does not hold.
 - **Write-back of fields without a 1:1 reverse mapping**, such as a compiled Sentinel query that a block builds from parts, or a Sysdig rule's expanded condition. They are reported as not expressible.
 - **Plugin platforms.** A plugin's `inspect(remote_id)` is optional. A plugin without it is `unsupported`; one with it supplies its profile as data.
 - **Compiling with the tenant's reads**, so that placeholder paths compare. In 1.0 a path holding a placeholder is not compared.
@@ -195,7 +195,7 @@ opentide drift [--strategy PREVIEW|RELEASE|all]… [--platform P]… [--tenant T
                [--format text|markdown|json] [--output FILE] [--allow-drift]
 ```
 
-- `--kind` limits the comparison to object kinds: `rule`, `sysdig_falco_definition`, `sysdig_policy_membership`, `sysdig_policy_name`. The default is every kind the platforms in scope register.
+- `--kind` limits the comparison to object kinds: `rule`, `sysdig_falco_definition`, `sysdig_policy_membership`, `sysdig_policy_name`, `splunk_search_macro`. The default is every kind the platforms in scope register.
 - `--format markdown` and `--format json` print the report as the whole of stdout, or write it to `--output`.
 - `--strategy all` is `--strategy PREVIEW --strategy RELEASE`; with no `--strategy`, every tenant in scope is compared. The nightly job runs one strategy, because it holds one environment's credentials and one deploy lock ([configuration](configuration.md#drift-options)).
 - `--output` with `--json` keeps the command's envelope on stdout and writes the report to the file. This is the form CI uses.
@@ -374,8 +374,10 @@ The states apply to every kind. `missing`, `lingering` and `not_deployed` mean t
 | `sysdig_falco_definition` | `sysdig` | `{kind, name, append}` on a tenant, as the state file `.opentide/states/sysdig-falco/<tenant>.json` keys it | the entry's own condition (trailing white space ignored) or items (in order) equal those the enabled entry of `platforms/sysdig.toml` for that tenant would send ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md#lifecycle)) | `GET /api/secure/falco/macros/{id}` (lists likewise) | both |
 | `sysdig_policy_membership` | `sysdig` | a rule's uuid and a policy id, on a tenant | reconcile would join and leave nothing: each desired policy holds the rule, and no policy that deployment state records for it, and that is no longer desired, still holds it. For a `DISABLEMENT`, no policy of `recorded` ∪ `desired` (desired computed as for an active status) holds it, since the disable leaves them all ([sysdig-1.1](platforms/sysdig-1.1.md#reconcile)) | `GET /api/v2/policies/{id}`, its `ruleNames` | both |
 | `sysdig_policy_name` | `sysdig` | a policy id of `tenants.setup.policies` | the policy's name on the tenant equals the `name` label in `sysdig.toml` (`sysdig_policy_renamed`) | `GET /api/v2/policies/{id}` | `repository` only: opentide never renames a policy |
+| `splunk_search_macro` | `splunk` | `{app, name, arity}` on a tenant, as the state file `.opentide/states/splunk-macros/<tenant>.json` keys it | the stanza's `args`, `definition`, `iseval`, `validation`, `errormsg`, `description` and `sharing` equal those the enabled entry of `platforms/splunk.toml` for that tenant would send, under the deploy's own unchanged check ([splunk-macros-1.0](platforms/splunk-macros-1.0.md#unchanged)) | `GET /servicesNS/nobody/<app>/configs/conf-macros/<stanza>`, the stanza `name` or `name(<arity>)`; a `404` `Could not find object id=<stanza>`, or an entry of another app, is `missing` | both |
 
 - **Falco definitions are per tenant.** One entry of `platforms/sysdig.toml` may name several tenants. Its finding is per tenant, and a write-back that would change the entry for one tenant only is not expressible: 1.0 has no split of an entry.
+- **Splunk search macros are per tenant too**, like Falco definitions: one finding per tenant an entry names, and a write-back that would change the entry for one tenant only is not expressible. A recorded macro with no enabled entry is retirable, not drift: the note `splunk_macro_retirable`, and only a full run with `--retire-definitions` deletes it ([deployment](deployment.md#retiring-splunk-search-macros)).
 - **A membership is not a rule.** A rule whose body is in sync but which a policy no longer holds is `in_sync` as a `rule` and `drifted` as a `sysdig_policy_membership`. A membership a person added by hand, which deployment state does not record, is not drift. Deploy leaves it alone and warns `sysdig_policy_unrecorded`, and drift reports it as the note `sysdig_policy_unrecorded`, information and not a finding.
 
 #### Adding a kind
@@ -494,6 +496,7 @@ A fix toward the tenant is `opentide deploy` of exactly the drifted objects, wit
 
 - rules, by `--uuid`;
 - Falco definitions, by their key on the tenant;
+- Splunk search macros, by their key `{app, name, arity}` on the tenant;
 - a membership, by the rule's uuid on that tenant. Reconcile joins and leaves what is missing.
 
 A deploy can send more than its own object: a rule sends the Falco entries it names, and a field of the rule or its block feeds every tenant it is deployed to. The objects a deploy sends are those its own plan sends to its tenant: what the dry run of that deploy would list, never an estimate. In any run that deploys, a deploy starts only if each object it sends besides its own is, in this run, `in_sync`, `inflight`, sent by a deploy of this run that starts, or written back whole by its write-back. In a dry run, "starts" and "written back" are what the plan holds: the deploys it plans and the write-back on the gate's overlay. An object is sent whole, so a partly expressible one does not qualify. Otherwise the deploy does not start: its fix is `not_attempted` with a `reason_code` such as `definition_unresolved` (the object's own finding is `excluded`, `no_direction`, `conflict`, `not_expressible` or `reported`) or `not_compared` (`--kind` left the object's kind out, or it is `unreadable`, `not_reached` or `unsupported`), and the tenant keeps what it holds. Without this, a rule deploy would overwrite a tuned Falco macro that the policy sends to the repository, under `--only tenant` or `drift fix --kind rule`. The dry run marks the same fixes `not_attempted` as the run with `--yes` would ([Order](#toward-the-repository)).
@@ -512,6 +515,7 @@ A write-back edits the workspace so that the next deploy would send what the ten
   | `sysdig_falco_definition` | a macro's condition, a list's items | the entry of `platforms/sysdig.toml` for that tenant |
   | `sysdig_policy_membership` | the policy ids the rule is in | the block's `policies`, when the block sets them |
   | `sysdig_policy_name` | the policy's name | the `name` label of its `[[tenants.setup.policies]]` table in `platforms/sysdig.toml` |
+  | `splunk_search_macro` | `definition`, `args` (a TOML array), `iseval` (a boolean), `validation`, `errormsg`, `description`, and `sharing` when it is `app` or `global`; not `sharing` `user`, `disabled`, the owner, the app or the name | the entry of `platforms/splunk.toml` for that tenant |
 
 - **Format-preserving.** Comments, key order, quoting and indentation are kept. Only the changed values are rewritten, and the rest of each file stays byte for byte.
 - **Object versions.** A write-back to an object is an edit of it: `metadata.modified` becomes the day of the fix, and `metadata.version` rises by one step: an integer by 1, a semantic version in its patch part ([rule-1.1](objects/rule-1.1.md), [versioning](versioning.md)). A write-back to a configuration file changes no object.
@@ -544,7 +548,7 @@ Read-back conformance fixtures live in this repository under `fixtures/drift/<pl
 | `held/<case>.json` | A held body, one per difference class of [Profiles](#profiles). |
 | `expected/<case>.json` | `{"state": "<state>", "differences": [...]}` for the case: `state` is one of the [States](#states) values, each difference `{path, kind, expected, observed}`. `differences` is non-empty exactly when `state` is `drifted`: a `missing`, `lingering`, `unreadable` or `in_sync` case lists none. |
 
-Three Sysdig layouts differ from the table. The `sysdig` rule fixtures hold `{"rule", "policies", "recorded"}` in `held/<case>.json` (the rule's `GET`, or `null` for a `404` naming it; the policies' `ruleNames`; the policy ids deployment state records). `sysdig_falco_definition` and `sysdig_policy_name` hold the entry's or the policy's answer, or `null` for a `404` naming it, and each `expected/<case>.json` is the single-object form above. `sysdig_policy_membership` has one finding per policy desired or recorded, so its `expected/<case>.json` is an array of `{key, state, differences, notes}` with `key` `{rule, policy_id}`, each element following the rule above, and `notes` the finding's note codes (an information note for a policy a person added is `sysdig_policy_unrecorded`, never a finding of its own); its `held/<case>.json` is `{"policies": [...]}`. In every directory a `cases.json` entry may also carry `input` (members overlaid on `compiled.json`), `disabled`, `scope` (Google SecOps: the tenant's data access scope, which no body carries) or `expect: "absent"`, as that platform's README states.
+Three Sysdig layouts differ from the table. The `sysdig` rule fixtures hold `{"rule", "policies", "recorded"}` in `held/<case>.json` (the rule's `GET`, or `null` for a `404` naming it; the policies' `ruleNames`; the policy ids deployment state records). `sysdig_falco_definition` and `sysdig_policy_name` hold the entry's or the policy's answer, or `null` for a `404` naming it, and each `expected/<case>.json` is the single-object form above. `sysdig_policy_membership` has one finding per policy desired or recorded, so its `expected/<case>.json` is an array of `{key, state, differences, notes}` with `key` `{rule, policy_id}`, each element following the rule above, and `notes` the finding's note codes (an information note for a policy a person added is `sysdig_policy_unrecorded`, never a finding of its own); its `held/<case>.json` is `{"policies": [...]}`. `splunk_search_macro` holds the stanza's answer, Splunk's entry envelope with `content` and `acl`, or `null` for a `404` naming the stanza, and each `expected/<case>.json` is the single-object form. In every directory a `cases.json` entry may also carry `input` (members overlaid on `compiled.json`), `disabled`, `scope` (Google SecOps: the tenant's data access scope, which no body carries) or `expect: "absent"`, as that platform's README states.
 
 `fixtures/drift/policy/valid/*.toml` and `fixtures/drift/policy/invalid/*.toml` hold policy files. Each invalid file states the code it raises in a comment on its first line, `# expect: drift_policy_invalid`. The synthetic fixtures are copied from opentide, and each directory's README names the commit. Reverse fixtures, for each field with a reverse mapping, are `fixtures/drift/<platform>/reverse/<case>.json`, one of:
 
@@ -626,3 +630,4 @@ opentide drift fix --to tenant --platform sysdig --yes
 | 1.12 | 2026-12-16 | Carbon Black Cloud's shared-report deploy defect is fixed: a rule is its own report, holding its IOC alone, and a foreign IOC in it is `drifted` ([carbon-black-cloud-1.0](platforms/carbon-black-cloud-1.0.md) 1.4, [RFC 0032](../rfcs/0032-carbon-black-one-rule-one-report.md)). |
 | 1.13 | 2026-12-16 | The read endpoints table follows the tightened not-found signals: Sentinel's `404` says `not found` and names the rule id as `'<id>'` or `/<id>'` ([sentinel-1.0](platforms/sentinel-1.0.md#not-found) 1.5), Graylog's is `Event definition <id> doesn't exist` ([graylog-1.0](platforms/graylog-1.0.md#drift-read-back) 1.4). No requirement changes here (opentide#3849). |
 | 1.14 | 2026-12-17 | The read endpoints table states CrowdStrike's read: the rule by `id` or `rule_id`, and a `200` whose only errors have `code` `404` is `missing` (platform-crowdstrike 1.4). |
+| 1.15 | 2026-12-17 | The kind `splunk_search_macro` for `splunk` ([splunk-macros-1.0](platforms/splunk-macros-1.0.md#drift), draft; [RFC 0033](../rfcs/0033-splunk-search-macros.md); opentidehq/opentide#3555): key `{app, name, arity}` as the macros state file keys it, read `GET /servicesNS/nobody/<app>/configs/conf-macros/<stanza>`, in sync under the deploy's own unchanged check, both directions, the reverse mapping of its managed fields, fixtures in `fixtures/drift/splunk_search_macro/` (synthetic). `--kind` takes it. Splunk search macros leave the out-of-scope list, except those the repository does not hold (unmanaged). The kind is `splunk_search_macro`, not `macro`, which would read as Sysdig's Falco macro (`sysdig_falco_definition`'s `kind`). |

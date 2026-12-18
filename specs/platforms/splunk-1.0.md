@@ -1,6 +1,6 @@
 ---
 spec: platform-splunk
-version: "1.4"
+version: "1.5"
 schema_id: platform::splunk::1.0
 status: normative
 supersedes: null
@@ -199,6 +199,13 @@ Recorded on Splunk Enterprise 10.6.1.1 ([opentide#3840](https://github.com/opent
 
 Tenant modifiers in `splunk.toml` edit the block before it is compiled, as on every platform ([modifiers](../modifiers.md)). Splunk has no overlay of its own: a `savedsearches.conf` key is a path under `advanced`, gap-filling is `fill`, and the 1.2.0 `allowed_actions` is `actions.allowed`.
 
+### Search macros
+
+A rule's `query` may call search macros (`` `name` ``, `` `name(a, b)` ``). The organisation's own macros are the top-level `[[macros]]` of `platforms/splunk.toml`, beside `[[tenants]]`, each naming its tenants ([splunk-macros-1.0](splunk-macros-1.0.md), draft, contract `splunk.macros::1.0`). For this block:
+
+- **Validation.** Each call is resolved for every tenant the rule deploys to, in the tenant's `setup.app`: the file, then the tenant's snapshot (`opentide sync splunk`), then, without a snapshot, the bundled catalogue. The search is then checked with its macros expanded ([splunk-macros-1.0](splunk-macros-1.0.md#expansion)). The `query` itself is deployed as written: calls are not expanded into the saved search.
+- **Deploy.** Deploy writes a macro only as an entry of the file. Per tenant, the file's macros are written before the saved searches, and macros are retired after them, only with `deploy --retire-definitions` ([splunk-macros-1.0](splunk-macros-1.0.md#ordering)). A macro that fails holds back the saved searches that call it.
+
 ### Drift read-back
 
 How [drift](../drift.md) reads a rule back. It only reads.
@@ -222,6 +229,7 @@ The fixtures of this read-back are synthetic, corrected from one recorded answer
 - [configuration.md](../configuration.md) — tenant `correlation_searches`, `frequency_scheduling`, `actions_enabled`
 - [modifiers.md](../modifiers.md) — tenant `[[modifiers]]`, which edit this block per tenant
 - [validation.md](../validation.md) — SPL query validation
+- [splunk-macros-1.0.md](splunk-macros-1.0.md) — the organisation's search macros, `[[macros]]` of `splunk.toml` (draft)
 
 ## Defaults & overrides
 
@@ -289,3 +297,4 @@ Fixtures: [fixtures/platforms/splunk.yaml](../../fixtures/platforms/splunk.yaml)
 | 1.2 | 2026-12-13 | "Saved search enabled" is enforced: a saved search the tenant holds disabled, under any strategy but `DISABLEMENT`, is not unchanged, and the update sends `disabled = false` ([opentide#3577](https://github.com/opentidehq/opentide/issues/3577), [RFC 0024](../../rfcs/0024-drift-detection.md) §11.2). `schema_id` unchanged. |
 | 1.3 | 2026-12-13 | Drift read-back: the endpoint, the verdict (`SavedSearch::unchanged`), booleans as `1`/`0`, the send-time minute and hour of `cron_schedule` matching any value, `action.*` redacted, omitted typed settings at Splunk's documented defaults, and a rule expected absent `lingering` when a saved search's description carries its UUID ([drift](../drift.md) 1.4). Unverified: the defaults against the tenant's version. Fixtures synthetic. Schema id unchanged. |
 | 1.4 | 2026-12-15 | From a live Splunk Enterprise 10.6.1.1 run of `opentide drift`: every setting the compile can emit has a default when the block omits it, compared and restored where the tenant holds another non-empty value (the schedule, the trigger condition, `actions` as a set, each action's switch, the correlation search's switch). An enabled action's omitted parameter is read from the tenant's `alert_actions` stanza (not `action.email.to`). The order of an update's two requests (`search` first in each). Only Splunk's `Could not find object` 404 means not there: a `DELETION` of it is `skipped`, and any other 404 is the route. The words Splunk stores as a boolean. Fixtures: `alert_type` `always` corrected. Schema id unchanged. |
+| 1.5 | 2026-12-17 | [Search macros](#search-macros): a pointer to [splunk-macros-1.0](splunk-macros-1.0.md) (draft, [RFC 0033](../../rfcs/0033-splunk-search-macros.md)): `platforms/splunk.toml` holds the organisation's `[[macros]]`; a rule's calls are resolved per tenant and checked expanded; macros deploy before the saved searches and retire after them. The block and `schema_id` are unchanged. |

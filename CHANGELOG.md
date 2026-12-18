@@ -2,6 +2,41 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## splunk-macros 1.0 (draft)
+
+- New draft spec [splunk-macros-1.0](specs/platforms/splunk-macros-1.0.md) (`splunk.macros::1.0`, [RFC 0033](rfcs/0033-splunk-search-macros.md); [opentide#3554](https://github.com/opentidehq/opentide/issues/3554), [opentide#3555](https://github.com/opentidehq/opentide/issues/3555)): an organisation's Splunk search macros as top-level `[[macros]]` of `platforms/splunk.toml`, each naming its tenants, keyed on a tenant by (app, name, argument count).
+- Keys `name`, `args`, `definition`, `iseval`, `validation`, `errormsg`, `description`, `app`, `sharing` (`app` or `global`), `tenants`, `enabled`; configuration codes `splunk_macro_config`, `splunk_macro_tenant`, `splunk_macro_name`, `splunk_macro_args`, `splunk_macro_duplicate`, `splunk_macro_cycle`, `splunk_macro_definition`.
+- A Splunk rule's macro calls are resolved (the file, the tenant's snapshot, the engine's catalogue) and expanded before the SPL check: `splunk_macro_call`, `splunk_macro_unknown`, `splunk_macro_arity`, `splunk_macro_not_deployed`, `splunk_macro_not_visible`, `splunk_macro_depth`, `splunk_macro_expansion`.
+- Deploy writes macros through `configs/conf-macros` and their ACL before the saved searches that call them, records them in `.opentide/states/splunk-macros/<tenant>.json` (`splunk.macros.state::1.0`), and retires them only under `--retire-definitions`. `opentide sync splunk` writes the snapshot `.opentide/catalogs/splunk/<tenant>/`. Every wire behaviour is documented, not probed.
+
+## drift 1.15
+
+- The kind `splunk_search_macro` for `splunk`: key `{app, name, arity}`, read `GET /servicesNS/nobody/<app>/configs/conf-macros/<stanza>`, both directions, reverse mapping of the managed fields; fixtures in `fixtures/drift/splunk_search_macro/`, synthetic. `--kind` takes it. RFC 0024's placeholder row is superseded.
+
+## platform-splunk 1.5
+
+- A pointer to the search macros of `splunk.toml` ([splunk-macros-1.0](specs/platforms/splunk-macros-1.0.md)).
+
+## deployment-state 1.19
+
+- The Splunk search macros state file, `.opentide/states/splunk-macros/<tenant>.json` (`splunk.macros.state::1.0`), with its schema `schemas/splunk.macros.state.1.0.schema.json`.
+
+## deployment 1.11
+
+- `--retire-definitions` covers Splunk search macros; a narrowed deploy may select a macro by its key and never deletes one.
+
+## workspace 1.16
+
+- `splunk.toml` holds `[[macros]]`; `.opentide/states/splunk-macros/` and `.opentide/catalogs/splunk/<tenant>/` join the layout.
+
+## validation 1.31
+
+- [Splunk search macros](specs/validation.md#splunk-search-macros): the macro configuration codes and the rule codes; the macros state files are read in `full` scope.
+
+## configuration 1.6
+
+- `platforms/*.toml` names `sysdig.toml`'s and `splunk.toml`'s `[[macros]]`.
+
 ## platform-sentinel-one 1.4
 
 - The cool-off is the member `coolOffSettings` (plural) of the rule's `data`, not `coolOffSetting` ([opentide#3599](https://github.com/opentidehq/opentide/issues/3599), [opentide#3979](https://github.com/opentidehq/opentide/pull/3979)): the spec names it with SentinelOne's citations, and the drift read-back compares it; a tenant holding the singular is `drifted`. The SentinelOne drift fixtures follow (`cool_off_as_plural_name` became `cool_off_as_singular_name`). Schema id unchanged.
