@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## deployment 1.14
+
+- [Deploy verification](specs/deployment.md#deploy-verification) ([RFC 0034](rfcs/0034-deploy-verification.md), now accepted; [opentide#4039](https://github.com/opentidehq/opentide/issues/4039)): after its writes, `opentide deploy` reads back each rule it wrote with the platform's drift read-back and unchanged check, on by default (`--no-verify` opts out). A rejected read is read again for a 30 s window, the same on every platform; a rejected rule is never written again. `deploy_unverified` and `verify_unreadable` are warnings that `--strict` makes errors (exit 1); `verify_unsupported` never fails a run. `--json` rows gain `verified`, `verification`, `differences` and `verify_reason`, and the summary `verification`. Additive to the result's keys; a deploy now makes one read per written rule.
+
 ## deployment 1.13
 
 - [Failed runs](specs/deployment.md#failed-runs): a deploy that sent and failed with no failed rule reports `failure.code` `tenant_unreachable` when every tenant that failed could not be reached (a refused or dropped connection, an unknown host, a proxy, or an untrusted certificate), naming the first under `tenant` and every one under `unreachable_tenants` when several, as `opentide validate query --live` does; it reported `command_failed` before ([opentide#4014](https://github.com/opentidehq/opentide/issues/4014)). A tenant that answered too slowly stays `command_failed`; exit codes unchanged.

@@ -3,8 +3,9 @@
 - **RFC:** 0034
 - **Title:** Deploy verification: read each rule back after a deploy writes it
 - **Author:** opentide maintainers
-- **Status:** draft
+- **Status:** accepted
 - **Created:** 2026-12-13
+- **Accepted:** 2026-12-18. The normative text is [deployment](../specs/deployment.md#deploy-verification) 1.14. The unresolved questions are resolved below. Implemented in opentide ([opentide#4075](https://github.com/opentidehq/opentide/pull/4075), [opentide#4039](https://github.com/opentidehq/opentide/issues/4039)) and run against real Elastic 8.19 and 9.5, Splunk 9.4 and 10.6, and Graylog 6.3 and 7.2, where every rule a deploy wrote read back verified.
 - **Issue:** [opentidehq/specifications#172](https://github.com/opentidehq/specifications/issues/172)
 - **Precedent:** Splunk search macros already read each macro back after a write and report `splunk_macro_unverified` ([splunk-macros-1.0](../specs/platforms/splunk-macros-1.0.md), [RFC 0033](0033-splunk-search-macros.md)); this RFC generalises that to rules.
 - **Related:** [drift](../specs/drift.md) 1.15 ([RFC 0024](0024-drift-detection.md)), whose read-backs and unchanged checks this reuses; [deployment](../specs/deployment.md)
@@ -41,7 +42,7 @@ Verification is a correctness check of the deploy itself. It runs inside a deplo
 
 ### The step
 
-With `--verify`, after each rule a deploy creates, updates or disables:
+After each rule a deploy creates, updates or disables:
 
 1. read the rule by its remote id with the platform's read-back;
 2. call `unchanged(held, sent)` with the body the deploy sent, its placeholders resolved as sent;
@@ -87,10 +88,12 @@ The drift parity fixtures serve both features. Each platform that supports verif
 
 ## Unresolved questions
 
-1. Opt-in (`--verify`) or default in CI for production tenants?
-2. Resolved (maintainers, 2026-12-18): `deploy_unverified` is a warning at exit 0; `--strict` makes it an error. See Requirements.
-3. Should a rejected rule be retried once (write again), or never?
-4. The per-platform consistency windows.
+All resolved (maintainers, 2026-12-18):
+
+1. **On by default**, `--no-verify` to opt out; never on a dry run. Verification exists to make a deploy's success sound, and an opt-in check is skipped exactly where it matters: every §11.2 defect lived in default runs. It costs one read per written rule, and its findings are warnings, so it cannot fail a pipeline that does not ask for `--strict`. A default "in CI for production tenants" would add a second notion of production beside the strategies and leave `PREVIEW` writes unproven.
+2. `deploy_unverified` is a warning at exit 0; `--strict` makes it an error. The same holds for `verify_unreadable`. See Requirements.
+3. **Never** write a rejected rule again in the same run. Verification must not write; a vendor that accepted a write and kept something else answers an identical second write the same way, so a retry doubles the writes and hides the defect; a false rejection would cause writes for nothing; and on a platform that creates without a caller's id a second create can duplicate the rule. Eventual consistency is met by reading again, not writing again.
+4. **30 s on every platform**, paid once per run: only rejected reads are read again, all together, 1, 2, 4, 8 and 15 s after the first reads. No vendor documents a read-after-write guarantee that holds across its deployments, and the window costs time only when a read is already rejected. The windows are a table in [deployment](../specs/deployment.md#deploy-verification), not the platform specs; a platform may change its value there with evidence.
 
 ## References
 

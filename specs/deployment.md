@@ -1,6 +1,6 @@
 ---
 spec: deployment
-version: "1.13"
+version: "1.14"
 schema_id: null
 status: normative
 supersedes: null
@@ -24,6 +24,7 @@ Defines rule deployment statuses, promotion strategy, proxy settings, and debug 
 - `opentide deploy` MUST NOT retire a rule whose file was deleted unless `--prune` is given on a run that includes the `RELEASE` strategy ([Retiring deleted rules](#retiring-deleted-rules)). Without it, a deploy MUST report the retirable rules and send nothing for them.
 - `opentide deploy` MUST NOT delete a Sysdig base macro or list of `platforms/sysdig.toml` (its `[[macros]]` and `[[lists]]`) unless `--retire-definitions` is given ([Retiring Falco definitions](#retiring-falco-definitions)).
 - `opentide deploy` MUST NOT delete a Splunk search macro unless `--retire-definitions` is given ([Retiring Splunk search macros](#retiring-splunk-search-macros)), and MUST NOT write or delete a macro that is not an entry of `platforms/splunk.toml`'s `[[macros]]` recorded in, or created into, the tenant's macros state file.
+- After its writes, `opentide deploy` MUST read back each rule it wrote and report whether the tenant holds it as sent, unless `--no-verify` is given ([Deploy verification](#deploy-verification)). Verification MUST NOT write, and a rule it rejects MUST NOT be written again by the same run.
 - `opentide deploy` MUST select only the rule files placed directly in the configured rules directory (`paths.objects.rule`, see [workspace layout](workspace.md)). A rule file in a subdirectory of that folder MUST NOT be deployed.
 
 ## Definition
@@ -158,6 +159,37 @@ The organisation's Splunk search macros are the `[[macros]]` entries of `.openti
 
 **`--retire-definitions`** also deletes the run's retirable Splunk macros, after the tenant's saved searches, each only when the checks of [splunk-macros-1.0](platforms/splunk-macros-1.0.md#retiring-a-macro) hold: no failed or held-back saved search on the tenant, a committed snapshot, a removable stanza, and no caller among the workspace's rules, the file's entries, the snapshot's macros, and the tenant's saved searches and macros read live just before the delete. The flag's conditions are those of [Retiring Falco definitions](#retiring-falco-definitions): a run that includes `RELEASE` and is not narrowed, otherwise a usage error (exit 2). A dry run shows each macro as a `retire` row and sends nothing; a macro retired is a `delete` row of the deploy result.
 
+### Deploy verification
+
+A `2xx` is not proof that a tenant holds what it was sent. After the last write of a run, `opentide deploy` reads back every rule it wrote, by its remote id, with the platform's [drift read-back](drift.md), and holds what the tenant answers to the body the dry run compiles for the rule and tenant with the platform's [unchanged check](drift.md#the-unchanged-check) ([RFC 0034](../rfcs/0034-deploy-verification.md)). It is on by default; `--no-verify` turns it off, and a dry run never verifies.
+
+**What is read.** Each result row with status `deployed` whose action is `create`, `update`, `upsert`, `disable` or `delete` (`--prune` retirements included). A rule that is `unchanged`, skipped, failed or not attempted is not read, nor are Falco definitions and Splunk search macros, which their own specs verify. A delete is verified absent, read by the id deployment state held before the run. A platform's request budget and once-per-tenant listings apply as in drift.
+
+**Consistency window.** Only a rejected read (the tenant holds other values, does not hold the rule, or still holds a deleted one) is read again; an accepted read and a failed read are final. The rules still rejected are read again together, 1, 2, 4, 8 and 15 s after the first reads, so a run waits at most one window however many rules are rejected. The window is 30 s on every platform:
+
+| Platform | Window |
+|---|---|
+| Every built-in platform, and a plugin | 30 s |
+
+No vendor documents a read-after-write guarantee that holds across its deployments (search-head clusters, saved-object search, replicated directories), and a window costs time only when a read is already rejected. A platform spec MAY set another value, with evidence.
+
+**Never a second write.** A rule still rejected when the window ends is reported, never written again in the same run: a vendor that accepted a write and kept something else answers an identical second write the same way, a second write would hide the defect, a false rejection (opentide misreading the vendor's answer) would cause writes for nothing, and on a platform that creates without a caller's id a second create can duplicate the rule.
+
+**Verdicts.** Each rule read gets one, in its `--json` row:
+
+| `verification` | `verified` | Meaning |
+|---|---|---|
+| `verified` | `true` | The tenant holds the rule as sent (a deleted rule is gone). |
+| `unverified` | `false` | Rejected when the window ended. `differences` lists the fields, redacted as drift redacts them (no `secrets` paths, values cut at 240 characters, tenant identifiers masked); `verify_reason` is `missing`, `lingering` or `no_field_identified` when none is named. Warning `deploy_unverified`. |
+| `unreadable` | `null` | The read failed, or was interrupted; `verify_reason` says why, masked. Never counted as verified. Warning `verify_unreadable`. |
+| `unsupported` | `null` | The platform has no read-back (a plugin's). Never `verified`. Warning `verify_unsupported`. |
+
+A row that was not read has `verified: null` and none of the other keys. The `summary` carries `verification: {verified, unverified, unreadable, unsupported}` when at least one rule was read.
+
+**Exit codes.** A verification warning MUST NOT by itself change the run's exit code: a difference after a write may be opentide reading the vendor's answer wrongly, not a failed deploy. `--strict` makes `deploy_unverified` and `verify_unreadable` errors: a run that would otherwise pass exits 1 with `failure.code` `deploy_unverified`, or `verify_unreadable` when no rule was rejected. A run that failed already keeps its own code. `verify_unsupported` never fails a run.
+
+A narrowed deploy that [drift fix](drift.md#toward-the-tenant) makes is not verified; the next drift run is its check.
+
 ### Narrowed deploys
 
 A deploy MAY be narrowed to chosen objects with `--uuid` and `--file` for rules. [Drift fix](drift.md#toward-the-tenant) narrows a deploy to exactly the objects it fixes on one tenant:
@@ -227,6 +259,7 @@ Default rule status in fixtures: `STAGING` — see [fixtures/valid/rule-1.0.yaml
 | 1.11 | 2026-12-17 | [Retiring Splunk search macros](#retiring-splunk-search-macros): the `[[macros]]` of `platforms/splunk.toml` deploy before the saved searches; one that leaves the file is retirable and deleted only on `--retire-definitions`, which now covers Splunk macros, under the retire checks of [splunk-macros-1.0](platforms/splunk-macros-1.0.md#retiring-a-macro). [Narrowed deploys](#narrowed-deploys): a Splunk macro by its key (app, name, arity) ([RFC 0033](../rfcs/0033-splunk-search-macros.md)). Additive. |
 | 1.12 | 2026-12-18 | [Failed runs](#failed-runs): the run's `failure.code` when no rule failed is `authentication_failed` when every tenant that failed refused its credential (`tenant`, `refused_tenants`), as `validate query --live` and `doctor` report it, and `command_failed` otherwise; it was `command_failed` for both. A failed rule is `issues_found`. Documents what opentide does ([opentide#4014](https://github.com/opentidehq/opentide/issues/4014)). |
 | 1.13 | 2026-12-18 | [Failed runs](#failed-runs): the run's `failure.code` when no rule failed is `tenant_unreachable` when every tenant that failed could not be reached, an untrusted certificate included (`tenant`, `unreachable_tenants`), as `validate query --live` reports it; it was `command_failed`. Documents what opentide does ([opentide#4014](https://github.com/opentidehq/opentide/issues/4014)). |
+| 1.14 | 2026-12-18 | [Deploy verification](#deploy-verification): after its writes, a deploy reads back each rule it wrote with the platform's drift read-back and unchanged check, on by default (`--no-verify`). Rejected reads are re-read for a 30 s window; a rejected rule is never written again; `deploy_unverified` and `verify_unreadable` are warnings that `--strict` makes errors; `verify_unsupported` never fails. `--json` rows gain `verified`, `verification`, `differences`, `verify_reason`; the summary `verification` ([RFC 0034](../rfcs/0034-deploy-verification.md), [opentide#4039](https://github.com/opentidehq/opentide/issues/4039)). |
 | 1.0 | 2026-06-25 | Initial spec from opentide `deployment.toml` |
 | 1.1 | 2026-10-16 | Vendor-assigned rule ids: update, disablement, and deletion on Defender for Endpoint, SentinelOne, and CrowdStrike use the binding in [deployment state](deployment-state.md); creates require a destination that is not ignored and a run that can persist state; `external_id_missing` is a warning ([RFC 0010](../rfcs/0010-deployment-external-ids.md)). |
 | 1.2 | 2026-10-19 | `opentide deploy` selects only rule files placed directly in the configured rules directory; a rule file in a subfolder is not deployed ([specifications#16](https://github.com/opentidehq/specifications/pull/16)). |
