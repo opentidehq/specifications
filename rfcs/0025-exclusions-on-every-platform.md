@@ -5,47 +5,73 @@
 - **Author:** opentide maintainers
 - **Status:** draft
 - **Created:** 2026-12-04
+- **Revised:** 2026-12-18. The first draft made exclusions an object family (`exclusion::1.0` under `objects/exclusions/`) with a policy table, nine operators, per-platform compile modes chosen by tenant, and `validate` failing every pull request once a date passed. This revision drops the object family for one configuration file, cuts the contract to five operators and one entry shape, and moves the calendar out of `validate` into deploy and a nightly hygiene job ([Revision notes](#revision-notes)).
 - **Issue:** [opentidehq/specifications#120](https://github.com/opentidehq/specifications/issues/120)
-- **Related:** [RFC 0021](0021-defender-graph-beta-detection-rules.md) (Defender `exclusions`), [RFC 0007](0007-elastic-security-platform.md) (Elastic `exceptions`), [RFC 0014](0014-sysdig-falco-platform.md) (Falco `exceptions`), [RFC 0016](0016-bitdefender-gravityzone-platform.md) (GravityZone exclusion rules refused), [RFC 0013](0013-visibility-logsource-is-a-dataset.md) (log source columns), [RFC 0023](0023-backtesting-and-alert-budgets.md) (exceptions with a mandatory expiry; per-tenant backtests), [RFC 0005](0005-sharing-system.md) (what sharing exports)
-- **Implementation:** opentidehq/opentide, to be tracked once accepted: the shared exclusion model in `opentide-schema`, the per-language compilers in `opentide-compile`, the native writers in `opentide-connectors`, `opentide exclusions`, MCP `list_exclusions`
+- **Related:** [RFC 0021](0021-defender-graph-beta-detection-rules.md) (Defender `exclusions`), [RFC 0007](0007-elastic-security-platform.md) (Elastic `exceptions`), [RFC 0014](0014-sysdig-falco-platform.md) (Falco `exceptions`), [RFC 0016](0016-bitdefender-gravityzone-platform.md) (GravityZone exclusion rules refused), [RFC 0023](0023-backtesting-and-alert-budgets.md) (budget exceptions with a mandatory expiry; per-tenant backtests), [RFC 0024](0024-drift-detection.md) (the nightly drift job), [RFC 0026](0026-typed-tenant-modifiers.md) (the `conditions` guard), [RFC 0005](0005-sharing-system.md) (what sharing exports)
+- **Implementation:** opentidehq/opentide, to be tracked once accepted: the exclusion model and its reader in `opentide-schema`, the per-language compilers in `opentide-compile`, the native writers in `opentide-connectors`, `opentide exclusions`, the hygiene job in `opentide setup ci`, MCP `list_exclusions`
 - **Status note (2026-12-18):** not started; no opentide implementation.
 
 This RFC is a **draft**. It changes no spec, fixture or schema. On acceptance, the specs it names in [Affected specs](#1-affected-specs) land with their fixtures, `SPECS.md` and `CHANGELOG.md`.
 
-Research was done on 2026-12-04 against the fourteen platform specs in `specs/platforms/`, opentide's KQL exclusion compiler (`crates/opentide-compile/src/kql.rs`, `crates/opentide-kql/src/lib.rs`) and the vendors' public API references. A vendor fact the public sources did not settle is marked **(unverified)** and listed, with the probe that settles it, in [Unresolved questions](#unresolved-questions).
+Vendor research was done on 2026-12-04 against the fourteen platform specs in `specs/platforms/`, opentide's KQL exclusion compiler (`crates/opentide-compile/src/kql.rs`, `crates/opentide-kql/src/lib.rs`) and the vendors' public API references. A vendor fact the public sources did not settle is marked **(unverified)** and listed, with the probe that settles it, in [Unresolved questions](#unresolved-questions).
 
 ## Summary
 
-Sentinel and Defender blocks carry `exclusions`: KQL fragments, each optionally scoped to one tenant, that deploy appends to the rule's query. The idea is right: the detection logic stays one shared text, and what one tenant considers normal (its build agent, its scanner, its admin's service account) is kept apart from it, named, and explained. The same need exists on the twelve other platforms, which have nothing comparable, and the KQL design has grown limits that block it from spreading.
+Sentinel and Defender blocks carry `exclusions`: KQL fragments, each optionally scoped to one tenant, that deploy appends to the rule's query. The idea is right: the detection logic stays one shared text, and what one tenant considers normal (its build agent, its scanner, its admin's service account) is kept apart from it, named and explained. The twelve other platforms have nothing comparable, and the KQL design cannot spread to them.
 
-This RFC makes exclusions a **first-class, cross-platform feature**:
+This RFC makes exclusions one small contract that every platform compiles:
 
-1. **One shape on every block.** `exclusions` becomes a [shared platform key](../specs/platforms/index.md#shared-platform-block) with one model: an id, a reason, an owner, an expiry, the tenants it applies to, and a **structured `match`** (field, operator, values) that opentide compiles into each platform's language. The raw fragment of today stays as the escape hatch (`raw`), checked to be a filter.
-2. **Compiled, not appended.** Each platform declares how an exclusion reaches the vendor: **native** (the vendor's own per-rule exception object: Elastic exception items, Falco exceptions, Datadog suppression rules), **inline** (a negated filter compiled into the query, in the platform's language, escaped by the engine), or **unsupported** (an error, never a silent drop).
-3. **An exclusion catalog outside the rules.** Tenant knowledge (hostnames, accounts, subnets) moves out of shared detection content into `objects/exclusions/`, a new object family (`exclusion::1.0`) that selects the rules it applies to by uuid, tag, objective or platform. One entry can tune forty rules; sharing never exports it.
-4. **A lifecycle.** Every exclusion has an owner and an expiry (mandatory by workspace policy, on by default for the catalog). `validate` warns before expiry and fails after; deploy stops applying an expired exclusion; `opentide exclusions` lists, audits and reports them, and [RFC 0023](0023-backtesting-and-alert-budgets.md)'s backtest measures what each one removes.
-5. **Visible per tenant.** The plan, the dry run and `--json` show, per rule and tenant, which exclusions applied, in which mode, and the compiled query or native object. Tenant names an exclusion uses must be configured tenants.
+1. **One entry shape, two homes.** An exclusion is a name, a reason, an owner, an expiry, and a `match`: a list of conditions, each a field and one of five operators. It lives either **in the rule**, in `configurations.<platform>.exclusions`, or **in `exclusions.toml`**, one configuration file beside `backtest.toml` and `drift.toml` that targets rules by `rules`, `flags`, `tenants` and `status`, with the guard [modifiers](../specs/modifiers.md) already use. There is no exclusion object family.
+2. **Compiled per platform, never appended as text.** Each platform has one fixed mode: **inline** (a negated filter compiled into the query, escaped by the engine), **native** (the vendor's per-rule exception object: Elastic exception items, Falco exceptions) or **unsupported** (an error, never a silent drop). The raw KQL fragment of today survives only in the rule, as `raw`, checked to be a filter.
+3. **Expiry is enforced by deploy, and a nightly job makes it happen on time.** An exclusion applies while the deploy's date is on or before `expires`. Deploy records in deployment state which exclusions it applied and until when. The nightly **exclusions hygiene** job reads that record, redeploys every rule still carrying an expired exclusion (re-arming the detection within a day), opens one issue listing what expires soon by owner, and opens one pull request deleting the expired entries. `validate` never fails a pull request because the calendar moved.
+4. **Visible per tenant.** The plan, the dry run and `--json` show, per rule and tenant, which exclusions apply, from where, until when, and the compiled query or native object.
+
+In a rule, the exclusion travels with the detection:
 
 ```yaml
 configurations:
   sentinel:
+    flags: [noisy-build]
     query: |
       DeviceProcessEvents
       | where ProcessCommandLine has "-EncodedCommand"
     exclusions:
-      - id: build-agents-encoded-ps
+      - name: build-agents-encoded-ps
         reason: The build agents run encoded PowerShell on purpose.
         owner: detection-engineering
         expires: 2027-06-30
         tenants: [fabrikam]
         match:
           - field: DeviceName
-            any: [build-agent-01, build-agent-02]
+            is: [build-agent-01, build-agent-02]
           - field: InitiatingProcessAccountName
             is: svc_build
 ```
 
-Deployed to `fabrikam`, the query sent is:
+In `exclusions.toml`, one entry tunes every rule it targets:
+
+```toml
+[[exclusions]]
+name = "fabrikam-qualys-scanner"
+reason = "The Qualys scanner probes every host weekly from 10.20.0.0/24."
+owner = "fabrikam-soc"
+ticket = "FAB-3121"
+expires = 2027-03-31
+
+[exclusions.conditions]
+tenants = ["fabrikam"]
+flags = ["network-scan"]
+
+[[exclusions.match.sentinel]]
+field = "SourceIP"
+cidr = "10.20.0.0/24"
+
+[[exclusions.match.splunk]]
+field = "src_ip"
+cidr = "10.20.0.0/24"
+```
+
+Deployed to `fabrikam` on or before 2027-06-30, the Sentinel query sent is:
 
 ```kql
 DeviceProcessEvents
@@ -68,21 +94,20 @@ DeviceProcessEvents
 ### Problems
 
 1. **Twelve platforms have no per-tenant tuning.** An MSSP or a multi-tenant SOC that deploys one Splunk, Elastic or SecOps rule to several customers must either put one customer's noise into everyone's query or fork the rule. Forks drift: a fix to the detection logic lands in one copy.
-2. **The KQL fragment is unchecked text.** `exclusions[].query` may be any KQL: `| summarize count()`, `| take 0`, `| project-away *`. Nothing checks that it only removes rows, so an "exclusion" can silently disable or reshape the rule. A fragment appended after a `summarize` references columns that no longer exist, which only the tenant finds out, at deploy.
-3. **It cannot leave KQL.** A raw fragment cannot be compiled to SPL, Lucene or YARA-L, so the feature cannot be shared across platforms, and an exclusion written for Sentinel must be rewritten by hand for Defender's different table and column names.
-4. **Tenant scoping is weak.** `tenant` is one name; excluding a host on three tenants takes three copies. A misspelled tenant matches nothing and nothing says so: the exclusion silently applies nowhere.
-5. **`let` bindings collide.** All applicable exclusions share one `let` namespace, the last definition wins without a word, and nothing stops a binding from shadowing a name the base query declares. Non-scalar values are dropped silently.
-6. **Tenant data lives in shared content.** A tenant's hostnames, accounts and subnets sit in the rule file, which is reviewed by every tenant's owners, rendered into the rule docs, and eligible for [sharing](../specs/sharing.md) when its status is shared. The same service account excluded from forty rules is forty edits.
-7. **Exclusions rot.** There is no owner, no ticket, no expiry. An exclusion added during an incident in 2025 still hides the same host after it was rebuilt and reused. [RFC 0023](0023-backtesting-and-alert-budgets.md) already decided that an exception to a gate needs a reason, an owner and a mandatory expiry; exclusions to a detection deserve no less.
-8. **Elastic's `exceptions` are not code.** The block references exception lists by id; their content lives in Kibana, unreviewed and unversioned, and must be created by hand on each space before deploy.
-9. **Two compilers.** `opentide-compile::kql::compile_query` (used by deploy) and `opentide-kql::compile_kql_query` (used by analysis) differ: the second does not escape string `let` values and treats an empty `tenant` as a name, where the first treats it as "every tenant". The spec does not say which is right.
+2. **The KQL fragment is unchecked text.** `exclusions[].query` may be any KQL: `| summarize count()`, `| take 0`, `| project-away *`. Nothing checks that it only removes rows, so an "exclusion" can silently disable or reshape the rule.
+3. **It cannot leave KQL.** A raw fragment cannot be compiled to SPL, Lucene or YARA-L.
+4. **Tenant scoping is weak.** `tenant` is one name; a misspelled tenant matches nothing and nothing says so.
+5. **`let` bindings collide.** All applicable exclusions share one `let` namespace, the last definition wins without a word, and non-scalar values are dropped silently.
+6. **Tenant data lives in shared content.** A tenant's hostnames, accounts and subnets sit in the rule file, reviewed by every tenant's owners and eligible for [sharing](../specs/sharing.md). The same scanner excluded from forty rules is forty edits.
+7. **Exclusions rot.** There is no owner and no expiry. An exclusion added during an incident in 2025 still hides the same host after it was rebuilt and reused. And a date alone does not help: an inline exclusion is compiled into the query on the tenant, so it stops applying only when someone redeploys the rule.
+8. **Two compilers.** `opentide-compile::kql::compile_query` (deploy) and `opentide-kql::compile_kql_query` (analysis) differ: the second does not escape string `let` values and treats an empty `tenant` as a name, where the first treats it as "every tenant".
 
 ### Who is affected
 
 - **Detection engineers** write the logic once and stop forking rules per tenant.
-- **Tenant owners and MSSP customers** own their exclusions in their own files, with their own reviewers, without touching shared rules.
-- **SOC leads** see every active exclusion, who owns it, when it expires and how many alerts it removes.
-- **Auditors** get a list of every place where detection was deliberately weakened, with a reason.
+- **Tenant owners and MSSP customers** own their exclusions in one file, with their own reviewers (`CODEOWNERS` on `exclusions.toml`), without touching shared rules.
+- **SOC leads** see every active exclusion, who owns it, when it expires, and get told before it does.
+- **Auditors** get one list of every place where detection was deliberately weakened, with a reason and an end date that is actually enforced.
 
 ## Detailed design
 
@@ -90,377 +115,382 @@ DeviceProcessEvents
 
 | Path | Change |
 |------|--------|
-| `specs/exclusions.md` (new) | The shared model: terminology, the `Exclusion` object, `match` semantics, operators, tenant resolution, composition order, lifecycle, the per-language compile tables, the native mappings, the diagnostics |
-| `specs/objects/exclusion-1.0.md` (new) | The catalog object family `exclusion::1.0`: file shape, selectors, required keys |
-| `specs/platforms/index.md` | `exclusions` joins the [shared platform block](../specs/platforms/index.md#shared-platform-block); a new **Exclusions** column in the capability matrix (`native`, `inline`, `unsupported`) |
-| `specs/platforms/sentinel-1.0.md`, `microsoft-defender-1.0.md`, `defender-for-endpoint-1.0.md` | `SentinelExclusion` / `DefenderExclusion` become the shared `Exclusion`; `query` and `let` kept as the KQL `raw` form ([Compatibility](#11-compatibility-and-upgrade-path)) |
-| the twelve other `specs/platforms/*-1.0.md` | an **Exclusions** section: the mode, the compile target, the operators supported, the native object and its ownership rules |
-| `specs/platforms/elastic-1.0.md` | `exceptions` unchanged; `exclusions` compile into items of the rule's `rule_default` exception list |
-| `specs/platforms/sysdig-1.1.md` | `exceptions` unchanged; `exclusions` compile into extra Falco exceptions, per tenant |
-| `specs/platforms/bitdefender-1.0.md` | `exclusions` is `unsupported`; the refusal of GravityZone exclusion rules is unchanged |
-| `specs/languages/*.md` | each language spec names its negated-filter form and its string escaping, which the compile tables reference |
-| `specs/workspace.md` | `paths.objects.exclusion` (default `objects/exclusions/`); the policy table `[exclusions]` in `deployment.toml` |
+| `specs/exclusions.md` (new) | The contract: the entry, `match` and its operators, the two homes, targeting, composition, the per-language compile tables, the native mappings, expiry, the hygiene job, the codes. `exclusions.policy::1.0` for the file. |
+| `specs/platforms/index.md` | `exclusions` joins the [shared platform block](../specs/platforms/index.md#shared-platform-block); an **Exclusions** column in the capability matrix (`inline`, `native`, `unsupported`) |
+| `specs/platforms/sentinel-1.0.md`, `microsoft-defender-1.0.md`, `defender-for-endpoint-1.0.md` | `SentinelExclusion` / `DefenderExclusion` become the shared entry; `query` and `let` kept as `raw` ([Compatibility](#10-compatibility-and-upgrade-path)) |
+| the twelve other `specs/platforms/*-1.0.md` | an **Exclusions** section: the mode, where the filter lands, the operators supported |
+| `specs/platforms/elastic-1.0.md`, `sysdig-1.1.md` | `exceptions` unchanged; `exclusions` compile into owned native items ([4.4](#44-native-objects)) |
+| `specs/languages/*.md` | each language spec names its negated-filter form and its string escaping |
+| `specs/configuration.md` | `exclusions.toml` in the overridable files, merged entry by entry on `name` like `backtest.toml`; the hygiene job's `setup ci` options |
+| `specs/workspace.md` | the **Exclusions hygiene job**, beside the drift job |
+| `specs/deployment.md` | the date rule at deploy; plan, dry run and `--json` rows |
+| `specs/deployment-state.md` | the applied exclusions per rule and tenant ([7.2](#72-deployment-state-records-what-was-applied)) |
+| `specs/drift.md` | an expired exclusion still on the tenant is drift with cause `exclusion_expired` |
+| `specs/sharing.md` | tenant-scoped block exclusions stripped; `exclusions.toml` is configuration and never exported |
 | `specs/validation.md` | the `exclusion_*` codes ([Diagnostics](#9-diagnostics)) |
-| `specs/deployment.md` | plan, dry run and `--json` rows for exclusions; the expiry rule at deploy; ownership of native objects |
-| `specs/deployment-state.md` | bindings for native exclusion objects that carry a vendor id (Datadog suppression rules) |
-| `specs/sharing.md` | catalog exclusions and tenant-scoped block exclusions are never exported |
-| `fixtures/` | `fixtures/exclusions/` (catalog objects, valid and invalid), one compiled-query golden per inline language, one request golden per native platform |
+| `fixtures/` | `fixtures/exclusions/` (valid and invalid `exclusions.toml` and block entries), one compiled-query golden per inline language, one request golden per native platform, one deployment-state shard with applied exclusions |
 
-Schema ids: the platform blocks stay `platform::<id>::1.0` (the change is additive; each block spec takes a minor version, as RFC 0021 did). The catalog is a new family, `exclusion::1.0`.
+Schema ids: the platform blocks stay `platform::<id>::1.0` (an additive key; each block spec takes a minor version, as RFC 0021 did). The file is `exclusions.policy::1.0`, named like `drift.policy::1.0` and `backtest.policy::1.0`. No object family is added.
 
 ### 2. Terminology
 
 | Term | Meaning |
 |------|---------|
-| **Exclusion** | A predicate that removes a rule's matches before they become alerts, on some tenants, for a stated reason. It never adds matches and never changes a match's fields. |
-| **Suppression** | Deduplicating alerts over time (Sentinel `alert.suppression`, Elastic `suppression`, Exabeam `suppression`). Unchanged by this RFC and not an exclusion. |
-| **Tuning** | A change to the base query that every tenant receives. Not an exclusion. |
-| **Block exclusion** | An exclusion written in `configurations.<platform>.exclusions`. Travels with the rule. |
-| **Catalog exclusion** | An `exclusion::1.0` object under `objects/exclusions/`. Selects rules; owned by whoever owns the file. |
-| **Mode** | How a platform realises an exclusion: `native`, `inline` or `unsupported`. |
-| **Applicable** | An exclusion is applicable to (rule, platform, tenant) when it selects the rule and platform, names the tenant or no tenant, and has not expired. |
+| **Exclusion** | A predicate that removes a rule's matches before they become alerts, on some tenants, for a stated reason, until a date. It never adds matches and never changes a match's fields. |
+| **Rule exclusion** | An entry in `configurations.<platform>.exclusions`. Reviewed and versioned with the rule. |
+| **Workspace exclusion** | An `[[exclusions]]` entry of `.opentide/configurations/exclusions.toml`. Targets rules through `conditions`. |
+| **Applicable** | An exclusion is applicable to (rule, platform, tenant, date) when it targets the rule, has a `match` for the platform, reaches the tenant, is `enabled`, and the date is on or before `expires`. |
+| **Mode** | How a platform realises an exclusion: `inline`, `native` or `unsupported`. Fixed per platform. |
+| **Suppression** | Deduplicating alerts over time (Sentinel `alert.suppression`, Elastic `suppression`). Not an exclusion; unchanged. |
 
-### 3. The `Exclusion` object
+### 3. The entry
 
-The same object is used in a block's `exclusions` list and as the body of a catalog entry.
-
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `id` | string | yes¹ | — | `^[a-z0-9][a-z0-9_-]{0,62}$`. Unique within the block, and unique across the catalog. Names the native object and the plan row. |
-| `reason` | string | yes | — | Why the matches are expected. Never sent inline; sent as the native object's description or comment where one exists. |
-| `owner` | string | policy | null | A team or person handle accountable for the exclusion. Required by the default catalog policy. |
-| `ticket` | string | optional | null | A reference (URL or key) to the decision. |
-| `created` | date | optional | null | `YYYY-MM-DD`. Informational. |
-| `expires` | date | policy | null | `YYYY-MM-DD`, the last day it applies (inclusive, UTC). Required by the default catalog policy; see [Lifecycle](#7-lifecycle). |
-| `tenants` | list[string] | optional | null | Configured tenant names. Omitted or empty: every tenant the rule reaches. |
-| `match` | list[Condition] | one of² | — | All conditions hold (AND). |
-| `raw` | string \| map[language, string] | one of² | — | A filter in the platform's language, appended as written ([Raw filters](#44-raw-filters)). |
-| `let` | map[string, scalar] | optional | null | KQL only, with `raw`: `let` bindings, kept for compatibility. |
-| `enabled` | boolean | optional | `true` | `false` keeps the exclusion in code without applying it. |
-
-¹ A block exclusion without `id`, accepted for compatibility, receives `<index>` (its position, from 0) and the warning `exclusion_missing_id`.
-² Exactly one of `match` and `raw` (`exclusion_shape`).
-
-#### `match[]` (Condition)
+One shape for both homes. The two differ only in how they target ([5](#5-where-exclusions-live)).
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `field` | string | yes | The field, as the platform's language names it (`DeviceName`, `process.name`, `@usr.name`, `$e.principal.hostname`, `proc.cmdline`). |
-| one operator | see below | yes | Exactly one (`exclusion_condition_operator`). |
-| `case` | `insensitive` \| `sensitive` | optional | Default `insensitive` where the language has both; see [Case](#43-case). |
+| `name` | string | yes | `^[a-z0-9][a-z0-9_-]{0,62}$`. Unique in its home; unique per (rule, platform) across both homes ([5.3](#53-composition)). Names the plan row, the native object and the state record. |
+| `reason` | string | yes | Why the matches are expected. Never sent inline; sent as the native object's description where one exists. |
+| `owner` | string | yes | A team or person accountable for it. The hygiene job groups its notices by owner. |
+| `expires` | date | yes, but see below | `YYYY-MM-DD`, the last day it applies, inclusive, in UTC. At most `max_lifetime` after the day it is added or changed ([7.1](#71-dates)). |
+| `ticket` | string | optional | A reference (URL or key) to the decision. |
+| `enabled` | boolean | optional, default `true` | `false` keeps the entry without applying it. |
+| `match` | list of conditions | yes² | All conditions hold (AND). |
+| `raw` | string | rule only² | A filter in the block's language ([4.3](#43-raw-filters)). |
+| `let` | map[string, scalar] | rule only, KQL, with `raw` | `let` bindings, kept for compatibility. |
+
+`expires` may be left out of a **rule exclusion with no `tenants`** and only there. Such an exclusion is detection knowledge ("the Windows Update agent does this too, here is how to tell it apart"), part of the rule's logic for every tenant, and is reviewed as the query is. Every tenant-scoped rule exclusion and every workspace exclusion has an expiry.
+
+² A rule exclusion has exactly one of `match` and `raw`. A workspace exclusion has `match` only: a fragment in one language cannot serve several platforms.
+
+#### Conditions
+
+A condition is a `field` and exactly one operator.
 
 | Operator | Value | Holds when the field … |
 |----------|-------|------------------------|
-| `is` | scalar | equals the value |
-| `any` | list[scalar], non-empty | equals one of the values |
+| `is` | scalar, or a non-empty list of scalars | equals the value, or one of them |
 | `contains` | string | contains the value |
 | `starts_with` | string | starts with the value |
 | `ends_with` | string | ends with the value |
-| `matches` | string | matches the regular expression (the language's own dialect) |
-| `cidr` | string or list[string] | is an IP address within one of the ranges |
-| `exists` | boolean | is present and non-empty (`true`) or absent or empty (`false`) |
-| `in_list` | string | equals a value of a tenant-managed list ([Lists](#45-lists)) |
+| `cidr` | string, or a non-empty list of strings | is an IP address within one of the ranges |
 
-The operator keys follow the criteria style of the [Bitdefender block](../specs/platforms/bitdefender-1.0.md) (`field` with `is`, `contains`, `any`), so the workspace has one way to write a field predicate.
+`field` is written as the platform's language names it (`DeviceName`, `src_ip`, `process.name`, `@usr.name`, `$e.principal.hostname`, `proc.cmdline`). Comparisons are **case-insensitive** on every platform; a platform that cannot compare an operator without case refuses that operator (`exclusion_operator_unsupported`) instead of compiling a narrower filter.
 
-#### Semantics
+That is the whole predicate language. Regular expressions, existence tests, negated conditions and tenant-managed lists are left out on purpose: each has a dialect per vendor, and an exclusion that excludes more or less than its author read is worse than no exclusion. A need beyond the five operators is a rule exclusion with `raw`, in the one language the author is reading.
 
-For a rule `R` deployed to tenant `t` with applicable exclusions `E1 … En`, each the conjunction of its conditions, the deployed rule matches exactly when:
+#### Meaning
+
+For a rule `R` deployed to tenant `t` on date `d`, with applicable exclusions `E1 … En`, each the conjunction of its conditions, the deployed rule matches exactly when:
 
 ```text
 R(event) and not (E1(event) or E2(event) or … or En(event))
 ```
 
-The exclusions are combined into **one** negated disjunction per query, never one filter each, so that compiled size grows with the conditions, not with the number of `where` stages, and the result does not depend on their order.
+The exclusions are compiled into **one** negated disjunction per query, so that the result does not depend on their order and the compiled size grows with conditions, not with entries.
 
 ### 4. Compiling an exclusion
 
 #### 4.1 Modes per platform
 
-| Platform | Default mode | Where it lands | Other mode allowed |
-|----------|--------------|----------------|--------------------|
-| `sentinel` | inline | KQL, after `query` | — |
-| `microsoft_defender` | inline | KQL, after `query` | — |
-| `splunk` | inline | SPL, after `query` | — |
-| `sentinel_one` | inline | S1QL: `single_event.query`; with `correlation`, every `sub_queries[].query` | — |
-| `crowdstrike` | inline | CQL, after the filter | — |
-| `carbon_black_cloud` | inline | Lucene, `(<query>) AND NOT (…)` | — |
-| `graylog` | inline | Graylog search syntax, `(<query>) AND NOT (…)` | — |
-| `exabeam` | inline | EQL, every `sequences[].query` | — |
-| `google_secops` | inline | YARA-L, the `events` section | — |
-| `elastic` | **native** | items of the rule's `rule_default` exception list | inline for `esql` **(unverified)** |
-| `sysdig` | **native** | Falco `exceptions` of the deployed rule | — |
-| `datadog` | inline | Datadog search syntax, every `queries[].query` | native: a suppression rule with `data_exclusion_query` |
-| `harfanglab` | unsupported | — (Sigma: native whitelist **(unverified)**) | — |
-| `bitdefender` | unsupported | — | — |
+| Platform | Mode | Where it lands |
+|----------|------|----------------|
+| `sentinel` | inline | KQL, after `query` |
+| `microsoft_defender` | inline | KQL, after `query` |
+| `splunk` | inline | SPL, after `query` |
+| `sentinel_one` | inline | S1QL: `single_event.query`; with `correlation`, every `sub_queries[].query` |
+| `crowdstrike` | inline | CQL, after the filter |
+| `carbon_black_cloud` | inline | Lucene, `(<query>) AND NOT (…)` |
+| `graylog` | inline | Graylog search syntax, `(<query>) AND NOT (…)` |
+| `exabeam` | inline | every `sequences[].query` |
+| `google_secops` | inline | YARA-L, the `events` section |
+| `datadog` | inline | Datadog search syntax, every `queries[].query` |
+| `elastic` | native | items of the rule's `rule_default` exception list; `esql` rules inline until probed **(unverified)** |
+| `sysdig` | native | Falco `exceptions` of the deployed rule |
+| `harfanglab` | unsupported | — (a per-rule Sigma whitelist **(unverified)**) |
+| `bitdefender` | unsupported | — |
 
-A tenant chooses between the modes a platform allows with `exclusions_mode` in its `[tenants.setup]` table. A mode the platform does not allow is a configuration error.
+One mode per platform, not a tenant choice: two modes for one platform would mean two behaviours to test, document and explain on expiry. Inline is the default because it needs no vendor object and no state of its own. Native is used only where the vendor has a per-rule object that shows the exclusion to the analyst in the console.
 
-An exclusion applicable to a block whose mode is `unsupported` fails `validate` with `exclusion_unsupported` and fails that tenant's deploy. It is never dropped silently.
+An applicable exclusion on an `unsupported` platform fails `validate` with `exclusion_unsupported` and fails that tenant's deploy. A workspace exclusion whose `match` names an unsupported platform fails the same way. It is never dropped silently.
 
 #### 4.2 Inline: the compiled filter per language
 
-Each language spec owns its string escaping (KQL's is `kql_string` today). The table gives the negated form and each operator's condition; `F` is the field, `v` the escaped value.
+Each language spec owns its string escaping (KQL's is `kql_string` today). `F` is the field, `v` the escaped value, `E1`, `E2` the compiled exclusions.
 
-| Language | Negated filter appended | `is` | `any` | `contains` | `starts_with` / `ends_with` | `matches` | `cidr` | `exists: true` |
-|----------|------------------------|------|-------|------------|-----------------------------|-----------|--------|----------------|
-| KQL | `\| where not((E1) or (E2))` | `F =~ v` | `F in~ (v, …)` | `F contains v` | `F startswith v` / `F endswith v` | `F matches regex v` | `ipv4_is_in_any_range(F, v, …)` | `isnotempty(F)` |
-| SPL | `\| search NOT ((E1) OR (E2))` | `F=v` | `F IN (v, …)` | `F=*v*` | `F=v*` / `F=*v` | `\| where NOT match(F, v)` ³ | `\| where NOT cidrmatch(v, F)` ³ | `F=*` |
-| S1QL | `(<query>) AND NOT ((E1) OR (E2))` | `F = v` | `F in (v, …)` | `F contains v` | `F starts with` / `ends with` **(unverified)** | `F matches v` **(unverified)** | unsupported | `F exists` **(unverified)** |
-| CQL (LogScale) | `\| !((E1) or (E2))` **(unverified)** | `F = v` | `in(field=F, values=[v, …])` | `F = *v*` | `F = v*` / `F = *v` | `F = /v/` | `cidr(F, subnet=[v, …])` | `F = *` |
-| Lucene (CBC, Graylog) | `(<query>) AND NOT ((E1) OR (E2))` | `F:v` | `F:(v OR …)` | `F:*v*` | `F:v*` / `F:*v` | `F:/v/` | Graylog `F:"v"` on an IP field; CBC unsupported | `_exists_:F` |
-| Kibana KQL | (native, see [4.6](#46-native-objects)) | | | | | | | |
-| ES\|QL | `\| WHERE NOT ((E1) OR (E2))` | `TO_LOWER(F) == v` | `TO_LOWER(F) IN (v, …)` | `F LIKE "*v*"` | `F LIKE "v*"` / `"*v"` | `F RLIKE v` | `CIDR_MATCH(F, v, …)` | `F IS NOT NULL` |
-| EQL (Exabeam) | `(<query>) AND NOT ((E1) OR (E2))` | `F = v` | `F IN (v, …)` | `contains(F, v)` | `startsWith` / `endsWith` | `F = /v/` | `CIDR(F, v)` **(unverified)** | `exists(F)` |
-| YARA-L | a line `not ((E1) or (E2))` at the end of `events` | `F = v nocase` | `F = v nocase or …` | `strings.contains(F, v)` | `strings.starts_with` / `strings.ends_with` | `re.regex(F, v)` | `net.ip_in_range_cidr(F, v)` | `F != ""` |
-| Datadog | `(<query>) -((E1) OR (E2))` | `F:v` | `F:(v OR …)` | `F:*v*` | `F:v*` / `F:*v` | unsupported | `CIDR(F, v)` | `F:*` |
+| Language | Negated filter | `is` | `is` (list) | `contains` | `starts_with` / `ends_with` | `cidr` |
+|----------|----------------|------|-------------|------------|-----------------------------|--------|
+| KQL | `\| where not((E1) or (E2))` | `F =~ v` | `F in~ (v, …)` | `F contains v` | `F startswith v` / `F endswith v` | `ipv4_is_in_any_range(F, v, …)` |
+| SPL | `\| search NOT ((E1) OR (E2))`; with `cidr`, that exclusion in `\| where NOT (…)` ³ | `F=v` | `F IN (v, …)` | `F=*v*` | `F=v*` / `F=*v` | `cidrmatch(v, F)` ³ |
+| S1QL | `(<query>) AND NOT ((E1) OR (E2))` | `F = v` | `F in (v, …)` | `F contains v` | **(unverified)** | unsupported |
+| CQL (LogScale) | `\| !((E1) or (E2))` **(unverified)** | `F = v` | `in(field=F, values=[v, …])` | `F = *v*` | `F = v*` / `F = *v` | `cidr(F, subnet=[v, …])` |
+| Lucene (CBC, Graylog) | `(<query>) AND NOT ((E1) OR (E2))` | `F:v` | `F:(v OR …)` | `F:*v*` | `F:v*` / `F:*v` | Graylog `F:"v"` on an IP field; CBC unsupported |
+| ES\|QL | `\| WHERE NOT ((E1) OR (E2))` | `TO_LOWER(F) == v` | `TO_LOWER(F) IN (v, …)` | `TO_LOWER(F) LIKE "*v*"` | `LIKE "v*"` / `"*v"` | `CIDR_MATCH(F, v, …)` |
+| Exabeam | `(<query>) AND NOT ((E1) OR (E2))` | `F = v` | `F IN (v, …)` | `contains(F, v)` | `startsWith` / `endsWith` | **(unverified)** |
+| YARA-L | a line `not ((E1) or (E2))` at the end of `events` | `F = v nocase` | `(F = v nocase or …)` | `strings.contains(strings.to_lower(F), v)` | `strings.starts_with` / `strings.ends_with` on `to_lower` | `net.ip_in_range_cidr(F, v)` |
+| Datadog | `(<query>) -((E1) OR (E2))` | `F:v` | `F:(v OR …)` | `F:*v*` | `F:v*` / `F:*v` | `CIDR(F, v)` |
 
-³ `search` cannot express `matches` or `cidr`. An exclusion with such a condition is compiled whole, every condition of it, into a second stage, `| where NOT ((E3) OR …)`, using `match`, `cidrmatch`, `like` and `lower`. The split is by exclusion, never by condition: `not (E1 or E2 or E3)` is `not (E1 or E2) and not E3`, so the two stages are still the one disjunction.
+Values compared without case are lowered by the compiler where the language compares lowered text (ES\|QL, YARA-L string functions); Lucene and Datadog compare as the field is indexed, which on keyword fields is the vendor's own normalisation, stated in each platform spec.
 
-An operator marked unsupported fails with `exclusion_operator_unsupported`, naming the platform and the operators it supports. A row marked **(unverified)** ships as unsupported until its probe passes.
+³ `search` cannot express `cidr`. An exclusion with a `cidr` condition is compiled whole into a second stage, `| where NOT ((E3) OR …)`, using `cidrmatch` and `lower`. The split is by exclusion, never by condition: `not (E1 or E2 or E3)` is `not (E1 or E2) and not E3`.
 
-For YARA-L, `field` MUST start with an event variable of the `events` section (`$e.principal.hostname`) (`exclusion_field_variable`). For Datadog and Exabeam, a condition applies to every query or sequence unless the exclusion sets `queries` (Datadog: query names) or `sequences` (Exabeam: sequence names), a platform-specific key listed in each platform spec.
+A row marked **(unverified)** ships as `exclusion_operator_unsupported` until its probe passes. For YARA-L, `field` MUST start with an event variable of the `events` section (`exclusion_field`). For Datadog and Exabeam, the filter goes into every query or sequence of the rule.
 
-#### 4.3 Case
+Every compiled query passes the platform's offline language check, as the base query does. A failure is `exclusion_query`, reported on the exclusion's `name` and the tenant, not on the rule.
 
-`case: insensitive` is the default because detection fields (host names, account names, paths) are compared without case on most platforms and by most analysts. A language that cannot compare without case for an operator compiles the sensitive form only when the exclusion says `case: sensitive`; otherwise it fails with `exclusion_operator_unsupported`. The compile tables list the insensitive form; the sensitive forms (`==`, `in`, `contains_cs`, …) are in each language spec.
+#### 4.3 Raw filters
 
-#### 4.4 Raw filters
+`raw` keeps what Sentinel and Defender authors write today and covers what five operators cannot (a join against a watchlist, a computed column). It exists only in a rule, in the block's language, and is held to two checks:
 
-`raw` keeps what Sentinel and Defender authors write today and covers what `match` cannot express (a join against a watchlist, a computed column). It is held to two checks:
+1. **It is a filter.** The engine parses it in place and checks that it only removes rows: KQL `where`, `filter`, `search` and `join kind=leftanti`; SPL `search`, `where` and `regex`; a boolean term for Lucene, Datadog, S1QL and Exabeam; a boolean expression for YARA-L `events`. Anything else is `exclusion_not_a_filter`.
+2. **It parses in place**, as 4.2's last paragraph says.
 
-1. **It is a filter.** The engine parses the compiled query and checks that the raw part only removes rows: KQL `where`, `filter`, `search`, and `join kind=leftanti`; SPL `search`, `where`, `regex`; a boolean term for Lucene, Datadog, S1QL and EQL; a boolean expression for YARA-L `events`. Anything else is `exclusion_not_a_filter` (error).
-2. **It parses in place.** The query compiled for each tenant passes the platform's offline language check, as the base query does. A failure is reported on the exclusion's `id` and tenant, not on the rule.
+`let` (KQL, with `raw` only) is kept with stricter rules: a name two applicable exclusions bind to different values, or that the base query declares, is `exclusion_let`; so is a value that is not a string, number or boolean.
 
-`raw` as a string applies to the block's own language. In the catalog, which may select rules of several platforms, `raw` is a map from platform id to text; a selected platform with no entry skips the exclusion with `exclusion_no_match_for_platform` (warning).
+#### 4.4 Native objects
 
-`let` (KQL, with `raw` only) is kept with stricter rules: a name two applicable exclusions bind to different values, or that the base query declares, is `exclusion_let_conflict` (error); a value that is not a string, number or boolean is `exclusion_let_type` (error) instead of being dropped.
+Native mode writes one vendor object per (exclusion, rule, tenant), owned by opentide:
 
-#### 4.5 Lists
-
-`in_list: <name>` refers to a list the tenant manages on the platform, so that a value can be added between releases without a deploy. The tenant maps the name in its setup (`[tenants.setup.exclusion_lists]`), and the compiler emits the platform's own reference:
-
-| Platform | List object | Compiled condition |
-|----------|-------------|--------------------|
-| `sentinel` | watchlist | `F in~ ((_GetWatchlist("name") \| project SearchKey))` |
-| `splunk` | lookup | `[\| inputlookup name \| fields F]` inside the `NOT` |
-| `elastic` | value list | entry `type: list` with the list's id |
-| `google_secops` | reference list | `F in %name nocase` |
-| `exabeam` | context table **(unverified)** | — |
-| others | — | `exclusion_operator_unsupported` |
-
-A list name the tenant does not map is `exclusion_unknown_list` (error). opentide never creates, reads or writes the list's values: the list is tenant data, outside the rule's lifecycle, and its use is shown in the plan.
-
-#### 4.6 Native objects
-
-Native mode writes a vendor object per (exclusion, rule, tenant). Its ownership rules are the same on each platform:
-
-- The object is **owned by opentide**: its id or name carries the prefix `opentide-` and the exclusion `id`. Deploy creates, updates and deletes owned objects only. An object an analyst added in the console is never read, changed or removed.
-- Removing an exclusion from code, or its expiry, deletes the owned object on the next deploy of the rule.
-- `DISABLEMENT` leaves the objects in place; `DELETION` of the rule deletes them first.
-- The object carries `reason` as its description or comment, and `expires` as the vendor expiry where the vendor has one.
+- Its id or name is `opentide-<name>` (Falco: `opentide_<name>`). Deploy creates, updates and deletes owned objects only. An object an analyst added in the console is never read, changed or removed.
+- An exclusion removed from the repository, disabled, or expired is deleted from the vendor on the rule's next deploy. `DISABLEMENT` of the rule leaves the objects in place; `DELETION` deletes them first.
+- The object carries `reason` as its description, and `expires` as the vendor's own expiry where the vendor has one, so that the vendor stops applying it on time even if no deploy runs.
 
 | Platform | Object | Key fields | Vendor expiry |
 |----------|--------|------------|---------------|
-| `elastic` | exception list item in the rule's `rule_default` list (created with the rule if absent), `item_id: opentide-<id>` | `entries`: one `match` / `match_any` / `wildcard` / `exists` / `list` entry per condition, `operator: included`; `comments: [reason]` | `expire_time` |
-| `sysdig` | Falco exception on the deployed rule, `name: opentide_<id>` | `fields`, `comps`, `values` (tuple form, one row) | none: deploy removes it |
-| `datadog` (native mode) | suppression rule, `name: opentide-<rule uuid>-<id>`; its id kept in [deployment state](../specs/deployment-state.md) under `platforms.datadog.<tenant>.exclusions.<id>` | `rule_query: ruleId:<id>`, `data_exclusion_query`: the conditions, `description: reason` | `expiration_date` |
+| `elastic` | exception list item in the rule's `rule_default` list (created with the rule if absent), `item_id: opentide-<name>` | one `match` / `match_any` / `wildcard` entry per condition, `operator: included`; `comments: [reason]` | `expire_time`: the end of `expires`, UTC |
+| `sysdig` | Falco exception on the deployed rule, `name: opentide_<name>` | `fields`, `comps`, `values` (tuple form, one row) | none: the hygiene job's redeploy removes it |
 
-`exceptions` on Elastic and `exceptions` on Sysdig keep their meaning: lists or exceptions the author manages directly. They are not exclusions in the sense of this RFC (no tenant, no lifecycle) and stay as they are.
+Elastic `exceptions` and Sysdig `exceptions` keep their meaning: lists or exceptions the author manages directly, with no tenant and no expiry. They are not exclusions in the sense of this RFC.
 
 ### 5. Where exclusions live
 
-#### 5.1 On the block
+#### 5.1 In the rule
 
-`configurations.<platform>.exclusions` is a shared key of every block (list of `Exclusion`). A block exclusion is part of the rule: reviewed with it, versioned with it. It is the right place for an exclusion that is **detection knowledge** ("this technique is also used by the Windows Update agent, here is how to tell") and for an exclusion of one tenant that the rule's owners accept to carry.
+`configurations.<platform>.exclusions` is a shared key of every block: a list of entries. `match` is a list of conditions, in the block's language. `tenants` (a list of tenant names) narrows the entry; without it, it applies to every tenant the block reaches.
 
-A block exclusion with no `tenants` is the base query's own tuning in a reviewable, measurable form; sharing exports it ([Sharing](#8-sharing-and-docs)).
+This is the place for **detection knowledge** (an exclusion with no `tenants`, no expiry required, shared with the rule) and for a tenant exclusion that only this rule needs and the rule's owners accept to carry.
 
-#### 5.2 In the catalog
+#### 5.2 In `exclusions.toml`
 
-An `exclusion::1.0` object is a YAML file under `paths.objects.exclusion` (default `objects/exclusions/`). It is the right place for **tenant knowledge**: it can live in a directory the tenant's owners review (`CODEOWNERS`), it is never exported, and one entry can select many rules.
+`.opentide/configurations/exclusions.toml` holds `[[exclusions]]` entries. It is configuration, not an object: it is merged across the [configuration layers](../specs/configuration.md#merge-layers) entry by entry on `name`, exactly as `backtest.toml` merges `[[exceptions]]` (a later layer's entry of the same name replaces it whole, in place), so an MSSP's parent instance and a customer's workspace each contribute their own. In CI it is read from the trusted configuration, as `backtest.toml` is.
 
-```yaml
-schema: exclusion::1.0
-id: fabrikam-vuln-scanner
-reason: The Qualys scanner probes every host weekly from 10.20.0.0/24.
-owner: fabrikam-soc
-ticket: https://tickets.example/FAB-3121
-created: 2026-12-04
-expires: 2027-03-31
-tenants: [fabrikam]
-rules:                      # selectors; a rule is selected when every given selector matches it
-  platforms: [sentinel, microsoft_defender, splunk]
-  tags: [network-scan, discovery]
-  # uuids: [...]  objectives: [...]
-match:
-  sentinel:
-    - field: SourceIP
-      cidr: 10.20.0.0/24
-  microsoft_defender:
-    - field: RemoteIP
-      cidr: 10.20.0.0/24
-  splunk:
-    - field: src_ip
-      cidr: 10.20.0.0/24
+This is the place for **tenant knowledge**: the file can have its own reviewers, it is never exported, and one entry reaches every rule it targets.
+
+`match` is a table keyed by platform id, each value a list of conditions in that platform's language, because field names are not portable. **The platforms an entry applies to are exactly the keys of its `match`**: there is no separate platform selector to disagree with them.
+
+`conditions` targets rules with the guard of [modifiers](../specs/modifiers.md#guard-conditions):
+
+| Condition | Type | Holds when |
+|-----------|------|------------|
+| `rules` | non-empty list of rule UUIDs | the rule's `metadata.uuid` is listed |
+| `flags` | non-empty list[string] | the block's `flags` share at least one item with the list |
+| `tenants` | non-empty list[string] | the tenant is listed; each name MUST be configured for at least one platform of `match` |
+| `status` | non-empty list[string] | the block's status is listed; each MUST be a status `deployment.toml` defines |
+
+An entry applies when every condition it gives holds, and a condition holds when any of its values does. `rules` or `flags` is required (`exclusion_targets`): an exclusion for every rule of a platform would compile a field into queries that may not have it, which KQL refuses at deploy and the other languages silently ignore. A tenant-wide vendor setting is not an exclusion. An entry that targets no rule is `exclusion_unused` (warning).
+
+`flags` is the intended handle: a rule author marks the rules that share a shape (`network-scan`, `process-creation`, `admin-tools`), and a tenant's exclusions target the flag. A modifier cannot edit `flags`, so the targeting is decided by the rule, not by another configuration file.
+
+The file also carries the hygiene settings:
+
+```toml
+[settings]
+max_lifetime = "365d"   # the longest expiry allowed when an entry is added or changed
+warn_before  = "14d"    # the hygiene job lists an entry from this many days before it expires
 ```
-
-In the catalog, `match` (and `raw`) is a map from platform id to conditions, because field names are not portable between platforms. A selected platform with no entry is skipped with `exclusion_no_match_for_platform` (warning).
-
-Selectors:
-
-| Key | Type | Selects a rule whose … |
-|-----|------|------------------------|
-| `uuids` | list[uuid] | `metadata.uuid` is listed |
-| `objectives` | list[uuid] | objective is listed |
-| `tags` | list[string] | tags include one of these |
-| `platforms` | list[platform id] | block for that platform exists and is enabled |
-
-At least one of `uuids`, `objectives` and `tags` is required (`exclusion_selector_empty`): a catalog exclusion that would apply to every rule of a platform is a tenant-wide vendor setting, not an exclusion. A catalog entry that selects no rule is `exclusion_selects_nothing` (warning).
 
 #### 5.3 Composition
 
-For one (rule, platform, tenant), the applicable exclusions are the block's, then the catalog's, each in `id` order. Ids are unique across both: a catalog id equal to a block id of a selected rule is `exclusion_duplicate_id` (error). The order changes nothing in the compiled meaning ([Semantics](#semantics)); it fixes the compiled text, so that goldens and diffs are stable.
+For one (rule, platform, tenant), the applicable exclusions are the rule's, then the file's, each in `name` order. A name used by both for one rule and platform is `exclusion_duplicate`. The order changes nothing in meaning ([3](#meaning)); it fixes the compiled text, so that goldens and diffs are stable.
 
-### 6. Tenants
+An exclusion applies only where the rule deploys: it never widens a block's own `tenants`. A tenant name in a rule exclusion MUST be configured for the block's platform; an unknown name is `exclusion_unknown_tenant`, naming the configured tenants. Today's silent no-op on a typo is the bug this closes.
 
-- Every name in `tenants` MUST be a tenant configured for that platform in the merged configuration. An unknown name is `exclusion_unknown_tenant` (error), naming the configured tenants. Today's silent no-op on a typo is the bug this closes.
-- The legacy key `tenant` (one string) is read as `tenants: [<name>]`. Setting both is `exclusion_shape`. An empty string, or `null`, means every tenant (the deploy compiler's behaviour today, now normative).
-- A preview or dry run with no tenant compiles for the [preview tenant](../specs/deployment.md): exclusions scoped to a tenant do not apply, those with no tenant do.
-- An exclusion applies only where the rule deploys: it cannot widen the block's own `tenants`.
+A dry run with no tenant compiles for the [preview tenant](../specs/deployment.md): tenant-scoped exclusions do not apply, the others do.
 
-### 7. Lifecycle
+### 6. Sharing and docs
 
-`deployment.toml` gains a policy table. The defaults:
+- [Sharing](../specs/sharing.md) MUST strip from a shared rule every rule exclusion that sets `tenants`. Rule exclusions without `tenants` are detection logic and are shared. `exclusions.toml` is configuration, which sharing never exports.
+- Generated rule docs list rule exclusions without `tenants` in full, and for tenant-scoped and workspace exclusions only their count per tenant.
 
-```toml
-[exclusions]
-require_owner   = { catalog = true,  block = false }
-require_expiry  = { catalog = true,  block = false }
-max_lifetime    = "365d"      # expires - today, at validate; null for no limit
-warn_before     = "14d"       # exclusion_expiring from this many days before expires
-on_expiry       = "drop"      # drop | keep
+### 7. Expiry
+
+The date has to mean something on the tenant, not only in the repository. An inline exclusion is text inside the deployed query: it keeps hiding matches until the rule is deployed again, whatever its `expires` says. So expiry has three parts, each with one owner.
+
+#### 7.1 Dates
+
+- `expires` is the last day the exclusion applies, inclusive, in UTC.
+- **Deploy is the only place the date decides anything.** An exclusion is applied by a deploy run on date `d` when `d <= expires`. The run's date is read once, at its start, and is the same for every rule and tenant of the run. A dry run uses the same date, so the plan shows what the deploy will do.
+- `validate` checks the date against the calendar only to help: `exclusion_expiring` (warning) inside `warn_before`, `exclusion_expired` (warning) after it. Neither fails a pull request. A pull request that touches nothing related never turns red because a day passed; the hygiene job ([7.3](#73-the-exclusions-hygiene-job)) owns what the calendar does.
+- `max_lifetime` bounds a new or changed `expires`: `validate` compares it with the date of the pull request's head commit, so the check is reproducible for a given commit, and an entry over the horizon is `exclusion_lifetime` (error). An entry not changed since an earlier commit is not re-checked: a policy tightened later does not fail old entries, the hygiene job lists them.
+- Renewing is editing `expires` (and, by convention, `ticket`) in a pull request. Removing is deleting the entry.
+
+#### 7.2 Deployment state records what was applied
+
+Deploy records, in each rule's deployment-state shard, per platform and tenant, the exclusions it applied:
+
+```json
+"exclusions": [
+  {"name": "build-agents-encoded-ps", "source": "rule", "expires": "2027-06-30", "digest": "sha256:…"},
+  {"name": "fabrikam-qualys-scanner", "source": "workspace", "expires": "2027-03-31", "digest": "sha256:…"}
+]
 ```
 
-- `validate` reports `exclusion_expiring` (warning) inside `warn_before`, and `exclusion_expired` (error) after `expires`. A pull request that does not touch the exclusion still fails, by design: someone renews it, with a reason, or removes it.
-- With `on_expiry = "drop"` (default), deploy does not apply an expired exclusion: the rule's next deploy re-arms the detection. `keep` applies it and warns; it exists for a workspace that adopts the policy on a backlog of exclusions without dates.
-- An inline exclusion only stops applying when the rule is redeployed. `opentide exclusions expire` selects the rules with an exclusion that expired since its last deploy, for a scheduled CI job to deploy. Native exclusions with a vendor expiry stop on the vendor's side as well.
-- `max_lifetime` bounds `expires` to a horizon; `exclusion_lifetime` (error) above it.
+`digest` is the hash of the compiled conditions, so a changed entry is a different record. The list is absent when none applied, sorted by `name`, and written by the same [write-back](../specs/deployment-state.md#continuous-integration) as the rest of the shard. With this record, whether a tenant still runs an expired exclusion is a question the repository answers, without reading the tenant and without the vendor's credentials.
 
-### 8. Sharing and docs
+#### 7.3 The exclusions hygiene job
 
-- [Sharing](../specs/sharing.md) MUST NOT export a catalog exclusion, and MUST strip from a shared rule every block exclusion that sets `tenants`. Block exclusions without `tenants` are detection logic and are shared.
-- Generated rule docs list block exclusions without `tenants` in full, and for tenant-scoped ones only their count per tenant. Catalog exclusions appear in the docs of the workspace they live in, never in exported docs.
+`opentide setup ci --exclusions` adds a scheduled job, `opentide-exclusions`, beside the [drift job](../specs/workspace.md#drift-job). Default schedule `30 0 * * *` UTC, so an exclusion stops within an hour of its last day ending. It runs on the default branch only, never on a push or a pull request, and runs:
+
+```text
+opentide --json exclusions hygiene --format markdown --output opentide-reports/exclusions.md
+```
+
+which does four things, in this order:
+
+1. **Re-arm.** From deployment state, find every (rule, platform, tenant) that carries an exclusion whose `expires` is before today, or whose `digest` no longer matches an applicable entry. Deploy those rules, narrowed to those tenants, from the default branch's tip, in the `RELEASE` strategy, with the production environment's credentials and lock (the same `resource_group`, Exclusive Lock or wait as the drift job). This is the deploy the next merge would have done: it sends what the repository says on this date, nothing more, so it needs no review of its own. A narrowed deploy applies every deploy rule (preflight, the write check, `max_changed_rules`) and never deletes a rule. Its state is written back as any production deploy's is. With `--no-exclusions-rearm` the job only reports.
+2. **Warn.** Open or update one issue labelled `opentide-exclusions` listing, grouped by `owner`, every entry inside `warn_before` (with its rules and tenants and days left), every entry over today's `max_lifetime` horizon, and every entry the re-arm could not remove (with the deploy error). Comment on each run while the list changes; close the issue when it is empty.
+3. **Clean up.** Open or update one pull request on the branch `opentide/exclusions-expired`, labelled `opentide-exclusions`, that deletes every expired entry from `exclusions.toml` and from the rules. The tenant no longer applies them (step 1); the pull request keeps the repository honest about it. A person merges it, or renews an entry instead. The job MUST NOT commit to the default branch.
+4. **Report.** Exit 0 when nothing expired is still deployed. Exit 1 when a re-arm failed, with the Markdown report written. Exit 2 for a usage or configuration error, with no report.
+
+Native exclusions with a vendor expiry (Elastic `expire_time`) stop on the vendor's side at the same moment, so the re-arm only deletes an object the vendor already ignores. Falco exceptions and every inline exclusion rely on the re-arm.
+
+The guarantee: an expired exclusion stops applying within one scheduled run of its last day, or the job fails and the issue says which rule, tenant and error. The [drift job](../specs/workspace.md#drift-job) is the second net: it compiles the tip on its own date, so an expired exclusion still on a tenant shows as drift, with the cause `exclusion_expired` on the finding.
+
+| `setup ci` option | Default | Effect |
+|-------------------|---------|--------|
+| `--exclusions` / `--no-exclusions` | off | Adds or removes the job. |
+| `--exclusions-schedule` | `30 0 * * *` | The cron. |
+| `--exclusions-rearm` / `--no-exclusions-rearm` | on | Off: report only, no deploy. |
+| `--exclusions-pr` / `--no-exclusions-pr` | on | Off: no clean-up pull request. |
+| `--exclusions-issue` / `--no-exclusions-issue` | on | Off: the job only fails and keeps its report. |
+
+Per provider, the job follows the drift job's file, permissions and lock, with `contents: write`, `pull-requests: write` and `issues: write` on GitHub, and with the production deploy job's environment (not `action: access`) on GitLab, because it deploys.
+
+### 8. Commands, plan and `--json`
+
+- **Plan and dry run.** Each (rule, tenant) row gains `exclusions: [{name, source: rule|workspace, mode, status: applied|expired|disabled, expires, reason}]`. A dry run shows the compiled query for each tenant whose query differs from the base, and for native mode the object it would write.
+- **`opentide exclusions list`** prints every entry with its source, tenants, owner, expiry, the rules it targets, and whether deployment state says it is applied. `--expiring 30d`, `--expired`, `--tenant`, `--rule`, `--owner`; `--json`.
+- **`opentide exclusions explain <rule> --tenant t`** prints the base query, each applicable exclusion, and the compiled result.
+- **`opentide exclusions hygiene`** is the job's command ([7.3](#73-the-exclusions-hygiene-job)); without `--rearm` it only reports, which is also how a person runs it locally.
+- **Backtest** ([RFC 0023](0023-backtesting-and-alert-budgets.md)) runs per tenant with exclusions compiled in and reports per exclusion the alerts it removed over the window. One that removed nothing is listed by the hygiene issue as a candidate for removal.
+- **MCP** `list_exclusions` and `explain_exclusions`; the authoring skill proposes an exclusion instead of editing the base query.
 
 ### 9. Diagnostics
 
 | Code | Level | Trigger | Example |
 |------|-------|---------|---------|
-| `exclusion_shape` | error | neither or both of `match` and `raw`; both `tenant` and `tenants`; an unknown key | `{reason: x}` |
-| `exclusion_missing_id` | warning | a block exclusion with no `id` | `{reason: x, raw: '\| where a'}` |
-| `exclusion_duplicate_id` | error | an id repeated in a block, in the catalog, or between them for one rule | two `id: scanner` |
-| `exclusion_condition_operator` | error | a condition with no operator or with two | `{field: A, is: x, any: [y]}` |
-| `exclusion_operator_unsupported` | error | an operator the platform's language cannot compile (in that case) | `cidr` on `carbon_black_cloud` |
-| `exclusion_unsupported` | error | an exclusion applicable to a platform whose mode is `unsupported` | any exclusion on `bitdefender` |
+| `exclusion_invalid` | error | a missing or unknown key; a bad `name`; a condition with no operator or two; an empty list; `raw` or `let` outside a rule; `match` and `raw` both or neither | `{name: x, reason: y}` |
+| `exclusion_duplicate` | error | a name repeated in a home, or used by both homes for one rule and platform | two `name: scanner` |
+| `exclusion_targets` | error | a workspace entry with neither `rules` nor `flags` | `conditions = {tenants = ["a"]}` |
+| `exclusion_unknown_tenant` | error | a tenant not configured for the platform | `tenants: [fabrikma]` |
+| `exclusion_unsupported` | error | an applicable exclusion on an `unsupported` platform | any exclusion on `bitdefender` |
+| `exclusion_operator_unsupported` | error | an operator the platform cannot compile without case, or not at all | `cidr` on `carbon_black_cloud` |
+| `exclusion_field` | error | a YARA-L field without an event variable of `events` | `field: principal.hostname` |
 | `exclusion_not_a_filter` | error | a `raw` part that does more than remove rows | `raw: '\| summarize count()'` |
+| `exclusion_let` | error | a `let` bound twice differently, declared by the base query, or not a scalar | `let: {x: [1]}` |
 | `exclusion_query` | error | the query compiled for a tenant fails the language check | `raw: '\| where ('` |
-| `exclusion_field_variable` | error | a YARA-L field without an event variable of `events` | `field: principal.hostname` |
+| `exclusion_missing_expiry` | error | no `expires` on an entry that needs one | a tenant-scoped rule exclusion without it |
+| `exclusion_lifetime` | error | a new or changed `expires` beyond `max_lifetime` | `expires: 2030-01-01` |
 | `exclusion_field_unknown` | warning | a field the platform's field catalogue, or the rule's log source `columns` ([RFC 0013](0013-visibility-logsource-is-a-dataset.md)), does not have | `field: DevcieName` |
-| `exclusion_field_not_in_output` | warning | inline, a field the language analysis knows is not in the query's output (after `summarize`, `stats`, `project`) | `field: AccountName` after `summarize by DeviceName` |
-| `exclusion_let_conflict` | error | a `let` name bound twice with different values, or declared by the base query | two `let: {x: …}` |
-| `exclusion_let_type` | error | a `let` value that is not a string, number or boolean | `let: {x: [1]}` |
-| `exclusion_unknown_tenant` | error | a tenant name not configured for the platform | `tenants: [fabrikma]` |
-| `exclusion_unknown_list` | error | `in_list` names a list the tenant does not map | `in_list: allowlist` |
-| `exclusion_selector_empty` | error | a catalog entry with no `uuids`, `objectives` or `tags` | `rules: {platforms: [splunk]}` |
-| `exclusion_selects_nothing` | warning | a catalog entry that selects no rule | `tags: [no-such-tag]` |
-| `exclusion_no_match_for_platform` | warning | a selected platform has no `match` or `raw` entry in a catalog object | `match: {sentinel: …}` selecting a Splunk rule |
-| `exclusion_missing_owner` | error | policy requires `owner` | catalog entry without `owner` |
-| `exclusion_missing_expiry` | error | policy requires `expires` | catalog entry without `expires` |
-| `exclusion_lifetime` | error | `expires` beyond `max_lifetime` | `expires: 2030-01-01` |
+| `exclusion_unused` | warning | a workspace entry that targets no rule | `flags = ["no-such-flag"]` |
 | `exclusion_expiring` | warning | `expires` within `warn_before` | — |
-| `exclusion_expired` | error | `expires` is past | — |
+| `exclusion_expired` | warning | `expires` is past (deploy no longer applies it) | — |
 
 Each code gets a page under `diagnostics/`, as the other codes do.
 
-### 10. Commands, plan and `--json`
-
-- **Plan and dry run.** Each (rule, tenant) row gains `exclusions: [{id, source: block|catalog, mode, status: applied|expired|disabled|skipped, reason}]`. A dry run shows the compiled query for each tenant whose query differs from the base (today's behaviour for Sentinel and Defender, extended), and for native mode the object it would write.
-- **`opentide exclusions list`** prints every exclusion with its source, tenants, owner, expiry and the rules it applies to. `--expiring 30d`, `--expired`, `--tenant`, `--rule`, `--owner`; `--json`.
-- **`opentide exclusions expire`** prints, or with `--deploy` deploys, the rules whose exclusions expired since they were last deployed ([Lifecycle](#7-lifecycle)).
-- **`opentide exclusions explain <rule> --tenant t`** prints the base query, each applicable exclusion, and the compiled result.
-- **Backtest** ([RFC 0023](0023-backtesting-and-alert-budgets.md)) runs per tenant with exclusions compiled in, and reports per exclusion the alerts it removed over the window. An exclusion that removed nothing over the window is reported as `stale`, a candidate for removal.
-- **MCP** `list_exclusions` and `explain_exclusions`; the authoring skill learns to propose an exclusion instead of editing the base query.
-
-### 11. Compatibility and upgrade path
+### 10. Compatibility and upgrade path
 
 | Today | After | Action |
 |-------|-------|--------|
-| Sentinel / Defender `exclusions[]` with `query`, `reason`, `tenant`, `let` | `query` is read as `raw`, `tenant` as `tenants` | None: compiles to the same text, byte for byte, except the escaping fix of [Motivation 9](#problems). `opentide migrate` rewrites to `raw` and `tenants` and adds `id`. |
-| an exclusion with a misspelled `tenant` | `exclusion_unknown_tenant` | Fix the name. This is the one change an existing workspace sees fail. |
-| a `let` value that is a list or map | `exclusion_let_type` | Make it a string, or move it to `match`. |
-| Elastic `exceptions` | unchanged | — |
-| Sysdig `exceptions` | unchanged | — |
+| Sentinel / Defender `exclusions[]` with `query`, `reason`, `tenant`, `let` | read as `raw`, `tenants: [tenant]`, `let` | `opentide migrate` rewrites the keys and adds `name` (`legacy-<index>`). Compiles to the same text, byte for byte, except the escaping fix of [Problem 8](#problems). |
+| a tenant-scoped legacy exclusion without owner or expiry | `exclusion_invalid` (owner), `exclusion_missing_expiry` | `opentide migrate --exclusions-owner <team> --exclusions-expire-in <days>` fills both explicitly; migrate never invents them. This is the breaking change: tenant tuning must now have an owner and an end. |
+| a legacy exclusion with no tenant | needs `owner` only | migrate fills `owner` from `--exclusions-owner`. |
+| a misspelled `tenant` | `exclusion_unknown_tenant` | Fix the name. |
+| a `let` value that is a list or map | `exclusion_let` | Make it a string, or move it to `match`. |
 | a raw fragment that is not a filter | `exclusion_not_a_filter` | Move the logic into `query`: it was never an exclusion. |
+| Elastic and Sysdig `exceptions` | unchanged | — |
 
 The two KQL compilers become one: `opentide-compile` keeps the compiler, the analysis calls it, and `opentide-kql::compile_kql_query` is removed.
 
 Rollout, each step shippable alone:
 
-1. The shared model, `id`, `tenants`, lifecycle keys and the tenant check on Sentinel and Defender, with `raw` only (no new platform).
-2. `match` on Sentinel and Defender (KQL), and the `exclusion_*` codes in `validate`.
-3. Inline on SPL, Lucene (CBC, Graylog), ES\|QL, Datadog, YARA-L, EQL, CQL, S1QL, each with its compiled-query goldens, as its **(unverified)** rows are probed.
-4. Native on Elastic and Sysdig; Datadog native mode.
-5. The catalog (`exclusion::1.0`), selectors, sharing and docs rules.
-6. `opentide exclusions`, MCP tools, backtest per-exclusion counts.
+1. The entry (`name`, `owner`, `expires`, `tenants`), `raw` on Sentinel and Defender, the date rule at deploy, the state record, and the codes.
+2. `match` on Sentinel and Defender (KQL).
+3. `exclusions.toml`, its targeting and merge, `opentide exclusions list` and `explain`.
+4. The hygiene job and `opentide exclusions hygiene`; drift's `exclusion_expired` cause.
+5. Inline on SPL, Lucene (CBC, Graylog), ES\|QL, Datadog, YARA-L, Exabeam, CQL, S1QL, each with its goldens, as its **(unverified)** rows are probed.
+6. Native on Elastic and Sysdig.
+7. Backtest per-exclusion counts, MCP tools, sharing and docs rules.
 
-### 12. Test plan
+### 11. Test plan
 
-- **Compiler goldens.** For every inline language: one golden per operator, `case`, a two-exclusion disjunction, an exclusion with three conditions, and an escaping case per language (quotes, backslashes, wildcards, newlines). Each compiled query also passes the language's offline check.
-- **Equivalence.** For KQL, SPL and ES\|QL, a property test evaluates `base and not (E1 or … or En)` over generated rows in a reference evaluator and the compiled query over the same rows through the analysis engine's evaluator where one exists, and compares.
-- **Native.** Request goldens for the Elastic item, the Falco exception and the Datadog suppression rule; a cassette test per platform for create, update, delete on removal, untouched console-created objects, and `DELETION` of the rule.
+- **Compiler goldens.** For every inline language: one golden per operator, the list form of `is` and `cidr`, a two-exclusion disjunction, an exclusion with three conditions, and an escaping case (quotes, backslashes, wildcards, newlines). Each compiled query also passes the language's offline check.
+- **Equivalence.** For KQL, SPL and ES\|QL, a property test evaluates `base and not (E1 or … or En)` over generated rows in a reference evaluator, and the compiled query over the same rows through the analysis engine's evaluator where one exists, and compares.
+- **Native.** Request goldens for the Elastic item and the Falco exception; a cassette test per platform for create, update, delete on removal, delete on expiry, untouched console-created objects, and `DELETION` of the rule.
+- **Dates.** A clock-injected test: the last day applies, the next day does not; a dry run and a deploy of one run agree; `validate` with an expired entry exits 0 with `exclusion_expired`; `exclusion_lifetime` uses the head commit's date.
+- **State and hygiene.** Fixtures of deployment state with applied exclusions; `exclusions hygiene` selects exactly the (rule, tenant) pairs with an expired or changed record, deploys them narrowed, writes the state back, and produces the issue and the clean-up diff; a re-arm failure exits 1 with the report.
+- **Merge.** `exclusions.toml` across the bundled, workspace and parent layers merges on `name` as `backtest.toml` does.
 - **Compatibility.** Every existing Sentinel and Defender fixture compiles to the same text as today, except the `let`-escaping case, which gets its own regression test.
-- **Diagnostics.** One invalid fixture per code under `fixtures/invalid/`, checked by `scripts/validate.py`.
-- **Lifecycle.** A clock-injected test for `exclusion_expiring`, `exclusion_expired`, `on_expiry = drop` and `keep`, and `exclusions expire`.
-- **Sharing.** A MISP export of a rule with a tenant-scoped exclusion and a selected catalog exclusion contains neither.
+- **Diagnostics.** One invalid fixture per code under `fixtures/exclusions/invalid/`, checked by `scripts/validate.py`.
+- **Sharing.** A MISP export of a rule with a tenant-scoped rule exclusion and a targeting workspace exclusion contains neither.
 
 ## Drawbacks
 
-- **More surface.** A shared object, a new object family, a policy table, twenty-three codes and a command. The single `raw` fragment was simple; this is not.
-- **Inline expiry needs a redeploy.** Inline exclusions only stop when the rule is redeployed; the `exclusions expire` job is one more thing to schedule.
-- **Native ownership is new state.** Owned Elastic items and Datadog suppression rules are objects opentide must find, compare and delete, with the drift questions that brings.
-- **Per-platform `match` in the catalog.** Field names are not portable, so a catalog entry for three platforms states its condition three times. A portable form needs a field vocabulary this RFC does not define.
-- **Mandatory expiry is friction.** Some exclusions are permanent (a domain controller is always a domain controller). The policy allows `null` for block exclusions and a long `max_lifetime`; teams still have to renew.
+- **The hygiene job deploys on a schedule.** It writes to production without a merge. It only ever sends what the default branch says on that date, holds the deploy lock, and can be set to report only; but a team that wants every production write to follow a merge has to choose between that and an expired exclusion staying live until the next merge.
+- **Per-platform `match` in the file.** Field names are not portable, so an entry for three platforms states its condition three times. A portable form needs a field vocabulary this RFC does not define.
+- **Five operators.** Some real exclusions need a regex or a lookup. They are written as `raw` in the rule, in one language, which is deliberate friction.
+- **Mandatory expiry on tenant tuning.** Some exclusions are permanent for a tenant (a domain controller is always one). They are renewed once a year with a reason, or, when they hold for every tenant, written as detection knowledge in the rule.
+- **More state.** Deployment state grows a list per rule and tenant.
 
 ## Alternatives
 
-- **Keep `exclusions` KQL-only and add a raw fragment per platform.** Cheapest; repeats problems 2, 3, 5 and 6 on twelve more platforms, and cannot be checked or measured.
-- **A portable predicate over a common field vocabulary (ECS or OCSF names).** Lets one catalog entry cover every platform. Rejected for this RFC: opentide has no field vocabulary per platform, and a wrong mapping silently excludes nothing. It is a natural follow-up once log source `columns` ([RFC 0013](0013-visibility-logsource-is-a-dataset.md)) carry a normalised name.
-- **Entity-based exclusions** (`entity: {kind: host, value: build-agent-01}`) resolved through each rule's entity mappings. Attractive for the common case; only Sentinel, Defender and Elastic declare entities on the block today. Left for a later RFC.
-- **Native everywhere.** Most platforms have no per-rule exception object; tenant-wide suppressions (Defender alert tuning, Splunk notable suppressions, SecOps rule exclusions for curated detections, SentinelOne exclusions) act on all rules and are vendor settings, not rule content.
-- **Exclusions in tenant TOML.** Keeps tenant data in configuration. Rejected: configuration is not reviewed or validated as objects are, has no docs or lifecycle, and would mix secrets with detection content.
-- **Silently skip unsupported platforms.** Rejected by the platform spec rule that a missing capability is reported, never faked ([platforms](../specs/platforms/index.md#requirements)).
+- **An exclusion object family (`exclusion::1.0` under `objects/exclusions/`)**: this RFC's first draft. Rejected: an exclusion is tenant tuning, which the workspace already keeps in configuration (`[[modifiers]]`, `backtest.toml`, `drift.toml`); a new object family brings a schema, an index entry, docs pages and sharing rules for something that is never shared and has no identity outside its tenants. It also needed its own selector language where the modifier guard already exists.
+- **Naming the file `exceptions.toml`.** Rejected for `exclusions.toml`: "exception" already names three different things here (Elastic's block `exceptions`, Falco's block `exceptions`, and the budget `[[exceptions]]` of `backtest.toml`). The concept, the block key and the file share one word so that `exclusions` always means this contract.
+- **Exclusions as modifiers** (a `[modifiers.exclude]` table in each platform file). Reuses the guard, but scatters one tenant's tuning across fourteen platform files, and gives modifiers, which edit fields, a second job that edits queries. The file reuses the guard without the scatter.
+- **Expiry enforced by `validate`** (the first draft: `exclusion_expired` an error). Rejected: every pull request turns red on the morning an unrelated exclusion expires, and the tenant still runs the exclusion until someone redeploys. The failure lands on the wrong person and does not protect the tenant.
+- **Expiry enforced only by vendor expiry fields.** Only Elastic (and Datadog's suppressions) have one; eleven platforms would never expire.
+- **Expiry enforced by a clean-up pull request alone.** Keeps every production write behind a merge, but an unmerged pull request leaves the detection disarmed indefinitely: the failure mode is silent and fails open. The job opens the pull request too, after re-arming.
+- **A portable predicate over a common field vocabulary (ECS or OCSF names).** One entry for every platform. Deferred: opentide has no field vocabulary per platform, and a wrong mapping silently excludes nothing. A natural follow-up once log source `columns` ([RFC 0013](0013-visibility-logsource-is-a-dataset.md)) carry a normalised name.
+- **Native everywhere.** Most platforms have no per-rule exception object; tenant-wide suppressions (Defender alert tuning, Splunk notable suppressions, SentinelOne exclusions) act on all rules and are vendor settings, not rule content.
+- **A mode chosen per tenant** (the first draft's `exclusions_mode`). Rejected for one mode per platform: two behaviours to test and explain, for no case anyone asked for.
 
 ## Unresolved questions
 
 | Question | Position taken | Probe |
 |----------|----------------|-------|
 | Do Elastic ES\|QL rules accept exception lists? | inline for `esql` until confirmed | create an ES\|QL rule with a `rule_default` list on Kibana 8.x and 9.x and check the alerts |
-| Does LogScale CQL accept `!( … or … )` around a compound filter? | unsupported until confirmed; per-condition negation only | run the compiled filter in a Next-Gen SIEM correlation rule preview |
-| Which S1QL operators exist for `starts with`, `ends with`, regex and existence in STAR rules? | unsupported until confirmed | compile each against Deep Visibility on a test console |
-| Can a HarfangLab whitelist be scoped to one Sigma rule through the API, with criteria? | `unsupported` | read the `WhitelistRule` API schema on a test instance |
+| Does LogScale CQL accept `!( … or … )` around a compound filter? | unsupported until confirmed | run the compiled filter in a Next-Gen SIEM correlation rule preview |
+| Which S1QL operators exist for `starts with` and `ends with` in STAR rules? | unsupported until confirmed | compile each against Deep Visibility on a test console |
+| Does Exabeam's query language have a CIDR test? | unsupported until confirmed | compile `cidr` against a test tenant |
+| Can a HarfangLab whitelist be scoped to one Sigma rule through the API? | `unsupported` | read the `WhitelistRule` API schema on a test instance |
 | Can a GravityZone exclusion rule be limited to one custom detection rule? | `unsupported` | create an exclusion rule with a `detection` filter and test |
-| Exabeam context tables as `in_list` | unsupported | check Exabeam's rule query for context-table lookups |
-| Should `on_expiry = "drop"` be the default for existing workspaces? | yes for the catalog; `keep` for block exclusions written before the upgrade (no `expires`) | review with MSSP users |
+| Should the hygiene job's re-arm also run in `PREVIEW` scope? | no: staging is redeployed by every pull request | review with users of long-lived staging tenants |
 | Should `exclusion_field_unknown` be an error where the field catalogue is complete (Falco)? | warning everywhere at first | count false positives on the corpus |
-| Should the catalog live in a separate repository for an MSSP customer? | out of scope: the configuration's parent-instance layering may carry it | — |
+
+## Revision notes
+
+What changed from the 2026-12-04 draft, and why:
+
+| First draft | This revision | Why |
+|-------------|---------------|-----|
+| `exclusion::1.0` objects under `objects/exclusions/` | `.opentide/configurations/exclusions.toml` | Tenant tuning is configuration in this workspace; no new object family |
+| selectors `uuids`, `objectives`, `tags`, `platforms` | `conditions`: `rules`, `flags`, `tenants`, `status` (the modifier guard); platforms = keys of `match` | One guard language across the workspace; one less thing to disagree |
+| nine operators, `case`, `in_list`, `matches`, `exists` | five operators, always case-insensitive | Each removed one has a dialect per vendor; `raw` covers the rest |
+| `id` | `name` | The key every TOML entry in the workspace uses |
+| `owner` and `expires` by policy table | required, except expiry on untenanted rule exclusions | One contract, no knob |
+| `exclusion_expired` an error in `validate` | a warning; deploy applies by date; the hygiene job re-arms | Calendar failures landed on unrelated pull requests and never reached the tenant |
+| `opentide exclusions expire` for a job someone writes | `opentide exclusions hygiene` and the generated job; applied exclusions in deployment state | Expiry tracked from what was deployed, not guessed |
+| Datadog inline or native per tenant | Datadog inline | One mode per platform |
+| 23 codes | 16 | Shape faults are one code |
 
 ## References
 
 - [specs/platforms/sentinel-1.0.md](../specs/platforms/sentinel-1.0.md#exclusions-sentinelexclusion), [microsoft-defender-1.0.md](../specs/platforms/microsoft-defender-1.0.md#exclusions-defenderexclusion) — today's exclusions
 - [specs/platforms/elastic-1.0.md](../specs/platforms/elastic-1.0.md#exceptions-elasticexceptions), [sysdig-1.1.md](../specs/platforms/sysdig-1.1.md#exceptions-sysdigexception), [bitdefender-1.0.md](../specs/platforms/bitdefender-1.0.md) — vendor-native exceptions
+- [specs/modifiers.md](../specs/modifiers.md#guard-conditions) — the `conditions` guard
+- [specs/backtest.md](../specs/backtest.md#the-budget-file) — `backtest.toml`, its merge on `name` and its expiring exceptions
+- [specs/workspace.md](../specs/workspace.md#drift-job) — the drift job the hygiene job sits beside
 - opentidehq/opentide `crates/opentide-compile/src/kql.rs` (`compile_query`), `crates/opentide-kql/src/lib.rs` (`compile_kql_query`) — the two KQL compilers
-- Elastic, "Rule exceptions" and the Exception lists API (`expire_time`, `rule_default`, value lists)
+- Elastic, "Rule exceptions" and the Exception lists API (`expire_time`, `rule_default`)
 - Falco, "Rule exceptions" (`fields`, `comps`, `values`)
-- Datadog, "Suppressions" API (`/api/v2/security_monitoring/configuration/suppressions`: `rule_query`, `suppression_query`, `data_exclusion_query`, `expiration_date`)
-- Microsoft, "Watchlists in Microsoft Sentinel" (`_GetWatchlist`)
-- Google, YARA-L 2.0 reference lists and functions (`net.ip_in_range_cidr`, `re.regex`)
+- Google, YARA-L 2.0 functions (`net.ip_in_range_cidr`, `strings.contains`)
