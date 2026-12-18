@@ -144,7 +144,7 @@ Each names the tenant. A rule that deploys to several tenants is reported once p
 After resolution, the rule's search is expanded and parsed again, per tenant:
 
 1. **Substitution.** A call to a macro of the file or the snapshot is replaced by its definition, with each `$arg$` replaced by the call's argument in that position, as text, everywhere in the definition, quoted values included, as Splunk does. A `$word$` that names no argument stays as written.
-2. **Recursion.** The calls in the substituted text are resolved in the rule's app (not the macro's: Splunk expands in the search's namespace) and expanded the same way. A call to an identity already being expanded is `splunk_macro_cycle`; a call nested deeper than 16 expansions is `splunk_macro_depth`. Both are errors at the outermost call.
+2. **Recursion.** The calls in the substituted text are resolved in the rule's app (not the macro's: Splunk expands in the search's namespace) and expanded the same way. A call to an identity already being expanded is `splunk_macro_cycle`; a call nested deeper than 16 expansions is `splunk_macro_depth`. An expansion of one search on one tenant is also bounded: past 10,000 expanded calls (counting calls a stop later undoes) or 1 MiB of added text, the outermost call, and every outermost call after it, stays as written with `splunk_macro_depth`. All are errors at the outermost call.
 3. **`iseval`.** A call to an `iseval` macro is replaced by the string literal `"opentide_iseval_<name>"`: its result is computed by Splunk and unknown offline. Its definition is checked as an eval expression ([Definition check](#definition-check)).
 4. **Opaque calls.** A call resolved only by the catalogue, or not resolved, stays as written.
 5. **The check.** The SPL engine parses the expanded search, with the rule's own checks. Each error whose span falls inside an expansion is reported once, at the outermost call in the rule, as `splunk_macro_expansion`, naming the macro chain and the engine's own code and message. An error outside every expansion is reported as today.
@@ -226,7 +226,7 @@ Splunk's configuration endpoints have no optimistic concurrency: the last writer
 3. reads the stanza back: content other than what was sent, judged as [Unchanged](#unchanged) judges it, fails with `splunk_macro_overwritten`;
 4. records the read-back's `updated` and `sharing`.
 
-A create with no answer, a timeout, or a `5xx` is followed by a read: a stanza of this app owned by `nobody` with the content sent is the create landing, and is recorded; anything else is `splunk_macro_unconfirmed`, error, and nothing is resent. A `409` to a create (the stanza exists) is `splunk_macro_name_taken`. Any other refusal (`400`) fails the macro with `splunk_macro_failed` and Splunk's message. `401`, `403`, unreachable tenants and other answers fail as for saved searches.
+A create with no answer, a timeout, or a `5xx` is followed by a read: a stanza of this app with the content sent is the create landing, whatever its owner (a create through `servicesNS/nobody` leaves the token's user as owner, probed), and the sharing call and a read-back follow; anything else is `splunk_macro_unconfirmed`, error, and nothing is resent. A `409` to a create (the stanza exists) is `splunk_macro_name_taken`. Any other refusal (`400`) fails the macro with `splunk_macro_failed` and Splunk's message. `401`, `403`, unreachable tenants and other answers fail as for saved searches.
 
 #### Retiring a macro
 
@@ -337,7 +337,7 @@ An entry that names several tenants has one finding per tenant; a write-back tha
 | `splunk_macro_arity` | error; a warning when only the catalogue knows the name | A call whose argument count no visible macro of that name has |
 | `splunk_macro_not_deployed` | error | A call the file defines only for other tenants |
 | `splunk_macro_not_visible` | error | A call the file or the snapshot holds only app-shared in another app |
-| `splunk_macro_depth` | error | An expansion nested deeper than 16 |
+| `splunk_macro_depth` | error | An expansion nested deeper than 16, or past the expansion budget (10,000 calls or 1 MiB) |
 | `splunk_macro_expansion` | error | The SPL engine's error inside an expansion, reported at the call with the macro chain |
 | `splunk_macro_name_taken` | error; offline, only with a snapshot | The identity is on the tenant and the state file does not record it |
 | `splunk_macro_unconfirmed` | error | A create with no answer or a `5xx`, and a read that does not show it landed |
@@ -380,7 +380,7 @@ No Splunk tenant was available to this draft. Every wire behaviour above is docu
 | `sharing` | `app` |
 | `enabled` | `true` |
 
-`tenants` has no default: an entry names its tenants. There is no `opentide new` type for an entry; the entries are edited by hand. Configuration layers replace arrays ([configuration](../configuration.md)): a client `splunk.toml` that sets `[[macros]]` replaces any earlier layer's.
+`tenants` has no default: an entry names its tenants. There is no `opentide new` type for an entry; the entries are edited by hand. opentide reads `[[macros]]` only from the workspace's own `platforms/splunk.toml`; a configuration layer (a parent instance) that sets `[[macros]]` is not read by deploy or validate, and a write-back toward the repository is refused (`layered_entry`) when another layer sets them. A state file that exists but cannot be read is `deployment_state_shape`, never an empty state. A file or state file that the drift plan refuses gives `unreadable` findings of the kind, never a skipped run.
 
 ## Examples
 
@@ -426,4 +426,5 @@ Fixtures, the `[[macros]]` tables of a `platforms/splunk.toml` whose tenants are
 | Version | Date | Notes |
 |---------|------|-------|
 | 1.0 (draft) | 2026-12-17 | Draft ([RFC 0033](../../rfcs/0033-splunk-search-macros.md); opentidehq/opentide#3554, #3555): an organisation's Splunk search macros as `[[macros]]` of `platforms/splunk.toml`, each naming its tenants; identity (name, arity, app); resolution through the file, the snapshot and, without a snapshot, the catalogue; validation by expansion; deploy through `configs/conf-macros` with its ACL, before the saved searches; retiring on `--retire-definitions` only; the state file `splunk.macros.state::1.0`; `opentide sync splunk`; the drift kind `splunk_search_macro`. Wire behaviour documented, not probed. |
+| 1.0 (draft) review | 2026-12-18 | Aligned with the implementation review: expansion budget, create confirmation whatever the owner, unreadable state is an error, layers not read, `layered_entry`, drift plan issues are `unreadable`. |
 | 1.0 (draft) probes | 2026-12-17 | Probed on Splunk 9.4.18 and 10.6.1.1 (P1 to P7): the token needs `admin_all_objects`; a create leaves the owner as the token's user; an ACL call moves `updated`; no rename exists. Other positions held. |
