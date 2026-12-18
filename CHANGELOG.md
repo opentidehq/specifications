@@ -27,6 +27,27 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - The first report tag is the block `status`, now required on every platform block ([specifications#50](https://github.com/opentidehq/specifications/issues/50)); the note that an omitted `status` is tagged `None` is removed.
 
+## platform-graylog 1.5
+
+From the nightly platform tier against real Graylog 6.3 and 7.2 ([opentide#4016](https://github.com/opentidehq/opentide/issues/4016) to [#4021](https://github.com/opentidehq/opentide/issues/4021), [#4024](https://github.com/opentidehq/opentide/issues/4024)). The spec states what Graylog does and what the product now does about it; no key, block shape or request golden changes (the added requests are reads). Schema id unchanged.
+
+- The server version is read from `GET /api/` (no permission), not `GET /api/system` (`system:read`), so the documented least privilege deploys ([opentide#4044](https://github.com/opentidehq/opentide/pull/4044)). `opentide doctor --live` probes with one event-definition read, `GET /api/events/definitions/paginated?page=1&per_page=1`.
+- Before a create or an update (not a `DISABLEMENT`), deploy reads each notification id (`GET /api/events/notifications/<id>`); Graylog's `Notification <id> doesn't exist` fails the rule as `graylog_definition_invalid` naming `notifications`, with nothing written. Any other answer (a `403` without `eventnotifications:read`, a route's `404`, a `5xx`) lets the deploy go on ([opentide#4048](https://github.com/opentidehq/opentide/pull/4048)).
+- Before an update or a `DISABLEMENT`, deploy reads the definition's `_scope`; anything but `DEFAULT` is `graylog_definition_immutable`, with nothing sent. Graylog 7.x's HTTP 500 `Entity scope cannot be modified.` maps to the same code. Graylog's own `doesn't exist` on that read recreates the definition ([opentide#4051](https://github.com/opentidehq/opentide/pull/4051)).
+- Drift read-back: `config.streams` and `config.stream_categories` are sets (Graylog answers them sorted); `whole_number: false` on `avg` and `strategy: COUNT` on `percentage` are series defaults, and only those two ([opentide#4040](https://github.com/opentidehq/opentide/pull/4040)).
+
+## backtest 1.13
+
+- A Graylog 6.3 backtest counts through `POST /api/views/search/sync` (a `count()` pivot, with a `time` row grouping for bins) where `POST /api/search/aggregate` refuses a `timeunit` grouping; Graylog 7.x is unchanged ([opentide#4043](https://github.com/opentidehq/opentide/pull/4043)).
+
+## deployment-state 1.20
+
+- `opentide deploy migrate-state` moves the legacy ids of every platform that keeps ids into shards (SentinelOne, CrowdStrike, Sysdig, Bitdefender, Graylog, Exabeam, Google SecOps, Datadog), each checked against its platform's id pattern, and drops only the keys of platforms that address rules without an id ([opentide#4047](https://github.com/opentidehq/opentide/pull/4047)). It moved SentinelOne and CrowdStrike only.
+
+## platforms 1.24
+
+- The [External rule ids](specs/platforms/index.md#external-rule-ids) note names every platform `migrate-state` moves, as deployment-state 1.20 has it.
+
 ## splunk-macros 1.0 (draft)
 
 - New draft spec [splunk-macros-1.0](specs/platforms/splunk-macros-1.0.md) (`splunk.macros::1.0`, [RFC 0033](rfcs/0033-splunk-search-macros.md); [opentide#3554](https://github.com/opentidehq/opentide/issues/3554), [opentide#3555](https://github.com/opentidehq/opentide/issues/3555)): an organisation's Splunk search macros as top-level `[[macros]]` of `platforms/splunk.toml`, each naming its tenants, keyed on a tenant by (app, name, argument count).

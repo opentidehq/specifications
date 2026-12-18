@@ -1,6 +1,6 @@
 ---
 spec: platform-graylog
-version: "1.4"
+version: "1.5"
 schema_id: platform::graylog::1.0
 status: normative
 supersedes: null
@@ -34,7 +34,7 @@ Static validation (`opentide validate`) and registry load:
 Deploy:
 
 - Graylog is state-backed. Deploy MUST follow the [deploy decisions](../deployment-state.md#deploy-decisions) of deployment state and store the event definition id under `platforms.graylog.<tenant>`, lower-case, matching `^[0-9a-f]{24}$`.
-- Deploy MUST read the server version (`GET /api/system`) once per tenant per run, before any write, and MUST build every request body for that version ([Versions](#versions)). A body MUST NOT carry a property the version does not define: Graylog 6.3 accepts an unknown property on create and silently drops it.
+- Deploy MUST read the server version (`GET /api/`, the API root, which Graylog answers without a permission) once per tenant per run, before any write, and MUST build every request body for that version ([Versions](#versions)). A body MUST NOT carry a property the version does not define: Graylog 6.3 accepts an unknown property on create and silently drops it.
 - Deploy MUST NOT send `id` on create. Graylog echoes a client id and stores nothing.
 - Deploy MUST NOT find a definition by listing (`GET /api/events/definitions/paginated`), by title, or by tag.
 - Deploy MUST NOT create a definition unless the returned id can be kept (`deployment_state_ignored`, `deployment_state_unpersisted`).
@@ -233,7 +233,7 @@ end
 
 ### Versions
 
-Deploy reads `version` from `GET /api/system` (for example `6.3.5+eaa4b5d`) and compares `major.minor.patch`:
+Deploy reads `version` from `GET /api/` (for example `6.3.5+eaa4b5d`) and compares `major.minor.patch`. The API root answers `{"cluster_id", "node_id", "version", "tagline"}` and needs no permission; `GET /api/system`, which also carries `version`, needs `system:read` and MUST NOT be used for it ([opentide#4044](https://github.com/opentidehq/opentide/pull/4044)):
 
 | Server version | Create body | `event_summary_template` | `tags`, `tactics_techniques` | Priority `Informational` |
 |----------------|-------------|--------------------------|------------------------------|--------------------------|
@@ -327,7 +327,9 @@ soc-slack = "65f0c0ffee0123456789abcf"
 | `tags` | string or list[string] | no | `[]` | Tags added to every definition on this tenant (7.2+) |
 | `ssl` | bool | yes | — | Shared tenant setup (TLS verification) |
 
-A tenant with an unknown setup key, a literal `token`, or an id that is not 24 hex fails configuration load. The token's user needs `eventdefinitions:create`, `eventdefinitions:read`, `eventdefinitions:edit`, and `eventdefinitions:delete`, and `streams:read` on every stream a definition names.
+A tenant with an unknown setup key, a literal `token`, or an id that is not 24 hex fails configuration load. The token's user needs `eventdefinitions:create`, `eventdefinitions:read`, `eventdefinitions:edit`, and `eventdefinitions:delete`, and `streams:read` on every stream a definition names. Nothing else is needed: neither the version read nor the pre-write reads below ask for `system:read` or `eventnotifications:read`, and a token without either deploys.
+
+**Tenant check.** `opentide doctor --live` reads one event definition, `GET /api/events/definitions/paginated?page=1&per_page=1` (`eventdefinitions:read`, which every deploying token has). It does not use the API root: Graylog does not authenticate a request to it, so the root answers a wrong token as well. `401` (a wrong token) and `403` (a token without the permission) fail the check (`authentication_failed`). The paginated list is a doctor probe only: deploy never finds a definition by listing.
 
 ### Deploy
 
@@ -368,11 +370,22 @@ POST /api/search/validate
 - `status: ERROR` fails the rule with `graylog_query_invalid` and Graylog's explanations, and nothing is saved. The validator refuses some queries OpenSearch would run: an open range (`graylog_open_range` offline), and `*` or `*:*`. For every message in the streams, write `_exists_:source`.
 - Explanations of type `UNKNOWN_FIELD` are `graylog_unknown_field` (warning). `INVALID_VALUE_TYPE` explanations are `graylog_value_type` (warning). Every other `WARNING` or `INFO` explanation is `graylog_query_warning` (warning).
 
+**Before every create and every update but a `DISABLEMENT`**, deploy also reads each distinct notification id of the definition, `GET /api/events/notifications/<id>` ([opentide#4048](https://github.com/opentidehq/opentide/pull/4048)). Graylog's create and update validate the body but never check that a notification exists, so this read is the only check:
+
+- Graylog's own `404` whose message is `Notification <id> doesn't exist` fails the rule with `graylog_definition_invalid`, naming `notifications`, and nothing is written.
+- Any other answer lets the deploy go on, and Graylog decides: `200`, a `403` (the read needs `eventnotifications:read`, which the [least-privilege set](#tenant-setup) does not hold), a `404` that is not that message (a route or a proxy), a `5xx`. A deploy with such a token behaves as it did without the read: an unknown notification id is accepted by Graylog.
+- A `DISABLEMENT` reads no notification: a rule stays disableable after its notification was deleted.
+
+**Before every update and every `DISABLEMENT`** (both are a `PUT`), deploy reads the definition, `GET /api/events/definitions/{id}`, and checks its `_scope` ([opentide#4051](https://github.com/opentidehq/opentide/pull/4051)):
+
+- A `_scope` other than `DEFAULT` is refused with `graylog_definition_immutable`, and nothing is sent. A definition with no `_scope` is the default's. Graylog 6.3 would accept the update, and 7.x refuses it, so the read keeps the two the same.
+- Graylog's own `404` `Event definition <id> doesn't exist` is a definition Graylog no longer holds: deploy creates it again, as for a `PUT` that answers 404 (`graylog_definition_recreated`; under `DISABLEMENT`, nothing is created, as below). Any other failed read fails the rule, with nothing written.
+
 | Block status strategy | Binding in deployment state | Graylog calls |
 |-----------------------|-----------------------------|---------------|
 | `PREVIEW`, `RELEASE`, `UNIVERSAL` | none | `POST /api/events/definitions?schedule=true` with the create body for the version. The returned `id` is recorded at once. |
-| `PREVIEW`, `RELEASE`, `UNIVERSAL` | present | `PUT /api/events/definitions/{id}?schedule=true` with the whole definition and its `id` |
-| `DISABLEMENT` | present | `PUT /api/events/definitions/{id}?schedule=false`, as above |
+| `PREVIEW`, `RELEASE`, `UNIVERSAL` | present | `GET /api/events/definitions/{id}` (the scope read), then `PUT /api/events/definitions/{id}?schedule=true` with the whole definition and its `id` |
+| `DISABLEMENT` | present | `GET /api/events/definitions/{id}` (the scope read), then `PUT /api/events/definitions/{id}?schedule=false`, as above |
 | `DELETION` | present | `GET /api/events/definitions/{id}` first: Graylog answers 204 to the `DELETE` of an id it does not have, so only the read tells a definition gone from one deleted. Held (2xx): `DELETE /api/events/definitions/{id}`, and any 2xx removes the binding. A `404` whose JSON `message` is `Event definition <id> doesn't exist` (compared without regard to case): no `DELETE`, the binding is removed, and the rule is `skipped`, already gone ([deployment](../deployment.md)). Any other failed read (another `404`, such as a route's that quotes the id; those words under another status; a `403`; a `5xx`) fails the rule, sends no `DELETE`, and keeps the binding. |
 | `DISABLEMENT`, `DELETION` | none | `external_id_missing` (warning), no call |
 
@@ -381,14 +394,16 @@ Deploy never reads `state` from a create response: it may say `DISABLED` while t
 | Situation | Behaviour |
 |-----------|-----------|
 | A `PUT` answers 404 | Create the definition again and replace the binding, with `graylog_definition_recreated` (warning). Under `DISABLEMENT`, create nothing, remove the binding, and warn `graylog_definition_missing`. |
-| "Immutable entity cannot be modified" or "Non-deletable entity cannot be deleted" | `graylog_definition_immutable`. Deploy never changes a scope. |
+| A `_scope` other than `DEFAULT` on the read before an update or a `DISABLEMENT` | `graylog_definition_immutable`, before anything is sent |
+| "Immutable entity cannot be modified", "Entity scope cannot be modified." (Graylog 7.x answers it as HTTP 500) or "Non-deletable entity cannot be deleted" | `graylog_definition_immutable`. Deploy never changes a scope. |
 | A `DELETE` refused because another definition depends on this one | `graylog_definition_in_use`, naming the dependants |
 | 400 with `{"errors": {<field>: [<message>]}}` | `graylog_definition_invalid`, with the messages |
+| `Notification <id> doesn't exist` on the read before a create or an update | `graylog_definition_invalid`, naming `notifications`: nothing is saved |
 | 401 | `graylog_tenant_unauthorized`: the tenant stops |
 | 403 | `graylog_forbidden`: the rule fails, most often for want of `streams:read` |
 | A stream or notification alias the tenant does not define | `graylog_alias_unknown`, before any call for that rule |
 | A create gets no answer (timeout, connection reset) | `graylog_create_unconfirmed`. Not retried: titles are not unique, so a retry may create a second definition. The failure names the title (and, on 7.2, the `opentide.<uuid>` tag). |
-| `GET /api/system` reports a version below 6.3, or no version | `graylog_version_unsupported`: the tenant stops |
+| `GET /api/` reports a version below 6.3, or no version | `graylog_version_unsupported`: the tenant stops |
 | Any request other than a create gets no answer | `graylog_tenant_unreachable`: the tenant stops |
 | A create answers 2xx without an `id` | `graylog_create_unconfirmed`, as above |
 | Any other non-2xx answer | `graylog_request_failed`, with the status and Graylog's message: the rule fails |
@@ -412,6 +427,7 @@ How [drift](../drift.md) reads a rule back. It only reads.
 - **Disablement.** Under `DISABLEMENT`, a rule that is absent or held disabled is in sync.
 - **Versions.** A tenant below 7.2 reads `drifted`.
 - **Defaults Graylog writes.** An aggregation is answered with `config.event_limit: 0`, and each provider of `field_spec` (template or lookup) with `exclude_empty_fields: true`. For an aggregation a deploy sends no `event_limit` (a filter sends the block's), and no deploy sends `exclude_empty_fields`. Each is in sync only when the deploy does not send it and the tenant holds that default (`event_limit` `0` or `0.0`; `exclude_empty_fields` `true`); any other value (`event_limit: 7`, `exclude_empty_fields: false`) is a difference ([opentide#3838](https://github.com/opentidehq/opentide/pull/3838)). A definition made through the API answers `scheduler: null` and no `_entity_source`, and a filter's `config.type` is `aggregation-v1` too.
+- **Sets and series defaults.** Graylog keeps `config.streams` and `config.stream_categories` as sets and answers them sorted, so drift compares each as a set, whatever order the deploy sent ([opentide#4040](https://github.com/opentidehq/opentide/pull/4040)). Only those two lists of `config` are sets: any other list, `tags` included, is compared in order. A series carries the members Graylog writes by default, and a held member the deploy left out is in sync only for the two functions that write one: `avg` writes `whole_number: false` and `percentage` writes `strategy: COUNT`. Every other function (`count`, `card`, `sum`, `min`, `max`, `stddev`, `variance`, `sumofsquares`, `latest`, `percentile`) is answered as sent and writes no member. A deploy that sends the member with another value (`whole_number: true`), a held member with another value (`strategy: SUM`), or either member on another function is a difference.
 - **Unverified.** The `404` text, which comes from the source and not from a recording.
 
 The fixtures named `recorded_*`, and the cases built from them, are recorded from Graylog 7.2.2 (OpenSearch 2.19.1, MongoDB 7); the rest are synthetic. The read-back is implemented but not qualified (the platform's `drift` capability stays `no`).
@@ -498,3 +514,4 @@ Fixtures:
 | 1.2 | 2026-12-13 | Drift read-back: the endpoint, the `EventDefinitionDto` answer, the not-found signal, `403` as `not_reached`, the disablement expectation, and tenants below 7.2 reading `drifted` ([drift](../drift.md) 1.4). Unverified: the empty members a real Graylog answers, the `404` text. Fixtures synthetic. Schema id unchanged. |
 | 1.3 | 2026-12-15 | From a live Graylog 7.2.2 run of `opentide drift`: an aggregation's `config.event_limit: 0` and a `field_spec` provider's `exclude_empty_fields: true` are Graylog's defaults, in sync only when not sent and held at that value; the answer of a definition made through the API; recorded fixtures. Schema id unchanged. |
 | 1.4 | 2026-12-16 | `DELETION` reads the definition first (`GET`), as Graylog answers 204 to the `DELETE` of an id it does not have: its own `404` `Event definition <id> doesn't exist` sends no `DELETE`, removes the binding and is `skipped`, already gone; any other failed read fails the rule and keeps the binding ([opentide#3849](https://github.com/opentidehq/opentide/issues/3849)). The not-found signal, of drift and deploy, is that exact message under a `404`, no longer any message that contains the id. Unverified: the `404` text, from the source and not a recording. Schema id unchanged. |
+| 1.5 | 2026-12-18 | From the nightly platform tier against real Graylog 6.3 and 7.2 (opentide#4016 to #4021): the version is read from `GET /api/`, not `GET /api/system`, so the documented least privilege deploys, and `doctor --live` probes with one event-definition read ([opentide#4044](https://github.com/opentidehq/opentide/pull/4044)); deploy reads each notification before a create or an update and refuses one Graylog does not hold as `graylog_definition_invalid` ([#4048](https://github.com/opentidehq/opentide/pull/4048)); deploy reads the definition's `_scope` before an update or a `DISABLEMENT` and refuses a non-default scope as `graylog_definition_immutable`, the 7.x HTTP 500 mapping to the same code ([#4051](https://github.com/opentidehq/opentide/pull/4051)); drift compares `config.streams` and `config.stream_categories` as sets and treats `avg`'s `whole_number: false` and `percentage`'s `strategy: COUNT` as defaults ([#4040](https://github.com/opentidehq/opentide/pull/4040)). Corrections to what Graylog does, as the product now does it: no new key, no new block shape, request goldens unchanged (the added requests are reads). Schema id unchanged. |

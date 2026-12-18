@@ -1,6 +1,6 @@
 ---
 spec: deployment-state
-version: "1.19"
+version: "1.20"
 schema_id: deployment.state::1.0
 status: normative
 supersedes: null
@@ -262,12 +262,12 @@ The command MUST:
 1. **Refuse an ignored destination.** If deployment state is ignored, exit 1 with `deployment_state_ignored` and edit no rule. The message names the ignore source and the replacement: ignore `.opentide/states/sharing.jsonl` only. The command does not edit `.gitignore`.
 2. **Scan every rule file**: every `.yaml` and `.yml` file under the configured rule directory, recursively, including subfolders deploy itself skips.
 3. **Collect bindings** from the keys above on every platform block.
-4. **Store state-backed bindings first.** For `sentinel_one` and `crowdstrike`, copy each valid binding into the shard and make that write durable before the YAML changes. A crash between the two leaves both copies; they agree, and the next run strips the YAML.
-5. **Drop every other platform's keys loudly.** For every other platform, including Sentinel, Splunk, HarfangLab, Carbon Black Cloud, and Elastic, remove the legacy key without storing it and emit `external_id_unused` (warning) with platform, tenant, value, and source file. Those deployers never read the value.
+4. **Store state-backed bindings first.** For every platform that keeps its ids in the shard (`sentinel_one`, `crowdstrike`, `sysdig`, `bitdefender`, `graylog`, `exabeam`, `google_secops`, and `datadog`: the platforms of the [shard format](#shard-format) table), copy each valid binding into the shard and make that write durable before the YAML changes. A crash between the two leaves both copies; they agree, and the next run strips the YAML.
+5. **Drop every other platform's keys loudly.** For every platform that does not keep an id, including Microsoft Defender, Sentinel, Splunk, HarfangLab, Carbon Black Cloud, and Elastic, remove the legacy key without storing it and emit `external_id_unused` (warning) with platform, tenant, value, and source file. Those deployers never read the value.
 6. **Edit YAML surgically.** Delete the external-id lines and the `rule_id` / `rule_id_bundle` mapping blocks without rewriting the rest. Comments, key order, and unrelated whitespace stay. The edited document MUST parse to the original minus those keys, or the rule is left untouched.
 7. **Leave a failing rule untouched.** On `external_id_shape`, `external_id_conflict`, `yaml_parse`, or `invalid_uuid`, that rule's YAML and shard are not modified. Other rules still migrate.
 
-Value rules: integers become canonical decimal strings (`12345` and `"12345"` are the same id). A SentinelOne string with a sign or leading zero fails `external_id_shape` rather than being rewritten to a different integer. CrowdStrike strings are copied verbatim. A value that is not a string or integer, a `rule_id` / `rule_id_bundle` that is not a mapping, an empty tenant name, or an empty id fails `external_id_shape`. The same tenant bound twice on one platform, or bound to a different id than the shard already holds, fails `external_id_conflict`.
+Value rules: integers become canonical decimal strings (`12345` and `"12345"` are the same id). A SentinelOne string with a sign or leading zero fails `external_id_shape` rather than being rewritten to a different integer. CrowdStrike strings are copied verbatim. An id for any other state-backed platform is checked against that platform's pattern in the [shard format](#shard-format) table (a Graylog id is 24 lower-case hex digits), and one that breaks it fails `external_id_shape`. A value that is not a string or integer, a `rule_id` / `rule_id_bundle` that is not a mapping, an empty tenant name, or an empty id fails `external_id_shape`. The same tenant bound twice on one platform, or bound to a different id than the shard already holds, fails `external_id_conflict`.
 
 A migration is complete when the default branch contains, in one commit, every rule with its legacy keys removed, every new or changed shard, and a `.gitignore` that does not ignore `.opentide/states/deployment/`.
 
@@ -442,3 +442,4 @@ Fixtures: [fixtures/deployment/valid/](../fixtures/deployment/valid/) and [fixtu
 | 1.2 | 2026-10-20 | A run that cannot persist state is defined by its run strategies, not a deployment plan: any CI run but a `RELEASE` run on a push. opentide 0.17.0 removed deployment plans; the generated jobs keep the same behaviour. |
 | 1.1 | 2026-10-16 | CI requirement 1: no GitHub Actions `concurrency` group on the production job, which would cancel a pending diff-scoped deploy ([specifications#43](https://github.com/opentidehq/specifications/issues/43)). |
 | 1.0 | 2026-10-16 | Initial normative deployment-state contract from accepted [RFC 0010](../rfcs/0010-deployment-external-ids.md). |
+| 1.20 | 2026-12-18 | `opentide deploy migrate-state` moves the legacy ids of every platform that keeps ids in a shard (SentinelOne, CrowdStrike, Sysdig, Bitdefender, Graylog, Exabeam, Google SecOps, Datadog), checked against the platform's id pattern, and drops only the keys of platforms that address rules without one, as the [Migration](#migration) steps and the platform registry have it; it moved SentinelOne and CrowdStrike only, so a Graylog `rule_id::<tenant>` was dropped and the next deploy created a second event definition ([opentide#4047](https://github.com/opentidehq/opentide/pull/4047), opentide#4024). Schema id unchanged. |
