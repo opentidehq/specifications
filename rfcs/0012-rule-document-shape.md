@@ -5,16 +5,20 @@
 - **Author:** opentide maintainers
 - **Status:** draft (revision 6, open for comments)
 - **Created:** 2026-09-30
-- **Revised:** 2026-11-27. Revisions 4 to 6 rewrite the October draft against opentide 1.0 (the Rust core, thirteen platforms). After four rounds of maintainer review it now covers:
-  - an identity-only root
-  - one `rule` block, with platform blocks grouped under `rule.detection`
-  - severity on each platform block
-  - one `signals` list
-  - `mitre_attack`
-  - a `fidelity` block for false positives and blind spots
-  - an `analysis` block: how to work out whether an alert is real, as ordered steps with typed, validated and runnable searches
+- **Revised:** 2026-11-27, revision 6. Revisions 4 to 6 rewrite the October draft against opentide 1.0 (the Rust core, thirteen platforms); what revision 6 covers is listed under the header.
 - **Issue:** [opentidehq/specifications#24](https://github.com/opentidehq/specifications/issues/24)
 - **Implementation plan:** [opentide `docs/internal/rule-2.0.md`](https://github.com/opentidehq/opentide/blob/claude/wonderful-faraday-n0gfwa/docs/internal/rule-2.0.md). The earlier tracker, opentidehq/opentide#394, was closed because it described the retired Python code.
+- **Status note (2026-12-18):** not implemented; opentide has no `rule::2.0` revision, and the implementation plan linked above is on an unmerged branch. Written against thirteen platforms; Datadog (the fourteenth) must be added to the severity mapping before review.
+
+Revision 6 covers, after four rounds of maintainer review:
+
+- an identity-only root
+- one `rule` block, with platform blocks grouped under `rule.detection`
+- severity on each platform block
+- one `signals` list
+- `mitre_attack`
+- a `fidelity` block for false positives and blind spots
+- an `analysis` block: how to work out whether an alert is real, as ordered steps with typed, validated and runnable searches
 
 ## Summary
 

@@ -8,7 +8,8 @@
 - **Type:** platform
 - **Issue:** [#151](https://github.com/opentidehq/specifications/issues/151)
 - **Related:** [RFC 0026](0026-typed-tenant-modifiers.md) (typed tenant modifiers: the `unset`, `set` and `fill` this RFC's per-tenant differences use, and `splunk-1.0.md` 1.1), [RFC 0010](0010-deployment-external-ids.md) (deployment identity), [RFC 0024](0024-drift-detection.md) (drift: 2.0 makes Splunk's read-back exact), [RFC 0007](0007-elastic-security-platform.md) and [RFC 0017](0017-graylog-platform.md) (the live-verified platform RFC pattern this follows)
-- **Implementation:** research and the reference mapping on opentidehq/opentide branch `claude/compassionate-goldberg-7k09ev` (`scripts/splunk_lab/`, `docs/internal/splunk-2.0/`); no engine change yet
+- **Implementation:** not started. Research only, on opentidehq/opentide branch `claude/compassionate-goldberg-7k09ev` (no PR; `scripts/splunk_lab/`, `docs/internal/splunk-2.0/`). No spec, schema or engine change.
+- **Status note (2026-12-18):** still open. Since this draft, [splunk-1.0.md](../specs/platforms/splunk-1.0.md) 1.1 ([RFC 0026](0026-typed-tenant-modifiers.md)) corrected Appendix A rows 8 and 9; 1.2 to 1.4 ([RFC 0024](0024-drift-detection.md) drift) made the read-back exact and reset omitted settings to Splunk's defaults; 1.5 ([RFC 0033](0033-splunk-search-macros.md)) added macros, independently. The 2.0 block, identity by `action.opentide.param.rule_id`, the action catalog and the remaining errata are not addressed.
 
 This RFC is a **draft**. It changes no spec, fixture or schema. On acceptance, the specs it names in [Affected specs](#1-affected-specs) land with their fixtures, request goldens, `SPECS.md` and `CHANGELOG.md`. `platform::splunk::1.0` is unchanged and stays fully supported until it is formally deprecated ([Upgrade](#17-upgrade)).
 

@@ -2,8 +2,9 @@
 
 - **RFC:** 0003
 - **Title:** Per-key vocabulary versioning and schema pins
-- **Status:** proposed
+- **Status:** accepted
 - **Created:** 2026-06-26
+- **Accepted:** 2026-12-18. Normative since 2026-06-26 in [specs/vocabularies/format.md](../specs/vocabularies/format.md) 1.1 and [specs/metaschema-keywords.md](../specs/metaschema-keywords.md) 1.1, with `schemas/pins/`; implemented in opentide (`crates/opentide-schema/src/vocab/`, [opentidehq/opentide#812](https://github.com/opentidehq/opentide/issues/812)).
 - **Supersedes:** file-level vocabulary `version` semantics proposed in [RFC 0002](0002-vocabulary-versioning.md) and [PR #2](https://github.com/opentidehq/specifications/pull/2)
 
 ## Summary
@@ -102,7 +103,7 @@ Pin tables live in **one TOML file per object family**, with a **section per sch
 - Section header = full `metadata.schema` identifier (quoted because of `::`).
 - Keys = dot-paths to vocab-constrained fields (same paths used in metaschema / validation walk).
 - Values = versioned vocabulary contract identifiers (`field::M.m`).
-- A section MAY declare `extends = "threat::1.0"` and list overrides only; if omitted, every pin is explicit.
+- A section MAY declare `extends = "threat::1.0"` and list overrides only; if omitted, every pin is explicit. (Not adopted: v1 pins are explicit tables only; see [Unresolved questions](#unresolved-questions).)
 
 Object spec markdown files SHOULD link to the pin file anchor (e.g. `schemas/pins/threat.toml#threat::1.0`) as the machine-readable source of truth.
 
@@ -153,7 +154,7 @@ One-time backfill: `version = "1.0"` on all existing `[[keys]]` entries. All cur
 
 - Contract bump policy for bulk STIX imports (`att&ck`, `actors`).
 - Sunset policy for unversioned `tide.vocab` references.
-- Whether pin sections should support `extends` in v1 or require explicit tables.
+- Whether pin sections should support `extends` in v1 or require explicit tables. Resolved: v1 pins are explicit tables only; `extends` is not implemented.
 
 ## References
 

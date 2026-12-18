@@ -2,6 +2,14 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## splunk-macros 1.0 (normative)
+
+- [splunk-macros-1.0](specs/platforms/splunk-macros-1.0.md) is `status: normative` and [RFC 0033](rfcs/0033-splunk-search-macros.md) is accepted, as opentide implements it: [opentide#3993](https://github.com/opentidehq/opentide/pull/3993) (offline: configuration, resolution, expansion, diagnostics), [#3996](https://github.com/opentidehq/opentide/pull/3996) (deploy and `opentide sync splunk`), [#3997](https://github.com/opentidehq/opentide/pull/3997) (the drift kind `splunk_search_macro`), with the fixes [#4027](https://github.com/opentidehq/opentide/pull/4027), [#4029](https://github.com/opentidehq/opentide/pull/4029), [#4033](https://github.com/opentidehq/opentide/pull/4033) and [#4034](https://github.com/opentidehq/opentide/pull/4034); [opentide#3554](https://github.com/opentidehq/opentide/issues/3554) and [#3555](https://github.com/opentidehq/opentide/issues/3555) are closed. No change to the requirements. The wire behaviour stays documented, not probed. References to the spec drop "draft".
+
+## sysdig-falco 1.0 (normative)
+
+- [sysdig-falco-1.0](specs/platforms/sysdig-falco-1.0.md) is `status: normative` and [RFC 0029](rfcs/0029-falco-definitions.md) is accepted, as implemented in opentide 1.3.0 and 1.3.1 ([opentide#3457](https://github.com/opentidehq/opentide/issues/3457), [#3493](https://github.com/opentidehq/opentide/issues/3493), [#3560](https://github.com/opentidehq/opentide/issues/3560)). No change to the requirements. [falco-1.0](specs/objects/falco-1.0.md) stays withdrawn. References to the spec drop "draft".
+
 ## splunk-macros 1.0 (draft)
 
 - New draft spec [splunk-macros-1.0](specs/platforms/splunk-macros-1.0.md) (`splunk.macros::1.0`, [RFC 0033](rfcs/0033-splunk-search-macros.md); [opentide#3554](https://github.com/opentidehq/opentide/issues/3554), [opentide#3555](https://github.com/opentidehq/opentide/issues/3555)): an organisation's Splunk search macros as top-level `[[macros]]` of `platforms/splunk.toml`, each naming its tenants, keyed on a tenant by (app, name, argument count).

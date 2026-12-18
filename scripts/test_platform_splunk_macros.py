@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""specs/platforms/splunk-macros-1.0.md (draft): the `[[macros]]` of `platforms/splunk.toml`, their
+"""specs/platforms/splunk-macros-1.0.md (normative): the `[[macros]]` of `platforms/splunk.toml`, their
 fixtures, a reference reading of macro resolution and expansion, the request goldens, the state
 file, the snapshot, the drift kind's parity fixtures, and RFC 0033.
 
@@ -436,7 +436,7 @@ def update_body(entry: dict[str, Any]) -> dict[str, str]:
 class SpecTests(unittest.TestCase):
     def test_frontmatter_and_sections(self) -> None:
         text = _read(SPEC)
-        for line in ("spec: splunk-macros", 'version: "1.0"', "schema_id: splunk.macros::1.0", "status: draft", "supersedes: null"):
+        for line in ("spec: splunk-macros", 'version: "1.0"', "schema_id: splunk.macros::1.0", "status: normative", "supersedes: null"):
             self.assertIn(line, text)
         self.assertEqual(re.findall(r"^## (.+)$", text, flags=re.MULTILINE), SECTIONS)
 
@@ -672,7 +672,7 @@ class RfcTests(unittest.TestCase):
 
     def test_header(self) -> None:
         text = _read(RFC)
-        for line in ("- **Type:** platform", "- **Status:** draft", "opentidehq/opentide#3554", "opentidehq/opentide#3555"):
+        for line in ("- **Type:** platform", "- **Status:** accepted", "opentidehq/opentide#3554", "opentidehq/opentide#3555"):
             self.assertIn(line, text)
 
 

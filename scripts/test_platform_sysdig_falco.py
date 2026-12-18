@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""specs/platforms/sysdig-falco-1.0.md (draft): the Falco definitions file, its fixtures,
+"""specs/platforms/sysdig-falco-1.0.md (normative): the Falco definitions file, its fixtures,
 the request goldens derived from it, and RFC 0029."""
 
 from __future__ import annotations
@@ -163,7 +163,7 @@ def _joined(condition: str) -> str:
 class SpecTests(unittest.TestCase):
     def test_frontmatter_and_sections(self) -> None:
         text = _read(SPEC)
-        for line in ("spec: sysdig-falco", 'version: "1.0"', "schema_id: sysdig.falco::1.0", "status: draft", "supersedes: ../objects/falco-1.0.md"):
+        for line in ("spec: sysdig-falco", 'version: "1.0"', "schema_id: sysdig.falco::1.0", "status: normative", "supersedes: ../objects/falco-1.0.md"):
             self.assertIn(line, text)
         self.assertEqual(re.findall(r"^## (.+)$", text, flags=re.MULTILINE), SECTIONS)
 

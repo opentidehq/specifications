@@ -1,11 +1,4 @@
----
-rfc: 0009
-title: A machine-readable vocabulary contract
-status: draft
-created: 2026-10-14
----
-
-# RFC 0009 — A machine-readable vocabulary contract
+# RFC 0009: A machine-readable vocabulary contract
 
 - **RFC:** 0009
 - **Title:** A machine-readable vocabulary contract
@@ -13,6 +6,8 @@ created: 2026-10-14
 - **Status:** draft
 - **Created:** 2026-10-14
 - **Amended:** 2026-11-22: `malapi.vocab.toml` was removed from the repository in 2026-11 for licensing reasons ([opentide#1753](https://github.com/opentidehq/opentide/issues/1753)). The mentions of `malapi` below record the vocabulary set when this RFC was drafted.
+- **Issue:** [#39](https://github.com/opentidehq/specifications/issues/39)
+- **Status note (2026-12-18):** not started. Before review, re-baseline: malapi was removed (four staged vocabularies, 33 files, not 35); the example pin `att&ck::1.1` is now `att&ck::1.2`; the Python path `src/opentide/validation/field_vocab.py` is now Rust (`crates/opentide-schema/src/vocab/`); opentide rejects table-valued pins today (`crates/opentide-schema/src/vocab/pins.rs`), so the table form needs an opentide change first.
 
 ## Summary
 

@@ -1,12 +1,10 @@
----
-rfc: 0005
-title: Stage-scoped signal.entities, and one prefixing rule for every staged vocabulary
-status: accepted
-created: 2026-10-13
-supersedes: null
----
+# RFC 0005: Stage-scoped signal.entities, and one prefixing rule for every staged vocabulary
 
-# RFC 0005 — Stage-scoped `signal.entities`
+- **RFC:** 0005
+- **Title:** Stage-scoped signal.entities, and one prefixing rule for every staged vocabulary
+- **Status:** accepted
+- **Created:** 2026-10-13
+- **Note:** shares number 0005 with [RFC 0005 (sharing system)](0005-sharing-system.md); both keep the number because they are cited by it.
 
 ## Summary
 

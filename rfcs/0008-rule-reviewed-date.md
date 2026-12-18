@@ -3,8 +3,9 @@
 - **RFC:** 0008
 - **Title:** Optional review date on detection rules
 - **Author:** opentide
-- **Status:** draft
+- **Status:** accepted
 - **Created:** 2026-09-30
+- **Accepted:** 2026-12-18. The normative text is [specs/objects/rule-1.1.md](../specs/objects/rule-1.1.md) and [specs/metadata.md](../specs/metadata.md) 1.2. Implemented in opentide 0.9.0 ([opentide#437](https://github.com/opentidehq/opentide/issues/437)).
 - **Issue:** [#28](https://github.com/opentidehq/specifications/issues/28)
 - **PR:** [#29](https://github.com/opentidehq/specifications/pull/29)
 
@@ -73,7 +74,7 @@ Evaluated at instant `T`, for a positive duration `W` supplied by the consumer, 
 
 ### Normative changes
 
-This PR lands the following. The RFC stays `draft` until review accepts it.
+This PR landed the following. The RFC stayed `draft` until review accepted it.
 
 | Path | Action |
 |------|--------|
@@ -110,7 +111,7 @@ No change to `vocabularies/`, threat, objective, deployment statuses, platform s
 
 ## Unresolved questions
 
-- The opentide command that prints unreviewed rules (name, flags, default window) is an implementation issue in [opentidehq/opentide](https://github.com/opentidehq/opentide), opened after this RFC is accepted.
+- The opentide command that prints unreviewed rules (name, flags, default window) is an implementation issue in [opentidehq/opentide](https://github.com/opentidehq/opentide), opened after this RFC is accepted. Resolved: `opentide rules unreviewed --older-than <window>` (opentide 0.9.0).
 - Whether a later revision should record the reviewer separately from `author`. Not required to answer the staleness query.
 
 ## References
