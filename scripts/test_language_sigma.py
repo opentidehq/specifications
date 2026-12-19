@@ -27,7 +27,7 @@ CODES = {
     "sigma_parse_error": "error",
     "sigma_duplicate_key": "error",
     "sigma_missing_attribute": "error; warning for `correlation.group-by`",
-    "sigma_attribute_type": "error; warning for a `YYYY/M/D` date and an over-long `description`",
+    "sigma_attribute_type": "error; warning for a `YYYY/M/D` date and an over-long `description`, and under `harfanglab` for a tag with no namespace (HarfangLab's model takes free-form tags such as `ransomware`)",
     "sigma_unknown_identifier": "error",
     "sigma_pattern_matches_none": "error",
     "sigma_unknown_modifier": "error",
