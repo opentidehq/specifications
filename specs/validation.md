@@ -34,7 +34,7 @@ opentide validates detection content through a structured pipeline: ID uniquenes
 
 | Check | Identifier | Default | Description |
 |-------|------------|---------|-------------|
-| ID uniqueness | `id-uniqueness` | yes | No UUID used twice among objects' `metadata.uuid` and objective signal definitions' `uuid`, compared without regard to case |
+| ID uniqueness | `id-uniqueness` | yes | No UUID used twice among objects' `metadata.uuid` and objective signal definitions' `uuid`, compared without regard to ASCII case and never trimmed |
 | UUID format | `uuid-format` | yes | Every UUID must be valid UUIDv4 |
 | Schema | `schema` | yes | Pydantic model validation + vocab + cross-ref |
 | CVE | `cve` | no | CVE reference integrity (optional flag) |
@@ -95,7 +95,7 @@ A Splunk rule's query is then checked against its tenants' macros: each backtick
 | `signal_tlp` | schema, 4 | the objective's `metadata.tlp` is less restrictive than the owning objective's (`clear` < `green` < `amber` < `amber+strict` < `red`) | `objective.signals[i].reuse` |
 | `duplicate_id` | id-uniqueness | an identifier (an object's `metadata.uuid`, a signal definition's `uuid`) was already used earlier in index order: families `threat`, `objective`, `rule`, then paths in byte order, then `metadata.uuid` before definitions in list order | `objective.signals[i].uuid`, `metadata.uuid` |
 
-Bindings resolve against the full workspace index in every scope, and their codes are reported on the binding objective. Every UUID comparison ignores case, ASCII letters only, and never trims: a UUID with blanks around it (a quoted scalar) names nothing. Paths count list positions from 0; `--json` gives them as `field_path` arrays. [fixtures/cross-object/signal-reuse/](../fixtures/cross-object/signal-reuse/) holds two workspaces with the expected diagnostics.
+Bindings resolve against the full workspace index in every scope, and their codes are reported on the binding objective. Every UUID comparison ignores case, ASCII letters only, and never trims: a UUID with blanks around it (a quoted scalar) names nothing. The same holds for every reference (`detection_model`, `objective.threats[]`, `threat.chaining[].vector`) and for `id-uniqueness`. Paths count list positions from 0; `--json` gives them as `field_path` arrays. [fixtures/cross-object/signal-reuse/](../fixtures/cross-object/signal-reuse/) holds two workspaces with the expected diagnostics.
 
 ### Drift policy
 
