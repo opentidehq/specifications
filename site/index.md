@@ -17,7 +17,7 @@ Detection content in opentide is a small graph of typed **objects**, each a YAML
 
 | Family | Schema | Answers | Spec |
 |--------|--------|---------|------|
-| **Threat** | `threat::1.0` | What do we defend against? | [threat-1.0](specs/objects/threat-1.0.md) |
+| **Threat** | `threat::1.0`, `threat::1.1` | What do we defend against? On 1.1 the chaining relation `preceeds` is spelled `precedes`. | [threat-1.0](specs/objects/threat-1.0.md), [threat-1.1](specs/objects/threat-1.1.md) |
 | **Objective** | `objective::1.0`, `objective::1.1` | What are we trying to detect? On 1.1 a signal may `reuse` one defined on another objective already in the repository. | [objective-1.0](specs/objects/objective-1.0.md), [objective-1.1](specs/objects/objective-1.1.md) |
 | **Rule** | `rule::1.0`, `rule::1.1` | How do we detect it, on which platform? | [rule-1.0](specs/objects/rule-1.0.md), [rule-1.1](specs/objects/rule-1.1.md) |
 
@@ -62,7 +62,7 @@ flowchart LR
 
 1. **[Conformance](conformance.md)** — how to read the normative keywords.
 2. **[Metadata](specs/metadata.md)** — the block every object shares.
-3. **The object spec** you care about — [threat](specs/objects/threat-1.0.md), [objective](specs/objects/objective-1.0.md) ([1.1](specs/objects/objective-1.1.md)), or [rule](specs/objects/rule-1.1.md) (`rule::1.0` remains valid).
+3. **The object spec** you care about — [threat](specs/objects/threat-1.0.md) ([1.1](specs/objects/threat-1.1.md)), [objective](specs/objects/objective-1.0.md) ([1.1](specs/objects/objective-1.1.md)), or [rule](specs/objects/rule-1.1.md) (`rule::1.0` remains valid).
 4. **[Validation](specs/validation.md)** — what the engine checks and when.
 5. **A platform schema**, when you are writing `configurations.<platform>` — start at [Platforms](specs/platforms/index.md), then the block you deploy (for example [Sentinel](specs/platforms/sentinel-1.0.md)).
 

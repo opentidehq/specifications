@@ -5,7 +5,8 @@
 - **Author:** @behemothsecurity
 - **Status:** draft
 - **Created:** 2026-10-14
-- **Amended:** 2026-12-18: re-baselined against specifications `main` (c7f5c36) and opentide `development` after [RFC 0003](0003-per-key-vocabulary-versioning.md) was accepted. `malapi` is gone ([opentide#1753](https://github.com/opentidehq/opentide/issues/1753)), so there are 33 vocabulary files and four with `[[stages]]` tables; pins name `att&ck::1.2`; opentide's implementation is Rust (`crates/opentide-schema/src/vocab/`). The design changed: scoping is declared once, on the vocabulary file, instead of on each pin entry (see [Alternatives](#alternatives) for why the pin-table form was dropped), and `threat.chaining` is resolved as unscoped. Earlier drafts are in this file's git history.
+- **Amended:** 2026-12-18: re-baselined against specifications `main` (c7f5c36) and opentide `development` after [RFC 0003](0003-per-key-vocabulary-versioning.md) was accepted. `malapi` is gone ([opentide#1753](https://github.com/opentidehq/opentide/issues/1753)), so there are 33 vocabulary files and four with `[[stages]]` tables; pins name `att&ck::1.2`; opentide's implementation is Rust (`crates/opentide-schema/src/vocab/`). The design changed: scoping is declared once, on the vocabulary file, instead of on each pin entry (see [Alternatives](#alternatives) for why the pin-table form was dropped), and `threat.chaining` is resolved as unscoped (reversed by the next entry). Earlier drafts are in this file's git history.
+- **Amended:** 2026-12-18: the project owner settled that chaining relations are **scoped**: written `<stage>::<relation>`, canonical `sequence::precedes`. The scoped `prefix::verb` model of [format.md](../specs/vocabularies/format.md) stands, so `chaining_relations` sets `scoped = true` like `actors`, `signal.entities` and `surface`; the bare relation is an optional shorthand, not the canonical form. The key `preceeds` was a misspelling and is renamed `precedes` ([RFC 0003](0003-per-key-vocabulary-versioning.md): `chaining_relations::2.0`, pinned by the new schema revision `threat::1.1`). This reverses the 2026-12-18 amendment above on `threat.chaining`.
 - **Issue:** [#39](https://github.com/opentidehq/specifications/issues/39)
 
 ## Summary
@@ -22,8 +23,7 @@ vocabularies. This RFC:
 3. holds `specs/vocabularies/catalog.md` to the directory it describes;
 4. gives a vocabulary a way to be deprecated in place, with a sunset date, instead of deleted.
 
-Pin manifests (`schemas/pins/*.toml`) keep their present form. No vocabulary key is added or
-removed, and no object schema revision is required.
+Pin manifests (`schemas/pins/*.toml`) keep their present form. The one vocabulary change is the chaining relation rename (`preceeds` to `precedes`, [Schema ID impact](#schema-id-impact)), which needs `threat::1.1`; the scoping declaration itself adds and removes no key.
 
 ## Motivation
 
@@ -45,25 +45,30 @@ Nothing in this repository defines "staged" precisely, and nothing declares whic
 Every consumer has had to invent the same rule: *a `[[stages]]` table array means scoped
 values.* [website#43](https://github.com/opentidehq/website/pull/43) does it in
 `scripts/lib/vocab-derive.mjs`; opentide's editor does it in
-`crates/opentide-analysis/src/tide/vocab_model.rs`. The rule is documented nowhere, and for
-`chaining_relations` it is wrong:
+`crates/opentide-analysis/src/tide/vocab_model.rs`. The rule is documented nowhere, so it is a
+guess that happens to hold, and where an implementation did not make it, the data disagreed with
+itself. The clearest case is `chaining_relations`:
 
-- authored threats, opentide's documentation and its `chaining_relation_unknown` check all use
-  bare relations (`relation: preceeds`);
-- opentide's model sets no `tide.vocab.scoped` on `threat.chaining`;
-- opentide's editor, applying the shape rule, offers `sequence::preceeds` and treats a bare
+- opentide's `validate`, its documentation and its authored threats wrote bare relations
+  (`relation: preceeds`), and its model set no `tide.vocab.scoped` on `threat.chaining`;
+- opentide's editor, applying the shape rule, offered `sequence::preceeds` and treated a bare
   `preceeds` as unknown (`crates/opentide-analysis/src/tide/vocabs.rs` tests exactly that);
-- `format.md`, read literally, says the editor is right and every authored chaining relation is
-  invalid.
+- `format.md` says a field bound to a staged vocabulary takes `<stage>::<key>`, which is the
+  editor's reading, and the project owner confirmed it: **chaining relations are scoped**, written
+  `<stage>::<relation>`, the canonical sequence relation being `sequence::precedes` (see
+  the 2026-12-18 amendment in this RFC's header). The bare authoring was the deviation.
 
-One implementation contradicts itself because the specification gave it nothing to read. The
+One implementation contradicted itself because the specification gave it nothing to read. The
 same gap made `opentidehq/website` render `Account`, `Accept` and bare actor names where the
 specification requires `Host::Account`, `Internet::Accept` and `att&ck::G1028`.
 
-`chaining_relations` shows why the shape cannot be the rule: its relation names are unique across
-its three stages, and its stages (`sequence`, `atomicity`, `support`) group relations for display,
-as `att&ck`'s tactics do. The reason [RFC 0005](0005-scoped-signal-entities.md) gave for
-prefixing, telling identically-named keys of two stages apart, does not arise.
+`chaining_relations` also shows what the shape cannot say: its relation names are unique across
+its three stages (`sequence`, `atomicity`, `support`), so the prefix is not needed to tell two
+keys apart, as it is for `signal.entities` and `surface` ([RFC 0005](0005-scoped-signal-entities.md)).
+It is scoped anyway, because `prefix::verb` is one model for every staged vocabulary and the stage
+is meaningful: `sequence::precedes` says which kind of relation a vector has to another before it
+says which. Uniqueness only makes a shorthand safe (see §1): an implementation MAY accept the bare
+relation, and MUST NOT suggest it.
 
 ### Retirement has no path
 
@@ -119,11 +124,19 @@ field = "signal.entities"
 scoped = true
 ```
 
-`actors`, `signal.entities` and `surface` set `scoped = true`. `chaining_relations` keeps its
-`[[stages]]` tables and leaves `scoped` unset: its relations stay bare, which is what authored
-threats and opentide's validation already use. This settles `threat.chaining` against the literal
-reading of `format.md` 1.1, and against opentide's editor, which must follow (see
-[Implementation](#implementation) and [opentide#4073](https://github.com/opentidehq/opentide/issues/4073)).
+`actors`, `signal.entities`, `surface` and `chaining_relations` set `scoped = true`: the four
+vocabularies with `[[stages]]` tables. The authored value of a chaining relation is
+`<stage>::<relation>`: `sequence::precedes`, `sequence::succeeds`, `atomicity::implemented`,
+`atomicity::implements`, `support::enabled`, `support::enabling`, `support::synergize`. This
+settles `threat.chaining` as `format.md` reads, and opentide's editor already follows it; opentide's
+validation and documentation, which wrote bare relations, must follow
+(see [Implementation](#implementation) and [opentide#4073](https://github.com/opentidehq/opentide/issues/4073)).
+
+Because chaining relation names are unique across stages, an implementation MAY also accept the
+bare relation as a shorthand and resolve it to its one stage (`precedes` is `sequence::precedes`).
+The shorthand is a convenience only: the scoped form is canonical, a formatter or fix SHOULD
+rewrite to it, and a completion or suggestion MUST offer it. A bare key that is not unique in a
+scoped vocabulary is never accepted (`surface`, `signal.entities`).
 
 `tide.vocab.stages` on a **field** (narrowing a field to some of a vocabulary's stages) stays in
 `metaschema-keywords.md` but no field uses it; this RFC adds no machine-readable form for it. A
@@ -235,8 +248,30 @@ reason = "Shipped with keys = [] while the rule schema pinned a field to it. Now
 
 ### Schema ID impact
 
-None. No object schema revision and no vocabulary contract changes: per RFC 0003, declaring
-scoping adds and removes no key. The pins are unchanged.
+Declaring scoping changes nothing: per RFC 0003 it adds and removes no key and moves no pin. The
+chaining relation rename is the one contract change, and it needs a new object schema revision.
+
+`preceeds`, the sequence relation, was a misspelling. By RFC 0003's rename rule (a rename is a
+removal plus an addition, so a major contract), in `vocabularies/chaining_relations.vocab.toml`:
+
+| Key | `version` | `removed` | In `chaining_relations::1.0` | In `chaining_relations::2.0` |
+|-----|-----------|-----------|:---:|:---:|
+| `preceeds` | `1.0` | `2.0` | yes | no |
+| `precedes` | `2.0` | — | no | yes |
+
+Every other relation stays at `1.0`. Description typos ("occuring") are fixed in place and change
+no contract. Pins are per schema revision and a published revision's pin never moves, so
+`schemas/pins/threat.toml` keeps `threat::1.0` at `chaining_relations::1.0` and gains
+`threat::1.1`, identical except `threat.chaining = "chaining_relations::2.0"`
+([specs/objects/threat-1.1.md](../specs/objects/threat-1.1.md), the same object as 1.0, as
+`objective::1.1` is for `objective::1.0`). `threat::1.0` stays normative.
+
+**Deprecation.** A workspace written against 1.0 must not break. Implementations SHOULD keep
+accepting `preceeds` and `sequence::preceeds` in a `threat::1.0` document, where they are valid by
+the pin, with a deprecation warning that names `sequence::precedes`, and SHOULD offer the
+rewrite (`opentide migrate` moves a document to `threat::1.1` and rewrites each `preceeds`). On a
+`threat::1.1` document `preceeds` is outside the pinned contract: a validator reports it with the
+replacement named, not as an unknown relation.
 
 ### Fixture changes
 
@@ -250,22 +285,31 @@ Under `fixtures/`:
 - `valid/vocabulary-deprecated.vocab.toml`
 - `invalid/vocabulary-deprecated-short-sunset.vocab.toml`
 - `invalid/vocabulary-empty-keys.vocab.toml`
-- `valid/threat-chaining-bare.yaml`: `relation: preceeds`
+- `valid/threat-1.1.yaml`: `relation: sequence::precedes` and `sequence::succeeds`, the canonical scoped form
+- `valid/threat-chaining-bare.yaml`: `relation: precedes`, the bare shorthand
+- `valid/threat-chaining-preceeds-1.0.yaml`: `threat::1.0`, the deprecated `preceeds`, still valid
+- `invalid/threat-chaining-preceeds-1.1.yaml`: `sequence::preceeds` on `threat::1.1`, removed at `chaining_relations::2.0`
+- `invalid/threat-chaining-wrong-stage.yaml`: `support::precedes`
 
 ### Vocabulary impact
 
-`actors`, `signal.entities` and `surface` gain `scoped = true`. No key changes.
+`actors`, `signal.entities`, `surface` and `chaining_relations` gain `scoped = true`. The only key
+change is the rename in [Schema ID impact](#schema-id-impact).
 
 ### Implementation
 
 opentide reads vocabulary files with unknown top-level keys preserved
-(`VocabMetadata.extra`), and the pin files are unchanged, so the specification change cannot break
-the vocabulary sync (`vocab-upstream.yml`). opentide then:
+(`VocabMetadata.extra`), and the pin files only gain a section, so the specification change cannot
+break the vocabulary sync (`vocab-upstream.yml`). opentide then:
 
 - derives `tide.vocab.scoped` from the bound vocabulary's `scoped`, or fails a test when the
   model's attribute disagrees with it;
-- reads `scoped` in the editor's vocabulary model instead of the `[[stages]]` shape, which makes
-  `threat.chaining` bare there too;
+- reads `scoped` in the editor's vocabulary model instead of the `[[stages]]` shape (which keeps
+  `threat.chaining` scoped there, as it is), and makes `validate`, `generate`, its documentation
+  and `opentide migrate` write and suggest `sequence::precedes`, accepting the bare relation as
+  the shorthand;
+- implements `chaining_relations::2.0` and `threat::1.1`, and accepts the deprecated `preceeds`
+  and `sequence::preceeds` on `threat::1.0` with a warning that names `sequence::precedes`;
 - exposes `scoped` in the `opentide://vocabularies` MCP resources.
 
 `opentidehq/website` reads `scoped` (or `index.json`) instead of the shape rule.
@@ -279,8 +323,8 @@ the vocabulary sync (`vocab-upstream.yml`). opentide then:
 - **Stricter CI.** A new vocabulary needs a catalogue row and a regenerated index; both are
   mechanical, and the second is a script.
 - **"Staged" and "scoped" become two words.** A reader must learn that stages can group without
-  prefixing. That distinction already exists in the data (`att&ck`, `killchain`,
-  `chaining_relations`); the RFC names it instead of leaving it to inference.
+  prefixing. That distinction already exists in the data (`att&ck`, `killchain`);
+  the RFC names it instead of leaving it to inference.
 
 ## Alternatives
 
@@ -291,15 +335,16 @@ schema revision, with CI checking that the copies agree: two places to disagree 
 also needs a second pin value shape that opentide rejects today (`pins.rs` requires strings) and
 every consumer must handle, and its one extra capability, per-field stage narrowing, has no user.
 
-**Keep inferring from the `[[stages]]` shape, and write it down.** Rejected: it would make every
-authored `threat.chaining` relation invalid, for no gain, since chaining keys never collide. Or it
-would need an exception for `chaining_relations`, which is a flag by another name.
+**Keep inferring from the `[[stages]]` shape, and write it down.** Rejected: the shape happens to
+agree with the four scoped vocabularies, but it is a guess that two consumers made independently
+and an implementation got wrong (`chaining_relations`); an explicit flag cannot be misread, and the
+`stages = ["…"]` list shape of `att&ck` and `killchain` would stay a second meaning of one key.
 
-**Make `chaining_relations` scoped, as `format.md` 1.1 reads.** Rejected: it rewrites every
-authored chaining relation (`sequence::preceeds`) to disambiguate keys that are already unique,
-and contradicts opentide's validation and documentation. RFC 0005's single rule still holds:
-every scoped vocabulary prefixes, without exception; the RFC only stops "has `[[stages]]` tables"
-from implying "scoped".
+**Leave `chaining_relations` unscoped, with bare relations (this RFC's 2026-12-18 first
+amendment).** Rejected by the project owner: `prefix::verb` is the one model of every staged
+vocabulary and `format.md` already says so; an exception would be a flag by another name and would
+leave `sequence::precedes` unreachable in the editor. The uniqueness of relation names is kept as a
+bare shorthand an implementation MAY accept, not as a reason to drop the prefix.
 
 **Publish scoping from opentide.** Rejected: it inverts the authority model of
 [RFC 0001](0001-authority-model.md).

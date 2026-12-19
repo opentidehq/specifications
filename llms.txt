@@ -51,6 +51,7 @@
 ## Object specs (specs/objects/)
 
 - specs/objects/threat-1.0.md (schema_id: threat::1.0)
+- specs/objects/threat-1.1.md (schema_id: threat::1.1)
 - specs/objects/objective-1.0.md (schema_id: objective::1.0)
 - specs/objects/objective-1.1.md (schema_id: objective::1.1)
 - specs/objects/rule-1.0.md (schema_id: rule::1.0)

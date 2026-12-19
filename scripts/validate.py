@@ -242,6 +242,11 @@ def _check_fixtures() -> list[str]:
         FIXTURES / "valid" / "rule-1.0-search-language.yaml",
         FIXTURES / "invalid" / "rule-search-language.yaml",
         FIXTURES / "valid" / "threat-1.0.yaml",
+        FIXTURES / "valid" / "threat-1.1.yaml",
+        FIXTURES / "valid" / "threat-chaining-bare.yaml",
+        FIXTURES / "valid" / "threat-chaining-preceeds-1.0.yaml",
+        FIXTURES / "invalid" / "threat-chaining-preceeds-1.1.yaml",
+        FIXTURES / "invalid" / "threat-chaining-wrong-stage.yaml",
         FIXTURES / "valid" / "objective-1.0.yaml",
         FIXTURES / "valid" / "objective-1.1.yaml",
         FIXTURES / "cross-object" / "objective-reuses-signal.yaml",
@@ -357,20 +362,33 @@ def _validate_threat_pins(path: Path, doc: dict) -> list[str]:
     errors: list[str] = []
     if "threat::2.1" in doc:
         errors.append(f"{path}: [threat::2.1] is not a live schema and must not be pinned")
-    section = "threat::1.0"
-    pins = doc.get(section)
-    if isinstance(pins, dict):
-        if "threat.actors" in pins:
-            errors.append(
-                f"{path}: [{section}] pin 'threat.actors' is invalid; "
-                "actors are objects — pin 'threat.actors.name'"
-            )
-        if pins.get("threat.actors.name") != "actors::1.1":
-            errors.append(
-                f"{path}: [{section}] must pin threat.actors.name = 'actors::1.1'"
-            )
-        if pins.get("threat.mitre_attack") != "att&ck::1.2":
-            errors.append(f"{path}: [{section}] must pin threat.mitre_attack = 'att&ck::1.2'")
+    for section in ("threat::1.0", "threat::1.1"):
+        pins = doc.get(section)
+        if section == "threat::1.1" and not isinstance(pins, dict):
+            errors.append(f"{path}: missing pin section [{section}]")
+        if isinstance(pins, dict):
+            if "threat.actors" in pins:
+                errors.append(
+                    f"{path}: [{section}] pin 'threat.actors' is invalid; "
+                    "actors are objects — pin 'threat.actors.name'"
+                )
+            if pins.get("threat.actors.name") != "actors::1.1":
+                errors.append(
+                    f"{path}: [{section}] must pin threat.actors.name = 'actors::1.1'"
+                )
+            if pins.get("threat.mitre_attack") != "att&ck::1.2":
+                errors.append(f"{path}: [{section}] must pin threat.mitre_attack = 'att&ck::1.2'")
+    # RFC 0003: a pin never moves inside a published schema revision. `preceeds` was renamed
+    # `precedes` at chaining_relations::2.0, so only threat::1.1 pins it.
+    chaining = {
+        section: (doc.get(section) or {}).get("threat.chaining")
+        for section in ("threat::1.0", "threat::1.1")
+        if isinstance(doc.get(section), dict)
+    }
+    if chaining.get("threat::1.0") not in (None, "chaining_relations::1.0"):
+        errors.append(f"{path}: [threat::1.0] must keep threat.chaining = 'chaining_relations::1.0'")
+    if "threat::1.1" in chaining and chaining["threat::1.1"] != "chaining_relations::2.0":
+        errors.append(f"{path}: [threat::1.1] must pin threat.chaining = 'chaining_relations::2.0'")
     return errors
 
 

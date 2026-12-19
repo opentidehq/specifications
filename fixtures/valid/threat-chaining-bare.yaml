@@ -1,0 +1,32 @@
+name: Chained Threat Bare
+criticality: High
+
+metadata:
+  uuid: 00000000-0000-4000-8001-000000000025
+  schema: threat::1.1
+  version: 1
+  created: "2026-01-01"
+  modified: "2026-01-02"
+  tlp: clear
+
+threat:
+  description: the bare relation is a shorthand an implementation MAY accept; the stage-scoped form is canonical
+  severity: Significant incident
+  impact:
+    - Data Breach
+  leverage:
+    - Elevation of privilege
+  viability: Likely
+  terrain: Endpoint workstations and user devices.
+  surface:
+    - OS::Windows::Desktop
+  mitre_attack:
+    - T1059
+  actors:
+    - name: att&ck::G0007
+  killchain: Reconnaissance
+  chaining:
+    - vector: 00000000-0000-4000-8001-000000000001
+      relation: precedes
+    - vector: 00000000-0000-4000-8001-000000000002
+      relation: support::synergize
