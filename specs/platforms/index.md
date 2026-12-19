@@ -1,6 +1,6 @@
 ---
 spec: platforms
-version: "1.24"
+version: "1.25"
 schema_id: null
 status: normative
 supersedes: null
@@ -63,7 +63,7 @@ These specs describe the blocks as the engine accepts them today, including ever
 | `sentinel` | Microsoft Sentinel | yes* | yes | no | KQL | [sentinel-1.0](sentinel-1.0.md) | replayed |
 | `microsoft_defender` | Microsoft Defender | yes* | yes | no | KQL | [microsoft-defender-1.0](microsoft-defender-1.0.md) | replayed |
 | `splunk` | Splunk | yes | yes | no | SPL | [splunk-1.0](splunk-1.0.md) | replayed |
-| `sentinel_one` | SentinelOne | yes* | yes | no | S1QL | [sentinel-one-1.0](sentinel-one-1.0.md) | estimated |
+| `sentinel_one` | SentinelOne | yes* | yes° | no | S1QL 2.0 ([s1ql-1.0](../languages/s1ql-1.0.md)) | [sentinel-one-1.0](sentinel-one-1.0.md) | estimated |
 | `carbon_black_cloud` | VMware Carbon Black Cloud | yes | yes | no | Lucene | [carbon-black-cloud-1.0](carbon-black-cloud-1.0.md) | estimated |
 | `crowdstrike` | CrowdStrike Falcon | yes* | **no** | no | correlation filter | [crowdstrike-1.0](crowdstrike-1.0.md) | replayed |
 | `harfanglab` | HarfangLab | yes* | **no**§ | no | Sigma or YARA | [harfanglab-1.0](harfanglab-1.0.md) | unsupported |
@@ -94,6 +94,8 @@ These specs describe the blocks as the engine accepts them today, including ever
 †† Live through `verifyRuleText`, Google's compiler, which creates and runs nothing. The analysis engine also checks YARA-L offline against the [YARA-L language](../languages/yara-l-1.0.md) ([google-secops-1.0](google-secops-1.0.md#query-validation)).
 
 ‖‖‖ Live through the rule validation endpoint (`POST /api/v2/security_monitoring/rules/validation`), which checks the whole compiled rule and creates nothing, and a search through Logs Search. The analysis engine checks every query offline against the [Datadog search syntax](../languages/datadog-1.0.md) ([datadog-1.0](datadog-1.0.md#query-validation)).
+
+° Live through a PowerQuery run (`POST /web/api/v2.1/dv/events/pq`) over the rule query as an initial filter, which approximates STAR rule creation, the authority. The analysis engine also checks every rule query offline against [S1QL 2.0](../languages/s1ql-1.0.md). A `system: sentinel_one` hunt is PowerQuery and is not checked offline ([sentinel-one-1.0](sentinel-one-1.0.md#query-validation)).
 
 § HarfangLab has no rule preview. The analysis engine checks YARA offline against the [YARA language](../languages/yara-1.0.md) in `opentide validate` and in editors. Sigma is not checked.
 
@@ -295,3 +297,4 @@ Vocabulary files are not platform configuration. See [configuration.md](../confi
 | 1.2 | 2026-10-19 | Elastic Security joins the matrix as the eighth platform ([elastic-1.0](elastic-1.0.md), [RFC 0007](../../rfcs/0007-elastic-security-platform.md)): capability row (deploy; live query validation through Kibana rule preview for KQL, Lucene, EQL, and ES\|QL), query-validation allowlist, static-validation bar, `metadata.uuid` identity with no stored id, and its generated-schema `pattern`. `validate query` is a tenant check on every platform in the query-validation allowlist (`--live`). |
 | 1.14 | 2026-12-10 | Modifiers are specified in [modifiers](../modifiers.md) for every platform ([RFC 0026](../../rfcs/0026-typed-tenant-modifiers.md)): `flags` match on any platform, and the routing fields cannot be edited. |
 | 1.24 | 2026-12-18 | `migrate-state` moves the legacy ids of every platform that keeps ids, not only SentinelOne and CrowdStrike ([deployment-state](../deployment-state.md#migration) 1.20, [opentide#4047](https://github.com/opentidehq/opentide/pull/4047)). |
+| 1.25 | 2026-12-19 | SentinelOne's detection language is [S1QL 2.0](../languages/s1ql-1.0.md), checked offline by the analysis engine; the `--live` PowerQuery run is an approximation of STAR rule creation ([sentinel-one-1.0](sentinel-one-1.0.md#query-validation), [RFC 0035](../../rfcs/0035-sentinelone-s1ql-language.md)). |

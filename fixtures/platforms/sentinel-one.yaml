@@ -21,7 +21,7 @@ configurations:
       type: Single Event
       single_event:
         query: |
-          EventType = "Process Creation" AND TgtProcName Contains "cmd.exe"
+          event.type = 'Process Creation' AND tgt.process.name contains 'cmd.exe'
       cool_off: 30m
     response:
       treat_as_threat: Suspicious
