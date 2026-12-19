@@ -2,9 +2,13 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
-## validation 1.33, objective 1.1
+## validation 1.33
 
-- A UUID comparison folds ASCII case only and never trims: a reference, a binding or an identifier with blanks around its UUID names nothing ([RFC 0011](rfcs/0011-signal-reuse.md) clarified, [opentide#4071](https://github.com/opentidehq/opentide/issues/4071)). `objective::1.1`: History row, no field change.
+- A UUID comparison folds ASCII case only and never trims: a reference, a binding or an identifier with blanks around its UUID names nothing ([RFC 0011](rfcs/0011-signal-reuse.md) clarified, [opentide#4071](https://github.com/opentidehq/opentide/issues/4071)).
+
+## objective 1.1
+
+- History row: the same clarification. No field change; `schema_id` unchanged.
 
 ## deployment 1.14
 
