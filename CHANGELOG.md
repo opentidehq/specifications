@@ -2,6 +2,14 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## release 1.0 (draft)
+
+- New draft spec [release](specs/release.md) ([RFC 0039](rfcs/0039-environments-and-reconciled-releases.md), draft): ordered `[[environments]]` (`on = "pull_request"` or `"default_branch"`) replace `[[statuses]]`, strategies and `[promotion]`; each tenant belongs to one `environment`; a `rule::1.2` block carries `release` (the last environment it reaches, default the last) and `active` in place of `status`; `opentide deploy --environment <name>` reconciles the environment's desired state with per-tenant deployment records (`deployment.state::2.0`, a digest of what was sent, for every platform), so deletion is absence and `--strategy`, `--all`, `--prune`, the deprecated flags and promotion go. `[legacy_statuses]` keeps `rule::1.0`/`1.1` readable; `opentide migrate release` converts a workspace. Breaking on acceptance; nothing normative changes now.
+
+## deployment 1.15
+
+- Summary and Relationships point to the draft [release](specs/release.md) spec of [RFC 0039](rfcs/0039-environments-and-reconciled-releases.md). No change to the requirements.
+
 ## validation 1.33
 
 - A UUID comparison folds ASCII case only and never trims: a reference, a binding or an identifier with blanks around its UUID names nothing ([RFC 0011](rfcs/0011-signal-reuse.md) clarified, [opentide#4071](https://github.com/opentidehq/opentide/issues/4071)).

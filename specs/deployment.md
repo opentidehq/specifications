@@ -1,6 +1,6 @@
 ---
 spec: deployment
-version: "1.14"
+version: "1.15"
 schema_id: null
 status: normative
 supersedes: null
@@ -11,6 +11,8 @@ supersedes: null
 ## Summary
 
 Defines rule deployment statuses, promotion strategy, proxy settings, and debug configuration. Shipped in bundled `deployment.toml`; clients MAY override via `.opentide/configurations/deployment.toml`.
+
+**Proposed replacement.** [RFC 0039](../rfcs/0039-environments-and-reconciled-releases.md) (draft) proposes replacing statuses, strategies, promotion and the retirement of deleted rules with environments, a block's `release` and `active`, and deploys that reconcile the repository with recorded state ([release](release.md), draft). Until that RFC is accepted, this spec is normative as written.
 
 ## Requirements
 
@@ -240,6 +242,7 @@ When both `proxy_user` and `proxy_password` are present, authenticated proxy is 
 - [platforms/index.md](platforms/index.md) — per-platform deployment
 - [deployment-state.md](deployment-state.md) — vendor-assigned rule ids, deploy decisions, and the production write-back
 - [metaschema-keywords.md](metaschema-keywords.md) — `tide.config.statuses` keyword
+- [release.md](release.md) — draft replacement of statuses, strategies and promotion ([RFC 0039](../rfcs/0039-environments-and-reconciled-releases.md))
 - [drift.md](drift.md) — the verdict is the platform's unchanged check, whether the tenant holds what the repository defines; a deploy that skips unchanged writes uses the same function; fix narrows a deploy
 
 ## Defaults & overrides
@@ -260,6 +263,7 @@ Default rule status in fixtures: `STAGING` — see [fixtures/valid/rule-1.0.yaml
 | 1.12 | 2026-12-18 | [Failed runs](#failed-runs): the run's `failure.code` when no rule failed is `authentication_failed` when every tenant that failed refused its credential (`tenant`, `refused_tenants`), as `validate query --live` and `doctor` report it, and `command_failed` otherwise; it was `command_failed` for both. A failed rule is `issues_found`. Documents what opentide does ([opentide#4014](https://github.com/opentidehq/opentide/issues/4014)). |
 | 1.13 | 2026-12-18 | [Failed runs](#failed-runs): the run's `failure.code` when no rule failed is `tenant_unreachable` when every tenant that failed could not be reached, an untrusted certificate included (`tenant`, `unreachable_tenants`), as `validate query --live` reports it; it was `command_failed`. Documents what opentide does ([opentide#4014](https://github.com/opentidehq/opentide/issues/4014)). |
 | 1.14 | 2026-12-18 | [Deploy verification](#deploy-verification): after its writes, a deploy reads back each rule it wrote with the platform's drift read-back and unchanged check, on by default (`--no-verify`). Rejected reads are re-read for a 30 s window; a rejected rule is never written again; `deploy_unverified` and `verify_unreadable` are warnings that `--strict` makes errors; `verify_unsupported` never fails. `--json` rows gain `verified`, `verification`, `differences`, `verify_reason`; the summary `verification` ([RFC 0034](../rfcs/0034-deploy-verification.md), [opentide#4039](https://github.com/opentidehq/opentide/issues/4039)). |
+| 1.15 | 2026-12-19 | Summary: points to the draft [release](release.md) spec of [RFC 0039](../rfcs/0039-environments-and-reconciled-releases.md), which proposes replacing statuses, strategies and promotion. No change to the requirements. |
 | 1.0 | 2026-06-25 | Initial spec from opentide `deployment.toml` |
 | 1.1 | 2026-10-16 | Vendor-assigned rule ids: update, disablement, and deletion on Defender for Endpoint, SentinelOne, and CrowdStrike use the binding in [deployment state](deployment-state.md); creates require a destination that is not ignored and a run that can persist state; `external_id_missing` is a warning ([RFC 0010](../rfcs/0010-deployment-external-ids.md)). |
 | 1.2 | 2026-10-19 | `opentide deploy` selects only rule files placed directly in the configured rules directory; a rule file in a subfolder is not deployed ([specifications#16](https://github.com/opentidehq/specifications/pull/16)). |

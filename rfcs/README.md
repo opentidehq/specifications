@@ -51,6 +51,7 @@ An RFC that adds or reworks a platform also follows the [platform-rfc skill](htt
 | [0032](0032-carbon-black-one-rule-one-report.md) | Carbon Black Cloud 1.4: one rule, one report; the block's `report` key removed | accepted |
 | [0033](0033-splunk-search-macros.md) | Splunk search macros: maintained, deployed, and used to validate rules | accepted |
 | [0034](0034-deploy-verification.md) | Deploy verification: read each rule back after a deploy writes it | accepted |
+| [0039](0039-environments-and-reconciled-releases.md) | Release management as code: environments, one release field, reconciled deploys | draft |
 
 ## Numbering
 
