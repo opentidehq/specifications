@@ -1,6 +1,6 @@
 ---
 spec: platform-harfanglab
-version: "1.9"
+version: "1.10"
 schema_id: platform::harfanglab::1.0
 status: normative
 supersedes: null
@@ -14,6 +14,8 @@ supersedes: null
 
 A YARA block is written either as a whole YARA text (`yara.signature`, a [`YaraSignature`](../languages/yara-1.0.md#yarasignature)) or in the decomposed form (`meta`, `strings`, `condition`, `imports`) that deploy assembles into one rule. Both are checked offline against the [YARA language](../languages/yara-1.0.md) under the [HarfangLab profile](#yara-profile).
 
+A Sigma block is checked offline against the [Sigma language](../languages/sigma-1.0.md) under its `harfanglab` dialect: Sigma specification 2.1.0, HarfangLab's [21 modifiers](#modifiers), and its closed [catalogue](#sigma-catalogue) of products, categories, and fields. Departures from the vendor's catalogue are warnings, because HarfangLab publishes no parser ([RFC 0036](../../rfcs/0036-sigma-language.md)).
+
 Shared fields are defined in [platforms](index.md#shared-platform-block).
 
 ## Requirements
@@ -24,6 +26,9 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 - A `sigma` object MUST include `logsource.category`, `logsource.product`, `selections`, and `condition` for static validation. Each selection MUST include `name`, `field`, and `value`. The HarfangLab loader supplies an empty `selections` list when that key is omitted, so registry load accepts a Sigma block the validator rejects.
 - A `yara` object MUST use exactly one form. The **signature** form sets `signature` and none of `meta`, `strings`, `condition`, `imports` (`harfanglab_yara_form`). The **decomposed** form MUST include `meta.context`, `meta.os`, `strings`, and `condition`.
 - A block MUST satisfy every [constraint](#constraints), reported with its code.
+- `sigma`, assembled as [the document deploy sends](#the-assembled-document), MUST be checked against the [Sigma language](../languages/sigma-1.0.md) under its `harfanglab` dialect. Its errors fail static validation; its warnings do not. A diagnostic MUST be reported on the [block field it comes from](#where-a-diagnostic-is-reported).
+- A selection is one AND map. Entries of `selections` with the same `name` MUST merge into one map, and the same `field` with the same `modifiers` twice under one `name` MUST be `sigma_duplicate_key`, an error.
+- A modifier the Sigma specification has and the [list of 21](#modifiers) lacks MUST be a warning (`sigma_modifier_unsupported`), not an error. A `product`, `category`, or field outside the [catalogue](#sigma-catalogue) MUST be a warning, not an error.
 - `yara.signature`, and the rule the decomposed form assembles, MUST be checked against the [YARA language](../languages/yara-1.0.md) under the [HarfangLab profile](#yara-profile). Its errors fail static validation; its warnings do not.
 - `action` SHOULD be `Alert`, `Alert & Block`, or `Alert, Block & Quarantine`. Any other string deploys as `alert`.
 - `maturity` SHOULD be `Stable`, `Testing`, or `Experimental`. Any other string deploys as `experimental`.
@@ -100,6 +105,138 @@ Deploy builds a Sigma YAML document. The title is the Tide rule `name`, the id i
 | `value` | string \| number \| boolean \| list of those | yes | Match value. A list is a Sigma list. |
 | `modifiers` | list[string] | optional | Sigma modifiers (`contains`, `endswith`). Empty when omitted. |
 
+### Sigma language and dialect
+
+A `sigma` object is Sigma ([sigma-1.0](../languages/sigma-1.0.md)), checked offline under that language's **`harfanglab` dialect**. This section answers the Sigma questions of [specifications#68](https://github.com/opentidehq/specifications/issues/68). HarfangLab publishes no Sigma reference and no parser: its engine runs server-side, and the facts below are the ones its console documents, as [opentidehq/coretide](https://github.com/opentidehq/coretide) transcribed them (`Framework/Meta Schemas/Sub Schemas/MDR Systems Deployment/HarfangLab.yaml`, EUPL-1.2). Where a fact is the vendor's and not the Sigma specification's, a departure from it is a **warning**, never an error ([RFC 0036](../../rfcs/0036-sigma-language.md)).
+
+| Question of #68 | Answer |
+|-----------------|--------|
+| The Sigma version `condition` follows | **Sigma specification 2.1.0** (2025-08-02, public domain): the [condition grammar](../languages/sigma-1.0.md#condition-grammar) with `or`, `and`, `not`, `1 of`, `all of`, `them`, and parentheses. Sigma 1 aggregation (`selection \| count() > 5`, `near`) was removed in 2.0; whether HarfangLab accepts it is not published, so it is the warning `sigma_aggregation`. |
+| The modifiers, and whether the list is closed | The [21 modifiers](#modifiers) below. The list is closed for warnings, not for errors: a modifier the Sigma specification has and the list lacks is the warning `sigma_modifier_unsupported`; a word in neither is the error `sigma_unknown_modifier`. |
+| The `logsource` pairs and the fields per category | Not free. A `product` (`windows`, `linux`, `macos`) and a `category` are required, a category belongs to a product, and each (product, category) pair has its own fields: 55 pairs and 740 field entries, in the [catalogue](#sigma-catalogue). A value outside it is a warning (`sigma_unknown_logsource`, `sigma_unknown_field`). |
+| Whether a selection is one AND map | **Yes.** A selection is one map of fields, all of which must match. There are no OR lists of maps and no keyword selections: an OR of tests is several selections combined in `condition`, or a list `value` of one field. |
+
+#### The assembled document
+
+Deploy builds one Sigma document from the block, and the language server checks that document, not the block's keys:
+
+| Document key | From |
+|--------------|------|
+| `title`, `id`, `author` | The rule's `name`, `metadata.uuid`, and `metadata.author` |
+| `level` | `response.alert_severity`, as the [level table](#action-maturity-and-confidence) maps it |
+| `tags`, `falsepositives` | `tags`, and `sigma.false_positives` |
+| `logsource` | `sigma.logsource.product` and `sigma.logsource.category` |
+| `detection.<name>` | The selection `name`: the entries of `selections` with that name, merged into one map |
+| `detection.condition` | `sigma.condition` |
+
+An entry of `selections` becomes the map entry `field|modifier|modifier: value`, with the modifiers in the order written. Entries with the same `name` are merged, in order, into one map: that is how a selection tests several fields. The same field with the same modifiers twice in one name is `sigma_duplicate_key`, an error: the merged map would hold the key once and lose a test, and a YAML reader that keeps the last of a repeated key, as PyYAML does, would keep only that one. The same field with different modifiers is two keys. A `value` that is a list is a Sigma value list: an OR of its items, or an AND with the `all` modifier.
+
+#### Where a diagnostic is reported
+
+Each diagnostic of the document maps back onto the block field it comes from. A diagnostic on generated text (the title, the id, the author, the level) is reported on the rule field it comes from, or on `sigma` when none applies; none is dropped.
+
+| Diagnostic | Reported on |
+|------------|-------------|
+| `sigma_parse_error` of the condition, `sigma_unknown_identifier`, `sigma_pattern_matches_none`, `sigma_aggregation`, `sigma_all_of_them` | `sigma.condition` |
+| `sigma_unused_identifier` | `sigma.selections[i].name`, `i` the first entry of that name |
+| `sigma_duplicate_key` | `sigma.selections[i].field`, `i` the second entry |
+| `sigma_unknown_field` | `sigma.selections[i].field` |
+| `sigma_unknown_modifier`, `sigma_modifier_unsupported`, `sigma_modifier_combination` for a modifier | `sigma.selections[i].modifiers[j]` |
+| `sigma_modifier_combination` for a value (`exists` with a string, `lt` with a quoted number), `sigma_invalid_regex`, `sigma_invalid_cidr` | `sigma.selections[i].value`, and its item `value[k]` when `value` is a list |
+| `sigma_unknown_logsource` | `sigma.logsource.product` or `sigma.logsource.category` |
+
+#### Modifiers
+
+HarfangLab's 21 modifiers, in the order its documentation lists them:
+
+`all`, `base64`, `base64offset`, `cased`, `cidr`, `contains`, `endswith`, `exists`, `expand`, `fieldref`, `gt`, `gte`, `lt`, `lte`, `re`, `startswith`, `utf16`, `utf16le`, `utf16be`, `wide`, `windash`.
+
+The Sigma specification 2.1.0 has ten modifiers outside the list; each is `sigma_modifier_unsupported` under this dialect: `neq`, the regular-expression flags `i`, `m`, and `s` (and pySigma's long names `ignorecase`, `multiline`, `dotall`), and the time modifiers `minute`, `hour`, `day`, `week`, `month`, and `year`.
+
+The modifiers a selection takes, and what they do, are the specification's ([sigma-1.0](../languages/sigma-1.0.md#value-modifiers)); the modifier checks apply as written there, so `re` and `cidr` stay first.
+
+### Sigma catalogue
+
+The pairs and fields of the `harfanglab` dialect. A field name is matched exactly, case included (`Imphash` is a field and `imphash` is not). The tables hold the names only: the field descriptions that HarfangLab's console shows are in opentide's catalogue (`data/catalogs/sigma/harfanglab.toml`, with the EUPL-1.2 notice of its source) and serve hover and completion; they are not copied here. A category's fields are the fields of its pair alone: a name valid for `file_create` is not valid for `file_write` unless that row lists it. The catalogue is a transcription of HarfangLab's documentation as of opentidehq/coretide commit `dd66cb3` (2026-09-09), and a field HarfangLab adds later is a warning here until the catalogue follows.
+
+There are 3 products. A `service` in `logsource` is not part of the catalogue and is not checked.
+
+#### Windows (`product: windows`)
+
+37 categories.
+
+| Category | Fields |
+|----------|--------|
+| `process_creation` | `CommandLine`, `Company`, `CurrentDirectory`, `Description`, `GrandparentImage`, `GrandparentIntegrityLevel`, `GrandparentCommandLine`, `Image`, `ImageDriveType`, `Imphash`, `IntegrityLevel`, `InternalName`, `FileVersion`, `LegalCopyright`, `LogonId`, `md5`, `OriginalFileName`, `ParentImage`, `ParentCommandLine`, `ParentIntegrityLevel`, `Product`, `ProductVersion`, `sha1`, `sha256`, `User`, `UserSID`, `Signed`, `Signature`, `SignatureStatus`, `Ancestors`, `StackTrace`, `MinimalStackTrace`, `LnkLinked`, `LnkPath`, `LnkDriveType`, `IsFileObjectTransacted`, `AuthentihashSha1`, `AuthentihashSha256` |
+| `network_connection` | `DestinationPort`, `DestinationIp`, `DestinationNames`, `DestinationHostname`, `DestinationIsIpv6`, `Image`, `Initiated`, `Protocol`, `ProtocolNumber`, `SourcePort`, `SourceIp`, `SourceIsIpv6`, `User`, `ConnectionGuid` |
+| `network_dpi` | `DestinationPort`, `DestinationIp`, `DestinationNames`, `DestinationHostname`, `DestinationIsIpv6`, `Image`, `Initiated`, `Protocol`, `ProtocolNumber`, `SourcePort`, `SourceIp`, `SourceIsIpv6`, `User`, `ConnectionGuid`, `IncomingApplicationProtocol`, `OutgoingApplicationProtocol`, `OutgoingTlsVersion`, `OutgoingTlsSni`, `OutgoingTlsAlpn`, `OutgoingTlsJa3`, `OutgoingTlsJa3n`, `OutgoingTlsJa4`, `IncomingTlsVersion`, `IncomingTlsAlpn`, `IncomingTlsJa3s`, `IncomingTlsCertificateThumbprintSha1`, `IncomingTlsCertificateThumbprintSha256`, `IncomingTlsCertificateDisplayName`, `IncomingTlsCertificateIssuerName`, `OutgoingHttpRequestVersion`, `OutgoingHttpRequestContentType`, `OutgoingHttpRequestContentLength`, `OutgoingHttpRequestMethod`, `OutgoingHttpRequestPath`, `OutgoingHttpRequestUserAgent`, `OutgoingHttpRequestHost`, `OutgoingHttpRequestReferer`, `OutgoingHttpRequestCookies`, `IncomingHttpResponseVersion`, `IncomingHttpResponseContentType`, `IncomingHttpResponseContentLength`, `IncomingHttpResponseCode`, `IncomingHttpResponseLastModified`, `IncomingHttpResponseServer`, `OutgoingSshProtoVersion`, `OutgoingSshSoftwareVersion`, `OutgoingSshBannerComments`, `IncomingSshProtoVersion`, `IncomingSshSoftwareVersion`, `IncomingSshBannerComments`, `IncomingSshServerPubkeyAndCertAlgo`, `IncomingSshServerFingerprint` |
+| `network_close` | `DestinationPort`, `DestinationIp`, `DestinationNames`, `DestinationHostname`, `DestinationIsIpv6`, `Image`, `Initiated`, `Protocol`, `ProtocolNumber`, `SourcePort`, `SourceIp`, `SourceIsIpv6`, `User`, `ConnectionGuid`, `ConnectionSuccessful`, `IncomingBytesCount`, `OutgoingBytesCount`, `IncomingApplicationProtocol`, `OutgoingApplicationProtocol` |
+| `driver_load` | `ImageLoaded`, `Signed`, `Signature`, `SignatureStatus`, `DriverMd5`, `DriverSha1`, `DriverSha256`, `Company`, `Description`, `FileVersion`, `InternalName`, `LegalCopyright`, `OriginalFileName`, `Product`, `ProductVersion`, `AuthentihashSha1`, `AuthentihashSha256` |
+| `library_event` | `Company`, `Description`, `FileVersion`, `InternalName`, `Image`, `ImageLoaded`, `ImageLoadedDriveType`, `LegalCopyright`, `OriginalFileName`, `Product`, `ProductVersion`, `Signed`, `Signature`, `SignatureStatus`, `StackTrace`, `MinimalStackTrace`, `AppDomainID`, `AssemblyFlags`, `AssemblyFlagsStr`, `FullyQualifiedAssemblyName`, `AssemblyName`, `AssemblyVersion`, `AssemblyCulture`, `AssemblyToken`, `ModuleFlags`, `ModuleFlagsStr`, `ModuleILPath`, `ModuleNativePath`, `ManagedPdbBuildPath`, `NativePdbBuildPath`, `LibraryType`, `AuthentihashSha1`, `AuthentihashSha256` |
+| `remote_thread` | `NewThreadId`, `SourceProcessId`, `SourceImage`, `StartAddress`, `StartModule`, `StartFunction`, `TargetProcessId`, `StackTrace`, `MinimalStackTrace` |
+| `injected_thread` | `TargetProcessId`, `TargetImage`, `SourceProcessId`, `SourceImage`, `NewThreadId`, `StartAddress`, `RegionBaseAddress`, `RegionSize`, `RegionStateHex`, `RegionState`, `RegionProtectionHex`, `RegionProtection`, `RegionTypeHex`, `RegionType`, `RegionAllocationBase`, `RegionAllocationProtectionHex`, `RegionAllocationProtection`, `RegionAllocationSize`, `RegionMappedFile`, `RegionDump`, `ThreadDump`, `StackTrace`, `MinimalStackTrace`, `IsRemoteThread` |
+| `raw_device_access` | `Image`, `Device`, `DesiredAccess`, `DesiredAccessStr`, `StackTrace`, `MinimalStackTrace` |
+| `process_access` | `CallTrace`, `StackTrace`, `MinimalStackTrace`, `GrantedAccess`, `GrantedAccessStr`, `SourceImage`, `TargetImage`, `TargetProcessCommandLine`, `TargetProcessCompany`, `TargetProcessCurrentDirectory`, `TargetProcessDescription`, `TargetProcessFileVersion`, `TargetProcessGrandparentCommandLine`, `TargetProcessGrandparentImage`, `TargetProcessGrandparentIntegrityLevel`, `TargetProcessImage`, `TargetProcessImphash`, `TargetProcessIntegrityLevel`, `TargetProcessInternalName`, `TargetProcessLegalCopyright`, `TargetProcessLogonId`, `TargetProcessMd5`, `TargetProcessName`, `TargetProcessOriginalFileName`, `TargetProcessParentCommandLine`, `TargetProcessParentImage`, `TargetProcessParentIntegrityLevel`, `TargetProcessPETimestamp`, `TargetProcessProduct`, `TargetProcessProductVersion`, `TargetProcessSha1`, `TargetProcessSha256`, `TargetProcessSignature`, `TargetProcessSignatureStatus`, `TargetProcessSigned`, `TargetProcessSignatureRootDisplayName`, `TargetProcessSignatureRootIssuerName`, `TargetProcessSignatureRootSerialNumber`, `TargetProcessSignatureRootThumbprint`, `TargetProcessSignatureSignerDisplayName`, `TargetProcessSignatureSignerIssuerName`, `TargetProcessSignatureSignerSerialNumber`, `TargetProcessSignatureSignerThumbprint`, `TargetProcessSize`, `TargetProcessUser`, `TargetProcessUserSID` |
+| `process_duplicate_handle` | `CallerImage`, `CallerProcessId`, `SourceImage`, `SourceProcessId`, `DestinationImage`, `DestinationProcessId`, `TargetImage`, `TargetProcessId`, `GrantedAccess`, `GrantedAccessStr`, `CallTrace`, `StackTrace`, `MinimalStackTrace`, `CallerIsDestination` |
+| `process_tampered` | `Image`, `Type` |
+| `etwti_ntallocatevirtualmemory` | `ProcessId`, `ThreadId`, `Image`, `TargetProcessId`, `TargetImage`, `BaseAddress`, `RegionSize`, `AllocationType`, `AllocationTypeStr`, `ProtectionMask`, `ProtectionMaskStr`, `IsRemote` |
+| `registry_event` | `EventType`, `Image`, `TargetObject`, `Details`, `PreviousDetails`, `DetailsAdded`, `DetailsRemoved`, `IsPreviousDetailsSet`, `ValueType`, `NewName`, `HivePath`, `StackTrace`, `MinimalStackTrace` |
+| `named_pipe_creation` | `PipeName`, `NamedPipeType`, `InboundQuota`, `OutboundQuota`, `MaximumInstances`, `DesiredAccess`, `Kind`, `StackTrace`, `MinimalStackTrace` |
+| `named_pipe_connection` | `PipeName`, `Kind`, `StackTrace`, `MinimalStackTrace`, `TargetProcessCommandLine`, `TargetProcessCompany`, `TargetProcessCurrentDirectory`, `TargetProcessDescription`, `TargetProcessFileVersion`, `TargetProcessGrandparentCommandLine`, `TargetProcessGrandparentImage`, `TargetProcessGrandparentIntegrityLevel`, `TargetProcessImage`, `TargetProcessImphash`, `TargetProcessIntegrityLevel`, `TargetProcessInternalName`, `TargetProcessLegalCopyright`, `TargetProcessLogonId`, `TargetProcessMd5`, `TargetProcessName`, `TargetProcessOriginalFileName`, `TargetProcessParentCommandLine`, `TargetProcessParentImage`, `TargetProcessParentIntegrityLevel`, `TargetProcessPETimestamp`, `TargetProcessProduct`, `TargetProcessProductVersion`, `TargetProcessSha1`, `TargetProcessSha256`, `TargetProcessSignature`, `TargetProcessSignatureStatus`, `TargetProcessSigned`, `TargetProcessSignatureRootDisplayName`, `TargetProcessSignatureRootIssuerName`, `TargetProcessSignatureRootSerialNumber`, `TargetProcessSignatureRootThumbprint`, `TargetProcessSignatureSignerDisplayName`, `TargetProcessSignatureSignerIssuerName`, `TargetProcessSignatureSignerSerialNumber`, `TargetProcessSignatureSignerThumbprint`, `TargetProcessSize`, `TargetProcessUser`, `TargetProcessUserSID` |
+| `file_create` | `Path`, `TargetFilename`, `FileName`, `FileDriveType`, `StackTrace`, `MinimalStackTrace` |
+| `file_read` | `Path`, `TargetFilename`, `FileName`, `FileDriveType`, `StackTrace`, `MinimalStackTrace` |
+| `file_write` | `Path`, `TargetFilename`, `FileName`, `FileDriveType`, `FirstBytes`, `StackTrace`, `MinimalStackTrace` |
+| `file_rename` | `Path`, `TargetPath`, `FileDriveType`, `StackTrace`, `MinimalStackTrace` |
+| `file_remove` | `Path`, `TargetFilename`, `FileName`, `FileDriveType`, `StackTrace`, `MinimalStackTrace` |
+| `file_shadowcopy` | `Path`, `TargetFilename`, `FileName`, `FileDriveType`, `CreateOptions`, `CreateOptionsStr`, `CreateDisposition`, `CreateDispositionStr`, `StackTrace`, `MinimalStackTrace` |
+| `file_download` | `Path`, `TargetFilename`, `FileName`, `FileDriveType`, `Kind`, `SourceUrl`, `SourceUrlScheme`, `SourceUrlHost`, `SourceUrlPort`, `SourceUrlPath`, `SourceUrlQueryParams`, `SourceUrlUsername`, `SourceUrlPassword`, `UrlZone`, `ZoneId`, `HostUrl`, `ReferrerUrl`, `HostIpAddress`, `SourceIpAddress`, `AppZoneId`, `LastWriterPackageFamilyName`, `StackTrace`, `MinimalStackTrace` |
+| `powershell_event` | `PowershellCommand`, `ScriptBlockText`, `PowershellScriptPath`, `Path`, `Signed`, `Signature`, `SignatureStatus`, `Md5`, `Sha1`, `Sha256`, `ScriptSize`, `ScriptNumberOfLines` |
+| `url_request` | `RequestUrl`, `RequestUrlVerb`, `RequestUrlScheme`, `RequestUrlHost`, `RequestUrlPort`, `RequestUrlPath`, `RequestUrlQueryParams`, `RequestUrlUsername`, `RequestUrlPassword`, `UserAgent` |
+| `login_event` | `Success`, `TargetUsername`, `TargetDomainName`, `TargetSid`, `SourceUsername`, `SourceDomainName`, `SourceSid`, `AuthenticationPackageName`, `WorkstationName`, `IpAddress`, `IpPort`, `Status`, `SubStatus` |
+| `logout_event` | `TargetUsername`, `TargetDomainName`, `TargetSid` |
+| `dns_query` | `QueryName`, `QueryType`, `QueryStatusCategory`, `IpAddresses`, `TextRecords`, `QueryStatus`, `QueryResults`, `Image`, `User` |
+| `user` | `TargetUserName`, `TargetDomainName`, `TargetUserID`, `SourceUserID`, `SourceUserName`, `SourceDomainName`, `SourceLogonID`, `SourcePrivilegelist`, `TargetSAMName`, `TargetDisplayName`, `TargetPrincipalName`, `TargetHomeDirectory`, `TargetHomePath`, `TargetScriptPath`, `TargetProfilePath`, `TargetUserWorkstations`, `TargetPasswordLastSet`, `TargetAccountExpires`, `TargetPrimaryGroupId`, `TargetAllowedToDelegateTo`, `UserAccountControl`, `SIDHistory`, `NewUserName`, `OperationType` |
+| `group` | `GroupName`, `DomainName`, `GroupID`, `SourceUserID`, `SourceUserName`, `SourceDomainName`, `SourceLogonID`, `SourcePrivilegelist`, `TargetSAMName`, `SIDHistory`, `OldGroupType`, `NewGroupType`, `TargetMemberName`, `TargetMemberID`, `OperationType` |
+| `amsi_scan` | `AppName`, `ContentName`, `TextPayload` |
+| `service` | `ServiceName`, `IsRemote`, `Image`, `ServiceStartType`, `ServiceStartTypeStr`, `ServiceCommandLine`, `ServiceType`, `ServiceTypeStr`, `ServiceAccount`, `ControlCode`, `ControlCodeStr`, `SourceUserID`, `SourceUserName`, `SourceDomainName`, `OperationType` |
+| `scheduled_task` | `TaskName`, `TaskPath`, `Image`, `SourceUserName`, `SourceUserId`, `SourceDomainName`, `IsRemote`, `TaskContent`, `SourceLogonId`, `ClientProcessId`, `RpcCallLocality`, `SpawnedProcessPid`, `ProcessPriority`, `OperationType`, `FirstActionCommandLine`, `NumberOfTriggers`, `NumberOfActions`, `TaskCommands`, `PrincipalUserId`, `LogonType`, `RunLevel`, `PrincipalGroupId`, `TaskEnabled`, `TaskHidden`, `ExecutionTimeLimit`, `TaskPriority` |
+| `eventlog` | `LogName`, `EventID`, `Provider`, `Message`, `Computer`, `Level`, `Task`, `Opcode`, `Keywords` |
+| `win32k_getasynckeystate` | `ProcessId`, `Image`, `MsSinceLastKeyEvent`, `BackgroundCallCount` |
+| `win32k_registerrawinputdevices` | `ProcessId`, `Image`, `UsagePage`, `UsagePageStr`, `ReturnValue`, `UsageId`, `UsageIdStr`, `WindowsCount`, `VisibleWindowsCount`, `StartModuleName`, `Flags`, `FlagsStr`, `ThreadInfoFlags`, `StartAddressProtection` |
+| `win32k_setwindowshookex` | `ProcessId`, `Image`, `HookLibrary`, `HookFunction`, `ReturnValue`, `FilterType`, `FilterTypeStr` |
+
+#### Linux (`product: linux`)
+
+12 categories.
+
+| Category | Fields |
+|----------|--------|
+| `process_creation` | `Image`, `CommandLine`, `CurrentDirectory`, `md5`, `sha1`, `sha256`, `User`, `RealUsername`, `EffectiveUsername`, `SavedUsername`, `RealGroup`, `EffectiveGroup`, `SavedGroup`, `ParentImage`, `ParentCommandLine`, `GrandparentImage`, `GrandparentCommandLine`, `Ancestors`, `MemfdName` |
+| `process_ptrace` | `SourceImage`, `SourceProcessId`, `TargetImage`, `TargetProcessId`, `PtraceRequest`, `PtraceRequestStr`, `PtraceOptions`, `PtraceOptionsStr`, `TargetIsChild` |
+| `bpf_event` | `Image`, `Kind`, `InstructionCount`, `BpfDump`, `ProgramLoaded`, `ProgramType`, `ProgramTypeStr`, `ProgramFlags`, `ProgramFlagsStr`, `ExpectedAttachType`, `ExpectedAttachTypeStr`, `FunctionHooked` |
+| `library_event` | `Image`, `ImageLoaded`, `ImageSize`, `Hashes` |
+| `filesystem_event` | `Kind`, `Path`, `TargetPath`, `Mode`, `PrettyMode`, `OldMode`, `PrettyOldMode`, `Uid`, `Gid`, `FileMd5`, `FileSha1`, `FileSha256`, `FileSize` |
+| `network_connection` | `DestinationIp`, `DestinationNames`, `DestinationHostname`, `DestinationIsIpv6`, `DestinationPort`, `Protocol`, `ProtocolNumber`, `Initiated`, `SourceIp`, `SourceIsIpv6`, `SourcePort` |
+| `network_listen` | `Address`, `Port` |
+| `network_rawsocket` | `SocketFamily`, `SocketType`, `SocketProtocol` |
+| `login_event` | `Success`, `Kind`, `TargetUid`, `TargetUsername`, `TargetGid`, `TargetGroup`, `SourceUsername`, `SourceHost`, `Tty` |
+| `logout_event` | `TargetUid`, `TargetUsername`, `TargetGid`, `TargetGroup`, `SourceUsername`, `SourceHost`, `Tty` |
+| `url_request` | `RequestUrl`, `RequestUrlScheme`, `RequestUrlHost`, `RequestUrlPort`, `RequestUrlPath`, `RequestUrlQueryParams`, `RequestUrlUsername`, `RequestUrlPassword` |
+| `dns_query` | `QueryName`, `QueryType`, `QueryStatusCategory`, `IpAddresses`, `TextRecords`, `Image`, `User` |
+
+#### macOS (`product: macos`)
+
+6 categories.
+
+| Category | Fields |
+|----------|--------|
+| `process_creation` | `Image`, `CommandLine`, `CurrentDirectory`, `User`, `ParentImage`, `ParentCommandLine`, `GrandparentImage`, `GrandparentCommandLine`, `md5`, `sha1`, `sha256`, `Ancestors`, `RealUsername`, `EffectiveUsername`, `RealGroup`, `EffectiveGroup`, `CdHash`, `Signed`, `SignatureTeamId`, `SignatureSigningId`, `CodesigningFlags`, `CodesigningFlagsStr`, `IsPlatformBinary` |
+| `library_event` | `Image`, `ImageLoaded` |
+| `filesystem_event` | `Kind`, `Path`, `TargetPath`, `Mode`, `PrettyMode`, `OldMode`, `PrettyOldMode`, `Uid`, `Gid`, `FileMd5`, `FileSha1`, `FileSha256`, `FileSize` |
+| `network_connection` | `DestinationPort`, `DestinationIp`, `DestinationNames`, `DestinationHostname`, `DestinationIsIpv6`, `Image`, `Initiated`, `Protocol`, `ProtocolNumber`, `SourcePort`, `SourceIp`, `SourceIsIpv6`, `User` |
+| `login_event` | `Success`, `LoginMethod`, `TargetUsername`, `SourceAddress` |
+| `logout_event` | `TargetUsername`, `LogoutMethod`, `SourceAddress` |
+
 ### `yara` (HarfangLabYara)
 
 A `yara` object takes one of two forms.
@@ -173,8 +310,8 @@ A YARA rule's `content` is `yara.signature` in the signature form, verbatim, and
 
 | Check | HarfangLab |
 |-------|------------|
-| `opentide validate` (offline, analysis engine) | YARA: `yara.signature`, and the rule the decomposed form assembles, under the [YARA language](../languages/yara-1.0.md). Sigma: not checked. |
-| `opentide validate query` (offline) | yes: the same YARA check, and a `.yar` or `.yara` file under the `harfanglab` profile |
+| `opentide validate` (offline, analysis engine) | YARA: `yara.signature`, and the rule the decomposed form assembles, under the [YARA language](../languages/yara-1.0.md). Sigma: checked under [sigma-1.0](../languages/sigma-1.0.md)'s `harfanglab` dialect, on [the assembled document](#the-assembled-document). |
+| `opentide validate query` (offline) | yes: the same YARA check, and a `.yar` or `.yara` file under the `harfanglab` profile; a `.sigma`, `.yml`, or `.yaml` file under the `harfanglab` dialect |
 | `opentide validate query --live` | no (`supported: false`) |
 
 ### Drift read-back
@@ -192,6 +329,7 @@ The fixtures of this read-back are synthetic: no recorded HarfangLab answer exis
 
 - [platforms](index.md) — shared fields, no query validation, external ids
 - [yara-1.0](../languages/yara-1.0.md) — the YARA language, `YaraSignature`, and the HarfangLab profile
+- [sigma-1.0](../languages/sigma-1.0.md) — the Sigma language and its `harfanglab` dialect, whose catalogue is [here](#sigma-catalogue)
 - [deployment-state.md](../deployment-state.md) — `external_id_unused` in migration; HarfangLab has no shard entry
 - [rule-1.0.md](../objects/rule-1.0.md) — `response.alert_severity` feeds level and score
 - [metadata.md](../metadata.md) — uuid, author, organisation, dates
@@ -291,3 +429,4 @@ Fixtures: [fixtures/platforms/harfanglab-sigma.yaml](../../fixtures/platforms/ha
 | 1.7 | 2026-12-13 | The write addresses, stated: both kinds are `PUT` and `DELETE` at `<endpoint><uuid>/`, and a `PUT` answered 404 is a `POST` with the uuid as `id`. A YARA file was posted with no id and could not be updated or deleted by `metadata.uuid` ([opentide#3574](https://github.com/opentidehq/opentide/issues/3574), [RFC 0024](../../rfcs/0024-drift-detection.md) §11.2). A file an earlier deploy created under an id HarfangLab chose is created again under the uuid. Schema id unchanged. |
 | 1.8 | 2026-12-13 | Drift read-back: the endpoints for both kinds, the answer, the not-found signal (a route `404` reads `missing` too), and a YARA file expected as its dry-run body has it ([drift](../drift.md) 1.4). Unverified: read member names, whether `YaraFile` answers `enabled`, `block_on_agent` and `quarantine_on_agent`, server-written members, the `source_id` form. Fixtures synthetic. Schema id unchanged. |
 | 1.9 | 2026-12-15 | A `DELETE` answered with a 404 whose JSON has a string `detail` is `skipped`, already gone; any other 404 fails the rule. HarfangLab failed the rule on every redeploy of a deletion already applied ([opentide#3844](https://github.com/opentidehq/opentide/pull/3844)). Schema id unchanged. |
+| 1.10 | 2026-12-19 | Sigma is checked offline ([RFC 0036](../../rfcs/0036-sigma-language.md), [sigma-1.0](../languages/sigma-1.0.md), draft until the RFC is accepted): the answers to the Sigma questions of [specifications#68](https://github.com/opentidehq/specifications/issues/68) (Sigma 2.1.0; [21 modifiers](#modifiers), a spec modifier outside them a warning; 55 (product, category) pairs and 740 field entries in the [catalogue](#sigma-catalogue); a selection is one AND map, entries with the same `name` merge, and a repeated field with the same modifiers is `sigma_duplicate_key`), [the assembled document](#the-assembled-document), and [where each diagnostic is reported](#where-a-diagnostic-is-reported). The "Sigma: not checked" row of the validation table is replaced. The YARA questions of #68 stay as 1.2 to 1.5 answered them. Schema id unchanged. |
