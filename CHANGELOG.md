@@ -2,6 +2,30 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## s1ql 1.0
+
+- New language spec, [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) ([RFC 0035](rfcs/0035-sentinelone-s1ql-language.md), [specifications#67](https://github.com/opentidehq/specifications/issues/67)), recording what opentide 1.5.0 implements ([opentide#1562](https://github.com/opentidehq/opentide/issues/1562)): S1QL 2.0, the language of a SentinelOne STAR rule body (language id `s1ql`, `.s1ql` files); one `rule` profile; the grammar (implicit AND, word operators with `:matchcase` and `:anycase`, list operands, `any()` and `all()`, `$"regex"`, triple-quoted and raw strings, `[*]`); 24 stable `s1ql_*` diagnostics, each with SentinelOne's evidence (a rule of `pq_lint.py`, a live regression case, or a reference section); highlighting on the existing HighlightSpec captures; catalogues that never make a finding for an unknown field; and `pq_lint.py` at SentinelOne's commit `f2bad1ab5a88` (AGPL-3.0, fetched at run time, never shipped) as the oracle.
+
+## sentinel-one 1.5
+
+- The rule queries (`condition.single_event.query`, `condition.correlation.sub_queries[].query`) are [S1QL 2.0](specs/languages/s1ql-1.0.md), as the STAR body deployed with `queryLang: "2.0"`. S1QL 1.0 is not allowed and there is no `query_lang` field. A new [Query validation](specs/platforms/sentinel-one-1.0.md#query-validation) section names STAR rule creation as the authority and the `--live` PowerQuery run as an approximation, with what the run misses (shortcut fields and pipes, which STAR refuses; the correlation limits). A `system: sentinel_one` hunt is PowerQuery. The two examples and the fixtures (`fixtures/platforms/sentinel-one.yaml`, the two `rule-with-rule-id` fixtures, the two drift `reverse/` queries) move from S1QL 1.0 (`EventType = "Process Creation" AND TgtProcName Contains "cmd.exe"`) to 2.0 (`event.type = 'Process Creation' AND tgt.process.name contains 'cmd.exe'`) ([RFC 0035](rfcs/0035-sentinelone-s1ql-language.md), [specifications#67](https://github.com/opentidehq/specifications/issues/67)). Schema id unchanged.
+
+## validation 1.34
+
+- SentinelOne rule queries are checked offline against S1QL 2.0 (`s1ql_*` diagnostics, `.s1ql` files); the offline list and the `--live` row say so. A `system: sentinel_one` hunt is PowerQuery and is not checked offline in opentide 1.5.0, and MUST NOT be reported as checked ([RFC 0035](rfcs/0035-sentinelone-s1ql-language.md)).
+
+## rule 1.1
+
+- History row, `schema_id` unchanged: a `searches[]` entry with `system: sentinel_one` is PowerQuery, the language of `opentide query --platform sentinel_one`, not checked offline in opentide 1.5.0 ([RFC 0035](rfcs/0035-sentinelone-s1ql-language.md)).
+
+## rule 1.0
+
+- History row, `schema_id` unchanged: the same clarification.
+
+## platforms 1.25
+
+- The SentinelOne row's detection language is S1QL 2.0, with a note that the `--live` PowerQuery run approximates STAR rule creation and that the analysis engine checks rule queries offline.
+
 ## validation 1.33
 
 - A UUID comparison folds ASCII case only and never trims: a reference, a binding or an identifier with blanks around its UUID names nothing ([RFC 0011](rfcs/0011-signal-reuse.md) clarified, [opentide#4071](https://github.com/opentidehq/opentide/issues/4071)).
