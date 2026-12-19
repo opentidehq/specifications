@@ -29,3 +29,5 @@ only when it is added here with its origin named in this file. See the platform 
 The reverse fixtures in `reverse/` are synthetic too, copied from opentide `crates/opentide-compile/tests/fixtures/drift/sentinel_one/reverse/` at commit `71e1961c31ed947073ef578691924520da53b921`.
 
 Variants: `single_event`. In `single_event` the block is a single-event rule (without a variant, it is a correlation rule with sub-queries, written at `index`).
+
+The query text of `reverse/query_single_event.json` and `reverse/sub_query.json` is S1QL 2.0 here (`event.type = ...`, `contains:anycase`), where the copied files held S1QL 1.0 (`EventType = ...`, `ContainsCIS`): the queries are opaque to the read-back, and the platform spec names S1QL 2.0 as the language of the rule queries ([sentinel-one-1.0](../../../specs/platforms/sentinel-one-1.0.md) 1.5, [RFC 0035](../../../rfcs/0035-sentinelone-s1ql-language.md)). opentide's copy follows.

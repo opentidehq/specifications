@@ -1,6 +1,6 @@
 ---
 spec: platform-sentinel-one
-version: "1.4"
+version: "1.5"
 schema_id: platform::sentinel_one::1.0
 status: normative
 supersedes: null
@@ -10,12 +10,14 @@ supersedes: null
 
 ## Summary
 
-`configurations.sentinel_one` is a SentinelOne STAR rule. The detection text is S1QL, either one query (`Single Event`) or an ordered set of queries (`Correlation`). Query validation is supported. SentinelOne assigns the remote rule id; opentide stores it per tenant in [deployment state](../deployment-state.md).
+`configurations.sentinel_one` is a SentinelOne STAR rule. The detection text is [S1QL 2.0](../languages/s1ql-1.0.md), either one query (`Single Event`) or an ordered set of queries (`Correlation`). Query validation is supported, offline by the S1QL engine and live through SentinelOne's PowerQuery endpoint ([Query validation](#query-validation)). SentinelOne assigns the remote rule id; opentide stores it per tenant in [deployment state](../deployment-state.md).
 
 Shared fields are defined in [platforms](index.md#shared-platform-block).
 
 ## Requirements
 
+- Every rule query (`condition.single_event.query` and each `condition.correlation.sub_queries[].query`) MUST be S1QL 2.0 ([s1ql-1.0](../languages/s1ql-1.0.md), profile `rule`): one filter expression with no pipes. Deploy always sends `queryLang: "2.0"`, and there is no `query_lang` field. A query with an S1QL 1.0 (Deep Visibility) operator fails static validation (`s1ql_legacy_operator`); a 2.0 body that holds one is accepted by the console and matches nothing ([RFC 0035](../../rfcs/0035-sentinelone-s1ql-language.md)).
+- STAR rule creation (`POST /web/api/v2.1/cloud-detection/rules`) is the authority on whether a query is valid. The offline engine and the `--live` PowerQuery run are checks that approximate it ([Query validation](#query-validation)).
 - Static validation MUST require `condition`, and `condition.type` MUST be `Single Event` or `Correlation`.
 - `condition.single_event` and `condition.correlation` MAY both be omitted and still validate. Deploy MUST fail unless the object that matches `type` is present.
 - A correlation block MUST include `entity`, `match_in_order`, `time_window`, and at least the `sub_queries` list. Each sub-query MUST include `query` and `matches_required`.
@@ -49,7 +51,7 @@ The rule is scoped to the tenant's `site_id` when that is set, otherwise to `acc
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `query` | string | yes | S1QL. Multiline. Sent as `queryType: events`. |
+| `query` | string | yes | S1QL 2.0 ([s1ql-1.0](../languages/s1ql-1.0.md)). Multiline. Sent as `queryType: events`, `queryLang: "2.0"`. |
 
 `correlation`:
 
@@ -58,9 +60,9 @@ The rule is scoped to the tenant's `site_id` when that is set, otherwise to `acc
 | `entity` | string | yes | Entity the sub-queries correlate on (`host`, `user`, …). |
 | `match_in_order` | boolean | yes | Whether sub-queries must match in list order. |
 | `time_window` | string | yes | Correlation window (`1h`, `30m`). |
-| `sub_queries` | list[object] | yes | Each item has `query` (S1QL) and `matches_required` (int). |
+| `sub_queries` | list[object] | yes | Each item has `query` (S1QL 2.0, profile `rule`) and `matches_required` (int). |
 
-A correlation rule is sent as `queryType: correlation`.
+A correlation rule is sent as `queryType: correlation`, `queryLang: "2.0"`. A sub-query is at most 8,192 characters, and one that opens with `!` is accepted and misbehaves (`s1ql_subquery_too_long`, `s1ql_subquery_leading_not`).
 
 ### `response` (SentinelOneResponse)
 
@@ -81,6 +83,20 @@ Both fields are required when `response` is present. Omitting `response` omits b
 | `expiration` | string | optional | When set, the rule is `Temporary` and this value is the expiration. When omitted, the rule is `Permanent`. |
 
 A `details.severity` value is sent as written. It does not pass through the `response.alert_severity` map.
+
+### Query validation
+
+Three checks look at a rule query. They do not agree, and only the first is the authority.
+
+| Check | What it is | What it misses |
+|-------|-----------|----------------|
+| STAR rule creation | `POST /web/api/v2.1/cloud-detection/rules` with `queryLang: "2.0"`, which deploy runs. It accepts or refuses the rule, and the rule type's own limits apply | Nothing the console enforces. It cannot be run without writing a rule, so opentide has no dry run of it |
+| Offline, `opentide validate` and `opentide validate query` | The [S1QL 2.0 engine](../languages/s1ql-1.0.md) under the `rule` profile, with no tenant, credentials, or network. It checks the `.s1ql` query file too | Whether the rule matches, and whether the console accepts it. It reports the forms SentinelOne's measurements show are refused or never match, and never an unknown field |
+| `--live`, `opentide validate query --platform sentinel_one --live` | A PowerQuery run, `POST /web/api/v2.1/dv/events/pq`, over the rule's query as an initial filter. An S1QL 2.0 body is exactly a PowerQuery initial filter, so it checks the same expression | What STAR refuses and PowerQuery takes: shortcut fields (`#hash`, `#cmdline`) and pipes, which the offline engine reports; the correlation limits (a sub-query's length, the number of sub-queries, `matchesRequired`) and each rule type's own limits. Rows returned, or none, say nothing about a rule's firing. It is not STAR rule creation, and a pass of it is not one |
+
+An offline check MUST NOT be reported as a tenant check, and a `--live` pass MUST NOT be reported as STAR rule creation accepting the rule.
+
+A `response.procedure.searches[]` entry with `system: sentinel_one` is PowerQuery (an S1QL 2.0 initial filter and `| command` stages), the language of `opentide query --platform sentinel_one` ([rule-1.1](../objects/rule-1.1.md)). opentide has no offline PowerQuery engine in 1.5.0: such a hunt is not checked offline, and MUST NOT be reported as checked.
 
 ### Deploy
 
@@ -112,7 +128,8 @@ The fixtures of this read-back are synthetic. It is implemented in opentide#3629
 - [platforms](index.md) — shared fields and external ids
 - [deployment-state.md](../deployment-state.md) — where the STAR rule id is stored
 - [rule-1.0.md](../objects/rule-1.0.md) — parent object
-- [validation.md](../validation.md) — S1QL query validation
+- [s1ql-1.0.md](../languages/s1ql-1.0.md) — the language of the rule queries
+- [validation.md](../validation.md) — offline and live query validation
 
 ## Defaults & overrides
 
@@ -138,7 +155,7 @@ configurations:
       type: Single Event
       single_event:
         query: |
-          EventType = "Process Creation" AND TgtProcName Contains "cmd.exe"
+          event.type = 'Process Creation' AND tgt.process.name contains 'cmd.exe'
       cool_off: 30m
     response:
       treat_as_threat: Suspicious
@@ -157,9 +174,9 @@ condition:
     match_in_order: true
     time_window: 1h
     sub_queries:
-      - query: EventType = "Process Creation"
+      - query: event.type = 'Process Creation'
         matches_required: 1
-      - query: EventType = "File Modification"
+      - query: event.type = 'File Modification'
         matches_required: 1
 ```
 
@@ -174,3 +191,4 @@ Fixture: [fixtures/platforms/sentinel-one.yaml](../../fixtures/platforms/sentine
 | 1.2 | 2026-12-13 | [Drift read-back](#drift-read-back): the endpoint, the not-found signal, the shape of the answer, the disable and delete expectations, and what is unverified, for [drift](../drift.md) 1.4 (opentide#3629, not qualified; fixtures synthetic). |
 | 1.3 | 2026-12-17 | `DELETION`: a `DELETE` answered `400` (the console's `Could not find rule with id`), `404`, or `200` with `affected` `0` is read back (`GET ?ids=`); only a `2xx` that does not hold the rule is `skipped`, already gone, and removes the binding; any other read fails the rule and keeps it ([opentide#3849](https://github.com/opentidehq/opentide/issues/3849)). A `200` `DELETE` is read back too, since the console may count in `affected` a rule it only disabled: a rule still held is deleted again, three passes at most, then fails and keeps the binding. Unverified: the `400`'s words and the disable-only delete, from SentinelOne's notes and not a recording; how many passes a live console needs. Schema id unchanged. |
 | 1.4 | 2026-12-17 | The cool-off member is `coolOffSettings` (plural), not `coolOffSetting`, in the deploy body and the drift read-back, with SentinelOne's citations ([opentide#3599](https://github.com/opentidehq/opentide/issues/3599), [opentide#3979](https://github.com/opentidehq/opentide/pull/3979)). A tenant holding the singular is `drifted`. The drift fixtures follow (`cool_off_as_plural_name` became `cool_off_as_singular_name`). Schema id unchanged. |
+| 1.5 | 2026-12-19 | The rule queries are [S1QL 2.0](../languages/s1ql-1.0.md), the language of a STAR rule body deployed with `queryLang: "2.0"`; S1QL 1.0 is not allowed and the block has no `query_lang` field. [Query validation](#query-validation): STAR rule creation is the authority; the offline S1QL engine and the `--live` PowerQuery run approximate it, and the run misses what STAR refuses and PowerQuery takes. A `system: sentinel_one` hunt is PowerQuery. The two examples and the fixture are in 2.0 syntax ([RFC 0035](../../rfcs/0035-sentinelone-s1ql-language.md), [specifications#67](https://github.com/opentidehq/specifications/issues/67)). Schema id unchanged. |

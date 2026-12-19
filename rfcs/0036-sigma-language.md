@@ -6,7 +6,7 @@
 - **Status:** draft
 - **Created:** 2026-12-19
 - **Issue:** answers the Sigma half of [opentidehq/specifications#68](https://github.com/opentidehq/specifications/issues/68); implementation request [opentidehq/opentide#1561](https://github.com/opentidehq/opentide/issues/1561)
-- **Spec:** [specs/languages/sigma-1.0.md](../specs/languages/sigma-1.0.md) 1.0 (draft); amendments to [harfanglab-1.0](../specs/platforms/harfanglab-1.0.md) 1.10, [platforms](../specs/platforms/index.md) 1.25, and [validation](../specs/validation.md) 1.34
+- **Spec:** [specs/languages/sigma-1.0.md](../specs/languages/sigma-1.0.md) 1.0 (draft); amendments to [harfanglab-1.0](../specs/platforms/harfanglab-1.0.md) 1.10, [platforms](../specs/platforms/index.md) 1.26, and [validation](../specs/validation.md) 1.35
 - **Related:** [RFC 0015](0015-yara-language.md) (the YARA half of #68, and the HarfangLab block's other language), [RFC 0022](0022-datadog-cloud-siem-platform.md) (a language with its own grammar and a conformance reference), [RFC 0014](0014-sysdig-falco-platform.md) (Falco, a YAML-hosted condition language)
 - **Implementation:** opentidehq/opentide: the language `opentide-sigma` and its HarfangLab dialect, planned for opentide 1.5.0 ([#1561](https://github.com/opentidehq/opentide/issues/1561)). The schema-level checks of the HarfangLab block (`harfanglab_sigma_condition`, `harfanglab_sigma_modifier`, [#1703](https://github.com/opentidehq/opentide/issues/1703)) are retired in favour of the engine.
 
@@ -73,8 +73,8 @@ The normative text is [sigma-1.0](../specs/languages/sigma-1.0.md) and [harfangl
 |------|--------|
 | `specs/languages/sigma-1.0.md` | New, 1.0, `status: draft` |
 | `specs/platforms/harfanglab-1.0.md` | 1.9 to 1.10: the Sigma answers, the assembled document, the diagnostic mapping, the modifiers and the catalogue. Schema id unchanged |
-| `specs/platforms/index.md` | 1.24 to 1.25: Sigma is checked offline for HarfangLab |
-| `specs/validation.md` | 1.33 to 1.34: the Sigma codes join the language diagnostics |
+| `specs/platforms/index.md` | 1.25 to 1.26: Sigma is checked offline for HarfangLab |
+| `specs/validation.md` | 1.34 to 1.35: the Sigma codes join the language diagnostics |
 | `fixtures/languages/sigma/` | New: 8 valid and 24 invalid conformance files |
 | `scripts/test_language_sigma.py` | New: ties the spec, the fixtures, and the examples together, and runs pySigma on them when it is installed |
 
