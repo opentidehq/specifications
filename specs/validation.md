@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.32"
+version: "1.33"
 schema_id: null
 status: normative
 supersedes: null
@@ -95,7 +95,7 @@ A Splunk rule's query is then checked against its tenants' macros: each backtick
 | `signal_tlp` | schema, 4 | the objective's `metadata.tlp` is less restrictive than the owning objective's (`clear` < `green` < `amber` < `amber+strict` < `red`) | `objective.signals[i].reuse` |
 | `duplicate_id` | id-uniqueness | an identifier (an object's `metadata.uuid`, a signal definition's `uuid`) was already used earlier in index order: families `threat`, `objective`, `rule`, then paths in byte order, then `metadata.uuid` before definitions in list order | `objective.signals[i].uuid`, `metadata.uuid` |
 
-Bindings resolve against the full workspace index in every scope, and their codes are reported on the binding objective. Every UUID comparison ignores case. Paths count list positions from 0; `--json` gives them as `field_path` arrays. [fixtures/cross-object/signal-reuse/](../fixtures/cross-object/signal-reuse/) holds two workspaces with the expected diagnostics.
+Bindings resolve against the full workspace index in every scope, and their codes are reported on the binding objective. Every UUID comparison ignores case, ASCII letters only, and never trims: a UUID with blanks around it (a quoted scalar) names nothing. Paths count list positions from 0; `--json` gives them as `field_path` arrays. [fixtures/cross-object/signal-reuse/](../fixtures/cross-object/signal-reuse/) holds two workspaces with the expected diagnostics.
 
 ### Drift policy
 
@@ -377,6 +377,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.33 | 2026-12-19 | [Signal bindings](#signal-bindings): a UUID comparison folds ASCII case only and never trims, so a reference or binding with blanks around its UUID names nothing ([RFC 0011](../rfcs/0011-signal-reuse.md), [opentide#4071](https://github.com/opentidehq/opentide/issues/4071)). |
 | 1.32 | 2026-12-18 | Chaining relations are scoped, `<stage>::<relation>`, with the bare relation an optional shorthand; `preceeds` is a deprecated misspelling of `precedes`, valid with a warning on `threat::1.0` and outside `chaining_relations::2.0` on `threat::1.1`. The fixture checker proves `chaining_relation_unknown` ([RFC 0009](../rfcs/0009-machine-readable-vocabulary-contract.md), [opentide#4073](https://github.com/opentidehq/opentide/issues/4073)). |
 | 1.31 | 2026-12-17 | [Splunk search macros](#splunk-search-macros): the `[[macros]]` of `platforms/splunk.toml` are checked as configuration (`splunk_macro_config`, `splunk_macro_tenant`, `splunk_macro_name`, `splunk_macro_args`, `splunk_macro_duplicate`, `splunk_macro_cycle`, `splunk_macro_definition`), and a Splunk rule's macro calls are resolved and expanded (`splunk_macro_call`, `splunk_macro_unknown`, `splunk_macro_arity`, `splunk_macro_not_deployed`, `splunk_macro_not_visible`, `splunk_macro_depth`, `splunk_macro_expansion`). In `full` scope, validation reads `.opentide/states/splunk-macros/*.json` against `splunk.macros.state::1.0` ([splunk-macros-1.0](platforms/splunk-macros-1.0.md); [RFC 0033](../rfcs/0033-splunk-search-macros.md)). |
 | 1.30 | 2026-12-13 | [Drift policy](#drift-policy): validation checks `drift.toml` and reports `drift_policy_invalid` ([drift](drift.md) 1.7). |

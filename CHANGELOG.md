@@ -21,6 +21,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - `precedes` replaces the misspelled `preceeds` (`precedes` `version = "2.0"`, `preceeds` `removed = "2.0"`); `chaining_relations::1.0` is unchanged. Pinned by `threat::1.1` only.
 
+## validation 1.33
+
+- A UUID comparison folds ASCII case only and never trims: a reference or binding with blanks around its UUID names nothing ([RFC 0011](rfcs/0011-signal-reuse.md); `objective::1.1` clarified, no field change).
+
 ## validation 1.32
 
 - Chaining relations are scoped and checked against the contract the schema pins; `preceeds` is a deprecation warning on `threat::1.0` and an error naming `precedes` on `threat::1.1`. The fixture checker proves `chaining_relation_unknown`.
