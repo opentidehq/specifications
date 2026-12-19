@@ -44,6 +44,7 @@
 - specs/languages/exabeam-1.0.md (Exabeam Query Language: filter and advanced grammars, rule and search profiles, highlighting, diagnostics)
 - specs/languages/yara-l-1.0.md (YARA-L 2.0 language: YaraLRule, YaraLSections, YaraLMatch, YaraLOptions, YaraLSearch, rule and search profiles, diagnostics, highlighting)
 - specs/languages/datadog-1.0.md (Datadog search syntax 1.1: grammar with AND before OR, rule and search profiles that follow the rule API and Logs Search, diagnostics, highlighting, catalogues)
+- specs/languages/s1ql-1.0.md (S1QL 2.0, the language of a SentinelOne STAR rule body: grammar, the rule profile, diagnostics with SentinelOne's evidence, highlighting, catalogues, the pq_lint.py oracle)
 - specs/validation.md
 - specs/sharing.md
 - specs/sharing/misp-1.0.md (schema_id: sharing::misp::1.0)

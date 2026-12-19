@@ -25,6 +25,6 @@ configurations:
       type: Single Event
       single_event:
         query: |
-          EventType = "Process Creation" AND TgtProcName Contains "cmd.exe"
+          event.type = 'Process Creation' AND tgt.process.name contains 'cmd.exe'
     details:
       severity: High
