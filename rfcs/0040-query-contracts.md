@@ -7,7 +7,7 @@
 - **Created:** 2026-12-20
 - **Spec:** `specs/contracts.md` (new: the proof language, Appendix A), `specs/semantics.md` (new: the formal semantics and the certificate formats), `specs/model.md` (new: the Tide event model and binding catalogs), `specs/semantics/kql-1.0.md`, `specs/semantics/eql-1.0.md`, `specs/semantics/sigma-1.0.md` (new: semantics profiles), `specs/objects/rule-2.1.md` (new: `rule.contract`, `contract.asserts`, `fidelity.*.when`), `specs/exclusions.md` (`false_positive`), `specs/validation.md`
 - **Related:** RFC 0012 (the rule document shape, `rule::2.0`, which this builds on), RFC 0013 (visibility), RFC 0023 (backtesting, whose alert model this reuses), RFC 0025 (exclusions, which name the false positive they tune), RFC 0033 (Splunk search macros, whose resolution this reuses), RFC 0036 (Sigma language), RFC 0039 (environments, whose promotion can require certified proofs)
-- **Precedent:** Verus (its specification expressions, unchanged, and `verus_syn`, its parser) and Dafny (`spec fn`, `requires`, `ensures`, `assert`, lemmas), k-induction and zone graphs (Wimmer and von Mutius, TACAS 2020) for windows and timed sequences, e-graphs and their explanations (egg, Willsey et al., POPL 2021, as the oracle; the Equality Saturation Checker in Isabelle's Archive of Formal Proofs) for plans, proof assistants' small trusted kernels and certifying algorithms (untrusted search, checked answers), cake_lpr and CakePB (proof checkers verified to machine code), a Verus-verified LRAT checker for untrusted solvers (arXiv 2611.28704), provenance semirings (the events behind a value), MonPoly and VeriMon (MFOTL over logs), OSTRICH and Z3-Noodler (string constraints decided by automata), counting-set automata, antichains and bisimulation up to congruence (the engine's string procedures), VeriEQL (bounded counterexamples for SQL), SV-COMP (witnesses as printed traces), CodeQL models as data and Verus `assume_specification` (summaries), Rust `#[expect(lint, reason)]` (accepted verdicts)
+- **Precedent:** Verus (its specification expressions, unchanged, and `verus_syn`, its parser) and Dafny (`spec fn`, `requires`, `ensures`, `assert`, lemmas), k-induction and zone graphs (Wimmer and von Mutius, TACAS 2020) for windows and timed sequences, e-graphs and their explanations (egg, Willsey et al., POPL 2021, as the oracle; the Equality Saturation Checker in Isabelle's Archive of Formal Proofs) for plans, proof assistants' small trusted kernels and certifying algorithms (untrusted search, checked answers), validated parsing (Jourdan, Pottier and Leroy, ESOP 2012: CompCert's parser, checked by a verified validator), Verus's verified concurrency (vstd's `thread`, `RwLock` and ghost atomics), cake_lpr and CakePB (proof checkers verified to machine code), a Verus-verified LRAT checker for untrusted solvers (arXiv 2611.28704), provenance semirings (the events behind a value), MonPoly and VeriMon (MFOTL over logs), OSTRICH and Z3-Noodler (string constraints decided by automata), counting-set automata, antichains and bisimulation up to congruence (the engine's string procedures), VeriEQL (bounded counterexamples for SQL), SV-COMP (witnesses as printed traces), CodeQL models as data and Verus `assume_specification` (summaries), Rust `#[expect(lint, reason)]` (accepted verdicts)
 
 ## Summary
 
@@ -65,7 +65,7 @@ for time, linear integers and k-induction for counts and windows, e-graphs for p
 CDCL core, on a work-stealing pool, deterministic by step budgets (section 11). It is **untrusted**. Every `proved`, `refuted` and
 `bounded(k)` verdict carries a **certificate**, and counts as `certified` only when a checker written
 in Verus-verified Rust has checked it against one formal semantics of traces, the MIR and the
-language. The engine's procedures and each language's lowering are verified in Verus as well. The one gap no proof closes, whether a language's reference semantics is what
+language. The engine's procedures, the orchestrator that runs them in parallel and each language's lowering are verified in Verus as well, and a verified checker confirms every tree the query parsers build. The one gap no proof closes, whether a language's reference semantics is what
 the vendor's engine does, is held by tests on each platform and named in every report.
 
 Proofs do not replace tests. A proof checks the logic on every trace, offline, under each language's
@@ -73,13 +73,13 @@ semantics; tests that inject logs into a platform, and simulations, check the se
 the pipeline on some traces. Those belong to opentide's test framework, not to this RFC, which stores
 no traces, runs nothing on a platform and calls no tenant (section 16).
 
-The prover is built to the standard it holds rules to (sections 17 to 19). Every crate that decides
-or checks a verdict is **proved in Verus in full**: no `external_body`, `assume` or `admit`, total
+The prover is built to the standard it holds rules to (sections 17 to 19). Every crate from the
+parsed tree to the verdict is **proved in Verus in full**, the parallel orchestrator included: no `external_body`, `assume` or `admit`, total
 under step budgets, and depending on nothing but `vstd`. Each procedure checks its own certificate
 with the verified checker before it answers, so its soundness is proved, not hoped for. Mature
 crates (`regex-automata`, `egg`, `varisat`, ICU) serve as test oracles rather than dependencies.
-Ten kinds of tests hold what proofs cannot: that the semantics means what we intend, that the
-parsers and profiles behave, and that verdicts are deterministic; fuzzing runs on opentide's
+Eleven kinds of tests hold what proofs cannot: that the semantics means what we intend, that the
+grammar tables and profiles behave, and that verdicts are deterministic; fuzzing runs on opentide's
 existing engine. Agents get the prover through MCP tools, resources and prompts and a
 `query-contracts` skill, and a contract that an agent weakens to make a proof pass is reported
 first and needs a person's approval to promote.
@@ -936,8 +936,8 @@ normalising each formula and recognising the `std` combinators and the fragments
 own and links, bundles and requires no SMT solver:
 
 - **Safe Rust, proved.** Every crate keeps the workspace's `forbid(unsafe_code)`, with no FFI and no
-  C or C++ dependency. The procedures are Verus-verified crates that depend on `vstd` alone (section
-  17); only the orchestrator uses an outside crate, `rayon`, already in opentide's lock file. The
+  C or C++ dependency. From the parse check to the verdict, every crate, the orchestrator included,
+  is Verus-verified and depends on `vstd` alone (section 17). The
   same build runs in the command line, the language server and the browser (the spike's per-event solver built to 1.3 MB of WebAssembly).
 - **One procedure per kind of fact**, combined over the Boolean structure by a small CDCL core with
   theory propagation (CDCL(T)): symbolic automata over character classes, built lazily, with
@@ -955,10 +955,11 @@ own and links, bundles and requires no SMT solver:
   sub-proofs are cached by a hash of what they depend on, and certificates under the hash of the
   obligation, the lowered block, the semantics version and the checker version; a cached proof's
   certificate is re-checked, never trusted.
-- **Concurrency.** Every (rule, block, tenant, obligation) is a task on a work-stealing pool; inside a
+- **Concurrency.** Every (rule, block, tenant, obligation) is a task on a verified pool over vstd's
+  threads (section 17); inside a
   task, independent parts (each field, each key's events, each case of a split) run in parallel, a
-  prover and a refuter race, and large Boolean problems split by cube and conquer. In the browser
-  the engine runs on one thread unless the page is cross-origin isolated.
+  prover and a refuter race, and large Boolean problems split by cube and conquer. In the browser,
+  which has no `std` threads, the same orchestrator runs with one worker.
 - **Determinism.** Budgets count steps, not time; results merge in a fixed order; the shortest
   counterexample wins with a fixed tie-break. A verdict, its certificate and its trace never depend
   on the machine or the schedule, and anything over budget is `unknown(budget)`, never a hang or a
@@ -1028,15 +1029,17 @@ covers a step yet. RFC 0039's promotion policy MAY require `certified`; `uncheck
 **Verified procedures and lowerings.** The in-house procedures SHOULD be verified in Verus, each with
 an `ensures` that ties its answer to the semantics, so they are sound by construction; their
 certificates still serve re-checking cached or committed proofs, the time before each procedure is
-verified, and any outside solver if one is ever needed. Concurrency stays outside the proofs: each
-verified procedure is a sequential function over frozen data, and every result passes the checker,
-so soundness never depends on the schedule. Each language's lowering SHOULD be proved to preserve its
+verified, and any outside solver if one is ever needed. Concurrency is proved too: each procedure
+is a sequential function over frozen data, and the orchestrator that runs them in parallel is proved,
+over vstd's threads and its verified lock, to return only certified verdicts, and the same verdict
+and certificate whatever order its threads finish in (section 17). Each language's lowering SHOULD be proved to preserve its
 reference semantics. The reference semantics itself is held by tests on the vendor's engine
 (section 16), which no proof can replace; every report names the profile rows it used.
 
-**The trusted base**, listed in every report: Verus, the Z3 it runs at build time (nothing of it ships) and rustc; the
-semantics; the parsers, held by their corpus gates and fuzzing; the semantics profiles; the binding
-catalogs; and the summaries the author wrote. The verified crates follow opentide's house style,
+**The trusted base**, listed in every report: Verus, the Z3 it runs at build time (nothing of it ships), rustc and
+vstd's specifications of `std`, threads and atomics; the semantics; the grammar tables the parse check
+reads, held by corpus gates, an ambiguity search and fuzzing; the semantics profiles; the binding
+catalogs and the facts they state about logs; and the summaries the author wrote. The verified crates follow opentide's house style,
 `#[verus_spec]`.
 
 A certified proof of the implied alert provenance on version 4, and a certified refutation of
@@ -1188,9 +1191,10 @@ and `--same-as UUID` prove equivalence; `--json` follows the validate report. Th
 
 ### 17. Implementation: the crates, and how each is proved
 
-The prover's answers are only worth what its code is, so every crate that decides or checks a
-verdict is proved in Verus in full. What is not proved is small, listed, and cannot make a verdict
-wrong.
+The prover's answers are only worth what its code is, so every crate from the parsed tree to the
+verdict is proved in Verus in full, the orchestrator that runs them in parallel included. The query
+parsers are not proved, and a proved checker confirms every tree they build. What stays trusted is
+small, and every report lists it.
 
 **Proved in full** means four things, checked per crate by `cargo xtask verify-scope --full` in
 CI's `verify` job:
@@ -1209,19 +1213,41 @@ CI's `verify` job:
    cheap (automata emptiness, matrix consistency, union-find) and tested elsewhere (section 18).
 4. **Deterministic.** Kernels are sequential and use ordered collections (`Vec`, `BTreeMap`) or
    `HashMap` on primitive keys, whose behaviour vstd specifies, so nothing depends on hash order.
+   The orchestrator merges results in a fixed priority order and cancels a job only after a job of
+   higher priority has answered, so the verdict and its certificate do not depend on which thread
+   finishes first; Verus proves this. It does not prove progress: that the pool finishes rests on
+   the operating system's scheduler, which `loom` and `shuttle` test.
 
-What stays trusted: Verus, the Z3 it runs at build time, rustc and vstd's specifications of `std`;
-the semantics as written, which section 18 tests; the query-language parsers, held by their corpus
-gates, vendor oracles and fuzzing; and the semantics profiles and binding catalogs, which the test
-framework confirms. Only `opentide-check` can construct a certified verdict (its constructor is
-private to the crate), so the unverified orchestrator can lose time or an answer but cannot forge
-one.
+What stays trusted: Verus, the Z3 it runs at build time, rustc and vstd's specifications of `std`,
+`thread` and the atomics; the semantics as written, which section 18 tests; the query languages'
+grammar tables, held by their corpus gates, vendor oracles, an ambiguity search and fuzzing; and the
+semantics profiles and binding catalogs, which the test framework confirms. Only `opentide-check`
+can construct a certified verdict (its constructor is private to the crate), and every crate that
+handles one is proved, so the command line, the language server and MCP can display a verdict but
+never make one.
+
+**Certified parsing.** The query-language parsers stay outside Verus: they are built on `logos` and
+`rowan`, and their grammars follow each vendor's. They become untrusted search instead. A parser
+hands a plain copy of its tree to `opentide-parse-check`, which is proved in full and accepts the
+tree only if:
+
+- its tokens tile the source, trivia included, with no gap and no overlap;
+- each token belongs to its lexical class, decided by the verified automata;
+- every node matches a production of the language's grammar table;
+- the tree obeys the table's precedence and associativity rules.
+
+The lowering reads the same checked copy, so no unverified code sits between the source and the
+MIR. A rejected tree, or one with error nodes, gives `unknown` with the parse named, never a proof.
+The grammar table is the specification, so a precedence bug such as reading ES|QL's `KQL()` with
+Kibana's precedence (unresolved question 17) becomes a rejected parse once the table states
+Elasticsearch's. A nightly ambiguity search over each table holds that its rules leave one tree.
 
 | Crate | Holds | Proof |
 |---|---|---|
 | `opentide-semantics` | the event model, traces, the four MIR levels, `std`'s combinators, alert generation, each language's reference semantics, as Verus `spec` functions | specifications only; validated by tests (section 18) |
 | `opentide-check` | the certificate formats with round-trip lemmas, the checker, the evaluator that replays traces | full; built first |
 | `opentide-proof` | the parser of Verus's expression syntax, the typechecker, contract to MIR | full; the editor's lossless tree is unverified and held to this parser and to `verus_syn` |
+| `opentide-parse-check` | the tree checker: tiling, lexical classes, productions, precedence and associativity, read from each language's grammar table | full |
 | `opentide-mir` | the MIR and every language's lowering from its typed tree | full, against each language's reference semantics |
 | `opentide-automata` | symbolic automata over intervals, the regex dialects (RE2, PCRE, Java, .NET, Lucene), counters, antichains, bisimulation, Aho–Corasick, transducers and pre-images | full |
 | `opentide-closure` | union-find with a proof forest, congruence closure | full |
@@ -1232,13 +1258,13 @@ one.
 | `opentide-induct` | interval and octagon domains, k-induction over each key's state | full |
 | `opentide-terms` | arenas, hash-consing, interning, why-provenance | full |
 | `opentide-values` | value functions over `const` tables generated from Unicode's data, the public suffix list and tzdb: case mapping, domains, zones, IP ranges, decoders | full; the generators are tested against ICU, `psl` and `jiff` |
-| `opentide-prover` | the task pool (`rayon`), budgets, the certificate cache, the race of prover and refuter | not verified: every answer it returns has passed `opentide-check` |
+| `opentide-prover` | the orchestrator: a pool over vstd's `thread::spawn` and `RwLock`, step budgets, the certificate cache (read through the checker's verified decoder, then checked again), the race of prover and refuter, the fixed-priority merge | full for safety: only certified verdicts, the same verdict and certificate under any schedule; progress is tested |
 
 The kernels may merge into fewer crates; Verus verifies crate by crate, so smaller crates verify in
 parallel and keep each proof's time budget small. The order: `opentide-semantics` and
 `opentide-check`, then terms, automata and values (one-event tests, the bulk of rules), closure,
-matrices and arithmetic (keys, time, counts), the SAT core, the lowerings of KQL, SPL, ES|QL and EQL,
-then e-graphs, induction and the orchestrator. Each crate lands with its tests.
+matrices and arithmetic (keys, time, counts), the SAT core, the parse check and the lowerings of
+KQL, SPL, ES|QL and EQL, then e-graphs, induction and the orchestrator. Each crate lands with its tests.
 
 **Build or reuse.** A verified crate can call only code Verus has specifications for: vstd and other
 verified crates. Giving an outside crate a specification takes `assume_specification`, which the
@@ -1258,8 +1284,9 @@ they help most, as oracles:
 | terms | arenas, hash-consing, provenance | | | `hashconsius` |
 | values | case, domains, zones, IP, decoders | `ucd-parse`, `psl`, `jiff-tzdb` at build time | `icu_casemap`, `caseless`, `unicode-normalization`, `chrono-tz`, `ipnet`, `encoding_rs`, `base64` | |
 | the language | parser of Verus's expression syntax | `logos`, `rowan` (the editor's tree) | `verus_syn` | |
+| query parsing | the tree checker | `logos`, `rowan` (the parsers, now untrusted search) | the corpus gates, the vendor parsers | the validated parsers of CompCert |
 | the semantics | `spec` functions | | VeriMon and MonPoly, RTLola | |
-| orchestration | | `rayon`, `serde_json`, `jiff`, `indexmap`, `foldhash` | `loom`, `shuttle` | |
+| orchestration | the pool over vstd's `thread` and `RwLock`, the merge, the certificate cache | | `loom`, `shuttle`, a `rayon` build (the two agree) | vstd's verified `RwLock` |
 
 The oracles live in a test crate outside the workspace (`tests/oracles/`), so `cargo deny`'s
 `multiple-versions = deny` and licence policy keep holding for what ships; MonPoly and the Java and
@@ -1269,7 +1296,7 @@ The oracles live in a test crate outside the workspace (`tests/oracles/`), so `c
 ### 18. Conformance testing and fuzzing
 
 Proofs say the code meets its specifications. Tests say the specifications mean what we intend,
-and hold the parts no proof covers. Ten kinds, by what each protects:
+and hold the parts no proof covers. Eleven kinds, by what each protects:
 
 | Kind | Protects | How | Runs |
 |---|---|---|---|
@@ -1281,7 +1308,8 @@ and hold the parts no proof covers. Ten kinds, by what each protects:
 | Fuzzing | crashes, hangs and wrong answers | new targets on the LibAFL engine (ADR 0020), generators written with `choose!` and `dispatch!` and pinned by census digests: `contract_syntax` (formulas and their YAML), `contract_types` (well-typed terms and their mutations), `mir_lower` (each language's query generator, lowered and evaluated against the AST's reference semantics), `prove_diff` (small query and contract pairs, prover against the enumerator), `certificate` (mutated certificates: the checker rejects them, or the mutation is still true), `trace_edges` (equal timestamps, bin and run edges, ingest delay, missing fields, Unicode case, large counts), `mcp_prove` (the new tools on the existing MCP protocol targets) | nightly, rotating; floors only rise |
 | Metamorphic tests | the prover's sensitivity | rewrites that keep meaning (De Morgan, reordered filters, inlined macros, split `let`) prove equivalent under `--against`; rewrites that change it (a flipped operator, a dropped clause, a window off by one, `has` for `contains`) are refuted; the spike's planted mistakes, 67 of 70 caught, become a generator with a floor | nightly |
 | Budgets and determinism | termination, reproducibility | a larger budget never changes `proved` or `refuted`; one input gives the same certificate bytes on every OS; no input runs past its budget; `loom` and `shuttle` explore the orchestrator's interleavings | seeds per pull request; nightly |
-| Mutation testing | the unverified glue | cargo-mutants on `opentide-prover` and the command line, language server and MCP glue; verified crates get spec mutation instead | nightly |
+| Parse checks | the parsers, now untrusted, and the grammar tables | every corpus query's tree is accepted; mutated trees (precedence swapped, a token dropped or moved) are rejected; a bounded ambiguity search over each grammar table finds no second tree | per pull request; the ambiguity search nightly |
+| Mutation testing | the unverified glue | cargo-mutants on the parsers and the command line, language server and MCP glue; verified crates get spec mutation instead | nightly |
 | Snapshots, census, benchmarks | users' contract and the catalogs | golden cases for `opentide prove --json` and its exit codes; census tests that every catalog entry has a profile row and a lowering (or a stated reason it is opaque), every `std` entry its four things, and every code a fixture; benchmarks on the 1,193 Sigma pairs, the 50 rules and the 2,579 Sentinel rules, with budgets in `tests/bench/` | pull request; benchmarks nightly |
 
 Not here: tests of the vendors' engines. Those are cases of opentide's test framework for log
@@ -1345,10 +1373,13 @@ behind an experimental feature; the Python SDK and the Node binding follow once 
   change behaviour without notice. Tests on each platform and nightly differential runs reduce
   this; no proof removes it. The spikes met documentation that is silent (base64 on invalid input) or contradicts
   itself (`parse` greediness).
-- Writing 13 Verus crates, 12 of them executable code proved in full, is large work with little
-  precedent for some of it (a CDCL core, an e-graph), and each language's reference semantics has to be written as Verus `spec`
+- Writing 15 Verus crates, 14 of them executable code proved in full, is large work with little
+  precedent for some of it (a CDCL core, an e-graph, a verified thread pool), and each language's reference semantics has to be written as Verus `spec`
   functions operator by operator. The checker comes first so that every verdict is certified early;
   until a procedure is proved in full, its verdicts say so.
+- Verified concurrency is newer ground. The orchestrator's proof rests on lock predicates and on
+  vstd's specifications of threads and atomics, which join the trusted base, and Verus proves that
+  it is safe, not that it finishes.
 - The event model and bindings are a second trusted base. The model is coarser than the platforms:
   2 of 13 printed counterexamples in the language spike could not be written in model fields, which
   is why printed traces take `raw` columns and bindings take derived values.
@@ -1384,6 +1415,12 @@ behind an experimental feature; the Python SDK and the Node binding follow once 
 - **Proving the SAT core memory-safe only**, trusting its LRAT to the checker: cheaper, but a
   procedure that checks its own certificate before answering is proved sound at little extra cost,
   and the gate stays one rule for every crate.
+- **An unverified orchestrator behind the checker** (draft 10): less proof work, and it could not
+  forge a verdict, but it could lose one or answer differently by schedule. vstd's threads and its
+  verified lock make the proof affordable.
+- **A verified parser for each language:** the strongest, but each grammar follows a vendor's and
+  changes with it, and the parsers are built on crates Verus cannot reach. One proved tree checker
+  gives the same guarantee for every language.
 - **Trusting any solver's answer:** solvers have soundness bugs (building a Verus-verified checker
   found wrong "unsatisfiable" answers in five, z3 among them: arXiv 2611.28704). Every answer is
   checked instead.
@@ -1444,16 +1481,18 @@ behind an experimental feature; the Python SDK and the Node binding follow once 
 14. Which platform profiles to test first. Most of what the 50-rule study could not say is what an
     engine does: when Carbon Black fills child-process fields, Exabeam's correlation windows,
     Datadog's detection-method keys, Splunk's tenant settings.
-15. Whether the pages that host the editor get cross-origin isolation, which WebAssembly threads
-    need, or the browser stays on one thread within the targets.
+15. Whether the browser build gets threads: vstd's threads are `std`'s, which WebAssembly in a page
+    lacks, so it needs a verified pool over Web Workers and cross-origin isolation, or stays on one
+    worker within the targets.
 16. Which fields an EQL sequence's alert keeps when its events disagree; the example rule relies on
     Kibana keeping only the fields they share.
 17. Whether opentide reads ES|QL's `KQL()` strings with Elasticsearch's precedence, a fix that also
     changes what `validate` reports for the 59 census rules that use it.
 18. How the e-graph's explanations record a conditional rewrite's side conditions, so the checker
     can check them.
-19. Whether the orchestrator's parallelism moves into verified code over vstd's threads, with a
-    verified deterministic merge, or stays a thin unverified layer behind the checker.
+19. Which grammars a precedence table cannot state exactly (SPL's free-form command arguments,
+    Lucene's implicit operators, KQL keywords that are also names), and whether the parse check
+    gets a richer table for them or answers `unknown` on those constructs.
 20. Whether the copyleft monitors (MonPoly) and the Java and .NET regex engines are acceptable as
     nightly oracles run as outside tools.
 
@@ -2048,8 +2087,9 @@ One engine decides every fragment above. It is written in safe Rust (`forbid(uns
 FFI and no C or C++ dependency, and it needs no SMT solver. Its procedures are Verus-verified crates
 whose only dependency is `vstd`, Verus's standard library; the regex dialects, the automata and
 Aho–Corasick are written in them, and `regex-automata`, `egg` and the other mature crates serve as
-test oracles (RFC 0040, section 17). Only the orchestrator, which schedules work and checks every
-answer, uses `rayon`. The same build runs in the command line, the language server and the browser.
+test oracles (RFC 0040, section 17). The orchestrator that runs them in parallel is verified too,
+over vstd's threads and its verified lock, and a verified checker confirms every tree the query
+parsers build. The same build runs in the command line, the language server and the browser.
 
 - **One theory per kind of fact.** Strings: symbolic automata over Unicode character classes, built
   lazily, compared by bisimulation up to congruence and pruned by antichains; literal lists share one
@@ -2167,9 +2207,10 @@ gap no proof can close: whether the reference semantics is what the vendor's eng
 its rows is confirmed by tests that run on the engine (section 15), and every report lists the rows
 it used.
 
-**The trusted base**, listed in every report: Verus, the Z3 it runs at build time and rustc; the
-semantics; the parsers, held by their corpus gates and fuzzing; each language's semantics profile;
-the binding catalogs; and the summaries the author wrote.
+**The trusted base**, listed in every report: Verus, the Z3 it runs at build time, rustc and vstd's
+specifications of `std`, threads and atomics; the semantics; the grammar tables the parse check
+reads, held by corpus gates, an ambiguity search and fuzzing; each language's semantics profile;
+the binding catalogs and the facts they state about logs; and the summaries the author wrote.
 
 ### A.13 Libraries that ship
 
