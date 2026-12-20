@@ -47,6 +47,7 @@
     "specs/languages/exabeam-1.0",
     "specs/languages/datadog-1.0",
     "specs/languages/s1ql-1.0",
+    "specs/languages/sigma-1.0",
     "---Sharing---",
     "specs/sharing",
     "specs/sharing/misp-1.0",

@@ -2,6 +2,23 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## language-sigma 1.0
+
+- New language spec (draft), [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) ([RFC 0036](rfcs/0036-sigma-language.md), draft; [opentidehq/opentide#1561](https://github.com/opentidehq/opentide/issues/1561)): the Sigma language (id `sigma`, `.sigma` files), with the detection rules, correlation rules, and filters of Sigma specification 2.1.0, the YAML subset, the condition grammar and its precedence, the `standard` and `harfanglab` dialects, 17 stable `sigma_*` diagnostics (10 errors, four with a warning form; `sigma_aggregation`, an error under `standard` and a warning under `harfanglab`; 2 warnings; 2 codes that are hints under `standard` and warnings under `harfanglab`; 2 hints), highlighting on the existing HighlightSpec captures, and the attribute, modifier, taxonomy, and HarfangLab catalogues. pySigma 2.x is the conformance oracle: it loads a rule exactly when the engine reports no error. Conformance files under `fixtures/languages/sigma/`, checked by `scripts/test_language_sigma.py`.
+
+## platform-harfanglab 1.10
+
+- Sigma is checked offline under [sigma-1.0](specs/languages/sigma-1.0.md)'s `harfanglab` dialect ([RFC 0036](rfcs/0036-sigma-language.md), draft), answering the Sigma questions of [specifications#68](https://github.com/opentidehq/specifications/issues/68): Sigma specification 2.1.0; HarfangLab's [21 modifiers](specs/platforms/harfanglab-1.0.md#modifiers), with a specification modifier outside the list a warning; the 55 (product, category) pairs and their fields in the [catalogue](specs/platforms/harfanglab-1.0.md#sigma-catalogue); a selection is one AND map, entries with the same `name` merge, and a repeated field with the same modifiers is `sigma_duplicate_key`.
+- [The assembled document](specs/platforms/harfanglab-1.0.md#the-assembled-document) and [where each diagnostic is reported](specs/platforms/harfanglab-1.0.md#where-a-diagnostic-is-reported) on the block's fields. The "Sigma: not checked" row of the validation table is replaced. The YARA questions of #68 are unchanged. Schema id unchanged.
+
+## platforms 1.26
+
+- HarfangLab Sigma is checked offline against the Sigma language under its `harfanglab` dialect; the footnote, the `--live` note, and the static-validation bar no longer say Sigma is not checked. `can_validate` stays `false`.
+
+## validation 1.35
+
+- The Sigma language's diagnostics join [language diagnostics](specs/validation.md#language-diagnostics) ([sigma-1.0](specs/languages/sigma-1.0.md)); a HarfangLab `sigma` block is checked offline under the `harfanglab` dialect. No constraint code is added.
+
 ## s1ql 1.0
 
 - New language spec, [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) ([RFC 0035](rfcs/0035-sentinelone-s1ql-language.md), [specifications#67](https://github.com/opentidehq/specifications/issues/67)), recording what opentide 1.5.0 implements ([opentide#1562](https://github.com/opentidehq/opentide/issues/1562)): S1QL 2.0, the language of a SentinelOne STAR rule body (language id `s1ql`, `.s1ql` files); one `rule` profile; the grammar (implicit AND, word operators with `:matchcase` and `:anycase`, list operands, `any()` and `all()`, `$"regex"`, triple-quoted and raw strings, `[*]`); 24 stable `s1ql_*` diagnostics, each with SentinelOne's evidence (a rule of `pq_lint.py`, a live regression case, or a reference section); highlighting on the existing HighlightSpec captures; catalogues that never make a finding for an unknown field; and `pq_lint.py` at SentinelOne's commit `f2bad1ab5a88` (AGPL-3.0, fetched at run time, never shipped) as the oracle.

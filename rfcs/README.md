@@ -52,6 +52,7 @@ An RFC that adds or reworks a platform also follows the [platform-rfc skill](htt
 | [0033](0033-splunk-search-macros.md) | Splunk search macros: maintained, deployed, and used to validate rules | accepted |
 | [0034](0034-deploy-verification.md) | Deploy verification: read each rule back after a deploy writes it | accepted |
 | [0035](0035-sentinelone-s1ql-language.md) | SentinelOne: S1QL 2.0 is the language of a STAR rule query, and a `system: sentinel_one` hunt is PowerQuery | accepted |
+| [0036](0036-sigma-language.md) | Sigma language and its HarfangLab dialect | draft |
 
 ## Numbering
 
