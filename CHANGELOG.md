@@ -19,6 +19,14 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - The Sigma language's diagnostics join [language diagnostics](specs/validation.md#language-diagnostics) ([sigma-1.0](specs/languages/sigma-1.0.md)); a HarfangLab `sigma` block is checked offline under the `harfanglab` dialect. No constraint code is added.
 
+## validation 1.36
+
+- The S1QL near-miss hint `s1ql_field_near_miss` joins [language diagnostics](specs/validation.md#language-diagnostics) ([s1ql-1.1](specs/languages/s1ql-1.0.md), [opentidehq/opentide#4133](https://github.com/opentidehq/opentide/issues/4133)). It is a hint: it never fails a run. No constraint code is added.
+
+## s1ql 1.1
+
+- A near-miss field hint, [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) ([opentidehq/opentide#4133](https://github.com/opentidehq/opentide/issues/4133), part of [opentidehq/opentide#4128](https://github.com/opentidehq/opentide/issues/4128)): the one exception to "an unknown field MUST NOT be a diagnostic" is `s1ql_field_near_miss` (25 stable `s1ql_*` diagnostics), a hint for a field that is not catalogued and is one edit (two for names of 16 characters or longer) from a catalogued field, with the catalogued name suggested. It is never an error or a warning; an unknown field that is not a near miss still gets no finding. Additive, so the file keeps its name and the schema id stays null.
+
 ## s1ql 1.0
 
 - New language spec, [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) ([RFC 0035](rfcs/0035-sentinelone-s1ql-language.md), [specifications#67](https://github.com/opentidehq/specifications/issues/67)), recording what opentide 1.5.0 implements ([opentide#1562](https://github.com/opentidehq/opentide/issues/1562)): S1QL 2.0, the language of a SentinelOne STAR rule body (language id `s1ql`, `.s1ql` files); one `rule` profile; the grammar (implicit AND, word operators with `:matchcase` and `:anycase`, list operands, `any()` and `all()`, `$"regex"`, triple-quoted and raw strings, `[*]`); 24 stable `s1ql_*` diagnostics, each with SentinelOne's evidence (a rule of `pq_lint.py`, a live regression case, or a reference section); highlighting on the existing HighlightSpec captures; catalogues that never make a finding for an unknown field; and `pq_lint.py` at SentinelOne's commit `f2bad1ab5a88` (AGPL-3.0, fetched at run time, never shipped) as the oracle.

@@ -1,6 +1,6 @@
 ---
 spec: language-s1ql
-version: "1.0"
+version: "1.1"
 schema_id: null
 status: normative
 supersedes: null
@@ -25,7 +25,7 @@ SentinelOne publishes no grammar. The contract is SentinelOne's own reference fo
 - A query MUST be checked under exactly one [profile](#profiles): `rule`, for a rule body (`configurations.sentinel_one.condition.single_event.query` and `condition.correlation.sub_queries[].query`) and for a `.s1ql` file. A host that names another profile MUST use `rule`.
 - A rule body is valid when STAR rule creation accepts it and it can match ([sentinel-one-1.0](../platforms/sentinel-one-1.0.md#query-validation)). The engine MUST report each form that SentinelOne's measurements show the console refuses, auto-disables, or accepts and never matches, and MUST NOT report anything else as a finding.
 - A query that does not parse MUST get exactly one diagnostic, `s1ql_parse_error`, for its first syntax error. No other check runs on it: advice on a tree that error recovery rebuilt is noise. A single `|` is the one syntax error with a code of its own, `s1ql_pipe_in_rule`, and counts as a syntax error at its own offset: the first of the pipe and any other syntax error, by offset, is the one reported (`a = ) | limit 1` is `s1ql_parse_error` at the `)`; `a = 1 | b = )` is `s1ql_pipe_in_rule`).
-- An unknown field MUST NOT be a diagnostic. Third-party sources carry fields of their own, and a [catalogue](#catalogues) lists only what SentinelOne documents. That includes the S1QL 1.0 field names (`EventType`, `TgtProcName`): they are fields like any other, so a 1.0 body whose only 1.0 trait is its field names parses clean and matches nothing, which the engine cannot know.
+- An unknown field MUST NOT be a diagnostic. Third-party sources carry fields of their own, and a [catalogue](#catalogues) lists only what SentinelOne documents. That includes the S1QL 1.0 field names (`EventType`, `TgtProcName`): they are fields like any other, so a 1.0 body whose only 1.0 trait is its field names parses clean and matches nothing, which the engine cannot know. The one exception is a hint: a field that is a near miss of a [catalogued](#catalogues) field MAY get `s1ql_field_near_miss` ([Diagnostics](#diagnostics)), a hint that suggests the catalogued name and never an error or a warning. A name is a near miss when it is not catalogued and is one edit from a catalogued name (two edits when it is 16 characters or longer), an edit being an insertion, a deletion, a substitution, or the swap of two adjacent characters, counted over the characters of the name as written (case matters: names are case-sensitive). Every other unknown field still gets no finding.
 - Static validation MUST report every [error](#diagnostics) as a failure ([validation](../validation.md#language-diagnostics)). A warning MUST NOT fail validation. opentide 1.5.0 reports the errors in `opentide validate` (its `queries` check) and `opentide validate query`, and the warnings in `opentide lint` (its `queries` check), the MCP `validate_query` tool, and the language server.
 - A form that SentinelOne refuses or auto-disables MUST be an error. A form it accepts and never matches, or matches differently from how it reads, MUST be an error when the reading is certain (a wrong result on every event) and a warning when it depends on the data.
 - Deploy MUST send a query as written: the engine never rewrites one, and a diagnostic is never cleared by changing the text on the user's behalf.
@@ -177,11 +177,11 @@ These forms are read by the grammar so that the engine can say what is wrong, ra
 
 ### Catalogues
 
-Facts about SentinelOne's schema, generated from the pinned references by `scripts/engine/sync_s1ql_catalog.py` in opentide (facts only, with a `SOURCES.md` beside them; no AGPL text or code is copied or shipped). They serve hover and completion. Only the three marked below make a finding, and none of them makes one for an unknown name ([Requirements](#requirements)).
+Facts about SentinelOne's schema, generated from the pinned references by `scripts/engine/sync_s1ql_catalog.py` in opentide (facts only, with a `SOURCES.md` beside them; no AGPL text or code is copied or shipped). They serve hover and completion. Only the four marked below make a finding, and none of them makes an error or a warning for an unknown name ([Requirements](#requirements)): the fields catalogue makes a hint for a name that is a near miss of one it lists.
 
 | Catalogue | Source | Holds | Makes a finding |
 |-----------|--------|-------|-----------------|
-| Fields | fields | Field paths with a type and a summary written for opentide: process (`src.process.*`, `tgt.process.*`), file, network, DNS, login, indicator, registry, module, Windows Event Log, threat intelligence, and the endpoint and agent fields | Only to clear `s1ql_hyphen_field` for a name it lists |
+| Fields | fields | Field paths with a type and a summary written for opentide: process (`src.process.*`, `tgt.process.*`), file, network, DNS, login, indicator, registry, module, Windows Event Log, threat intelligence, and the endpoint and agent fields | `s1ql_field_near_miss` (a hint), for a name that is one edit (two for 16 characters or more) from a field it lists; and to clear `s1ql_hyphen_field` for a name it lists |
 | `event.type` values | fields | The documented values (`Process Creation`, `File Modification`, `IP Connect`, `DNS Resolved`, `Registry Value Create`, `Login`, …); the HTTP method for `url` events | `s1ql_event_type_case`, for a literal that equals one only without regard to case |
 | `event.category` values | fields | `process`, `file`, `registry`, `ip`, `dns`, `url`, `module`, `named_pipe`, `scheduled_task`, `cross_process`, `indicators`, `logins`, `driver`, `command_script`, `threat_intelligence_indicators` | `s1ql_event_type_case`, as above |
 | Functions | functions | The function names (and methods) of the reference, with their arity and a summary | `s1ql_unknown_function`, for a call that is not listed. Arity serves signature help; a wrong argument count is not a diagnostic |
@@ -242,10 +242,13 @@ Codes are stable. The engine reports each with a range; the messages are not nor
 | `s1ql_hyphen_field` | warning | A field path with a `-` between two parts that each hold a dot (`a.b-c.d`), read as one name that is null when no such field exists. Not reported for a path the fields catalogue lists | `src.process.pid-tgt.process.pid > 3` | `W_HYPHEN_FIELD`; case `hyphen-raw-fields-one-name`; pitfalls, "`a-b` without spaces is a name". `pq_lint.py` checks it only in `let`, `group`, and `columns` stages; a rule body has none |
 | `s1ql_all_field_search` | warning | `* contains …` or `* matches …`: valid, slow, and not valid in PowerQuery Alerts | `* contains 'evil.com'` | `W_ALL_FIELD_SEARCH`; syntax §2 "Wildcards" |
 | `s1ql_event_type_case` | warning | A string compared with `=`, `==`, `!=`, or `in` to `event.type` or `event.category` that equals a catalogue value only without regard to case. `event.type` is matched exactly | `event.type = 'process creation'` | syntax §2 "Equality" (`'process creation'` returns nothing); fields, "Core event fields". `pq_lint.py` has no rule: it is the catalogue's |
+| `s1ql_field_near_miss` | hint | A field path that the fields catalogue does not list and that is one edit from a name it lists (two edits when the path is 16 characters or longer), with the catalogued name suggested as a replacement. Reported only for a path the grammar reads as a whole field: not one with an accessor (`resources[*].name`), not a quoted name, and not a one-segment name (no `.` or `:`) unless it is the left side of a comparison or an argument of `any()` or `all()`, since a bare word is a text search. Never an error or a warning; a name further than that from every catalogued field gets no finding ([Requirements](#requirements)) | `src.process.nmae = 'cmd.exe'` (suggests `src.process.name`) | fields, "Field paths": the catalogue lists only what SentinelOne documents, so the hint is advice from a convention and not a verdict of the console |
 | `s1ql_subquery_too_long` | error | Tide only: a correlation sub-query of more than 8,192 characters (Unicode scalar values) | | `E_SUBQUERY_TOO_LONG`; rules, correlation (400 `sub_query exceeds maximum length of 8192 characters`; the cap is per sub-query) |
 | `s1ql_subquery_leading_not` | warning | Tide only: a correlation sub-query whose first token is `!`. The API accepts it, so nothing catches it at save time | `!(a = 1) AND b = 2` | `W_SUBQUERY_LEADING_NOT`; rules, correlation ("Do not start a sub-query with `!`") |
 
-A form not in the table is not a diagnostic. In particular: an unknown field, an unknown `event.type` value, a bare field (a text search in the initial filter), a quoted number against a numeric field, the arity of a call, and `field."key"`.
+A hint is reported as a note in `--json` output and never fails a run, `--strict` included. `opentide explain <code>` describes each code.
+
+A form not in the table is not a diagnostic. In particular: an unknown field that is not a near miss of a catalogued one, an unknown `event.type` value, a bare field (a text search in the initial filter), a quoted number against a numeric field, the arity of a call, and `field."key"`.
 
 ### The oracle
 
@@ -286,7 +289,7 @@ No SentinelOne tenant exists for opentide: the differential is the proof, and a 
 | Keywords | case-insensitive | none |
 | `contains`, `matches`, `starts_with`, `ends_with` | case-insensitive | `:matchcase` |
 | `in`, `=`, `==` | case-sensitive | `in:anycase` |
-| A field no catalogue lists | no finding | none |
+| A field no catalogue lists | no finding; a hint (`s1ql_field_near_miss`) when it is a near miss of a catalogued one | none |
 | `queryLang` of a deployed rule | `"2.0"` | none |
 | Empty query | parses with no finding; the block's model refuses an empty `query`, and `validate query` refuses an empty file | none |
 
@@ -327,9 +330,12 @@ $"powershell\s+-enc"
 | `event.type = 'Process Creation' \| limit 1` | `s1ql_pipe_in_rule`: a scheduled rule takes a pipeline |
 | `event.type = 'process creation'` | `s1ql_event_type_case` (warning): `event.type` is matched exactly |
 | `x = 'a' AND x = 'b'` | `s1ql_contradiction`: write `x in ('a', 'b')` |
+| `src.process.nmae = 'cmd.exe'` | `s1ql_field_near_miss` (hint): did you mean `src.process.name`? |
+| `vendor.custom.field = 'x'` | none: a third-party field, far from every catalogued name |
 
 ## History
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.1 | 2026-12-20 | A hint for a near-miss field: `s1ql_field_near_miss` (25 stable `s1ql_*` diagnostics), for a field that is not catalogued and is one edit (two for names of 16 characters or longer) from a catalogued field, so a typo such as `src.process.nmae` no longer matches nothing in silence ([opentide#4133](https://github.com/opentidehq/opentide/issues/4133), part of [opentide#4128](https://github.com/opentidehq/opentide/issues/4128)). An unknown field that is not a near miss still gets no finding. |
 | 1.0 | 2026-12-19 | Initial normative spec ([RFC 0035](../../rfcs/0035-sentinelone-s1ql-language.md), answering [specifications#67](https://github.com/opentidehq/specifications/issues/67)), recording what opentide 1.5.0 implements ([opentide#1562](https://github.com/opentidehq/opentide/issues/1562)): language id `s1ql`, queryLang 2.0 as the language of a STAR rule body, the one `rule` profile, the grammar, 24 stable `s1ql_*` diagnostics, highlighting on the existing HighlightSpec, the catalogues, and `pq_lint.py` at SentinelOne's commit `f2bad1ab5a88` as the oracle. |
