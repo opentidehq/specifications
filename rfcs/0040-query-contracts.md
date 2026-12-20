@@ -504,9 +504,11 @@ an ancestry is a spec function, and `std`'s combinators are spec functions an im
 recognises after normalising. Its values (Appendix A, section 2) include `trace`, `alerts` (one
 record per alert row), `alerts.unsuppressed`, `alerts[p]`, `rule(UUID).alerts`, `alerts_on(t)`,
 `a.events`, `a.event(B)`, `a.row`, `a.outcome`, `a.matched`, `a.entities(T)`, `a.run`, `runs`,
-`span`, `same_run`, `rows` in an assertion, `t.with(e)`, `t.without(e)` and context inputs. A formula
-is a plain YAML string; one that starts with `!`, `&`, `|`, `[` or `"`, or holds `: ` or ` #`, goes
-in a block scalar, which the language server flags and `opentide fmt` applies.
+`span`, `same_run`, `rows` in an assertion, `t.with(e)`, `t.without(e)`, `e.event.ingested` (when an
+event arrived, the second clock of section 9) and context inputs. `window(B)` states several numbers
+over one window, and `.skew(d)` lets a sequence's steps from sources whose clocks disagree be out of
+order by up to d (draft 0.12). A formula is a plain YAML string; one that starts with `!`, `&`, `|`,
+`[`, `{` or `"`, or holds `: ` or ` #`, goes in a block scalar, which the language server flags and `opentide fmt` applies.
 
 Learning it comes in levels (Appendix A, section 14): level 1 is a rule's behaviours and
 `exact(B)`, which needs fields, `==` and `!=`, `to_lowercase`, `contains`, `starts_with` and
@@ -656,6 +658,21 @@ and ties, typed coercion, sources with a plan prefix, a field's mapping, `Bytes`
 sources and a `Sink` node. Four shapes stay opaque by design: SPL `map`, column sets that depend on
 the data (`chart by`, `xyseries`, `spath` with no path), a subsearch whose value names an index or a
 command, and KQL's `fork`, `facet` and graph operators.
+
+**Is the node set enough? Two long rules, lowered.** Splunk's 246-line "HTTP Base64 Activity With
+JVM Errors" (five sources, `rex`, a 1 s `bin`, two `stats`, `eventstats`, two `mvexpand`, a JSON
+round trip, the `get_asset` lookup) and Elastic's 144-line ES|QL "Entra ID Sign-in Brute Force
+Attempted (Microsoft 365)" (a 15-minute `STATS` with 37 aggregates and a three-way `CASE`) lower
+with the nodes above and no `Opaque` node (Evidence). The node set is enough. Five things in how
+nodes are read are not, and this RFC adds them:
+
+| Addition | Why | Found in | Prior art |
+|---|---|---|---|
+| **Two clocks per event**: when it happened (`timestamp`) and when it arrived (`event.ingested`, Splunk's `_indextime`). The alert level says which clock a run selects on; `requires`, or the delay the tenant declares, bounds the gap per event instead of fixing one constant delay | Splunk selects on `_time`, so an event that arrives after the run covering it is seen only if a later run still covers it. Kibana's timestamp override selects on arrival while the query buckets on `@timestamp`, so one bucket can be split between runs. The report gives the largest delay a schedule tolerates: 14m42s and 30m for the two rules | both | Dataflow and Beam's watermarks and allowed lateness; Feldera's `LATENESS` column annotation, defined in DBSP |
+| **Where-provenance on aggregates**: every output value of a `Reduce` records the input event it came from, beside the row's why-provenance | `max(argument_error)` and `max(decoder_evidence)` can come from two different log lines, so the alert's two conditions hold on no single event; per-row provenance cannot show it. `carries` and alert provenance read it too | Splunk | Buneman, Khanna and Tan, "Why and where" (ICDT 2001); provenance semirings |
+| **Absence as a value of terms**: `Missing`, `Null` and multivalue are explicit at the term level, and each function's rule for them comes from the language profile. Predicates stay two-valued, settled by those rules rather than case by case | In ES|QL, `!=` on a missing value is null and `WHERE` drops the row, so the rule's user-agent exclusion also removes every failure with no user agent. SPL's `case` with no match is null, and `coalesce` reads past it | ES|QL, Splunk | SQL's three-valued logic; Elastic's ES|QL null reference |
+| **Proved idiom rewrites**: the e-graph's rules gain lemmas that turn an idiom into the node it emulates, each with its side condition: bucket-and-expand into a band `Join`, `json_object` then `spath` into the value, a number and its `tostring` as one group key | Splunk's rule joins requests to JVM lines in time by putting each request in four 15 s buckets (`mvappend`, `mvexpand`, `eventstats`). As a band join, the time search treats it like any join; the side condition, that four buckets cover the band, is linear arithmetic with remainders | Splunk | rewrite-based optimisers (Cascades); egg's conditional rewrites |
+| **Runs as a stream**: the alert level's runs, repeats, suppression and late events defined in DBSP's calculus, streams of Z-sets (multisets with signed weights), so "what run n reads that run n−1 did not" is an operator the checker can state rather than prose | the ES|QL rule reads each bucket in up to four runs; suppression keys and the arrival bound need one definition | ES|QL | DBSP (Budiu and others, VLDB 2023), the model under Feldera; a design reference only, since proved crates depend on vstd alone |
 
 Version 3's Sentinel block (section 3), lowered (the layout is a proposed `opentide prove --mir`):
 
@@ -1472,7 +1489,8 @@ behind an experimental feature; the Python SDK and the Node binding follow once 
 8. Whether summary catalogs for CIM and ASIM are bundled or generated from the vendors' apps, and
    who keeps them current.
 9. Splunk's subsearch, `join` and `sort` caps, ES|QL's default `LIMIT` and where Kusto's `dcount` is
-   exact, which need tests on each platform before verdicts rest on them.
+   exact, which need tests on each platform before verdicts rest on them; and whether Kibana applies
+   a rule's timestamp override to ES|QL rules, which the Entra example's arrival bound assumes.
 10. The bound k and budgets per obligation in the command line, the language server and the browser.
 11. Licensing of ArgFuscator-derived data; whether to build a permissive model catalog of our own.
 12. Whether the test framework takes a printed example or counterexample as its events directly, so a
@@ -1520,7 +1538,7 @@ not part of opentide; their results are summarised here.
 | Language | A parser in 883 lines; 6 specs checked end to end against EQL, KQL and Sigma (14 refutations, 8 proofs) in 152 ms; 0 replay disagreements |
 | 50 rules, contracts written twice | 50 public rules, all 14 platforms (Sentinel 7, Defender 4, Splunk 7, Elastic 7, SecOps 5, Falco 3, Datadog 3, CrowdStrike 3, SentinelOne 3, Carbon Black 2, Sigma 2, YARA 2, Exabeam 1, Graylog 1). Draft 0.7: 2,917 contract lines, median 56, 51% of the rule files, 232 things the language could not say. Draft 0.8: 1,013 lines (−65%), median 19.5, 26% of the files (witnesses moved out, 786 lines); without the writers' comments, median 12.5 and 19.5% of the files. Draft 0.9, estimated by removing implied entries and folding value obligations into `carries`: median 10, largest 19, 15% of the files, one file per rule. 150 of the 232 answered, readability 4 or 5 of 5 for 41 of 50 contracts (28 before, the writers' ratings). 8 bugs in the public rules found by writing contracts and confirmed by reading, none run on a tenant |
 | Language bench | Every entry of opentide's catalogs classified by how it lowers: SPL 444, KQL 676, ES\|QL and EQL 496 (6 EQL pipes Elasticsearch rejects), and 553 named entries and 124 constructs of the other ten languages. Exact as terms 486, as plans 218, bounded 435, nondeterministic 114, summary 175, opaque 182; weighted by the census's 55,173 uses, 90.2% exact and 0.15% opaque. Found in opentide: ES\|QL `KQL()` read with Kibana's precedence; ASIM parser bodies missing from the catalog; missing option rows; `COUNT_DISTINCT` and `PERCENTILE` are estimates. Classified by reading catalogs, parsers and vendor documentation; nothing run |
-| Syntax | Every distinct formula of draft 0.11's examples and Appendix A (27) parses with `verus_syn` 0.0.0-2026-12-06-0432 |
+| Syntax | Every distinct formula of the examples and Appendix A (27), and the 23 of the two long rules and their libraries (draft 0.12), parses with `verus_syn` 0.0.0-2026-12-06-0432 |
 | Crate scan | Every part of the engine against crates.io and Verus's ecosystem: no outside crate can be called from proved code without `assume_specification`, Verus crates on crates.io pin other vstd versions, and many "verified" crates are weeks old; the mature ones become oracles (section 17) |
 | Infrastructure survey | opentide's Verus setup (27 verified crates, the `verify` job, `verify-scope`, 276 `external_body` and no `assume`), its 48 LibAFL fuzz targets with census-pinned generators, nightly mutants, 11 MCP tools with no prompts yet, and the skills in both repositories, which sections 18 and 19 build on |
 | Advanced features | 5,453 rules (SPL 2,261, ES\|QL 613, KQL 2,579) parsed after expansion; every Splunk detection calls macros, 4 unresolved; opaque share with summaries 1.6% (SPL), 1.8% (KQL), 3.9% (ES\|QL); 50 rules (0.9%) truly opaque; sizes of the new MIR nodes |
@@ -1544,6 +1562,18 @@ against its vendor's documentation (none run on a tenant, none reported upstream
    built-in.
 8. CrowdStrike, failed user logon thresholding: `failCount` for `FailCount`, so the rate is always
    empty.
+
+- **Two long rules (2026-12-21).** Splunk's "HTTP Base64 Activity With JVM Errors" (246 lines of
+  SPL) and Elastic's "Entra ID Sign-in Brute Force Attempted (Microsoft 365)" (144 lines of ES|QL),
+  each written up as a `rule::2.1` file with a contract of 23 and 18 lines (7% and 8% of the file),
+  lowered by hand to the MIR with no opaque node. Working the proof by hand found eight defects,
+  each with a trace: a URL-encoded POST body missed, two log lines that together stand in for one
+  decode error, a 1 s bin that admits an error from outside the window (Splunk); a tuning line that
+  also drops every failure with no user agent, three tenant-wide masks (one stale account in a spray
+  of 20, one other user's failure during a guessing burst, a fourth error kind in a stuffing burst)
+  and an anchored `RLIKE` whose alternation excludes names such as "Microsoft Teams" (Elastic). The
+  regex reading and ES|QL's null comparison were checked against Elastic's documentation; nothing
+  ran on a tenant.
 
 ## Research
 
@@ -1572,7 +1602,7 @@ against its vendor's documentation (none run on a tenant, none reported upstream
 
 ## Appendix A: the proof language
 
-The normative text of `specs/contracts.md`, draft 0.11.
+The normative text of `specs/contracts.md`, draft 0.12.
 
 ### A.0 What comes from where
 
@@ -1645,7 +1675,7 @@ rule:
 - **An obligation is one formula**, named by its own text. The `name`/`holds` form is for one that
   needs a sentence or `accept`.
 - **YAML holds no logic.** A formula is a plain YAML string and may run over several lines. One that
-  starts with `!`, `&`, `|`, `[` or `"`, or holds `: ` (a typed binder `|a: Alert|`) or ` #`, goes
+  starts with `!`, `&`, `|`, `[`, `{` or `"`, or holds `: ` (a typed binder `|a: Alert|`) or ` #`, goes
   in a block (`|`). The language server flags the others and `opentide fmt` wraps them.
 - **A contract may not read the query.** A formula in `spec`, `requires` or `ensures` that reads
   `query.value` or the query's own `let` values is the error `contract_circular`: an
@@ -1697,9 +1727,10 @@ and equal timestamps keep their order. Events follow the **Tide event model** (s
 | `a.events`, `r.events` | `Set<Event>` | the events that produced an alert or a row |
 | `a.event(B)` | `Event` | the event of the alert that satisfies the one-event behaviour B; `contract_ambiguous` if several can |
 | `rows` | `Set<Row>` | in an assertion: the rows at its stage of the query |
-| `runs`, `r.at`, `r.from`, `r.to` | `Seq<Run>` | the block's scheduled runs and each one's window after ingest delay |
+| `runs`, `r.at`, `r.from`, `r.to`, `r.clock` | `Seq<Run>` | the block's scheduled runs: each reads the events whose selecting clock (`timestamp`, or `event.ingested` under a timestamp override) falls in its window and that have arrived when it starts |
+| `e.event.ingested` | `Time` | when the event reached the platform (Splunk's `_indextime`). `requires` bounds `e.event.ingested - e.timestamp`; with no bound, the delay the tenant declares is the bound, never a constant |
 | `same_run(x, y)` | `bool` | some run's window holds every one of the events |
-| `span` | `Duration` | the longest stretch every run sees whole: look-back minus interval minus ingest delay, at least 0 |
+| `span` | `Duration` | the longest stretch every run sees whole: look-back minus interval minus the arrival bound, at least 0 |
 | `alerts[elastic]`, `alerts_on(t)`, `rule(UUID).alerts` | `Set<Alert>` | another block of this rule; the alerts on another trace; another rule's |
 | `trace`, `trace.all(\|e\| …)`, `trace.any(\|e\| …)`, `trace.count(\|e\| …)` | `Trace`, `bool`, `int` | the trace an obligation is about, and its events in order; no typed binder needed |
 | `t.with(e)`, `t.without(e)` | `Trace` | derived traces, for relational obligations |
@@ -1798,7 +1829,9 @@ only the other folding admits. A pattern is a raw string
 
 `alerts.all(|a| …)` and `rows.all(|r| …)` say what Verus says with `forall|a: Alert| …`, and need no
 YAML block. A query's own patterns are read in its language's dialect, set in the language profile:
-PCRE with look-around for SPL and S1QL, RE2 for KQL and YARA-L, Java's for EQL and ES|QL, Lucene's
+PCRE with look-around for SPL and S1QL, RE2 for KQL and YARA-L, Lucene's for ES|QL's `RLIKE` (anchored: the
+pattern must match the whole value, and `|` binds weakest), Java's for EQL's `regex` functions (to be confirmed
+by the profile's conformance cases), Lucene's
 for Lucene.
 
 ### A.4 The standard library
@@ -1809,9 +1842,10 @@ default; windows are sliding and every `within` is inclusive.
 
 | Combinator | Holds when |
 |---|---|
-| `sequence(B1, B2, ...)` | events satisfy the steps in order. `.within(d)`: at most d from the first to the last (default: the look-back). `.by(k)`: every step has the same key, a field or a tuple of fields. `.until(C)`: no event of C, with the key, before the last step. `.without(C)`: none between the first and the last. Equal timestamps count as in order either way, since most platforms cannot order them; `.ties_ordered()` asks for the trace's order. `.filter(\|o\| …)`: a test over the steps |
+| `sequence(B1, B2, ...)` | events satisfy the steps in order. `.within(d)`: at most d from the first to the last (default: the look-back). `.by(k)`: every step has the same key, a field or a tuple of fields. `.until(C)`: no event of C, with the key, before the last step. `.without(C)`: none between the first and the last. Equal timestamps count as in order either way, since most platforms cannot order them; `.ties_ordered()` asks for the trace's order. `.skew(d)`: steps from sources whose clocks disagree may be out of order by up to d (each step at most d before the one it follows), and `.within` still bounds the first step's time to the last's. `.filter(\|o\| …)`: a test over the steps |
 | a step `count(B) >= n` | inside a sequence: a threshold reached within the window |
 | `count(B)`, `distinct(B, f)`, `sum(B, f)`, `min(B, f)`, `max(B, f)`, `avg(B, f)`, compared with a number | a threshold, with `.by(k)` and `.within(d)` (sliding), `.tumbling(d)` or `.hopping(d, s)`; the behaviour occurs at the event that reaches it. `.at(e)` gives the number at the event e instead: the window of d ending at e, with e's key, e included |
+| `window(B)`, with `.within(d)` (sliding) or `.tumbling(d)`, `.by(k)`, `.filter(\|w\| …)` | several numbers over one window: `w.count()`, `w.distinct(f)`, `w.sum(f)`, `w.min(f)`, `w.max(f)`, `w.avg(f)`, `w.span()`, `w.events`. The behaviour occurs at each event where the filter holds on the window of d ending there, with that event's key; the occurrence's events are the window's. `count(B) >= n` is `window(B).filter(\|w\| w.count() >= n)` |
 | `rank(B, f).top(n).within(d).at(e)` | e's key is among the n largest by f |
 | `first_seen(B, f).by(k).history(d)` | no earlier event of B within d had the same value of f, with the same key. `.learning(d).forget(d)` is Datadog's new value: the learning period counts from the rule's deployment, and a value not seen for the forget period is new again |
 | `outlier(B, x).by(k).over(d).sigma(s)` | x exceeds the mean of its key's history over d by s sample standard deviations; the history excludes the event's own window |
@@ -2306,6 +2340,11 @@ through a summary, or as an opaque node. 182 of the 1,616 are opaque, mostly vec
 | `Bytes` terms | YARA |
 | `AlertsOf(rule)` sources | YARA-L composite detections, Datadog signal rules, Splunk risk incident rules |
 | a `Sink` node | `outputlookup`, `collect`, `sendalert` |
+
+The two long rules of draft 0.12 lowered with these nodes and no opaque one. They add five things
+to how the nodes are read, not new nodes: two clocks per event, where-provenance on aggregates,
+absence as a value of terms, proved idiom rewrites, and runs defined as a stream (RFC 0040, section
+9).
 
 Four shapes stay opaque by design: SPL `map` (it substitutes values into search text), column sets
 that depend on the data (`chart by`, `xyseries`, `spath` with no path), a subsearch whose value
