@@ -2,6 +2,14 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## validation 1.36
+
+- The S1QL near-miss hint `s1ql_field_near_miss` joins [language diagnostics](specs/validation.md#language-diagnostics) ([s1ql-1.1](specs/languages/s1ql-1.0.md), [opentidehq/opentide#4133](https://github.com/opentidehq/opentide/issues/4133)). It is a hint: it never fails a run. No constraint code is added.
+
+## s1ql 1.1
+
+- A near-miss field hint, [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) ([opentidehq/opentide#4133](https://github.com/opentidehq/opentide/issues/4133), part of [opentidehq/opentide#4128](https://github.com/opentidehq/opentide/issues/4128)): the one exception to "an unknown field MUST NOT be a diagnostic" is `s1ql_field_near_miss` (25 stable `s1ql_*` diagnostics), a hint for a field that is not catalogued and is one edit (two for names of 16 characters or longer) from a catalogued field, with the catalogued name suggested; when the name's first segment begins a catalogued name, only the names under that segment are compared (`osSrc.process.pid` is not a near miss of `src.process.pid`). It is never an error or a warning; an unknown field that is not a near miss still gets no finding. Additive, so the file keeps its name and the schema id stays null.
+
 ## language-sigma 1.0
 
 - New language spec (draft), [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) ([RFC 0036](rfcs/0036-sigma-language.md), draft; [opentidehq/opentide#1561](https://github.com/opentidehq/opentide/issues/1561)): the Sigma language (id `sigma`, `.sigma` files), with the detection rules, correlation rules, and filters of Sigma specification 2.1.0, the YAML subset, the condition grammar and its precedence, the `standard` and `harfanglab` dialects, 17 stable `sigma_*` diagnostics (10 errors, four with a warning form; `sigma_aggregation`, an error under `standard` and a warning under `harfanglab`; 2 warnings; 2 codes that are hints under `standard` and warnings under `harfanglab`; 2 hints), highlighting on the existing HighlightSpec captures, and the attribute, modifier, taxonomy, and HarfangLab catalogues. pySigma 2.x is the conformance oracle: it loads a rule exactly when the engine reports no error. Conformance files under `fixtures/languages/sigma/`, checked by `scripts/test_language_sigma.py`.
