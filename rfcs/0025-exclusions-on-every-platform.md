@@ -5,10 +5,10 @@
 - **Author:** opentide maintainers
 - **Status:** draft
 - **Created:** 2026-12-04
-- **Revised:** 2026-12-18. The first draft made exclusions an object family (`exclusion::1.0` under `objects/exclusions/`) with a policy table, nine operators, per-platform compile modes chosen by tenant, and `validate` failing every pull request once a date passed. This revision drops the object family for one configuration file, cuts the contract to five operators and one entry shape, and moves the calendar out of `validate` into deploy and a nightly hygiene job ([Revision notes](#revision-notes)).
+- **Revised:** 2026-12-18; 2026-12-20, the language server validates the compiled result ([9](#9-the-language-server)). The first draft made exclusions an object family (`exclusion::1.0` under `objects/exclusions/`) with a policy table, nine operators, per-platform compile modes chosen by tenant, and `validate` failing every pull request once a date passed. This revision drops the object family for one configuration file, cuts the contract to five operators and one entry shape, and moves the calendar out of `validate` into deploy and a nightly hygiene job ([Revision notes](#revision-notes)).
 - **Issue:** [opentidehq/specifications#120](https://github.com/opentidehq/specifications/issues/120)
 - **Related:** [RFC 0021](0021-defender-graph-beta-detection-rules.md) (Defender `exclusions`), [RFC 0007](0007-elastic-security-platform.md) (Elastic `exceptions`), [RFC 0014](0014-sysdig-falco-platform.md) (Falco `exceptions`), [RFC 0016](0016-bitdefender-gravityzone-platform.md) (GravityZone exclusion rules refused), [RFC 0023](0023-backtesting-and-alert-budgets.md) (budget exceptions with a mandatory expiry; per-tenant backtests), [RFC 0024](0024-drift-detection.md) (the nightly drift job), [RFC 0026](0026-typed-tenant-modifiers.md) (the `conditions` guard), [RFC 0005](0005-sharing-system.md) (what sharing exports)
-- **Implementation:** opentidehq/opentide, to be tracked once accepted: the exclusion model and its reader in `opentide-schema`, the per-language compilers in `opentide-compile`, the native writers in `opentide-connectors`, `opentide exclusions`, the hygiene job in `opentide setup ci`, MCP `list_exclusions`
+- **Implementation:** opentidehq/opentide, to be tracked once accepted: the exclusion model and its reader in `opentide-schema`, the per-language compilers in `opentide-compile`, the native writers in `opentide-connectors`, the variants and `opentide/compiledExclusions` in `opentide-lsp`, `opentide exclusions`, the hygiene job in `opentide setup ci`, MCP `list_exclusions`
 - **Status note (2026-12-18):** not started; no opentide implementation.
 
 This RFC is a **draft**. It changes no spec, fixture or schema. On acceptance, the specs it names in [Affected specs](#1-affected-specs) land with their fixtures, `SPECS.md` and `CHANGELOG.md`.
@@ -24,7 +24,7 @@ This RFC makes exclusions one small contract that every platform compiles:
 1. **One entry shape, two homes.** An exclusion is a name, a reason, an owner, an expiry, and a `match`: a list of conditions, each a field and one of five operators. It lives either **in the rule**, in `configurations.<platform>.exclusions`, or **in `exclusions.toml`**, one configuration file beside `backtest.toml` and `drift.toml` that targets rules by `rules`, `flags`, `tenants` and `status`, with the guard [modifiers](../specs/modifiers.md) already use. There is no exclusion object family.
 2. **Compiled per platform, never appended as text.** Each platform has one fixed mode: **inline** (a negated filter compiled into the query, escaped by the engine), **native** (the vendor's per-rule exception object: Elastic exception items, Falco exceptions) or **unsupported** (an error, never a silent drop). The raw KQL fragment of today survives only in the rule, as `raw`, checked to be a filter.
 3. **Expiry is enforced by deploy, and a nightly job makes it happen on time.** An exclusion applies while the deploy's date is on or before `expires`. Deploy records in deployment state which exclusions it applied and until when. The nightly **exclusions hygiene** job reads that record, redeploys every rule still carrying an expired exclusion (re-arming the detection within a day), opens one issue listing what expires soon by owner, and opens one pull request deleting the expired entries. `validate` never fails a pull request because the calendar moved.
-4. **Visible per tenant.** The plan, the dry run and `--json` show, per rule and tenant, which exclusions apply, from where, until when, and the compiled query or native object.
+4. **Checked as deployed, in the editor.** The language server compiles each rule's final query per distinct set of applicable exclusions and validates that text, reporting a fault on the exclusion that caused it. The plan, the dry run and `--json` show, per rule and tenant, which exclusions apply, from where, until when, and the compiled query or native object.
 
 In a rule, the exclusion travels with the detection:
 
@@ -117,7 +117,7 @@ DeviceProcessEvents
 |------|--------|
 | `specs/exclusions.md` (new) | The contract: the entry, `match` and its operators, the two homes, targeting, composition, the per-language compile tables, the native mappings, expiry, the hygiene job, the codes. `exclusions.policy::1.0` for the file. |
 | `specs/platforms/index.md` | `exclusions` joins the [shared platform block](../specs/platforms/index.md#shared-platform-block); an **Exclusions** column in the capability matrix (`inline`, `native`, `unsupported`) |
-| `specs/platforms/sentinel-1.0.md`, `microsoft-defender-1.0.md`, `defender-for-endpoint-1.0.md` | `SentinelExclusion` / `DefenderExclusion` become the shared entry; `query` and `let` kept as `raw` ([Compatibility](#10-compatibility-and-upgrade-path)) |
+| `specs/platforms/sentinel-1.0.md`, `microsoft-defender-1.0.md`, `defender-for-endpoint-1.0.md` | `SentinelExclusion` / `DefenderExclusion` become the shared entry; `query` and `let` kept as `raw` ([Compatibility](#11-compatibility-and-upgrade-path)) |
 | the twelve other `specs/platforms/*-1.0.md` | an **Exclusions** section: the mode, where the filter lands, the operators supported |
 | `specs/platforms/elastic-1.0.md`, `sysdig-1.1.md` | `exceptions` unchanged; `exclusions` compile into owned native items ([4.4](#44-native-objects)) |
 | `specs/languages/*.md` | each language spec names its negated-filter form and its string escaping |
@@ -127,7 +127,7 @@ DeviceProcessEvents
 | `specs/deployment-state.md` | the applied exclusions per rule and tenant ([7.2](#72-deployment-state-records-what-was-applied)) |
 | `specs/drift.md` | an expired exclusion still on the tenant is drift with cause `exclusion_expired` |
 | `specs/sharing.md` | tenant-scoped block exclusions stripped; `exclusions.toml` is configuration and never exported |
-| `specs/validation.md` | the `exclusion_*` codes ([Diagnostics](#9-diagnostics)) |
+| `specs/validation.md` | the `exclusion_*` codes ([Diagnostics](#10-diagnostics)) |
 | `fixtures/` | `fixtures/exclusions/` (valid and invalid `exclusions.toml` and block entries), one compiled-query golden per inline language, one request golden per native platform, one deployment-state shard with applied exclusions |
 
 Schema ids: the platform blocks stay `platform::<id>::1.0` (an additive key; each block spec takes a minor version, as RFC 0021 did). The file is `exclusions.policy::1.0`, named like `drift.policy::1.0` and `backtest.policy::1.0`. No object family is added.
@@ -375,7 +375,21 @@ Per provider, the job follows the drift job's file, permissions and lock, with `
 - **Backtest** ([RFC 0023](0023-backtesting-and-alert-budgets.md)) runs per tenant with exclusions compiled in and reports per exclusion the alerts it removed over the window. One that removed nothing is listed by the hygiene issue as a candidate for removal.
 - **MCP** `list_exclusions` and `explain_exclusions`; the authoring skill proposes an exclusion instead of editing the base query.
 
-### 9. Diagnostics
+### 9. The language server
+
+The editor checks what deploy will send, not only what the author wrote. The language server precomputes every query a rule will be deployed as, exclusions compiled in, and validates that final text, so an exclusion that breaks a query, names a missing field or cannot compile on a platform is red in the editor before a pull request exists.
+
+- **One compiler, one configuration.** The server compiles exclusions with the `opentide-compile` function that deploy and `validate` call ([Compatibility](#11-compatibility-and-upgrade-path)), over the same merged configuration: `exclusions.toml` across its layers and the platform files' tenants, open buffers first. It MUST NOT have a compiler of its own.
+- **Variants, not tenants.** For each enabled block, the server groups the block's tenants by their set of applicable exclusions and compiles one **variant** per distinct set. Tenants with the same set share one compile, so a block has at most one variant per tenant plus the one for tenants no tenant-scoped exclusion reaches. Each variant passes the platform's offline language check, exactly as the base query does.
+- **Findings land on the exclusion.** A fault in the base query is reported where it is today. A fault that appears only in a variant is `exclusion_query`, reported on the exclusion that introduces it, naming the tenants of the variant: in a rule, on the entry's `match` or `raw`; for a workspace exclusion, on the block's `query`, with related information pointing to the entry in `exclusions.toml`. When several exclusions are in the variant, the server bisects them to name the one at fault. `exclusion_field_unknown` and `exclusion_operator_unsupported` are reported on the condition.
+- **The file is checked against what it reaches.** In `exclusions.toml`, the server reports the entry codes ([Diagnostics](#10-diagnostics)) on each entry, then compiles the variants of every rule the entry targets and reports each failure on the entry, with related information linking the failing rule and tenant. It shows, as a hint on the entry, how many rules and tenants it reaches; `exclusion_unused` when none. Past 200 targeted rules, it checks in the background and publishes results as they come; typing is never blocked.
+- **Invalidation.** A change to `exclusions.toml`, to a platform file's tenants, or to a rule's `flags`, `status`, `tenants` or uuid changes what is targeted: the server re-checks the open rule files and the open `exclusions.toml`, and the rest of the workspace on the next workspace check.
+- **Dates.** The server decides applicability as deploy does, on the machine's current UTC date. An expired exclusion is left out of every variant, and its entry is reported `exclusion_expired` with the unnecessary tag, so editors grey it out.
+- **Native platforms.** For Elastic and Sysdig there is no query to recompile: the server builds the exception items or Falco exceptions deploy would write and checks them against the vendor's shape (Elastic entry types per condition, Falco fields from its field catalogue).
+- **Seeing the final text.** A code lens on each block's query reads, for example, `3 exclusions · 2 variants`. The request `opentide/compiledExclusions` (`{ uri, platform, tenant? }` → `{ variants: [{ tenants, exclusions: [{ name, source, status, expires }], compiled }] }`, where `compiled` is the query, or the native objects as JSON) lets an editor open each variant as a read-only document. `opentide/compiledKql` and `opentide/compiledSpl` take an optional `tenant` and include that tenant's exclusions.
+- **Parity.** For any workspace, the server and `opentide validate` report the same `exclusion_*` codes on the same entries; the language server's parity test runs over the exclusion fixtures.
+
+### 10. Diagnostics
 
 | Code | Level | Trigger | Example |
 |------|-------|---------|---------|
@@ -398,7 +412,7 @@ Per provider, the job follows the drift job's file, permissions and lock, with `
 
 Each code gets a page under `diagnostics/`, as the other codes do.
 
-### 10. Compatibility and upgrade path
+### 11. Compatibility and upgrade path
 
 | Today | After | Action |
 |-------|-------|--------|
@@ -416,19 +430,20 @@ Rollout, each step shippable alone:
 
 1. The entry (`name`, `owner`, `expires`, `tenants`), `raw` on Sentinel and Defender, the date rule at deploy, the state record, and the codes.
 2. `match` on Sentinel and Defender (KQL).
-3. `exclusions.toml`, its targeting and merge, `opentide exclusions list` and `explain`.
+3. `exclusions.toml`, its targeting and merge, `opentide exclusions list` and `explain`; the language server's variants, findings on the exclusion and `opentide/compiledExclusions` for Sentinel and Defender.
 4. The hygiene job and `opentide exclusions hygiene`; drift's `exclusion_expired` cause.
-5. Inline on SPL, Lucene (CBC, Graylog), ES\|QL, Datadog, YARA-L, Exabeam, CQL, S1QL, each with its goldens, as its **(unverified)** rows are probed.
+5. Inline on SPL, Lucene (CBC, Graylog), ES\|QL, Datadog, YARA-L, Exabeam, CQL, S1QL, each with its goldens and its language server variants, as its **(unverified)** rows are probed.
 6. Native on Elastic and Sysdig.
 7. Backtest per-exclusion counts, MCP tools, sharing and docs rules.
 
-### 11. Test plan
+### 12. Test plan
 
 - **Compiler goldens.** For every inline language: one golden per operator, the list form of `is` and `cidr`, a two-exclusion disjunction, an exclusion with three conditions, and an escaping case (quotes, backslashes, wildcards, newlines). Each compiled query also passes the language's offline check.
 - **Equivalence.** For KQL, SPL and ES\|QL, a property test evaluates `base and not (E1 or … or En)` over generated rows in a reference evaluator, and the compiled query over the same rows through the analysis engine's evaluator where one exists, and compares.
 - **Native.** Request goldens for the Elastic item and the Falco exception; a cassette test per platform for create, update, delete on removal, delete on expiry, untouched console-created objects, and `DELETION` of the rule.
 - **Dates.** A clock-injected test: the last day applies, the next day does not; a dry run and a deploy of one run agree; `validate` with an expired entry exits 0 with `exclusion_expired`; `exclusion_lifetime` uses the head commit's date.
 - **State and hygiene.** Fixtures of deployment state with applied exclusions; `exclusions hygiene` selects exactly the (rule, tenant) pairs with an expired or changed record, deploys them narrowed, writes the state back, and produces the issue and the clean-up diff; a re-arm failure exits 1 with the report.
+- **Language server.** Over the exclusion fixtures: one variant per distinct set of applicable exclusions; a `raw` that breaks the query is reported on that entry with the variant's tenants; a workspace exclusion that breaks one targeted rule is reported on the entry with a related link to the rule; an edit to `exclusions.toml` re-checks an open rule; an expired entry drops out of the variant; the codes and ranges match `opentide validate`'s.
 - **Merge.** `exclusions.toml` across the bundled, workspace and parent layers merges on `name` as `backtest.toml` does.
 - **Compatibility.** Every existing Sentinel and Defender fixture compiles to the same text as today, except the `let`-escaping case, which gets its own regression test.
 - **Diagnostics.** One invalid fixture per code under `fixtures/exclusions/invalid/`, checked by `scripts/validate.py`.
@@ -482,6 +497,7 @@ What changed from the 2026-12-04 draft, and why:
 | `opentide exclusions expire` for a job someone writes | `opentide exclusions hygiene` and the generated job; applied exclusions in deployment state | Expiry tracked from what was deployed, not guessed |
 | Datadog inline or native per tenant | Datadog inline | One mode per platform |
 | 23 codes | 16 | Shape faults are one code |
+| the editor checked the rule as written | the language server compiles and checks each variant, findings on the exclusion (2026-12-20) | An exclusion that breaks a query must be red before a pull request |
 
 ## References
 
