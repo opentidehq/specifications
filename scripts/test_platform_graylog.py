@@ -114,6 +114,8 @@ def gl_description(rule: dict[str, Any], version: tuple[int, int, int]) -> str:
     ids = attack_ids(rule)
     if version < (7, 2, 0) and ids:
         text += "\n\nATT&CK: " + ", ".join(ids)
+    if version < (7, 2, 0):
+        text += "\n\nopentide: " + str(rule["metadata"]["uuid"]).lower()
     return text
 
 
@@ -366,6 +368,10 @@ class GoldenTests(unittest.TestCase):
         self.assertNotIn("attack_techniques", v72["field_spec"])
         self.assertEqual(v72["tactics_techniques"], ["T1059.001", "T1566.001", "TA0001", "TA0002"])
         self.assertEqual(v72["tags"][:2], ["office", "initial-access"])
+        uuid = rule["metadata"]["uuid"].lower()
+        self.assertTrue(v63["description"].endswith(f"\n\nopentide: {uuid}"))
+        self.assertNotIn("opentide: ", v72["description"])
+        self.assertIn(f"opentide.{uuid}", v72["tags"])
         filter_rule = _rule("rule-graylog-filter-1.1.yaml")
         self.assertEqual(build(filter_rule, setup, "6.3.5", "create")["body"]["priority"], 1)
         self.assertEqual(build(filter_rule, setup, "7.1.12", "create")["body"]["entity"]["priority"], 0)

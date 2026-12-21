@@ -3,7 +3,7 @@
     "coolOffSettings": {
       "renotifyMinutes": 30
     },
-    "description": "PowerShell started with an encoded command.",
+    "description": "PowerShell started with an encoded command.\nopentide: 00000000-0000-4000-8003-000000000015",
     "expirationMode": "Permanent",
     "name": "Encoded PowerShell",
     "networkQuarantine": false,

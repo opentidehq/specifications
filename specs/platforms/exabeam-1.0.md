@@ -1,6 +1,6 @@
 ---
 spec: platform-exabeam
-version: "1.2"
+version: "1.3"
 schema_id: platform::exabeam::1.0
 status: normative
 supersedes: null
@@ -32,7 +32,7 @@ Static validation (`opentide validate`) and registry load:
 
 Deploy:
 
-- Exabeam is state-backed. Deploy MUST follow the [deploy decisions](../deployment-state.md#deploy-decisions) of deployment state, storing the rule id under `platforms.exabeam.<tenant>`. Deploy MUST NOT bind a rule it finds by listing (`GET /correlation-rules/v2/rules`), by `nameContains`, or by the `opentide:<uuid>` marker in the description. The one listing call it makes, the [name check](#deploy) before a create, can only refuse a create.
+- Exabeam is state-backed. Deploy MUST follow the [deploy decisions](../deployment-state.md#deploy-decisions) of deployment state, storing the rule id under `platforms.exabeam.<tenant>`. A rule with no binding is looked up by the `opentide: <uuid>` line of its description in the tenant's unfiltered rule list before a create, and bound only when exactly one rule holds it ([pull-request staging](#pull-request-staging)); deploy MUST NOT bind a rule by name, by `nameContains`, or by a listing match that is not exact. The [name check](#deploy) before a create can only refuse a create.
 - Every update MUST send the whole rule (`PUT`, which replaces the rule), whatever the console changed in between.
 - Deploy MUST NOT use the import or export endpoints.
 - Deploy MUST NOT create, change, or delete a context table.
@@ -293,13 +293,51 @@ Failure handling:
 
 - **Rule gone.** A `PUT` answered `404` warns `exabeam_rule_recreated` and creates the rule again. That create is a create in every respect: the no-orphan refusals, the name check, and the unconfirmed-create and no-id handling below all apply. The stale binding stays until the new create returns an id, which replaces it; when the create is refused or unconfirmed, the stale binding is kept, and the next run's `PUT` gets `404` again and repeats the name check, so it cannot create a second rule. Under `DISABLEMENT` it creates nothing. A `DISABLEMENT`'s `PUT` or a `DELETE` answered `404`, which a route answers too, is confirmed against the rule list (the `DELETION` row): only a list without the id removes the binding and warns `exabeam_rule_missing`; otherwise the rule fails and keeps the binding.
 - **No id.** A `2xx` create answer whose `id` is not a UUID, or that is not a rule at all, fails the rule with `exabeam_create_no_id`, naming the rule `name` so the operator can remove it in the console.
-- **Unconfirmed create.** A create with no answer (timeout, connection reset) or a `5xx` answer MUST NOT be retried. It fails the rule with `exabeam_create_unconfirmed`, naming the rule. Exabeam may have created the rule, and deploy never lists rules to find it.
+- **Unconfirmed create.** A create with no answer (timeout, connection reset) or a `5xx` answer MUST NOT be retried. It fails the rule with `exabeam_create_unconfirmed`, naming the rule. Exabeam may have created the rule; the next run finds it by its [marker](#pull-request-staging) and adopts it, so the create is not resent.
 - **Rejected.** A `400` fails the rule with `exabeam_request_rejected` and Exabeam's `errors[].code`, `message`, and `fields`, and the `traceId`.
 - **Not licensed.** A `409` ("Feature is not enabled for subscription") stops the tenant with `exabeam_feature_unavailable`.
 - **Unauthorized.** A `401` after the retry, or a `403`, stops the tenant with `exabeam_tenant_unauthorized`.
 - **Other answers.** Any other non-`2xx` answer to a name check, update, or delete (a `404` on create, a `5xx` on update, a `429` past the wait) fails the rule with `exabeam_request_failed`, with the status and Exabeam's message. A request other than a create that gets no answer stops the tenant with `exabeam_tenant_unreachable`.
 - **Schedule kept.** The rule a `PUT` returns is the stored rule. When it still has a `scheduleConfig` the block no longer sets, deploy warns `exabeam_schedule_retained`: Exabeam does not document whether a `PUT` without `scheduleConfig` clears it. The operator clears it in the console.
 - **Auto-disabled.** When the rule a `PUT` returns has `autoDisabled: true`, deploy warns `exabeam_rule_auto_disabled`. Exabeam stops a rule that matches more than 500 times or triggers more than 50 times in five minutes, or whose query or context table is broken.
+
+### Pull-request staging
+
+A pull or merge request deploys to a staging tenant like any run, and a rule it created is never created a second time. Exabeam **adopts**: a rule with no binding for the tenant is looked up on the tenant by its marker before any create, in every run, as the [deploy decisions](../deployment-state.md#deploy-decisions) of deployment state require. [RFC 0018](../../rfcs/0018-exabeam-platform.md) refused identity by the marker because deploy then listed rules and `nameContains` is a substring match; this section replaces that refusal with an exact, client-side match, and the name check is unchanged.
+
+**The marker.** The last line of the rule's `description`, `opentide: <uuid>`, with the rule's lower-case `metadata.uuid`, which every create and update body already sends ([name and description](#name-and-description)). No request golden changes: the `description` of every create, update, and disable golden under [fixtures/platforms/exabeam/](../../fixtures/platforms/exabeam/) already ends with the line.
+
+**The listing.**
+
+- `GET /correlation-rules/v2/rules`, **unfiltered**, on the shared pacer. The `description` is not filterable server side: the only filter this spec uses is `nameContains`, which matches the name, so the listing returns every rule of the tenant and the marker is matched client-side. Deploy MUST NOT use `nameContains` for the lookup.
+- The API answers one array with no paging, so there is no page size and no paging loop; the answer is read under the shape rules of the [name check](#deploy) (an array, or one object holding exactly one list under `rules` or `items`, each item an object with an `id`). No cap exists in deploy.
+- A match is exact: the last line of the item's `description`, a string, equals `opentide: <uuid>`, ignoring case. A name, or a description that merely contains the uuid, does not match.
+- **Requests per tenant: one listing per run**, made when the first rule of the tenant with no binding needs a lookup, and cached for the run; every later rule reads its marker from the cached listing. It counts against the 100 requests a minute of every Exabeam tenant of the run. A rule is looked up once, before its name check and create, so the cache needs no update for the rules the run creates. It is the listing a `404` to a delete or disable already takes ([deploy](#deploy)), and a run MAY use one listing for both when it began after the `404`.
+- A listing with at least one rule and no item carrying a `description` string fails the lookup: it is never read as "no rule holds the marker".
+
+**Outcomes.** Per rule and tenant, for a rule with no binding (in the deployment shard or the inflight id record, see [deployment state](../deployment-state.md)):
+
+| Lookup | Result | Code | Level |
+|--------|--------|------|-------|
+| No rule holds the marker | The name check and the create proceed ([deploy](#deploy)), and the id is recorded | none | none |
+| Exactly one | Adopted: the rule is treated as bound to that `id`, recorded exactly as a create's id is, and continues as a rule with a binding: the whole-body `PUT`, the disabling `PUT`, or the `DELETE` of the [calls table](#deploy). No name check is made | `exabeam_rule_adopted` (tenant, `id`, rule uuid) | log record at WARNING, as `external_id_recorded`: it does not set `DEPLOYMENT_WARNING_RAISED` and does not change the exit code |
+| More than one | The rule fails, naming every `id`; nothing is written | `exabeam_rule_duplicated` | error |
+| The lookup fails (non-2xx after the retries, an answer that is not a list of rules, an item that is not an object with an `id`, or no item with a `description`) | The rule fails, naming the listing's error; nothing is written, and the rule is never created | `exabeam_rule_lookup_failed` | error |
+| `DISABLEMENT` or `DELETION`, none found | No call | `external_id_missing` (warning) | warning |
+
+The name check is not an adoption: a rule that holds the name but not the marker is still refused with `exabeam_name_conflict`, and deploy MUST NOT adopt it. A `PUT` answered `404` in a pull-request run looks the rule up by its marker before it creates it again: one match is adopted, none warns `exabeam_rule_recreated` and creates. `exabeam_create_unconfirmed` is unchanged and a create is still never resent; the next run finds the rule it may have made by its marker, and adopts it.
+
+| Code | When |
+|------|------|
+| `exabeam_rule_adopted` | A rule with no binding found one rule holding its marker: its id is recorded (log record at WARNING) |
+| `exabeam_rule_duplicated` | More than one rule holds the marker; nothing is written |
+| `exabeam_rule_lookup_failed` | The listing that looks for the marker failed; nothing is created |
+
+**The inflight id record.** A pull or merge request run records the `id` of a rule it created or adopted in `.opentide/inflight/deployment/<uuid>.json`, under `platforms.exabeam.<tenant>`, with the shard's binding shape (a lower-case UUID), and under `changes.exabeam.<tenant>` the change that holds it.
+
+**Retiring a closed pull request.** For a closed, unmerged change whose binding has no other change and whose rule is not committed on the default branch, `opentide deploy retire-staging` sends `DELETE /correlation-rules/v2/rules/{id}` with the tenant's token. A `404` counts as done and the record entry is removed once the delete succeeds; any other answer is `staging_retire_failed` and keeps the entry.
+
+**Not verified.** No recorded answer exists. That `GET /correlation-rules/v2/rules` answers without `nameContains` and returns every rule (as for the [drift read-back](#drift-read-back)); that each listed item carries `description`, and with its full text; that the listing is unpaged for a tenant with many rules, and whether the API truncates it; and that the last line of the description is returned unchanged by Exabeam. A listing without a `description` is treated as a failure (above), not as an absence.
 
 ### Query validation
 
@@ -416,5 +454,6 @@ Invalid fixtures: [rule-exabeam-correlation-single.yaml](../../fixtures/invalid/
 |---------|------|-------|
 | 1.0 | 2026-11-25 | Prose only: Defender for Endpoint, now removed, is no longer cited as state-backed ([RFC 0021](../../rfcs/0021-defender-graph-beta-detection-rules.md)). No contract change. |
 | 1.0 | 2026-11-12 | Initial normative contract ([RFC 0018](../../rfcs/0018-exabeam-platform.md)): one correlation rule per block; sequences with any-match or threshold (`more_than`, `less_than`, `in`, `not_in`) conditions, in creation order; correlation, suppression, delay, schedule, outcomes; derived name, description (with ATT&CK), and severity; unique names (`exabeam_name_duplicate`) and a name check before create; whole-body `PUT`; the rule UUID in deployment state; `--live` filter checks and hunts through Search. |
+| 1.3 | 2026-12-21 | Pull-request staging ([RFC 0041](../../rfcs/0041-pull-request-staging.md), [opentide#4228](https://github.com/opentidehq/opentide/issues/4228)): a rule with no binding is looked up before a create by the `opentide: <uuid>` line of its description in the unfiltered `GET /correlation-rules/v2/rules` (no server-side filter on the description, no paging, one listing per tenant per run, cached, exact client-side match); one match is adopted (`exabeam_rule_adopted`), several fail (`exabeam_rule_duplicated`), a failed or description-less listing fails the rule and creates nothing (`exabeam_rule_lookup_failed`); the name check is unchanged and never adopts; a pull-request run records ids in the inflight id record, and `opentide deploy retire-staging` deletes the rule of a closed, unmerged change. Replaces the rule that deploy never lists rules to find an unconfirmed create. No request golden changes. Unverified: the unfiltered listing and its `description` members. Schema id unchanged. |
 | 1.2 | 2026-12-17 | `DELETION` and `DISABLEMENT`: a `DELETE` or a disabling `PUT` answered `404` is the rule gone only when the tenant's rule list, unfiltered and matched on `id`, does not hold it; a list that holds it, fails or is not a list of rules with ids fails the rule (`exabeam_request_failed`) and keeps the binding ([opentide#3849](https://github.com/opentidehq/opentide/issues/3849)). Unverified: the unfiltered listing, from the API reference and not a recording. Schema id unchanged. |
 | 1.1 | 2026-12-13 | Drift read-back: the endpoint and its pacer, the `RuleDetail` answer, the not-found signal and the other statuses, `autoDisabled` as a difference, and the disablement expectation ([drift](../drift.md) 1.4). Unverified: the `404` body, `type` values, how omitted members are filled, the forms of `sequencesConfig`. Fixtures synthetic. Schema id unchanged. |

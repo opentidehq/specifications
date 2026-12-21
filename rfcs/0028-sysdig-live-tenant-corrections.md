@@ -282,7 +282,10 @@ Every code the block, the tenant setup, or a deploy can raise. Constraints are e
 | `sysdig_deploy_partial` | error | opentide | some of a rule's writes landed and some did not; lists both | partial deploy | a replacement stopped before its delete | live |
 | `sysdig_rule_recreated` | warning | opentide | the bound rule was gone and was created again | recreated | a rule deleted in the console | live |
 | `sysdig_rule_missing` | warning | opentide | the bound rule was gone on `DISABLEMENT` | binding removed | a rule deleted in the console | live |
-| `sysdig_create_unconfirmed` | error | opentide | a create with no answer or a `5xx`; not resent | create unconfirmed | a timeout on `POST` | live |
+| `sysdig_create_unconfirmed` | error | opentide | a create with no answer or a `5xx`; not resent; the next run adopts the rule by name ([RFC 0041](0041-pull-request-staging.md)) | create unconfirmed | a timeout on `POST` | live |
+| `sysdig_rule_adopted` | warning (log record) | opentide, [RFC 0041](0041-pull-request-staging.md) | a rule with no binding is found by its exact name and adopted | rule adopted | a pull-request rerun after the record was lost | live |
+| `sysdig_rule_duplicated` | error | opentide, [RFC 0041](0041-pull-request-staging.md) | the lookup by name finds several adoptable rules (two tunings of one rule) | duplicate rules, ids named | two tunings of `Terminal shell in container` | live |
+| `sysdig_rule_lookup_failed` | error | opentide, [RFC 0041](0041-pull-request-staging.md) | the lookup by name fails or is not a list of rules with ids; never a create | lookup failed | a `500` on `groups?name=` | live |
 | `sysdig_rule_invalid` | error | Sysdig, [V18](#live-findings), [V21](#live-findings) | a `400` from server-side validation on a rule write | Sysdig's message | `filter_check called with nonexistent field` | live |
 | `sysdig_tenant_unauthorized` | error | Sysdig | `401` or `403`; the tenant stops | token refused | a revoked token | live |
 | `sysdig_tenant_unreachable` | error | opentide | DNS, TLS, timeout; the tenant stops | unreachable | a wrong `url` | live |

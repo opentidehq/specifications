@@ -196,6 +196,9 @@ configurations:
 | `falco_definition_cycle` | error | configuration | entries that name each other in a cycle on a tenant | `a` names `b`, `b` names `a` | engine |
 | `sysdig_falco_not_deployed` | error | workspace with configuration | a rule names a name the file defines for other tenants only, and no step defines it for a tenant the rule deploys to | the list on `sysdig-eu3`, the rule on `sysdig-us2` with no snapshot entry | engine |
 | `falco_unknown_macro`, `falco_unknown_list` | error with a snapshot, warning without | engine | a name no step of the resolution defines | `and not my_hook` | engine |
+| `sysdig_falco_entry_adopted` | log record at WARNING | lookup, [RFC 0041](0041-pull-request-staging.md) | a pull-request run binds an entry the inflight record names and the tenant holds | a rerun of a pull request | added by RFC 0041 |
+| `sysdig_falco_entry_duplicated` | error | lookup, [RFC 0041](0041-pull-request-staging.md) | a create would add an append identical to an unrecorded one, or a base is held more than once | a rerun whose record was lost | added by RFC 0041 |
+| `sysdig_falco_entry_lookup_failed` | error | lookup, [RFC 0041](0041-pull-request-staging.md) | the lookup fails; nothing is written, never a create | a `500` on `groups?name=` | added by RFC 0041 |
 | `sysdig_falco_name_taken` | error; offline, error with a snapshot and warning without | preflight, snapshot | a base whose name the tenant defines with another base, Sysdig's or an unrecorded one included | `name = "container"` | live |
 | `sysdig_falco_base_missing` | error; offline, error with a snapshot and warning without | preflight, snapshot | an append whose base is nowhere | `append = true` on an unknown name | live |
 | `sysdig_falco_managed` | error | preflight, adoption | the recorded or adopted entry is Sysdig's | an id copied from a managed list | live |

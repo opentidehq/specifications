@@ -1,6 +1,6 @@
 ---
 spec: workspace
-version: "1.17"
+version: "1.18"
 schema_id: null
 status: normative
 supersedes: null
@@ -196,6 +196,15 @@ A shard has a second consumer, [drift](drift.md#inflight): on a tenant that acce
 
 `share` is the production release. Setup defaults the stage off (`--no-sharing`; the wizard checkbox is unchecked). `opentide setup` MUST NOT emit it, or any other `opentide share` command, on a pull request or merge request. The trigger, the setup choice, and the diff are specified in [sharing.md](sharing.md#setup).
 
+#### Inflight id records
+
+Beside the shards, `.opentide/inflight/deployment/<uuid>.json` (`inflight.deployment::1.0`) records what pull or merge request runs created or adopted on staging tenants, and `.opentide/inflight/sysdig-falco/<tenant>.json` and `.opentide/inflight/splunk-macros/<tenant>.json` do the same for the name-keyed state ([deployment-state.md](deployment-state.md#inflight-id-record)). They are not shards: a reader of shards reads only the `*.json` files directly under `.opentide/inflight/`, and `generate inflight prune` never removes a record. `deploy_staging` publishes them to the default branch, the production deploy folds them into deployment state, and `staging_cleanup` deletes a closed, unmerged change's staging copies.
+
+| Job id | Trigger | Command |
+|--------|---------|---------|
+| `deploy_staging` | pull request / merge request | as above, then commits `.opentide/inflight/deployment/`, `.opentide/inflight/sysdig-falco/` and `.opentide/inflight/splunk-macros/` to the default branch whenever the deploy started ([deployment-state.md](deployment-state.md#continuous-integration) requirement 9); GitHub `permissions: contents: write` |
+| `staging_cleanup` | GitHub: `pull_request` closed without merging, and a schedule; GitLab CI and Azure Pipelines: a schedule | `opentide deploy retire-staging` with the staging environment's credentials, then the same commit ([deployment-state.md](deployment-state.md#continuous-integration) requirement 10) |
+
 ### Tenants that accept both strategies
 
 A tenant **accepts both strategies** when its platform file lists `PREVIEW` and `RELEASE` in the tenant's `strategies`, or lists none (the default; names are read as `opentide deploy` reads them: trimmed, in any case, a list or one string). Both generated deploy jobs write such a tenant, and a drift job reads it. A `manual` tenant counts: a rule that names it reaches it from either job. Where each job holds a lock of its own, a pull-request deploy and a production deploy, or a deploy and a drift run, can overlap on that tenant, and the later write wins.
@@ -221,7 +230,7 @@ The production deploy job (`opentide deploy --strategy RELEASE` on a push to the
 6. On every terminal write-back failure, print the state diff and push the commit to `refs/opentide/deployment-state/<commit>` before failing.
 7. Log every recorded id as `external_id_recorded` at `WARNING`.
 
-Staging, pull-request, and merge-request deploy jobs MUST NOT commit deployment state. A create on a state-backed platform (SentinelOne, CrowdStrike, and the others in [deployment-state.md](deployment-state.md#platforms-and-identity)) in those jobs is refused with `deployment_state_unpersisted` before the vendor call ([deployment-state.md](deployment-state.md#the-run-cannot-persist-state)).
+Staging, pull-request, and merge-request deploy jobs MUST NOT commit `.opentide/states/`. They deploy to staging tenants on every platform: a create on a state-backed platform first looks the rule up by its marker and adopts it when found ([deployment-state.md](deployment-state.md#adoption)), and the ids they get go to the inflight id record ([below](#inflight-id-records)). Only a platform that does not adopt (a deployer plugin) has its creates refused with `deployment_state_unpersisted` ([deployment-state.md](deployment-state.md#the-run-cannot-persist-state)).
 
 ## Relationships
 
@@ -243,6 +252,7 @@ Object fixtures assume the default layout: rules under `objects/rules/`, etc.
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.18 | 2026-12-21 | [Inflight id records](#inflight-id-records): `.opentide/inflight/deployment/<uuid>.json` and the name-keyed records beside the inflight shards; `deploy_staging` publishes them (contents write), and a new `staging_cleanup` job retires a closed, unmerged change's staging copies. Staging jobs create on every platform that adopts; `deployment_state_unpersisted` remains only for a platform that does not ([RFC 0041](../rfcs/0041-pull-request-staging.md), opentidehq/opentide#4228). |
 | 1.17 | 2026-12-18 | The generated artifacts of `threat::1.1` (`threat.1.1.schema.json`, `threat.1.1.template.yaml`), as `objective::1.1` has ([threat-1.1](objects/threat-1.1.md)). |
 | 1.16 | 2026-12-17 | `platforms/splunk.toml` holds the organisation's Splunk search macros (`[[macros]]`, [splunk-macros-1.0](platforms/splunk-macros-1.0.md)); `.opentide/states/splunk-macros/<tenant>.json` and `.opentide/catalogs/splunk/<tenant>/` join the layout ([RFC 0033](../rfcs/0033-splunk-search-macros.md)). |
 | 1.15 | 2026-12-17 | [Tenants that accept both strategies](#tenants-that-accept-both-strategies): where such a tenant is written by the staging and the production deploy, GitLab's deploy jobs and drift job share `resource_group: opentide-deploy`; GitHub keeps each deploy job's own `concurrency` group and Azure one lock per environment, and `setup ci` warns on both, naming each tenant. The drift job's gap is closed on GitLab and stated on GitHub and Azure ([opentide#3680](https://github.com/opentidehq/opentide/issues/3680), [deployment-state](deployment-state.md) 1.18, [configuration](configuration.md) 1.5). |

@@ -157,6 +157,9 @@ class SpecContentTests(unittest.TestCase):
                 "sysdig_rule_recreated",
                 "sysdig_rule_missing",
                 "sysdig_create_unconfirmed",
+                "sysdig_rule_adopted",
+                "sysdig_rule_duplicated",
+                "sysdig_rule_lookup_failed",
                 "sysdig_rule_invalid",
                 "sysdig_tenant_unauthorized",
                 "sysdig_tenant_unreachable",
@@ -190,7 +193,7 @@ class ListingTests(unittest.TestCase):
 
     def test_spec_index_and_llms(self) -> None:
         specs = _read(ROOT / "SPECS.md")
-        self.assertIn("| 1.19 | `platform::sysdig::1.1` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |", specs)
+        self.assertIn("| 1.20 | `platform::sysdig::1.1` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |", specs)
         self.assertIn("| 1.4 | `platform::sysdig::1.0` | deprecated | [specs/platforms/sysdig-1.0.md](specs/platforms/sysdig-1.0.md) |", specs)
         self.assertIn("specs/platforms/sysdig-1.1.md (schema_id: platform::sysdig::1.1)", _read(ROOT / "llms.txt"))
         readme = _read(ROOT / "rfcs" / "README.md")

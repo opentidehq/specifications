@@ -1,6 +1,6 @@
 ---
 spec: platform-datadog
-version: "1.5"
+version: "1.6"
 schema_id: platform::datadog::1.0
 status: normative
 supersedes: null
@@ -37,7 +37,7 @@ Static validation (`opentide validate`) and registry load:
 
 Deploy:
 
-- Datadog is state-backed. Deploy MUST follow the [deploy decisions](../deployment-state.md#deploy-decisions) of deployment state, storing the rule id under `platforms.datadog.<tenant>`. Deploy MUST NOT bind a rule it finds by listing, by name, or by the `opentide_uuid` tag.
+- Datadog is state-backed. Deploy MUST follow the [deploy decisions](../deployment-state.md#deploy-decisions) of deployment state, storing the rule id under `platforms.datadog.<tenant>`. A rule with no binding is looked up by its `opentide_uuid` tag before a create, and bound only when exactly one rule holds it ([pull-request staging](#pull-request-staging)); deploy MUST NOT bind a rule by name or by any other property.
 - Every create and every update MUST be checked with the validation endpoint first, so an invalid body is reported before anything changes. A `DISABLEMENT` is not checked.
 - An update MUST be sent only when a property opentide owns differs from the compiled body ([unchanged rules](#unchanged-rules)), and MUST carry the `version` the `GET` before it returned.
 - Deploy MUST NOT change or delete a Datadog default rule (`isDefault: true`), nor a rule whose id it does not hold.
@@ -447,7 +447,7 @@ Datadog is **state-backed**, like SentinelOne, CrowdStrike, Sysdig, Bitdefender,
 
 - **Where.** `platforms.datadog.<tenant>` in `.opentide/states/deployment/<uuid>.json`. The tenant key is the configured tenant `name`, whitespace-stripped.
 - **Shape.** The `id` of the create response, verbatim ([rule id](#rule-id)).
-- **No orphan creates.** Deploy MUST NOT create a rule unless the returned id can be kept (`deployment_state_ignored`, `deployment_state_unpersisted`), as on every state-backed platform. A CI run other than a `RELEASE` run on a push therefore updates rules that exist and creates none.
+- **No orphan creates.** Deploy MUST NOT create a rule unless the returned id can be kept (`deployment_state_ignored`, `deployment_state_unpersisted`), as on every state-backed platform. A CI run that can keep the id in no record (a push run without `RELEASE`) still adopts a rule by its tag and creates only a rule no tag matches, with its id in the `external_id_recorded` log line; a pull-request run keeps it in the [inflight id record](#pull-request-staging).
 - **Writes.** The binding is written as soon as the create returns, and removed after a successful `DELETE`, or when the rule is found gone under `DISABLEMENT` or `DELETION` (a `404` only once the organisation's rule list confirms it, [failure handling](#deploy)).
 
 Paths are relative to `https://api.<site>` (or the tenant's `api_url`), and every request carries `DD-API-KEY` and `DD-APPLICATION-KEY`.
@@ -571,6 +571,40 @@ An unchanged rule is sent no `PUT` and no validation.
 - **Rate limits.** A `429` on any call is retried after the seconds `X-RateLimit-Reset` gives (10 when it gives none), at most three times. A `429` means Datadog did not take the request, so even a create may be resent. A reset more than 120 seconds away is not waited for. Either way the rule then fails with `datadog_rate_limited`.
 - **Other answers.** A `GET` or a `DELETE` that got a `502`, `503`, or `504`, or could not connect, is resent on the shared retry policy. A `POST` and a `PUT` are sent once. Any other answer fails the rule with `datadog_request_failed`, with the status and Datadog's message.
 
+### Pull-request staging
+
+A pull or merge request deploys to a staging tenant like any run, and a rule it created is never created a second time. Datadog **adopts**: a rule with no binding for the tenant is looked up on the tenant by its marker before any create, in every run, as the [deploy decisions](../deployment-state.md#deploy-decisions) of deployment state require, and RFC 0041 adds no other way to find a rule.
+
+**The marker.** The tag `opentide_uuid:<uuid>`, the rule's lower-case `metadata.uuid`, which a [compiled body](#tags) already carries in `tags` on every create and update. The tag is sent today (it is how `datadog_create_confirmed` settles an unconfirmed create), so no request golden under [fixtures/platforms/datadog/](../../fixtures/platforms/datadog/) changes: every create and update golden already holds it, and the validation and disable goldens do not send tags.
+
+**The listing.** Adoption reuses the listing of an unconfirmed create ([deploy](#deploy)), call for call:
+
+- `GET /api/v2/security_monitoring/rules?page[size]=100&page[number]=N`, from `0` until a page holds fewer than 100 rules, with the headers of every call. Rules with `isDefault: true` or `isDeleted: true` are left out.
+- There is **no server-side filter**: the endpoint has none that matches a tag, so the listing reads every custom rule of the organisation, and the tag is matched client-side. A match is exact: the rule's tag equals `opentide_uuid:<uuid>`, ignoring case. A rule whose tags merely contain the uuid does not match.
+- The cap is the same as for a create's listing: more than 100 000 rules (1000 pages of 100) fails the lookup. A page that is not a list of rules fails it too.
+- **Requests per tenant: one listing per run**, `ceil(n / 100)` requests for `n` custom rules (at least one), made when the first rule of the tenant with no binding needs a lookup, and cached for the run: every later rule of that tenant reads its marker from the cached listing, and a tenant whose rules all have bindings is never listed. A rule is looked up once, before its create, so the cache needs no update for the rules the run creates.
+- The listing is shared with the unconfirmed-create path, with one limit that path already has: a listing settles a create only when it began after the create was sent. The adoption listing begins before any create of the run, so it MUST NOT settle an unconfirmed create; that create takes a new listing that begins after it, as [deploy](#deploy) states, and that listing replaces the cache.
+
+**Outcomes.** Per rule and tenant, for a rule with no binding (in the deployment shard or the inflight id record ([deployment state](../deployment-state.md))):
+
+| Lookup | Result | Code | Level |
+|--------|--------|------|-------|
+| No rule holds the tag | The create proceeds ([deploy](#deploy)), and its id is recorded | none | none |
+| Exactly one | Adopted: the rule is treated as bound to that `id`, which is recorded exactly as a create's id is, and the rule continues as a rule with a binding: the `GET`, the update on drift, the disable, or the delete of the [calls table](#deploy) | `datadog_rule_adopted` (tenant, `id`, rule uuid) | log record at WARNING, as `external_id_recorded`: it does not set `DEPLOYMENT_WARNING_RAISED` and does not change the exit code |
+| More than one | The rule fails, naming every `id`; nothing is written | `datadog_rule_duplicated` | error |
+| The lookup fails (non-2xx after the retries, an answer that is not a list of rules, or more than 100 000 rules) | The rule fails, naming the listing's error; nothing is written, and the rule is never created | `datadog_rule_lookup_failed` | error |
+| `DISABLEMENT` or `DELETION`, none found | No call | `external_id_missing` (warning) | warning |
+
+`datadog_rule_duplicated` is the code the unconfirmed-create path already uses for the same condition, so one code now covers both. `datadog_create_confirmed` and `datadog_create_unconfirmed` keep their meaning for a create that got no answer or a `5xx`: they apply after a create was sent, and share the listing call described above. An adoption that finds the rule is `datadog_rule_adopted`, not `datadog_create_confirmed`, because no create was sent.
+
+A rule whose recorded binding answers `404` in a pull-request run is looked up by its tag before it is created again: one match is adopted, none is created and warns `datadog_rule_recreated`. This is for the copy removed by hand; a `DISABLEMENT` or `DELETION` keeps the confirmation of [failure handling](#deploy).
+
+**The inflight id record.** A pull or merge request run records the `id` of a rule it created or adopted in `.opentide/inflight/deployment/<uuid>.json`, under `platforms.datadog.<tenant>`, with the shard's binding shape (the `id` verbatim, [rule id](#rule-id)), and under `changes.datadog.<tenant>` the change that holds it. The shard's rules for a run that may not persist state otherwise stand: a rule with no binding in the shard is bound by the record, and the shard wins when both hold one.
+
+**Retiring a closed pull request.** For a closed, unmerged change whose binding has no other change and whose rule is not committed on the default branch, `opentide deploy retire-staging` sends `DELETE /api/v2/security_monitoring/rules/{id}` with the tenant's keys (`204`). A `404` counts as done, and the record entry is removed once the delete succeeds; any other answer is `staging_retire_failed` and keeps the entry. A rule whose `GET` answers `isDefault: true` is never deleted.
+
+**Not verified.** Against Datadog's reference and not a recording: that the list endpoint returns `tags` for every custom rule on every page, and that its pages are stable while rules are created in the organisation, so a rule made by a concurrent run may be missed by a listing already begun. The 100 000 cap is the deploy limit, not a documented API limit. No live tenant has been run through an adoption.
+
 ### Error bodies
 
 Datadog answers a refusal in one of three shapes, read in this order:
@@ -595,7 +629,9 @@ Reasons are joined with `; `. A body of no known shape is reported by its status
 | `datadog_rule_invalid` | A `400` from validation or a write |
 | `datadog_create_unconfirmed` | A create that got no answer, or a `5xx`, that the listing could not settle (it failed, or the create sent once more was unconfirmed too) |
 | `datadog_create_confirmed` | A create that got no answer, or a `5xx`, whose rule the listing found: its id is recorded (warning) |
-| `datadog_rule_duplicated` | A create that got no answer, or a `5xx`, and more than one custom rule holds its `opentide_uuid` tag; nothing is recorded |
+| `datadog_rule_duplicated` | More than one custom rule holds the rule's `opentide_uuid` tag, found before a create or after an unconfirmed one; nothing is recorded |
+| `datadog_rule_adopted` | A rule with no binding found one custom rule with its `opentide_uuid` tag: its id is recorded and the rule is updated, disabled, or deleted as a bound rule (log record at WARNING) |
+| `datadog_rule_lookup_failed` | The listing that looks for the rule's tag failed (non-2xx after the retries, not a list of rules, or more than 100 000 rules); nothing is created |
 | `datadog_concurrent_modification` | A `409` on a `PUT`: the rule changed since the `GET` |
 | `datadog_rule_missing` | The stored id is gone, under `DISABLEMENT` or `DELETION` (warning) |
 | `datadog_rule_recreated` | The stored id was gone, and deploy created a new rule (warning) |
@@ -707,6 +743,7 @@ Invalid fixtures, one per constraint code: [rule-datadog-method-hardcoded.yaml](
 | Version | Date | Notes |
 |---------|------|-------|
 | 1.2 | 2026-12-11 | Third-party, sequence, and scheduled rules, and rule references ([RFC 0031](../../rfcs/0031-datadog-third-party-sequence-scheduled-rules.md)): methods `third_party` (root queries, `signal_title`, `default_severity`, `default_notify`, cases on a `query`) and `sequence` (`detection.steps` with `window` and `within`, compiled to a chain of transitions); block keys `schedule` and `calculated_fields`; `queries[].rules` on `from: signals`, resolved to the named rules' Datadog ids from deployment state, the named rules deployed first; `hardcoded` and `signal_correlation` refused, as Datadog refuses to create them; new constraints `datadog_third_party`, `datadog_sequence`, `datadog_schedule`, `datadog_calculated_field`, and `datadog_rule_reference` (also a workspace and deploy code); an update sends `schedulingOptions: null` and `calculatedFields: []` for a rule without a schedule; the drift compare covers `thirdPartyCases`, `schedulingOptions`, and `calculatedFields`; a third-party rule is sent without `queries` and `cases`, which Datadog derives; a create with no answer, or a `5xx`, is looked for by its `opentide_uuid` tag before it is resent at most once (`datadog_create_confirmed`, `datadog_rule_duplicated`), and up to four rules of a tenant may be sent at once, results and deployment-state writes in plan order ([opentide#3433](https://github.com/opentidehq/opentide/issues/3433), [opentide#3415](https://github.com/opentidehq/opentide/issues/3415)); `--live` checks a rule's `system: datadog` hunts on Logs Search after the rule, labelled `hunt <n>` ([opentide#3416](https://github.com/opentidehq/opentide/issues/3416)). |
+| 1.6 | 2026-12-21 | Pull-request staging ([RFC 0041](../../rfcs/0041-pull-request-staging.md), [opentide#4228](https://github.com/opentidehq/opentide/issues/4228)): a rule with no binding is looked up before a create by its `opentide_uuid` tag, with the unconfirmed-create listing (`GET /api/v2/security_monitoring/rules`, 100 per page, at most 100 000 rules, no server-side filter, one listing per tenant per run, cached); one match is adopted (`datadog_rule_adopted`), several fail (`datadog_rule_duplicated`, now also before a create), a failed listing fails the rule and creates nothing (`datadog_rule_lookup_failed`); a pull-request run records ids in the inflight id record, and `opentide deploy retire-staging` deletes the rule of a closed, unmerged change; a push run without `RELEASE` adopts and creates instead of only updating. No request golden changes. Schema id unchanged. |
 | 1.5 | 2026-12-17 | `DELETION` and `DISABLEMENT`: a `404` to the `GET`, the `PUT` or the `DELETE` is the rule gone only when the organisation's custom rules, listed after it (every page, at most 1000), lack its id, as the [drift read-back](#drift-read-back) confirms a `404`; a list that holds the id or fails fails the rule (`datadog_request_failed`) and keeps the binding. A resent `DELETE`'s `404` is a delete on the same confirmation. `isDeleted: true` is gone as read ([opentide#3849](https://github.com/opentidehq/opentide/issues/3849)). Schema id unchanged. |
 | 1.4 | 2026-12-13 | Drift read-back: the endpoint and headers, the not-found signal (a `404` falls back to the organisation's rule list, 100 per page, at most 1000 pages, read once per tenant per run; absent from the complete list is `missing`, in sync under a disablement or a deletion; present despite the `404`, or a failed or over-cap list, is `not_reached`; opentide#3630), the other statuses, `unchanged_check` as the verdict, `isEnabled` alone under a disablement, and the deletion expectation ([drift](../drift.md) 1.4). Unverified: that the list is complete for every custom rule, how `isDefault: true` reads, that `isDeleted` is answered. Fixtures synthetic. Schema id unchanged. |
 | 1.3 | 2026-12-13 | Unchanged rules: what is left to the tenant is stated as a rule (top-level keys outside the compared list, and keys inside a compared object the body does not send), as [drift](../drift.md) 1.3 requires; no behaviour change. Schema id unchanged. |

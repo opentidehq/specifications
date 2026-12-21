@@ -1,6 +1,6 @@
 ---
 spec: deployment-state
-version: "1.20"
+version: "1.21"
 schema_id: deployment.state::1.0
 status: normative
 supersedes: null
@@ -14,7 +14,9 @@ SentinelOne, CrowdStrike, Sysdig Secure, Bitdefender GravityZone, Graylog, Exabe
 
 A platform block that still carries `rule_id`, `rule_id_bundle`, or `rule_id::<tenant>` is invalid, and deploy refuses the rule. `opentide deploy migrate-state` moves the ids of an existing catalogue into shards once. Losing a shard, or never committing it, loses the only handle on the remote rule: the next deploy creates a second live rule beside the first. Every requirement below exists to prevent that.
 
-This spec is the normative text of accepted [RFC 0010](../rfcs/0010-deployment-external-ids.md).
+Every platform deploys to a staging tenant from a pull or merge request: create, update, disable, and delete. A pull-request run cannot commit a shard, so a rule with no binding is first looked up on the tenant by its opentide marker and adopted when found ([Adoption](#adoption)), and the ids a pull-request run gets are kept in the [inflight id record](#inflight-id-record), `.opentide/inflight/deployment/<uuid>.json`, which the staging job publishes and which is folded into the shard on merge or used to delete the staging copy when the pull request closes unmerged.
+
+This spec is the normative text of accepted [RFC 0010](../rfcs/0010-deployment-external-ids.md) and [RFC 0041](../rfcs/0041-pull-request-staging.md).
 
 ## Requirements
 
@@ -27,10 +29,11 @@ This spec is the normative text of accepted [RFC 0010](../rfcs/0010-deployment-e
 - `.opentide/states/deployment/` MUST be committed. Implementations MUST NOT gitignore it, and MUST NOT gitignore the whole `.opentide/states/` directory.
 - Whether deployment state is ignored MUST be evaluated with the repository's complete Git ignore semantics, including nested `.gitignore` files, parent-directory patterns, wildcards, negations, `.git/info/exclude`, and `core.excludesFile`. Implementations MUST NOT decide it by searching `.gitignore` text. A fail-safe false positive (reporting ignored when Git would not) is acceptable.
 - Deploy MUST refuse a rule that carries a legacy external-id key on any platform block, on every deploy path, before any platform client is built and before any HTTP call (`external_id_in_rule`).
-- Deploy MUST NOT create a remote rule for a state-backed platform unless the returned binding can be retained: not when deployment state is ignored (`deployment_state_ignored`), and not when the run cannot persist state (`deployment_state_unpersisted`).
+- Every platform MUST deploy to a staging tenant from a pull or merge request: create, update, disable, and delete, as the production job does. A platform that can reach a tenant only after merge does not meet this spec, and no generated job or document may tell users to give a platform no staging tenant ([Pull-request staging](#pull-request-staging)).
+- Deploy MUST NOT create a remote rule for a state-backed platform unless the returned binding can be retained: not when deployment state is ignored (`deployment_state_ignored`). A run that cannot persist state retains it in the [inflight id record](#inflight-id-record), or, where it cannot publish the record, finds the rule again by its marker; only a platform that does not [adopt](#adoption) refuses the create (`deployment_state_unpersisted`).
 - `DELETION` and `DISABLEMENT` without a binding MUST NOT call the vendor and MUST report `external_id_missing` at warning level.
-- Deploy MUST NOT rediscover an id by listing remote rules or matching titles. The shard is the only record of what opentide created.
-- A generated CI job MUST NOT create a state-backed remote rule unless that job publishes the returned binding to the default branch. The generated production job does so under [CI requirements 1–7](#continuous-integration); every other generated job MUST refuse the create before the vendor call (`deployment_state_unpersisted`).
+- Before it creates a rule with no binding on a tenant, deploy on a platform that adopts MUST look the rule up on that tenant by its opentide marker, and MUST adopt the one remote rule that carries it ([Adoption](#adoption)). Deploy MUST NOT find a rule any other way: not by title, not by a substring, not by similarity. A failed lookup MUST NOT fall through to a create.
+- A generated CI job MUST NOT create a state-backed remote rule unless that job publishes the returned binding to the default branch, or the platform adopts. The generated production job publishes shards under [CI requirements 1–8](#continuous-integration); the generated staging job publishes the [inflight id record](#inflight-id-record) under [CI requirement 9](#continuous-integration); any other generated job MUST refuse the create of a platform that does not adopt before the vendor call (`deployment_state_unpersisted`).
 - Generated production CI MUST meet [CI requirements 1–7](#continuous-integration).
 - Status and reporting interfaces MUST read vendor identifiers from deployment state only. They MUST NOT reconstruct them from rule YAML. An unreadable shard MUST be surfaced with its `deployment_state_*` code.
 
@@ -66,6 +69,8 @@ A later platform that needs a vendor-assigned id joins this table and the shard'
 | `.opentide/states/deployment/<uuid>.json` | Vendor ids for one rule, per platform and tenant. An authoritative record. | **Yes.** MUST NOT be gitignored |
 | `.opentide/states/sharing.jsonl` | Sharing cache ([sharing.md](sharing.md#workspace-paths)). Unchanged. | No. SHOULD be gitignored |
 | `.opentide/inflight/<uuid>.json` | Preview overlay ([workspace.md](workspace.md#inflight-preview-shards)). Unchanged by this spec. | Unchanged |
+| `.opentide/inflight/deployment/<uuid>.json` | The [inflight id record](#inflight-id-record): what pull or merge request runs created or adopted for one rule. | **Yes**, on the default branch, by the staging job. MUST NOT be gitignored |
+| `.opentide/inflight/sysdig-falco/<tenant>.json`, `.opentide/inflight/splunk-macros/<tenant>.json` | The inflight records of the name-keyed state ([Name-keyed state](#name-keyed-state-in-pull-requests)). | **Yes**, as above |
 
 One file per rule that has at least one binding. A rule never deployed to a state-backed platform has no file. Deploying a rule to Microsoft Defender, Sentinel, Splunk, HarfangLab, Carbon Black Cloud, or Elastic MUST NOT create one.
 
@@ -149,7 +154,7 @@ The organisation's Falco macros and lists for Sysdig ([sysdig-falco-1.0](platfor
 | `entries[].id` | string | yes | The Sysdig id, a canonical decimal integer |
 | `entries[].version` | integer | no | The entry's `version` as deploy last left it, at least 1 |
 
-A (kind, name, append) appears once: it is the key deploy addresses the entry by, so a renamed entry is a new key, and no replacement is recorded ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md#lifecycle)). Other keys, a duplicate key, unsorted entries, or a `tenant` that differs from the stem fail `deployment_state_shape`. Writers use the canonical form below, delete a file whose last entry is removed, and change only the entries the run addressed. The files are not read as shards: `.opentide/states/deployment/` holds shards only. Otherwise they are deployment state like the shards: [Writes](#writes), [the run cannot persist state](#the-run-cannot-persist-state) (a create of an entry in such a run is refused with `deployment_state_unpersisted` before the vendor call), [Git policy](#git-policy), and [Continuous integration](#continuous-integration) apply to `.opentide/states/sysdig-falco/` as to `.opentide/states/deployment/`, and the production write-back stages and replays both. The JSON Schema [schemas/sysdig.falco.state.1.0.schema.json](../schemas/sysdig.falco.state.1.0.schema.json) is a checker artefact, as the shard's is.
+A (kind, name, append) appears once: it is the key deploy addresses the entry by, so a renamed entry is a new key, and no replacement is recorded ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md#lifecycle)). Other keys, a duplicate key, unsorted entries, or a `tenant` that differs from the stem fail `deployment_state_shape`. Writers use the canonical form below, delete a file whose last entry is removed, and change only the entries the run addressed. The files are not read as shards: `.opentide/states/deployment/` holds shards only. Otherwise they are deployment state like the shards: [Writes](#writes), [the run cannot persist state](#the-run-cannot-persist-state) (a pull-request run adopts an entry by its key and records it in `.opentide/inflight/sysdig-falco/<tenant>.json`, [Name-keyed state in pull requests](#name-keyed-state-in-pull-requests)), [Git policy](#git-policy), and [Continuous integration](#continuous-integration) apply to `.opentide/states/sysdig-falco/` as to `.opentide/states/deployment/`, and the production write-back stages and replays both. The JSON Schema [schemas/sysdig.falco.state.1.0.schema.json](../schemas/sysdig.falco.state.1.0.schema.json) is a checker artefact, as the shard's is.
 
 ### Splunk search macros state
 
@@ -184,11 +189,11 @@ The organisation's Splunk search macros ([splunk-macros-1.0](platforms/splunk-ma
 | `entries[].sharing` | string | yes | `app` or `global`, as deploy last left it |
 | `entries[].updated` | string | no | The stanza's `updated` as deploy last read it back; absent on an adopted macro until deploy writes it |
 
-An (app, name, arity) appears once: it is the identity deploy addresses the stanza by, so a rename, a change of argument count or a move to another app is a new identity, and no replacement is recorded ([splunk-macros-1.0](platforms/splunk-macros-1.0.md#lifecycle)). Other keys, a duplicate identity, unsorted entries, an `owner` other than `nobody`, a `sharing` other than `app` or `global`, or a `tenant` that differs from the stem fail `deployment_state_shape`. Writers use the canonical form, delete a file whose last entry is removed, and change only the entries the run addressed. Otherwise the files are deployment state as the Sysdig Falco state files are: [Writes](#writes), [the run cannot persist state](#the-run-cannot-persist-state) (a create of a macro in such a run is refused with `deployment_state_unpersisted` before the vendor call), [Git policy](#git-policy), and [Continuous integration](#continuous-integration) apply to `.opentide/states/splunk-macros/` as to `.opentide/states/deployment/`, and the production write-back stages and replays it too. The JSON Schema [schemas/splunk.macros.state.1.0.schema.json](../schemas/splunk.macros.state.1.0.schema.json) is a checker artefact; fixtures are under [fixtures/deployment/splunk-macros/](../fixtures/deployment/splunk-macros/).
+An (app, name, arity) appears once: it is the identity deploy addresses the stanza by, so a rename, a change of argument count or a move to another app is a new identity, and no replacement is recorded ([splunk-macros-1.0](platforms/splunk-macros-1.0.md#lifecycle)). Other keys, a duplicate identity, unsorted entries, an `owner` other than `nobody`, a `sharing` other than `app` or `global`, or a `tenant` that differs from the stem fail `deployment_state_shape`. Writers use the canonical form, delete a file whose last entry is removed, and change only the entries the run addressed. Otherwise the files are deployment state as the Sysdig Falco state files are: [Writes](#writes), [the run cannot persist state](#the-run-cannot-persist-state) (a pull-request run adopts a macro by its identity and records it in `.opentide/inflight/splunk-macros/<tenant>.json`, [Name-keyed state in pull requests](#name-keyed-state-in-pull-requests)), [Git policy](#git-policy), and [Continuous integration](#continuous-integration) apply to `.opentide/states/splunk-macros/` as to `.opentide/states/deployment/`, and the production write-back stages and replays it too. The JSON Schema [schemas/splunk.macros.state.1.0.schema.json](../schemas/splunk.macros.state.1.0.schema.json) is a checker artefact; fixtures are under [fixtures/deployment/splunk-macros/](../fixtures/deployment/splunk-macros/).
 
 ### Drift
 
-`opentide drift` ([drift](drift.md)) is a read-only consumer of bindings, of the Sysdig Falco state files and of the Splunk search macros state files above. It reads the vendor ids from them, as every status and reporting interface does, and MUST NOT write, repair or remove either. A rule to deploy whose platform assigns ids and which has no binding on a tenant is reported `not_deployed`, and nothing is read from the tenant for it: drift never rediscovers an id by listing remote rules or matching titles. A rule to disable or delete with no binding is skipped, as [row 4](#deploy-decisions) leaves it.
+`opentide drift` ([drift](drift.md)) is a read-only consumer of bindings, of the Sysdig Falco state files and of the Splunk search macros state files above. It reads the vendor ids from them, as every status and reporting interface does, and MUST NOT write, repair or remove either. A rule to deploy whose platform assigns ids and which has no binding on a tenant is reported `not_deployed`, and nothing is read from the tenant for it: drift never [adopts](#adoption). On a tenant that accepts only `PREVIEW`, drift reads a binding of the [inflight id record](#inflight-id-record) after the shard, as a pull-request run does; it never writes the record. A rule to disable or delete with no binding is skipped, as [row 4](#deploy-decisions) leaves it.
 
 `opentide drift fix` writes deployment state only through the narrowed `opentide deploy` it runs ([deployment](deployment.md#narrowed-deploys)), under every rule of this spec: [deploy decisions](#deploy-decisions), [the run cannot persist state](#the-run-cannot-persist-state), and [continuous integration](#continuous-integration). The scheduled drift job never creates a state-backed rule, so it commits no state.
 
@@ -214,23 +219,26 @@ A writer MUST read the file, change one binding, and write the rest back unchang
 
 ### Deploy decisions
 
-For `sentinel_one`, `crowdstrike`, `sysdig`, `bitdefender`, `graylog`, `exabeam`, `google_secops`, and `datadog`, per rule and per tenant the run selected, deploy MUST decide in this order. "Create" means a strategy other than `DELETION` or `DISABLEMENT` with no binding. `DISABLEMENT` with a binding is an update that sets the vendor's disabled state. It keeps the binding.
+For `sentinel_one`, `crowdstrike`, `sysdig`, `bitdefender`, `graylog`, `exabeam`, `google_secops`, and `datadog`, per rule and per tenant the run selected, deploy MUST decide in this order. "Create" means a strategy other than `DELETION` or `DISABLEMENT` with no binding. `DISABLEMENT` with a binding is an update that sets the vendor's disabled state. It keeps the binding. "Binding" means the shard's binding, or, in a run that cannot persist state, the [inflight id record](#inflight-id-record)'s binding when the shard has none for that tenant (the shard wins). A platform **adopts** when its spec has a "Pull-request staging" section and the platform registry says so; every platform in this paragraph adopts. A deployer plugin does not adopt.
 
 | # | Situation | Code | Level | Result |
 |---|-----------|------|-------|--------|
 | 1 | A legacy key (`rule_id`, `rule_id_bundle`, `rule_id::<tenant>`) at the root of **any** platform block of the rule | `external_id_in_rule` | error | The rule is refused on every path, before any client is built. No HTTP, no shard write. |
-| 2 | The rule's shard is unreadable, names an unsupported platform, or fails the canonical-form rules | the shard's `deployment_state_*` code | error | The rule is refused for every state-backed platform. No HTTP. |
-| 3 | Binding present | — | — | Update, disable, or delete. A delete removes the binding (then an empty platform map, then the file). |
+| 2 | The rule's shard, or in a run that cannot persist state its inflight id record, is unreadable, names an unsupported platform, or fails the canonical-form rules | that file's `deployment_state_*` code | error | The rule is refused for every state-backed platform. No HTTP. |
+| 3 | Binding present | — | — | Update, disable, or delete. A delete removes the binding from the file it came from (then an empty platform map, then the file). |
 | 3a | Binding present and deployment state ignored | `deployment_state_ignored` | warning | Proceed as row 3. |
-| 4 | No binding, strategy `DELETION` or `DISABLEMENT` | `external_id_missing` | **warning** | No HTTP. Nothing is known to exist on that tenant. If a remote copy exists it MUST be removed by hand. |
+| 3b | Binding present, the remote rule is gone (the vendor answers not found), the platform adopts, and the run is a pull or merge request run | — | — | Treated as no binding: look up by marker, then row 4 or 7. The stale binding is replaced or removed. |
+| 4 | No binding, strategy `DELETION` or `DISABLEMENT`, the platform adopts | `<platform>_rule_adopted`, or `external_id_missing` | warning | Look up by marker ([Adoption](#adoption)). One match: disable or delete it, and record the binding of a disabled rule. None: `external_id_missing`, no write. |
+| 4a | No binding, strategy `DELETION` or `DISABLEMENT`, the platform does not adopt | `external_id_missing` | **warning** | No HTTP. Nothing is known to exist on that tenant. If a remote copy exists it MUST be removed by hand. |
 | 5 | No binding, create, deployment state ignored | `deployment_state_ignored` | error | No HTTP. |
-| 6 | No binding, create, the run cannot persist state | `deployment_state_unpersisted` | error | Refused before any HTTP call. |
-| 7 | No binding, create, otherwise | — | — | Create, then write the binding. |
+| 6 | No binding, create, the run cannot persist state, the platform does not adopt | `deployment_state_unpersisted` | error | Refused before any HTTP call. |
+| 7 | No binding, create, the platform adopts | — | — | Look up by marker ([Adoption](#adoption)): none, create; one, adopt (update it to the block); several, or the lookup failed, fail the rule with no write. Then record the binding ([Where a binding is recorded](#where-a-binding-is-recorded)). |
+| 7b | No binding, create, the platform does not adopt, otherwise | — | — | Create, then write the binding. |
 | 7a | The binding write fails after the vendor created the rule, or the binding removal fails after a successful delete | `deployment_state_write_failed` | error | The error MUST include the platform, tenant, and id. The remote rule MUST NOT be rolled back. |
 
 Row 1 applies whatever platform is being deployed, including Sentinel, Splunk, HarfangLab, Carbon Black Cloud, and Elastic blocks, and on every path that can reach a vendor: `opentide deploy`, `deploy --dry-run`, a deploy narrowed by `--platform`, `--skip-unconfigured`, `opentide validate query --live`, and direct deployer or MCP calls. Deploy MUST NOT read a legacy key as a binding. There is no dual read.
 
-A dry run MUST NOT call the vendor and MUST NOT write a shard.
+A dry run MUST NOT call the vendor and MUST NOT write a shard or an inflight id record. Its plan shows a rule of rows 4 and 7 as `adopt` (create or adopt, decided by the lookup at deploy time); the `--json` plan action is `adopt`, and the deploy outcome reports `created` or `adopted`.
 
 #### The run cannot persist state
 
@@ -239,11 +247,135 @@ A run **cannot persist state** when both hold:
 - it runs in CI: Azure Pipelines (`TF_BUILD`), GitHub Actions (`GITHUB_ACTIONS`), or GitLab CI (`CI`), detected in that order; and
 - it is not a release run on a push: a deploy whose run strategies include `RELEASE`, in a pipeline that is not a pull or merge request pipeline. A pull or merge request run, and a push run without `RELEASE`, cannot persist state.
 
-Only the generated production job commits shards ([CI](#continuous-integration)). A pull or merge request run that created a remote rule would leave its id on the runner, and every rerun, and the production run after merge on a tenant both runs reach, would create another copy.
+Only the generated production job commits shards ([CI](#continuous-integration)). A pull or merge request run that created a remote rule and kept its id only on the runner would make every rerun, and the production run after merge on a tenant both runs reach, create another copy. Two things close that, and every platform that adopts has both:
 
-A local run (no CI detected) may create; the operator commits the shard. `opentide deploy --persist-state-externally` lifts the `deployment_state_unpersisted` refusal for an operator who persists `.opentide/states/deployment/` by other means. Generated CI MUST NOT pass it. It does not lift `deployment_state_ignored`.
+- **Adoption** ([below](#adoption)): before a create, the rule is looked up on the tenant by its marker, so a rerun finds the copy an earlier run made even when no file holds its id.
+- **The inflight id record** ([below](#inflight-id-record)): a pull or merge request run records what it created or adopted, the staging job publishes it to the default branch, and the next run of that pull request reads it after the shard. It covers what the marker cannot: a vendor search index that has not yet caught up with a create, and a rename on a platform whose marker is the name.
 
-Updates, disablements, and deletes that have a binding are always allowed. Only creates are refused.
+A run that cannot persist state therefore creates, updates, disables, and deletes on a platform that adopts. Only a platform that does not adopt (a deployer plugin) refuses its creates with `deployment_state_unpersisted`; its updates, disablements, and deletes that have a binding are allowed.
+
+A local run (no CI detected) may create; the operator commits the shard. `opentide deploy --persist-state-externally` lifts the `deployment_state_unpersisted` refusal for an operator who persists `.opentide/states/deployment/` by other means, and makes the run record bindings in the shard, not the inflight id record. Generated CI MUST NOT pass it. It does not lift `deployment_state_ignored`.
+
+#### Where a binding is recorded
+
+| Run | A created or adopted binding goes to |
+|-----|--------------------------------------|
+| Can persist state (local; a `RELEASE` run on a push; `--persist-state-externally`) | The shard (unchanged) |
+| A pull or merge request run | The [inflight id record](#inflight-id-record), keyed by that change |
+| Any other run that cannot persist state (a push run without `RELEASE`) | Nowhere but the `external_id_recorded` log line; the next run adopts by marker |
+
+Every binding recorded anywhere is logged as `external_id_recorded` ([CI requirement 7](#continuous-integration)).
+
+### Adoption
+
+**Find before create.** On a platform that adopts, a rule with no binding on a tenant MUST be looked up on that tenant by its **opentide marker** before anything is written for it, in every run (local, production, pull request), and on every path that writes (`opentide deploy`, `drift fix`, MCP `deploy_rule`):
+
+| Lookup | Result | Code | Level |
+|--------|--------|------|-------|
+| No remote rule carries the marker | Create (row 7), or, for `DELETION` and `DISABLEMENT`, nothing (`external_id_missing`, row 4) | — | — |
+| Exactly one | **Adopt** it: update it to the block, or disable or delete it as the status says, and record its id exactly as a create's would be ([Where a binding is recorded](#where-a-binding-is-recorded)) | `<platform>_rule_adopted`, naming platform, tenant, id, and rule uuid | log record at `WARNING`, as `external_id_recorded`: it does not set `DEPLOYMENT_WARNING_RAISED` or change the exit code |
+| Several | The rule fails, naming every id. Nothing is written; a person removes the extra copies | `<platform>_rule_duplicated` | error |
+| The lookup fails: a non-2xx answer after the platform's retries, an answer that does not read, or more pages than the platform's cap | The rule fails. Nothing is written: a failed lookup never falls through to a create | `<platform>_rule_lookup_failed` | error |
+
+`<platform>` is the platform identifier (`sentinel_one_rule_adopted`, `google_secops_rule_lookup_failed`). Each platform spec names its codes in its "Pull-request staging" section, and the name-keyed state its own ([below](#name-keyed-state-in-pull-requests)).
+
+**The marker** is the rule's lowercase canonical `metadata.uuid`, written by deploy into what it sends on every create and update, in a field the vendor's listing returns, preferring one it can filter on the server, in this order:
+
+1. a tag (`opentide_uuid:<uuid>`, or the platform's existing tag form);
+2. a description line (`opentide: <uuid>`), or a field of the rule text the platform defines (a YARA-L `meta` entry);
+3. the name, on a platform whose rule names are unique per tenant. Such a platform adopts by name, and the inflight id record covers a rename between runs.
+
+A match is exact: the marker field equals the expected value, compared by the client, even when a server-side filter narrowed the answer (a filter MAY match substrings; the client re-checks). A remote rule that carries no marker, or another rule's, is never adopted. A vendor default or built-in rule is never adopted.
+
+**The listing.** Each platform spec names the call (method, path, filter, paging, page size, cap) and what it costs per tenant. The target is one listing per tenant per run, made on the first rule that needs a lookup on that tenant and cached for the run; a run in which every rule has a binding makes none. A listing a platform takes to settle an unconfirmed create MUST be taken after the create was sent, and replaces the cached one.
+
+**Platforms and markers.**
+
+| Platform | Marker | Listing | Spec |
+|----------|--------|---------|------|
+| `sentinel_one` | Description line `opentide: <uuid>` | `GET /web/api/v2.1/cloud-detection/rules?description__contains=opentide:`, every page | [sentinel-one-1.0](platforms/sentinel-one-1.0.md#pull-request-staging) |
+| `crowdstrike` | Description line `opentide: <uuid>` | `GET /correlation-rules/combined/rules/v1`, every page | [crowdstrike-1.0](platforms/crowdstrike-1.0.md#pull-request-staging) |
+| `sysdig` | The rule name, unique per tenant (a tuning: name and `append`) | `GET /api/secure/rules/groups?name=<name>`, one per name | [sysdig-1.1](platforms/sysdig-1.1.md#pull-request-staging) |
+| `bitdefender` | Tag `opentide:<uuid>` | `getCustomRulesList`, every page | [bitdefender-1.0](platforms/bitdefender-1.0.md#pull-request-staging) |
+| `graylog` | Tag `opentide.<uuid>` (7.2 and later); description paragraph `opentide: <uuid>` (6.3 to 7.1) | `GET /api/events/definitions/paginated`, every page (`query=tags:opentide` on 7.2) | [graylog-1.0](platforms/graylog-1.0.md#pull-request-staging) |
+| `exabeam` | Description line `opentide: <uuid>` | `GET /correlation-rules/v2/rules` | [exabeam-1.0](platforms/exabeam-1.0.md#pull-request-staging) |
+| `google_secops` | `meta` entry `opentide_uuid = "<uuid>"` in the rule text | `GET {instance}/rules?view=FULL`, every page | [google-secops-1.0](platforms/google-secops-1.0.md#pull-request-staging) |
+| `datadog` | Tag `opentide_uuid:<uuid>` | `GET /api/v2/security_monitoring/rules`, every page | [datadog-1.0](platforms/datadog-1.0.md#pull-request-staging) |
+| Sysdig Falco definitions | (kind, name, append) | [sysdig-falco-1.0](platforms/sysdig-falco-1.0.md#pull-request-staging) | |
+| Splunk search macros | (app, name, arity) | [splunk-macros-1.0](platforms/splunk-macros-1.0.md#pull-request-staging) | |
+
+### Inflight id record
+
+`.opentide/inflight/deployment/<uuid>.json` (`inflight.deployment::1.0`) holds what pull or merge request runs created or adopted for one rule, per platform and tenant. It sits beside the inflight shards ([workspace](workspace.md#inflight-preview-shards)) and is not one: a reader of shards MUST read only the `*.json` files directly under `.opentide/inflight/`.
+
+```json
+{
+  "changes": {
+    "sentinel_one": {
+      "s1-staging": [
+        {
+          "number": 41,
+          "platform": "github",
+          "recorded_at": "2026-12-21T10:15:00+00:00",
+          "url": "https://github.com/example/detections/pull/41",
+          "version": 2
+        }
+      ]
+    }
+  },
+  "object_uuid": "00000000-0000-4000-8003-000000000041",
+  "platforms": {
+    "sentinel_one": {
+      "s1-staging": "4241"
+    }
+  },
+  "schema": "inflight.deployment::1.0"
+}
+```
+
+| Key | Type | Required | Meaning |
+|-----|------|----------|---------|
+| `schema` | string | yes | `inflight.deployment::1.0` |
+| `object_uuid` | string | yes | As in the shard: lowercase canonical, equal to the filename stem |
+| `platforms` | object | yes | Platform to tenant to binding. A state-backed platform's binding has exactly the shard's shape and pattern ([Shard format](#shard-format)). The six platforms that keep no id (`sentinel`, `microsoft_defender`, `splunk`, `harfanglab`, `carbon_black_cloud`, `elastic`) are recorded with the address deploy derives for the rule (a non-blank string: the Sentinel analytics rule id, the Defender detection-rule id, the Splunk saved-search name, the HarfangLab rule id, the Carbon Black Cloud IOC id, the Elastic `rule_id`), and only for a rule the default branch does not hold, so that a closed pull request's staging copy can be removed |
+| `changes` | object | yes | The same platform and tenant keys as `platforms`; each value is the non-empty list of pull or merge requests that hold the binding, sorted by `platform` then `number`, one entry per change |
+| `changes…[].platform` | string | yes | `github`, `gitlab`, or `azure`, as the inflight shard's `change.platform` |
+| `changes…[].number` | integer | yes | The pull request number, or the merge request IID, at least 1 |
+| `changes…[].url` | string | yes | The change's URL |
+| `changes…[].version` | integer | yes | The rule's `metadata.version` this change last deployed to the tenant, at least 1 |
+| `changes…[].recorded_at` | string | yes | ISO-8601, when this change last deployed to the tenant |
+
+The file follows the shard's [canonical form](#canonical-form) and [writes](#writes) rules (sorted keys, two-space indent, one trailing newline; one binding changed per write; an empty platform map removed; a file with no binding deleted; unknown root keys preserved). A platform key outside the record's platforms fails `deployment_state_platform`; a binding that breaks its pattern, `platforms` and `changes` with different keys, an empty, unsorted, or repeated change list fail `deployment_state_shape`; a filename that differs from `object_uuid` fails `deployment_state_uuid_mismatch`. The JSON Schema [schemas/inflight.deployment.1.0.schema.json](../schemas/inflight.deployment.1.0.schema.json) is a checker artefact; fixtures are under [fixtures/inflight/deployment/](../fixtures/inflight/deployment/), checked by `scripts/inflight_deployment_fixtures.py`.
+
+**Who writes it.** A pull or merge request run (`opentide deploy` with CI change metadata, [workspace](workspace.md#ci-metadata-sources)) that created or adopted a binding, or used one the record holds, adds its change to that binding's list (or refreshes its `version` and `recorded_at`). A delete it made removes the binding. A run with no change metadata never writes it. The generated staging job publishes it ([CI requirement 9](#continuous-integration)).
+
+**Who reads it.** A run that cannot persist state reads the record after the shard: a binding in the shard for that platform and tenant wins, and the record's is used only when the shard has none. Two open pull requests that deploy one rule to one staging tenant therefore share one remote rule: the second adopts the first's copy, or reads its binding, and adds itself to the list; the tenant holds the last run's version, as [drift](drift.md#inflight) expects. A run that can persist state does not read it: it adopts by marker.
+
+**On merge (fold).** A `RELEASE` run on a push MUST, before it deploys, fold the record: each binding whose rule the default branch holds at a `metadata.version` at least the highest `version` in its change list moves into the shard for that platform and tenant, and is removed from the record. When the shard already holds the same id, the record's binding is only removed. When the shard holds a different id, the record's binding is a duplicate copy and stays, to be removed by [retire-staging](#closed-without-merging). A derived-address binding is only removed. Fold calls no vendor. The production write-back stages and replays `.opentide/inflight/deployment/` with the shards ([CI requirements 4 and 5](#continuous-integration)).
+
+#### Closed without merging
+
+`opentide deploy retire-staging` removes the staging copies of changes that closed without merging. It runs with the staging tenants' credentials (the generated `staging_cleanup` job, [CI requirement 10](#continuous-integration)). For each change it is given (`--change <number>`), or each change the forge reports closed and not merged:
+
+1. The change is removed from every list in the record that names it.
+2. A binding whose list is now empty is **retired**: when the default branch holds the rule, it is folded, as on merge; otherwise the remote rule is deleted on the tenant, with the platform's delete call (its "Pull-request staging" section), and the binding is then removed. A not-found answer counts as deleted.
+3. A delete that fails keeps the binding, with an empty list replaced by the closed change, so that the next run retries it: `staging_retire_failed` (error, exit 1). Each retired binding is logged as `staging_retired` (platform, tenant, id, rule uuid, change).
+
+The record is therefore kept until every delete it names has succeeded, and `generate inflight prune` never removes it. When the forge cannot be asked whether a change closed (no token that reads it), a binding whose newest `recorded_at` is older than `inflight_max_age` ([drift](drift.md#the-drift-policy), default 14 days) and whose rule the default branch does not hold is retired as closed; a later run of a change still open creates its copy again.
+
+#### Name-keyed state in pull requests
+
+Sysdig Falco definitions and Splunk search macros are keyed by name: (kind, name, append) and (app, name, arity). A pull or merge request run looks an entry up by its key with the listing its platform already makes, records what it created or adopted in `.opentide/inflight/sysdig-falco/<tenant>.json` and `.opentide/inflight/splunk-macros/<tenant>.json`, and reads them after the tenant's state file, as the inflight id record is read after the shard. Each is its state file's format with a `changes` list on every entry, as in the inflight id record, and is published, folded, and retired as the record is. The record is needed for both: their state files are how deploy knows which entries it owns, and a pull-request run needs that ownership on its reruns and to remove what it created when the change closes. The platform specs say which existing entries a pull-request run may adopt ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md#pull-request-staging), [splunk-macros-1.0](platforms/splunk-macros-1.0.md#pull-request-staging)).
+
+#### Pull-request staging
+
+Every platform MUST meet the [rule](#requirements) that it deploys to a staging tenant from a pull or merge request. A platform whose vendor assigns the rule id MUST say, in a "Pull-request staging" section of its spec, how a pull-request run:
+
+- finds a rule it created earlier without the shard: the marker deploy writes (field and value) and the listing call that finds it, with its cost per tenant, so that a rerun never creates a second rule;
+- records the id it got, in the inflight id record;
+- removes its staging copy when the pull request closes unmerged (the delete call `retire-staging` makes).
+
+A platform that keeps no id needs no lookup, and its section (or its spec's deploy section) says what `retire-staging` deletes.
 
 ### Migration
 
@@ -287,18 +419,21 @@ A migration is complete when the default branch contains, in one commit, every r
 These requirements apply to the production deploy job that `opentide setup` and `opentide setup ci` generate for GitHub Actions, GitLab CI, and Azure Pipelines. That job runs `opentide deploy --strategy RELEASE` on a push to the default branch and is the only generated job that commits deployment state.
 
 1. **Queue production jobs where the provider queues without dropping runs.** GitHub Actions MUST NOT place the production job in a `concurrency` group: GitHub keeps one pending run per group and cancels an older pending run even with `cancel-in-progress: false`, and a production run deploys only its own commit's diff, so the cancelled commit's rules would never deploy and nothing would report it. Overlapping GitHub runs are bounded by requirements 2 and 5, which turn a double create into a reported `deployment_state_conflict`. GitLab CI MUST set `resource_group: opentide-production`, or `opentide-deploy` where the workspace has a tenant that accepts both strategies and the staging deploy (or a `PREVIEW` drift job) can write it: the production, staging and drift jobs then hold one group, so a production deploy and a pull-request deploy never write the tenant at once ([workspace](workspace.md#tenants-that-accept-both-strategies)). GitHub Actions and Azure Pipelines keep the locks of each job, which do not cover the other job's writes, and `opentide setup ci` warns for such a tenant. Azure Pipelines MUST use the strongest serialisation available from YAML (`lockBehavior: sequential` on the production stage) and the generated file MUST state that Azure serialises the job only when an Exclusive Lock check is configured on the protected resource the stage uses. Without that check Azure cannot serialise from YAML; requirements 2 and 5 then bound the damage.
-2. **Overlay the default-branch state before deploying.** Before the dry run and the deploy, the job MUST fetch the default branch and replace `.opentide/states/deployment/` in the working tree with the tip's copy. It MUST remove the directory first, so deletions on the tip hold, and MUST leave it absent when the tip has none. The tip descends from the triggering commit, so it already holds that commit's state plus every later production write-back.
+2. **Overlay the default-branch state before deploying.** Before the dry run and the deploy, the job MUST fetch the default branch and replace `.opentide/states/deployment/` and `.opentide/inflight/deployment/` (and the name-keyed state directories and their inflight records) in the working tree with the tip's copy, then [fold](#inflight-id-record) the inflight id record. It MUST remove the directory first, so deletions on the tip hold, and MUST leave it absent when the tip has none. The tip descends from the triggering commit, so it already holds that commit's state plus every later production write-back.
 3. **Write back whenever the deploy started**, including after a partial failure, a cancellation, or a timeout:
    - GitHub Actions: `if: ${{ always() && steps.deploy.outcome != 'skipped' }}`.
    - Azure Pipelines: `condition: and(always(), eq(variables['OPENTIDE_DEPLOY_STARTED'], 'true'))`, with the deploy step setting that variable before it runs.
    - GitLab CI: the write-back MUST run whenever the deploy started, including when it failed. It SHOULD run from `after_script`, gated on a marker the deploy step writes, so that it also runs for a cancelled or timed-out job where the GitLab instance and runner run `after_script` in those cases. Where the generated job cannot run it on cancellation or timeout (for example a combined script block), the generated file MUST say so in a comment; requirement 7 then keeps the ids in the job log.
-4. **Stage state independently of rule files.** The job MUST stage every change under `.opentide/states/deployment/` unconditionally. It MUST commit a rule file the deploy changed (a promotion rewrites `status`) only if `opentide validate --strict` passes on exactly those files. The file list MUST be read NUL-delimited (`git diff -z --name-only`, read with `read -r -d ''` in bash), and `opentide validate --file` MUST fail when any given `--file` target matches no object. A rule file that fails validation is left out and the job fails after the state is pushed; it MUST NOT cost a shard. The commit message carries `[skip ci]`.
-5. **Replay on conflict.** When the push is rejected because the default branch moved, the job rebases. If the rebase conflicts, the job MUST abort it, reset to the new tip, and replay this run's state delta per platform and tenant onto the tip's shards (`opentide deploy replay-state <state-commit>`), never by copying whole shard files. Bindings this run did not touch, and shards others deleted, keep the tip's value. When the same binding changed on both sides, the replay MUST keep this run's binding, report `deployment_state_conflict` with both values, publish the resulting state, and fail the job so an operator can remove the duplicate remote rule.
+4. **Stage state independently of rule files.** The job MUST stage every change under `.opentide/states/deployment/` and `.opentide/inflight/deployment/` (the fold) unconditionally. It MUST commit a rule file the deploy changed (a promotion rewrites `status`) only if `opentide validate --strict` passes on exactly those files. The file list MUST be read NUL-delimited (`git diff -z --name-only`, read with `read -r -d ''` in bash), and `opentide validate --file` MUST fail when any given `--file` target matches no object. A rule file that fails validation is left out and the job fails after the state is pushed; it MUST NOT cost a shard. The commit message carries `[skip ci]`.
+5. **Replay on conflict.** When the push is rejected because the default branch moved, the job rebases. If the rebase conflicts, the job MUST abort it, reset to the new tip, and replay this run's state delta per platform and tenant onto the tip's shards and inflight id records (`opentide deploy replay-state <state-commit>`), never by copying whole files. Bindings this run did not touch, and shards others deleted, keep the tip's value. When the same binding changed on both sides, the replay MUST keep this run's binding, report `deployment_state_conflict` with both values, publish the resulting state, and fail the job so an operator can remove the duplicate remote rule.
 6. **Recover on every terminal failure.** Once the state commit exists, every terminal failure of the write-back (push retries exhausted, fetch failure, replay failure) MUST print the deployment-state diff of that commit and make a best-effort push of the commit to `refs/opentide/deployment-state/<commit>` (for example from a shell `trap` on `EXIT`), then fail the job. One ref per commit, so a later failure does not overwrite an earlier one.
 7. **Ids in the log.** Every binding deploy records MUST be logged as `external_id_recorded` (platform, tenant, id, rule uuid) at `WARNING`, so it is visible at the default console level and the CI log holds every id even when the write-back never ran. `external_id_recorded` is a log record, not a diagnostic: it does not set `DEPLOYMENT_WARNING_RAISED` or change the exit code.
 8. **Retire deleted rules.** The job MUST pass `--prune` on its `--strategy RELEASE` dry run and deploy, so a rule whose file the push deleted is retired from the tenants it reached ([deployment.md](deployment.md#retiring-deleted-rules)). A pipeline generated with `--no-prune` omits it; the choice is recorded in the generated file's header and kept by later regenerations until `--prune` is passed. Staging, pull-request, and merge-request jobs never pass `--prune`.
 
-Staging, pull-request, and merge-request deploy jobs do not commit state. [Row 6](#deploy-decisions) refuses their creates.
+9. **Publish the inflight id record from the staging job.** The generated staging deploy job (`deploy_staging`, `opentide deploy --strategy PREVIEW` on a pull or merge request) MUST, before its dry run and deploy, overlay `.opentide/states/deployment/`, `.opentide/inflight/deployment/`, and the name-keyed state and inflight directories from the default-branch tip, as requirement 2 does. After its deploy, whenever the deploy started (requirement 3's conditions), it MUST commit the changes under `.opentide/inflight/deployment/`, `.opentide/inflight/sysdig-falco/`, and `.opentide/inflight/splunk-macros/`, and nothing else, with `[skip ci]`, and push them to the default branch as the `inflight_shards` job pushes shards: rebase and retry on a rejected push; on a rebase conflict, replay this run's delta per binding and change onto the tip's records (`opentide deploy replay-state`). Requirements 6 and 7 apply to it. The job needs write access to the repository (GitHub `contents: write`). A run that cannot push (a fork, a job without write access) MUST still deploy: it adopts by marker, logs every binding as `external_id_recorded`, and its next run adopts again. It never commits `.opentide/states/`.
+10. **Retire closed changes' staging copies.** Where the staging job is generated, setup MUST generate a `staging_cleanup` job that runs `opentide deploy retire-staging` ([Closed without merging](#closed-without-merging)) with the staging environment's credentials and publishes the record as requirement 9 does: on GitHub Actions on `pull_request` of type `closed` when the pull request was not merged (`--change` its number), and on a schedule; on GitLab CI and Azure Pipelines on a schedule, asking the forge which recorded changes closed without merging. The other jobs of the workflow MUST NOT run on the `closed` event.
+
+Staging, pull-request, and merge-request deploy jobs never commit `.opentide/states/`. They create on every platform that adopts, and publish what they create in the inflight id record (requirement 9); [row 6](#deploy-decisions) refuses only the creates of a platform that does not adopt.
 
 ### Other surfaces
 
@@ -320,11 +455,16 @@ The complete catalogue. `yaml_parse` and `invalid_uuid` are the existing generic
 | `external_id_conflict` | error | migrate-state | The same tenant bound twice, or bound to a different id than the shard holds. That rule is untouched. |
 | `external_id_unused` | warning | migrate-state | A legacy key removed from a platform that is not state-backed, and not stored. Carries platform, tenant, value, and file. |
 | `deployment_state_ignored` | error before a create; warning for an update or delete with a usable binding; error in migrate-state | deploy, migrate-state | Git ignores `.opentide/states/deployment/`. |
-| `deployment_state_unpersisted` | error | deploy | A create in a run that cannot persist state. Refused before any HTTP call. |
+| `deployment_state_unpersisted` | error | deploy | A create in a run that cannot persist state, on a platform that does not adopt (a deployer plugin). Refused before any HTTP call. |
+| `<platform>_rule_adopted` | log record at `WARNING` | deploy | A rule with no binding was found on the tenant by its marker and adopted; its id is recorded as a create's. Does not set `DEPLOYMENT_WARNING_RAISED`. Names platform, tenant, id, and rule uuid. |
+| `<platform>_rule_duplicated` | error | deploy | Several remote rules carry the rule's marker. Every id is named; nothing is written. |
+| `<platform>_rule_lookup_failed` | error | deploy | The lookup by marker failed. Nothing is written; no create is sent. |
+| `staging_retired` | log record | retire-staging | A closed change's staging copy was deleted (or folded) and its binding removed. |
+| `staging_retire_failed` | error | retire-staging | The delete of a closed change's staging copy failed; the binding stays in the record for the next run. |
 | `deployment_state_write_failed` | error | deploy | The vendor created or deleted the rule but the shard could not be updated. Includes the id. No rollback. |
 | `deployment_state_uuid_mismatch` | error | validate, deploy, migrate-state | Filename and `object_uuid` disagree or are not lowercase canonical, or two shard files canonicalise to the same uuid. Fail closed: no create for that rule. |
 | `deployment_state_platform` | error | validate, deploy, migrate-state | The shard names a platform that is not state-backed. |
-| `deployment_state_shape` | error | validate, deploy, migrate-state | The shard is unreadable or violates `deployment.state::1.0`, or a [Sysdig Falco definitions state](#sysdig-falco-definitions-state) file is unreadable or violates `sysdig.falco.state::1.0`. |
+| `deployment_state_shape` | error | validate, deploy, migrate-state | The shard is unreadable or violates `deployment.state::1.0`, a [Sysdig Falco definitions state](#sysdig-falco-definitions-state) file is unreadable or violates `sysdig.falco.state::1.0`, or an [inflight id record](#inflight-id-record) is unreadable or violates `inflight.deployment::1.0`. |
 | `deployment_state_conflict` | CI replay diagnostic | production write-back | The same binding changed concurrently. This run's binding is kept, both values are printed, the state is published, and the job fails. |
 | `yaml_parse` | error | migrate-state | The rule file is not parseable YAML. That rule is untouched. |
 | `invalid_uuid` | error | migrate-state | The rule has no valid `metadata.uuid`, so no shard can be named. That rule is untouched. |
@@ -340,6 +480,7 @@ The complete catalogue. `yaml_parse` and `invalid_uuid` are the existing generic
 ## Relationships
 
 - [RFC 0010](../rfcs/0010-deployment-external-ids.md) — accepted proposal
+- [RFC 0041](../rfcs/0041-pull-request-staging.md) — pull-request staging: adoption and the inflight id record
 - [platforms/index.md](platforms/index.md) — platform blocks carry no external ids
 - [platforms/sentinel-one-1.0.md](platforms/sentinel-one-1.0.md), [platforms/crowdstrike-1.0.md](platforms/crowdstrike-1.0.md) — state-backed deploy tables
 - [platforms/microsoft-defender-1.0.md](platforms/microsoft-defender-1.0.md) — addressed by `metadata.uuid`, no shard
@@ -355,7 +496,8 @@ The complete catalogue. `yaml_parse` and `invalid_uuid` are the existing generic
 | Setting | Default | Override |
 |---------|---------|----------|
 | Shard directory | `.opentide/states/deployment/` | None |
-| Create in CI outside a release run on a push | Refused (`deployment_state_unpersisted`) | `opentide deploy --persist-state-externally` |
+| Create in CI outside a release run on a push | Adopt by marker, then create; the binding goes to the inflight id record in a pull or merge request run. Refused (`deployment_state_unpersisted`) only on a platform that does not adopt | `opentide deploy --persist-state-externally` (record in the shard) |
+| Inflight id record | `.opentide/inflight/deployment/<uuid>.json`, published by the staging job | None |
 | Setup ignore line | `.opentide/states/sharing.jsonl` | Client `.gitignore`, which MUST NOT ignore `.opentide/states/deployment/` |
 | Orphan shards | Retained and reported by `deploy` (`retirable`) | `opentide deploy --prune` on a `RELEASE` run, or by hand |
 
@@ -422,6 +564,7 @@ Fixtures: [fixtures/deployment/valid/](../fixtures/deployment/valid/) and [fixtu
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.21 | 2026-12-21 | Pull-request staging on every platform ([RFC 0041](../rfcs/0041-pull-request-staging.md), [specifications#234](https://github.com/opentidehq/specifications/issues/234), opentidehq/opentide#4228, #4229). New requirement: every platform deploys to a staging tenant from a pull or merge request. [Adoption](#adoption): a rule with no binding is looked up by its opentide marker before a create, on every run; one match is adopted (`<platform>_rule_adopted`), several fail (`<platform>_rule_duplicated`), a failed lookup fails (`<platform>_rule_lookup_failed`) and never falls through to a create; this replaces "deploy MUST NOT rediscover an id by listing". [Deploy decisions](#deploy-decisions): rows 3b, 4, 4a, 7, 7b; row 6 (`deployment_state_unpersisted`) only for a platform that does not adopt. [Inflight id record](#inflight-id-record): `.opentide/inflight/deployment/<uuid>.json` (`inflight.deployment::1.0`), written by pull-request runs, published by the staging job (CI requirement 9), read after the shard, folded into the shard by the production job, and used by `opentide deploy retire-staging` (CI requirement 10) to delete a closed, unmerged change's staging copy; the six platforms that keep no id are recorded by their derived address for that cleanup. Name-keyed state records in `.opentide/inflight/sysdig-falco/` and `.opentide/inflight/splunk-macros/`. New JSON Schema `schemas/inflight.deployment.1.0.schema.json`; fixtures under `fixtures/inflight/deployment/`. Shards are unchanged. Schema id unchanged. |
 | 1.19 | 2026-12-17 | [Splunk search macros state](#splunk-search-macros-state): `.opentide/states/splunk-macros/<tenant>.json` (`splunk.macros.state::1.0`) records the Splunk macros opentide deployed to a tenant, keyed by (app, name, arity), with `owner`, `sharing` and an optional `updated` ([splunk-macros-1.0](platforms/splunk-macros-1.0.md#deployment-state), [RFC 0033](../rfcs/0033-splunk-search-macros.md); opentidehq/opentide#3554). New JSON Schema `schemas/splunk.macros.state.1.0.schema.json`; fixtures under `fixtures/deployment/splunk-macros/`. [Drift](#drift) reads them. Additive: shards are unchanged. Schema id unchanged. |
 | 1.18 | 2026-12-17 | CI requirement 1: GitLab's production job holds `resource_group: opentide-deploy`, shared with the staging deploy and a `PREVIEW` drift job, where a tenant accepts both strategies; GitHub's and Azure's locks stay per job, and `setup ci` warns on both ([workspace](workspace.md#tenants-that-accept-both-strategies) 1.15, [opentide#3680](https://github.com/opentidehq/opentide/issues/3680)). Schema id unchanged. |
 | 1.17 | 2026-12-13 | [Drift](#drift): `opentide drift` reads bindings and the Sysdig Falco state files and never writes them; a missing binding is `not_deployed`; `drift fix` writes state only through the deploy it runs ([drift](drift.md), [RFC 0024](../rfcs/0024-drift-detection.md)). |
