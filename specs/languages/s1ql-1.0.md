@@ -339,6 +339,7 @@ $"powershell\s+-enc"
 | `src_endpiont.ip = '10.0.0.1'` | `s1ql_ocsf_field` (hint): did you mean `src_endpoint.ip`? |
 | `actor.user.name = 'alice' AND severity_id >= 4` | none: both are OCSF paths |
 | `unmapped.UserKey = 'x'` | none: free-form under `unmapped` |
+| `ACTOR.user.name = 'alice'` | none: five edits from `actor`, counted as written (case matters) |
 | `osSrc.process.pid = 4` | none: `osSrc` is a catalogued first segment, and no `osSrc.*` name is near; `src.process.pid` is not compared |
 
 ## History
