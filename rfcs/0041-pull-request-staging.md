@@ -10,6 +10,7 @@
 - **Bug:** [opentidehq/opentide#4228](https://github.com/opentidehq/opentide/issues/4228) (staging deploys refuse to create rules on 8 of 14 platforms), [opentidehq/opentide#4229](https://github.com/opentidehq/opentide/issues/4229) (pull-request staging is a core requirement for every platform)
 - **Related:** [RFC 0010](0010-deployment-external-ids.md) (deployment state, which this amends), [RFC 0024](0024-drift-detection.md) (inflight reconciliation), [RFC 0027](0027-datadog-live-tenant-corrections.md) (the Datadog create-confirmed lookup, the precedent for a lookup by marker), [RFC 0039](https://github.com/opentidehq/specifications/pull/224) (environments, draft: its open question 3 closes here)
 - **Implementation:** opentidehq/opentide#4230 (the seam), #4231 (the inflight id record), #4232 (Datadog, Exabeam, Graylog, Sysdig, Falco definitions, Splunk macros), #4233 (SentinelOne, CrowdStrike, Bitdefender, Google SecOps), #4229 (docs, skills, and the check that holds the rule)
+- **Type:** not a platform RFC. It is cross-cutting, like [RFC 0024](0024-drift-detection.md) and [RFC 0034](0034-deploy-verification.md): it adds no platform and changes each platform's deploy lifecycle through one shared contract, so the platform-rfc checklist does not apply; each platform spec carries its own "Pull-request staging" section.
 
 ## Summary
 
@@ -39,7 +40,7 @@ A new rule for those platforms therefore reaches its first tenant when the produ
 Adoption alone is not enough:
 
 - A vendor's listing may not show a rule for a while after its create (search indexes are eventually consistent). A rerun a minute later could miss the copy and create a second.
-- On a platform whose marker is the name (Sysdig), a rename between runs hides the earlier copy.
+- A rule renamed between runs is listed under its new name only on a platform that lists by name (Sysdig), so its earlier copy is not seen.
 - Without a record, nothing knows which staging copy a closed, unmerged pull request left behind, so nothing can remove it.
 
 The inflight id record alone is not enough either:
@@ -89,22 +90,22 @@ Network access was limited to GitHub and package registries. Vendor documentatio
 | `datadog` | Tag `opentide_uuid:<uuid>` | None | `GET /api/v2/security_monitoring/rules`, 100 per page, every page, cap 1000 pages: `ceil(rules/100)` | [spec], [rfc0027] | No |
 | `exabeam` | Description line `opentide: <uuid>` | None (`nameContains` only) | `GET /correlation-rules/v2/rules`, one unpaged answer: 1 | [spec], [code] | No |
 | `graylog` | 7.2 and later: tag `opentide.<uuid>`; 6.3 to 7.1: description paragraph `opentide: <uuid>` | 7.2: `query=tags:opentide` | `GET /api/events/definitions/paginated`, 100 per page, cap 50 pages: 1 for up to 100 tagged definitions on 7.2 | [spec], [rfc0017-V18] | 6.3 to 7.1 only |
-| `sysdig` | The rule name (unique per tenant among custom rules); a tuning by name and `append` | `name=` | `GET /api/secure/rules/groups?name=<name>`, the call the name check already makes: 1 per rule with no binding, cached by name | [spec], [code] | No |
+| `sysdig` | Tag `opentide_uuid:<uuid>`, last of the rule's tags; a tuning carries none and is never adopted | `name=` (how Sysdig lists; the tag decides) | `GET /api/secure/rules/groups?name=<name>`, the call the name check already makes: 1 per rule with no binding, cached by name | [spec], [code] | **Yes** (`tags`) |
 | `bitdefender` | Tag `opentide:<uuid>` | None | `getCustomRulesList` (`type: 1`), 100 per page, cap 500 pages: `pagesCount` | [spec], [code] | No |
-| `sentinel_one` | Description line `opentide: <uuid>` | `description__contains=opentide:` | `GET /web/api/v2.1/cloud-detection/rules`, 1000 per page, cursor, cap 10 pages: usually 1 | [s1-ai-siem], [code] | **Yes** (`description`) |
-| `crowdstrike` | Description line `opentide: <uuid>` | None used | `GET /correlation-rules/combined/rules/v1`, 100 per page by offset, cap 100 pages: `ceil(rules/100)` | [gofalcon], [code] | **Yes** (`description`) |
+| `sentinel_one` | Description line `opentide: <uuid>` | None sent; `description__contains=opentide:` MAY be added once verified | `GET /web/api/v2.1/cloud-detection/rules`, 100 per page, cursor, cap 100 pages: `ceil(rules/100)` | [s1-ai-siem], [code] | **Yes** (`description`) |
+| `crowdstrike` | Description line `opentide: <uuid>` | None used | `GET /correlation-rules/queries/rules/v1` (ids, 100 per page by offset, cap 100 pages), then `GET /correlation-rules/entities/rules/v1?ids=` per page, the two calls the connector already makes: `2 × ceil(rules/100)` | [gofalcon], [code] | **Yes** (`description`) |
 | `google_secops` | `meta` entry `opentide_uuid = "<uuid>"` in the rule text | None documented | `GET <instance>/rules?view=FULL`, 1000 per page, page token, cap 1000 pages: `ceil(rules/1000)` | [spec], [code] | No |
 | Falco definitions | (kind, name, append) | `name=` | `GET /api/secure/falco/{macros,lists}/groups?name=<name>`, cached per (kind, name) | [spec] | No |
 | Splunk macros | (app, name, arity) | the stanza path | `GET /servicesNS/nobody/<app>/configs/conf-macros/<stanza>` (preflight) | [spec] | No |
 
 Choices:
 
-- **SentinelOne.** A STAR rule has no tag member, and [s1-ai-siem] documents the listing's `tags` filter as ignored. `description__contains` is a documented filter, so the description line is both the contract's second preference and the only server-side filter. The name was last.
-- **CrowdStrike.** The correlation rule body has no tag member ([gofalcon], [code]); `name` is not unique; `comment` is rewritten on every update. The description line is the only stable field. The FQL `filter` and `q` exist, but nothing says which members they match, and a narrowing that hid a rule would cause a duplicate, so the listing reads every rule.
+- **SentinelOne.** A STAR rule has no tag member, and [s1-ai-siem] documents the listing's `tags` filter as ignored. The description line is the contract's second preference. `description__contains` is documented, but whether it matches a substring or tokenises is not verified, so the listing reads every rule of the scope and the filter is an optimisation the connector may send once a console confirms it. The name was never a candidate.
+- **CrowdStrike.** The correlation rule body has no tag member ([gofalcon], [code]); `name` is not unique; `comment` is rewritten on every update. The description line is the only stable field. The FQL `filter` and `q` exist, but nothing says which members they match, and a narrowing that hid a rule would cause a duplicate, so the listing reads every rule. It uses the ids query and the entities read the connector already makes, rather than the combined endpoint, whose paging is not recorded.
 - **Bitdefender.** Deploy already writes the `opentide:<uuid>` tag "for analysts and audits" ([RFC 0016](0016-bitdefender-gravityzone-platform.md)). It is kept in that form rather than introducing a second tag.
 - **Google SecOps.** `rules.create` takes only the text; deploy already writes `opentide_uuid` into the rule's `meta:` section. FULL view is read because BASIC was not confirmed to carry the meta map; a missed read would duplicate.
 - **Graylog.** Contrary to the issue's note, the connector does not look rules up today: `graylog_create_unconfirmed` only tells the operator to find the definition. 7.2 sends a tag already; 6.3 to 7.1 have no tags, so a description paragraph is added there.
-- **Sysdig.** Names are unique among custom rules, so the name is the marker; a Sysdig-managed rule is never adopted.
+- **Sysdig.** A rule carries `tags`, so the marker is the tag `opentide_uuid:<uuid>`, added last to the tags deploy derives; the create and update goldens gain it. Sysdig lists rules by name, so the name is how the rule is found, and the tag is what adopts it: a hand-made rule of the same name has no tag and stays `sysdig_rule_name_taken`. A tuning (an append to a rule) is sent with `tags: []`, Falco does not append tags, and whether Sysdig keeps a tag on an append is not verified, so a tuning carries no marker and is never adopted: an unbound custom tuning of its name is `sysdig_rule_name_taken`. A Sysdig-managed rule is never adopted.
 
 ## Detailed design
 
@@ -143,8 +144,10 @@ A platform **adopts** when its spec has a "Pull-request staging" section and the
 
 Rules:
 
-- **Exact match.** The marker field equals the expected value, compared by the client, even when a server-side filter narrowed the page (filters may match substrings). A vendor default or Sysdig-managed rule is never adopted.
-- **Order of preference** for a new marker: a tag, a description line (or a rule-text field such as a YARA-L `meta` entry), the name where names are unique per tenant.
+- **Exact match.** The marker field (a whole tag, a whole trimmed description line, a rule-text field's value) equals the expected value, compared by the client, the uuid case-insensitively. A vendor default or Sysdig-managed rule is never adopted.
+- **Server-side filters are an optimisation.** A listing is correct without one; a filter is named only once verified against a tenant or a recording (Graylog's `query=tags:opentide`, finding V18 of RFC 0017), and the client-side match decides. An unverified filter (SentinelOne's `description__contains`, CrowdStrike's FQL) is not sent.
+- **Page caps fail the lookup.** A listing that reaches its page cap with more to read is `<platform>_rule_lookup_failed`, never "none found": a partial listing would create a duplicate of every rule it missed.
+- **Order of preference** for a new marker: a tag, then a description line (or a rule-text field such as a YARA-L `meta` entry). The name is never a marker; a platform may list by name and adopt by marker.
 - **One listing per tenant per run**, lazy and cached, is the target; a platform that can only filter per rule (Sysdig, by name) says so. A listing taken to settle an unconfirmed create is taken after the create was sent and replaces the cache.
 - **Every run.** Adoption is not specific to pull requests. A production run whose shard was lost adopts the rule instead of creating a second one; that is why `<platform>_rule_adopted` is a warning-level log line.
 - **"MUST NOT rediscover"** in RFC 0010 is replaced: deploy finds a rule only by its marker, never by title, substring, or similarity.
@@ -241,7 +244,7 @@ Sysdig Falco definitions and Splunk macros are keyed by name, and their state fi
 - an unrecorded entry of the key is refused as today (`sysdig_falco_name_taken`, `splunk_macro_name_taken`), and an append identical to an unrecorded one is `sysdig_falco_entry_duplicated`;
 - a failed read is `sysdig_falco_entry_lookup_failed` / `splunk_macro_lookup_failed`.
 
-The record is therefore needed for both: for ownership on reruns, and for cleanup. Its cost: a rerun whose record was never published (a fork) is refused and needs a person, which is the behaviour of today.
+The record is therefore needed for both: for ownership on reruns, and for cleanup. Its cost, a stated limitation: a rerun whose record was never published (a fork) finds its own entry, unrecorded, and fails `*_name_taken` on it. The message names the key and the tenant and tells the user to rerun from a branch of the repository, or to delete the entry on the staging tenant and rerun. A Sysdig tuning, which carries no marker, is affected the same way.
 
 ### 8. Continuous integration
 
@@ -281,6 +284,7 @@ Part of #4229, landed with this change or right after it: the [platform-rfc skil
 | `fixtures/inflight/deployment/invalid/*.json` (11) | Wrong schema, filename mismatch, unknown platform, a binding breaking its pattern, a binding with no change and the reverse, empty, repeated, unsorted change lists, a bad change platform, a blank derived address |
 | `fixtures/platforms/graylog/*-6.3*.create.api.json`, `*-7.0*`, `*-7.1*` | The Graylog description marker on versions without tags |
 | `fixtures/drift/sentinel_one/` | SentinelOne descriptions end with the marker line |
+| `fixtures/platforms/sysdig/rule-sysdig-complete-1.1.*.json`, `rule-sysdig-minimal-1.1.create.api.json` | The Sysdig marker tag, last of the tags; the tuning golden carries none |
 
 `scripts/inflight_deployment_fixtures.py` and `scripts/test_inflight_deployment_fixtures.py` check them. The per-platform tests (`test_platform_*.py`) check each spec's codes.
 
@@ -289,7 +293,7 @@ Part of #4229, landed with this change or right after it: the [platform-rfc skil
 Nothing to migrate: shards are unchanged and the record starts empty.
 
 1. Upgrade opentide and rerun `opentide setup ci`: the staging job gains write access and the publish step, and `staging_cleanup` is added (GitHub: the `closed` pull-request event; GitLab and Azure: a schedule, and a token that can read merge or pull requests if retire-staging is to ask the forge).
-2. On SentinelOne, CrowdStrike, and Graylog 6.3 to 7.1, the first deploy after upgrading adds the marker to every rule it updates. A rule deployed before carries no marker until then, so a pull-request run cannot adopt a copy made before the upgrade; it has a binding in the shard anyway, so no lookup happens for it. Drift reports those rules' descriptions as different until the next deploy.
+2. On SentinelOne, CrowdStrike, Sysdig, and Graylog 6.3 to 7.1, the first deploy after upgrading adds the marker to every rule it updates. A rule deployed before carries no marker until then, so a pull-request run cannot adopt a copy made before the upgrade; it has a binding in the shard anyway, so no lookup happens for it. Drift reports those rules' descriptions as different until the next deploy.
 3. Remove any "deploy these platforms to production only" workaround; a tenant may accept `PREVIEW` on every platform.
 
 ## Drawbacks
@@ -326,7 +330,7 @@ Nothing to migrate: shards are unchanged and the record starts empty.
 
 ## Unresolved questions
 
-1. **SentinelOne `description__contains` semantics.** Whether it matches `opentide:` as a plain substring (not tokenised), and whether a site-scoped token lists only its site. Position: the client re-checks exactly, including the scope id; a test plan item confirms the filter, and if it does not work, the listing drops it and reads every rule (cap 10 pages of 1000).
+1. **SentinelOne `description__contains` semantics.** Whether it matches `opentide:` as a plain substring (not tokenised), and whether a site-scoped token lists only its site. Position: the filter is not sent; the listing reads every rule of the scope (100 per page, cap 100 pages, the cap failing the lookup), and the client re-checks exactly, including the scope id; a test plan item checks the filter against a console, and only if it matches as a substring may the connector add it.
 2. **CrowdStrike FQL.** Which members `filter` and `q` match. Position: no filter; every rule is read (cap 100 pages of 100).
 3. **Google SecOps view.** Whether BASIC carries `metadata`. Position: FULL; switch to BASIC if confirmed, which cuts the cost.
 4. **Graylog 6.3 to 7.1 descriptions.** Whether the description paragraph survives a round trip. Position: as specified; confirmed by the Docker stack.

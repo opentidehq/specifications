@@ -12,7 +12,8 @@
       "T1059.004",
       "mitre_execution",
       "maturity_incubating",
-      "managed_by_opentide"
+      "managed_by_opentide",
+      "opentide_uuid:00000000-0000-4000-8003-000000000140"
     ],
     "details": {
       "ruleType": "FALCO",

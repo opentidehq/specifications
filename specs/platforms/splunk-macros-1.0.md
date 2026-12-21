@@ -311,6 +311,10 @@ A pull-request run MUST bind to an existing stanza only when the tenant's state 
 
 The state file wins over the inflight record for the same identity, as a deployment shard wins over its inflight id record.
 
+#### A fork, or a run that cannot publish the record
+
+A pull request from a fork runs without write access, so its inflight record is never published ([deployment-state](../deployment-state.md#name-keyed-state-in-pull-requests)). Its first run creates the macro; a rerun finds it on the tenant, named by neither the state file nor a record, and MUST fail with `splunk_macro_name_taken` on its own macro. This is the stated limitation of strict ownership. The message MUST name the key and the tenant, say that the macro may be one an earlier run of this change created without a record, and say what to do: rerun from a branch of the repository instead of a fork, or delete the macro from its app on the staging tenant and rerun. Deploy MUST NOT take the macro over to make the rerun pass.
+
 #### The lookup
 
 Splunk's identity is exact and its stanza is addressable, so the lookup is the read that [Preflight](#preflight) already makes before the first write of an entry, and no listing is added:

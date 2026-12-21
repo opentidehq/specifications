@@ -430,12 +430,12 @@ Graylog before 7.2 has no tags (Graylog drops them, V2 of [RFC 0017](../../rfcs/
 | Item | Value |
 |------|-------|
 | Method and path | `GET /api/events/definitions/paginated` |
-| Filter, 7.2 and later | `query=tags:opentide`, which narrows the pages server side to the definitions opentide deployed |
+| Filter, 7.2 and later | `query=tags:opentide`, which narrows the pages server side to the definitions opentide deployed. It is a recorded finding on Graylog 7.2.2 (V18 of [RFC 0017](../../rfcs/0017-graylog-platform.md)), so deploy sends it; it is an optimisation only, and the re-check below is what decides |
 | Filter, before 7.2 | none. The listing is every definition on the tenant |
 | Paging | `page` from 1, `per_page=100`, until `count` is below `per_page` or the pages are consumed |
-| Cap | 50 pages (5,000 definitions). A tenant that answers more is `graylog_rule_lookup_failed`: deploy never reads a partial list as a complete one |
+| Cap | 50 pages (5,000 definitions). A tenant that answers more MUST be `graylog_rule_lookup_failed`: deploy never reads a partial list as a complete one, or as "none found" |
 | Requests per tenant | one listing per run: made lazily, on the first rule that needs a lookup on that tenant, and cached for the run (every marker on the tenant is read from it). That is the number of pages, one for a tenant of up to 100 opentide definitions on 7.2 and later. A run in which every rule has a binding makes none |
-| Re-check | client side and exact: 7.2 and later, the definition's `tags` holds `opentide.<uuid>`; before 7.2, the last paragraph of its `description` is `opentide: <uuid>`. The server filter only narrows the page. A title, or a marker that differs in any character, is not a match |
+| Re-check | client side and exact: 7.2 and later, the definition's `tags` holds `opentide.<uuid>`; before 7.2, the last paragraph of its `description` is `opentide: <uuid>`. The server filter only narrows the page. A title, or a marker that differs in any character other than the case of the uuid ([deployment-state.md](../deployment-state.md#adoption)), is not a match |
 
 The permission is `eventdefinitions:read`, which every deploying token holds. A page is read with the same retries as every other read. A definition created or deleted during the run is not in the cached listing.
 

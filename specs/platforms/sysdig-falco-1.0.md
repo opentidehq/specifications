@@ -282,6 +282,10 @@ A pull-request run MUST bind to an existing entry only when the tenant's state f
 
 The state file wins over the inflight record for the same key, as a deployment shard wins over its inflight id record.
 
+#### A fork, or a run that cannot publish the record
+
+A pull request from a fork runs without write access, so its inflight record is never published ([deployment-state](../deployment-state.md#name-keyed-state-in-pull-requests)). Its first run creates the entry; a rerun finds it on the tenant, named by neither the state file nor a record, and MUST fail with `sysdig_falco_name_taken` on its own entry. This is the stated limitation of strict ownership. The message MUST name the key and the tenant, say that the entry may be one an earlier run of this change created without a record, and say what to do: rerun from a branch of the repository instead of a fork, or delete the macro or list (or append) in Sysdig, on the staging tenant and rerun. Deploy MUST NOT take the entry over to make the rerun pass.
+
 #### The lookup
 
 An entry with no binding in the state file or the inflight record is looked up before anything is written, in every run (local, production, pull request), with the call the [preflight](#preflight) already makes:

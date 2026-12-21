@@ -426,9 +426,17 @@ class GoldenTests(unittest.TestCase):
         details = body["details"]
         self.assertEqual(body["name"], block["name"])
         self.assertEqual(body["description"], " ".join(rule["description"].split()))
-        # Block tags, technique, tactic, maturity for a PREVIEW strategy (STAGING), tenant tags.
+        # Block tags, technique, tactic, maturity for a PREVIEW strategy (STAGING), tenant tags, marker.
         self.assertEqual(
-            body["tags"], [*block["tags"], "T1059.004", "mitre_execution", "maturity_incubating", *self.tenant["tags"]]
+            body["tags"],
+            [
+                *block["tags"],
+                "T1059.004",
+                "mitre_execution",
+                "maturity_incubating",
+                *self.tenant["tags"],
+                f"opentide_uuid:{rule['metadata']['uuid']}",
+            ],
         )
         self.assertEqual(details["ruleType"], "FALCO")
         self.assertIs(details["append"], False)
@@ -494,7 +502,9 @@ class GoldenTests(unittest.TestCase):
         self.assertEqual(set(block), {"enabled", "schema", "status", "condition"})
         body = self._golden("rule-sysdig-minimal-1.1.create.api.json")["body"]
         self.assertEqual(body["name"], rule["name"])
-        self.assertEqual(body["tags"], ["maturity_stable", *self.tenant["tags"]])
+        self.assertEqual(
+            body["tags"], ["maturity_stable", *self.tenant["tags"], f"opentide_uuid:{rule['metadata']['uuid']}"]
+        )
         details = body["details"]
         self.assertEqual(details["priority"], PRIORITY[rule["response"]["alert_severity"]][1])
         self.assertEqual(details["source"], "syscall")

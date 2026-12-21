@@ -307,7 +307,7 @@ Deploy adopts a rule that already exists on the tenant when it holds no binding 
 
 **Listing.** `getCustomRulesList` on `POST <url>/v1.0/jsonrpc/incidents`, params `{type: 1, page, perPage: 100}`, the call [drift](#drift-read-back) uses.
 
-- *Filter.* The method has no tag or name filter, so the match is made client-side. A rule matches when its `tags` list holds an element equal to `opentide:<uuid>`, compared as exact strings. Substring and case-folded matches MUST NOT count.
+- *Filter.* The method has no tag or name filter, so the match is made client-side. A rule matches when its `tags` list holds an element equal to `opentide:<uuid>`, the whole element compared after trimming, ASCII case-insensitive ([deployment-state.md](../deployment-state.md#adoption)). A substring match MUST NOT count.
 - *Paging.* Every page up to `pagesCount`, 100 rules per page (the method's maximum). A listing past 500 pages is `bitdefender_rule_lookup_failed`.
 - *Cost.* One listing per tenant per run, made on the first rule that needs a lookup on that tenant and cached for the run, so a run costs `pagesCount` requests per tenant, and none when every rule has a binding. The cache is the one drift reads, and a run that both deploys and reads drift reads it once. A listing made after an unconfirmed create or a name conflict on a create is read again and replaces the cache. Listing requests are not counted against the 5 per minute create and delete limit.
 
