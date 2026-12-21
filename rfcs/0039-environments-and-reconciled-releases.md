@@ -231,12 +231,12 @@ Every platform keeps a shard per rule. A binding becomes a record:
 
 | Where the run is | `on = "pull_request"` | `on = "default_branch"` |
 |------------------|-----------------------|-------------------------|
-| Pull or merge request pipeline | **Preview**: the rules the request changed (from its merge base), at its head; `create` and `update` only; removals listed as `on merge`; no records written | **Plan** with `--dry-run`, offline, against the default branch tip's records. Without `--dry-run`: usage error `deploy_environment_ref` |
+| Pull or merge request pipeline | **Preview**: the rules the request changed (from its merge base), at its head; `create` and `update` only, on every platform; removals listed as `on merge`; no deployment records written: the ids of what it creates or adopts go to the inflight id record ([RFC 0041](0041-pull-request-staging.md)) | **Plan** with `--dry-run`, offline, against the default branch tip's records. Without `--dry-run`: usage error `deploy_environment_ref` |
 | Default branch (push, schedule, manual) | **Reconcile** (§5, §6), records written back | **Reconcile**, records written back |
 | Any other ref in CI | `--dry-run` only; otherwise `deploy_environment_ref` | same |
 | Outside CI | Reconcile of the working tree; the operator commits the records | same |
 
-A default-branch job fetches the default branch and deploys its tip at the time it starts (D9). Creates on state-backed platforms stay refused where records cannot be persisted (pull-request runs), with `deployment_state_unpersisted`.
+A default-branch job fetches the default branch and deploys its tip at the time it starts (D9). A pull-request run creates on every platform, state-backed ones included ([RFC 0041](0041-pull-request-staging.md)): a rule with no record is looked up on the tenant by its opentide marker and adopted when found, and the id it creates or adopts is kept in the inflight id record (`.opentide/inflight/deployment/<uuid>.json`), which the staging job publishes, its reruns read after the records, and the default-branch reconcile folds into the deployment records on merge. `deployment_state_unpersisted` remains only for a platform that does not adopt (a deployer plugin).
 
 ### 9. Interactions
 
@@ -401,8 +401,8 @@ Tests per phase follow the definition of done: unit tests on reach, the plan tab
 
 1. **Staging scope.** Position taken: full catalogue (D12). If reviewers need a preview-only environment, a later RFC can add an environment option; it is not needed for correctness.
 2. **Digest stability across opentide releases.** Position taken: a compiler change is a real change and shows in the plan. A release that changes many bodies says so in its notes, and `--adopt` can absorb it where the tenants already hold the new form.
-3. **Pull-request creates on state-backed platforms** stay refused (`deployment_state_unpersisted`), as today. The default-branch reconcile of `staging`, which reads the inflight shard, creates them after the pull request's shard lands; whether that is enough preview is left to implementation feedback.
-4. **Closed pull requests' shards** keep their version on staging until `inflight_max_age`. Position taken: acceptable; pruning closed requests' shards is an inflight concern, not this RFC's.
+3. **Pull-request creates on state-backed platforms.** Closed: pull-request environments create on every platform ([RFC 0041](0041-pull-request-staging.md), [deployment-state](../specs/deployment-state.md#adoption) 1.21; opentidehq/opentide#4228). A create is preceded by a lookup by the rule's opentide marker (one match adopted, several `<platform>_rule_duplicated`, a failed lookup never creates), and the ids a pull-request run gets live in the inflight id record, `.opentide/inflight/deployment/<uuid>.json` (`inflight.deployment::1.0`), beside the inflight shards. Under this RFC the record holds the same `id` a deployment record would; the default-branch reconcile of a `pull_request` environment folds it into the deployment records (§7) when the rule's version reaches the default branch.
+4. **Closed pull requests' shards** keep their version on staging until `inflight_max_age`. Position taken: acceptable; pruning closed requests' shards is an inflight concern, not this RFC's. A rule a closed, unmerged pull request created on staging is deleted by `opentide deploy retire-staging` from the inflight id record ([RFC 0041](0041-pull-request-staging.md)).
 
 ## References
 
