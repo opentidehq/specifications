@@ -85,8 +85,20 @@ class InflightRecordReaderTests(unittest.TestCase):
         extra = {"datadog": {"dd": [_change(1)], "dd2": [_change(1)]}}
         self.assertEqual(_codes(_record(platforms, extra)), {"deployment_state_shape"})
 
-    def test_a_binding_is_held_by_at_least_one_change(self) -> None:
-        self.assertEqual(_codes(_record({"datadog": {"dd": "x"}}, {"datadog": {"dd": []}})), {"deployment_state_shape"})
+    def test_an_empty_change_list_awaits_the_fold(self) -> None:
+        """D1: a binding every change of which closed, while the default branch holds the rule."""
+        self.assertEqual(_codes(_record({"datadog": {"dd": "x"}}, {"datadog": {"dd": []}})), set())
+
+    def test_duplicates_are_bindings_sorted_by_id(self) -> None:
+        record = _record({"sentinel_one": {"s1": "42"}}, {"sentinel_one": {"s1": []}})
+        record["duplicates"] = {"sentinel_one": {"s1": ["10", "9"]}}
+        self.assertEqual(_codes(record), set())  # "10" < "9" as text
+        record["duplicates"] = {"sentinel_one": {"s1": ["9", "10"]}}
+        self.assertEqual(_codes(record), {"deployment_state_shape"})
+        record["duplicates"] = {"sentinel_one": {"s1": ["01"]}}
+        self.assertEqual(_codes(record), {"deployment_state_shape"})
+        record["duplicates"] = {"sentinel": {"s": ["x"]}}
+        self.assertEqual(_codes(record), {"deployment_state_shape"})
 
     def test_changes_are_sorted_and_distinct(self) -> None:
         platforms = {"exabeam": {"ex": "2a7c0f8e-61d4-4b9e-a0c3-5f1e7d2b9c41"}}

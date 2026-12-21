@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opentide.org/schemas/splunk.macros.inflight.1.0.schema.json",
+  "title": "opentide Splunk search macros inflight record",
+  "description": "The macros pull or merge request runs created or adopted on one Splunk staging tenant, stored at .opentide/inflight/splunk-macros/<tenant>.json (specs/platforms/splunk-macros-1.0.md#the-inflight-record). The format of splunk.macros.state.1.0.schema.json, plus a changes list on every entry naming the pull or merge requests that hold it. The filename stem must equal tenant; entries are sorted by app, name, then arity; an (app, name, arity) appears once; changes are sorted by platform then number. JSON Schema cannot check these, so readers check them separately. A macro has no vendor id, so the record has no duplicates list.",
+  "type": "object",
+  "required": [
+    "schema",
+    "tenant",
+    "entries"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "schema": {
+      "const": "splunk.macros.inflight::1.0"
+    },
+    "tenant": {
+      "type": "string",
+      "pattern": "^\\S(.*\\S)?$"
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    }
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "required": [
+        "app",
+        "name",
+        "arity",
+        "owner",
+        "sharing",
+        "changes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "app": {
+          "type": "string",
+          "pattern": "^\\S+$"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "arity": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "owner": {
+          "const": "nobody"
+        },
+        "sharing": {
+          "enum": [
+            "app",
+            "global"
+          ]
+        },
+        "updated": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The stanza's updated as deploy last left it (as in the state file). Not a change's version: a change item has none."
+        },
+        "changes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/change"
+          },
+          "description": "Sorted by platform, then number; one item per change. May be empty: an entry awaiting the production fold, or a Sysdig append that retire-staging keeps."
+        }
+      }
+    },
+    "change": {
+      "type": "object",
+      "description": "A pull or merge request that holds the entry: it created or adopted it, or a later run of it used the recorded entry. It carries no version: an entry's own version (Sysdig) or updated (Splunk) stays on the entry.",
+      "required": [
+        "platform",
+        "number",
+        "url",
+        "recorded_at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "platform": {
+          "type": "string",
+          "enum": [
+            "github",
+            "gitlab",
+            "azure"
+          ],
+          "description": "The CI platform, as the inflight shard's change.platform."
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The pull or merge request number (GitHub, Azure) or IID (GitLab)."
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When this change last deployed to the tenant."
+        }
+      }
+    }
+  }
+}

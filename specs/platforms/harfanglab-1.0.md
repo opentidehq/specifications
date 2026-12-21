@@ -1,6 +1,6 @@
 ---
 spec: platform-harfanglab
-version: "1.10"
+version: "1.11"
 schema_id: platform::harfanglab::1.0
 status: normative
 supersedes: null
@@ -306,6 +306,22 @@ The tenant `source_id` is sent with the rule. A HarfangLab tenant takes both kin
 
 A YARA rule's `content` is `yara.signature` in the signature form, verbatim, and the assembled rule in the decomposed form. Every other part of the YARA deploy is the same for both forms: endpoint, payload fields, name, identity, and the status strategy table above.
 
+### Pull-request staging
+
+A pull or merge request deploys to a staging tenant like any run. HarfangLab needs no lookup and no adoption: the address of the rule is derived from the rule, the rule id, the lower-case `metadata.uuid`, one path segment of `<endpoint><uuid>/` for both a Sigma and a YARA rule, which deploy already uses for the `PUT`, the `POST` after a `404`, and the `DELETE` ([Deploy](#deploy)). A rerun, or a second open change that deploys the same rule to the tenant, therefore addresses the same remote rule and never creates a second one. Deploy MUST NOT list the tenant's rules to find a rule it created earlier. The [deploy decisions](../deployment-state.md#deploy-decisions) that need a marker lookup (adoption, row 3b) do not apply: there is no binding that can go stale.
+
+**The inflight id record.** A pull or merge request run that created or updated the rule on a tenant records the derived address, the rule id (the lower-case `metadata.uuid`), in `.opentide/inflight/deployment/<uuid>.json` under `platforms.harfanglab.<tenant>`, and under `changes.harfanglab.<tenant>` the change that holds it ([inflight id record](../deployment-state.md#inflight-id-record)). It does so only for a rule the default branch does not hold, so that `opentide deploy retire-staging` can remove the staging copy of a change that closed. A run with no change metadata, and a dry run, write no record. The platform keeps no shard binding, so the record is never read to find the rule: it is read only by retire.
+
+**Retiring a closed pull request.** `retire-staging` removes the closed change from every list that names it and never folds. It deletes only when the list is then empty and the default branch does not hold the rule. When the default branch holds the rule, the binding stays in the record with an empty list and only the production fold moves it ([deployment state](../deployment-state.md#closed-without-merging)). A list that still names another change deletes nothing. The kind of the rule is not on the default branch, so retire reads both endpoints. For a binding that qualifies, per tenant:
+
+1. `GET {url}/api/data/threat_intelligence/SigmaRule/<id>/`, then, when that is not found, `GET {url}/api/data/threat_intelligence/YaraFile/<id>/`.
+2. A `404` with a string `detail` is not found, as [Deploy](#deploy) reads it. Not found on both endpoints counts as deleted. Any other failed read fails the binding.
+3. A `200` goes to the ownership check. When it passes, `DELETE {url}/api/data/threat_intelligence/<kind>/<id>/` on the endpoint that answered. A `2xx` is deleted; a `404` with a string `detail` counts as deleted. Any other answer is `staging_retire_failed` (error, exit 1) and keeps the binding, with the closed change in its list, so the next run retries ([deployment state](../deployment-state.md#closed-without-merging)).
+
+**Ownership before delete.** The id is the bare uuid, so it is not namespaced. Deploy sends the tenant `source_id` with every rule ([Deploy](#deploy)). Retire MUST delete only a rule whose id is the record's `object_uuid` and whose source is the tenant's `source_id`. A rule that answers another source, or none, is never deleted and is reported as `staging_retire_failed` with a message that the object was not proven opentide's. This is the strongest check the spec supports, because deploy writes no other opentide marker into a HarfangLab rule.
+
+**Not verified.** The read's member that holds the source and its form (the spec lists the form of `source_id` as unverified in the [drift read-back](#drift-read-back)): if the answer carries no such member, or it differs in form, retire deletes nothing and reports the rule as not proven, which is the safe failure; that a route `404` carrying `detail` reads as not found (the spec says it cannot be told apart), so a wrong route can read as deleted; the `DELETE` answer for each kind. No live HarfangLab tenant has been run through a retire.
+
 ### Query validation
 
 | Check | HarfangLab |
@@ -430,3 +446,4 @@ Fixtures: [fixtures/platforms/harfanglab-sigma.yaml](../../fixtures/platforms/ha
 | 1.8 | 2026-12-13 | Drift read-back: the endpoints for both kinds, the answer, the not-found signal (a route `404` reads `missing` too), and a YARA file expected as its dry-run body has it ([drift](../drift.md) 1.4). Unverified: read member names, whether `YaraFile` answers `enabled`, `block_on_agent` and `quarantine_on_agent`, server-written members, the `source_id` form. Fixtures synthetic. Schema id unchanged. |
 | 1.9 | 2026-12-15 | A `DELETE` answered with a 404 whose JSON has a string `detail` is `skipped`, already gone; any other 404 fails the rule. HarfangLab failed the rule on every redeploy of a deletion already applied ([opentide#3844](https://github.com/opentidehq/opentide/pull/3844)). Schema id unchanged. |
 | 1.10 | 2026-12-19 | Sigma is checked offline ([RFC 0036](../../rfcs/0036-sigma-language.md), [sigma-1.0](../languages/sigma-1.0.md), draft until the RFC is accepted): the answers to the Sigma questions of [specifications#68](https://github.com/opentidehq/specifications/issues/68) (Sigma 2.1.0; [21 modifiers](#modifiers), a spec modifier outside them a warning; 55 (product, category) pairs and 740 field entries in the [catalogue](#sigma-catalogue); a selection is one AND map, entries with the same `name` merge, and a repeated field with the same modifiers is `sigma_duplicate_key`), [the assembled document](#the-assembled-document), and [where each diagnostic is reported](#where-a-diagnostic-is-reported). The "Sigma: not checked" row of the validation table is replaced. The YARA questions of #68 stay as 1.2 to 1.5 answered them. Schema id unchanged. |
+| 1.11 | 2026-12-21 | Pull-request staging: no lookup, the rule id is `metadata.uuid`; a pull or merge request run records it in the inflight id record, and `retire-staging` deletes a closed change's rule (`DELETE <endpoint><uuid>/`, not-found counted as deleted) only when the rule read back carries the tenant's `source_id`; otherwise it is kept and reported (`staging_retire_failed`). ([RFC 0041](../../rfcs/0041-pull-request-staging.md), [opentide#4228](https://github.com/opentidehq/opentide/issues/4228)). Schema id unchanged. |

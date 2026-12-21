@@ -31,7 +31,8 @@ EXPECTED_INVALID_RECORDS = {
     "sentinel-one-bad-id.json": (_VALID_NAME, "deployment_state_shape"),
     "binding-without-change.json": (_VALID_NAME, "deployment_state_shape"),
     "change-without-binding.json": (_VALID_NAME, "deployment_state_shape"),
-    "empty-changes.json": (_VALID_NAME, "deployment_state_shape"),
+    "empty-duplicates.json": (_VALID_NAME, "deployment_state_shape"),
+    "unsorted-duplicates.json": (_VALID_NAME, "deployment_state_shape"),
     "duplicate-change.json": (_VALID_NAME, "deployment_state_shape"),
     "unsorted-changes.json": (_VALID_NAME, "deployment_state_shape"),
     "change-bad-platform.json": (_VALID_NAME, "deployment_state_shape"),
@@ -72,6 +73,24 @@ def _changes_in_order(changes: object) -> bool:
     return True
 
 
+def _duplicates_in_order(duplicates: object) -> bool:
+    """Every duplicates list is sorted by id with no id twice."""
+    if not isinstance(duplicates, dict):
+        return True  # absent, or the schema reports it
+    for tenants in duplicates.values():
+        if not isinstance(tenants, dict):
+            continue
+        for entries in tenants.values():
+            if not isinstance(entries, list):
+                continue
+            ids = [e.get("id") if isinstance(e, dict) else e for e in entries]
+            if not all(isinstance(i, str) for i in ids):
+                continue
+            if ids != sorted(set(ids)):
+                return False
+    return True
+
+
 def record_codes(filename: str, text: str, schema: dict | None = None) -> list[str]:
     """Reader-side diagnostic codes for one inflight id record stored as *filename*."""
     import jsonschema
@@ -93,7 +112,7 @@ def record_codes(filename: str, text: str, schema: dict | None = None) -> list[s
             codes.append("deployment_state_uuid_mismatch")
         probe["object_uuid"] = canonical
 
-    for section in ("platforms", "changes"):
+    for section in ("platforms", "changes", "duplicates"):
         value = doc.get(section)
         if isinstance(value, dict):
             unsupported = [key for key in value if key not in RECORD_PLATFORMS]
@@ -107,6 +126,8 @@ def record_codes(filename: str, text: str, schema: dict | None = None) -> list[s
     if bindings is not None and holders is not None and bindings != holders:
         shape = True
     if not _changes_in_order(probe.get("changes")):
+        shape = True
+    if not _duplicates_in_order(probe.get("duplicates")):
         shape = True
     if shape:
         codes.append("deployment_state_shape")
@@ -142,7 +163,7 @@ def check_inflight_deployment_fixtures() -> list[str]:
             problems.append(f"{path.relative_to(ROOT)}: unexpected {sorted(set(found))}")
             continue
         problems.extend(f"{path.relative_to(ROOT)}: {p}" for p in writer_problems(text))
-        if tuple(sorted(json.loads(text)["platforms"])) != RECORD_PLATFORMS:
+        if path.name == _VALID_NAME and tuple(sorted(json.loads(text)["platforms"])) != RECORD_PLATFORMS:
             problems.append(f"{path.relative_to(ROOT)}: must bind every platform the record takes")
 
     seen: set[str] = set()

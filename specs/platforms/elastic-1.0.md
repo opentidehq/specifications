@@ -1,6 +1,6 @@
 ---
 spec: platform-elastic
-version: "1.7"
+version: "1.8"
 schema_id: platform::elastic::1.0
 status: normative
 supersedes: null
@@ -527,6 +527,22 @@ A block that has the table owns its fields: with an `actions` table, deploy MUST
 
 A deployer MAY list managed rules with `GET _find?filter=alert.attributes.tags:"opentide"` instead of one `GET` per rule. A rule deployed under platform-elastic 1.1 or earlier carries `OpenTide` in that place until its next update, and Kibana matches tags case-sensitively, so such a listing also filters on `OpenTide` while those rules remain.
 
+### Pull-request staging
+
+A pull or merge request deploys to a staging tenant like any run. Elastic needs no lookup and no adoption: the address of the rule is derived from the rule, the detection rule's `rule_id`, the lower-case `metadata.uuid`, which deploy already sends in `GET ?rule_id=<uuid>`, the `POST` and `PUT` bodies, and the `DELETE` ([Deploy](#deploy)). A rerun, or a second open change that deploys the same rule to the tenant, therefore addresses the same remote rule and never creates a second one. Deploy MUST NOT list the tenant's rules to find a rule it created earlier. The [deploy decisions](../deployment-state.md#deploy-decisions) that need a marker lookup (adoption, row 3b) do not apply: there is no binding that can go stale.
+
+**The inflight id record.** A pull or merge request run that created or updated the rule on a tenant records the derived address, the `rule_id` (the lower-case `metadata.uuid`), in `.opentide/inflight/deployment/<uuid>.json` under `platforms.elastic.<tenant>`, and under `changes.elastic.<tenant>` the change that holds it ([inflight id record](../deployment-state.md#inflight-id-record)). It does so only for a rule the default branch does not hold, so that `opentide deploy retire-staging` can remove the staging copy of a change that closed. A run with no change metadata, and a dry run, write no record. The platform keeps no shard binding, so the record is never read to find the rule: it is read only by retire.
+
+**Retiring a closed pull request.** `retire-staging` removes the closed change from every list that names it and never folds. It deletes only when the list is then empty and the default branch does not hold the rule. When the default branch holds the rule, the binding stays in the record with an empty list and only the production fold moves it ([deployment state](../deployment-state.md#closed-without-merging)). A list that still names another change deletes nothing. For a binding that qualifies, per tenant, with the base path of [Deploy](#deploy) (the tenant's space):
+
+1. `GET <base>?rule_id=<id>`.
+2. Kibana's rule-not-found (`404` whose JSON has `status_code: 404` and a `message` containing `not found`): nothing is sent and the rule counts as deleted. Any other `404` is the route's and fails the binding, as does any other failed read.
+3. A `200` goes to the ownership check. When it passes, `DELETE <base>?rule_id=<id>`: a `2xx` is deleted, and Kibana's rule-not-found counts as deleted. Any other answer is `staging_retire_failed` (error, exit 1) and keeps the binding, with the closed change in its list, so the next run retries ([deployment state](../deployment-state.md#closed-without-merging)).
+
+**Ownership before delete.** The `rule_id` is a bare uuid, so it is not namespaced, but deploy writes the marker tag `opentide` first in `tags` of every rule ([Compiled body](#compiled-body)). Retire MUST delete only a rule whose `rule_id` is the record's `object_uuid`, whose `tags` hold a whole tag `opentide` (exact, lower case, no case folding), and that is not an Elastic prebuilt rule (`rule_source.type` is not `external`, and `immutable` is not `true`). A rule that fails the check is never deleted and is reported as `staging_retire_failed` with a message that the object was not proven opentide's. A rule an earlier release deployed under the tag `OpenTide` is not a staging copy of a pull-request run and is not matched.
+
+**Not verified.** That the `tags` are answered by `GET ?rule_id=` on every supported Kibana version as deploy sends them (the recorded 9.3.0 fixtures cover the rule read-back, not a retire); that the `DELETE` of a rule in a non-default space answers as in the default space. No live Kibana has been run through a retire.
+
 ### Query validation
 
 `elastic` is in the query-validation allowlist. The language comes from each rule's block: its `type`, and `language` for the types that take one ([Rule types](#rule-types)).
@@ -757,3 +773,4 @@ RFC 0007 has a complete rule for every rule type, and the compiled body of its E
 | 1.5 | 2026-12-13 | Drift: the comparison is fixed ([opentide#3611](https://github.com/opentidehq/opentide/pull/3611)): omitted block keys must be empty or Kibana's documented default (`max_signals` 100, `interval` `5m`, `from` `now-6m`, `to` `now`), `required_fields[].ecs` is ignored, and a top-level `false` is not empty ([drift](../drift.md) 1.4). Fixtures synthetic. Schema id unchanged. |
 | 1.6 | 2026-12-15 | From a live Kibana 9.3.0 run of `opentide drift`: each action's `uuid` and an omitted action's default `frequency` are Kibana's, not drift; the members a real answer carries; recorded fixtures. Write-back of `severity` and `risk_score`, both when the block sets `risk`, and as one alert level when it does not. A `DELETION` answered with Kibana's rule-not-found is `skipped`, already gone; a route 404 fails the rule (it was success). Schema id unchanged. |
 | 1.7 | 2026-12-18 | From the nightly platform tier against real Kibana 8.19.25 and 9.5.6: Kibana's rule preview does not catch a Lucene syntax error, so the spec no longer says it does; live validation asks Elasticsearch to parse each Lucene query with `_validate/query?explain=true` ([Lucene syntax](#lucene-syntax), [opentide#4042](https://github.com/opentidehq/opentide/pull/4042), opentide#4011), and a deploy does not. Drift: Kibana's `threat_indicator_path` default (`threat.indicator`) and a machine learning job answered as a list of one are in sync ([opentide#4038](https://github.com/opentidehq/opentide/pull/4038), opentide#4010, #4012). Corrections to what Kibana does, as the product now does it: no new key and no request golden changes. Schema id unchanged. |
+| 1.8 | 2026-12-21 | Pull-request staging: no lookup, the `rule_id` is `metadata.uuid`; a pull or merge request run records it in the inflight id record, and `retire-staging` deletes a closed change's rule (`DELETE ?rule_id=<uuid>`, Kibana's not-found counted as deleted) only when the rule read back carries the tag `opentide` and is not prebuilt; otherwise it is kept and reported (`staging_retire_failed`). ([RFC 0041](../../rfcs/0041-pull-request-staging.md), [opentide#4228](https://github.com/opentidehq/opentide/issues/4228)). Schema id unchanged. |

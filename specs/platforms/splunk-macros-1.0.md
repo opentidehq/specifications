@@ -313,7 +313,7 @@ The state file wins over the inflight record for the same identity, as a deploym
 
 #### A fork, or a run that cannot publish the record
 
-A pull request from a fork runs without write access, so its inflight record is never published ([deployment-state](../deployment-state.md#name-keyed-state-in-pull-requests)). Its first run creates the macro; a rerun finds it on the tenant, named by neither the state file nor a record, and MUST fail with `splunk_macro_name_taken` on its own macro. This is the stated limitation of strict ownership. The message MUST name the key and the tenant, say that the macro may be one an earlier run of this change created without a record, and say what to do: rerun from a branch of the repository instead of a fork, or delete the macro from its app on the staging tenant and rerun. Deploy MUST NOT take the macro over to make the rerun pass.
+GitHub runs a `pull_request` from a fork without secrets, so `deploy_staging` is skipped for it and nothing reaches the tenant; `pull_request_target` MUST NOT be used to get around that. The limitation below therefore applies to a GitLab or Azure pipeline of a fork, which runs without write access, and to any run whose publish failed (a job without write access, a push that was refused): its inflight record is never published ([deployment-state](../deployment-state.md#name-keyed-state-in-pull-requests)). Its first run creates the macro; a rerun finds it on the tenant, named by neither the state file nor a record, and MUST fail with `splunk_macro_name_taken` on its own macro. This is the stated limitation of strict ownership. The message MUST name the key and the tenant, say that the macro may be one an earlier run of this change created without a record, and say what to do: rerun from a branch of the repository instead of a fork, or delete the macro from its app on the staging tenant and rerun. Deploy MUST NOT take the macro over to make the rerun pass.
 
 #### The lookup
 
@@ -342,23 +342,53 @@ Per entry and tenant, with no binding in the state file:
 
 An identity is unique in an app, so there is no duplicate code. A `409` to a create is still `splunk_macro_name_taken`. `splunk_macro_unconfirmed` is unchanged: its follow-up read is the same call.
 
-A run that cannot persist state and is not a pull or merge request run (a push run without the `RELEASE` strategy) keeps the refusal `deployment_state_unpersisted` for a create ([deployment-state](../deployment-state.md#the-run-cannot-persist-state)): it has no record to prove ownership on a rerun.
+A push run without the `RELEASE` strategy cannot persist state either, and it records nowhere: no state file, no inflight record, and so no retire ([deployment-state](../deployment-state.md#the-run-cannot-persist-state)). That is a stated limitation. Staging deploys run from pull or merge requests, which is what `opentide setup` generates; a macro that a push run without `RELEASE` created on a tenant MUST be removed by hand, because no later run can prove it is opentide's.
 
 #### The inflight record
 
-Per Splunk tenant, `.opentide/inflight/splunk-macros/<tenant>.json`, in the format of the [state file](#deployment-state) (`schema`, `tenant`, `entries` with `app`, `name`, `arity`, `owner`, `sharing`, `updated`, sorted as there), plus per entry a `changes` list: one item for each pull or merge request that holds the macro, with `platform` (`github`, `gitlab`, or `azure`), `number`, `url`, and `recorded_at`, sorted by platform and number. The record is needed for two reasons: ownership (a rerun binds only to macros the record names; without it every rerun of a created macro is `splunk_macro_name_taken`), and cleanup (`retire-staging` deletes only what the record names).
+Per Splunk tenant, `.opentide/inflight/splunk-macros/<tenant>.json`, schema id `splunk.macros.inflight::1.0`, JSON Schema [splunk.macros.inflight.1.0.schema.json](../../schemas/splunk.macros.inflight.1.0.schema.json). It is the format of the [state file](#deployment-state) (`schema`, `tenant`, `entries` with `app`, `name`, `arity`, `owner`, `sharing`, `updated`, sorted as there), plus per entry a `changes` list. The record is needed for two reasons: ownership (a rerun binds only to macros the record names; without it every rerun of a created macro is `splunk_macro_name_taken`), and cleanup (`retire-staging` deletes only what the record names).
 
-The staging job writes it after its deploy, whenever the deploy started, and publishes it to the default branch as the inflight id records of rules are published ([deployment-state](../deployment-state.md#deploy-decisions)); it overlays `.opentide/states/splunk-macros/` and `.opentide/inflight/splunk-macros/` from the default-branch tip before its dry run and deploy. A run that cannot publish it (a fork, a job without write access) still deploys, and its next run reports `splunk_macro_name_taken`, never writing over a stanza it cannot prove its own.
+```json
+{
+  "entries": [
+    {"app": "search", "arity": 2, "changes": [{"number": 41, "platform": "github", "recorded_at": "2026-12-21T10:15:00+00:00", "url": "https://github.example.test/acme/detections/pull/41"}], "name": "corp_process_by_user", "owner": "nobody", "sharing": "app", "updated": "2026-12-21T10:15:00+00:00"},
+    {"app": "search", "arity": 0, "changes": [], "name": "corp_windows_process", "owner": "nobody", "sharing": "global", "updated": "2026-12-16T14:02:09+00:00"}
+  ],
+  "schema": "splunk.macros.inflight::1.0",
+  "tenant": "splunk-prod"
+}
+```
 
-On merge, the production job first folds the record: an entry whose identity is an enabled entry of the file for that tenant moves into the state file (the same identity already there: dropped from the record), so that the production run binds from the state file instead of finding its own macro unrecorded.
+| Key | Type | Required | Meaning |
+|-----|------|----------|---------|
+| `schema` | string | yes | `splunk.macros.inflight::1.0` |
+| `tenant` | string | yes | The tenant, equal to the file's stem |
+| `entries` | array | yes | Non-empty; one per macro a pull or merge request run created or adopted, sorted by `app`, `name`, then `arity`; an (app, name, arity) appears once |
+| `entries[].app`, `name`, `arity`, `owner`, `sharing` | | yes | As in the state file |
+| `entries[].updated` | string | no | The stanza's own `updated` as deploy last left it, as in the state file |
+| `entries[].changes` | array | yes | One item for each pull or merge request that holds the macro, sorted by `platform` then `number`, one item per change. It MAY be empty: a macro awaiting the production fold |
+| `entries[].changes[].platform` | string | yes | `github`, `gitlab`, or `azure` |
+| `entries[].changes[].number` | integer | yes | The pull request number, or the merge request IID, at least 1 |
+| `entries[].changes[].url` | string | yes | The change's URL |
+| `entries[].changes[].recorded_at` | string | yes | When the change last deployed to the tenant, a date-time |
+
+A change item has no `version`: the `updated` of an entry is Splunk's own timestamp of that stanza, kept as in the state file, and a change deploys no version of its own. There is no `duplicates` list: a macro has no vendor id, so an identity names exactly one stanza on the tenant and no second copy can exist. A record with no entry is deleted, not written. Writers write the keys sorted, two-space indented, with one trailing newline. A record whose `schema` is not `splunk.macros.inflight::1.0`, whose `tenant` differs from the stem, or that breaks the order, identity, or change rules above fails `deployment_state_shape`. The fixtures are in `fixtures/inflight/splunk-macros/` (`valid/` and `invalid/`, one invalid file per rule) and `scripts/inflight_name_keyed_fixtures.py` checks them.
+
+The staging job writes it after its deploy, whenever the deploy started, and publishes it to the default branch as the inflight id records of rules are published ([deployment-state](../deployment-state.md#deploy-decisions)); it overlays `.opentide/states/splunk-macros/` and `.opentide/inflight/splunk-macros/` from the default-branch tip before its dry run and deploy. A run that cannot publish it (a GitLab or Azure fork, a job without write access) still deploys, and its next run reports `splunk_macro_name_taken`, never writing over a stanza it cannot prove its own.
+
+#### Folding the record
+
+The production job folds the record in a `RELEASE` push run, before it deploys, over every record and not only those the push touched. A change leaves a macro's `changes` list when it is merged: the forge says so, or, when the forge cannot be asked, the default branch holds the macro's identity as an enabled entry. A macro whose list is then empty, and whose identity is an enabled entry of the file for that tenant on the default branch, moves into the state file: when the state file has no entry of that identity, the entry moves; when it has one, the record's entry is dropped, because a macro has one stanza per identity and the state file's entry is the same macro. A macro that still lists an open change stays in the record. Production then binds from the state file as for any run.
 
 #### Retiring staging
 
-`opentide deploy retire-staging`, with the staging tenant's credentials, removes a change that closed unmerged from every `changes` list of the record. A macro whose `changes` list is then empty and whose identity is not an enabled entry of the file on the default branch is deleted with `DELETE /servicesNS/nobody/<app>/configs/conf-macros/<stanza>`, after the closed change's saved searches are deleted; a `404` naming the stanza counts as done, and the entry then leaves the record. A delete that fails is kept and retried (`staging_retire_failed`, error), and a delete is logged as `staging_retired`.
+`opentide deploy retire-staging`, with the staging tenant's credentials, removes a change that closed from every `changes` list of the record. A change merged into a base other than the default branch counts as closed. Retire never folds. For a macro whose list became empty:
+
+- when its identity is not an enabled entry of the file on the default branch, the macro is deleted with `DELETE /servicesNS/nobody/<app>/configs/conf-macros/<stanza>`, after the closed change's saved searches are deleted; a `404` naming the stanza counts as done, and the entry then leaves the record. A delete that fails is kept and retried (`staging_retire_failed`, error), and a delete is logged as `staging_retired`;
+- when its identity is an enabled entry of the file on the default branch, the entry stays in the record with an empty `changes` list, and only the production fold moves it into the state file. `staging_cleanup` commits only `.opentide/inflight/**`.
 
 - A macro that another still-open change holds stays on the tenant. So does a macro that an entry still in the record, or a saved search or macro on the tenant, calls (`splunk_macro_in_use`, the check of [Retiring a macro](#retiring-a-macro), read live just before the `DELETE`): it is kept and tried again on the next run.
 - A macro whose `acl.removable` is false is not deleted (`splunk_macro_managed`); a macro opentide created is removable.
-- A macro whose identity is an enabled entry of the file on the default branch is folded, not deleted.
 
 #### Not verified
 
@@ -495,7 +525,7 @@ Fixtures, the `[[macros]]` tables of a `platforms/splunk.toml` whose tenants are
 
 | Version | Date | Notes |
 |---------|------|-------|
-| 1.1 | 2026-12-21 | [Pull-request staging](#pull-request-staging) ([RFC 0041](../../rfcs/0041-pull-request-staging.md); opentidehq/opentide#4228): a pull or merge request run creates, updates, and deletes macros on a staging tenant and records them in `.opentide/inflight/splunk-macros/<tenant>.json`; it binds only to a macro the state file or that record names, and never adopts one by its identity; `splunk_macro_adopted`, `splunk_macro_lookup_failed`; `opentide deploy retire-staging` deletes what a closed, unmerged change created. |
+| 1.1 | 2026-12-21 | [Pull-request staging](#pull-request-staging) ([RFC 0041](../../rfcs/0041-pull-request-staging.md); opentidehq/opentide#4228): a pull or merge request run creates, updates, and deletes macros on a staging tenant and records them in `.opentide/inflight/splunk-macros/<tenant>.json`; it binds only to a macro the state file or that record names, and never adopts one by its identity; `splunk_macro_adopted`, `splunk_macro_lookup_failed`; `opentide deploy retire-staging` deletes what a closed, unmerged change created, and never folds. The inflight record is `splunk.macros.inflight::1.0` (schema, fixtures, `scripts/inflight_name_keyed_fixtures.py`), an entry's `changes` list may be empty, and the production fold moves a merged macro into the state file. A push run without `RELEASE` records nowhere. |
 | 1.0 | 2026-12-18 | Normative: implemented in opentide by #3993 (offline), #3996 (deploy and `opentide sync splunk`) and #3997 (drift), with the fixes #4027, #4029, #4033 and #4034; RFC 0033 accepted. No change to the requirements. The probes recorded below are reflected in the text ([Unverified](#unverified)). |
 | 1.0 (draft) | 2026-12-17 | Draft ([RFC 0033](../../rfcs/0033-splunk-search-macros.md); opentidehq/opentide#3554, #3555): an organisation's Splunk search macros as `[[macros]]` of `platforms/splunk.toml`, each naming its tenants; identity (name, arity, app); resolution through the file, the snapshot and, without a snapshot, the catalogue; validation by expansion; deploy through `configs/conf-macros` with its ACL, before the saved searches; retiring on `--retire-definitions` only; the state file `splunk.macros.state::1.0`; `opentide sync splunk`; the drift kind `splunk_search_macro`. Wire behaviour documented, not probed. |
 | 1.0 (draft) review | 2026-12-18 | Aligned with the implementation review: expansion budget, create confirmation whatever the owner, unreadable state is an error, layers not read, `layered_entry`, drift plan issues are `unreadable`. |

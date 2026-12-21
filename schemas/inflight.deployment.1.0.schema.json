@@ -118,6 +118,200 @@
           "$ref": "#/$defs/changeTenants"
         }
       }
+    },
+    "duplicates": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "description": "Remote rules the fold displaced from the shard, which staging_cleanup deletes. Absent when empty.",
+      "properties": {
+        "sentinel_one": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]*)$"
+            },
+            "description": "Bindings the fold displaced from the shard, sorted by id; deleted by staging_cleanup."
+          }
+        },
+        "crowdstrike": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "description": "Bindings the fold displaced from the shard, sorted by id; deleted by staging_cleanup."
+          }
+        },
+        "sysdig": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "policies"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/decimalId"
+                },
+                "name": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "policies": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "replaces": {
+                  "$ref": "#/$defs/decimalId"
+                },
+                "replaces_name": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "replaces_tuning": {
+                  "const": true
+                },
+                "tuning": {
+                  "const": true
+                }
+              },
+              "dependentRequired": {
+                "replaces": [
+                  "replaces_name"
+                ],
+                "replaces_name": [
+                  "replaces"
+                ],
+                "replaces_tuning": [
+                  "replaces"
+                ]
+              },
+              "if": {
+                "required": [
+                  "tuning"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "policies": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            },
+            "description": "Bindings the fold displaced from the shard, sorted by id; deleted by staging_cleanup."
+          }
+        },
+        "bitdefender": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "description": "Bindings the fold displaced from the shard, sorted by id; deleted by staging_cleanup."
+          }
+        },
+        "google_secops": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^ru_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "description": "Bindings the fold displaced from the shard, sorted by id; deleted by staging_cleanup."
+          }
+        },
+        "graylog": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "description": "Bindings the fold displaced from the shard, sorted by id; deleted by staging_cleanup."
+          }
+        },
+        "exabeam": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "description": "Bindings the fold displaced from the shard, sorted by id; deleted by staging_cleanup."
+          }
+        },
+        "datadog": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "description": "Bindings the fold displaced from the shard, sorted by id; deleted by staging_cleanup."
+          }
+        }
+      }
     }
   },
   "$defs": {
@@ -315,11 +509,10 @@
       },
       "additionalProperties": {
         "type": "array",
-        "minItems": 1,
         "items": {
           "$ref": "#/$defs/change"
         },
-        "description": "Sorted by platform, then number; one entry per change."
+        "description": "Sorted by platform, then number; one entry per change. Empty only for a binding awaiting the production fold."
       }
     }
   }

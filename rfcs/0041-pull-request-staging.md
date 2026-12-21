@@ -89,7 +89,7 @@ Network access was limited to GitHub and package registries. Vendor documentatio
 |----------|----------------------|--------------------|----------------------------------|--------|------------------|
 | `datadog` | Tag `opentide_uuid:<uuid>` | None | `GET /api/v2/security_monitoring/rules`, 100 per page, every page, cap 1000 pages: `ceil(rules/100)` | [spec], [rfc0027] | No |
 | `exabeam` | Description line `opentide: <uuid>` | None (`nameContains` only) | `GET /correlation-rules/v2/rules`, one unpaged answer: 1 | [spec], [code] | No |
-| `graylog` | 7.2 and later: tag `opentide.<uuid>`; 6.3 to 7.1: description paragraph `opentide: <uuid>` | 7.2: `query=tags:opentide` | `GET /api/events/definitions/paginated`, 100 per page, cap 50 pages: 1 for up to 100 tagged definitions on 7.2 | [spec], [rfc0017-V18] | 6.3 to 7.1 only |
+| `graylog` | 7.2 and later: tag `opentide.<uuid>`; 6.3 to 7.1: description paragraph `opentide: <uuid>` | None (the 7.2 filter would hide a pre-upgrade description marker) | `GET /api/events/definitions/paginated`, 100 per page, cap 50 pages: 1 for up to 100 tagged definitions on 7.2 | [spec], [rfc0017-V18] | 6.3 to 7.1 only |
 | `sysdig` | Tag `opentide_uuid:<uuid>`, last of the rule's tags; a tuning carries none and is never adopted | `name=` (how Sysdig lists; the tag decides) | `GET /api/secure/rules/groups?name=<name>`, the call the name check already makes: 1 per rule with no binding, cached by name | [spec], [code] | **Yes** (`tags`) |
 | `bitdefender` | Tag `opentide:<uuid>` | None | `getCustomRulesList` (`type: 1`), 100 per page, cap 500 pages: `pagesCount` | [spec], [code] | No |
 | `sentinel_one` | Description line `opentide: <uuid>` | None sent; `description__contains=opentide:` MAY be added once verified | `GET /web/api/v2.1/cloud-detection/rules`, 100 per page, cursor, cap 100 pages: `ceil(rules/100)` | [s1-ai-siem], [code] | **Yes** (`description`) |
@@ -144,8 +144,9 @@ A platform **adopts** when its spec has a "Pull-request staging" section and the
 
 Rules:
 
-- **Exact match.** The marker field (a whole tag, a whole trimmed description line, a rule-text field's value) equals the expected value, compared by the client, the uuid case-insensitively. A vendor default or Sysdig-managed rule is never adopted.
-- **Server-side filters are an optimisation.** A listing is correct without one; a filter is named only once verified against a tenant or a recording (Graylog's `query=tags:opentide`, finding V18 of RFC 0017), and the client-side match decides. An unverified filter (SentinelOne's `description__contains`, CrowdStrike's FQL) is not sent.
+- **One exact match rule.** The marker field (a whole trimmed tag, the last non-empty description line trimmed, a rule-text field's value) equals the expected value, in the case deploy writes, compared by the client. A candidate already bound to another rule uuid in a shard or record is excluded. A vendor default or Sysdig-managed rule is never adopted.
+- **Server-side filters are an optimisation.** A listing is correct without one; a filter is named only once verified against a tenant or a recording, and the client-side match decides. An unverified filter (SentinelOne's `description__contains`, CrowdStrike's FQL) is not sent. Graylog's `query=tags:opentide`, verified on 7.2.2 (RFC 0017 V18), is dropped too: on 7.2 a definition made before the upgrade carries only the description marker, which the filter would hide.
+- **Listings end on the API's end marker** (a null cursor or token, the page count, a reported total), not on a short page; a shortfall against a total fails the lookup.
 - **Page caps fail the lookup.** A listing that reaches its page cap with more to read is `<platform>_rule_lookup_failed`, never "none found": a partial listing would create a duplicate of every rule it missed.
 - **Order of preference** for a new marker: a tag, then a description line (or a rule-text field such as a YARA-L `meta` entry). The name is never a marker; a platform may list by name and adopt by marker.
 - **One listing per tenant per run**, lazy and cached, is the target; a platform that can only filter per rule (Sysdig, by name) says so. A listing taken to settle an unconfirmed create is taken after the create was sent and replaces the cache.
@@ -163,13 +164,17 @@ Rows of [deployment-state](../specs/deployment-state.md#deploy-decisions), with 
 | 1 | Legacy key | `external_id_in_rule` |
 | 2 | Unreadable shard **or record** | That file's code |
 | 3 | Binding present (**the shard's, else, in a run that cannot persist state, the record's**) | Update, disable, delete |
-| **3b** | **Binding present, remote rule gone, adopting platform, pull-request run** | **Look up, then 4 or 7** |
+| **3b** | **Binding present, remote rule gone, adopting platform, any run** | **Look up, then 4 or 7; the stale id is replaced in the file the run writes** |
+| **3c** | **A shard binding, `DELETION` or a replacement, run cannot persist state** | **`deployment_state_shard_kept` (warning): nothing deleted; a replacement creates the new rule in the record and leaves the shard's** |
 | **4** | **No binding, `DELETION`/`DISABLEMENT`, adopting platform** | **Look up: one, disable or delete it; none, `external_id_missing`** |
 | 4a | No binding, `DELETION`/`DISABLEMENT`, platform does not adopt | `external_id_missing` |
 | 5 | No binding, create, state ignored | `deployment_state_ignored` |
 | 6 | No binding, create, run cannot persist state, **platform does not adopt** | `deployment_state_unpersisted` |
 | **7** | **No binding, create, adopting platform** | **Look up, then create or adopt; record** |
+| 7a | Binding write fails after a create | `deployment_state_write_failed` |
 | 7b | No binding, create, platform does not adopt, otherwise | Create, record |
+
+**A pull-request run never deletes, unbinds, or replaces a shard binding** (row 3c). It cannot publish the shard, so a delete would leave production's shard pointing at a dead id, and a Sysdig rename on a tenant that accepts both strategies would delete the production rule. Only a run that persists state, or the fold's `duplicates`, retires a shard's id.
 
 Where a binding is recorded: a run that can persist state (local, `RELEASE` on a push, `--persist-state-externally`) writes the shard; a pull or merge request run writes the record; any other CI run (a push without `RELEASE`) only logs `external_id_recorded`, and its next run adopts.
 
@@ -215,7 +220,9 @@ Decisions and their reasons:
 - **One file per rule**, as the shard, so concurrent pull requests touching different rules never conflict, and the production job's fold is per file.
 - **Under `.opentide/inflight/`, in a subdirectory.** It is pull-request state like the shards and is published by the same kind of job; shard readers read only the top level ([Research](#how-the-inflight-shards-are-published)), and `generate inflight prune` never removes it. A sibling of `.opentide/states/` was rejected: `.opentide/states/` is what only the production job commits.
 - **The six derived-id platforms are recorded too**, by the address deploy derives (Sentinel analytics rule id, Defender detection-rule id, Splunk saved-search name, HarfangLab rule id, Carbon Black Cloud IOC id, Elastic `rule_id`), and only for a rule the default branch does not hold. They need no lookup, but a closed pull request's new rule must still be removed from staging.
-- **`version`** is the rule's `metadata.version` the change last deployed, which fold compares with the default branch ("caught up"), as `generate inflight prune` does for shards. That works for merge, squash, and rebase merges alike, where comparing commits would not.
+- **Fold only merged changes.** A change leaves a list when the forge reports it merged; `version` (the rule's `metadata.version` the change last deployed) is the fallback when the forge cannot be asked, as `generate inflight prune` does for shards, and works for merge, squash, and rebase merges alike, where comparing commits would not. A version alone never folds a change the forge reports open. Fold runs over every record, not only the push's diff, so a binding left waiting by a closed change is folded by the next production run.
+- **Retire never folds.** `staging_cleanup` commits only `.opentide/inflight/`; a fold there would lose the id. A binding every change of which closed, whose rule is on the default branch, waits in the record with an empty list for the production fold.
+- **`duplicates`.** When the fold finds a different id in the shard, the merged deployment wins and the shard's former binding moves to the record's root `duplicates`, which `staging_cleanup` deletes whatever any change's state. Without it, the displaced id would never be retired and every later lookup would be `<platform>_rule_duplicated`.
 
 Lifecycle:
 
@@ -224,8 +231,8 @@ Lifecycle:
 | Pull-request run creates, adopts, or uses a record binding | `opentide deploy` in `deploy_staging` | The change is added to the binding's list (or its `version` and `recorded_at` refreshed); a delete removes the binding |
 | After the staging deploy, whenever it started | `deploy_staging` (CI requirement 9) | Committed with `[skip ci]` and pushed to the default branch, as `inflight_shards` pushes shards: rebase and retry, replay per binding on conflict |
 | Rerun of the pull request | `opentide deploy` | Read after the shard (the shard wins) |
-| Merge | The production job (CI requirement 2) | **Fold**: a binding whose rule the default branch holds at a version at least its changes' highest moves into the shard (same id: dropped; a different id: kept as a duplicate for retire-staging) |
-| Close without merging | `staging_cleanup` (CI requirement 10) | **Retire**: the change leaves every list; a binding with an empty list is deleted on the tenant (or folded if the default branch holds the rule); kept until the delete succeeds |
+| Merge | The production job (CI requirement 2) | **Fold**, over every record: merged changes leave their lists; a binding with an empty list whose rule the default branch holds moves into the shard (same id: dropped; a different id: the record's wins, the shard's goes to `duplicates`) |
+| Close without merging (or merged into another base) | `staging_cleanup` (CI requirement 10) | **Retire**: the change leaves every list; a binding with an empty list whose rule the default branch does not hold is deleted on the tenant; one whose rule it holds waits for the fold; every `duplicates` entry is deleted; kept until the delete succeeds |
 
 ### 6. Closing without merging: `opentide deploy retire-staging`
 
@@ -234,7 +241,7 @@ A new subcommand, run by a new generated job with the staging environment's cred
 - **GitHub Actions:** `on: pull_request: types: [closed]` with `if: github.event.pull_request.merged == false` runs `opentide deploy retire-staging --change ${{ github.event.pull_request.number }}`; a scheduled run is the backstop. The workflow's other jobs gain `github.event.action != 'closed'`.
 - **GitLab CI and Azure Pipelines** have no merge-request-closed pipeline event; a scheduled run asks the forge which recorded changes closed unmerged (a token that can read merge requests or pull requests). Where it cannot ask, a binding older than `inflight_max_age` whose rule the default branch does not hold is retired as closed; a still-open change recreates its copy on its next run.
 
-Each platform's delete call is in its spec (SentinelOne `DELETE /web/api/v2.1/cloud-detection/rules` with an id filter; CrowdStrike `DELETE /correlation-rules/entities/rules/v1?ids=`; Bitdefender `deleteCustomRule`; Google SecOps `DELETE rules/<id>`; Datadog and Exabeam `DELETE …/rules/<id>`; Graylog `DELETE /api/events/definitions/<id>`; Sysdig leaves the policies, then deletes). A not-found answer counts as deleted. A failure is `staging_retire_failed` (error) and keeps the binding; each success is logged `staging_retired`.
+Each platform's delete call is in its spec (SentinelOne `DELETE /web/api/v2.1/cloud-detection/rules` with an id filter; CrowdStrike `DELETE /correlation-rules/entities/rules/v1?ids=`; Bitdefender `deleteCustomRule`; Google SecOps `DELETE rules/<id>`; Datadog and Exabeam `DELETE …/rules/<id>`; Graylog `DELETE /api/events/definitions/<id>`; Sysdig leaves the policies, then deletes). A not-found answer counts as deleted. A failure is `staging_retire_failed` (error) and keeps the binding; each success is logged `staging_retired`. The six derived-address platforms say in their own "Pull-request staging" sections what retire deletes, and check that the object is opentide's before deleting it (a Splunk saved search of the recorded name that opentide did not write is never deleted).
 
 ### 7. Name-keyed state
 
@@ -244,7 +251,7 @@ Sysdig Falco definitions and Splunk macros are keyed by name, and their state fi
 - an unrecorded entry of the key is refused as today (`sysdig_falco_name_taken`, `splunk_macro_name_taken`), and an append identical to an unrecorded one is `sysdig_falco_entry_duplicated`;
 - a failed read is `sysdig_falco_entry_lookup_failed` / `splunk_macro_lookup_failed`.
 
-The record is therefore needed for both: for ownership on reruns, and for cleanup. Its cost, a stated limitation: a rerun whose record was never published (a fork) finds its own entry, unrecorded, and fails `*_name_taken` on it. The message names the key and the tenant and tells the user to rerun from a branch of the repository, or to delete the entry on the staging tenant and rerun. A Sysdig tuning, which carries no marker, is affected the same way.
+The record is therefore needed for both: for ownership on reruns, and for cleanup. Its cost, a stated limitation: a rerun whose record was never published (a GitLab or Azure fork pipeline given staging credentials, a refused publish; GitHub skips fork pull requests) finds its own entry, unrecorded, and fails `*_name_taken` on it. The message names the key and the tenant and tells the user to rerun from a branch of the repository, or to delete the entry on the staging tenant and rerun. A Sysdig tuning, which carries no marker, is affected the same way.
 
 ### 8. Continuous integration
 
@@ -253,9 +260,52 @@ The record is therefore needed for both: for ownership on reruns, and for cleanu
 | 2 (overlay) | The production job also overlays `.opentide/inflight/deployment/` and folds it before its dry run and deploy |
 | 4, 5 (stage, replay) | The fold is staged and replayed with the shards |
 | **9** (new) | `deploy_staging` overlays the shards and records from the tip, deploys, and whenever the deploy started commits only `.opentide/inflight/deployment/`, `.opentide/inflight/sysdig-falco/`, `.opentide/inflight/splunk-macros/` with `[skip ci]` and pushes as `inflight_shards` does; GitHub `contents: write`. A run that cannot push still deploys, adopting by marker. It never commits `.opentide/states/` |
-| **10** (new) | `staging_cleanup` runs `opentide deploy retire-staging` and publishes as in 9 |
+| **10** (new) | `staging_cleanup` runs `opentide deploy retire-staging` and publishes as in 9; it never folds |
+| Forks | GitHub skips `deploy_staging` for fork pull requests (no secrets there); `pull_request_target` is forbidden; `pull-requests: read` for the forge queries; a refused publish is `staging_record_unpublished` |
+| Git policy | `.opentide/inflight/` MUST be committed; an ignored one is `inflight_record_ignored` |
 
 `.opentide/states/` stays the production job's alone.
+
+### 8a. Concurrency
+
+Four generated jobs write under `.opentide/`: `deploy_staging` (records), `inflight_shards` (inflight shards), the production write-back (shards, and the fold of the records), and `staging_cleanup` (records). The rules, normative in [deployment-state](../specs/deployment-state.md#concurrency):
+
+- Two pull requests on one rule and staging tenant share one id: a run uses the record's binding whichever change made it and adds its change to the list.
+- A rejected push is rebased; a conflict on a record is replayed per binding and per change, change lists merged as a union. Two different ids for one platform and tenant are the only true conflict: this run's id is kept, the other goes to `duplicates`, and `deployment_state_conflict` is reported.
+- A fold that removed a binding while a staging run added a change to it keeps the binding in the record with the new change; it is not a production conflict.
+- `deploy_staging` keeps its single queued lock (GitHub `opentide-deploy-staging`, GitLab `resource_group`, Azure the environment lock). `inflight_shards` writes other paths. The production write-back and `staging_cleanup` both touch records, and replay per binding.
+
+### 8b. Security
+
+`deploy_staging` runs pull-request code in a job whose token can push to the default branch. That is the posture `inflight_shards` already has; this RFC widens the paths, not the trust:
+
+- **Same-repository changes only.** On GitHub a fork's pull request gets no secrets, and the generated job is skipped for it; `pull_request_target`, which would run fork code with a write token and secrets, is forbidden. GitLab and Azure fork pipelines run in the fork's context without the staging credentials.
+- **What it may commit.** Only `.opentide/inflight/deployment/`, `.opentide/inflight/sysdig-falco/`, `.opentide/inflight/splunk-macros/`, never `.opentide/states/` or a rule file. A person who can open a same-repository pull request can already push branches; what they gain is writing a record, whose effect is bounded: production reads a record binding only through the fold, after merge, and `staging_cleanup` deletes only on staging credentials.
+- **A refused publish is loud.** Branch protection that refuses the bot's `[skip ci]` commit fails the job with `staging_record_unpublished` and its remedy.
+
+### 8c. Worked example
+
+A rule `00000000-0000-4000-8003-000000000041`, new in pull request 41, deployed to SentinelOne tenant `s1-staging` (illustrative ids).
+
+**Open, rerun, merge.**
+
+| Step | What runs | Tenant | Record `.opentide/inflight/deployment/…041.json` | Shard |
+|------|-----------|--------|------------------------------------------------|-------|
+| 1. PR 41 opens | `deploy_staging`: no binding; lookup finds none; create | rule `4241`, description ends `opentide: 00000000-…041` | `platforms.sentinel_one.s1-staging = "4241"`; `changes…= [#41, version 1]`; published | none |
+| 2. PR 41 rerun, version 2 | reads the record binding; `PUT 4241` | `4241` updated | `#41` refreshed to version 2 | none |
+| 3. PR 41 merges | production run folds: #41 merged, list empty, rule on the default branch, shard has none | unchanged (a `PREVIEW`-only tenant is not deployed by production) | binding removed; file deleted | `platforms.sentinel_one.s1-staging = "4241"` |
+| 4. Next PR touching the rule | reads the shard binding | `4241` updated | `#57` is not added (the shard wins; nothing recorded) | `4241` |
+
+**Open, close.**
+
+| Step | What runs | Tenant | Record |
+|------|-----------|--------|--------|
+| 1. PR 41 opens | create | `4241` | `"4241"`, `[#41]` |
+| 2. PR 57 also deploys the rule | reads the record binding; `PUT 4241` | `4241` at PR 57's version | `[#41, #57]` |
+| 3. PR 41 closes unmerged | `staging_cleanup` | unchanged | `[#57]`: the binding is still held |
+| 4. PR 57 closes unmerged | `staging_cleanup`: list empty, rule not on the default branch; `DELETE` with an `ids` filter | `4241` gone | binding removed; file deleted; `staging_retired` |
+
+A lost record (a refused publish) changes step 2 of the first table into a listing that adopts `4241` by its marker, `sentinel_one_rule_adopted`.
 
 ### 9. Diagnostics
 
@@ -267,6 +317,9 @@ The record is therefore needed for both: for ownership on reruns, and for cleanu
 | `sysdig_falco_entry_adopted`, `_duplicated`, `_lookup_failed`; `splunk_macro_adopted`, `_lookup_failed` | as above | deploy |
 | `staging_retired` | log record | retire-staging |
 | `staging_retire_failed` | error | retire-staging |
+| `deployment_state_shard_kept` | warning | deploy (row 3c) |
+| `staging_record_unpublished` | error | staging job, `staging_cleanup` |
+| `inflight_record_ignored` | error | staging job, `staging_cleanup` |
 | `deployment_state_unpersisted` | error, now only on a platform that does not adopt | deploy |
 | `deployment_state_shape`, `_uuid_mismatch`, `_platform` | error, also for the record | validate, deploy |
 
@@ -281,16 +334,19 @@ Part of #4229, landed with this change or right after it: the [platform-rfc skil
 | Fixture | Proves |
 |---------|--------|
 | `fixtures/inflight/deployment/valid/00000000-0000-4000-8003-000000000041.json` | A record binding every platform the record takes, two changes on one binding, in writer form |
-| `fixtures/inflight/deployment/invalid/*.json` (11) | Wrong schema, filename mismatch, unknown platform, a binding breaking its pattern, a binding with no change and the reverse, empty, repeated, unsorted change lists, a bad change platform, a blank derived address |
+| `fixtures/inflight/deployment/valid/00000000-0000-4000-8003-000000000042.json` | A binding awaiting the fold (empty change list) and a `duplicates` entry |
+| `fixtures/inflight/deployment/invalid/*.json` (12) | Wrong schema, filename mismatch, unknown platform, a binding breaking its pattern, a binding with no change and the reverse, repeated and unsorted change lists, a bad change platform, a blank derived address, an empty or unsorted `duplicates` list |
+| `fixtures/inflight/sysdig-falco/`, `fixtures/inflight/splunk-macros/` | The name-keyed records (`sysdig.falco.inflight::1.0`, `splunk.macros.inflight::1.0`) |
 | `fixtures/platforms/graylog/*-6.3*.create.api.json`, `*-7.0*`, `*-7.1*` | The Graylog description marker on versions without tags |
+| `fixtures/platforms/graylog/*-7.2*.api.json` | The Graylog marker tag first, so the 64-tag cut never drops it |
 | `fixtures/drift/sentinel_one/` | SentinelOne descriptions end with the marker line |
 | `fixtures/platforms/sysdig/rule-sysdig-complete-1.1.*.json`, `rule-sysdig-minimal-1.1.create.api.json` | The Sysdig marker tag, last of the tags; the tuning golden carries none |
 
-`scripts/inflight_deployment_fixtures.py` and `scripts/test_inflight_deployment_fixtures.py` check them. The per-platform tests (`test_platform_*.py`) check each spec's codes.
+`scripts/inflight_deployment_fixtures.py`, `scripts/inflight_name_keyed_fixtures.py` and their tests check them. `scripts/test_rfc_0041.py` checks that every adopting platform's "Pull-request staging" section names its three codes, its cap failing closed, and its delete call, and that the six derived-address platforms have a section.
 
 ### 12. Upgrade
 
-Nothing to migrate: shards are unchanged and the record starts empty.
+Nothing to migrate: shards are unchanged and the record starts empty. There is no gate: refusing staging creates until the workflow is regenerated would bring the bug back for every user who has not regenerated. A new binary under an old workflow creates idempotently through adoption, but publishes no record and runs no cleanup, so staging copies of closed pull requests stay; `opentide setup ci --check` and `opentide doctor` warn when the workflow lacks `staging_cleanup` or the staging job's publish step.
 
 1. Upgrade opentide and rerun `opentide setup ci`: the staging job gains write access and the publish step, and `staging_cleanup` is added (GitHub: the `closed` pull-request event; GitLab and Azure: a schedule, and a token that can read merge or pull requests if retire-staging is to ask the forge).
 2. On SentinelOne, CrowdStrike, Sysdig, and Graylog 6.3 to 7.1, the first deploy after upgrading adds the marker to every rule it updates. A rule deployed before carries no marker until then, so a pull-request run cannot adopt a copy made before the upgrade; it has a binding in the shard anyway, so no lookup happens for it. Drift reports those rules' descriptions as different until the next deploy.
@@ -311,9 +367,12 @@ Nothing to migrate: shards are unchanged and the record starts empty.
 | Two open pull requests edit one rule | They share the remote rule through the marker or the record; `changes` lists both; the copy is deleted only when the last closes unmerged; the tenant holds the last run's version, as drift already expects of `PREVIEW` tenants |
 | A tenant accepts both strategies | A production run adopts the pull request's copy into the shard; fold then drops the same id from the record. The existing lock and warning rules of [workspace](../specs/workspace.md#tenants-that-accept-both-strategies) are unchanged |
 | A person copies a rule including its marker | `<platform>_rule_duplicated`: nothing is written until a person removes one |
-| A server-side filter tokenises or narrows wrongly | The client re-checks exactly; a platform that cannot trust a filter reads every rule (CrowdStrike, Google SecOps) |
+| A server-side filter tokenises or narrows wrongly | No unverified filter is sent; every listing reads every rule and the client matches exactly |
 | A renamed Sysdig rule with its record lost | The old-name copy is orphaned and retire-staging cannot see it; the platform spec states it |
 | The forge cannot be asked whether a change closed | Age-based retirement after `inflight_max_age`, as stale shards |
+| A pull-request run deletes or replaces production's rule on a tenant that accepts both strategies | Row 3c: a run that cannot persist state never deletes, unbinds, or replaces a shard binding |
+| A push run without `RELEASE` (a branch pipeline) deploys to staging | It records nothing and nothing retires its copies: a stated limitation; setup generates staging deploys on pull and merge requests only |
+| An unpaged listing (Exabeam) is silently capped by the server | Stated in the platform spec: a count or paging member that disagrees fails the lookup; otherwise an accepted, unverified risk |
 
 ## Alternatives
 
@@ -349,8 +408,13 @@ Per platform, on recorded HTTP fixtures (cassettes) in opentide, with `GITHUB_AC
 4. Two matches fail `<platform>_rule_duplicated` with no write.
 5. A failed listing (a `500` after retries, an unreadable answer, past the page cap) creates nothing: `<platform>_rule_lookup_failed`.
 6. `DISABLEMENT` and `DELETION` with no binding adopt and disable or delete; none found is `external_id_missing`.
-7. Fold: a merged change's binding moves into the shard; a different id stays for retire.
-8. Retire: a closed change's only binding is deleted and removed; a binding shared with an open change is kept; a failed delete keeps the binding with `staging_retire_failed`.
+7. Fold: a merged change's binding moves into the shard; a different id in the shard is displaced into `duplicates`; a binding still held by an open change stays; a change the forge reports open is never folded on version alone.
+8. Retire: a closed change's only binding is deleted and removed; a binding shared with an open change is kept; a binding whose rule is on the default branch waits with an empty list; `duplicates` are deleted; a failed delete keeps the binding with `staging_retire_failed`.
+10. Reopen: a pull request closed (copy deleted) and reopened creates one new copy; one closed while its copy's delete failed adopts the surviving copy by marker.
+11. Two pull requests creating the same rule at once: the second adopts the first's copy (or, before the first's listing shows it, the replay of their records finds two ids, keeps one, moves the other to `duplicates`, and reports `deployment_state_conflict`).
+12. A Sysdig rename in a pull request on a tenant that accepts both strategies: the new rule is created and recorded, the shard's rule is left (`deployment_state_shard_kept`), and after merge the fold displaces the old id into `duplicates` and `staging_cleanup` deletes it.
+13. A stacked pull request (based on another pull request's branch) that merges into its base: retire treats it as closed; its base's pull request keeps the copy if it lists it.
+14. A `DELETION` in a pull request of a rule the shard binds sends nothing (`deployment_state_shard_kept`).
 9. A plugin (non-adopting) platform still refuses with `deployment_state_unpersisted`.
 
 Against real tenants (the unresolved questions): a SentinelOne site with two rules whose descriptions contain `opentide:`; a CrowdStrike tenant listing more than 100 rules; a Google SecOps instance comparing BASIC and FULL; the Graylog Docker stacks for 6.3, 7.0, 7.1, 7.2; a GravityZone tenant with a partner child company. In each: create from a pull request, rerun with the record deleted, close unmerged, and check the tenant holds no copy.

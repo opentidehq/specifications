@@ -9,6 +9,7 @@ compilation), so a golden cannot drift from the text.
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 import tomllib
@@ -129,9 +130,9 @@ def gl_priority(rule: dict[str, Any], version: tuple[int, int, int]) -> int:
 def gl_tags(rule: dict[str, Any], setup: dict[str, Any]) -> list[str]:
     block = rule["configurations"]["graylog"]
     candidates = [
+        f"opentide.{rule['metadata']['uuid']}",
         *(graylog_list(block.get("tags")) or []),
         "opentide",
-        f"opentide.{rule['metadata']['uuid']}",
         *(graylog_list(setup.get("tags")) or []),
     ]
     tags: list[str] = []
@@ -265,6 +266,13 @@ class SpecShapeTests(unittest.TestCase):
         self.assertIn("status: normative", text)
         self.assertEqual(re.findall(r"^## (.+)$", text, flags=re.MULTILINE), SECTIONS)
 
+    def test_marker_rules_in_the_spec(self) -> None:
+        text = _read(SPEC)
+        self.assertIn("1. the marker `opentide.<metadata.uuid>`;", text)
+        self.assertIn("graylog_rule_duplicated", text)
+        self.assertIn("`total`", text)
+        self.assertIn("duplicates", text)
+
     def test_constraint_and_advisory_tables(self) -> None:
         text = _read(SPEC)
         section = text[text.index("### Constraints") : text.index("Every implementation reports each code")]
@@ -367,11 +375,16 @@ class GoldenTests(unittest.TestCase):
         self.assertIn("attack_techniques", v63["field_spec"])
         self.assertNotIn("attack_techniques", v72["field_spec"])
         self.assertEqual(v72["tactics_techniques"], ["T1059.001", "T1566.001", "TA0001", "TA0002"])
-        self.assertEqual(v72["tags"][:2], ["office", "initial-access"])
         uuid = rule["metadata"]["uuid"].lower()
+        self.assertEqual(v72["tags"][:3], [f"opentide.{uuid}", "office", "initial-access"])
         self.assertTrue(v63["description"].endswith(f"\n\nopentide: {uuid}"))
         self.assertNotIn("opentide: ", v72["description"])
-        self.assertIn(f"opentide.{uuid}", v72["tags"])
+        self.assertEqual(v72["tags"].index(f"opentide.{uuid}"), 0)
+        many = copy.deepcopy(rule)
+        many["configurations"]["graylog"]["tags"] = [f"t{i}" for i in range(80)]
+        cut = gl_tags(many, setup)
+        self.assertEqual(len(cut), 64)
+        self.assertEqual(cut[0], f"opentide.{uuid}")
         filter_rule = _rule("rule-graylog-filter-1.1.yaml")
         self.assertEqual(build(filter_rule, setup, "6.3.5", "create")["body"]["priority"], 1)
         self.assertEqual(build(filter_rule, setup, "7.1.12", "create")["body"]["entity"]["priority"], 0)
