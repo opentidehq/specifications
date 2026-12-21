@@ -53,7 +53,7 @@ An RFC that adds or reworks a platform also follows the [platform-rfc skill](htt
 | [0034](0034-deploy-verification.md) | Deploy verification: read each rule back after a deploy writes it | accepted |
 | [0035](0035-sentinelone-s1ql-language.md) | SentinelOne: S1QL 2.0 is the language of a STAR rule query, and a `system: sentinel_one` hunt is PowerQuery | accepted |
 | [0036](0036-sigma-language.md) | Sigma language and its HarfangLab dialect | draft |
-| [0040](0040-query-contracts.md) | Query contracts: rules state what their queries must do, proved against every platform block | draft |
+| [0040](0040-query-contracts.md) | Query contracts: rules state what their queries must detect, and opentide proves it | draft |
 
 ## Numbering
 
