@@ -462,7 +462,7 @@
     },
     "change": {
       "type": "object",
-      "description": "A pull or merge request that holds the binding: it created or adopted the remote rule, or a later run of it used the recorded binding.",
+      "description": "A pull or merge request that holds the binding: it created or adopted the remote rule, or a later run of it used the recorded binding. merged is true once it merged into the default branch (set by the production fold).",
       "required": [
         "platform",
         "number",
@@ -499,6 +499,11 @@
           "type": "string",
           "format": "date-time",
           "description": "When this change last deployed to the tenant."
+        },
+        "merged": {
+          "type": "boolean",
+          "const": true,
+          "description": "Present, and true, once the change merged into the default branch; set by the production fold. Absent while the change is open."
         }
       }
     },
@@ -512,7 +517,8 @@
         "items": {
           "$ref": "#/$defs/change"
         },
-        "description": "Sorted by platform, then number; one entry per change. Empty only for a binding awaiting the production fold."
+        "description": "Sorted by platform, then number; one entry per change, open or merged into the default branch. Never empty: a binding no change holds is deleted by retire-staging.",
+        "minItems": 1
       }
     }
   }

@@ -93,9 +93,9 @@ For SentinelOne and CrowdStrike, update, disablement, and deletion require the t
 
 | Strategy | Binding present | No binding |
 |----------|-----------------|------------|
-| `PREVIEW`, `RELEASE` | Update the remote rule | Create and record the returned id; refused with `deployment_state_ignored` when the shard directory is gitignored, and with `deployment_state_unpersisted` in a CI run other than a `RELEASE` run on a push |
-| `DISABLEMENT` | Update the remote rule as disabled; keep the binding | `external_id_missing` (warning), no vendor call |
-| `DELETION` | Delete the remote rule, then remove the binding | `external_id_missing` (warning), no vendor call |
+| `PREVIEW`, `RELEASE` | Update the remote rule | Look up by marker: adopt one match, create when none, fail on several or a failed lookup; record the id in the shard, or, in a pull or merge request run, the inflight id record (row 7). Refused with `deployment_state_ignored` when the shard directory is gitignored; `deployment_state_unpersisted` only for a platform that does not adopt, in a CI run other than a `RELEASE` run on a push (row 6) |
+| `DISABLEMENT` | Update the remote rule as disabled; keep the binding | Look up by marker: disable one match and record its binding; none, `external_id_missing` (warning), no write (row 4) |
+| `DELETION` | Delete the remote rule, then remove the binding; in a pull or merge request run, a shard binding on a tenant that accepts `RELEASE` is kept and nothing is sent (`deployment_state_shard_kept`, row 3c) | Look up by marker: delete one match; none, `external_id_missing` (warning), no write (row 4) |
 | `INERT` | Not deployed | Not deployed |
 
 A rule that carries `rule_id`, `rule_id_bundle`, or `rule_id::<tenant>` on any platform block is refused before any platform client is built (`external_id_in_rule`). Deploy continues with independent rules and exits 1 when any selected rule reported an error. The strategies themselves are unchanged. Microsoft Defender, Sentinel, Splunk, HarfangLab, Carbon Black Cloud, and Elastic address rules without a vendor-assigned id and never use deployment state. Microsoft Defender's rule id is `metadata.uuid`: an update that finds no rule creates it ([microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#deploy)).

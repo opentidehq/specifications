@@ -68,10 +68,11 @@
         "changes": {
           "type": "array",
           "uniqueItems": true,
+          "minItems": 1,
           "items": {
             "$ref": "#/$defs/change"
           },
-          "description": "Sorted by platform, then number; one item per change. May be empty: an entry awaiting the production fold, or a Sysdig append that retire-staging keeps."
+          "description": "Sorted by platform, then number; one item per change. Never empty: an entry whose last holder closed unmerged is deleted."
         }
       }
     },
@@ -108,6 +109,10 @@
           "type": "string",
           "format": "date-time",
           "description": "When this change last deployed to the tenant."
+        },
+        "merged": {
+          "const": true,
+          "description": "Set by the production fold once this change merged into the default branch. Only true is valid; absent means the change is open."
         }
       }
     }

@@ -57,10 +57,10 @@ class FixtureTests(unittest.TestCase):
             self.assertEqual(record_codes(platform, path.name, text), [])
             self.assertEqual(writer_problems(text), [])
 
-    def test_valid_fixtures_show_an_empty_change_list(self) -> None:
+    def test_valid_fixtures_show_a_merged_change(self) -> None:
         for platform, config in PLATFORMS.items():
             doc = json.loads((config["dir"] / "valid" / config["valid"]).read_text(encoding="utf-8"))
-            self.assertTrue(any(e["changes"] == [] for e in doc["entries"]), platform)
+            self.assertTrue(any(c.get("merged") is True for e in doc["entries"] for c in e["changes"]), platform)
 
     def test_sysdig_valid_fixture_shows_duplicates_and_an_entry_without_version(self) -> None:
         config = PLATFORMS["sysdig-falco"]
@@ -106,11 +106,20 @@ class SharedRuleTests(unittest.TestCase):
         for platform, doc in self._both():
             self.assertEqual(_codes(platform, doc), set(), platform)
 
-    def test_empty_change_list_is_valid(self) -> None:
+    def test_empty_change_list_is_invalid(self) -> None:
         for platform, doc in self._both():
             doc = copy.deepcopy(doc)
             doc["entries"][0]["changes"] = []
+            self.assertEqual(_codes(platform, doc), SHAPE, platform)
+
+    def test_merged_flag_is_only_true(self) -> None:
+        for platform, doc in self._both():
+            doc = copy.deepcopy(doc)
+            doc["entries"][0]["changes"][0]["merged"] = True
             self.assertEqual(_codes(platform, doc), set(), platform)
+            for bad in (False, "true", 1):
+                doc["entries"][0]["changes"][0]["merged"] = bad
+                self.assertEqual(_codes(platform, doc), SHAPE, (platform, bad))
 
     def test_changes_member_is_required(self) -> None:
         for platform, doc in self._both():
@@ -164,7 +173,7 @@ class SharedRuleTests(unittest.TestCase):
 
 class SysdigTests(unittest.TestCase):
     def _entry(self, kind: str, name: str, append: bool, id: str = "1") -> dict:
-        return {"append": append, "changes": [], "id": id, "kind": kind, "name": name}
+        return {"append": append, "changes": [_change(1)], "id": id, "kind": kind, "name": name}
 
     def test_entries_sorted_by_kind_name_append(self) -> None:
         ordered = [self._entry("list", "b", False), self._entry("macro", "a", False), self._entry("macro", "a", True, "2")]
@@ -212,7 +221,7 @@ class SysdigTests(unittest.TestCase):
 
 class SplunkTests(unittest.TestCase):
     def _entry(self, app: str, name: str, arity: int) -> dict:
-        return {"app": app, "arity": arity, "changes": [], "name": name, "owner": "nobody", "sharing": "app"}
+        return {"app": app, "arity": arity, "changes": [_change(1)], "name": name, "owner": "nobody", "sharing": "app"}
 
     def test_entries_sorted_by_app_name_arity(self) -> None:
         ordered = [self._entry("a", "m", 0), self._entry("a", "m", 2), self._entry("b", "a", 0)]

@@ -37,6 +37,8 @@ EXPECTED_INVALID_RECORDS = {
     "unsorted-changes.json": (_VALID_NAME, "deployment_state_shape"),
     "change-bad-platform.json": (_VALID_NAME, "deployment_state_shape"),
     "derived-blank-address.json": (_VALID_NAME, "deployment_state_shape"),
+    "empty-changes.json": (_VALID_NAME, "deployment_state_shape"),
+    "merged-false.json": (_VALID_NAME, "deployment_state_shape"),
 }
 
 

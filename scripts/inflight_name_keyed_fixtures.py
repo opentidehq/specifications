@@ -48,6 +48,8 @@ EXPECTED_INVALID = {
         "duplicate-key.json": (_SYSDIG, "deployment_state_shape"),
         "entry-missing-id.json": (_SYSDIG, "deployment_state_shape"),
         "entry-without-changes.json": (_SYSDIG, "deployment_state_shape"),
+        "entry-empty-changes.json": (_SYSDIG, "deployment_state_shape"),
+        "merged-false.json": (_SYSDIG, "deployment_state_shape"),
         "duplicate-id-in-entries.json": (_SYSDIG, "deployment_state_shape"),
         "unsorted-duplicates.json": (_SYSDIG, "deployment_state_shape"),
     },
@@ -61,6 +63,8 @@ EXPECTED_INVALID = {
         "unsorted-entries.json": (_SPLUNK, "deployment_state_shape"),
         "duplicate-key.json": (_SPLUNK, "deployment_state_shape"),
         "entry-without-changes.json": (_SPLUNK, "deployment_state_shape"),
+        "entry-empty-changes.json": (_SPLUNK, "deployment_state_shape"),
+        "merged-false.json": (_SPLUNK, "deployment_state_shape"),
         "duplicates-key.json": (_SPLUNK, "deployment_state_shape"),
     },
 }

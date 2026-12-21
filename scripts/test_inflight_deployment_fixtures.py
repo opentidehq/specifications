@@ -85,12 +85,19 @@ class InflightRecordReaderTests(unittest.TestCase):
         extra = {"datadog": {"dd": [_change(1)], "dd2": [_change(1)]}}
         self.assertEqual(_codes(_record(platforms, extra)), {"deployment_state_shape"})
 
-    def test_an_empty_change_list_awaits_the_fold(self) -> None:
-        """D1: a binding every change of which closed, while the default branch holds the rule."""
-        self.assertEqual(_codes(_record({"datadog": {"dd": "x"}}, {"datadog": {"dd": []}})), set())
+    def test_an_empty_change_list_is_invalid(self) -> None:
+        """V1: a binding no open or merged change holds is deleted by retire, never kept."""
+        self.assertEqual(_codes(_record({"datadog": {"dd": "x"}}, {"datadog": {"dd": []}})), {"deployment_state_shape"})
+
+    def test_merged_is_only_true(self) -> None:
+        merged = _change(1)
+        merged["merged"] = True
+        self.assertEqual(_codes(_record({"datadog": {"dd": "x"}}, {"datadog": {"dd": [merged]}})), set())
+        merged["merged"] = False
+        self.assertEqual(_codes(_record({"datadog": {"dd": "x"}}, {"datadog": {"dd": [merged]}})), {"deployment_state_shape"})
 
     def test_duplicates_are_bindings_sorted_by_id(self) -> None:
-        record = _record({"sentinel_one": {"s1": "42"}}, {"sentinel_one": {"s1": []}})
+        record = _record({"sentinel_one": {"s1": "42"}}, {"sentinel_one": {"s1": [_change(1)]}})
         record["duplicates"] = {"sentinel_one": {"s1": ["10", "9"]}}
         self.assertEqual(_codes(record), set())  # "10" < "9" as text
         record["duplicates"] = {"sentinel_one": {"s1": ["9", "10"]}}

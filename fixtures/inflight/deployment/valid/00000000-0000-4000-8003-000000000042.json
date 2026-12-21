@@ -1,7 +1,16 @@
 {
   "changes": {
     "sentinel_one": {
-      "s1-staging": []
+      "s1-staging": [
+        {
+          "merged": true,
+          "number": 40,
+          "platform": "github",
+          "recorded_at": "2026-12-20T09:00:00+00:00",
+          "url": "https://github.com/example/detections/pull/40",
+          "version": 3
+        }
+      ]
     }
   },
   "duplicates": {

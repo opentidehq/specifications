@@ -94,12 +94,24 @@ class DeploymentStateTests(unittest.TestCase):
 
     def test_review_rules_are_normative(self) -> None:
         self.assertIn("| 3c |", self.text)
-        self.assertIn("retire never folds", self.text)
+        self.assertIn("Retire never folds and never writes a shard", self.text)
         self.assertIn("in the case deploy writes", self.text)
         self.assertIn("A name is never a marker", self.text)
         self.assertIn("MUST NOT be read as a complete listing or as \"none found\"", self.text)
         for code in ("deployment_state_shard_kept", "staging_record_unpublished", "inflight_record_ignored"):
             self.assertIn(f"| `{code}` |", self.text)
+
+    def test_second_review_rules_are_normative(self) -> None:
+        """The organising rule, the merged flag, no fold for PREVIEW-only tenants, duplicates excluded."""
+        self.assertIn("**The shard is the state of the tenants production deploys; the record is the state of the tenants only `PREVIEW` reaches.**", self.text)
+        self.assertIn("| `changes…[].merged` | boolean | no |", self.text)
+        self.assertIn("A binding on a `PREVIEW`-only tenant is never folded", self.text)
+        self.assertIn("whether or not the default branch holds the rule: after the [ownership check]", self.text)
+        self.assertIn("##### The ownership check", self.text)
+        self.assertIn("or listed under any record's `duplicates`, is not a candidate", self.text)
+        self.assertIn("never from the pull request's merge ref", self.text)
+        self.assertIn("**Production reads the records for ownership.**", self.text)
+        self.assertIn("Binding from the shard on a tenant that accepts `RELEASE`", self.text)
 
     def test_rows_are_in_order(self) -> None:
         rows = re.findall(r"^\| (\d+[a-c]?) \|", self.text, flags=re.MULTILINE)
