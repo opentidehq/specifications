@@ -1,6 +1,6 @@
 ---
 spec: platforms
-version: "1.26"
+version: "1.27"
 schema_id: null
 status: normative
 supersedes: null
@@ -180,7 +180,7 @@ All bundled platforms default to `enabled = false`. Enable one by setting `enabl
 
 ### External rule ids
 
-Platform blocks MUST NOT contain vendor-assigned external identifiers. SentinelOne, CrowdStrike, Sysdig, Bitdefender, Graylog, Exabeam, Google SecOps, and Datadog use the committed deployment-state shard defined in [deployment-state.md](../deployment-state.md). Microsoft Defender, Sentinel, HarfangLab, and Elastic use `metadata.uuid`; Carbon Black Cloud uses `metadata.uuid` for the IOC and the title for the report; Splunk uses its saved-search identity.
+Platform blocks MUST NOT contain vendor-assigned external identifiers. SentinelOne, CrowdStrike, Sysdig, Bitdefender, Graylog, Exabeam, Google SecOps, and Datadog use the committed deployment-state shard defined in [deployment-state.md](../deployment-state.md), and so does a HarfangLab YARA file. Microsoft Defender, Sentinel, a HarfangLab Sigma rule, and Elastic use `metadata.uuid`; Carbon Black Cloud uses `metadata.uuid` for the IOC and the title for the report; Splunk uses its saved-search identity.
 
 | Platform | How deploy addresses the remote rule | Where a vendor id lives |
 |----------|--------------------------------------|-------------------------|
@@ -190,7 +190,7 @@ Platform blocks MUST NOT contain vendor-assigned external identifiers. SentinelO
 | `sentinel_one` | SentinelOne-assigned STAR rule id | `.opentide/states/deployment/<uuid>.json` |
 | `carbon_black_cloud` | `metadata.uuid` on the IOC; title on the report | Nowhere |
 | `crowdstrike` | CrowdStrike-assigned correlation rule id | `.opentide/states/deployment/<uuid>.json` |
-| `harfanglab` | `metadata.uuid` on the Sigma rule and the YARA meta `id` | Nowhere |
+| `harfanglab` | Sigma: `metadata.uuid`. YARA file: the HarfangLab-assigned id of the create answer ([harfanglab-1.0](harfanglab-1.0.md#yara-files)) | Nowhere for a Sigma rule; `.opentide/states/deployment/<uuid>.json` for a YARA file |
 | `elastic` | `metadata.uuid` is the Kibana `rule_id`, in every tenant and space | Nowhere |
 | `sysdig` | Sysdig-assigned Falco rule id, with the policy ids deploy added it to | `.opentide/states/deployment/<uuid>.json` |
 | `bitdefender` | GravityZone-assigned custom rule id (24 hex) | `.opentide/states/deployment/<uuid>.json` |
@@ -299,3 +299,4 @@ Vocabulary files are not platform configuration. See [configuration.md](../confi
 | 1.24 | 2026-12-18 | `migrate-state` moves the legacy ids of every platform that keeps ids, not only SentinelOne and CrowdStrike ([deployment-state](../deployment-state.md#migration) 1.20, [opentide#4047](https://github.com/opentidehq/opentide/pull/4047)). |
 | 1.26 | 2026-12-19 | HarfangLab Sigma is checked offline against the [Sigma language](../languages/sigma-1.0.md) under its `harfanglab` dialect ([harfanglab-1.0](harfanglab-1.0.md#sigma-language-and-dialect) 1.10, [RFC 0036](../../rfcs/0036-sigma-language.md), draft): the footnote, the `--live` note, and the static-validation bar no longer say Sigma is not checked. `can_validate` stays `false`. |
 | 1.25 | 2026-12-19 | SentinelOne's detection language is [S1QL 2.0](../languages/s1ql-1.0.md), checked offline by the analysis engine; the `--live` PowerQuery run is an approximation of STAR rule creation ([sentinel-one-1.0](sentinel-one-1.0.md#query-validation), [RFC 0035](../../rfcs/0035-sentinelone-s1ql-language.md)). |
+| 1.27 | 2026-12-21 | HarfangLab: a YARA file's id is the one the tenant assigns, kept in deployment state; a Sigma rule stays addressed by `metadata.uuid` ([harfanglab-1.0](harfanglab-1.0.md) 1.11, [RFC 0042](../../rfcs/0042-harfanglab-sources-and-yara-ids.md)). |

@@ -2,6 +2,32 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-harfanglab 1.11
+
+- Source ids per kind, [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#tenant-setup) ([RFC 0042](rfcs/0042-harfanglab-sources-and-yara-ids.md), draft; [opentidehq/opentide#4207](https://github.com/opentidehq/opentide/issues/4207)): `sigma_source_id` and `yara_source_id` in `[tenants.setup]`, and one kind's source id is never sent with the other. `source_id` is deprecated: the fallback for a kind with no key, with the warning `harfanglab_source_id_deprecated`.
+- YARA file ids, [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-files) ([opentidehq/opentide#4194](https://github.com/opentidehq/opentide/issues/4194)): the id is the one the tenant's create answer gives, kept in deployment state; update, read-back and delete address it; a file with no recorded id is found by a complete lookup by source and name; a delete is "already gone" only for the recorded id's 404 or an empty complete lookup. The YARA body sends `block_on_agent` and `quarantine_on_agent` and not `enabled` ([opentidehq/opentide#4209](https://github.com/opentidehq/opentide/issues/4209)).
+- Drift read-back, [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#drift-read-back): members compared per kind, `enabled` not compared for a YARA file, `content` compared without its final newlines ([opentidehq/opentide#4208](https://github.com/opentidehq/opentide/issues/4208)). The fixtures follow.
+
+## deployment-state 1.21
+
+- `harfanglab` is state-backed for YARA files ([specs/deployment-state.md](specs/deployment-state.md#harfanglab-yara-files), [RFC 0042](rfcs/0042-harfanglab-sources-and-yara-ids.md)): the create answer's `id`, verbatim, under `platforms.harfanglab.<tenant>`; the shard JSON Schema and the valid fixtures follow. A Sigma rule keeps no state. A YARA file with no binding is found by a complete lookup, the one exception to "no rediscovery".
+
+## drift 1.16
+
+- HarfangLab reads a YARA file at its recorded id, compares the members per kind, and compares `content` without its final newlines ([specs/drift.md](specs/drift.md), [harfanglab-1.0](specs/platforms/harfanglab-1.0.md#drift-read-back) 1.11).
+
+## deployment 1.15
+
+- HarfangLab YARA files are retired by their recorded id ([specs/deployment.md](specs/deployment.md)).
+
+## platforms 1.27
+
+- HarfangLab's identity row: Sigma by `metadata.uuid`, a YARA file by the id the tenant assigns, kept in deployment state ([specs/platforms/index.md](specs/platforms/index.md)).
+
+## validation 1.38
+
+- The advisory `harfanglab_source_id_deprecated` (warning) joins [platform advisories](specs/validation.md#platform-advisories). It never fails a run. No constraint code is added.
+
 ## validation 1.37
 
 - The S1QL OCSF hint `s1ql_ocsf_field` joins [language diagnostics](specs/validation.md#language-diagnostics) ([s1ql-1.2](specs/languages/s1ql-1.0.md), [opentidehq/opentide#4141](https://github.com/opentidehq/opentide/issues/4141)). It is a hint: it never fails a run. No constraint code is added.

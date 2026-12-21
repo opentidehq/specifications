@@ -1,6 +1,6 @@
 ---
 spec: deployment
-version: "1.14"
+version: "1.15"
 schema_id: null
 status: normative
 supersedes: null
@@ -98,7 +98,7 @@ For SentinelOne and CrowdStrike, update, disablement, and deletion require the t
 | `DELETION` | Delete the remote rule, then remove the binding | `external_id_missing` (warning), no vendor call |
 | `INERT` | Not deployed | Not deployed |
 
-A rule that carries `rule_id`, `rule_id_bundle`, or `rule_id::<tenant>` on any platform block is refused before any platform client is built (`external_id_in_rule`). Deploy continues with independent rules and exits 1 when any selected rule reported an error. The strategies themselves are unchanged. Microsoft Defender, Sentinel, Splunk, HarfangLab, Carbon Black Cloud, and Elastic address rules without a vendor-assigned id and never use deployment state. Microsoft Defender's rule id is `metadata.uuid`: an update that finds no rule creates it ([microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#deploy)).
+A rule that carries `rule_id`, `rule_id_bundle`, or `rule_id::<tenant>` on any platform block is refused before any platform client is built (`external_id_in_rule`). Deploy continues with independent rules and exits 1 when any selected rule reported an error. The strategies themselves are unchanged. Microsoft Defender, Sentinel, Splunk, Carbon Black Cloud, and Elastic address rules without a vendor-assigned id and never use deployment state. HarfangLab does for a YARA file, whose id the tenant assigns and the create answer gives ([deployment-state](deployment-state.md#harfanglab-yara-files)); its Sigma rules are addressed by `metadata.uuid` and keep no state. Microsoft Defender's rule id is `metadata.uuid`: an update that finds no rule creates it ([microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#deploy)).
 
 ### Failed runs
 
@@ -118,7 +118,7 @@ The code is the run's, one cause or none. `authentication_failed` and `tenant_un
 A **retirable rule** is a rule that `opentide deploy` deployed earlier, whose object file is gone, and whose `metadata.uuid` no object file in the workspace still holds. A moved or renamed file is not retirable. A deploy finds retirable rules only from two kinds of evidence:
 
 1. **Orphan binding.** On a platform that keeps vendor ids in [deployment state](deployment-state.md), each `platforms.<platform>.<tenant>` entry of a shard whose rule is not in the object registry. A change-detection run reads the shards of the rule files its diff deleted; an `--all` run reads every shard. A binding for a tenant that is no longer configured is not retired: it is kept, and the run warns.
-2. **Deleted rule file.** On a platform that keeps no ids (Microsoft Defender, Sentinel, Splunk, Elastic, HarfangLab, Carbon Black Cloud), a rule file deleted in a change-detection run's diff, read as the diff's base commit held it. Each platform block whose status maps to `PREVIEW`, `RELEASE`, `UNIVERSAL` or `DISABLEMENT` is retirable on the configured tenants that status reached. A block whose status maps to `DELETION` or `INERT` is not. An `--all` run cannot find these rules: there is no shard.
+2. **Deleted rule file.** On a platform that keeps no ids (Microsoft Defender, Sentinel, Splunk, Elastic, Carbon Black Cloud, and HarfangLab Sigma rules), a rule file deleted in a change-detection run's diff, read as the diff's base commit held it. Each platform block whose status maps to `PREVIEW`, `RELEASE`, `UNIVERSAL` or `DISABLEMENT` is retirable on the configured tenants that status reached. A block whose status maps to `DELETION` or `INERT` is not. An `--all` run cannot find these rules: there is no shard.
 
 **Without `--prune`** (every strategy, dry run or not): nothing is sent and deployment state is unchanged. The run adds a warning naming the retirable rules and, in `--json`, a top-level `retirable` array with one entry per rule and tenant (`platform`, `tenant`, `uuid`, `name`, `status`, `action: "delete"`, and `unsupported` with a reason where the platform cannot retire it). The exit code is unchanged.
 
@@ -130,7 +130,7 @@ A **retirable rule** is a rule that `opentide deploy` deployed earlier, whose ob
 | Microsoft Defender | Delete of the detection rule whose id is `opentide-` and the UUID ([rule id](platforms/microsoft-defender-1.0.md#rule-id)) |
 | Sentinel | Delete of the analytics rule named by the UUID |
 | Elastic | Delete of the detection rule whose `rule_id` is the UUID |
-| HarfangLab | Delete of the UUID at the endpoint of the deleted block's kind |
+| HarfangLab | A Sigma rule: delete of the UUID at the `SigmaRule` endpoint. A YARA file: delete of the id the binding records, as the first row (the binding is an orphan binding); "already gone" only as [harfanglab-1.0](platforms/harfanglab-1.0.md#yara-files) says |
 | Splunk | Delete of the saved search named after the deleted file's `name`, then of every saved search of the app whose description ends `opentide rule <uuid>` |
 | Carbon Black Cloud | Not supported: the row is `skipped`; the report is removed from the watchlist by hand |
 
@@ -269,3 +269,4 @@ Default rule status in fixtures: `STAGING` — see [fixtures/valid/rule-1.0.yaml
 | 1.3 | 2026-10-20 | `UNIVERSAL` joins the strategy table. opentide already accepts it for a status `strategy`; the spec did not list it. Additive. The `deployment_state_unpersisted` condition names a run by its strategies, not a deployment plan. |
 | 1.7 | 2026-12-11 | [Retiring Falco definitions](#retiring-falco-definitions): an append of `platforms/sysdig-falco.toml` that leaves the file for a tenant is deleted after the rules; a base is only reported retirable, and deleted on `deploy --retire-definitions`, which needs a `RELEASE` run that is not narrowed. Only a full run (with `RELEASE`, not narrowed) deletes or retires; a narrowed run writes only the entries its selected rules name, transitively. Retiring a base drops its appends' state entries. Entries carry no status and are not promoted ([RFC 0029](../rfcs/0029-falco-definitions.md); opentidehq/opentide#3457). Additive: nothing changes for rules. |
 | 1.8 | 2026-12-12 | The Sysdig Falco macros and lists are the `[[macros]]` and `[[lists]]` of `platforms/sysdig.toml` (sysdig-1.1 1.16, sysdig-falco-1.0 draft rev. 3); retiring them is unchanged. |
+| 1.15 | 2026-12-21 | HarfangLab YARA files keep their tenant-assigned id in deployment state, so their retirement is that of a platform that keeps ids; a Sigma rule is still retired by its UUID ([deployment-state](deployment-state.md#harfanglab-yara-files) 1.21, [harfanglab-1.0](platforms/harfanglab-1.0.md) 1.11, [RFC 0042](../rfcs/0042-harfanglab-sources-and-yara-ids.md)). |

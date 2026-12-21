@@ -125,12 +125,13 @@ class SpecShapeTests(unittest.TestCase):
 class HarfangLabSpecTests(unittest.TestCase):
     def test_version_and_constraints(self) -> None:
         text = _read(HARFANGLAB)
-        self.assertIn('version: "1.10"', text)
-        deploy = text.split("### Deploy", 1)[1].split("###", 1)[0]
-        # opentide#3574: both kinds are written at one address, so a YARA file is created under its uuid.
+        self.assertIn('version: "1.11"', text)
+        deploy = text.split("### Deploy\n", 1)[1].split("\n### ", 1)[0]
+        # A Sigma rule is written at its uuid (a PUT answered 404 is a POST); a YARA file at the id the tenant answered (opentide#4194).
         self.assertIn("a `PUT` the tenant answers 404 is followed by a `POST` to `<endpoint>` whose body carries the uuid as `id`", deploy)
         self.assertNotIn("tenant `type`", deploy)
         self.assertIn("A HarfangLab tenant takes both kinds of rule", deploy)
+        self.assertIn("MUST keep the `id` of the create answer", deploy)
         profile = text.split("### YARA profile", 1)[1].split("###", 1)[0]
         self.assertIn("`yara_x_syntax: refused`", profile)
         self.assertNotIn("libyara4", profile)

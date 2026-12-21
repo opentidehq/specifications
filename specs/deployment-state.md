@@ -1,6 +1,6 @@
 ---
 spec: deployment-state
-version: "1.20"
+version: "1.21"
 schema_id: deployment.state::1.0
 status: normative
 supersedes: null
@@ -10,7 +10,7 @@ supersedes: null
 
 ## Summary
 
-SentinelOne, CrowdStrike, Sysdig Secure, Bitdefender GravityZone, Graylog, Exabeam, Google Security Operations, and Datadog Cloud SIEM give every rule opentide creates an id of their own. The next deploy has to update, disable, or delete the remote rule by that id, and the id is per tenant. opentide keeps it in one committed JSON file per rule, `.opentide/states/deployment/<uuid>.json` (`deployment.state::1.0`). It never stores it on the rule.
+SentinelOne, CrowdStrike, Sysdig Secure, Bitdefender GravityZone, Graylog, Exabeam, Google Security Operations, and Datadog Cloud SIEM give every rule opentide creates an id of their own, and so does a HarfangLab YARA file (a HarfangLab Sigma rule does not). The next deploy has to update, disable, or delete the remote rule by that id, and the id is per tenant. opentide keeps it in one committed JSON file per rule, `.opentide/states/deployment/<uuid>.json` (`deployment.state::1.0`). It never stores it on the rule.
 
 A platform block that still carries `rule_id`, `rule_id_bundle`, or `rule_id::<tenant>` is invalid, and deploy refuses the rule. `opentide deploy migrate-state` moves the ids of an existing catalogue into shards once. Losing a shard, or never committing it, loses the only handle on the remote rule: the next deploy creates a second live rule beside the first. Every requirement below exists to prevent that.
 
@@ -18,18 +18,18 @@ This spec is the normative text of accepted [RFC 0010](../rfcs/0010-deployment-e
 
 ## Requirements
 
-- SentinelOne, CrowdStrike, Sysdig, Bitdefender, Graylog, Exabeam, Google SecOps, and Datadog vendor identifiers MUST be stored only in `.opentide/states/deployment/<uuid>.json`. A platform block MUST NOT contain `rule_id`, `rule_id_bundle`, or `rule_id::<tenant>`.
+- SentinelOne, CrowdStrike, Sysdig, Bitdefender, Graylog, Exabeam, Google SecOps, and Datadog vendor identifiers, and the id of a HarfangLab YARA file, MUST be stored only in `.opentide/states/deployment/<uuid>.json`. A platform block MUST NOT contain `rule_id`, `rule_id_bundle`, or `rule_id::<tenant>`.
 - `<uuid>` MUST be the lowercase canonical form of the rule's `metadata.uuid`, and `object_uuid` MUST equal the filename stem exactly.
 - Tenant keys MUST be non-empty and MUST equal the configured tenant `name` with surrounding whitespace removed. A stored key with leading or trailing whitespace is invalid.
-- External identifiers MUST be JSON strings, except a Sysdig binding, which is an object ([Sysdig bindings](#sysdig-bindings)). SentinelOne and Sysdig identifiers MUST match `0|[1-9][0-9]*`. A Sysdig binding is an object that holds the id, the rule's name, the policy ids deploy recorded for it, and whether it is a tuning ([Sysdig bindings](#sysdig-bindings)); a bare decimal string fails `deployment_state_shape`. Bitdefender and Graylog identifiers MUST match `[0-9a-f]{24}` (lower case; a writer lower-cases the id the vendor returns). Exabeam identifiers MUST be a canonical lower-case UUID, `[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}` (a writer lower-cases the id Exabeam returns). CrowdStrike and Datadog identifiers MUST contain a non-whitespace character and are otherwise stored verbatim. Google SecOps identifiers MUST match `ru_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`.
+- External identifiers MUST be JSON strings, except a Sysdig binding, which is an object ([Sysdig bindings](#sysdig-bindings)). SentinelOne and Sysdig identifiers MUST match `0|[1-9][0-9]*`. A Sysdig binding is an object that holds the id, the rule's name, the policy ids deploy recorded for it, and whether it is a tuning ([Sysdig bindings](#sysdig-bindings)); a bare decimal string fails `deployment_state_shape`. Bitdefender and Graylog identifiers MUST match `[0-9a-f]{24}` (lower case; a writer lower-cases the id the vendor returns). Exabeam identifiers MUST be a canonical lower-case UUID, `[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}` (a writer lower-cases the id Exabeam returns). CrowdStrike, Datadog, and HarfangLab identifiers MUST contain a non-whitespace character and are otherwise stored verbatim (a HarfangLab id is text, the `id` of the create answer). Google SecOps identifiers MUST match `ru_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`.
 - Writers MUST preserve unknown root keys, change only the addressed platform-and-tenant binding, sort keys at every level, use two-space JSON indentation, and write one trailing newline.
 - Writers MUST remove an empty platform map and MUST delete a shard that holds no binding. A successful delete MUST remove the tenant binding, then an empty platform map, then the file when no binding remains. Readers MAY treat an empty `platforms` object and an empty platform map as no bindings.
 - `.opentide/states/deployment/` MUST be committed. Implementations MUST NOT gitignore it, and MUST NOT gitignore the whole `.opentide/states/` directory.
 - Whether deployment state is ignored MUST be evaluated with the repository's complete Git ignore semantics, including nested `.gitignore` files, parent-directory patterns, wildcards, negations, `.git/info/exclude`, and `core.excludesFile`. Implementations MUST NOT decide it by searching `.gitignore` text. A fail-safe false positive (reporting ignored when Git would not) is acceptable.
 - Deploy MUST refuse a rule that carries a legacy external-id key on any platform block, on every deploy path, before any platform client is built and before any HTTP call (`external_id_in_rule`).
 - Deploy MUST NOT create a remote rule for a state-backed platform unless the returned binding can be retained: not when deployment state is ignored (`deployment_state_ignored`), and not when the run cannot persist state (`deployment_state_unpersisted`).
-- `DELETION` and `DISABLEMENT` without a binding MUST NOT call the vendor and MUST report `external_id_missing` at warning level.
-- Deploy MUST NOT rediscover an id by listing remote rules or matching titles. The shard is the only record of what opentide created.
+- `DELETION` and `DISABLEMENT` without a binding MUST NOT call the vendor and MUST report `external_id_missing` at warning level. A HarfangLab YARA file is the exception ([HarfangLab YARA files](#harfanglab-yara-files)): it is looked up first.
+- Deploy MUST NOT rediscover an id by listing remote rules or matching titles. The shard is the only record of what opentide created. The one exception is a HarfangLab YARA file with no binding, found by a complete lookup by source and name ([HarfangLab YARA files](#harfanglab-yara-files)).
 - A generated CI job MUST NOT create a state-backed remote rule unless that job publishes the returned binding to the default branch. The generated production job does so under [CI requirements 1–7](#continuous-integration); every other generated job MUST refuse the create before the vendor call (`deployment_state_unpersisted`).
 - Generated production CI MUST meet [CI requirements 1–7](#continuous-integration).
 - Status and reporting interfaces MUST read vendor identifiers from deployment state only. They MUST NOT reconstruct them from rule YAML. An unreadable shard MUST be surfaced with its `deployment_state_*` code.
@@ -53,7 +53,7 @@ A **state-backed platform** is one whose deployer addresses the remote rule by a
 | `microsoft_defender` ([microsoft-defender-1.0](platforms/microsoft-defender-1.0.md)) | Graph detection-rule `id` is `opentide-` and `metadata.uuid` | None |
 | `sentinel` | Analytics rule id is `metadata.uuid` | None |
 | `splunk` | The saved search; no vendor-assigned id | None |
-| `harfanglab` | Sigma id and YARA meta `id` are `metadata.uuid` | None |
+| `harfanglab` ([harfanglab-1.0](platforms/harfanglab-1.0.md#yara-files)) | Sigma: `metadata.uuid`. YARA file: the `id` of the create answer, which the tenant assigns | **Shard**, for a YARA file only; a Sigma rule has none |
 | `carbon_black_cloud` | IOC id is `metadata.uuid`; the report is matched by title | None |
 | `elastic` ([RFC 0007](../rfcs/0007-elastic-security-platform.md)) | Kibana `rule_id` is `metadata.uuid` | None. Elastic never stores external ids; Kibana's internal `id` is not recorded |
 
@@ -67,7 +67,7 @@ A later platform that needs a vendor-assigned id joins this table and the shard'
 | `.opentide/states/sharing.jsonl` | Sharing cache ([sharing.md](sharing.md#workspace-paths)). Unchanged. | No. SHOULD be gitignored |
 | `.opentide/inflight/<uuid>.json` | Preview overlay ([workspace.md](workspace.md#inflight-preview-shards)). Unchanged by this spec. | Unchanged |
 
-One file per rule that has at least one binding. A rule never deployed to a state-backed platform has no file. Deploying a rule to Microsoft Defender, Sentinel, Splunk, HarfangLab, Carbon Black Cloud, or Elastic MUST NOT create one.
+One file per rule that has at least one binding. A rule never deployed to a state-backed platform has no file. Deploying a rule to Microsoft Defender, Sentinel, Splunk, Carbon Black Cloud, or Elastic MUST NOT create one, and neither does deploying a HarfangLab Sigma rule; deploying a HarfangLab YARA file does.
 
 A shard whose `object_uuid` is no longer in the object registry (an **orphan shard**) is retained. It is the handle for a remote rule that may still exist after its YAML was removed. `opentide deploy` reports its bindings as retirable; only `opentide deploy --prune` on a run that includes the `RELEASE` strategy deletes the remote rule and then the binding, as for a `DELETION` status ([deployment.md](deployment.md#retiring-deleted-rules)). No other command deletes orphan shards.
 
@@ -93,6 +93,7 @@ Inside `platforms`:
 | `exabeam` | A lower-case canonical UUID as a string (`"016dbc1d-a727-43df-a143-9546dcc81a5a"`). |
 | `google_secops` | `ru_` and a lower-case canonical UUID, as a string (`"ru_cfc80c6b-f918-42ed-8d5c-9518c13586c1"`). Never a revision (`…@v_…`) and never the full resource name: the instance comes from the tenant. |
 | `datadog` | The create-response `id`, verbatim, as a string (`"q7x-2mf-k9d"`). MUST contain a non-whitespace character. No pattern is set: Datadog does not document the format ([datadog-1.0](platforms/datadog-1.0.md#rule-id)). |
+| `harfanglab` | The `id` of the create answer for a YARA file, verbatim, as a string (`"yara-file-a1"`, an opaque example). MUST contain a non-whitespace character. No pattern is set: opentide does not rely on how HarfangLab forms the id ([harfanglab-1.0](platforms/harfanglab-1.0.md#yara-files)). Only a YARA file has a binding. |
 
 A platform key outside this table fails `deployment_state_platform`. A tenant key that is empty, or that has leading or trailing whitespace, fails `deployment_state_shape`. A non-string id (other than a Sysdig binding object), or an id that breaks its platform's pattern, fails `deployment_state_shape`. There is one binding per platform-and-tenant pair.
 
@@ -214,7 +215,7 @@ A writer MUST read the file, change one binding, and write the rest back unchang
 
 ### Deploy decisions
 
-For `sentinel_one`, `crowdstrike`, `sysdig`, `bitdefender`, `graylog`, `exabeam`, `google_secops`, and `datadog`, per rule and per tenant the run selected, deploy MUST decide in this order. "Create" means a strategy other than `DELETION` or `DISABLEMENT` with no binding. `DISABLEMENT` with a binding is an update that sets the vendor's disabled state. It keeps the binding.
+For `sentinel_one`, `crowdstrike`, `sysdig`, `bitdefender`, `graylog`, `exabeam`, `google_secops`, and `datadog` (and, for a YARA file, `harfanglab`, with the changes of [HarfangLab YARA files](#harfanglab-yara-files)), per rule and per tenant the run selected, deploy MUST decide in this order. "Create" means a strategy other than `DELETION` or `DISABLEMENT` with no binding. `DISABLEMENT` with a binding is an update that sets the vendor's disabled state. It keeps the binding.
 
 | # | Situation | Code | Level | Result |
 |---|-----------|------|-------|--------|
@@ -231,6 +232,15 @@ For `sentinel_one`, `crowdstrike`, `sysdig`, `bitdefender`, `graylog`, `exabeam`
 Row 1 applies whatever platform is being deployed, including Sentinel, Splunk, HarfangLab, Carbon Black Cloud, and Elastic blocks, and on every path that can reach a vendor: `opentide deploy`, `deploy --dry-run`, a deploy narrowed by `--platform`, `--skip-unconfigured`, `opentide validate query --live`, and direct deployer or MCP calls. Deploy MUST NOT read a legacy key as a binding. There is no dual read.
 
 A dry run MUST NOT call the vendor and MUST NOT write a shard.
+
+#### HarfangLab YARA files
+
+HarfangLab is state-backed for YARA files only. A Sigma rule is addressed by `metadata.uuid` and has no binding; a row above never applies to it. For a YARA file, the tenant assigns the id and ignores the id opentide sends ([harfanglab-1.0](platforms/harfanglab-1.0.md#yara-files), [opentide#4194](https://github.com/opentidehq/opentide/issues/4194)), so the id of the create answer is recorded as the binding, under `platforms.harfanglab.<tenant>`. The rows above apply, with these differences:
+
+- **Row 4.** A YARA file with no binding is not left alone. It is found by a lookup by its source and name, the tenant's list of YARA files filtered by `source_id` and `name`, and the lookup MUST read every page. One match is the file: its id is recorded as the binding, and the strategy proceeds as row 3. No match: a create proceeds as row 7, and `DELETION` is `skipped` (already gone). `DISABLEMENT` of a YARA file creates it as the harfanglab spec says. Two or more matches, or a lookup that is not complete, fail the rule: no create, no delete, no binding written, and never "already gone".
+- **Row 3, delete.** A delete is "already gone" (`skipped`) only when the tenant answered not found (a 404 whose JSON has a string `detail`) for the file's own recorded id; the binding is then removed. A 404 for the rule's uuid is never "already gone".
+- **Rename.** The recorded id survives a rename: the name is not used to address a file that has a binding.
+- **Migration.** There is no legacy key to migrate: `rule_id`, `rule_id_bundle`, and `rule_id::<tenant>` stay invalid on a HarfangLab block and are removed as `external_id_unused`. A YARA file created before 1.21 has no binding until the lookup finds it.
 
 #### The run cannot persist state
 
@@ -262,8 +272,8 @@ The command MUST:
 1. **Refuse an ignored destination.** If deployment state is ignored, exit 1 with `deployment_state_ignored` and edit no rule. The message names the ignore source and the replacement: ignore `.opentide/states/sharing.jsonl` only. The command does not edit `.gitignore`.
 2. **Scan every rule file**: every `.yaml` and `.yml` file under the configured rule directory, recursively, including subfolders deploy itself skips.
 3. **Collect bindings** from the keys above on every platform block.
-4. **Store state-backed bindings first.** For every platform that keeps its ids in the shard (`sentinel_one`, `crowdstrike`, `sysdig`, `bitdefender`, `graylog`, `exabeam`, `google_secops`, and `datadog`: the platforms of the [shard format](#shard-format) table), copy each valid binding into the shard and make that write durable before the YAML changes. A crash between the two leaves both copies; they agree, and the next run strips the YAML.
-5. **Drop every other platform's keys loudly.** For every platform that does not keep an id, including Microsoft Defender, Sentinel, Splunk, HarfangLab, Carbon Black Cloud, and Elastic, remove the legacy key without storing it and emit `external_id_unused` (warning) with platform, tenant, value, and source file. Those deployers never read the value.
+4. **Store state-backed bindings first.** For every platform that keeps its ids in the shard (`sentinel_one`, `crowdstrike`, `sysdig`, `bitdefender`, `graylog`, `exabeam`, `google_secops`, and `datadog`: the platforms of the [shard format](#shard-format) table, less `harfanglab`, which has no legacy key to store), copy each valid binding into the shard and make that write durable before the YAML changes. A crash between the two leaves both copies; they agree, and the next run strips the YAML.
+5. **Drop every other platform's keys loudly.** For every platform that does not keep an id, including Microsoft Defender, Sentinel, Splunk, HarfangLab (whose YARA file ids come from the create answer, never from a rule's key), Carbon Black Cloud, and Elastic, remove the legacy key without storing it and emit `external_id_unused` (warning) with platform, tenant, value, and source file. Those deployers never read the value.
 6. **Edit YAML surgically.** Delete the external-id lines and the `rule_id` / `rule_id_bundle` mapping blocks without rewriting the rest. Comments, key order, and unrelated whitespace stay. The edited document MUST parse to the original minus those keys, or the rule is left untouched.
 7. **Leave a failing rule untouched.** On `external_id_shape`, `external_id_conflict`, `yaml_parse`, or `invalid_uuid`, that rule's YAML and shard are not modified. Other rules still migrate.
 
@@ -363,7 +373,7 @@ There is no configuration key for this spec.
 
 ## Examples
 
-A rule bound on every state-backed platform, `.opentide/states/deployment/00000000-0000-4000-8003-000000000010.json`:
+A rule bound on every state-backed platform (the HarfangLab binding is a YARA file's), `.opentide/states/deployment/00000000-0000-4000-8003-000000000010.json`:
 
 ```json
 {
@@ -386,6 +396,9 @@ A rule bound on every state-backed platform, `.opentide/states/deployment/000000
     },
     "graylog": {
       "graylog-prod": "65f1c0de2a3b4c5d6e7f8091"
+    },
+    "harfanglab": {
+      "hl-eu": "yara-file-a1"
     },
     "sentinel_one": {
       "s1-prod": "4242"
@@ -422,6 +435,7 @@ Fixtures: [fixtures/deployment/valid/](../fixtures/deployment/valid/) and [fixtu
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.21 | 2026-12-21 | `harfanglab` is state-backed for YARA files: the `id` of the create answer, verbatim, under `platforms.harfanglab.<tenant>`; a Sigma rule keeps no state. The tenant assigns a YARA file's id and ignores the one sent ([opentide#4194](https://github.com/opentidehq/opentide/issues/4194), [RFC 0042](../rfcs/0042-harfanglab-sources-and-yara-ids.md), [harfanglab-1.0](platforms/harfanglab-1.0.md) 1.11). A YARA file with no binding is found by a complete lookup by source and name, the one exception to "no rediscovery", and a delete is "already gone" only for the recorded id's 404 or an empty complete lookup. The shard JSON Schema maps `harfanglab` to `verbatimTenants`. Schema id unchanged. |
 | 1.19 | 2026-12-17 | [Splunk search macros state](#splunk-search-macros-state): `.opentide/states/splunk-macros/<tenant>.json` (`splunk.macros.state::1.0`) records the Splunk macros opentide deployed to a tenant, keyed by (app, name, arity), with `owner`, `sharing` and an optional `updated` ([splunk-macros-1.0](platforms/splunk-macros-1.0.md#deployment-state), [RFC 0033](../rfcs/0033-splunk-search-macros.md); opentidehq/opentide#3554). New JSON Schema `schemas/splunk.macros.state.1.0.schema.json`; fixtures under `fixtures/deployment/splunk-macros/`. [Drift](#drift) reads them. Additive: shards are unchanged. Schema id unchanged. |
 | 1.18 | 2026-12-17 | CI requirement 1: GitLab's production job holds `resource_group: opentide-deploy`, shared with the staging deploy and a `PREVIEW` drift job, where a tenant accepts both strategies; GitHub's and Azure's locks stay per job, and `setup ci` warns on both ([workspace](workspace.md#tenants-that-accept-both-strategies) 1.15, [opentide#3680](https://github.com/opentidehq/opentide/issues/3680)). Schema id unchanged. |
 | 1.17 | 2026-12-13 | [Drift](#drift): `opentide drift` reads bindings and the Sysdig Falco state files and never writes them; a missing binding is `not_deployed`; `drift fix` writes state only through the deploy it runs ([drift](drift.md), [RFC 0024](../rfcs/0024-drift-detection.md)). |

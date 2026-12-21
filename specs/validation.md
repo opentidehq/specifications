@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.37"
+version: "1.38"
 schema_id: null
 status: normative
 supersedes: null
@@ -149,10 +149,11 @@ A platform spec MAY list advisories: conditions that validation SHOULD report as
 | `datadog_condition_mixed` | warning | Datadog: one group of a case's condition (between parentheses, or either side of `THEN`) joins comparisons with both `&&` and `\|\|`, whose precedence Datadog does not document |
 | `datadog_message_template` | warning | Datadog: `message` holds a conditional or helper template tag that Datadog's template-variable list does not name |
 | `harfanglab_yara_context` | warning | HarfangLab: a YARA rule's meta `context` is not a comma-joined list of `file`, `memory`, `file.pe`, `file.elf`, `file.macho` |
+| `harfanglab_source_id_deprecated` | warning | HarfangLab: a tenant's `[tenants.setup]` sets the deprecated `source_id`, one id for both kinds, instead of `sigma_source_id` and `yara_source_id` |
 | `microsoft_defender_no_entities` | warning | Microsoft Defender: the block maps no entity |
 | `microsoft_defender_impacted_asset_identifier` | warning | Microsoft Defender: a `hosts` or `accounts` mapping sets no strong identifier of its device or user |
 
-The conditions and their reasons are in [elastic-1.0](platforms/elastic-1.0.md#advisories), [sysdig-1.1](platforms/sysdig-1.1.md#diagnostics), [bitdefender-1.0](platforms/bitdefender-1.0.md#advisories), [graylog-1.0](platforms/graylog-1.0.md#advisories), [google-secops-1.0](platforms/google-secops-1.0.md#advisories), [microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#advisories), and [harfanglab-1.0](platforms/harfanglab-1.0.md#yara-profile).
+The conditions and their reasons are in [elastic-1.0](platforms/elastic-1.0.md#advisories), [sysdig-1.1](platforms/sysdig-1.1.md#diagnostics), [bitdefender-1.0](platforms/bitdefender-1.0.md#advisories), [graylog-1.0](platforms/graylog-1.0.md#advisories), [google-secops-1.0](platforms/google-secops-1.0.md#advisories), [microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#advisories), [harfanglab-1.0](platforms/harfanglab-1.0.md#yara-profile) (`harfanglab_yara_context`), and [harfanglab-1.0](platforms/harfanglab-1.0.md#tenant-setup) (`harfanglab_source_id_deprecated`).
 
 ### Language diagnostics
 
@@ -377,6 +378,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.38 | 2026-12-21 | The advisory `harfanglab_source_id_deprecated` (warning): a HarfangLab tenant sets the deprecated `source_id` setup key ([harfanglab-1.0](platforms/harfanglab-1.0.md#tenant-setup) 1.11, [RFC 0042](../rfcs/0042-harfanglab-sources-and-yara-ids.md)). It never fails a run. No constraint code is added. |
 | 1.36 | 2026-12-20 | The S1QL language adds a hint, `s1ql_field_near_miss`, for a field that is a near miss of a catalogued one ([s1ql-1.0](languages/s1ql-1.0.md), [opentidehq/opentide#4133](https://github.com/opentidehq/opentide/issues/4133)); it is listed in [language diagnostics](#language-diagnostics) and never fails a run. No constraint code is added. |
 | 1.35 | 2026-12-19 | The Sigma language's diagnostics ([sigma-1.0](languages/sigma-1.0.md), [RFC 0036](../rfcs/0036-sigma-language.md), draft) join [language diagnostics](#language-diagnostics); a HarfangLab `sigma` block is checked offline under the `harfanglab` dialect, and `validate query` for `harfanglab` no longer reports Sigma as unchecked. No constraint code is added; the fixture checker is unchanged. |
 | 1.34 | 2026-12-19 | SentinelOne rule queries are checked offline against [S1QL 2.0](languages/s1ql-1.0.md) (`s1ql_*` diagnostics, `.s1ql` files); a `system: sentinel_one` hunt is PowerQuery and is not checked offline; the `--live` row names the PowerQuery run an approximation of STAR rule creation ([sentinel-one-1.0](platforms/sentinel-one-1.0.md#query-validation), [RFC 0035](../rfcs/0035-sentinelone-s1ql-language.md)). |
