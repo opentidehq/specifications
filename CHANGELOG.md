@@ -2,6 +2,14 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## validation 1.37
+
+- The S1QL OCSF hint `s1ql_ocsf_field` joins [language diagnostics](specs/validation.md#language-diagnostics) ([s1ql-1.2](specs/languages/s1ql-1.0.md), [opentidehq/opentide#4141](https://github.com/opentidehq/opentide/issues/4141)). It is a hint: it never fails a run. No constraint code is added.
+
+## s1ql 1.2
+
+- An OCSF path hint, [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) ([opentidehq/opentide#4141](https://github.com/opentidehq/opentide/issues/4141), part of [opentidehq/opentide#4128](https://github.com/opentidehq/opentide/issues/4128)): `s1ql_ocsf_field` (26 stable `s1ql_*` diagnostics), a hint for a field path of two or more segments whose first segment begins no catalogued name, that the Open Cybersecurity Schema Framework does not resolve, and in which one edit to the first unknown segment (two for names of 16 characters or longer) gives a path it resolves, which is suggested (`actor.usr.name` suggests `actor.user.name`). SentinelOne's data lake stores OCSF attributes at the event's root next to its own and third-party fields, so only a near miss is reported; a path OCSF resolves is never `s1ql_field_near_miss`. A new catalogue, the OCSF 1.10 schema (Apache-2.0): the core and the platform extensions (Linux, Windows, macOS); a vendor's extension is not read. Additive, so the file keeps its name and the schema id stays null.
+
 ## validation 1.36
 
 - The S1QL near-miss hint `s1ql_field_near_miss` joins [language diagnostics](specs/validation.md#language-diagnostics) ([s1ql-1.1](specs/languages/s1ql-1.0.md), [opentidehq/opentide#4133](https://github.com/opentidehq/opentide/issues/4133)). It is a hint: it never fails a run. No constraint code is added.

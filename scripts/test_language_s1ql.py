@@ -44,6 +44,7 @@ CODES = {
     "s1ql_all_field_search": "warning",
     "s1ql_event_type_case": "warning",
     "s1ql_field_near_miss": "hint",
+    "s1ql_ocsf_field": "hint",
     "s1ql_subquery_too_long": "error",
     "s1ql_subquery_leading_not": "warning",
 }
@@ -79,7 +80,7 @@ def _diagnostic_rows() -> list[list[str]]:
 class SpecShapeTests(unittest.TestCase):
     def test_frontmatter(self) -> None:
         front = _read(SPEC).split("---", 2)[1]
-        for line in ("spec: language-s1ql", 'version: "1.1"', "schema_id: null", "status: normative", "supersedes: null"):
+        for line in ("spec: language-s1ql", 'version: "1.2"', "schema_id: null", "status: normative", "supersedes: null"):
             self.assertIn(f"\n{line}\n", front)
 
     def test_sections_in_order(self) -> None:
@@ -165,7 +166,7 @@ class DiagnosticsTests(unittest.TestCase):
 class ListingTests(unittest.TestCase):
     def test_listed_everywhere_the_datadog_language_is(self) -> None:
         self.assertIn("[specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md)", _read(ROOT / "SPECS.md"))
-        self.assertIn("| S1QL language (queryLang 2.0) | 1.1 |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| S1QL language (queryLang 2.0) | 1.2 |", _read(ROOT / "SPECS.md"))
         self.assertIn("specs/languages/s1ql-1.0.md", _read(ROOT / "llms.txt"))
         self.assertIn("specs/languages/s1ql-1.0", json.loads(_read(ROOT / "site" / "meta.json"))["pages"])
         self.assertIn("(0035-sentinelone-s1ql-language.md)", _read(ROOT / "rfcs" / "README.md"))
