@@ -190,7 +190,10 @@ configurations:
 |---------|-----------|
 | [fixtures/invalid/rule-missing-metadata.yaml](../../fixtures/invalid/rule-missing-metadata.yaml) | Missing required `metadata` |
 | [fixtures/invalid/rule-unknown-schema.yaml](../../fixtures/invalid/rule-unknown-schema.yaml) | Unregistered `metadata.schema` |
-| [fixtures/invalid/rule-bad-uuid.yaml](../../fixtures/invalid/rule-bad-uuid.yaml) | Non-UUIDv4 `metadata.uuid` |
+| [fixtures/invalid/rule-bad-uuid.yaml](../../fixtures/invalid/rule-bad-uuid.yaml) | `metadata.uuid` that is not a UUID (a rule takes any version from 1 to 8, [metadata](../metadata.md)) |
+| [fixtures/invalid/rule-nil-uuid.yaml](../../fixtures/invalid/rule-nil-uuid.yaml) | The nil UUID as `metadata.uuid` |
+| [fixtures/invalid/rule-max-uuid.yaml](../../fixtures/invalid/rule-max-uuid.yaml) | The max UUID as `metadata.uuid` |
+| [fixtures/invalid/rule-v9-uuid.yaml](../../fixtures/invalid/rule-v9-uuid.yaml) | A version 9 UUID as `metadata.uuid` |
 | [fixtures/invalid/rule-search-language.yaml](../../fixtures/invalid/rule-search-language.yaml) | `searches[].language` outside the Elastic names, and set on a `sentinel` search (`rule::1.0`) |
 | [fixtures/invalid/rule-1.0-reviewed.yaml](../../fixtures/invalid/rule-1.0-reviewed.yaml) | `metadata.reviewed` on `rule::1.0` |
 | [fixtures/invalid/rule-elastic-esql-index.yaml](../../fixtures/invalid/rule-elastic-esql-index.yaml) | Elastic `esql` block with `index`, `language`, and threshold-style suppression (`esql_source`, `language`, `suppression_shape`) |
@@ -199,6 +202,7 @@ configurations:
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.0 | 2026-12-22 | `metadata.uuid` is a UUID of any version from 1 to 8, never nil or max ([metadata](../metadata.md) 1.3, [opentidehq/opentide#4225](https://github.com/opentidehq/opentide/issues/4225)). Relaxes a requirement, no field change: `schema_id` stays `rule::1.0`. |
 | 1.0 | 2026-12-19 | A `searches[]` entry with `system: sentinel_one` is PowerQuery, the language of `opentide query --platform sentinel_one`; the rule queries of the SentinelOne block are [S1QL 2.0](../languages/s1ql-1.0.md) ([RFC 0035](../../rfcs/0035-sentinelone-s1ql-language.md), [specifications#67](https://github.com/opentidehq/specifications/issues/67)). Clarification, no field change: the frontmatter `version` is the schema revision and does not change, and `schema_id` stays `rule::1.0`. |
 | 1.0 | 2026-12-18 | Correction, no new contract: a platform block's `status` is required on every platform, as opentide has made it since [opentide#493](https://github.com/opentidehq/opentide/pull/493) and [RFC 0007](../../rfcs/0007-elastic-security-platform.md) §8 says; the configurations block row said optional ([specifications#50](https://github.com/opentidehq/specifications/issues/50)). `schema_id` stays `rule::1.0`. |
 | 1.0 | 2026-12-13 | `objective::1.1` is normative ([RFC 0011](../../rfcs/0011-signal-reuse.md) accepted). No field change. |
