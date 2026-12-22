@@ -1,0 +1,9 @@
+[
+  {
+    "file": "rules/b-sigma-same-name.yaml",
+    "path": "name",
+    "code": "harfanglab_rule_name_duplicate",
+    "severity": "warning",
+    "earlier": "rules/a-sigma.yaml"
+  }
+]

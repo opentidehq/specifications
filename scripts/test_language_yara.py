@@ -141,7 +141,7 @@ class HarfangLabSpecTests(unittest.TestCase):
 
     def test_version_and_constraints(self) -> None:
         text = _read(HARFANGLAB)
-        self.assertIn('version: "1.19"', text)
+        self.assertIn('version: "1.21"', text)
         deploy = text.split("### Deploy\n", 1)[1].split("\n#### Request bodies", 1)[0]
         # A Sigma rule is written at its uuid (a PUT answered 404 is a POST); a YARA file is adopted (opentide#4194).
         self.assertIn("a `PUT` the tenant answers 404 is followed by a `POST` to `<endpoint>`", deploy)
@@ -195,6 +195,25 @@ class CheckerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.vocabs = load_vocabularies(ROOT / "vocabularies")
+
+    def test_harfanglab_yara_os_values(self) -> None:
+        """harfanglab-1.0 1.21 (opentidehq/opentide#4372): every `meta.os` value is one of the three."""
+
+        def block(os_value: object) -> dict:
+            return {"yara": {"meta": {"context": ["file"], "os": os_value}, "strings": "$a = \"x\"", "condition": "$a"}}
+
+        for good in ["Windows", "MacOS", "Linux", ["Windows", "Linux"], ["MacOS", "Windows", "Linux"]]:
+            self.assertEqual(validate_harfanglab_block(block(good)), [], good)
+        for bad in ["Plan9", "", "windows", "WINDOWS", "macos", ["Windows", "Plan9"], [""]]:
+            errors = validate_harfanglab_block(block(bad))
+            self.assertEqual(_codes(errors), {"harfanglab_yara_os"}, bad)
+            self.assertNotIn("as a list", errors[0].message, bad)
+        errors = validate_harfanglab_block(block("Windows,Linux"))
+        self.assertEqual(_codes(errors), {"harfanglab_yara_os"})
+        self.assertEqual(len(errors), 1)
+        self.assertIn("'Windows,Linux' is not Windows, MacOS, or Linux: write several systems as a list", errors[0].message)
+        # A repeated unknown value is reported for the repetition and for each unknown value.
+        self.assertEqual(len(validate_harfanglab_block(block(["Plan9", "Plan9"]))), 3)
 
     def test_valid_fixtures_pass(self) -> None:
         for path in (

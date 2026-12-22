@@ -2,6 +2,27 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-harfanglab 1.21
+
+- `harfanglab_yara_os` covers every `meta.os` value of a decomposed YARA block ([opentidehq/opentide#4372](https://github.com/opentidehq/opentide/issues/4372)), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#constraints): a value that is not `Windows`, `MacOS`, or `Linux` (case-sensitive), alone or in a list, is refused. A comma-joined string such as `'Windows,Linux'` is refused with a message that says to write a list. Before, such values deployed as written and left `file` in `context` unrewritten. Schema id unchanged.
+
+## validation 1.44
+
+- `fixtures/invalid/rule-harfanglab-yara-os-unknown.yaml` (`harfanglab_yara_os`, `os: Windows,Linux`), and the fixture checker refuses a `meta.os` value outside the three systems ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#constraints) 1.21). No code is added.
+
+## platform-harfanglab 1.20
+
+- A rule of the other kind left on the tenant ([opentidehq/opentide#4224](https://github.com/opentidehq/opentide/issues/4224)), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#a-rule-of-the-other-kind-left-on-the-tenant): a change of kind leaves the old rule live, so after a YARA write deploy reads `SigmaRule/{uuid}/` once. The tenant's own Sigma rule is the warning `harfanglab_rule_leftover`, a rule of another source an information note, any other answer nothing. The read never fails the rule, deletes, or changes state; a dry run does not read. Drift adds the finding note `harfanglab_rule_leftover` ([specs/drift.md](specs/drift.md)). A YARA file left by a Sigma rule is not specified yet.
+- The advisory `harfanglab_rule_name_duplicate` ([specs/validation.md](specs/validation.md#platform-advisories)): two rules whose HarfangLab blocks are of the same kind share a `name`, compared exactly; computed over the workspace index, reported on the later rule. Fixtures `fixtures/platforms/harfanglab/leftover.json` and `fixtures/cross-object/harfanglab-name-duplicate/`. Schema ids unchanged.
+
+## validation 1.43
+
+- The advisory `harfanglab_rule_name_duplicate` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#advisories) 1.20), the first platform advisory computed over the workspace index ([opentidehq/opentide#4224](https://github.com/opentidehq/opentide/issues/4224)).
+
+## drift 1.19
+
+- The finding note `harfanglab_rule_leftover`: a HarfangLab YARA rule whose uuid also names a live Sigma rule of the tenant's Sigma source ([opentidehq/opentide#4224](https://github.com/opentidehq/opentide/issues/4224)).
+
 ## platform-harfanglab 1.19
 
 - [The write's answer](specs/platforms/harfanglab-1.0.md#the-writes-answer): any top-level `status` member decides, so `{"id": "x", "status": null}` fails the rule: a choice, unconfirmed on a tenant. The entry quoted as the reason is masked and cut to 2,000 characters ([opentidehq/opentide#4296](https://github.com/opentidehq/opentide/pull/4296)).

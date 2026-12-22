@@ -994,12 +994,27 @@ def _validate_harfanglab_sigma(sigma: dict[str, Any], rule_name: Any, base: str)
     return errors
 
 
+HARFANGLAB_YARA_OS = ("Windows", "MacOS", "Linux")
+"""The `meta.os` values of a decomposed HarfangLab YARA block (harfanglab-1.0 1.21)."""
+
+
 def _validate_harfanglab_yara_meta(meta: dict[str, Any], base: str) -> list[CheckError]:
-    """`harfanglab_yara_os` and `harfanglab_yara_score` (harfanglab-1.0 1.14)."""
+    """`harfanglab_yara_os` (harfanglab-1.0 1.21) and `harfanglab_yara_score` (1.14)."""
     errors: list[CheckError] = []
     os_value = meta.get("os")
     if isinstance(os_value, list) and (not os_value or len(set(map(str, os_value))) != len(os_value)):
         errors.append(CheckError("harfanglab_yara_os", "meta.os is empty or names an OS twice", f"{base}.yara.meta.os"))
+    values = os_value if isinstance(os_value, list) else [os_value] if isinstance(os_value, str) else []
+    for value in values:
+        if isinstance(value, str) and value not in HARFANGLAB_YARA_OS:
+            hint = ": write several systems as a list" if "," in value else ""
+            errors.append(
+                CheckError(
+                    "harfanglab_yara_os",
+                    f"meta.os {value!r} is not Windows, MacOS, or Linux{hint}",
+                    f"{base}.yara.meta.os",
+                )
+            )
     score = meta.get("score")
     if isinstance(score, int) and not isinstance(score, bool) and not 0 <= score <= 100:
         errors.append(CheckError("harfanglab_yara_score", f"meta.score {score} is not from 0 to 100", f"{base}.yara.meta.score"))
@@ -3028,6 +3043,7 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "rule-harfanglab-sigma-group-empty.yaml": "harfanglab_sigma_empty",
     "rule-harfanglab-sigma-group-mixed.yaml": "harfanglab_sigma_group_mixed",
     "rule-harfanglab-yara-os-duplicate.yaml": "harfanglab_yara_os",
+    "rule-harfanglab-yara-os-unknown.yaml": "harfanglab_yara_os",
     "rule-harfanglab-yara-score-range.yaml": "harfanglab_yara_score",
     "rule-harfanglab-yara-include.yaml": "yara_include",
     "rule-yara-signature-alias.yaml": "yara_signature_alias",
