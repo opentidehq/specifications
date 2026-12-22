@@ -1,0 +1,32 @@
+name: Imported Rule With Version 1 UUID
+
+metadata:
+  uuid: 6ba7b810-9dad-11d1-80b4-00c04fd430c8
+  schema: rule::1.1
+  version: 1
+  created: "2026-01-01"
+  modified: "2026-01-02"
+  tlp: clear
+
+description: |
+  Valid rule::1.1 whose metadata.uuid is the version 1 UUID it was imported with.
+status: STAGING
+severity: High
+techniques:
+  - T1059
+
+configurations:
+  sentinel:
+    enabled: true
+    name: Imported Rule With Version 1 UUID
+    status: STAGING
+    query: |
+      SecurityEvent
+      | where EventID == 4688
+      | take 1
+    scheduling:
+      frequency: PT1H
+      lookback: PT2H
+    alert:
+      title: Imported Rule With Version 1 UUID
+      suppression: false

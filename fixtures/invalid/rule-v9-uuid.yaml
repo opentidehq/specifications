@@ -1,0 +1,11 @@
+name: Rule With Version 9 UUID
+
+metadata:
+  uuid: "6ba7b810-9dad-91d1-80b4-00c04fd430c8"
+  schema: rule::1.0
+  version: 1
+  created: "2026-01-01"
+  modified: "2026-01-02"
+  tlp: clear
+
+description: metadata.uuid is never the nil UUID.

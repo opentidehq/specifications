@@ -7,10 +7,10 @@
 - **Status:** draft
 - **Created:** 2026-12-22
 - **Accepted:** not yet. The normative text, once accepted, is:
-  - [specs/platforms/harfanglab-1.0.md](../specs/platforms/harfanglab-1.0.md) 1.13 (`platform::harfanglab::1.0`, schema id unchanged);
-  - [specs/languages/sigma-1.0.md](../specs/languages/sigma-1.0.md) 1.3 (the `harfanglab` dialect's `service`);
-  - [specs/validation.md](../specs/validation.md) 1.41 and [specs/platforms/index.md](../specs/platforms/index.md) 1.28.
-  - It merges after [specifications#243](https://github.com/opentidehq/specifications/pull/243) (validation 1.39) and [specifications#238](https://github.com/opentidehq/specifications/pull/238), RFC 0042 (harfanglab-1.0 1.12, validation 1.40, platforms 1.27).
+  - [specs/platforms/harfanglab-1.0.md](../specs/platforms/harfanglab-1.0.md) 1.14 (`platform::harfanglab::1.0`, schema id unchanged);
+  - [specs/languages/sigma-1.0.md](../specs/languages/sigma-1.0.md) 1.4 (the `harfanglab` dialect's `service`);
+  - [specs/validation.md](../specs/validation.md) 1.41 and [specs/platforms/index.md](../specs/platforms/index.md) 1.27.
+  - It merges after [specifications#247](https://github.com/opentidehq/specifications/pull/247) (harfanglab-1.0 1.13: request bodies and the write's answer), [specifications#249](https://github.com/opentidehq/specifications/pull/249) (harfanglab-1.0 1.12, language-sigma 1.3) and [specifications#243](https://github.com/opentidehq/specifications/pull/243) (validation 1.40), and before [specifications#238](https://github.com/opentidehq/specifications/pull/238), RFC 0042, which renumbers after it.
 - **Issue:** [opentidehq/opentide#4227](https://github.com/opentidehq/opentide/issues/4227) (epic: align HarfangLab deployment, Sigma and YARA support with HarfangLab 6.3), and [specifications#68](https://github.com/opentidehq/specifications/issues/68) (the HarfangLab Sigma and YARA dialects), whose answer on Sigma selections this RFC corrects.
 - **Implementation:** opentide issues [#4204](https://github.com/opentidehq/opentide/issues/4204) (OR groups), [#4205](https://github.com/opentidehq/opentide/issues/4205) (services), [#4215](https://github.com/opentidehq/opentide/issues/4215) (blocking when not stable; pull request [#4291](https://github.com/opentidehq/opentide/pull/4291)), [#4219](https://github.com/opentidehq/opentide/issues/4219) (name length; pull request [#4239](https://github.com/opentidehq/opentide/pull/4239)), [#4220](https://github.com/opentidehq/opentide/issues/4220) (null and number values; pull request [#4279](https://github.com/opentidehq/opentide/pull/4279)), [#4222](https://github.com/opentidehq/opentide/issues/4222) (structured YARA).
 - **Related:** [RFC 0036](0036-sigma-language.md) (the Sigma language and its `harfanglab` dialect), [RFC 0015](0015-yara-language.md) (the HarfangLab YARA profile), [RFC 0042](0042-harfanglab-sources-and-yara-ids.md) (the deploy side of the same epic: source ids, YARA file ids, drift), [RFC 0041](0041-pull-request-staging.md) (pull-request staging, unchanged here), [RFC 0028](0028-sysdig-live-tenant-corrections.md) (the same exercise for Sysdig).
@@ -26,13 +26,13 @@ The HarfangLab block, `configurations.harfanglab` (`platform::harfanglab::1.0`, 
 5. the decomposed YARA form takes one OS, where at least 51 stock files name several, requires `strings`, which 20 have none of, and takes a score only as a severity word ([#4222](https://github.com/opentidehq/opentide/issues/4222));
 6. a rule with `action: Alert & Block` deploys as experimental by default, and HarfangLab never blocks with a rule that is not stable, so it only alerts, with no sign of it ([#4215](https://github.com/opentidehq/opentide/issues/4215)).
 
-The API surface does not change: deploy still writes `SigmaRule` and `YaraFile` under `/api/data/threat_intelligence/`, by `metadata.uuid` for a Sigma rule (the YARA file id is [RFC 0042](0042-harfanglab-sources-and-yara-ids.md)'s). No other HarfangLab API is used. The change is **additive** for every block that validates and deploys today, with three new refusals, none of a rule that worked: a Sigma rule whose `name` is over 100 characters fails `harfanglab_sigma_name` (the tenant refused it already); deploy refuses a block with `sigma_duplicate_key`, which `validate` already failed and which deploy used to send with one entry lost; and an empty `group` or `service` is `harfanglab_sigma_empty`. One text correction: 1.12 listed booleans among a list value's items, which the opentide model never took, and 1.13 does not. The schema id stays `platform::harfanglab::1.0`, and the spec moves from 1.12 to 1.13.
+The API surface does not change: deploy still writes `SigmaRule` and `YaraFile` under `/api/data/threat_intelligence/`, by `metadata.uuid` for a Sigma rule (the YARA file id is [RFC 0042](0042-harfanglab-sources-and-yara-ids.md)'s). No other HarfangLab API is used. The change is **additive** for every block that validates and deploys today, with three new refusals, none of a rule that worked: a Sigma rule whose `name` is over 100 characters fails `harfanglab_sigma_name` (the tenant refused it already); deploy refuses a block with `sigma_duplicate_key`, which `validate` already failed and which deploy used to send with one entry lost; and an empty `group` or `service` is `harfanglab_sigma_empty`. One text correction: 1.13 listed booleans among a list value's items, which the opentide model never took, and 1.14 does not. The schema id stays `platform::harfanglab::1.0`, and the spec moves from 1.13 to 1.14.
 
 ## Motivation
 
-Detection engineers who port HarfangLab's own Sigma rules, or write rules like them, cannot express a third of them, and a rule meant to block can deploy as one that only alerts. The table pairs each 1.12 statement with what HarfangLab does and what 1.13 specifies.
+Detection engineers who port HarfangLab's own Sigma rules, or write rules like them, cannot express a third of them, and a rule meant to block can deploy as one that only alerts. The table pairs each 1.13 statement with what HarfangLab does and what 1.14 specifies.
 
-| harfanglab-1.0 1.12 | What HarfangLab does (6.3.25) | Consequence under 1.12 | harfanglab-1.0 1.13 |
+| harfanglab-1.0 1.13 | What HarfangLab does (6.3.25) | Consequence under 1.13 | harfanglab-1.0 1.14 |
 |---------------------|-------------------------------|------------------------|---------------------|
 | "A selection is one AND map. There are no OR lists of maps" | 755 of 2,521 stock Sigma rules use a list of maps under one selection name | Those rules cannot be written; some can be rewritten as several selections, most not without changing `condition` | `group` on selection entries; a list of maps per name ([§4](#4-block-fields)) |
 | "A `service` in `logsource` is not part of the catalogue and is not checked"; the model has no `service` key | The 6.3 documentation lists eight Windows event log services, and the tenant accepts them; 32 stock rules use one | The key is refused; `category` is required where the stock rule has none | `logsource.service`, `category` optional beside it ([§4](#4-block-fields)) |
@@ -46,7 +46,7 @@ Detection engineers who port HarfangLab's own Sigma rules, or write rules like t
 
 Choices, with their reasons:
 
-- **One schema id.** Every block that validates and deploys today means the same under 1.13. The three new refusals (a name over 100 characters, a duplicate key at deploy, an empty `group` or `service`) are of blocks that never deployed as written. [AGENTS.md](../AGENTS.md) calls a new refusal of a value that never deployed a correction, not a breaking object change ([RFC 0027](0027-datadog-live-tenant-corrections.md) corrected Datadog in place on the same ground).
+- **One schema id.** Every block that validates and deploys today means the same under 1.14. The three new refusals (a name over 100 characters, a duplicate key at deploy, an empty `group` or `service`) are of blocks that never deployed as written. [AGENTS.md](../AGENTS.md) calls a new refusal of a value that never deployed a correction, not a breaking object change ([RFC 0027](0027-datadog-live-tenant-corrections.md) corrected Datadog in place on the same ground).
 - **`group` on the entries, not a nested list.** The block's selections are a flat list of `name`, `field`, `value`, and `modifiers`, which the editor, the validator's diagnostic positions ([where a diagnostic is reported](../specs/platforms/harfanglab-1.0.md#where-a-diagnostic-is-reported)), and the assembly already key on. A `group` beside `name` keeps that shape: an existing block is unchanged, and a group is one more key per entry. A nested list of maps would give each selection two shapes to read and report on.
 - **Mixing grouped and ungrouped entries under one name is refused.** Such a name is neither one map nor a list of maps; guessing (the ungrouped entries as a group of their own, or added to every group) would deploy a rule other than the one written.
 - **A duplicate key is refused by deploy too.** Today the validator reports `sigma_duplicate_key`, but compile keeps the last entry. With groups there are more ways to lose an entry, so the grouping deploy uses is one function that either places every entry exactly once or refuses ([§7](#7-request)).
@@ -68,7 +68,7 @@ Choices, with their reasons:
 
 ### Transport and authentication
 
-Unchanged from 1.12: HTTPS to the manager's `url`, an API token in the `Authorization` header, the tenant's source id for the rule's kind sent with each rule. The source keys (`sigma_source_id`, `yara_source_id`) are [RFC 0042](0042-harfanglab-sources-and-yara-ids.md)'s.
+Unchanged from 1.13: HTTPS to the manager's `url`, an API token in the `Authorization` header, the tenant's source id for the rule's kind sent with each rule. The source keys (`sigma_source_id`, `yara_source_id`) are [RFC 0042](0042-harfanglab-sources-and-yara-ids.md)'s.
 
 | Endpoint | Auth | Used for | Error shape |
 |----------|------|----------|-------------|
@@ -109,10 +109,10 @@ Where this RFC and [harfanglab-1.0](../specs/platforms/harfanglab-1.0.md) differ
 
 | Path | Version | Change |
 |------|---------|--------|
-| [specs/platforms/harfanglab-1.0.md](../specs/platforms/harfanglab-1.0.md) | 1.12 → 1.13 | Requirements, block fields, the assembled document, services and event data fields, five constraint codes, the advisories section, the drift rule for `hl_status`, Unverified notes, examples, fixtures |
-| [specs/languages/sigma-1.0.md](../specs/languages/sigma-1.0.md) | 1.2 → 1.3 | The `harfanglab` dialect: a `product` with a `category`, a `service`, or both; a `service` outside the platform's list is `sigma_unknown_logsource`; `event_data.` and `user_data.` fields are never `sigma_unknown_field`; a valid fixture. `sigma_comparison_decimal` came with 1.1 ([specifications#239](https://github.com/opentidehq/specifications/pull/239), merged) |
+| [specs/platforms/harfanglab-1.0.md](../specs/platforms/harfanglab-1.0.md) | 1.13 → 1.14 | Requirements, block fields, the assembled document, services and event data fields, five constraint codes, the advisories section, the drift rule for `hl_status`, Unverified notes, examples, fixtures |
+| [specs/languages/sigma-1.0.md](../specs/languages/sigma-1.0.md) | 1.3 → 1.4 | The `harfanglab` dialect: a `product` with a `category`, a `service`, or both; a `service` outside the platform's list is `sigma_unknown_logsource`; `event_data.` and `user_data.` fields are never `sigma_unknown_field`; a valid fixture. `sigma_comparison_decimal` came with 1.1 ([specifications#239](https://github.com/opentidehq/specifications/pull/239), merged) |
 | [specs/validation.md](../specs/validation.md) | 1.40 → 1.41 | The five codes and their invalid fixtures, the advisory, the checker paragraph |
-| [specs/platforms/index.md](../specs/platforms/index.md) | 1.27 → 1.28 | The `harfanglab` row names `harfanglab_sigma_name` |
+| [specs/platforms/index.md](../specs/platforms/index.md) | 1.26 → 1.27 | The `harfanglab` row names `harfanglab_sigma_name` |
 | Fixtures | new | Request goldens and a tenant under [fixtures/platforms/harfanglab/](../fixtures/platforms/harfanglab/); two drift cases for `hl_status` |
 | Vocabularies | none | — |
 
@@ -252,11 +252,11 @@ configurations:
       condition: selection
 ```
 
-It sends a `SigmaRule` with `global_state: alert` and `hl_status: experimental`, and no confidence or level override, since the author set neither; the document's `level` comes from `response.alert_severity`, as 1.12 has it. A block with only the shared keys still validates and does not deploy.
+It sends a `SigmaRule` with `global_state: alert` and `hl_status: experimental`, and no confidence or level override, since the author set neither; the document's `level` comes from `response.alert_severity`, as 1.13 has it. A block with only the shared keys still validates and does not deploy.
 
 ### 4. Block fields
 
-New or changed rows are marked; the others are unchanged from 1.12.
+New or changed rows are marked; the others are unchanged from 1.13.
 
 | Key | Type | Required | Default | Allowed values | Vendor property | Notes |
 |-----|------|----------|---------|----------------|-----------------|-------|
@@ -271,7 +271,7 @@ New or changed rows are marked; the others are unchanged from 1.12.
 | `sigma.selections[].group` | string | no | — | not empty (`harfanglab_sigma_empty`) | none (position in the list of maps) | **New** |
 | `sigma.selections[].field` | string | yes | — | catalogue fields, `event_data.*`, `user_data.*` | Sigma field | Prefixes new |
 | `sigma.selections[].value` | string, integer, float, boolean, null, or a list of string, integer, float, and null | yes | — | | Sigma value | `null` and number lists new; booleans in a list removed (a text correction) |
-| `sigma.selections[].modifiers` | list[string] | no | `[]` | the 21 modifiers | Sigma modifiers | |
+| `sigma.selections[].modifiers` | list[string] | no | `[]` | the [22 modifiers](../specs/platforms/harfanglab-1.0.md#modifiers) | Sigma modifiers | |
 | `sigma.condition` | string | yes | — | Sigma 2.1.0 condition | Sigma `detection.condition` | |
 | `sigma.false_positives` | list[string] | no | — | | Sigma `falsepositives` | |
 | `yara.signature` | string | one form | — | a YARA text | `content` | |
@@ -313,7 +313,7 @@ The existing codes (`harfanglab_rule_kind`, `harfanglab_yara_form`, `harfanglab_
 
 Unchanged: the Sigma title, id, author, description, status, level, tags, and false positives; the YARA rule name, meta `id`, author, dates, and references. New or changed:
 
-| Derived | From | 1.13 |
+| Derived | From | 1.14 |
 |---------|------|------|
 | Sigma `logsource.service` | `sigma.logsource.service` | Written after `product` and `category` when set |
 | Sigma `detection.<name>` | the entries of that name | A list of maps when they carry `group` ([§4](#4-block-fields)); group names are not written |
@@ -326,7 +326,7 @@ Unchanged: the Sigma title, id, author, description, status, level, tags, and fa
 
 ### 7. Request
 
-The YAML-to-wire mapping is unchanged from 1.12 but for the derived fields above:
+The YAML-to-wire mapping is unchanged from 1.13 but for the derived fields above:
 
 | Block | `SigmaRule` body member | `YaraFile` body member |
 |-------|-------------------------|------------------------|
@@ -350,7 +350,7 @@ The update deploy sends for the complete Sigma block, `PUT {url}/api/data/threat
   "path": "/api/data/threat_intelligence/SigmaRule/00000000-0000-4000-8003-000000000431/",
   "body": {
     "name": "HarfangLab Sigma rule with OR groups",
-    "content": "title: HarfangLab Sigma rule with OR groups\nid: 00000000-0000-4000-8003-000000000431\ndescription: |-\n    HarfangLab Sigma rule on the Windows security event log, with OR groups,\n    a number list, and a null value (platform::harfanglab::1.0, 1.13).\nstatus: stable\ntags:\n    - attack.initial_access\n    - attack.t1078\nlogsource:\n    product: windows\n    service: security\ndetection:\n    logon:\n        EventID:\n            - 4624\n            - 4625\n    account:\n        -   event_data.TargetUserName|endswith: $\n        -   event_data.TargetUserName: ANONYMOUS LOGON\n            event_data.WorkstationName: null\n    condition: logon and not account\nfalsepositives:\n    - Service accounts that log on interactively\nlevel: medium\n",
+    "content": "title: HarfangLab Sigma rule with OR groups\nid: 00000000-0000-4000-8003-000000000431\ndescription: |\n    HarfangLab Sigma rule on the Windows security event log, with OR groups,\n    a number list, and a null value (platform::harfanglab::1.0, 1.14).\ndate: \"2026-12-22\"\nmodified: \"2026-12-22\"\nstatus: stable\ntags:\n    - attack.initial_access\n    - attack.t1078\nlogsource:\n    product: windows\n    service: security\ndetection:\n    logon:\n        EventID:\n            - 4624\n            - 4625\n    account:\n        -   event_data.TargetUserName|endswith: $\n        -   event_data.TargetUserName: ANONYMOUS LOGON\n            event_data.WorkstationName: null\n    condition: logon and not account\nfalsepositives:\n    - Service accounts that log on interactively\nlevel: medium\n",
     "source_id": "11111111-2222-4333-8444-555555555555",
     "enabled": true,
     "global_state": "alert",
@@ -372,7 +372,7 @@ A `404` on that `PUT` is followed by a `POST` with the same body and the uuid as
   "body": {
     "id": "00000000-0000-4000-8003-000000000431",
     "name": "HarfangLab Sigma rule with OR groups",
-    "content": "title: HarfangLab Sigma rule with OR groups\nid: 00000000-0000-4000-8003-000000000431\ndescription: |-\n    HarfangLab Sigma rule on the Windows security event log, with OR groups,\n    a number list, and a null value (platform::harfanglab::1.0, 1.13).\nstatus: stable\ntags:\n    - attack.initial_access\n    - attack.t1078\nlogsource:\n    product: windows\n    service: security\ndetection:\n    logon:\n        EventID:\n            - 4624\n            - 4625\n    account:\n        -   event_data.TargetUserName|endswith: $\n        -   event_data.TargetUserName: ANONYMOUS LOGON\n            event_data.WorkstationName: null\n    condition: logon and not account\nfalsepositives:\n    - Service accounts that log on interactively\nlevel: medium\n",
+    "content": "title: HarfangLab Sigma rule with OR groups\nid: 00000000-0000-4000-8003-000000000431\ndescription: |\n    HarfangLab Sigma rule on the Windows security event log, with OR groups,\n    a number list, and a null value (platform::harfanglab::1.0, 1.14).\ndate: \"2026-12-22\"\nmodified: \"2026-12-22\"\nstatus: stable\ntags:\n    - attack.initial_access\n    - attack.t1078\nlogsource:\n    product: windows\n    service: security\ndetection:\n    logon:\n        EventID:\n            - 4624\n            - 4625\n    account:\n        -   event_data.TargetUserName|endswith: $\n        -   event_data.TargetUserName: ANONYMOUS LOGON\n            event_data.WorkstationName: null\n    condition: logon and not account\nfalsepositives:\n    - Service accounts that log on interactively\nlevel: medium\n",
     "source_id": "11111111-2222-4333-8444-555555555555",
     "enabled": true,
     "global_state": "alert",
@@ -396,7 +396,7 @@ The update deploy sends for the complete YARA block ([rule-harfanglab-yara-multi
   "body": {
     "id": "00000000-0000-4000-8003-000000000432",
     "name": "HarfangLab YARA rule on two systems",
-    "content": "import \"math\"\n\nrule harfanglab_yara_rule_on_two_systems {\n    meta:\n        id = \"00000000-0000-4000-8003-000000000432\"\n        title = \"HarfangLab YARA rule on two systems\"\n        description = \"HarfangLab YARA rule in the decomposed form, for Windows and Linux, with\\na numeric score and no strings (platform::harfanglab::1.0, 1.13).\\n\"\n        author = \"\"\n        date = \"2026-12-22\"\n        modified = \"2026-12-22\"\n        tags = \"attack.defense_evasion;attack.t1027\"\n        context = \"file.pe,file.elf,memory\"\n        os = \"Windows,Linux\"\n        arch = \"x64\"\n        classification = \"packer\"\n        score = 100\n        confidence = \"moderate\"\n    condition:\n        math.entropy(0, filesize) > 7.9\n}",
+    "content": "import \"math\"\n\nrule harfanglab_yara_rule_on_two_systems {\n    meta:\n        id = \"00000000-0000-4000-8003-000000000432\"\n        title = \"HarfangLab YARA rule on two systems\"\n        description = \"HarfangLab YARA rule in the decomposed form, for Windows and Linux, with\\na numeric score and no strings (platform::harfanglab::1.0, 1.14).\\n\"\n        author = \"\"\n        date = \"2026-12-22\"\n        modified = \"2026-12-22\"\n        tags = \"attack.defense_evasion;attack.t1027\"\n        context = \"file.pe,file.elf,memory\"\n        os = \"Windows,Linux\"\n        arch = \"x64\"\n        classification = \"packer\"\n        score = 100\n        confidence = \"moderate\"\n    condition:\n        math.entropy(0, filesize) > 7.9\n}",
     "source_id": "66666666-7777-4888-9999-aaaaaaaaaaaa",
     "global_state": "block",
     "hl_status": "stable",
@@ -443,7 +443,7 @@ The tenant check: `opentide doctor --live` reaches the manager with the token. `
 
 ### 9. Deploy lifecycle
 
-The status strategies are unchanged from 1.12:
+The status strategies are unchanged from 1.13:
 
 | Status strategy | Sigma | YARA |
 |-----------------|-------|------|
@@ -452,13 +452,15 @@ The status strategies are unchanged from 1.12:
 | `DELETION` | `DELETE` by `metadata.uuid` | `DELETE` ([RFC 0042](0042-harfanglab-sources-and-yara-ids.md)) |
 | `INERT` | not deployed | not deployed |
 
-Per vendor answer, for a Sigma rule (the YARA file's are [RFC 0042](0042-harfanglab-sources-and-yara-ids.md)'s); none changes in 1.13:
+Per vendor answer, for a Sigma rule (the YARA file's are [RFC 0042](0042-harfanglab-sources-and-yara-ids.md)'s). These are 1.13's, [the write's answer](../specs/platforms/harfanglab-1.0.md#the-writes-answer); none changes in 1.14:
 
 | Call | Answer | Result |
 |------|--------|--------|
-| `PUT SigmaRule/<uuid>/` | `2xx` | `deployed`, action `upsert` |
-| `PUT SigmaRule/<uuid>/` | `404` | `POST SigmaRule/` with `id` follows |
-| `POST SigmaRule/` | `2xx` | `deployed`, action `upsert` |
+| `PUT SigmaRule/<uuid>/` | `200` or `201`, and the answer says stored: its first `status` entry is `true`, or it echoes the rule with a non-empty `id` | `deployed`, action `upsert` |
+| `PUT SigmaRule/<uuid>/` | `404` | `POST SigmaRule/` with `id` follows, and its answer decides |
+| `POST SigmaRule/` | `200` or `201`, and the answer says stored | `deployed`, action `upsert` |
+| `PUT` or `POST` | `200` or `201` with a first `status` entry that is `false`, or with no entry | `failed`, the entry (or the start of the answer) in the rule's error; the exit code is 1 |
+| `PUT` or `POST` | another `2xx` | `failed` |
 | `PUT` or `POST` | `400` with a JSON body | `failed`, the vendor's message in the rule's error |
 | `PUT` or `POST` | `500` with an HTML page | `failed`, an unreadable answer; the 101-character name of F4 was one, and `harfanglab_sigma_name` now stops it before the call |
 | `PUT` or `POST` | `401`, `403` | `failed`: the token cannot write threat intelligence rules |
@@ -468,7 +470,7 @@ Per vendor answer, for a Sigma rule (the YARA file's are [RFC 0042](0042-harfang
 
 What changes is before any call: a block that fails one of the five new codes, or `sigma_duplicate_key`, fails at compile with its code and its field, and deploy sends nothing for it; the run exits 1, as for any rule that fails. The advisory `harfanglab_block_not_stable` never stops a deploy: it is listed in `opentide validate --json`'s `warnings` and in `opentide lint`. Retries, rate limits and `--prune` are unchanged.
 
-The plan, the dry run, and `--json`: `opentide deploy --dry-run` compiles each rule and sends nothing. Its `--json` lists each rule in `changes` and each request in `payloads.harfanglab[].bodies.<tenant>` as `{method, path, body}`, the shape of the goldens. For the complete Sigma block on the tenant of [§8](#8-tenant-setup):
+The plan, the dry run, and `--json`: `opentide deploy --dry-run` compiles each rule and sends nothing. Its `--json` lists each rule in `changes`, and each rule's requests under `payloads.harfanglab[]`: `bodies.<tenant>` is a **list** of `{method, url, body}`, one per request, where `url` is the tenant's `url` followed by the path the goldens give (the goldens write `{method, path, body}`, without the tenant's host). The entry also carries the rule's `name` and `uuid`, and `api_request`, the requests compiled without a tenant. For the complete Sigma block on the tenant of [§8](#8-tenant-setup), the members this RFC is about:
 
 ```json
 {
@@ -486,8 +488,16 @@ The plan, the dry run, and `--json`: `opentide deploy --dry-run` compiles each r
     "harfanglab": [
       {
         "bodies": {
-          "harfanglab-prod": { "method": "PUT", "path": "/api/data/threat_intelligence/SigmaRule/00000000-0000-4000-8003-000000000431/", "body": "…the update golden's body…" }
-        }
+          "harfanglab-prod": [
+            {
+              "body": "…the update golden's body…",
+              "method": "PUT",
+              "url": "https://manager.example/api/data/threat_intelligence/SigmaRule/00000000-0000-4000-8003-000000000431/"
+            }
+          ]
+        },
+        "name": "HarfangLab Sigma rule with OR groups",
+        "uuid": "00000000-0000-4000-8003-000000000431"
       }
     ]
   }
@@ -507,18 +517,19 @@ sequenceDiagram
         D-->>D: rule fails with its code, nothing sent
     else compiled
         D->>H: PUT SigmaRule/{uuid}/
-        H-->>D: 200, or 404
+        H-->>D: 200 or 201 with a stored answer, or 404
         D->>H: POST SigmaRule/ with id (after a 404)
+        H-->>D: 200 or 201 with a stored answer, else the rule fails
     end
 ```
 
 ### 10. Pull-request staging
 
-Unchanged from 1.12 ([RFC 0041](0041-pull-request-staging.md), [the spec's section](../specs/platforms/harfanglab-1.0.md#pull-request-staging)). A Sigma rule is addressed by `metadata.uuid`, so a pull or merge request run needs no marker and no listing call; it records the derived address in the inflight id record, and `opentide deploy retire-staging` deletes a closed change's rule (`DELETE <endpoint><uuid>/`) after the ownership check on the tenant's Sigma source. How a YARA file is staged, recorded, and retired follows its identity, which is [RFC 0042](0042-harfanglab-sources-and-yara-ids.md)'s; this RFC states nothing about it. None of the block fields this RFC adds changes an address.
+Unchanged from 1.13 ([RFC 0041](0041-pull-request-staging.md), [the spec's section](../specs/platforms/harfanglab-1.0.md#pull-request-staging)). A Sigma rule is addressed by `metadata.uuid`, so a pull or merge request run needs no marker and no listing call; it records the derived address in the inflight id record, and `opentide deploy retire-staging` deletes a closed change's rule (`DELETE <endpoint><uuid>/`) after the ownership check on the tenant's Sigma source. How a YARA file is staged, recorded, and retired follows its identity, which is [RFC 0042](0042-harfanglab-sources-and-yara-ids.md)'s; this RFC states nothing about it. None of the block fields this RFC adds changes an address.
 
 ### 11. Query validation
 
-| Check | 1.13 |
+| Check | 1.14 |
 |-------|------|
 | `opentide validate` (offline) | The assembled document under the `harfanglab` dialect, now with groups, `service`, `null`, number lists, the prefixes, and `sigma_comparison_decimal`; the decomposed YARA rule with its new meta and without `strings` |
 | `opentide validate query` | unchanged: `.sigma`, `.yml`, `.yaml` under the dialect; `.yar`, `.yara` under the profile |
@@ -546,11 +557,11 @@ Unchanged from 1.12 ([RFC 0041](0041-pull-request-staging.md), [the spec's secti
 
 Additive: a block that validates and deploys today needs nothing, and there is no tooling to run. What can now fail, none of it a rule that worked:
 
-| Before 1.13 | 1.13 | Repair |
+| Before 1.14 | 1.14 | Repair |
 |-------------|------|--------|
 | A Sigma rule `name` over 100 characters validated; the tenant answered the deploy with a 500 page | `harfanglab_sigma_name` | Shorten the name |
 | The same field and modifiers twice in one selection failed `validate` (`sigma_duplicate_key`), but deploy sent the rule with the last entry only | Deploy refuses the block too | Remove one entry, or give the two entries different groups if an OR was meant |
-| An empty `group` or `service` (neither existed before 1.13) | `harfanglab_sigma_empty` | Name the group or the service, or remove the key |
+| An empty `group` or `service` (neither existed before 1.14) | `harfanglab_sigma_empty` | Name the group or the service, or remove the key |
 | The text listed booleans among a list value's items; the opentide model never took them | The text no longer lists them (a correction, nothing changes) | — |
 
 A rule that blocks or quarantines without `maturity: Stable` now warns; set `maturity: Stable` to block, or `action: Alert` to say what HarfangLab does.
@@ -607,8 +618,8 @@ With a HarfangLab 6.3.25 (or later) tenant, an API token with write access to th
 
 1. Deploy the [complete Sigma block](#2-complete-block) and read it back: the rule is created, and its `content` holds `account` as a list of two maps (F1), `service: security` (F2), `null` and the number list (F6). Trigger a 4625 logon by an anonymous session and see one alert.
 2. For each of the eight documented services, deploy a rule with that `service` and no `category`, and note which spellings the tenant takes; transcribe all eight (question 1).
-3. Deploy a rule named with 100 characters (taken) and 101 (refused today with a 500; refused by `validate` under 1.13) (F4); repeat with 100 non-ASCII characters to find the unit (question 7).
-4. Deploy `value: 1.5` with `gt`: refused by the tenant, and by `validate` under 1.13 (F5).
+3. Deploy a rule named with 100 characters (taken) and 101 (refused today with a 500; refused by `validate` under 1.14) (F4); repeat with 100 non-ASCII characters to find the unit (question 7).
+4. Deploy `value: 1.5` with `gt`: refused by the tenant, and by `validate` under 1.14 (F5).
 5. Deploy the [complete YARA block](#2-complete-block): see whether a Linux host scans with it, and whether the console shows both systems (question 3); deploy a score of 100 and see it in the console (question 4).
 6. Deploy `action: Alert & Block` with `maturity: Testing` and trigger it: the agent alerts and does not block (F8); with `maturity: Stable`, it blocks. Leave a testing rule until HarfangLab promotes it, then run `opentide drift`: the rule is `in_sync`.
 7. `opentide deploy --dry-run --json` on the [tenant](#8-tenant-setup): the bodies equal the goldens.
@@ -618,7 +629,7 @@ The findings, dates and tenant version go into a revision of this RFC.
 
 ## References
 
-- [specs/platforms/harfanglab-1.0.md](../specs/platforms/harfanglab-1.0.md) 1.13, [specs/languages/sigma-1.0.md](../specs/languages/sigma-1.0.md) 1.3
+- [specs/platforms/harfanglab-1.0.md](../specs/platforms/harfanglab-1.0.md) 1.14, [specs/languages/sigma-1.0.md](../specs/languages/sigma-1.0.md) 1.4
 - [RFC 0036](0036-sigma-language.md), [RFC 0015](0015-yara-language.md), [RFC 0041](0041-pull-request-staging.md), [RFC 0042](0042-harfanglab-sources-and-yara-ids.md), [RFC 0027](0027-datadog-live-tenant-corrections.md), [RFC 0028](0028-sysdig-live-tenant-corrections.md)
 - [specifications#68](https://github.com/opentidehq/specifications/issues/68), [specifications#239](https://github.com/opentidehq/specifications/pull/239)
 - opentide epic [#4227](https://github.com/opentidehq/opentide/issues/4227) and issues [#4204](https://github.com/opentidehq/opentide/issues/4204), [#4205](https://github.com/opentidehq/opentide/issues/4205), [#4215](https://github.com/opentidehq/opentide/issues/4215), [#4219](https://github.com/opentidehq/opentide/issues/4219), [#4220](https://github.com/opentidehq/opentide/issues/4220), [#4222](https://github.com/opentidehq/opentide/issues/4222)

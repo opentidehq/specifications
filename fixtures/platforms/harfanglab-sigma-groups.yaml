@@ -8,7 +8,7 @@ metadata:
   tlp: clear
 description: |
   HarfangLab Sigma rule on the Windows security event log, with OR groups,
-  a number list, and a null value (platform::harfanglab::1.0, 1.13).
+  a number list, and a null value (platform::harfanglab::1.0, 1.14).
 status: STAGING
 severity: Medium
 response:

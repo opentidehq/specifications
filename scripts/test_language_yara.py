@@ -123,12 +123,28 @@ class SpecShapeTests(unittest.TestCase):
 
 
 class HarfangLabSpecTests(unittest.TestCase):
+    def test_request_bodies_and_the_writes_answer(self) -> None:
+        text = _read(HARFANGLAB)
+        bodies = text.split("#### Request bodies", 1)[1].split("#### The write's answer", 1)[0]
+        # opentide#4192: a create with `overwrite` ignored the requested settings.
+        self.assertIn("A body MUST NOT carry `overwrite`.", bodies)
+        # opentide#4195: a YARA file sends the agent flags; opentide#4210: overrides only when set.
+        self.assertIn("| `global_state`, `block_on_agent`, `quarantine_on_agent` | ✓ | ✓ |", bodies)
+        self.assertIn("| `rule_confidence_override` | when set | when set |", bodies)
+        self.assertIn("| `enabled` | ✓ | — |", bodies)
+        self.assertIn("for a Sigma rule and a YARA file alike, `global_state: disabled` and both flags `false`", text)
+        self.assertNotIn("does not consult the status strategy", text)
+        answer = text.split("#### The write's answer", 1)[1].split("###", 1)[0]
+        # opentide#4193: a 200 whose first status entry is false is not deployed.
+        self.assertIn("An entry whose `status` is `false`, or no entry, fails the rule", answer)
+        self.assertIn("| 1.14 | 2026-12-22 |", text)
+
     def test_version_and_constraints(self) -> None:
         text = _read(HARFANGLAB)
-        self.assertIn('version: "1.13"', text)
+        self.assertIn('version: "1.14"', text)
         deploy = text.split("### Deploy", 1)[1].split("###", 1)[0]
         # opentide#3574: both kinds are written at one address, so a YARA file is created under its uuid.
-        self.assertIn("a `PUT` the tenant answers 404 is followed by a `POST` to `<endpoint>` whose body carries the uuid as `id`", deploy)
+        self.assertIn("a `PUT` the tenant answers 404 is followed by a `POST` to `<endpoint>` with the same body. A YARA body carries the uuid as `id` on both", deploy)
         self.assertNotIn("tenant `type`", deploy)
         self.assertIn("A HarfangLab tenant takes both kinds of rule", deploy)
         profile = text.split("### YARA profile", 1)[1].split("###", 1)[0]

@@ -60,7 +60,7 @@ class Definition:
 
 
 def is_v4(value: Any) -> bool:
-    return isinstance(value, str) and bool(UUID_V4.match(value))
+    return isinstance(value, str) and bool(UUID_V4.fullmatch(value))
 
 
 @dataclass

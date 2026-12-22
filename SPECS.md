@@ -10,7 +10,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Spec | Version | Schema ID | Status | Path |
 |------|---------|-----------|--------|------|
 | Versioning | 1.1 | — | normative | [specs/versioning.md](specs/versioning.md) |
-| Metadata | 1.2 | — | normative | [specs/metadata.md](specs/metadata.md) |
+| Metadata | 1.3 | — | normative | [specs/metadata.md](specs/metadata.md) |
 | Threat object | 1.0 | `threat::1.0` | normative | [specs/objects/threat-1.0.md](specs/objects/threat-1.0.md) |
 | Threat object | 1.1 | `threat::1.1` | normative | [specs/objects/threat-1.1.md](specs/objects/threat-1.1.md) |
 | Objective object | 1.0 | `objective::1.0` | normative | [specs/objects/objective-1.0.md](specs/objects/objective-1.0.md) |
@@ -33,7 +33,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Drift detection | 1.16 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |
 | Backtesting and alert budgets | 1.13 | `backtest.policy::1.0` | normative | [specs/backtest.md](specs/backtest.md) |
 | Metaschema keywords | 1.4 | — | normative | [specs/metaschema-keywords.md](specs/metaschema-keywords.md) |
-| Platforms | 1.28 | — | normative | [specs/platforms/index.md](specs/platforms/index.md) |
+| Platforms | 1.27 | — | normative | [specs/platforms/index.md](specs/platforms/index.md) |
 | Sentinel platform | 1.6 | `platform::sentinel::1.0` | normative | [specs/platforms/sentinel-1.0.md](specs/platforms/sentinel-1.0.md) |
 | Microsoft Defender platform | 1.9 | `platform::microsoft_defender::1.0` | normative | [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md) |
 | Defender for Endpoint platform (removed) | 1.4 | `platform::defender_for_endpoint::1.0` | deprecated | [specs/platforms/defender-for-endpoint-1.0.md](specs/platforms/defender-for-endpoint-1.0.md) |
@@ -42,7 +42,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | SentinelOne platform | 1.6 | `platform::sentinel_one::1.0` | normative | [specs/platforms/sentinel-one-1.0.md](specs/platforms/sentinel-one-1.0.md) |
 | Carbon Black Cloud platform | 1.6 | `platform::carbon_black_cloud::1.0` | normative | [specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md) |
 | CrowdStrike platform | 1.5 | `platform::crowdstrike::1.0` | normative | [specs/platforms/crowdstrike-1.0.md](specs/platforms/crowdstrike-1.0.md) |
-| HarfangLab platform | 1.13 | `platform::harfanglab::1.0` | normative | [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md) |
+| HarfangLab platform | 1.14 | `platform::harfanglab::1.0` | normative | [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md) |
 | Elastic Security platform | 1.8 | `platform::elastic::1.0` | normative | [specs/platforms/elastic-1.0.md](specs/platforms/elastic-1.0.md) |
 | Sysdig Secure platform | 1.20 | `platform::sysdig::1.1` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |
 | Sysdig Falco definitions | 1.1 | `sysdig.falco::1.0` | normative | [specs/platforms/sysdig-falco-1.0.md](specs/platforms/sysdig-falco-1.0.md) |

@@ -2,11 +2,11 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
-## platform-harfanglab 1.13
+## platform-harfanglab 1.14
 
 - HarfangLab 6.3 rule block corrections ([RFC 0043](rfcs/0043-harfanglab-rule-block-corrections.md), draft; epic [opentidehq/opentide#4227](https://github.com/opentidehq/opentide/issues/4227)), from a HarfangLab 6.3.25 tenant, its 6.3 documentation, and the 2,521 Sigma rules and 794 YARA files HarfangLab ships. Sigma: OR groups, an optional `group` on the entries of one selection name, which become a list of maps in first-seen group order; grouped and ungrouped entries under one name are `harfanglab_sigma_group_mixed`; deploy refuses `sigma_duplicate_key` instead of sending the rule with one entry lost ([#4204](https://github.com/opentidehq/opentide/issues/4204)). `logsource.service`, with `category` optional beside it; four services named by the evidence listed in the Sigma taxonomy's spelling (`security`, `system`, `powershell`, `windefend`; the spellings unverified), any other a `sigma_unknown_logsource` warning; `event_data.` and `user_data.` fields accepted ([#4205](https://github.com/opentidehq/opentide/issues/4205)). An empty `group` or `service` is `harfanglab_sigma_empty`. A Sigma rule `name` of at most 100 characters (`harfanglab_sigma_name`; the tenant answers a longer one with an HTTP 500 page, [#4219](https://github.com/opentidehq/opentide/issues/4219); the unit, Unicode scalar values, unverified). A selection `value` takes `null` and lists of strings, numbers, and `null`; a decimal in a comparison is [language-sigma](specs/languages/sigma-1.0.md)'s `sigma_comparison_decimal` ([#4220](https://github.com/opentidehq/opentide/issues/4220)); a text correction removes booleans from a list's items, which the opentide model never took. YARA, decomposed form: `meta.os` one OS or a list without duplicates (`harfanglab_yara_os`), the `file` context rewritten per OS in order and meta `os` joined with commas (how HarfangLab reads it unverified); `meta.score` also an integer from 0 to 100 (`harfanglab_yara_score`); `strings` optional ([#4222](https://github.com/opentidehq/opentide/issues/4222)). Advisory `harfanglab_block_not_stable`: a blocking `action` without `maturity: Stable` only alerts; drift does not report a rule HarfangLab promoted from testing to stable ([#4215](https://github.com/opentidehq/opentide/issues/4215)). New fixtures: `fixtures/platforms/harfanglab-sigma-groups.yaml`, `harfanglab-yara-multi-os.yaml`, five invalid fixtures, the request goldens and tenant under `fixtures/platforms/harfanglab/` (checked by `scripts/test_platform_harfanglab.py`), and two drift cases. The fixture checker applies the five new codes. Schema id unchanged.
 
-## language-sigma 1.3
+## language-sigma 1.4
 
 - The `harfanglab` dialect takes a `service` ([RFC 0043](rfcs/0043-harfanglab-rule-block-corrections.md), [opentidehq/opentide#4205](https://github.com/opentidehq/opentide/issues/4205)): a `product` with a `category`, a `service`, or both; a `service` outside the platform's list is `sigma_unknown_logsource`; a field under `event_data.` or `user_data.` is never `sigma_unknown_field`. Valid fixture `fixtures/languages/sigma/valid/service-event-data.harfanglab.sigma`.
 
@@ -14,9 +14,41 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - HarfangLab constraint codes `harfanglab_sigma_name`, `harfanglab_sigma_group_mixed`, `harfanglab_sigma_empty`, `harfanglab_yara_os`, `harfanglab_yara_score`, their invalid fixtures, and the advisory `harfanglab_block_not_stable` ([RFC 0043](rfcs/0043-harfanglab-rule-block-corrections.md)).
 
-## platforms 1.28
+## platforms 1.27
 
 - The `harfanglab` row names `harfanglab_sigma_name` ([RFC 0043](rfcs/0043-harfanglab-rule-block-corrections.md)).
+
+## platform-harfanglab 1.13
+
+- From the review of 1.13: a YARA body carries `id` on the `PUT` and the `POST`, a Sigma body never; the drift read-back agrees that a disabled YARA file is never created (opentidehq/opentide#4194 implements it); a write-back's `metadata.modified` bump is expected in the round trip; `date` and `modified` hold a datetime's day.
+- Write-back, [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#write-back): reverse mappings of `global_state` (to `action`, with the agent flags that follow it; `disabled` and a flag alone are not expressible), `hl_status` (`maturity`), `rule_confidence_override` (`confidence`) and `rule_level_override` (`response.alert_severity`); a setting the `content` carries (a Sigma document's maturity and level, a decomposed YARA meta's confidence and `score`) is refused (`derived_field`); with reverse fixtures ([opentidehq/opentide#4243](https://github.com/opentidehq/opentide/issues/4243)).
+- Request bodies, [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#request-bodies), aligned with what a HarfangLab 6.3.25 tenant does ([epic opentidehq/opentide#4227](https://github.com/opentidehq/opentide/issues/4227)): no `overwrite` in any body ([#4192](https://github.com/opentidehq/opentide/issues/4192)); a YARA file sends `block_on_agent` and `quarantine_on_agent`, and `DISABLEMENT` sends `global_state: disabled` with both flags off for both kinds, never creating a YARA file (the flags' effect is documentation-derived, unconfirmed) ([#4195](https://github.com/opentidehq/opentide/issues/4195)); `rule_confidence_override` and `rule_level_override` only when the author sets `confidence` or `response.alert_severity`, so removing one leaves the tenant's earlier override ([#4210](https://github.com/opentidehq/opentide/issues/4210), clearing it is [#4297](https://github.com/opentidehq/opentide/issues/4297)); the Sigma document carries `references`, `date`, and `modified` ([#4218](https://github.com/opentidehq/opentide/issues/4218)).
+- The write's answer, [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#the-writes-answer): a create or update is deployed only at HTTP 200 or 201 with an answer whose first `status` entry is `true`, or that echoes the rule back with its `id`; a `false` entry or no entry fails the rule and the exit code ([#4193](https://github.com/opentidehq/opentide/issues/4193)). Schema id unchanged.
+
+## metadata 1.3
+
+- A rule's `metadata.uuid` is a UUID of any version from 1 to 8 written `8-4-4-4-12`, never the nil or the max UUID ([opentidehq/opentide#4225](https://github.com/opentidehq/opentide/issues/4225)). A rule may keep the id it was imported with: HarfangLab ships Sigma rules with version 1 UUIDs. Every other object's `metadata.uuid`, and a signal's `uuid` and `reuse`, stay UUIDv4. Relaxes a requirement; nothing valid before becomes invalid. Schema ids unchanged; `rule-1.0` and `rule-1.1` record it in their history.
+
+## validation 1.40
+
+- `uuid-format` takes a rule's `metadata.uuid` of any version from 1 to 8, never nil or max ([metadata](specs/metadata.md) 1.3, [opentidehq/opentide#4225](https://github.com/opentidehq/opentide/issues/4225)). Fixtures: `valid/rule-1.1-imported-uuid.yaml`, `invalid/rule-nil-uuid.yaml`, `invalid/rule-max-uuid.yaml`, `invalid/rule-v9-uuid.yaml`, `invalid/objective-v1-uuid.yaml` (an objective keeps the UUIDv4 rule).
+
+## validation 1.39
+
+- [Language diagnostics](specs/validation.md#language-diagnostics): under the Sigma `harfanglab` dialect, `sigma_modifier_unsupported` and a `count()` aggregation (`sigma_aggregation`) are errors ([language-sigma 1.3](specs/languages/sigma-1.0.md), [opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196)). No constraint code is added.
+
+## platform-harfanglab 1.12
+
+- [Sigma language and dialect](specs/platforms/harfanglab-1.0.md#sigma-language-and-dialect): a modifier outside the [list](specs/platforms/harfanglab-1.0.md#modifiers) and a `count()` aggregation are errors, the list gains HarfangLab's own `version` (22), as language-sigma 1.3 below says. The [catalogue](specs/platforms/harfanglab-1.0.md#sigma-catalogue) follows HarfangLab 6.3 as far as it is known ([opentidehq/opentide#4198](https://github.com/opentidehq/opentide/issues/4198)): 64 pairs (9 new categories with no fields transcribed yet, among them `windows` `filesystem_event`, undocumented but used by HarfangLab's stock rules), 745 field entries (`Protection`, `ServiceName`, `SignatureDetails` on Windows and `Stdin`, `Stdout` on Linux `process_creation`), and 5 field families by prefix (`Process`, `ProcessParent`, `ProcessGrandparent`, `Session`, `Agent`). Schema id unchanged.
+
+## language-sigma 1.3
+
+- Under the Sigma language's `harfanglab` dialect, what HarfangLab's tenant refuses is an error ([opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196)), [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#modifiers), and [language diagnostics](specs/validation.md#language-diagnostics):
+  - `sigma_modifier_unsupported`, a modifier of the Sigma specification outside HarfangLab's list (`neq`, `i`, `m`, `s`, `minute` to `year`), is an error, not a warning. A tenant refusal was observed for `re|i` ([opentidehq/opentide#4203](https://github.com/opentidehq/opentide/issues/4203)); the other nine are refused because the list is closed, not observed one by one.
+  - `count()` after a condition is the error `sigma_aggregation`; the other Sigma 1 aggregations stay its warning. `count` is the word after the pipe as YAML reads it. New fixture `fixtures/languages/sigma/invalid/sigma_aggregation.harfanglab.warning.sigma` (`max`); `sigma_aggregation.harfanglab.sigma` (`count()`) is now an error.
+  - HarfangLab's own modifier `version` joins the dialect's list, which is 22 ([opentidehq/opentide#4201](https://github.com/opentidehq/opentide/issues/4201)): `AgentVersion|gte|version: 3.2` is clean: a comparison beside `version` takes a version string or a number, not only a number, and a decimal beside it is not `sigma_comparison_decimal`. Under `standard` it stays `sigma_unknown_modifier`.
+- The pySigma exceptions follow: `sigma_modifier_unsupported.harfanglab.sigma` is an error pySigma loads, and `sigma_aggregation.harfanglab.warning.sigma` a warning pySigma refuses.
+- Validation now refuses HarfangLab Sigma blocks it passed; the language spec is a draft, so the file keeps its name and the schema ids are unchanged.
 
 ## language-sigma 1.2
 

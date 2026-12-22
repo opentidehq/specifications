@@ -68,7 +68,7 @@ def _section(text: str, start: str, end: str) -> str:
 
 
 def detection(selections: list[dict[str, Any]], condition: str) -> dict[str, Any]:
-    """The Sigma detection of a block's selections, as harfanglab-1.0 (1.13) groups them."""
+    """The Sigma detection of a block's selections, as harfanglab-1.0 (1.14) groups them."""
     names: dict[str, list[dict[str, Any]]] = {}
     for entry in selections:
         names.setdefault(entry["name"], []).append(entry)
@@ -144,11 +144,17 @@ class GoldenTests(unittest.TestCase):
         document = yaml.safe_load(body["content"])
         self.assertEqual(
             list(document),
-            ["title", "id", "description", "status", "tags", "logsource", "detection", "falsepositives", "level"],
+            ["title", "id", "description", "date", "modified", "status", "tags", "logsource", "detection", "falsepositives", "level"],
         )
         self.assertEqual(document["title"], rule["name"])
         self.assertEqual(document["id"], uuid)
-        self.assertEqual(document["description"], rule["description"].rstrip("\n"))
+        # A block scalar keeps its final line break: deploy writes `description: |`, never `|-`.
+        self.assertEqual(document["description"], rule["description"])
+        self.assertIn("\ndescription: |\n", body["content"])
+        # date and modified: metadata.created and metadata.modified, each a quoted day (1.13, opentide#4218).
+        self.assertEqual(document["date"], rule["metadata"]["created"])
+        self.assertEqual(document["modified"], rule["metadata"]["modified"])
+        self.assertIn(f'\ndate: "{rule["metadata"]["created"]}"\nmodified: "{rule["metadata"]["modified"]}"\n', body["content"])
         self.assertEqual(document["status"], body["hl_status"])
         self.assertEqual(document["tags"], block["tags"])
         # category, product, service, each when set; this block has no category.
@@ -238,11 +244,11 @@ class RfcTests(unittest.TestCase):
 
     def test_versions(self) -> None:
         rfc = _read(RFC)
-        self.assertIn("[specs/platforms/harfanglab-1.0.md](../specs/platforms/harfanglab-1.0.md) 1.13", rfc)
+        self.assertIn("[specs/platforms/harfanglab-1.0.md](../specs/platforms/harfanglab-1.0.md) 1.14", rfc)
         self.assertIn("[specs/validation.md](../specs/validation.md) 1.41", rfc)
-        self.assertIn("[specs/platforms/index.md](../specs/platforms/index.md) 1.28", rfc)
-        self.assertIn("[specs/languages/sigma-1.0.md](../specs/languages/sigma-1.0.md) 1.3", rfc)
-        self.assertIn('version: "1.13"', _read(SPEC))
+        self.assertIn("[specs/platforms/index.md](../specs/platforms/index.md) 1.27", rfc)
+        self.assertIn("[specs/languages/sigma-1.0.md](../specs/languages/sigma-1.0.md) 1.4", rfc)
+        self.assertIn('version: "1.14"', _read(SPEC))
 
 
 class SpecTests(unittest.TestCase):
