@@ -55,6 +55,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Inflight record: an `id` appears under at most one (kind, name, append) entry; one id bound twice fails `deployment_state_shape` ([specs/platforms/sysdig-falco-1.0.md](specs/platforms/sysdig-falco-1.0.md)).
 
+## deployment-state 1.29
+
+- Erratum, `opentide deploy retire-staging` ([opentidehq/opentide#4404](https://github.com/opentidehq/opentide/pull/4404)): the input is "closed without merging" (`--closed-unmerged <number>`, replacing `--change`, or `closed` in `--change-states`), and a merged change is never retired as closed; errors `staging_tip_unread`, `change_forge_unknown`, `change_merged` (exit 1, nothing deleted); an Exit semantics row for retire-staging, where a run that leaves every entry for want of an ownership check exits 0 ([specs/deployment-state.md](specs/deployment-state.md#closed-without-merging)).
+
 ## deployment-state 1.28
 
 - Erratum: `derived_address_production_unread` (warning, the production `RELEASE` push's fold): when the workspace being pushed cannot be routed (a status that maps to no strategy, or a modifier error), every merged derived binding is dropped as production's, reported once with the reason; its staging copy may be left on the tenant and production is never touched ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)).
