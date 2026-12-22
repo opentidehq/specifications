@@ -53,6 +53,7 @@ EXPECTED_INVALID = {
         "entry-empty-changes.json": (_SYSDIG, "schema:/entries/2/changes"),
         "merged-false.json": (_SYSDIG, "schema:/entries/2/changes/0/merged"),
         "duplicates-holds-entry-id.json": (_SYSDIG, "ids"),
+        "id-under-two-keys.json": (_SYSDIG, "entry-ids"),
         "unsorted-duplicates.json": (_SYSDIG, "ids"),
         "empty-displaced.json": (_SYSDIG, "schema:/displaced"),
     },
@@ -125,13 +126,21 @@ def _duplicates_ok(doc: dict) -> bool:
     return _id_list_ok(doc, "duplicates") and _id_list_ok(doc, "displaced")
 
 
+def _entry_ids_distinct(entries: object) -> bool:
+    """Sysdig only: one id is bound under at most one (kind, name, append) key."""
+    if not isinstance(entries, list):
+        return True
+    ids = [e.get("id") for e in entries if isinstance(e, dict) and isinstance(e.get("id"), str)]
+    return len(ids) == len(set(ids))
+
+
 def record_defects(platform: str, filename: str, text: str, schema: dict | None = None) -> set[str]:
     """Every defect in one record, so an invalid fixture can be pinned to its own.
 
     A schema error is ``schema:<json-pointer>`` of the failing instance; the rules the
     schema cannot see are ``tenant``, ``entries-order`` (entries or a change list out of
     order or repeated), ``ids`` (Sysdig duplicates or displaced unsorted, repeated, or an
-    entry's id), ``splunk-duplicates``, and ``json``.
+    entry's id), ``entry-ids`` (one Sysdig id under two entries), ``splunk-duplicates``, and ``json``.
     """
     import jsonschema
 
@@ -152,6 +161,8 @@ def record_defects(platform: str, filename: str, text: str, schema: dict | None 
         defects.add("entries-order")
     if platform == "sysdig-falco" and not _duplicates_ok(doc):
         defects.add("ids")
+    if platform == "sysdig-falco" and not _entry_ids_distinct(doc.get("entries")):
+        defects.add("entry-ids")
     if platform == "splunk-macros" and "duplicates" in doc:
         defects.add("splunk-duplicates")  # a macro has no vendor id, so no duplicates list
     return defects

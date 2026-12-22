@@ -31,6 +31,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - YARA files are adopted by their marker ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-files), [RFC 0042](rfcs/0042-harfanglab-sources-and-yara-ids.md), draft; [opentidehq/opentide#4194](https://github.com/opentidehq/opentide/issues/4194)): the tenant's id is kept in deployment state, `DISABLEMENT` updates and never creates, and `retire-staging` deletes by that id. A tenant with no YARA source sends no `DELETE`; a rule that changes from `yara` to `sigma` leaves its old file, removed by hand.
 
+## platform-sysdig-falco 1.2
+
+- Inflight record: an `id` appears under at most one (kind, name, append) entry; one id bound twice fails `deployment_state_shape` ([specs/platforms/sysdig-falco-1.0.md](specs/platforms/sysdig-falco-1.0.md)).
+
 ## deployment-state 1.25
 
 - The fold's contract, as implemented in [opentidehq/opentide#4314](https://github.com/opentidehq/opentide/issues/4314) (erratum to [RFC 0041](rfcs/0041-pull-request-staging.md)): the `opentide deploy --change-states FILE` forge-answer file (`{forge: {number: merged|open|closed}}`, duplicate keys refused, unnamed changes fall back to the version check and never displace, only `merged` displaces; an invalid file is `change_states_invalid`, exit 1, before anything is folded or sent); the save order on a displacement (the record, holding the displaced id, before the shard); `inflight_fold_failed` (record left as it was, its rule refused on every tenant, exit 1 even with nothing to deploy); log records `inflight_folded`, `inflight_displaced`, `inflight_duplicate`; a pull-request run that binds a different derived address (a Splunk rename, a `correlation_search` flip) moves the former one to the record's `duplicates`, which the JSON Schema now takes for the six platforms that keep no id; "an address production does not deploy there" is decided against every rule at the default-branch tip ([specs/deployment-state.md](specs/deployment-state.md#forge-answers---change-states)).

@@ -177,12 +177,17 @@ class SysdigTests(unittest.TestCase):
         return {"append": append, "changes": [_change(1)], "id": id, "kind": kind, "name": name}
 
     def test_entries_sorted_by_kind_name_append(self) -> None:
-        ordered = [self._entry("list", "b", False), self._entry("macro", "a", False), self._entry("macro", "a", True, "2")]
+        ordered = [self._entry("list", "b", False, "1"), self._entry("macro", "a", False, "3"), self._entry("macro", "a", True, "2")]
         self.assertEqual(_codes("sysdig-falco", _sysdig(ordered)), set())
         self.assertEqual(_codes("sysdig-falco", _sysdig(list(reversed(ordered)))), SHAPE)
 
     def test_a_key_appears_once(self) -> None:
         twice = [self._entry("list", "b", False), self._entry("list", "b", False, "2")]
+        self.assertEqual(_codes("sysdig-falco", _sysdig(twice)), SHAPE)
+
+    def test_one_id_under_two_keys_is_refused(self) -> None:
+        """sysdig-falco 1.2: one id bound twice would make the fold and staging_cleanup ambiguous."""
+        twice = [self._entry("list", "b", False, "9"), self._entry("macro", "a", False, "9")]
         self.assertEqual(_codes("sysdig-falco", _sysdig(twice)), SHAPE)
 
     def test_entry_needs_a_canonical_id(self) -> None:
