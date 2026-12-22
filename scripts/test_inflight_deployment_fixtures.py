@@ -150,7 +150,23 @@ class InflightRecordReaderTests(unittest.TestCase):
         self.assertEqual(record_codes(NAME, "[]"), ["deployment_state_shape"])
 
     def test_writer_deletes_an_empty_record(self) -> None:
-        self.assertIn("a record with no binding must be deleted, not written", writer_problems(render(_record({}, {}))))
+        self.assertIn("a record with no binding, displaced or duplicate must be deleted, not written", writer_problems(render(_record({}, {}))))
+
+    def test_a_record_may_hold_only_displaced_or_duplicates(self) -> None:
+        """1.23: after a fold moves the last binding into the shard, the record keeps its displaced ids."""
+        for key in ("displaced", "duplicates"):
+            record = _record({}, {})
+            record[key] = {"sentinel_one": {"s1": ["17"]}}
+            self.assertEqual(_codes(record), set())
+            self.assertEqual(writer_problems(render(record)), [])
+        self.assertEqual(_codes(_record({}, {})), {"deployment_state_shape"})
+
+    def test_empty_displaced_and_duplicates_maps_are_refused(self) -> None:
+        for key in ("displaced", "duplicates"):
+            for value in ({}, {"sentinel_one": {}}, {"sentinel_one": {"s1": []}}):
+                record = _record({"sentinel_one": {"s1": "42"}}, {"sentinel_one": {"s1": [_change(1)]}})
+                record[key] = value
+                self.assertEqual(_codes(record), {"deployment_state_shape"}, (key, value))
 
 
 if __name__ == "__main__":

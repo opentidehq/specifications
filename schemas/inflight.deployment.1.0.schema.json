@@ -24,7 +24,6 @@
     "platforms": {
       "type": "object",
       "additionalProperties": false,
-      "minProperties": 1,
       "properties": {
         "sentinel_one": {
           "$ref": "#/$defs/decimalTenants"
@@ -68,12 +67,12 @@
         "elastic": {
           "$ref": "#/$defs/derivedTenants"
         }
-      }
+      },
+      "description": "Platform to tenant to binding. May be empty when the record holds only displaced or duplicates entries (after a fold moved its last binding into the shard)."
     },
     "changes": {
       "type": "object",
       "additionalProperties": false,
-      "minProperties": 1,
       "properties": {
         "sentinel_one": {
           "$ref": "#/$defs/changeTenants"
@@ -117,7 +116,8 @@
         "elastic": {
           "$ref": "#/$defs/changeTenants"
         }
-      }
+      },
+      "description": "The same platform and tenant keys as platforms; empty when platforms is."
     },
     "displaced": {
       "type": "object",
@@ -715,5 +715,24 @@
         "minItems": 1
       }
     }
-  }
+  },
+  "anyOf": [
+    {
+      "properties": {
+        "platforms": {
+          "minProperties": 1
+        }
+      }
+    },
+    {
+      "required": [
+        "displaced"
+      ]
+    },
+    {
+      "required": [
+        "duplicates"
+      ]
+    }
+  ]
 }

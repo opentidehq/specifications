@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## deployment-state 1.23
+
+- Erratum, [inflight id record](specs/deployment-state.md#inflight-id-record): a record holding only `displaced` or `duplicates` entries is valid (`platforms` and `changes` stay required but may be empty objects), which a fold leaves after moving the record's last binding into the shard; a record holding none of the three is deleted. `schemas/inflight.deployment.1.0.schema.json` now requires a non-empty `platforms`, `displaced`, or `duplicates` and still refuses empty `displaced`/`duplicates` maps and per-platform maps. New fixtures: a displaced-only valid record and `invalid/all-empty.json`. Schema id unchanged (`inflight.deployment::1.0`): no released opentide uses it yet. Found in the review of [opentidehq/opentide#4270](https://github.com/opentidehq/opentide/issues/4270).
+
 ## deployment-state 1.22
 
 - Erratum, deploy decisions row 3b ([specs/deployment-state.md](specs/deployment-state.md#deploy-decisions)): a binding whose remote rule is gone and whose marker lookup finds no match is removed. `DELETION` counts as deleted; `DISABLEMENT` warns `external_id_missing`. A run that persists state removes it from the shard; a run that cannot removes a record binding and, under row 3c, leaves a shard binding on a tenant that accepts `RELEASE` untouched. 1.21 could be read as keeping the stale binding forever.
