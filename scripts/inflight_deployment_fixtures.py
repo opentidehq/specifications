@@ -41,6 +41,7 @@ EXPECTED_INVALID_RECORDS = {
     "merged-false.json": (_VALID_NAME, "deployment_state_shape"),
     "empty-displaced.json": (_VALID_NAME, "deployment_state_shape"),
     "unsorted-displaced.json": (_VALID_NAME, "deployment_state_shape"),
+    "all-empty.json": (_VALID_NAME, "deployment_state_shape"),
 }
 
 
@@ -144,9 +145,9 @@ def writer_problems(text: str) -> list[str]:
     problems: list[str] = []
     if render(doc) != text:
         problems.append("not in canonical form (sorted keys, two-space indent, one trailing newline)")
-    if not doc.get("platforms"):
-        problems.append("a record with no binding must be deleted, not written")
-    elif any(not tenants for tenants in doc["platforms"].values()):
+    if not (doc.get("platforms") or doc.get("displaced") or doc.get("duplicates")):
+        problems.append("a record with no binding, displaced or duplicate must be deleted, not written")
+    elif any(not tenants for tenants in (doc.get("platforms") or {}).values()):
         problems.append("an empty platform map must be removed")
     return problems
 
