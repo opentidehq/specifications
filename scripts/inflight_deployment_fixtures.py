@@ -39,6 +39,8 @@ EXPECTED_INVALID_RECORDS = {
     "derived-blank-address.json": (_VALID_NAME, "deployment_state_shape"),
     "empty-changes.json": (_VALID_NAME, "deployment_state_shape"),
     "merged-false.json": (_VALID_NAME, "deployment_state_shape"),
+    "empty-displaced.json": (_VALID_NAME, "deployment_state_shape"),
+    "unsorted-displaced.json": (_VALID_NAME, "deployment_state_shape"),
 }
 
 
@@ -114,7 +116,7 @@ def record_codes(filename: str, text: str, schema: dict | None = None) -> list[s
             codes.append("deployment_state_uuid_mismatch")
         probe["object_uuid"] = canonical
 
-    for section in ("platforms", "changes", "duplicates"):
+    for section in ("platforms", "changes", "displaced", "duplicates"):
         value = doc.get(section)
         if isinstance(value, dict):
             unsupported = [key for key in value if key not in RECORD_PLATFORMS]
@@ -129,7 +131,7 @@ def record_codes(filename: str, text: str, schema: dict | None = None) -> list[s
         shape = True
     if not _changes_in_order(probe.get("changes")):
         shape = True
-    if not _duplicates_in_order(probe.get("duplicates")):
+    if not (_duplicates_in_order(probe.get("duplicates")) and _duplicates_in_order(probe.get("displaced"))):
         shape = True
     if shape:
         codes.append("deployment_state_shape")

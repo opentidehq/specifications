@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://opentide.org/schemas/sysdig.falco.inflight.1.0.schema.json",
   "title": "opentide Sysdig Falco definitions inflight record",
-  "description": "The entries pull or merge request runs created or adopted on one Sysdig staging tenant, stored at .opentide/inflight/sysdig-falco/<tenant>.json (specs/platforms/sysdig-falco-1.0.md#the-inflight-record). The format of sysdig.falco.state.1.0.schema.json, plus a changes list on every entry naming the pull or merge requests that hold it, and an optional duplicates list of ids the production fold displaced. The filename stem must equal tenant; entries are sorted by kind, name, then append (false first); a (kind, name, append) appears once; changes are sorted by platform then number; duplicates are sorted by kind, name, append, then id and no id is also an entry's. JSON Schema cannot check these, so readers check them separately.",
+  "description": "The entries pull or merge request runs created or adopted on one Sysdig staging tenant, stored at .opentide/inflight/sysdig-falco/<tenant>.json (specs/platforms/sysdig-falco-1.0.md#the-inflight-record). The format of sysdig.falco.state.1.0.schema.json, plus a changes list on every entry naming the pull or merge requests that hold it, an optional duplicates list of ids the record replay found in conflict (record against record), and an optional displaced list of shard (state file) ids the production fold displaced. The filename stem must equal tenant; entries are sorted by kind, name, then append (false first); a (kind, name, append) appears once; changes are sorted by platform then number; duplicates and displaced are each sorted by kind, name, append, then id and no id is also an entry's. JSON Schema cannot check these, so readers check them separately.",
   "type": "object",
   "required": [
     "schema",
@@ -30,7 +30,15 @@
       "items": {
         "$ref": "#/$defs/duplicate"
       },
-      "description": "Entries the production fold displaced: the state file held another id for the same key. staging_cleanup deletes each on the tenant, whatever any change's state."
+      "description": "Entries the record replay found in conflict (record against record). staging_cleanup deletes each on the tenant, after the ownership check, whatever any change's state."
+    },
+    "displaced": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/duplicate"
+      },
+      "description": "State file entries the production fold displaced: the state file held another id for the same key. staging_cleanup deletes each on the tenant, after the ownership check, whatever any change's state. The state file was the proof of ownership, so no further marker is required of it."
     }
   },
   "$defs": {

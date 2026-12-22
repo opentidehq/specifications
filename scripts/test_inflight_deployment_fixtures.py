@@ -107,6 +107,16 @@ class InflightRecordReaderTests(unittest.TestCase):
         record["duplicates"] = {"sentinel": {"s": ["x"]}}
         self.assertEqual(_codes(record), {"deployment_state_shape"})
 
+    def test_displaced_has_the_duplicates_shape(self) -> None:
+        """R3: the fold's displaced shard bindings sit under their own key."""
+        record = _record({"sentinel_one": {"s1": "42"}}, {"sentinel_one": {"s1": [_change(1)]}})
+        record["displaced"] = {"sentinel_one": {"s1": ["17"]}}
+        self.assertEqual(_codes(record), set())
+        record["displaced"] = {"sentinel_one": {"s1": []}}
+        self.assertEqual(_codes(record), {"deployment_state_shape"})
+        record["displaced"] = {"sentinel_one": {"s1": ["9", "10"]}}
+        self.assertEqual(_codes(record), {"deployment_state_shape"})
+
     def test_changes_are_sorted_and_distinct(self) -> None:
         platforms = {"exabeam": {"ex": "2a7c0f8e-61d4-4b9e-a0c3-5f1e7d2b9c41"}}
         ordered = {"exabeam": {"ex": [_change(4, "github"), _change(9, "github"), _change(2, "gitlab")]}}

@@ -62,10 +62,11 @@ class FixtureTests(unittest.TestCase):
             doc = json.loads((config["dir"] / "valid" / config["valid"]).read_text(encoding="utf-8"))
             self.assertTrue(any(c.get("merged") is True for e in doc["entries"] for c in e["changes"]), platform)
 
-    def test_sysdig_valid_fixture_shows_duplicates_and_an_entry_without_version(self) -> None:
+    def test_sysdig_valid_fixture_shows_duplicates_displaced_and_an_entry_without_version(self) -> None:
         config = PLATFORMS["sysdig-falco"]
         doc = json.loads((config["dir"] / "valid" / config["valid"]).read_text(encoding="utf-8"))
         self.assertTrue(doc["duplicates"])
+        self.assertTrue(doc["displaced"])
         self.assertTrue(any("version" not in e for e in doc["entries"]))
 
 
@@ -211,12 +212,28 @@ class SysdigTests(unittest.TestCase):
         held = dict(first, id="10")
         self.assertEqual(_codes("sysdig-falco", _sysdig([entry], duplicates=[held])), SHAPE)
 
+    def test_displaced_has_the_shape_of_duplicates(self) -> None:
+        entry = self._entry("list", "b", False, "10")
+        first = {"append": False, "id": "9", "kind": "list", "name": "b"}
+        second = {"append": False, "id": "11", "kind": "macro", "name": "a"}
+        self.assertEqual(_codes("sysdig-falco", _sysdig([entry], displaced=[first, second])), set())
+        self.assertEqual(_codes("sysdig-falco", _sysdig([entry], displaced=[second, first])), SHAPE)
+        self.assertEqual(_codes("sysdig-falco", _sysdig([entry], displaced=[first, first])), SHAPE)
+        self.assertEqual(_codes("sysdig-falco", _sysdig([entry], displaced=[])), SHAPE)
+        self.assertEqual(_codes("sysdig-falco", _sysdig([entry], displaced=[dict(first, id="10")])), SHAPE)
+        self.assertEqual(_codes("sysdig-falco", _sysdig([entry], duplicates=[first], displaced=[second])), set())
+
+    def test_a_record_may_hold_only_displaced(self) -> None:
+        doc = _sysdig([], displaced=[{"append": False, "id": "9", "kind": "list", "name": "b"}])
+        self.assertEqual(_codes("sysdig-falco", doc), set())
+        self.assertEqual(writer_problems(render(doc)), [])
+
     def test_a_record_may_hold_only_duplicates(self) -> None:
         dup = {"append": False, "id": "9", "kind": "list", "name": "b"}
         doc = _sysdig([], duplicates=[dup])
         self.assertEqual(_codes("sysdig-falco", doc), set())
         self.assertEqual(writer_problems(render(doc)), [])
-        self.assertIn("a record with no entry and no duplicate must be deleted, not written", writer_problems(render(_sysdig([]))))
+        self.assertIn("a record with no entry, no duplicate and no displaced id must be deleted, not written", writer_problems(render(_sysdig([]))))
 
 
 class SplunkTests(unittest.TestCase):

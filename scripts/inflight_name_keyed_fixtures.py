@@ -5,7 +5,7 @@ Proves the "inflight record" sections of specs/platforms/sysdig-falco-1.0.md and
 specs/platforms/splunk-macros-1.0.md against fixtures/inflight/sysdig-falco/ and
 fixtures/inflight/splunk-macros/: the JSON Schemas, and the rules they cannot see
 (tenant equals the file's stem, entries sorted with one per key, changes sorted by
-(platform, number) with one item per change, duplicates sorted and never an entry's id).
+(platform, number) with one item per change, duplicates and displaced sorted and never an entry's id).
 """
 
 from __future__ import annotations
@@ -52,6 +52,7 @@ EXPECTED_INVALID = {
         "merged-false.json": (_SYSDIG, "deployment_state_shape"),
         "duplicate-id-in-entries.json": (_SYSDIG, "deployment_state_shape"),
         "unsorted-duplicates.json": (_SYSDIG, "deployment_state_shape"),
+        "empty-displaced.json": (_SYSDIG, "deployment_state_shape"),
     },
     "splunk-macros": {
         "bad-schema.json": (_SPLUNK, "deployment_state_shape"),
@@ -102,19 +103,24 @@ def _entries_ok(platform: str, entries: object) -> bool:
     return True
 
 
-def _duplicates_ok(doc: dict) -> bool:
-    """Sysdig only: duplicates sorted by (kind, name, append, id), distinct, and not an entry's id."""
-    duplicates = doc.get("duplicates")
-    if not isinstance(duplicates, list) or not all(isinstance(d, dict) for d in duplicates):
+def _id_list_ok(doc: dict, member: str) -> bool:
+    """Sysdig only: *member* (duplicates or displaced) sorted by (kind, name, append, id), distinct, and not an entry's id."""
+    items = doc.get(member)
+    if not isinstance(items, list) or not all(isinstance(d, dict) for d in items):
         return True
     try:
-        keys = [(d.get("kind"), d.get("name"), d.get("append"), d.get("id")) for d in duplicates]
+        keys = [(d.get("kind"), d.get("name"), d.get("append"), d.get("id")) for d in items]
         if keys != sorted(set(keys)):
             return False
     except TypeError:
         return True
     held = {(e.get("kind"), e.get("name"), e.get("append"), e.get("id")) for e in doc.get("entries", []) if isinstance(e, dict)}
     return not held & set(keys)
+
+
+def _duplicates_ok(doc: dict) -> bool:
+    """Sysdig only: both `duplicates` and `displaced` hold sorted, distinct ids that no entry binds."""
+    return _id_list_ok(doc, "duplicates") and _id_list_ok(doc, "displaced")
 
 
 def record_codes(platform: str, filename: str, text: str, schema: dict | None = None) -> list[str]:
@@ -146,8 +152,8 @@ def writer_problems(text: str) -> list[str]:
     problems: list[str] = []
     if render(doc) != text:
         problems.append("not in canonical form (sorted keys, two-space indent, one trailing newline)")
-    if not doc.get("entries") and not doc.get("duplicates"):
-        problems.append("a record with no entry and no duplicate must be deleted, not written")
+    if not doc.get("entries") and not doc.get("duplicates") and not doc.get("displaced"):
+        problems.append("a record with no entry, no duplicate and no displaced id must be deleted, not written")
     return problems
 
 

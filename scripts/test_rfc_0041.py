@@ -108,10 +108,21 @@ class DeploymentStateTests(unittest.TestCase):
         self.assertIn("A binding on a `PREVIEW`-only tenant is never folded", self.text)
         self.assertIn("whether or not the default branch holds the rule: after the [ownership check]", self.text)
         self.assertIn("##### The ownership check", self.text)
-        self.assertIn("or listed under any record's `duplicates`, is not a candidate", self.text)
+        self.assertIn("or listed under any record's `displaced` or `duplicates`, is not a candidate", self.text)
         self.assertIn("never from the pull request's merge ref", self.text)
         self.assertIn("**Production reads the records for ownership.**", self.text)
         self.assertIn("Binding from the shard on a tenant that accepts `RELEASE`", self.text)
+
+    def test_third_review_rules_are_normative(self) -> None:
+        """The RELEASE-tenant guard, leave-not-fail, `displaced`, no displacement without the forge."""
+        self.assertIn("##### The `RELEASE`-tenant guard", self.text)
+        self.assertIn("retire MUST NOT delete what the fetched default-branch tip would deploy there", self.text)
+        self.assertIn("it is never `staging_retire_failed`", self.text)
+        self.assertIn("| `displaced` | object | no |", self.text)
+        self.assertIn("A `displaced` id skips this", self.text)
+        self.assertIn("**Except without the forge:**", self.text)
+        self.assertIn("writes it into the state file (it can persist state)", self.text)
+        self.assertIn("`deploy_staging` and `staging_cleanup` MUST hold the same single queued lock", self.text)
 
     def test_rows_are_in_order(self) -> None:
         rows = re.findall(r"^\| (\d+[a-c]?) \|", self.text, flags=re.MULTILINE)
