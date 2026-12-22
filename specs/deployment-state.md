@@ -1,6 +1,6 @@
 ---
 spec: deployment-state
-version: "1.24"
+version: "1.25"
 schema_id: deployment.state::1.0
 status: normative
 supersedes: null
@@ -377,7 +377,7 @@ The file follows the shard's [canonical form](#canonical-form) and [writes](#wri
 
 A `RELEASE` run on a push MUST, before it deploys, fold every inflight id record of the workspace (not only the rules the push changed):
 
-1. **Merged.** A change that merged into the default branch gets `"merged": true` in every list that names it. Merged means the forge reports the change merged into the default branch, or, when the forge cannot be asked, the default branch tip holds the rule at a `metadata.version` at least the change's `version`. A version alone never marks a change the forge reports open. A change merged into another base (a stacked pull request) is **closed**, not merged, for the fold as for retire: it leaves every list, as [retire](#closed-without-merging) would remove it, and a binding left with no change is left for `staging_cleanup` to delete.
+1. **Merged.** A change that merged into the default branch gets `"merged": true` in every list that names it. Merged means the forge reports the change merged into the default branch ([`--change-states`](#forge-answers---change-states)), or, when the forge cannot be asked or the file does not name the change, the default branch tip holds the rule at a `metadata.version` at least the change's `version`. A version alone never marks a change the forge reports open. A change merged into another base (a stacked pull request) is **closed**, not merged, for the fold as for retire: it leaves every list, as [retire](#closed-without-merging) would remove it, and a binding left with no change is left for `staging_cleanup` to delete.
 2. **Into the shard,** only for a binding on a tenant that accepts `RELEASE` whose list holds a merged change:
    - the shard has no binding there: the record's binding is written to the shard;
    - the shard holds the same id: the record's binding is only removed;
@@ -388,6 +388,61 @@ A `RELEASE` run on a push MUST, before it deploys, fold every inflight id record
 4. A binding that no merged change held never displaces a shard binding: when its last change closes, retire deletes it on the tenant (after the [ownership check](#the-ownership-check) and [the `RELEASE`-tenant guard](#the-release-tenant-guard)), never production's rule.
 
 Fold calls no vendor. The production write-back stages and replays `.opentide/inflight/deployment/` with the shards ([CI requirements 4 and 5](#continuous-integration)).
+
+##### Forge answers: `--change-states`
+
+The fold learns which changes merged from a **change-states file**, `opentide deploy --change-states FILE` (a path relative to the working directory). Only the run that folds, a `--strategy RELEASE` run on a push in CI, reads it for the fold; every run that is given the flag validates it, `--dry-run` included. The file is a JSON object:
+
+```json
+{
+  "github": {
+    "41": "merged",
+    "57": "open",
+    "60": "closed"
+  }
+}
+```
+
+- A top-level key is a forge, `github`, `gitlab`, or `azure`, in that case; any other key is refused.
+- A second-level key is the change number (the pull request number, or the merge request IID) as a decimal string of at least 1, with no sign and no leading zero.
+- A value is `merged`, `open`, or `closed`.
+- A key written twice, at either level, is refused (a JSON parser that keeps the last value is not enough).
+- `{}` is valid and means nothing is known.
+
+What the fold does with each answer, per change:
+
+| Answer | The fold |
+|--------|----------|
+| `merged` | Merged into the default branch: `"merged": true`, and the binding may move into the shard and **displace** a different shard id ([above](#on-merge-fold), step 2). Only `merged` from the file displaces. |
+| `open` | Not merged: the change stays in its list, and the binding stays in the record. |
+| `closed` | Not merged: the change is taken out of every list, as [retire](#closed-without-merging) would take it out; the binding stays in the record for `staging_cleanup`. |
+| Not named | Unknown: the version fallback decides (the default-branch tip holds the rule at a `metadata.version` at least the change's `version`). A change merged only by the fallback never displaces: it may fill an empty slot or confirm the same id, and otherwise its id goes to `duplicates`. Name-keyed change items have no `version`, so an unnamed name-keyed change is not merged. |
+
+A file that cannot be read, is not JSON, or breaks any rule above fails the run with `change_states_invalid` (error, exit 1) before anything is folded or sent to a vendor. The message names what is wrong and where (`` `github.7` is "completed" ``, `` the key `7` is written twice ``). A run without the flag folds as if every change were unnamed.
+
+##### Saving a fold
+
+Each record is folded on its own, and its writes MUST be made in this order, so that no interrupted fold loses an id:
+
+1. **A displacement:** the record is written first, holding both its own binding and the shard's former binding under `displaced`. Then the shard, with the record's id. Then the folded record (its binding removed), which is deleted when it holds nothing ([Inflight id record](#inflight-id-record)).
+2. **No displacement:** the shard, if it changed, then the record.
+
+When the shard write fails after the first record write, the shard still binds the former id, which the record lists under `displaced`, and the rule fails with `inflight_fold_failed`. When the final record write fails, the shard binds the new id while the record still holds it as a binding: the next fold sees the same id and drops the record's copy ("confirmed"), so retire never deletes a rule the shard binds ([the ownership check](#the-ownership-check)).
+
+##### A record that cannot be folded
+
+When a record, or its rule's shard, cannot be read or parsed, or any write of its fold fails (`deployment_state_write_failed` underneath), the record MUST be left as it was and the fold reports `inflight_fold_failed` (error, with the cause). That rule then fails with `inflight_fold_failed` on every state-backed platform, on every tenant, before any vendor call for it. The other rules fold and deploy. The run exits 1 however it ends, even when the rule is not one it deploys and even when it deploys nothing. `--json` lists each such record under `data.inflight_fold_failed` as `{object_uuid, code, message}`; a run with no other failure carries the code `inflight_fold_failed`.
+
+Each fold outcome is logged as `inflight_folded` (`object_uuid`, `platform`, `tenant`, `outcome`), with `outcome` one of:
+
+| `outcome` | Meaning |
+|-----------|---------|
+| `moved` | The record's binding was written to an empty shard slot |
+| `confirmed` | The shard already held the same id; the record's copy was dropped |
+| `dropped` | A derived-address binding on a tenant that accepts `RELEASE` was removed: production deploys that address |
+| `abandoned` | Every change that held the binding closed; it stays for `staging_cleanup` |
+| `displaced` | The record's id replaced a different shard id, which went to `displaced` (also logged `inflight_displaced`) |
+| `duplicate` | A version-merged binding met a different shard id; the record's id went to `duplicates` (also logged `inflight_duplicate`) |
 
 #### Closed without merging
 
@@ -549,6 +604,11 @@ The complete catalogue. `yaml_parse` and `invalid_uuid` are the existing generic
 | `deployment_state_uuid_mismatch` | error | validate, deploy, migrate-state | Filename and `object_uuid` disagree or are not lowercase canonical, or two shard files canonicalise to the same uuid. Fail closed: no create for that rule. |
 | `deployment_state_platform` | error | validate, deploy, migrate-state | The shard names a platform that is not state-backed, or an inflight id record names a platform outside the fourteen it takes. |
 | `deployment_state_shape` | error | validate, deploy, migrate-state | The shard is unreadable or violates `deployment.state::1.0`, a [Sysdig Falco definitions state](#sysdig-falco-definitions-state) file is unreadable or violates `sysdig.falco.state::1.0`, or an [inflight id record](#inflight-id-record) is unreadable or violates `inflight.deployment::1.0`. |
+| `change_states_invalid` | error | deploy | The `--change-states` file cannot be read, is not JSON, or breaks a rule of [Forge answers](#forge-answers---change-states): an unknown forge key, a change number that is not plain decimal digits from 1, a state other than `merged`, `open`, `closed`, or a key written twice. Exit 1 before anything is folded or sent. The message names the key and the fault. |
+| `inflight_fold_failed` | error | deploy (fold) | A record, or its rule's shard, could not be read or parsed, or a write of its fold failed. The record is left as it was; the rule fails on every state-backed platform and tenant with this code; the run exits 1 even if it deploys nothing. Listed under `--json` `data.inflight_fold_failed`. |
+| `inflight_folded` | log record (info) | deploy (fold) | One fold outcome: `object_uuid`, `platform`, `tenant`, `outcome` (`moved`, `confirmed`, `dropped`, `abandoned`, `displaced`, `duplicate`). |
+| `inflight_displaced` | log record (warning) | deploy (fold) | The fold displaced a shard binding into the record's `displaced`; names the former id. Does not set `DEPLOYMENT_WARNING_RAISED`. |
+| `inflight_duplicate` | log record (warning) | deploy (fold) | A version-merged binding met a different shard id; the record's id was kept under `duplicates`. Does not set `DEPLOYMENT_WARNING_RAISED`. |
 | `deployment_state_conflict` | CI replay diagnostic | production write-back, staging record publish, retire-staging | The same binding changed concurrently: in a shard, or in an inflight record (two different ids for one platform and tenant). This run's binding is kept, the other is printed (and, in a record, moved to `duplicates`), the state is published, and the job fails. |
 | `yaml_parse` | error | migrate-state | The rule file is not parseable YAML. That rule is untouched. |
 | `invalid_uuid` | error | migrate-state | The rule has no valid `metadata.uuid`, so no shard can be named. That rule is untouched. |
@@ -557,7 +617,7 @@ The complete catalogue. `yaml_parse` and `invalid_uuid` are the existing generic
 
 | Command | Exit 0 | Exit 1 |
 |---------|--------|--------|
-| `opentide deploy` | Every selected rule deployed, or reported warnings only (`external_id_missing`, `deployment_state_ignored` on an update or delete); retirable rules reported without `--prune`; retirements `skipped`. | Any selected rule reported an error-level code above, or a `--prune` retirement failed. Deploy continues with independent rules first. |
+| `opentide deploy` | Every selected rule deployed, or reported warnings only (`external_id_missing`, `deployment_state_ignored` on an update or delete; the fold's `inflight_displaced` and `inflight_duplicate` log records); retirable rules reported without `--prune`; retirements `skipped`. | Any selected rule reported an error-level code above, a `--prune` retirement failed, `change_states_invalid`, or any record reported `inflight_fold_failed` (even when its rule is not deployed). Deploy continues with independent rules first. |
 | `opentide deploy migrate-state` | Successful migration, a clean idempotent run (no legacy keys, shards in place), or `external_id_unused` warnings only. | Any rule failed, or deployment state is ignored. |
 | Production write-back | Everything committed and pushed, or nothing to commit. | Rule files left out, `deployment_state_conflict`, or a terminal failure of [requirement 6](#continuous-integration). |
 
@@ -651,6 +711,7 @@ Fixtures: [fixtures/deployment/valid/](../fixtures/deployment/valid/) and [fixtu
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.25 | 2026-12-22 | The fold's contract, as implemented in opentidehq/opentide#4314 (erratum to RFC 0041): [Forge answers](#forge-answers---change-states), the `opentide deploy --change-states FILE` JSON (`{forge: {number: merged\|open\|closed}}`, duplicate keys refused; an unnamed change falls back to the version check and never displaces; only `merged` displaces; an invalid file is `change_states_invalid`, exit 1, before anything is folded or sent); [Saving a fold](#saving-a-fold) (on a displacement the record, holding the displaced id, is written before the shard); [A record that cannot be folded](#a-record-that-cannot-be-folded) (`inflight_fold_failed`: the record left as it was, its rule refused on every tenant, exit 1 even with nothing to deploy); log records `inflight_folded`, `inflight_displaced`, `inflight_duplicate`. No schema change. |
 | 1.24 | 2026-12-22 | `harfanglab` is state-backed for YARA files and adopts them by marker ([Adoption](#adoption)): the create answer's `id` under `platforms.harfanglab.<tenant>`; a Sigma rule keeps no state ([RFC 0042](../rfcs/0042-harfanglab-sources-and-yara-ids.md), [harfanglab-1.0](platforms/harfanglab-1.0.md) 1.18, [opentide#4194](https://github.com/opentidehq/opentide/issues/4194)). The shard JSON Schema maps `harfanglab` to `verbatimTenants`. Schema id unchanged. |
 | 1.23 | 2026-12-22 | Erratum to 1.21, inflight id record: a record is valid when it holds at least one of a non-empty `platforms`, `displaced`, or `duplicates`; `platforms` and `changes` stay required (with the same keys) but may be empty objects, which is the state a fold leaves after moving the record's last binding into the shard while a `displaced` id waits for `staging_cleanup`. A record holding none of the three is deleted, not written. `schemas/inflight.deployment.1.0.schema.json` follows (empty `displaced` and `duplicates` maps, and empty per-platform maps inside them, are still refused); new fixtures `valid/00000000-0000-4000-8003-000000000043.json` (displaced only) and `invalid/all-empty.json`. The schema id stays `inflight.deployment::1.0`: no released opentide reads or writes it yet. |
 | 1.22 | 2026-12-22 | Erratum to 1.21, row 3b: when the recorded id is gone and the lookup finds no match, `DELETION` counts as deleted and `DISABLEMENT` warns `external_id_missing`, and in both the stale binding is removed (the shard in a run that persists state; a record binding in a run that cannot, while row 3c leaves a shard binding on a tenant that accepts `RELEASE` untouched). 1.21 read as row 4's "no write", which kept a stale binding forever. No schema change. |
