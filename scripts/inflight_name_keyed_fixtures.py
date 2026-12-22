@@ -33,40 +33,42 @@ PLATFORMS = {
     },
 }
 
-# Invalid fixture -> (filename it is checked under, expected code).
+# Invalid fixture -> (filename it is checked under, the one defect it must have).
+# Every invalid fixture reports deployment_state_shape; the defect (see record_defects)
+# pins it to its own fault, so a fixture cannot pass on an incidental one.
 _SYSDIG = "sysdig-eu3.json"
 _SPLUNK = "splunk-prod.json"
 EXPECTED_INVALID = {
     "sysdig-falco": {
-        "bad-schema.json": (_SYSDIG, "deployment_state_shape"),
-        "tenant-mismatch.json": ("sysdig-us2.json", "deployment_state_shape"),
-        "change-with-version.json": (_SYSDIG, "deployment_state_shape"),
-        "unsorted-changes.json": (_SYSDIG, "deployment_state_shape"),
-        "duplicate-change.json": (_SYSDIG, "deployment_state_shape"),
-        "bad-change-platform.json": (_SYSDIG, "deployment_state_shape"),
-        "unsorted-entries.json": (_SYSDIG, "deployment_state_shape"),
-        "duplicate-key.json": (_SYSDIG, "deployment_state_shape"),
-        "entry-missing-id.json": (_SYSDIG, "deployment_state_shape"),
-        "entry-without-changes.json": (_SYSDIG, "deployment_state_shape"),
-        "entry-empty-changes.json": (_SYSDIG, "deployment_state_shape"),
-        "merged-false.json": (_SYSDIG, "deployment_state_shape"),
-        "duplicate-id-in-entries.json": (_SYSDIG, "deployment_state_shape"),
-        "unsorted-duplicates.json": (_SYSDIG, "deployment_state_shape"),
-        "empty-displaced.json": (_SYSDIG, "deployment_state_shape"),
+        "bad-schema.json": (_SYSDIG, "schema:/schema"),
+        "tenant-mismatch.json": ("sysdig-us2.json", "tenant"),
+        "change-with-version.json": (_SYSDIG, "schema:/entries/0/changes/0"),
+        "unsorted-changes.json": (_SYSDIG, "entries-order"),
+        "duplicate-change.json": (_SYSDIG, "entries-order"),
+        "bad-change-platform.json": (_SYSDIG, "schema:/entries/0/changes/0/platform"),
+        "unsorted-entries.json": (_SYSDIG, "entries-order"),
+        "duplicate-key.json": (_SYSDIG, "entries-order"),
+        "entry-missing-id.json": (_SYSDIG, "schema:/entries/1"),
+        "entry-without-changes.json": (_SYSDIG, "schema:/entries/2"),
+        "entry-empty-changes.json": (_SYSDIG, "schema:/entries/2/changes"),
+        "merged-false.json": (_SYSDIG, "schema:/entries/2/changes/0/merged"),
+        "duplicates-holds-entry-id.json": (_SYSDIG, "ids"),
+        "unsorted-duplicates.json": (_SYSDIG, "ids"),
+        "empty-displaced.json": (_SYSDIG, "schema:/displaced"),
     },
     "splunk-macros": {
-        "bad-schema.json": (_SPLUNK, "deployment_state_shape"),
-        "tenant-mismatch.json": ("splunk-es.json", "deployment_state_shape"),
-        "change-with-version.json": (_SPLUNK, "deployment_state_shape"),
-        "unsorted-changes.json": (_SPLUNK, "deployment_state_shape"),
-        "duplicate-change.json": (_SPLUNK, "deployment_state_shape"),
-        "bad-change-platform.json": (_SPLUNK, "deployment_state_shape"),
-        "unsorted-entries.json": (_SPLUNK, "deployment_state_shape"),
-        "duplicate-key.json": (_SPLUNK, "deployment_state_shape"),
-        "entry-without-changes.json": (_SPLUNK, "deployment_state_shape"),
-        "entry-empty-changes.json": (_SPLUNK, "deployment_state_shape"),
-        "merged-false.json": (_SPLUNK, "deployment_state_shape"),
-        "duplicates-key.json": (_SPLUNK, "deployment_state_shape"),
+        "bad-schema.json": (_SPLUNK, "schema:/schema"),
+        "tenant-mismatch.json": ("splunk-es.json", "tenant"),
+        "change-with-version.json": (_SPLUNK, "schema:/entries/0/changes/0"),
+        "unsorted-changes.json": (_SPLUNK, "entries-order"),
+        "duplicate-change.json": (_SPLUNK, "entries-order"),
+        "bad-change-platform.json": (_SPLUNK, "schema:/entries/0/changes/0/platform"),
+        "unsorted-entries.json": (_SPLUNK, "entries-order"),
+        "duplicate-key.json": (_SPLUNK, "entries-order"),
+        "entry-without-changes.json": (_SPLUNK, "schema:/entries/1"),
+        "entry-empty-changes.json": (_SPLUNK, "schema:/entries/1/changes"),
+        "merged-false.json": (_SPLUNK, "schema:/entries/1/changes/0/merged"),
+        "duplicates-key.json": (_SPLUNK, "splunk-duplicates"),
     },
 }
 
@@ -123,27 +125,41 @@ def _duplicates_ok(doc: dict) -> bool:
     return _id_list_ok(doc, "duplicates") and _id_list_ok(doc, "displaced")
 
 
-def record_codes(platform: str, filename: str, text: str, schema: dict | None = None) -> list[str]:
-    """Reader-side diagnostic codes for one name-keyed inflight record stored as *filename*."""
+def record_defects(platform: str, filename: str, text: str, schema: dict | None = None) -> set[str]:
+    """Every defect in one record, so an invalid fixture can be pinned to its own.
+
+    A schema error is ``schema:<json-pointer>`` of the failing instance; the rules the
+    schema cannot see are ``tenant``, ``entries-order`` (entries or a change list out of
+    order or repeated), ``ids`` (Sysdig duplicates or displaced unsorted, repeated, or an
+    entry's id), ``splunk-duplicates``, and ``json``.
+    """
     import jsonschema
 
     try:
         doc = json.loads(text)
     except json.JSONDecodeError:
-        return ["deployment_state_shape"]
+        return {"json"}
     if not isinstance(doc, dict):
-        return ["deployment_state_shape"]
+        return {"schema:"}
     stem = filename[: -len(".json")] if filename.endswith(".json") else filename
-    shape = any(True for _ in jsonschema.Draft202012Validator(schema or _schema(platform)).iter_errors(doc))
+    defects = {
+        "schema:" + "".join(f"/{part}" for part in error.absolute_path)
+        for error in jsonschema.Draft202012Validator(schema or _schema(platform)).iter_errors(doc)
+    }
     if doc.get("tenant") != stem:
-        shape = True
+        defects.add("tenant")
     if not _entries_ok(platform, doc.get("entries")):
-        shape = True
+        defects.add("entries-order")
     if platform == "sysdig-falco" and not _duplicates_ok(doc):
-        shape = True
+        defects.add("ids")
     if platform == "splunk-macros" and "duplicates" in doc:
-        shape = True  # a macro has no vendor id, so no duplicates list
-    return ["deployment_state_shape"] if shape else []
+        defects.add("splunk-duplicates")  # a macro has no vendor id, so no duplicates list
+    return defects
+
+
+def record_codes(platform: str, filename: str, text: str, schema: dict | None = None) -> list[str]:
+    """Reader-side diagnostic codes for one name-keyed inflight record stored as *filename*."""
+    return ["deployment_state_shape"] if record_defects(platform, filename, text, schema) else []
 
 
 def writer_problems(text: str) -> list[str]:
@@ -183,9 +199,9 @@ def check_inflight_name_keyed_fixtures() -> list[str]:
                 problems.append(f"{platform}/{path.name}: no expected error code")
                 continue
             filename, expected = expectation
-            found = record_codes(platform, filename, path.read_text(encoding="utf-8"), schema)
-            if set(found) != {expected}:
-                problems.append(f"{platform}/{path.name}: expected only {expected}, got {sorted(set(found)) or 'none'}")
+            found = record_defects(platform, filename, path.read_text(encoding="utf-8"), schema)
+            if found != {expected}:
+                problems.append(f"{platform}/{path.name}: expected only the defect {expected}, got {sorted(found) or 'none'}")
         for name in sorted(set(EXPECTED_INVALID[platform]) - seen):
             problems.append(f"missing invalid inflight record fixture {platform}/{name}")
     return problems
