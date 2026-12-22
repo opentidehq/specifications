@@ -248,7 +248,7 @@ class RfcTests(unittest.TestCase):
         self.assertIn("[specs/validation.md](../specs/validation.md) 1.41", rfc)
         self.assertIn("[specs/platforms/index.md](../specs/platforms/index.md) 1.27", rfc)
         self.assertIn("[specs/languages/sigma-1.0.md](../specs/languages/sigma-1.0.md) 1.4", rfc)
-        self.assertIn('version: "1.14"', _read(SPEC))
+        self.assertIn('version: "1.15"', _read(SPEC))
 
 
 class SpecTests(unittest.TestCase):
