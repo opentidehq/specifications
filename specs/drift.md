@@ -171,11 +171,11 @@ A dry run cannot know some values without a tenant: `<send-time:…>` (computed 
 | `missing` | Expected present, and the read answers the platform's own not-found for the object: a `404` is that only when the answer identifies the rule (its id in the error body, or an id absent from a filtered list that answered). | yes |
 | `lingering` | Expected absent (`DELETION`, or a disable the platform carries out by deleting), still present. | yes |
 | `not_deployed` | No binding on a platform that assigns ids: never deployed, or its state was lost. | yes |
-| `unreadable` | The tenant answered for this object but refused it (other than refusing the credential), or sent a body that could not be parsed. | not compared |
+| `unreadable` | The tenant answered for this object but refused it (other than refusing the credential), or sent a body that could not be parsed; or the rule does not compile for its platform (`rule not compiled (<code>)`), so nothing was read. | not compared |
 | `not_reached` | A credential is unset or refused (`401`, `403`), the tenant did not answer, or its route was not found (a `404` that does not identify the rule, such as a missing workspace or Kibana space). The object and the rest of that tenant are not read. | not compared |
 | `unsupported` | The platform has no read-back, or the kind has no parity fixtures yet. | not compared |
 
-`drifted` carries its differences. `unreadable` and `not_reached` carry the `reason`, with secrets redacted. A platform that deploys a rule disabled by its own action expects `enabled` as the action says. A tenant's own disable is `drifted` at its own member (Exabeam `autoDisabled`, Defender `status`), and its value is not expressible in a write-back ([Toward the repository](#toward-the-repository)). A dry run that refuses one rule (a plan error) stops the run with the cause's own code, exit 2; it is not a state.
+`drifted` carries its differences. `unreadable` and `not_reached` carry the `reason`, with secrets redacted. A platform that deploys a rule disabled by its own action expects `enabled` as the action says. A tenant's own disable is `drifted` at its own member (Exabeam `autoDisabled`, Defender `status`), and its value is not expressible in a write-back ([Toward the repository](#toward-the-repository)). A rule that does not compile for its platform does not stop the run ([opentide#4223](https://github.com/opentidehq/opentide/issues/4223)): it is `unreadable` with the reason `rule not compiled (<code>)`, and the other rules are compared. A dry run that fails for any other reason stops the run with the cause's own code, exit 2; it is not a state.
 
 ### Inflight
 
@@ -254,7 +254,7 @@ The `--json` envelope's `data`:
 | `differences` | The fields that differ. Empty for `missing`, `lingering`, `not_deployed`, `unreadable`, `not_reached` and `unsupported`. |
 | `inflight` | `null`, or the shard's `number`, `url` and `written_at` for an `inflight` finding, and beside the differences of a `drifted` finding that matched neither. |
 | `notes` | Codes that qualify the finding: `stale_inflight`, `no_field_identified`, `ci_cannot_create`, `sysdig_policy_unrecorded` (information, [Object kinds](#object-kinds)). |
-| `reason` | For `unreadable` and `not_reached`: the error's class and HTTP status with a fixed message (`refused (HTTP 403)`). Otherwise `null`. |
+| `reason` | For `unreadable` and `not_reached`: the error's class and HTTP status with a fixed message (`refused (HTTP 403)`), or `rule not compiled (<code>)`. Otherwise `null`. |
 
 Each difference carries:
 
@@ -294,7 +294,7 @@ Reports become issues, which everyone who can read the repository can read. A re
 - MUST NOT print paths the profile marks `secrets`;
 - MUST cut values at 240 characters;
 - MUST print differences only, never whole bodies;
-- MUST give a finding's `reason` (for `unreadable` and `not_reached`) as the error's class and HTTP status with a fixed message;
+- MUST give a finding's `reason` (for `unreadable` and `not_reached`) as the error's class and HTTP status with a fixed message, or as `rule not compiled (<code>)`;
 - MUST NOT put in any `reason`, a fix row's included, the vendor's response text or the request URL, which carry subscription, workspace, project and principal ids;
 - SHOULD redact resource ids that embed account identifiers, such as ARM ids with subscription ids;
 - SHOULD redact person identifiers, such as Kibana `created_by`, Datadog `creator` and Defender `createdBy`.
@@ -632,4 +632,4 @@ opentide drift fix --to tenant --platform sysdig --yes
 | 1.14 | 2026-12-17 | The read endpoints table states CrowdStrike's read: the rule by `id` or `rule_id`, and a `200` whose only errors have `code` `404` is `missing` (platform-crowdstrike 1.4). |
 | 1.15 | 2026-12-17 | The kind `splunk_search_macro` for `splunk` ([splunk-macros-1.0](platforms/splunk-macros-1.0.md#drift); [RFC 0033](../rfcs/0033-splunk-search-macros.md); opentidehq/opentide#3555): key `{app, name, arity}` as the macros state file keys it, read `GET /servicesNS/nobody/<app>/configs/conf-macros/<stanza>`, in sync under the deploy's own unchanged check, both directions, the reverse mapping of its managed fields, fixtures in `fixtures/drift/splunk_search_macro/` (synthetic). `--kind` takes it. Splunk search macros leave the out-of-scope list, except those the repository does not hold (unmanaged). The kind is `splunk_search_macro`, not `macro`, which would read as Sysdig's Falco macro (`sysdig_falco_definition`'s `kind`). |
 | 1.16 | 2026-12-21 | Pull-request staging: on a `PREVIEW`-only tenant drift reads bindings of the inflight id record after the shard, so a rule a pull request created there is compared, not `not_deployed`; `ci_cannot_create` remains only for a platform that does not adopt ([deployment-state](deployment-state.md#inflight-id-record) 1.21, [RFC 0041](../rfcs/0041-pull-request-staging.md), opentidehq/opentide#4228). |
-| 1.17 | 2026-12-22 | HarfangLab's members are compared per kind and `content` without its final newlines ([harfanglab-1.0](platforms/harfanglab-1.0.md#drift-read-back) 1.16, [RFC 0042](../rfcs/0042-harfanglab-sources-and-yara-ids.md)). |
+| 1.17 | 2026-12-22 | HarfangLab's members are compared per kind and `content` without its final newlines ([harfanglab-1.0](platforms/harfanglab-1.0.md#drift-read-back) 1.16, [RFC 0042](../rfcs/0042-harfanglab-sources-and-yara-ids.md)). A rule that does not compile is `unreadable` (`rule not compiled (<code>)`) instead of stopping the run ([opentide#4223](https://github.com/opentidehq/opentide/issues/4223)). |

@@ -11,6 +11,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 ## drift 1.17
 
 - HarfangLab's members are compared per kind and `content` without its final newlines ([specs/drift.md](specs/drift.md)).
+- A rule that does not compile is `unreadable` (`rule not compiled (<code>)`) and the other rules are compared ([opentidehq/opentide#4223](https://github.com/opentidehq/opentide/issues/4223)).
 
 ## validation 1.42
 
