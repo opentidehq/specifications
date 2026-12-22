@@ -44,6 +44,12 @@ DESIGN_HEADINGS = [
     "upgrade",
 ]
 HEADER_LINES = ["- **Status:**", "- **Issue:**", "- **Implementation:**"]
+# Pull-request staging became a required section with RFC 0041 (opentidehq/opentide#4229). The
+# platform RFCs accepted before it are grandfathered: their platforms gained the section in their
+# specs through RFC 0041, and their RFCs stay as provenance. Every later platform RFC carries it.
+STAGING = "pull-request staging"
+STAGING_FROM = 42
+STAGING_WORDS = ["inflight id record", "retire-staging"]
 STATUSES = ["PREVIEW", "RELEASE", "UNIVERSAL", "DISABLEMENT", "DELETION", "INERT"]
 
 
@@ -71,9 +77,23 @@ def code_blocks(text: str, lang: str) -> list[str]:
     return re.findall(rf"```{lang}\n(.*?)```", text, flags=re.S)
 
 
+def rfc_number(path: Path) -> int:
+    match = re.match(r"(\d{4})-", path.name)
+    return int(match.group(1)) if match else 0
+
+
+def staging_problems(text: str) -> list[str]:
+    if not any(STAGING in h for h in headings(text, "###|####")):
+        return [f"a ### or #### heading containing {STAGING!r}"]
+    body = section(text, STAGING).lower()
+    return [f"{words!r} under the pull-request staging heading" for words in STAGING_WORDS if words not in body]
+
+
 def problems(path: Path) -> list[str]:
     text = path.read_text(encoding="utf-8")
     found: list[str] = []
+    if rfc_number(path) >= STAGING_FROM:
+        found.extend(staging_problems(text))
     for line in HEADER_LINES:
         if line not in text:
             found.append(f"header line {line!r}")
@@ -128,9 +148,31 @@ class PlatformRfcChecklistTests(unittest.TestCase):
 
     def test_skill_lists_what_the_test_checks(self) -> None:
         skill = SKILL.read_text(encoding="utf-8").lower()
-        for words in DESIGN_HEADINGS:
+        for words in DESIGN_HEADINGS + [STAGING] + STAGING_WORDS:
             self.assertIn(words, skill, words)
         self.assertIn("test plan", skill)
+        self.assertIn("pull-request staging", (ROOT / "AGENTS.md").read_text(encoding="utf-8").lower())
+
+    def test_a_new_platform_rfc_without_pull_request_staging_fails(self) -> None:
+        # An RFC that meets every other item (RFC 0022's text) but is numbered after RFC 0041.
+        complete = (RFCS / "0022-datadog-cloud-siem-platform.md").read_text(encoding="utf-8")
+        self.assertEqual(staging_problems(complete), [f"a ### or #### heading containing {STAGING!r}"])
+        with tempfile.TemporaryDirectory() as directory:
+            old = Path(directory) / "0022-old.md"
+            new = Path(directory) / "0042-new.md"
+            old.write_text(complete, encoding="utf-8")
+            new.write_text(complete, encoding="utf-8")
+            self.assertNotIn(f"a ### or #### heading containing {STAGING!r}", problems(old))
+            self.assertIn(f"a ### or #### heading containing {STAGING!r}", problems(new))
+            thin_section = complete + "\n### 99. Pull-request staging\n\nThe platform stages.\n"
+            new.write_text(thin_section, encoding="utf-8")
+            found = problems(new)
+        self.assertIn("'inflight id record' under the pull-request staging heading", found)
+        self.assertIn("'retire-staging' under the pull-request staging heading", found)
+
+    def test_a_pull_request_staging_section_passes(self) -> None:
+        text = "### 9. Pull-request staging\n\nThe marker, the inflight id record, and retire-staging.\n"
+        self.assertEqual(staging_problems(text), [])
 
     def test_a_thin_rfc_fails(self) -> None:
         # The template is not a platform RFC; checked as one, it lacks the artefacts.

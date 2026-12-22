@@ -29,7 +29,7 @@ Describe spec changes concretely:
 - Fixture changes under `fixtures/`
 - Vocabulary impact under `vocabularies/`
 
-For a platform RFC, number the subsections and include at least: affected specs; the complete block (every key filled in, equal to the complete fixture) and a minimal block; block fields (key, type, required, default, allowed values, vendor property, notes); validation (every code: trigger, message, failing example, fixture); derived fields; the vendor request for the complete block (equal to its golden); tenant setup and authentication; the deploy lifecycle per status (with retries, and what the plan, dry run, and `--json` show); query validation; fixtures; and the upgrade path.
+For a platform RFC, number the subsections and include at least: affected specs; the complete block (every key filled in, equal to the complete fixture) and a minimal block; block fields (key, type, required, default, allowed values, vendor property, notes); validation (every code: trigger, message, failing example, fixture); derived fields; the vendor request for the complete block (equal to its golden); tenant setup and authentication; the deploy lifecycle per status (with retries, and what the plan, dry run, and `--json` show); pull-request staging (the marker and listing call that find a rule without the deployment shard, the inflight id record, and what `retire-staging` deletes when the pull request closes unmerged); query validation; fixtures; and the upgrade path.
 
 ## Drawbacks
 
