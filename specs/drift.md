@@ -1,6 +1,6 @@
 ---
 spec: drift
-version: "1.17"
+version: "1.18"
 schema_id: drift.policy::1.0
 status: normative
 supersedes: null
@@ -253,7 +253,7 @@ The `--json` envelope's `data`:
 | `state` | One of the [states](#states) other than `in_sync`. |
 | `differences` | The fields that differ. Empty for `missing`, `lingering`, `not_deployed`, `unreadable`, `not_reached` and `unsupported`. |
 | `inflight` | `null`, or the shard's `number`, `url` and `written_at` for an `inflight` finding, and beside the differences of a `drifted` finding that matched neither. |
-| `notes` | Codes that qualify the finding: `stale_inflight`, `no_field_identified`, `ci_cannot_create`, `sysdig_policy_unrecorded` (information, [Object kinds](#object-kinds)). |
+| `notes` | Codes that qualify the finding: `stale_inflight`, `no_field_identified`, `ci_cannot_create`, `sysdig_policy_unrecorded` (information, [Object kinds](#object-kinds)), `harfanglab_rule_leftover` ([harfanglab-1.0](platforms/harfanglab-1.0.md#drift-read-back)). |
 | `reason` | For `unreadable` and `not_reached`: the error's class and HTTP status with a fixed message (`refused (HTTP 403)`), or `rule not compiled (<code>)`. Otherwise `null`. |
 
 Each difference carries:
@@ -572,6 +572,7 @@ Three Sysdig layouts differ from the table. The `sysdig` rule fixtures hold `{"r
 | `no_field_identified` | finding note | The check rejects the rule, and no profile field differs. |
 | `ci_cannot_create` | finding note | A `not_deployed` rule on a tenant no CI run can create on. |
 | `sysdig_policy_unrecorded` | finding note | A membership a person added by hand. |
+| `harfanglab_rule_leftover` | finding note | A HarfangLab YARA rule whose uuid also names a live Sigma rule of the tenant's Sigma source: a change of kind left it ([harfanglab-1.0](platforms/harfanglab-1.0.md#a-rule-of-the-other-kind-left-on-the-tenant)). |
 | `conflict` | fix `result` | An object's differences resolve to both directions; nothing is fixed. |
 | `not_attempted` | fix `result` | A fix that did not start: a deploy, because the write-back was not applied or the deploy would send another object the run did not settle; or a write-back the validate gate refused. |
 | `not_expressible` | fix `result` | A held value the repository cannot hold, or a field two findings would write differently; makes the run `drift_unresolved`. |
@@ -633,3 +634,4 @@ opentide drift fix --to tenant --platform sysdig --yes
 | 1.15 | 2026-12-17 | The kind `splunk_search_macro` for `splunk` ([splunk-macros-1.0](platforms/splunk-macros-1.0.md#drift); [RFC 0033](../rfcs/0033-splunk-search-macros.md); opentidehq/opentide#3555): key `{app, name, arity}` as the macros state file keys it, read `GET /servicesNS/nobody/<app>/configs/conf-macros/<stanza>`, in sync under the deploy's own unchanged check, both directions, the reverse mapping of its managed fields, fixtures in `fixtures/drift/splunk_search_macro/` (synthetic). `--kind` takes it. Splunk search macros leave the out-of-scope list, except those the repository does not hold (unmanaged). The kind is `splunk_search_macro`, not `macro`, which would read as Sysdig's Falco macro (`sysdig_falco_definition`'s `kind`). |
 | 1.16 | 2026-12-21 | Pull-request staging: on a `PREVIEW`-only tenant drift reads bindings of the inflight id record after the shard, so a rule a pull request created there is compared, not `not_deployed`; `ci_cannot_create` remains only for a platform that does not adopt ([deployment-state](deployment-state.md#inflight-id-record) 1.21, [RFC 0041](../rfcs/0041-pull-request-staging.md), opentidehq/opentide#4228). |
 | 1.17 | 2026-12-22 | HarfangLab's members are compared per kind and `content` without its final newlines ([harfanglab-1.0](platforms/harfanglab-1.0.md#drift-read-back) 1.16, [RFC 0042](../rfcs/0042-harfanglab-sources-and-yara-ids.md)). A rule that does not compile is `unreadable` (`rule not compiled (<code>)`) instead of stopping the run ([opentide#4223](https://github.com/opentidehq/opentide/issues/4223)). |
+| 1.18 | 2026-12-22 | The finding note `harfanglab_rule_leftover`: a HarfangLab YARA rule whose uuid also names a live Sigma rule of the tenant's source ([opentidehq/opentide#4224](https://github.com/opentidehq/opentide/issues/4224), [harfanglab-1.0](platforms/harfanglab-1.0.md#drift-read-back) 1.20). |

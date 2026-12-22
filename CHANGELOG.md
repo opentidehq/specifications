@@ -2,6 +2,19 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-harfanglab 1.20
+
+- A rule of the other kind left on the tenant ([opentidehq/opentide#4224](https://github.com/opentidehq/opentide/issues/4224)), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#a-rule-of-the-other-kind-left-on-the-tenant): a change of kind leaves the old rule live, so after a YARA write deploy reads `SigmaRule/{uuid}/` once. The tenant's own Sigma rule is the warning `harfanglab_rule_leftover`, a rule of another source an information note, any other answer nothing. The read never fails the rule, deletes, or changes state; a dry run does not read. Drift adds the finding note `harfanglab_rule_leftover` ([specs/drift.md](specs/drift.md)). A YARA file left by a Sigma rule is not specified yet.
+- The advisory `harfanglab_rule_name_duplicate` ([specs/validation.md](specs/validation.md#platform-advisories)): two rules whose HarfangLab blocks are of the same kind share a `name`, compared exactly; computed over the workspace index, reported on the later rule. Fixtures `fixtures/platforms/harfanglab/leftover.json` and `fixtures/cross-object/harfanglab-name-duplicate/`. Schema ids unchanged.
+
+## validation 1.43
+
+- The advisory `harfanglab_rule_name_duplicate` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#advisories) 1.20), the first platform advisory computed over the workspace index ([opentidehq/opentide#4224](https://github.com/opentidehq/opentide/issues/4224)).
+
+## drift 1.18
+
+- The finding note `harfanglab_rule_leftover`: a HarfangLab YARA rule whose uuid also names a live Sigma rule of the tenant's Sigma source ([opentidehq/opentide#4224](https://github.com/opentidehq/opentide/issues/4224)).
+
 ## language-sigma 1.5, platform-harfanglab 1.17
 
 - Under the Sigma `harfanglab` dialect, a misused `version` is a warning form of `sigma_modifier_combination` ([opentidehq/opentide#4303](https://github.com/opentidehq/opentide/issues/4303)), [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#modifiers): `version` with no `lt`, `lte`, `gt`, or `gte`, or beside a modifier other than `lt`, `lte`, `gt`, or `gte`; and, beside `version` and a comparison, any value that is not a string of digits separated by dots, with the hint to quote the version: a number (YAML reads `3.10` as the float `3.1`, and a deploy would send `3.1`), a boolean, a null, a date, or another string. Warnings until HarfangLab documents what its tenant refuses; whether a version may carry a suffix (`3.2.1-rc1`) is unverified, and it warns. New fixture `fixtures/languages/sigma/invalid/sigma_modifier_combination.harfanglab.warning.sigma`, a warning pySigma refuses (it has no `version`). Schema ids unchanged.
