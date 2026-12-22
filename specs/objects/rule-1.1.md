@@ -213,6 +213,8 @@ configurations:
 | [fixtures/invalid/rule-unknown-schema.yaml](../../fixtures/invalid/rule-unknown-schema.yaml) | Unregistered `metadata.schema` |
 | [fixtures/invalid/rule-bad-uuid.yaml](../../fixtures/invalid/rule-bad-uuid.yaml) | `metadata.uuid` that is not a UUID (a rule takes any version from 1 to 8, [metadata](../metadata.md)) |
 | [fixtures/invalid/rule-nil-uuid.yaml](../../fixtures/invalid/rule-nil-uuid.yaml) | The nil UUID as `metadata.uuid` |
+| [fixtures/invalid/rule-max-uuid.yaml](../../fixtures/invalid/rule-max-uuid.yaml) | The max UUID as `metadata.uuid` |
+| [fixtures/invalid/rule-v9-uuid.yaml](../../fixtures/invalid/rule-v9-uuid.yaml) | A version 9 UUID as `metadata.uuid` |
 | [fixtures/invalid/rule-search-language.yaml](../../fixtures/invalid/rule-search-language.yaml) | `searches[].language` outside the Elastic names, and set on a `sentinel` search (`rule::1.0`) |
 
 ## History

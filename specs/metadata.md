@@ -16,7 +16,7 @@ Shared metadata block present on all Tide objects (threat, objective, rule). Pro
 
 - Every core object MUST include a `metadata` object.
 - `metadata.schema` MUST be a registered schema identifier; unknown identifiers are invalid.
-- `metadata.uuid` MUST be a UUID string written `8-4-4-4-12` (hexadecimal digits in either case, nothing around it). On a rule (`rule::1.0`, `rule::1.1`) it MUST be a UUID of a version from 1 to 8 ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)), never the nil UUID or the max UUID: a rule may keep the id it was imported with, such as a Sigma rule's `id`. On every other object it MUST be a UUIDv4. The variant is not checked.
+- `metadata.uuid` MUST be a UUID string written `8-4-4-4-12` (hexadecimal digits in either case, nothing around it). On a rule (`rule::1.0`, `rule::1.1`) its 13th hexadecimal digit, the version field of [RFC 9562](https://www.rfc-editor.org/rfc/rfc9562), MUST be 1 to 8, so never the nil UUID or the max UUID; a rule's variant is not checked: a rule may keep the id it was imported with, such as a Sigma rule's `id`. On every other object it MUST be a UUIDv4.
 - `metadata.version` MUST be present (semver string or integer).
 - `metadata.created` and `metadata.modified` MUST be ISO 8601 date or datetime strings (coerced to string on load).
 - `metadata.tlp` MUST be a valid Traffic Light Protocol value from the `tlp` vocabulary.

@@ -192,6 +192,8 @@ configurations:
 | [fixtures/invalid/rule-unknown-schema.yaml](../../fixtures/invalid/rule-unknown-schema.yaml) | Unregistered `metadata.schema` |
 | [fixtures/invalid/rule-bad-uuid.yaml](../../fixtures/invalid/rule-bad-uuid.yaml) | `metadata.uuid` that is not a UUID (a rule takes any version from 1 to 8, [metadata](../metadata.md)) |
 | [fixtures/invalid/rule-nil-uuid.yaml](../../fixtures/invalid/rule-nil-uuid.yaml) | The nil UUID as `metadata.uuid` |
+| [fixtures/invalid/rule-max-uuid.yaml](../../fixtures/invalid/rule-max-uuid.yaml) | The max UUID as `metadata.uuid` |
+| [fixtures/invalid/rule-v9-uuid.yaml](../../fixtures/invalid/rule-v9-uuid.yaml) | A version 9 UUID as `metadata.uuid` |
 | [fixtures/invalid/rule-search-language.yaml](../../fixtures/invalid/rule-search-language.yaml) | `searches[].language` outside the Elastic names, and set on a `sentinel` search (`rule::1.0`) |
 | [fixtures/invalid/rule-1.0-reviewed.yaml](../../fixtures/invalid/rule-1.0-reviewed.yaml) | `metadata.reviewed` on `rule::1.0` |
 | [fixtures/invalid/rule-elastic-esql-index.yaml](../../fixtures/invalid/rule-elastic-esql-index.yaml) | Elastic `esql` block with `index`, `language`, and threshold-style suppression (`esql_source`, `language`, `suppression_shape`) |

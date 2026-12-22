@@ -209,6 +209,8 @@ This repository’s CI (`scripts/object_fixtures.py`) is **not** `opentide valid
 | [fixtures/invalid/threat-chaining-preceeds-1.1.yaml](../fixtures/invalid/threat-chaining-preceeds-1.1.yaml) | Fails `schema`/vocabulary on `threat::1.1`; checker code `chaining_relation_unknown` |
 | [fixtures/invalid/rule-bad-uuid.yaml](../fixtures/invalid/rule-bad-uuid.yaml) | `invalid_uuid` |
 | [fixtures/invalid/rule-nil-uuid.yaml](../fixtures/invalid/rule-nil-uuid.yaml) | `invalid_uuid` |
+| [fixtures/invalid/rule-max-uuid.yaml](../fixtures/invalid/rule-max-uuid.yaml) | `invalid_uuid` |
+| [fixtures/invalid/rule-v9-uuid.yaml](../fixtures/invalid/rule-v9-uuid.yaml) | `invalid_uuid` |
 | [fixtures/invalid/objective-v1-uuid.yaml](../fixtures/invalid/objective-v1-uuid.yaml) | `invalid_uuid` |
 | [fixtures/invalid/rule-unknown-schema.yaml](../fixtures/invalid/rule-unknown-schema.yaml) | `unknown_schema` |
 | [fixtures/invalid/rule-missing-metadata.yaml](../fixtures/invalid/rule-missing-metadata.yaml) | `missing_metadata` |
@@ -370,6 +372,8 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 | [fixtures/valid/threat-1.0.yaml](../fixtures/valid/threat-1.0.yaml) | Passes `threat::1.0` lists (`impact`, `leverage`) and `list[ThreatActor]` |
 | [fixtures/invalid/rule-bad-uuid.yaml](../fixtures/invalid/rule-bad-uuid.yaml) | Fails `uuid-format` (`opentide validate`); checker code `invalid_uuid` |
 | [fixtures/invalid/rule-nil-uuid.yaml](../fixtures/invalid/rule-nil-uuid.yaml) | The nil UUID on a rule: fails `uuid-format`; checker code `invalid_uuid` |
+| [fixtures/invalid/rule-max-uuid.yaml](../fixtures/invalid/rule-max-uuid.yaml) | The max UUID on a rule: fails `uuid-format`; checker code `invalid_uuid` |
+| [fixtures/invalid/rule-v9-uuid.yaml](../fixtures/invalid/rule-v9-uuid.yaml) | A version 9 UUID on a rule: fails `uuid-format`; checker code `invalid_uuid` |
 | [fixtures/invalid/objective-v1-uuid.yaml](../fixtures/invalid/objective-v1-uuid.yaml) | A version 1 UUID on an objective: fails `uuid-format`, as only a rule takes versions other than 4; checker code `invalid_uuid` |
 | [fixtures/valid/rule-1.1-imported-uuid.yaml](../fixtures/valid/rule-1.1-imported-uuid.yaml) | A version 1 UUID on a rule passes `uuid-format` |
 | [fixtures/invalid/rule-unknown-schema.yaml](../fixtures/invalid/rule-unknown-schema.yaml) | Fails `schema` (`opentide validate`); checker code `unknown_schema` |
@@ -382,7 +386,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
-| 1.39 | 2026-12-22 | `uuid-format`: a rule's `metadata.uuid` is a UUID of any version from 1 to 8, never nil or max, so a rule imported with its own id (a version 1 UUID in HarfangLab's stock Sigma rules) is not `invalid_uuid` ([opentidehq/opentide#4225](https://github.com/opentidehq/opentide/issues/4225)). Every other UUID stays UUIDv4. The fixture checker takes `fixtures/valid/rule-1.1-imported-uuid.yaml` and refuses `fixtures/invalid/rule-nil-uuid.yaml` and `fixtures/invalid/objective-v1-uuid.yaml`. |
+| 1.39 | 2026-12-22 | `uuid-format`: a rule's `metadata.uuid` is a UUID of any version from 1 to 8, never nil or max, so a rule imported with its own id (a version 1 UUID in HarfangLab's stock Sigma rules) is not `invalid_uuid` ([opentidehq/opentide#4225](https://github.com/opentidehq/opentide/issues/4225)). Every other UUID stays UUIDv4. The fixture checker takes `fixtures/valid/rule-1.1-imported-uuid.yaml` and refuses `fixtures/invalid/rule-nil-uuid.yaml`, `rule-max-uuid.yaml`, `rule-v9-uuid.yaml` and `objective-v1-uuid.yaml`. |
 | 1.38 | 2026-12-21 | The Sigma language's `harfanglab` dialect adds an error, `sigma_comparison_decimal`, for a decimal with a comparison modifier ([sigma-1.0](languages/sigma-1.0.md) 1.1, [opentidehq/opentide#4220](https://github.com/opentidehq/opentide/issues/4220)); it is listed in [language diagnostics](#language-diagnostics). No constraint code is added. |
 | 1.37 | 2026-12-21 | The S1QL language adds a hint, `s1ql_ocsf_field`, for an OCSF field path ([s1ql-1.0](languages/s1ql-1.0.md) 1.2, [opentidehq/opentide#4141](https://github.com/opentidehq/opentide/issues/4141)); it is listed in [language diagnostics](#language-diagnostics) and never fails a run. No constraint code is added. |
 | 1.36 | 2026-12-20 | The S1QL language adds a hint, `s1ql_field_near_miss`, for a field that is a near miss of a catalogued one ([s1ql-1.0](languages/s1ql-1.0.md), [opentidehq/opentide#4133](https://github.com/opentidehq/opentide/issues/4133)); it is listed in [language diagnostics](#language-diagnostics) and never fails a run. No constraint code is added. |
