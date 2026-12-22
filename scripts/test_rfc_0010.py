@@ -31,6 +31,7 @@ CATALOGUE = {
     "deployment_state_shape": "error",
     "change_states_invalid": "error",
     "inflight_fold_failed": "error",
+    "derived_address_tip_unread": "warning",
     "inflight_folded": "log record",
     "inflight_displaced": "log record",
     "inflight_duplicate": "log record",
