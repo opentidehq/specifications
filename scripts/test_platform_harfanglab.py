@@ -392,6 +392,40 @@ class LeftoverTests(unittest.TestCase):
         self.assertIn("`harfanglab_rule_leftover`", drift)
         self.assertIn("| `harfanglab_rule_leftover` | finding note |", _read(ROOT / "specs" / "drift.md"))
 
+    @staticmethod
+    def yara_findings(listing: dict | None, uuid: str, yara_source: str) -> list[dict[str, str]]:
+        """The findings after a Sigma write, from the run's listing, by the spec's table (1.23)."""
+        if listing is None or not listing["complete"]:
+            return []
+        return [
+            {
+                "code": "harfanglab_rule_leftover",
+                "severity": "warning" if item["source_id"] == yara_source else "information",
+                "id": item["id"],
+            }
+            for item in listing["items"]
+            if _marker(item["content"], uuid)
+        ]
+
+    def test_a_yara_file_left_by_a_sigma_rule(self) -> None:
+        cases = _golden("leftover-yara.json")
+        rule = _rule(cases["rule"])
+        self.assertIn("sigma", rule["configurations"]["harfanglab"])
+        uuid = rule["metadata"]["uuid"]
+        severities = set()
+        for case in cases["cases"]:
+            with self.subTest(case=case["name"]):
+                self.assertEqual(self.yara_findings(case["listing"], uuid, _setup()["yara_source_id"]), case["findings"])
+                severities |= {f["severity"] for f in case["findings"]}
+        self.assertEqual(severities, {"warning", "information"})
+        names = {case["name"] for case in cases["cases"] if not case["findings"]}
+        self.assertIn("no listing in the run", names)
+        self.assertIn("an incomplete listing", names)
+        text = _section(_read(SPEC), "#### A rule of the other kind left on the tenant", "#### Request bodies")
+        for phrase in ("MUST NOT make a listing", "After it writes a Sigma rule", "no check and no finding"):
+            self.assertIn(phrase, text)
+        self.assertNotIn("Not specified yet", text)
+
     def test_name_duplicates_are_the_expected_findings(self) -> None:
         workspace = ROOT / "fixtures" / "cross-object" / "harfanglab-name-duplicate"
         first: dict[tuple[str, str], str] = {}

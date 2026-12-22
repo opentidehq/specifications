@@ -1,6 +1,6 @@
 ---
 spec: platform-harfanglab
-version: "1.22"
+version: "1.23"
 schema_id: platform::harfanglab::1.0
 status: normative
 supersedes: null
@@ -401,7 +401,7 @@ The tenant assigns a YARA file's id and ignores the `id` opentide sends on creat
 
 **Two deploys at once** of a rule with no binding can both find no file and both create one; the next lookup finds several and fails with no write.
 
-**A change of kind.** When a rule changes from `yara` to `sigma`, the old YARA file is left on the tenant and is not retired automatically; it is removed by hand. A later version may flag it ([opentide#4224](https://github.com/opentidehq/opentide/issues/4224)). The Sigma rule is addressed by its uuid.
+**A change of kind.** When a rule changes from `yara` to `sigma`, the old YARA file is left on the tenant and is not retired automatically; it is removed by hand. Deploy reports it when the run has a complete listing ([A rule of the other kind left on the tenant](#a-rule-of-the-other-kind-left-on-the-tenant)). The Sigma rule is addressed by its uuid.
 
 **Retirement.** A `DELETION`, or a prune of a retirable rule, never reports a file already gone on the strength of the rule's uuid. On a tenant with a YARA source, with a binding it deletes the recorded id, and a 404 is settled as above. Without one, the lookup decides; a deleted rule file that the diff still holds is looked up the same way ([deployment](../deployment.md#retiring-deleted-rules)). Where the content carries no marker and there is no binding, the result says the file was not found by a marker and is removed by hand, never that it is already gone.
 
@@ -420,9 +420,16 @@ A Tide rule is one kind. A change of kind, a `sigma` block replaced by a `yara` 
   | HTTP 404 whose JSON has a string `detail` | nothing |
   | Any other answer: another status, a page, an empty or unparsable answer, no answer | nothing; the check is skipped, never retried |
 
-- The read MUST NOT fail the rule, change the run's exit code, write, delete, or change deployment state. A dry run, which sends nothing, does not read. A rule whose YARA write failed is not read.
+- Neither check MUST fail the rule, change the run's exit code, write, delete, or change deployment state. A dry run, which sends nothing, checks nothing. A rule whose write failed is not checked.
 - Deploy MUST NOT delete the rule of the other kind. HarfangLab documents that a change of kind keeps it, and whether it should go is the user's decision.
-- **Not specified yet.** A YARA file left by a Sigma rule: it has no address by `metadata.uuid` (its id is the tenant's), so finding it needs the YARA listing that adoption by marker ([RFC 0042](../../rfcs/0042-harfanglab-sources-and-yara-ids.md)) introduces; it is a follow-up of [opentidehq/opentide#4224](https://github.com/opentidehq/opentide/issues/4224).
+- After it writes a Sigma rule, under any strategy but `DELETION`, deploy MUST look in the tenant's [listing](#yara-files) for YARA files that carry the rule's [marker](#yara-files), meta `id = "<uuid>"` with `uuid` the rule's `metadata.uuid`, when that listing already ran in this run and is complete. It reports one finding per such file, naming the file's `id`:
+
+  | File | Finding |
+  |------|---------|
+  | Its `source_id` is the tenant's `yara_source_id` (or the deprecated `source_id` where `yara_source_id` is not set) | `harfanglab_rule_leftover`, a **warning**: a YARA file of this uuid is still live on the tenant; delete it there if the change of kind meant to replace it |
+  | Another source, or a null `source_id` | `harfanglab_rule_leftover`, an **information** note: not this tenant's file, so not opentide's to judge |
+
+  A YARA file has no address by `metadata.uuid` (its id is the tenant's), so only the listing finds it. The check MUST NOT make a listing: with no listing in the run, or an incomplete one, there is no check and no finding. The listing is made by the YARA rules of the run ([YARA files](#yara-files)), so a run that deploys only Sigma rules never reports a YARA file left behind.
 
 #### Request bodies
 
@@ -721,3 +728,4 @@ Fixtures: [fixtures/platforms/harfanglab-sigma.yaml](../../fixtures/platforms/ha
 | 1.20 | 2026-12-22 | [A rule of the other kind left on the tenant](#a-rule-of-the-other-kind-left-on-the-tenant) ([opentidehq/opentide#4224](https://github.com/opentidehq/opentide/issues/4224)): after a YARA write, deploy reads `SigmaRule/{uuid}/` once; the tenant's own Sigma rule is the warning `harfanglab_rule_leftover`, another source's an information note, any other answer nothing; never a failure, a delete or a state change; drift adds the note. The advisory `harfanglab_rule_name_duplicate`: two rules of one kind with one `name`. A YARA file left by a Sigma rule is not specified yet. Fixtures `fixtures/platforms/harfanglab/leftover.json`, `fixtures/cross-object/harfanglab-name-duplicate/`. Schema id unchanged. |
 | 1.21 | 2026-12-22 | `harfanglab_yara_os` covers every `meta.os` value ([opentidehq/opentide#4372](https://github.com/opentidehq/opentide/issues/4372)): a value that is not `Windows`, `MacOS`, or `Linux` (case-sensitive), alone or in a list, is refused, as an empty or repeated list already was. Before, `os: Plan9`, `os: ''` and `os: [Windows, Plan9]` deployed as written and left `file` in `context` unrewritten, and `os: 'Windows,Linux'` deployed `os = "Windows,Linux"` with `context = "file"`. A value with a comma is refused with a message that says to write a list. New fixture `fixtures/invalid/rule-harfanglab-yara-os-unknown.yaml` ([validation](../validation.md) 1.44). New refusals: an `os` value outside the three. Schema id unchanged. |
 | 1.22 | 2026-12-22 | [Tenant setup](#tenant-setup): validation reports, as the error `missing_field`, a tenant that sets no source ([opentidehq/opentide#4258](https://github.com/opentidehq/opentide/pull/4258)) and a tenant with no source of a kind that a rule of the workspace deploys, `DELETION` and `INERT` aside ([opentidehq/opentide#4371](https://github.com/opentidehq/opentide/issues/4371)), so a pull request's checks fail what the deploy's compile would ([validation](../validation.md#platform-setup) 1.45). Schema id unchanged. |
+| 1.23 | 2026-12-22 | [A rule of the other kind left on the tenant](#a-rule-of-the-other-kind-left-on-the-tenant) ([opentidehq/opentide#4369](https://github.com/opentidehq/opentide/issues/4369)): after a Sigma write, a YARA file of the run's complete listing that carries the rule's marker is `harfanglab_rule_leftover`, a warning in the tenant's YARA source and an information note in another; with no complete listing there is no check, and the check never lists. Additive. |
