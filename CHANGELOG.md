@@ -4,11 +4,11 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## platform-harfanglab 1.22
 
-- [Tenant setup](specs/platforms/harfanglab-1.0.md#tenant-setup): validation reports, as the error `missing_field`, a tenant that sets no source key ([opentidehq/opentide#4258](https://github.com/opentidehq/opentide/pull/4258)), and a tenant with no source of a kind (neither the kind's key nor `source_id`) that a rule of the workspace deploys, `DELETION` aside, once per tenant and kind, naming the key and the rules ([opentidehq/opentide#4371](https://github.com/opentidehq/opentide/issues/4371)). A pull request's checks now fail what the deploy's compile (`compile_missing_field`) would. Schema id unchanged.
+- [Tenant setup](specs/platforms/harfanglab-1.0.md#tenant-setup): validation reports, as the error `missing_field`, a tenant that sets no source key ([opentidehq/opentide#4258](https://github.com/opentidehq/opentide/pull/4258)), and a tenant with no source of a kind (neither the kind's key nor `source_id`) that a rule of the workspace deploys, `DELETION` and `INERT` aside, once per tenant and kind, naming the key and the rules ([opentidehq/opentide#4371](https://github.com/opentidehq/opentide/issues/4371)). A pull request's checks now fail what the deploy's compile (`compile_missing_field`) would. Schema id unchanged.
 
 ## validation 1.45
 
-- [Platform setup](specs/validation.md#platform-setup): setup errors a platform spec requires, which may read the workspace's rules and set `VALIDATION_ERROR_RAISED`; the first is HarfangLab's `missing_field` for a tenant's sources ([harfanglab-1.0](specs/platforms/harfanglab-1.0.md#tenant-setup) 1.22). No new code.
+- [Platform setup](specs/validation.md#platform-setup): setup errors a platform spec requires, reported by the `configuration` check, which may read every rule of the workspace and set `VALIDATION_ERROR_RAISED`; the first is HarfangLab's `missing_field` for a tenant's sources ([harfanglab-1.0](specs/platforms/harfanglab-1.0.md#tenant-setup) 1.22). No new code.
 
 ## platform-harfanglab 1.21
 

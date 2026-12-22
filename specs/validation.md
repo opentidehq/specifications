@@ -159,11 +159,11 @@ The conditions and their reasons are in [elastic-1.0](platforms/elastic-1.0.md#a
 
 ### Platform setup
 
-A platform spec MAY require validation to report a tenant's setup that its rules cannot deploy with, as an error, under the code of the [configuration](configuration.md) finding (`missing_field` for a key that must be set). Unlike an advisory, such a finding sets `VALIDATION_ERROR_RAISED`. Where the condition reads the workspace's rules, it is computed over the workspace index, in every scope.
+A platform spec MAY require validation to report a tenant's setup that its rules cannot deploy with, as an error, under the code of the [configuration](configuration.md) finding (`missing_field` for a key that must be set). Unlike an advisory, such a finding sets `VALIDATION_ERROR_RAISED`. The `configuration` check reports it; where the condition reads the workspace's rules, it reads every rule of the workspace index.
 
 | Platform | Code | When |
 |----------|------|------|
-| HarfangLab | `missing_field` | A tenant sets no source key at all, or no source of a kind that a rule of the workspace deploys, `DELETION` aside ([harfanglab-1.0](platforms/harfanglab-1.0.md#tenant-setup) 1.22) |
+| HarfangLab | `missing_field` | A tenant sets no source key at all, or no source of a kind that a rule of the workspace deploys, `DELETION` and `INERT` aside ([harfanglab-1.0](platforms/harfanglab-1.0.md#tenant-setup) 1.22) |
 
 ### Language diagnostics
 
