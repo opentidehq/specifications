@@ -113,7 +113,7 @@ def _diagnostic_rows() -> list[list[str]]:
 class SpecShapeTests(unittest.TestCase):
     def test_frontmatter(self) -> None:
         front = _read(SPEC).split("---", 2)[1]
-        for line in ("spec: language-sigma", 'version: "1.3"', "schema_id: null", "status: draft", "supersedes: null"):
+        for line in ("spec: language-sigma", 'version: "1.4"', "schema_id: null", "status: draft", "supersedes: null"):
             self.assertIn(f"\n{line}\n", front)
 
     def test_sections_in_order(self) -> None:
@@ -277,22 +277,46 @@ class HarfangLabCatalogueTests(unittest.TestCase):
                 continue
             text = _read(path)
             product = re.search(r"product: (\w+)", text).group(1)  # type: ignore[union-attr]
-            category = re.search(r"category: (\w+)", text).group(1)  # type: ignore[union-attr]
-            fields = re.findall(r"^        (\w+)(?:\|[\w|]+)?:", text, flags=re.MULTILINE)
+            category = re.search(r"category: (\w+)", text)
+            service = re.search(r"service: (\w+)", text)
+            fields = re.findall(r"^        ([\w.]+)(?:\|[\w|]+)?:", text, flags=re.MULTILINE)
             with self.subTest(path=path.name):
-                self.assertIn((product, category), pairs)
+                if service:
+                    self.assertIn(service.group(1), self._services())
+                if category is None:
+                    # language-sigma 1.4: a service with no category has no pair, so no field is checked.
+                    self.assertIsNotNone(service)
+                    continue
+                self.assertIn((product, category.group(1)), pairs)
                 for field in fields:
-                    self.assertIn(field, pairs[(product, category)])
+                    if field.startswith(("event_data.", "user_data.")):
+                        continue
+                    self.assertIn(field, pairs[(product, category.group(1))])
+
+    def _services(self) -> set[str]:
+        section = _section(_read(HARFANGLAB), "#### Services", "#### Event data fields")
+        (line,) = re.findall(r"^`\w+`(?:, `\w+`)*\.$", section, flags=re.MULTILINE)
+        return set(re.findall(r"`(\w+)`", line))
+
+    def test_the_dialect_takes_a_service(self) -> None:
+        """language-sigma 1.4 (RFC 0043): a service with or without a category, the services warning, the event log prefixes."""
+        text = _read(SPEC)
+        self.assertNotIn("A `product` and a `category` are required", text)
+        self.assertIn("A `product` is required, with a `category`, a `service`, or both", text)
+        self.assertIn("neither a `category` nor a `service`", text)
+        self.assertIn("never for a field name that starts with `event_data.` or `user_data.`", text)
+        self.assertEqual(self._services(), {"security", "system", "powershell", "windefend"})
+        self.assertTrue((ROOT / "fixtures/languages/sigma/valid/service-event-data.harfanglab.sigma").is_file())
 
 
 class IndexTests(unittest.TestCase):
     def test_spec_index_llms_site_and_rfcs(self) -> None:
         self.assertIn("| Sigma language | 1.3 | — | draft | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |", _read(ROOT / "SPECS.md"))
-        self.assertIn("| HarfangLab platform | 1.13 |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| HarfangLab platform | 1.14 |", _read(ROOT / "SPECS.md"))
         self.assertIn("specs/languages/sigma-1.0.md", _read(ROOT / "llms.txt"))
         self.assertIn("specs/languages/sigma-1.0", json.loads(_read(ROOT / "site" / "meta.json"))["pages"])
         self.assertIn("| [0036](0036-sigma-language.md) | Sigma language and its HarfangLab dialect | draft |", _read(ROOT / "rfcs" / "README.md"))
-        self.assertIn('version: "1.13"', _read(HARFANGLAB))
+        self.assertIn('version: "1.14"', _read(HARFANGLAB))
         self.assertIn("| 1.10 | 2026-12-19 |", _read(HARFANGLAB))
         self.assertNotIn("Sigma: not checked.", _read(HARFANGLAB))
 

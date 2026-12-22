@@ -1,6 +1,6 @@
 ---
 spec: platforms
-version: "1.26"
+version: "1.27"
 schema_id: null
 status: normative
 supersedes: null
@@ -121,7 +121,7 @@ This is the static-validation bar. Deploy adds the constraints in each platform 
 | `sentinel_one` | `status`, `condition` (with `type`) |
 | `carbon_black_cloud` | `status`, `query` |
 | `crowdstrike` | `status`, `details` (with `trigger` and `outcome`), `schedule` (with `frequency` and `lookback`), `query` |
-| `harfanglab` | `status`; no other platform field is required, and `maturity`, `confidence`, and `action` have defaults. At most one of `sigma` and `yara` (`harfanglab_rule_kind`). Deploy requires one of them. A `sigma` passes the [Sigma language](../languages/sigma-1.0.md) checks under its `harfanglab` dialect |
+| `harfanglab` | `status`; no other platform field is required, and `maturity`, `confidence`, and `action` have defaults. At most one of `sigma` and `yara` (`harfanglab_rule_kind`). Deploy requires one of them. A Sigma rule's `name` is at most 100 characters (`harfanglab_sigma_name`). A `sigma` passes the [Sigma language](../languages/sigma-1.0.md) checks under its `harfanglab` dialect |
 | `sysdig` | `status`, and `condition`, or `append_to_rule` with `condition` or `exceptions`. Every block also meets the [Sysdig constraints](sysdig-1.1.md#constraints) |
 | `bitdefender` | `status`, and exactly one of `detection` and `yara`. Every block also meets the [Bitdefender constraints](bitdefender-1.0.md#constraints) |
 | `graylog` | `status` and `query`. Every block also meets the [Graylog constraints](graylog-1.0.md#constraints) |
@@ -297,5 +297,6 @@ Vocabulary files are not platform configuration. See [configuration.md](../confi
 | 1.2 | 2026-10-19 | Elastic Security joins the matrix as the eighth platform ([elastic-1.0](elastic-1.0.md), [RFC 0007](../../rfcs/0007-elastic-security-platform.md)): capability row (deploy; live query validation through Kibana rule preview for KQL, Lucene, EQL, and ES\|QL), query-validation allowlist, static-validation bar, `metadata.uuid` identity with no stored id, and its generated-schema `pattern`. `validate query` is a tenant check on every platform in the query-validation allowlist (`--live`). |
 | 1.14 | 2026-12-10 | Modifiers are specified in [modifiers](../modifiers.md) for every platform ([RFC 0026](../../rfcs/0026-typed-tenant-modifiers.md)): `flags` match on any platform, and the routing fields cannot be edited. |
 | 1.24 | 2026-12-18 | `migrate-state` moves the legacy ids of every platform that keeps ids, not only SentinelOne and CrowdStrike ([deployment-state](../deployment-state.md#migration) 1.20, [opentide#4047](https://github.com/opentidehq/opentide/pull/4047)). |
+| 1.27 | 2026-12-22 | HarfangLab: a Sigma rule's `name` is at most 100 characters (`harfanglab_sigma_name`, [harfanglab-1.0](harfanglab-1.0.md) 1.14, [RFC 0043](../../rfcs/0043-harfanglab-rule-block-corrections.md)). |
 | 1.26 | 2026-12-19 | HarfangLab Sigma is checked offline against the [Sigma language](../languages/sigma-1.0.md) under its `harfanglab` dialect ([harfanglab-1.0](harfanglab-1.0.md#sigma-language-and-dialect) 1.10, [RFC 0036](../../rfcs/0036-sigma-language.md), draft): the footnote, the `--live` note, and the static-validation bar no longer say Sigma is not checked. `can_validate` stays `false`. |
 | 1.25 | 2026-12-19 | SentinelOne's detection language is [S1QL 2.0](../languages/s1ql-1.0.md), checked offline by the analysis engine; the `--live` PowerQuery run is an approximation of STAR rule creation ([sentinel-one-1.0](sentinel-one-1.0.md#query-validation), [RFC 0035](../../rfcs/0035-sentinelone-s1ql-language.md)). |
