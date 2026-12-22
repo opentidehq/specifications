@@ -1,0 +1,12 @@
+configurations:
+  harfanglab:
+    status: STAGING
+    yara:
+      signature: |
+        rule Minimal {
+          meta:
+            id = "00000000-0000-4000-8003-000000000151"
+            context = "file"
+          condition:
+            uint16(0) == 0x5A4D
+        }

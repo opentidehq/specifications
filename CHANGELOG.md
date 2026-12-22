@@ -2,6 +2,26 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-harfanglab 1.17
+
+- YARA files are adopted by their marker ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-files), [RFC 0042](rfcs/0042-harfanglab-sources-and-yara-ids.md), draft; [opentidehq/opentide#4194](https://github.com/opentidehq/opentide/issues/4194)): the tenant's id is kept in deployment state, `DISABLEMENT` updates and never creates, and `retire-staging` deletes by that id.
+
+## deployment-state 1.24
+
+- `harfanglab` is state-backed for YARA files and adopts them by marker ([specs/deployment-state.md](specs/deployment-state.md#adoption)).
+
+## drift 1.18
+
+- HarfangLab reads a YARA file by its binding or its marker ([specs/drift.md](specs/drift.md)).
+
+## deployment 1.16
+
+- HarfangLab YARA files are retired by their id, or by the marker lookup ([specs/deployment.md](specs/deployment.md#retiring-deleted-rules)).
+
+## platforms 1.28
+
+- HarfangLab's identity: Sigma by `metadata.uuid`, a YARA file by the id the tenant assigns ([specs/platforms/index.md](specs/platforms/index.md)).
+
 ## platform-harfanglab 1.16
 
 - **Breaking:** a rule of a kind with no source (no `sigma_source_id` or `yara_source_id`, and no deprecated `source_id`) fails `compile_missing_field`; it was sent with `source_id: null` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#tenant-setup), [RFC 0042](rfcs/0042-harfanglab-sources-and-yara-ids.md), draft).

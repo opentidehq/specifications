@@ -17,7 +17,7 @@ Copied from [opentidehq/opentide](https://github.com/opentidehq/opentide) at com
 
 harfanglab-1.0 1.16 changed this set from the copy:
 
-- The YARA bodies in `compiled/` and the YARA answers in `held/` carry `block_on_agent` and `quarantine_on_agent`, and the tenant's YARA source `src-0002` (a Sigma body carries `src-0001`). No body carries `overwrite`.
+- The YARA bodies in `compiled/` and the YARA answers in `held/` carry `block_on_agent` and `quarantine_on_agent`, and the tenant's YARA source `src-0002` (a Sigma body carries `src-0001`). No body carries `overwrite`. The YARA bodies `PUT` the recorded id `yara-file-a1`, and the answers hold it as their `id` (except `yara_id_is_the_address_not_a_member`); the body's own `id` is still the rule's uuid.
 - The `yara-disablement` body is `disabled` with both flags `false`, and its two answers follow.
 - `sigma_content_without_its_final_newline`, `yara_disabled_by_hand` and `yara_enabled_member_held_true` read `in_sync`; `yara_member_added_on_the_tenant` is a `changed` `quarantine_on_agent`; `sigma_content_with_a_trailing_space` is new and stays `drifted` at `content`. The case names are kept, so each still names what the tenant holds.
 - `compiled/sigma-source-left-out.json` (was `sigma-no-source.json`) and `compiled/yara-source-null.json` are **not** bodies a deploy compiles: since 1.16 a kind with no source fails `compile_missing_field` ([fixtures/platforms/harfanglab/](../../platforms/harfanglab/)). They stay only as input to the unchanged check, so that a member left out or sent `null` is held to be missing or `null` on the tenant.

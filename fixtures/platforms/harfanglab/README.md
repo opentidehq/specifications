@@ -6,3 +6,5 @@
 - `tenant.toml`, `rule-*.api.json`: the tenant and request bodies of [RFC 0043](../../../rfcs/0043-harfanglab-rule-block-corrections.md). The tenant names a source per kind ([harfanglab-1.0](../../../specs/platforms/harfanglab-1.0.md#tenant-setup)).
 - `tenant-no-yara-source.toml`: a YARA rule on it fails `compile_missing_field`.
 - `tenant-deprecated-source-id.toml`: the one deprecated `source_id`, which warns `harfanglab_source_id_deprecated`.
+- `complete-yara-signature.yaml`, `minimal.yaml`, `yara-signature.*.api.json`: the signature-form blocks of [RFC 0042](../../../rfcs/0042-harfanglab-sources-and-yara-ids.md) and their requests on `tenant.toml`, for a rule named `HarfangLab YARA complete` of severity `High`. The recorded id `yara-file-a1` is made up.
+- `lookup.json`: list pages and the outcome of the marker lookup. The page members `count`, `next`, `results` are the assumed Django REST framework form, unverified.

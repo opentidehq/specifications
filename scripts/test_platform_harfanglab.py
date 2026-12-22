@@ -24,6 +24,7 @@ SPEC = ROOT / "specs" / "platforms" / "harfanglab-1.0.md"
 RFC = ROOT / "rfcs" / "0043-harfanglab-rule-block-corrections.md"
 PLATFORMS = ROOT / "fixtures" / "platforms"
 GOLDEN = PLATFORMS / "harfanglab"
+ADOPTION_RFC = ROOT / "rfcs" / "0042-harfanglab-sources-and-yara-ids.md"
 
 SIGMA_UPDATE = "rule-harfanglab-sigma-groups.update.api.json"
 SIGMA_CREATE = "rule-harfanglab-sigma-groups.create.api.json"
@@ -182,7 +183,7 @@ class GoldenTests(unittest.TestCase):
         golden = _golden(YARA_UPDATE)
         uuid = rule["metadata"]["uuid"]
         self.assertEqual(golden["method"], "PUT")
-        self.assertEqual(golden["path"], f"/api/data/threat_intelligence/YaraFile/{uuid}/")
+        self.assertEqual(golden["path"], "/api/data/threat_intelligence/YaraFile/yara-file-a1/")  # the recorded id (RFC 0042)
         body = golden["body"]
         self.assertEqual(list(body), YARA_MEMBERS)
         self.assertEqual(body["id"], uuid)
@@ -295,6 +296,63 @@ class SpecTests(unittest.TestCase):
         self.assertEqual((stable["hl_status"], demoted["hl_status"]), ("stable", "testing"))
         self.assertEqual(json.loads(_read(drift / "expected" / "sigma_hl_status_demoted_to_testing.json"))["state"], "drifted")
         self.assertEqual(json.loads(_read(drift / "cases.json"))["sigma_hl_status_demoted_to_testing"], {"compiled": "sigma-stable"})
+
+
+def _marker(content: str, uuid: str) -> bool:
+    """A meta entry `id` equal to the uuid. A reduced reading, enough for these fixtures."""
+    return any(
+        re.search(rf'^\s*id\s*=\s*"{uuid}"\s*$', meta, flags=re.MULTILINE)
+        for meta in re.findall(r"\bmeta:(.*?)(?:\bstrings:|\bcondition:)", content, flags=re.S)
+    )
+
+
+def _lookup(pages: list[dict], uuid: str, source: str) -> tuple[str, list[str]]:
+    failed = ("harfanglab_rule_lookup_failed", [])
+    items: list[dict] = []
+    for page in pages:
+        if page["status"] != 200:
+            return failed
+        items += page["results"]
+    if pages[-1]["next"] is not None or len(items) < pages[-1]["count"]:
+        return failed
+    if any(not isinstance(item.get(key), str) for item in items for key in ("id", "content", "source_id")):
+        return failed
+    ids = [item["id"] for item in items if item["source_id"] == source and _marker(item["content"], uuid)]
+    if not ids:
+        return "create", []
+    return ("adopt" if len(ids) == 1 else "harfanglab_rule_duplicated"), ids
+
+
+class AdoptionTests(unittest.TestCase):
+    """RFC 0042: YARA files are adopted by marker; the requests and lookup cases are synthetic."""
+
+    def test_rfc_blocks_and_requests_are_the_fixtures(self) -> None:
+        rfc = _read(ADOPTION_RFC)
+        for name in ("complete-yara-signature.yaml", "minimal.yaml"):
+            self.assertIn(f"```yaml\n{_read(GOLDEN / name)}```", rfc, name)
+        for rule in ("harfanglab-sigma-groups.yaml", "harfanglab-yara-multi-os.yaml"):
+            blocks = [yaml.safe_load(b) for b in re.findall(r"```yaml\n(.*?)```", rfc, flags=re.S)]
+            self.assertIn({"configurations": _rule(rule)["configurations"]}, blocks, rule)
+        for name in ("create", "update", "disable", "delete"):
+            golden = _read(GOLDEN / f"yara-signature.{name}.api.json")
+            self.assertIn(f"```json\n{golden}```", rfc, name)
+
+    def test_a_disabled_yara_body_blocks_nothing(self) -> None:
+        body = _golden("yara-signature.disable.api.json")["body"]
+        self.assertEqual(body["global_state"], "disabled")
+        self.assertFalse(body["block_on_agent"] or body["quarantine_on_agent"])
+        self.assertNotIn("enabled", body)
+
+    def test_lookup_cases(self) -> None:
+        data = json.loads(_read(GOLDEN / "lookup.json"))
+        for case in data["cases"]:
+            with self.subTest(case["name"]):
+                found = _lookup(case["pages"], data["uuid"], data["yara_source_id"])
+                self.assertEqual(found, (case["outcome"], case["ids"]))
+
+    def test_the_spec_names_the_lookup_codes(self) -> None:
+        for code in ("adopted", "duplicated", "lookup_failed"):
+            self.assertIn(f"`harfanglab_rule_{code}`", _read(SPEC))
 
 
 if __name__ == "__main__":
