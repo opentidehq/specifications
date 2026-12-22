@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## deployment-state 1.30
+
+- Erratum, `opentide deploy retire-staging`: `change_open` (error, exit 1, nothing read or sent) when the `--change-states` file answers `open` for a change named with `--closed-unmerged`; a `merged` answer for such a change is `change_merged` ([specs/deployment-state.md](specs/deployment-state.md#closed-without-merging)).
+
 ## drift 1.20
 
 - [The expectation](specs/drift.md#the-expectation): a rule to disable or delete with no binding is skipped, except where the platform's spec defines a lookup without a binding. A HarfangLab YARA file is looked up by its marker ([harfanglab-1.0](specs/platforms/harfanglab-1.0.md#drift-read-back)): no candidate is `in_sync`, and a tenant with no YARA source is still skipped. With no binding, the remote id is the lookup's candidate when found, `null` otherwise.
