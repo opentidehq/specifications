@@ -420,7 +420,7 @@ A Tide rule is one kind. A change of kind, a `sigma` block replaced by a `yara` 
   | HTTP 404 whose JSON has a string `detail` | nothing |
   | Any other answer: another status, a page, an empty or unparsable answer, no answer | nothing; the check is skipped, never retried |
 
-- Neither check MUST fail the rule, change the run's exit code, write, delete, or change deployment state. A dry run, which sends nothing, checks nothing. A rule whose write failed is not checked.
+- A check MUST NOT fail the rule, change the run's exit code, write, delete, or change deployment state. A dry run, which sends nothing, checks nothing. A rule whose write failed is not checked.
 - Deploy MUST NOT delete the rule of the other kind. HarfangLab documents that a change of kind keeps it, and whether it should go is the user's decision.
 - After it writes a Sigma rule, under any strategy but `DELETION`, deploy MUST look in the tenant's [listing](#yara-files) for YARA files that carry the rule's [marker](#yara-files), meta `id = "<uuid>"` with `uuid` the rule's `metadata.uuid`, when that listing already ran in this run and is complete. It reports one finding per such file, naming the file's `id`:
 
