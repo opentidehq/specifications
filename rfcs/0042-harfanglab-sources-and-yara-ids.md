@@ -43,7 +43,7 @@ Affected: every HarfangLab tenant (finding 1), every YARA file opentide manages 
 | `sigma_source_id` | `source_id` | a `SigmaRule` body |
 | `yara_source_id` | `source_id` | a `YaraFile` body |
 
-A write MUST NOT send one kind's source id with the other kind. The `source_id` key is deprecated: while it is set it is the fallback for a kind whose own key is not set, which is the behaviour before this change, so an existing configuration keeps deploying. Validation warns `harfanglab_source_id_deprecated` (a warning, never an error). A kind with no key and no fallback sends `"source_id": null`, as a tenant with no source did.
+A write MUST NOT send one kind's source id with the other kind. The `source_id` key is deprecated: while it is set it is the fallback for a kind whose own key is not set, which is the behaviour before this change, so an existing configuration keeps deploying. Validation warns `harfanglab_source_id_deprecated` (a warning, never an error). A rule of a kind with no key and no fallback fails to compile, `compile_missing_field`, naming the key to set; it was sent with no source before.
 
 ### B. YARA file identity
 
@@ -63,7 +63,7 @@ Members compared, per kind:
 | Sigma | `name`, `content`, `source_id`, `enabled`, `global_state`, `hl_status`, `block_on_agent`, `quarantine_on_agent`, `rule_confidence_override`, `rule_level_override` |
 | YARA | the same without `enabled` |
 
-`content` is compared without the newlines that end it, on both sides. Null and a missing member are the same; a value that is not null, a boolean, a text or a whole number is a difference; a member outside a kind's list never causes a difference. The YARA body sends `block_on_agent` and `quarantine_on_agent`, derived from `action` exactly as the Sigma body derives them, and does not send `enabled`. The YARA read is at `YaraFile/{recorded id}/`.
+`content` is compared without the newlines that end it, on both sides. Null and a missing member are the same; a member the body leaves out, or sends null, is never a difference, whatever the tenant holds there (an override the author did not set keeps the tenant's value); a value that is not null, a boolean, a text or a whole number is a difference; a member outside a kind's list never causes a difference. The YARA body sends `block_on_agent` and `quarantine_on_agent`, derived from `action` exactly as the Sigma body derives them, and does not send `enabled`. The YARA read is at `YaraFile/{recorded id}/`.
 
 ### D. Fixtures
 
