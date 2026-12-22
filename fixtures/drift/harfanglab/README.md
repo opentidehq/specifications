@@ -22,8 +22,6 @@ harfanglab-1.0 1.16 changed this set from the copy:
 - `sigma_content_without_its_final_newline`, `yara_disabled_by_hand` and `yara_enabled_member_held_true` read `in_sync`; `yara_member_added_on_the_tenant` is a `changed` `quarantine_on_agent`; `sigma_content_with_a_trailing_space` is new and stays `drifted` at `content`. The case names are kept, so each still names what the tenant holds.
 - `compiled/sigma-source-left-out.json` (was `sigma-no-source.json`) and `compiled/yara-source-null.json` are **not** bodies a deploy compiles: since 1.16 a kind with no source fails `compile_missing_field` ([fixtures/platforms/harfanglab/](../../platforms/harfanglab/)). They stay only as input to the unchanged check, so that a member left out or sent `null` is held to be missing or `null` on the tenant.
 
-No fixture holds a rule that is not compiled (`rule not compiled (<code>)`): a case here is a held body and its differences.
-
 Layout, as `tests/drift_parity.rs` reads it:
 
 - `compiled.json`: the dry run's body for a Sigma rule, `[{"method", "url", "body"}]`, one write.

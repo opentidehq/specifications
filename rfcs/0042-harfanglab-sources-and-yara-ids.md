@@ -7,7 +7,7 @@
 - **Created:** 2026-12-21
 - **Type:** platform
 - **Normative text:** [harfanglab-1.0](../specs/platforms/harfanglab-1.0.md) 1.17 (1.16 the source keys and drift comparison, 1.17 adoption), [deployment-state](../specs/deployment-state.md) 1.24, [deployment](../specs/deployment.md) 1.16, [drift](../specs/drift.md) 1.18, [platforms](../specs/platforms/index.md) 1.28, [validation](../specs/validation.md) 1.42. Where this RFC and a spec differ, the spec wins.
-- **Issue:** [opentidehq/opentide#4227](https://github.com/opentidehq/opentide/issues/4227) (epic); findings [#4194](https://github.com/opentidehq/opentide/issues/4194), [#4207](https://github.com/opentidehq/opentide/issues/4207), [#4208](https://github.com/opentidehq/opentide/issues/4208), [#4209](https://github.com/opentidehq/opentide/issues/4209), [#4223](https://github.com/opentidehq/opentide/issues/4223)
+- **Issue:** [opentidehq/opentide#4227](https://github.com/opentidehq/opentide/issues/4227) (epic); findings [#4194](https://github.com/opentidehq/opentide/issues/4194), [#4207](https://github.com/opentidehq/opentide/issues/4207), [#4208](https://github.com/opentidehq/opentide/issues/4208), [#4209](https://github.com/opentidehq/opentide/issues/4209)
 - **Related:** [RFC 0041](0041-pull-request-staging.md) (adoption and the inflight id record, which this builds on), [RFC 0010](0010-deployment-external-ids.md), [RFC 0024](0024-drift-detection.md), [RFC 0034](0034-deploy-verification.md), [RFC 0036](0036-sigma-language.md), [RFC 0043](0043-harfanglab-rule-block-corrections.md) (the block's keys and the request bodies)
 - **Implementation:** opentidehq/opentide#4227 and the issues above
 
@@ -21,7 +21,6 @@ Platform `harfanglab` (HarfangLab, `platform::harfanglab::1.0`) deploys through 
 2. **The tenant chooses a YARA file's id** ([#4194](https://github.com/opentidehq/opentide/issues/4194)): the issue reports that it assigns its own id and ignores the uuid sent, so update, verification and drift get a 404, and a removed rule prints "already gone" while the file stays live. The fix for [#3574](https://github.com/opentidehq/opentide/issues/3574) rested on the opposite.
 3. **A Sigma `content` reads changed after every deploy** ([#4208](https://github.com/opentidehq/opentide/issues/4208)): the final newline.
 4. **The YARA body was incomplete** ([#4209](https://github.com/opentidehq/opentide/issues/4209)): it omitted the block and quarantine flags and then counted the tenant's values as differences.
-5. **One invalid rule stops drift** for the whole repository ([#4223](https://github.com/opentidehq/opentide/issues/4223)).
 
 Choices:
 
@@ -32,7 +31,7 @@ Choices:
 
 | Source | What it supports |
 |--------|------------------|
-| opentide issues #4194, #4207, #4208, #4209, #4223 (read 2026-12-22; `development` at `db5413b89`) | The findings above. #4209's evidence is HarfangLab 6.3.25 documentation and OpenTide code run on tenant data, not a recorded tenant answer |
+| opentide issues #4194, #4207, #4208, #4209 (read 2026-12-22; `development` at `db5413b89`) | The findings above. #4209's evidence is HarfangLab 6.3.25 documentation and OpenTide code run on tenant data, not a recorded tenant answer |
 | HarfangLab API | Django REST framework conventions (paging, ignored unknown query parameters) are assumed, not confirmed |
 
 The behaviour of `enabled`, `block_on_agent` and `quarantine_on_agent` on a YARA file, and the stripping of a final newline, are documentation-derived and unconfirmed. No HarfangLab tenant was read for this RFC.
@@ -53,7 +52,7 @@ Least-privilege permissions and rate limits are not documented by any source rea
 | `specs/platforms/harfanglab-1.0.md` | 1.14 → 1.17 | Tenant setup; Deploy (Sigma rules, YARA files); Pull-request staging; Drift read-back |
 | `specs/deployment-state.md` | 1.23 → 1.24 | `harfanglab` in the shard for YARA files; adoption table; deploy decisions; record |
 | `specs/deployment.md` | 1.15 → 1.16 | Retiring deleted rules |
-| `specs/drift.md` | 1.16 → 1.18 | Read endpoint, states, reason, rule not compiled |
+| `specs/drift.md` | 1.16 → 1.18 | Read endpoint, states, reason |
 | `specs/platforms/index.md` | 1.27 → 1.28 | Identity row |
 | `specs/validation.md` | 1.41 → 1.42 | `harfanglab_source_id_deprecated` |
 | `schemas/deployment.state.1.0.schema.json` | | `harfanglab` maps to the verbatim tenant ids |
@@ -391,7 +390,7 @@ Unchanged: offline YARA and Sigma checks; `--live` is `supported: false`.
 
 ### 12. Drift
 
-A read-only run uses the binding or the lookup's one candidate and writes nothing. No candidate is `missing` (`in_sync` when expected disabled or removed); several, or an incomplete lookup, is `unreadable`. Members are compared per kind, a YARA file's `enabled` excluded; `content` ignores final newlines; only `rule_confidence_override` and `rule_level_override` may be left out of a body without counting. A rule that does not compile is `unreadable` with `rule not compiled (<code>)`, and the rest is compared ([#4223](https://github.com/opentidehq/opentide/issues/4223)).
+A read-only run uses the binding or the lookup's one candidate and writes nothing. No candidate is `missing` (`in_sync` when expected disabled or removed); several, or an incomplete lookup, is `unreadable`. Members are compared per kind, a YARA file's `enabled` excluded; `content` ignores final newlines; only `rule_confidence_override` and `rule_level_override` may be left out of a body without counting.
 
 ### 13. Fixtures
 
@@ -404,7 +403,7 @@ A read-only run uses the binding or the lookup's one candidate and writes nothin
 | `fixtures/drift/harfanglab/` | The comparison rules | `scripts/test_rfc_0024.py` (shape) |
 | `fixtures/deployment/valid/` | A `harfanglab` shard binding | `scripts/test_deployment_state_fixtures.py` |
 
-The paths are under `fixtures/platforms/` unless written in full. There is no drift fixture for a lookup or a rule not compiled: a drift case holds a held body and its differences only.
+The paths are under `fixtures/platforms/` unless written in full. There is no drift fixture for a lookup: a drift case holds a held body and its differences only.
 
 ### 14. Upgrade
 
@@ -459,5 +458,5 @@ With a HarfangLab 6.3 tenant holding one Sigma and one YARA source:
 
 ## References
 
-- opentide issues [#4194](https://github.com/opentidehq/opentide/issues/4194), [#4207](https://github.com/opentidehq/opentide/issues/4207), [#4208](https://github.com/opentidehq/opentide/issues/4208), [#4209](https://github.com/opentidehq/opentide/issues/4209), [#4223](https://github.com/opentidehq/opentide/issues/4223), epic [#4227](https://github.com/opentidehq/opentide/issues/4227)
+- opentide issues [#4194](https://github.com/opentidehq/opentide/issues/4194), [#4207](https://github.com/opentidehq/opentide/issues/4207), [#4208](https://github.com/opentidehq/opentide/issues/4208), [#4209](https://github.com/opentidehq/opentide/issues/4209), epic [#4227](https://github.com/opentidehq/opentide/issues/4227)
 - [RFC 0010](0010-deployment-external-ids.md), [RFC 0024](0024-drift-detection.md), [RFC 0034](0034-deploy-verification.md), [RFC 0041](0041-pull-request-staging.md)
