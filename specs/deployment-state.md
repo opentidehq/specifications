@@ -16,7 +16,7 @@ A platform block that still carries `rule_id`, `rule_id_bundle`, or `rule_id::<t
 
 Every platform deploys to a staging tenant from a pull or merge request: create, update, disable, and delete. A pull-request run cannot commit a shard, so a rule with no binding is first looked up on the tenant by its opentide marker and adopted when found ([Adoption](#adoption)), and the ids a pull-request run gets are kept in the [inflight id record](#inflight-id-record), `.opentide/inflight/deployment/<uuid>.json`, which the staging job publishes. The shard is the state of the tenants production deploys; the record is the state of the tenants only `PREVIEW` reaches, and of pull-request copies until their change merges: a binding moves into the shard only when a change merged into the default branch held it, on a tenant that accepts `RELEASE`, and a binding no open or merged change holds is deleted on the tenant.
 
-This spec is the normative text of accepted [RFC 0010](../rfcs/0010-deployment-external-ids.md) and of draft [RFC 0041](../rfcs/0041-pull-request-staging.md).
+This spec is the normative text of accepted [RFC 0010](../rfcs/0010-deployment-external-ids.md) and [RFC 0041](../rfcs/0041-pull-request-staging.md).
 
 ## Requirements
 
