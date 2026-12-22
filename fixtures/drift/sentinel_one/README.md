@@ -6,7 +6,7 @@ API reference is served behind a sign-in, and no repository cassette records a r
 
 Copied from [opentidehq/opentide](https://github.com/opentidehq/opentide) at commit `70f2bac1e76e2501d309f8ef69046e3b59bd001b` (`development`), `crates/opentide-connectors/tests/fixtures/drift/sentinel_one/`. The only change is in `expected/`: each file is rewritten to the `state` form of [drift 1.6](../../../specs/drift.md#fixtures) (`state` replaces `in_sync`; `differences` is non-empty exactly when `state` is `drifted`). No case is added or changed.
 
-- `compiled.json`, `compiled/*.json`: the `{data, filter}` body `opentide deploy --dry-run` compiles
+- `compiled.json`, `compiled/*.json` (their `description` ends in the marker line `opentide: <uuid>`, [platform spec 1.6](../../../specs/platforms/sentinel-one-1.0.md#pull-request-staging); the held files carry it too): the `{data, filter}` body `opentide deploy --dry-run` compiles
   for a rule (`opentide_compile::sentinel_one::body`), written by hand in that shape.
   `compiled.json` is a single-event rule on a site; `compiled/no-cool-off.json` sets no cool-off;
   `compiled/disable.json` is a DISABLEMENT (`status: Disabled`); `compiled/correlation.json` is a

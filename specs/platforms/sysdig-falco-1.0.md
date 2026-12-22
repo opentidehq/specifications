@@ -1,6 +1,6 @@
 ---
 spec: sysdig-falco
-version: "1.0"
+version: "1.1"
 schema_id: sysdig.falco::1.0
 status: normative
 supersedes: ../objects/falco-1.0.md
@@ -39,7 +39,7 @@ Resolution:
 
 Deploy:
 
-- Deploy MUST store each entry's Sysdig id in the tenant's [state file](#deployment-state), and MUST NOT find an entry by listing or by name, except to read one a person recorded there by hand ([Adoption](#adoption)).
+- Deploy MUST store each entry's Sysdig id in the tenant's [state file](#deployment-state) (in a pull or merge request run, in the tenant's inflight record, [Pull-request staging](#pull-request-staging)), and MUST NOT take over an entry that neither names: it reads `groups?name=` only for the [preflight](#preflight) and for the lookup of [Pull-request staging](#pull-request-staging), and it binds only an entry that the state file, the inflight record, or a person ([Adoption](#adoption)) names.
 - Deploy MUST NOT create, update, or delete an entry Sysdig manages (`origin` `Sysdig`). It MAY append to one.
 - Within a tenant run, deploy MUST write definitions before the rules that name them, and delete them after the rules ([Ordering](#ordering)).
 - Deploy MUST NOT delete a base unless the run was asked to retire definitions and the base passes the [retire checks](#retiring-a-base). It MUST NOT delete a base on a tenant where a rule failed, was held back, or ended in `sysdig_deploy_partial` in the same run.
@@ -169,7 +169,7 @@ Management is judged from each entry's `origin` (`Sysdig`) in the answers of `gr
 
 #### Adoption
 
-An entry that exists on the tenant and that the state file does not record, such as a list made in the console, is adopted by writing it into the tenant's state file by hand, as `{kind, name, append, id}`. The next deploy reads it with `GET`, checks that its name, kind, and append flag match the key and that it is not Sysdig-managed (`sysdig_falco_managed`), and from then on updates it like any recorded entry. Deploy never adopts an entry on its own: a base whose name the tenant holds unrecorded is `sysdig_falco_name_taken`.
+An entry that exists on the tenant and that the state file does not record, such as a list made in the console, is adopted by writing it into the tenant's state file by hand, as `{kind, name, append, id}`. The next deploy reads it with `GET`, checks that its name, kind, and append flag match the key and that it is not Sysdig-managed (`sysdig_falco_managed`), and from then on updates it like any recorded entry. Deploy never adopts an entry on its own, a pull-request run included: a base whose name the tenant holds unrecorded is `sysdig_falco_name_taken`. A pull or merge request run binds an entry it finds only through the inflight record that names it ([Pull-request staging](#pull-request-staging)).
 
 #### Ordering
 
@@ -268,6 +268,134 @@ A dry run sends nothing: it shows each entry's body per tenant, its place in the
 
 sysdig-1.1's snapshot records per name in `macros.json` and `lists.json` `ids` (every entry of the name), `appends` (the ids among them that append), and `managed` (the ids among them whose `origin` is `Sysdig`), beside the joined `condition` or `items` (1.11), and `entries`, each entry's own `id` and `condition` or `items` (1.13), so a name's text counts each entry once ([Resolution](#resolution)). The snapshot stays the tenant's truth: a deployed entry appears in it like any other, so a deploy that changes entries leaves the committed snapshot behind, and `sync sysdig --check` reports `sysdig_snapshot_drift` until the next sync.
 
+### Pull-request staging
+
+A pull or merge request run deploys to a staging tenant ([deployment-state](../deployment-state.md#deploy-decisions), [RFC 0041](../../rfcs/0041-pull-request-staging.md)). Such a run cannot commit the tenant's state file, so it records what it created in an **inflight record** and finds it again on a rerun. Entries are keyed by name, not by a vendor-assigned marker, so this section states what the key proves and what it does not.
+
+#### The marker
+
+The marker of an entry is its key (kind, name, append), the key of the state file. Deploy writes nothing extra: `name`, `append`, and the body are what [Requests](#requests) already sends, and no request fixture changes. The key identifies an entry on the tenant, but it does not say who made it: Sysdig answers `origin` `Secure UI` and `filename` `falco_rules_local.yaml` for an entry from deploy and for one made in the console, and a name may hold several appends. A key found on the tenant is therefore never ownership by itself.
+
+#### Ownership
+
+A pull-request run MUST bind to an existing entry only when the tenant's state file or its inflight record names it by id, and the entry read by that id has the same kind, name, and append flag and is not Sysdig-managed (`sysdig_falco_managed`). It MUST NOT adopt an entry because its key matches: an entry that a person made by hand on the staging tenant stays theirs, because `retire-staging` deletes what the record names. A key found on the tenant that no record names is refused as in any other run ([Adoption](#adoption)); a person adopts it as there, by writing `{kind, name, append, id}` into the state file.
+
+The state file wins over the inflight record for the same key, as a deployment shard wins over its inflight id record.
+
+On a tenant that accepts `RELEASE`, a production run reads the record for ownership only. An entry the record names for an open change is not `sysdig_falco_name_taken`: production binds it by its id, with the checks above, and updates it. Because a production run can persist state, it also writes that entry (kind, name, append, id, version) into the state file, so ownership is where production keeps it; the [fold](#folding-the-record) then drops the record's copy as the same id once a merged change holds it. On a tenant that only a `PREVIEW` run reaches, the record is that tenant's state.
+
+#### A fork, or a run that cannot publish the record
+
+GitHub runs a `pull_request` from a fork without secrets, so `deploy_staging` is skipped for it and nothing reaches the tenant; `pull_request_target` MUST NOT be used to get around that. The limitation below therefore applies to a GitLab or Azure pipeline of a fork, which runs without write access, and to any run whose publish failed (a job without write access, a push that was refused): its inflight record is never published ([deployment-state](../deployment-state.md#name-keyed-state-in-pull-requests)). Its first run creates the entry; a rerun finds it on the tenant, named by neither the state file nor a record, and MUST fail with `sysdig_falco_name_taken` on its own entry. This is the stated limitation of strict ownership. The message MUST name the key and the tenant, say that the entry may be one an earlier run of this change created without a record, and say what to do: rerun from a branch of the repository instead of a fork, or delete the macro or list (or append) in Sysdig, on the staging tenant and rerun. Deploy MUST NOT take the entry over to make the rerun pass.
+
+#### The lookup
+
+An entry with no binding in the state file or the inflight record is looked up before anything is written, in every run (local, production, pull request), with the call the [preflight](#preflight) already makes:
+
+| Item | Value |
+|------|-------|
+| Call | `GET /api/secure/falco/macros/groups?name=<name>` (lists likewise) |
+| Filter | `name`, exact, on Sysdig's side; the answer is re-checked client-side, and an entry of another name is dropped |
+| Paging | none: the connector reads one answer and sends no paging parameter |
+| Cap | none |
+| Requests per tenant | one per (kind, name) that holds an entry without a binding; the answer is cached for the run, so a base and its append make one request, not two; a write of the run updates the cached answer |
+| Whole-tenant listing | none: `GET /api/secure/falco/macros` and `/lists` are not read by deploy |
+
+The lookup is made only when there is no binding. An entry with a binding is read by its id (`GET .../{id}`), as in [Lifecycle](#lifecycle).
+
+#### Outcomes
+
+Per entry and tenant, with no binding in the state file:
+
+| Inflight record | Tenant, from the lookup or the read by id | Result | Code | Level |
+|-----------------|-------------------------------------------|--------|------|-------|
+| names an id | holds that id with the key's kind, name, append, not Sysdig-managed | bound, then read and updated like a recorded entry, with [write safety](#write-safety) | `sysdig_falco_entry_adopted` (tenant, kind, name, append, id) | log record at WARNING; does not raise the warning exit code |
+| names an id | `GET` by id answers `404` | created again, recorded | `sysdig_falco_recreated` | warning |
+| none | a base: no entry | created, recorded in the record | none | none |
+| none | a base: an entry of the name | nothing written | `sysdig_falco_name_taken` (unchanged) | error |
+| none | an append: no unrecorded append of the name whose text equals what the entry would send | created, recorded in the record | none | none |
+| none | an append: one or more unrecorded appends of the name with that text; or, for a base, more than one entry that is not an append | nothing written, every id named | `sysdig_falco_entry_duplicated` | error |
+| any | the lookup fails: a non-2xx answer after the retries of [Write safety](#write-safety) (a `429` waits for `Retry-After`, up to 3 retries), or an answer that is not a list of entries | nothing written, never a create | `sysdig_falco_entry_lookup_failed` | error |
+
+An append with different text from the entry's is another team's append: it does not stop the create, as today. `sysdig_falco_entry_duplicated` is the refusal to add a second identical append after a run whose record was lost; the person adopts the existing append by hand, or deletes it. A key held by a state file entry is not looked up: the lifecycle table of [Lifecycle](#lifecycle) applies unchanged.
+
+A push run without the `RELEASE` strategy cannot persist state either, and it records nowhere: no state file, no inflight record, and so no retire ([deployment-state](../deployment-state.md#the-run-cannot-persist-state)). That is a stated limitation. Staging deploys run from pull or merge requests, which is what `opentide setup` generates; an entry that a push run without `RELEASE` created on a tenant MUST be removed by hand, because no later run can prove it is opentide's.
+
+#### The inflight record
+
+Per Sysdig tenant, `.opentide/inflight/sysdig-falco/<tenant>.json`, schema id `sysdig.falco.inflight::1.0`, JSON Schema [sysdig.falco.inflight.1.0.schema.json](../../schemas/sysdig.falco.inflight.1.0.schema.json). It is the format of the [state file](#deployment-state) (`schema`, `tenant`, `entries` with `kind`, `name`, `append`, `id`, `version`, sorted as there), plus per entry a `changes` list and, at the root, the optional `duplicates` and `displaced` lists. The record is needed for two reasons: ownership (a rerun, and the staging job of the next push to the same change, bind only to entries the record names), and cleanup (`retire-staging` deletes only what the record names). Without it, a rerun of a base is refused with `sysdig_falco_name_taken` and a rerun of an append would add a second one.
+
+```json
+{
+  "displaced": [
+    {"append": false, "id": "7090", "kind": "list", "name": "ci_runners"}
+  ],
+  "duplicates": [
+    {"append": false, "id": "7299", "kind": "macro", "name": "ci_build_container"}
+  ],
+  "entries": [
+    {"append": false, "changes": [{"number": 7, "platform": "gitlab", "recorded_at": "2026-12-21T10:15:00+00:00", "url": "https://gitlab.example.test/acme/detections/-/merge_requests/7"}], "id": "7311", "kind": "list", "name": "ci_runners", "version": 2},
+    {"append": true, "changes": [{"merged": true, "number": 41, "platform": "github", "recorded_at": "2026-12-21T10:15:00+00:00", "url": "https://github.example.test/acme/detections/pull/41"}], "id": "7302", "kind": "macro", "name": "user_expected_terminal_shell_in_container_conditions", "version": 1}
+  ],
+  "schema": "sysdig.falco.inflight::1.0",
+  "tenant": "sysdig-eu3"
+}
+```
+
+| Key | Type | Required | Meaning |
+|-----|------|----------|---------|
+| `schema` | string | yes | `sysdig.falco.inflight::1.0` |
+| `tenant` | string | yes | The tenant, equal to the file's stem |
+| `entries` | array | yes | One per entry a pull or merge request run created or adopted, sorted by `kind`, `name`, then `append` (`false` first); a (kind, name, append) appears once. May be empty only while `duplicates` or `displaced` is not |
+| `entries[].kind`, `name`, `append`, `id` | | yes | As in the state file |
+| `entries[].version` | integer | no | The entry's own Sysdig `version` as deploy last left it, as in the state file |
+| `entries[].changes` | array | yes | One item for each pull or merge request that holds the entry, sorted by `platform` then `number`, one item per change. It MUST NOT be empty: an entry whose last holder closed unmerged is deleted, not kept |
+| `entries[].changes[].platform` | string | yes | `github`, `gitlab`, or `azure` |
+| `entries[].changes[].number` | integer | yes | The pull request number, or the merge request IID, at least 1 |
+| `entries[].changes[].url` | string | yes | The change's URL |
+| `entries[].changes[].recorded_at` | string | yes | When the change last deployed to the tenant, a date-time |
+| `entries[].changes[].merged` | boolean | no | `true` once the change merged into the default branch; the production fold sets it. Only `true` is valid; absent means the change is open |
+| `duplicates` | array | no | Entries the record replay found in conflict (one record against another), each `{kind, name, append, id}`, sorted by those four, distinct, and never the id of an entry. Absent when there are none; never an empty array |
+| `displaced` | array | no | State file entries the production fold displaced, with the same shape and rules as `duplicates`. Absent when there are none; never an empty array |
+
+An empty `changes` list fails `deployment_state_shape`. A change merged into a base other than the default branch is closed, and never gets `merged`. A change item has no `version`: the `version` of an entry is Sysdig's own version of that entry, kept as in the state file, and a change deploys no version of its own. A record with no entry, no duplicate and no displaced entry is deleted, not written. Writers write the keys sorted, two-space indented, with one trailing newline. A record whose `schema` is not `sysdig.falco.inflight::1.0`, whose `tenant` differs from the stem, or that breaks the order, key, or change rules above fails `deployment_state_shape`. The fixtures are in `fixtures/inflight/sysdig-falco/` (`valid/` and `invalid/`, one invalid file per rule) and `scripts/inflight_name_keyed_fixtures.py` checks them.
+
+The staging job writes it after its deploy, whenever the deploy started, and publishes it to the default branch as the inflight id records of rules are published ([deployment-state](../deployment-state.md#deploy-decisions)); it overlays `.opentide/states/sysdig-falco/` and `.opentide/inflight/sysdig-falco/` from the default-branch tip before its dry run and deploy. A run that cannot publish it (a GitLab or Azure fork, a job without write access) still deploys, and its next run is refused or reports `sysdig_falco_entry_duplicated` as above, never creating a second copy.
+
+#### Folding the record
+
+The production job folds the record in a `RELEASE` push run, before it deploys, over every record and not only those the push touched. It first sets `merged: true` on each change that merged into the default branch: the forge says so, and only the forge: a change item of a name-keyed entry has no `version`, so without the forge such a change is treated as not merged and never folds or displaces; the next forge-enabled run, or the scheduled sweep, resolves it. It drops a change merged into another base, as retire does.
+
+Then, only for an entry on a tenant that accepts `RELEASE` whose list holds a merged change, the entry moves into the state file with its `id` and `version`:
+
+- The state file has no entry of that key: the entry moves.
+- The state file holds the same `id`: the record's entry is dropped.
+- The state file holds another `id` for the key: the record's entry, the merged deployment, replaces the state file's, and the state file's former entry (`kind`, `name`, `append`, `id`) is added to the record's root `displaced` (not to `duplicates`, which holds only ids the record replay found in conflict). A key holds one id per tenant, so the replaced id is a second copy that nothing binds. `staging_cleanup` deletes each `displaced` and each `duplicates` entry on the tenant, whatever any change's state, after it reads the entry by id and finds the same kind, name, and append flag and no Sysdig management (`sysdig_falco_managed`); an entry of another key or a managed one is never deleted, and is dropped from its list with a warning. A `404` counts as done. An id that is by then bound again (by the state file or by an entry of a record) is not deleted either. For `displaced` the state file was the proof of ownership, so retire skips nothing extra beyond those checks; the `duplicates` and entry checks are the same.
+
+An entry on a tenant that only a `PREVIEW` run reaches is never folded. It stays in the record as that tenant's state, keeping the newest merged change and every open one. An entry that lists only open changes stays in the record on any tenant. Production then binds from the state file as for any run.
+
+#### Retiring staging
+
+`opentide deploy retire-staging`, with the staging tenant's credentials, removes a change that closed unmerged from every `changes` list of the record. A change merged into a base other than the default branch counts as closed. Retire never writes the state file. An entry whose list became empty (no open holder and no merged holder) is deleted on the tenant, whether or not the default branch holds its key, after the ownership check:
+
+1. no state file, and no OTHER record's entry or `displaced` or `duplicates` entry, binds the id;
+2. the entry is read by id and has the same kind, name, and append flag and no Sysdig management (`sysdig_falco_managed`); a `404` counts as already deleted.
+
+On a tenant that accepts `RELEASE`, retire also never deletes a key the fetched default-branch tip would deploy there (an enabled entry of the tip's definitions file for that tenant with the same kind, name, and append flag). When the id fails the first check, or the tip guard applies, retire leaves the entry on the tenant (production owns it), removes this record's entry, and logs `staging_retired` as left. It is not `staging_retire_failed`, which is only for a delete Sysdig refused or an answer retire cannot read; otherwise every sweep would exit 1 forever. Stated limitation: unmerged content left on a tenant that deploys by both strategies is overwritten at that entry's next production deploy, as on any both-strategies tenant today.
+
+It is then deleted with `DELETE /api/secure/falco/macros/{id}` (lists likewise), after the closed change's rules are deleted, and leaves the record. The delete is kept and retried (`staging_retire_failed`, error) until it succeeds. An entry that still lists a merged change is kept. `staging_cleanup` commits only `.opentide/inflight/**`.
+
+- An entry that another still-open change holds stays on the tenant, whatever its kind. A binding is held by an open or merged change.
+- An **append** entry is retired like any other: no state file or other record binds its id, it is read by id, and only that id is deleted. A narrowed run's rule that it deletes no append does not apply here, because retire deletes only the id a record names. Unmerged appends are not kept.
+- A **base** that an entry still in the record or the file names (a macro through its condition, a list through its items), or that Sysdig refuses to delete (`400`, `sysdig_falco_in_use`), is kept, with the referrers when known, and tried again on the next run.
+- The scheduled run is a sweep over every record. It also retires the entry of a `PREVIEW`-only tenant whose key the default branch tip no longer holds, or no longer targets at that tenant, and that no open change lists.
+
+A delete, and a leave, is logged as `staging_retired` (a leave says so).
+
+#### Not verified
+
+Not probed on a Sysdig tenant: whether `groups?name=` pages a name with a very large number of entries (the connector reads one answer); whether a list or a macro `groups` answer carries a creator or marker field that would let deploy tell its own entries apart; and whether the delete of a staging base removes the appends of other changes (documented for lists in F16, assumed for macros). The staging flow itself was not run against a tenant. Until it is, ownership rests on the record alone, as stated above.
+
 ### Drift
 
 [Drift](../drift.md) registers the kind sysdig_falco_definition for `sysdig`:
@@ -304,13 +432,18 @@ An entry that names several tenants has one finding per tenant. A write-back tha
 | `sysdig_falco_retirable` | warning | A base the file no longer holds for the tenant, kept until a run retires definitions |
 | `sysdig_falco_retire_skipped` | warning | Retiring skipped: a rule of the run failed, was held back, or was partial on that tenant |
 | `sysdig_falco_unverified` | error | A base to retire on a tenant with no committed snapshot |
-| `sysdig_falco_in_use` | error | A base to retire that something still names |
+| `sysdig_falco_in_use` | error | A base to retire that something still names; in `retire-staging`, a base kept for the same reason |
+| `sysdig_falco_entry_adopted` | log record at WARNING | A pull-request run bound an entry that the inflight record names ([Pull-request staging](#pull-request-staging)); it does not raise the warning exit code |
+| `sysdig_falco_entry_duplicated` | error | A create that would add an identical append, or a base that more than one entry holds; nothing is written, and every id is named |
+| `sysdig_falco_entry_lookup_failed` | error | `groups?name=` failed or answered unreadably; nothing is written and no create is sent |
 
 ## Relationships
 
 - [sysdig-1.1](sysdig-1.1.md) — the rule block, the tenants, the snapshot, write safety, failure handling
 - [workspace](../workspace.md) — `.opentide/configurations/platforms/`
 - [deployment](../deployment.md) — runs, strategies, `--prune`
+- [deployment-state](../deployment-state.md) — the state file, the inflight records, pull-request staging
+- [RFC 0041](../../rfcs/0041-pull-request-staging.md) — pull-request staging
 - [validation](../validation.md) — configuration errors
 - [falco-1.0](../objects/falco-1.0.md) — the withdrawn object family this replaces
 - [drift.md](../drift.md) — the kind sysdig_falco_definition
@@ -356,6 +489,7 @@ Fixtures, each the `[[lists]]` and `[[macros]]` tables of a `platforms/sysdig.to
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.1 | 2026-12-21 | [Pull-request staging](#pull-request-staging) ([RFC 0041](../../rfcs/0041-pull-request-staging.md); opentidehq/opentide#4228): a pull or merge request run creates, updates, and deletes entries on a staging tenant and records them in `.opentide/inflight/sysdig-falco/<tenant>.json`; it binds only to an entry the state file or that record names, and never adopts one by its key; `sysdig_falco_entry_adopted`, `sysdig_falco_entry_duplicated`, `sysdig_falco_entry_lookup_failed`; `opentide deploy retire-staging` deletes what a closed, unmerged change created, and never folds; production reads the record for ownership only. The inflight record is `sysdig.falco.inflight::1.0` (schema, with the optional `displaced`, fixtures, `scripts/inflight_name_keyed_fixtures.py`), a change item may carry `merged: true` and an entry's `changes` list is never empty, the production fold moves an entry with a merged change into the state file (only on a tenant that accepts `RELEASE`) and lists a displaced state file id in the new root `displaced` for `staging_cleanup` (`duplicates` keeps only ids the record replay found in conflict), a production run writes an entry it bound through a record into the state file, name-keyed changes without the forge are treated as not merged and never displace, retire never deletes a key the fetched default-branch tip would deploy on a tenant that accepts `RELEASE` and logs `staging_retired` as left when that guard or a failed ownership check applies (stated limitation: unmerged content on a both-strategies tenant is overwritten at its next production deploy), and `retire-staging` deletes an entry whose last holder closed unmerged, an append included. A push run without `RELEASE` records nowhere. The deploy requirement that entries are not found by listing is narrowed to the lookup. |
 | 1.0 | 2026-12-18 | Normative: implemented in opentide 1.3.0 and 1.3.1; RFC 0029 accepted. No change to the requirements. |
 | 1.0 (draft rev. 5) | 2026-12-13 | [Drift](#drift): the read's not-found signal, and a link to the read-back stated in sysdig-1.1 (drift 1.4). |
 | 1.0 (draft rev. 4) | 2026-12-13 | [Drift](#drift): the kind sysdig_falco_definition with its key, in sync, read, and reverse mapping ([RFC 0024](../../rfcs/0024-drift-detection.md)). |

@@ -6,7 +6,8 @@
     "description": "The netcat binary was started.",
     "tags": [
       "maturity_stable",
-      "managed_by_opentide"
+      "managed_by_opentide",
+      "opentide_uuid:00000000-0000-4000-8003-000000000141"
     ],
     "details": {
       "ruleType": "FALCO",

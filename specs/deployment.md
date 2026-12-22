@@ -1,6 +1,6 @@
 ---
 spec: deployment
-version: "1.14"
+version: "1.15"
 schema_id: null
 status: normative
 supersedes: null
@@ -20,7 +20,7 @@ Defines rule deployment statuses, promotion strategy, proxy settings, and debug 
 - Status promotion MUST respect `[promotion]` settings when `promotion.enabled` is true.
 - Deprecated statuses MUST NOT be used for new rules (opentide emits warnings).
 - Platform-specific `status` on configuration blocks MUST also be valid deployment statuses when set.
-- For SentinelOne and CrowdStrike, update, disablement, and deletion MUST use the tenant binding in [deployment state](deployment-state.md). A `RELEASE` or `PREVIEW` action with no binding MUST NOT create a remote rule unless the deployment-state destination is not ignored and the binding can be durably retained.
+- For SentinelOne and CrowdStrike, update, disablement, and deletion MUST use the tenant binding in [deployment state](deployment-state.md). A `RELEASE` or `PREVIEW` action with no binding MUST first look the rule up by its marker and adopt the one match, and MUST NOT create a remote rule when the deployment-state destination is ignored. Where the binding goes follows [deployment-state](deployment-state.md#where-a-binding-is-recorded): the shard in a run that persists state, the inflight id record in a pull or merge request run, and, in a push run without `RELEASE`, nowhere but the log (a stated limitation: a later run adopts by marker and nothing retires the copy). Only a platform that does not adopt refuses a create it cannot retain (`deployment_state_unpersisted`).
 - `opentide deploy` MUST NOT retire a rule whose file was deleted unless `--prune` is given on a run that includes the `RELEASE` strategy ([Retiring deleted rules](#retiring-deleted-rules)). Without it, a deploy MUST report the retirable rules and send nothing for them.
 - `opentide deploy` MUST NOT delete a Sysdig base macro or list of `platforms/sysdig.toml` (its `[[macros]]` and `[[lists]]`) unless `--retire-definitions` is given ([Retiring Falco definitions](#retiring-falco-definitions)).
 - `opentide deploy` MUST NOT delete a Splunk search macro unless `--retire-definitions` is given ([Retiring Splunk search macros](#retiring-splunk-search-macros)), and MUST NOT write or delete a macro that is not an entry of `platforms/splunk.toml`'s `[[macros]]` recorded in, or created into, the tenant's macros state file.
@@ -89,13 +89,13 @@ The bundled status names in the table above suggest an editorial workflow (desig
 
 ### Vendor-assigned rule ids
 
-For SentinelOne and CrowdStrike, update, disablement, and deletion require the tenant binding in deployment state ([deployment-state.md](deployment-state.md)). A release or preview action with no binding creates a remote rule only when the destination is not ignored and the binding can be durably retained. `DISABLEMENT` and `DELETION` with no binding report `external_id_missing` (a warning) and make no vendor call.
+For SentinelOne and CrowdStrike, update, disablement, and deletion require the tenant binding in deployment state ([deployment-state.md](deployment-state.md)). A release or preview action with no binding on a platform that adopts looks the rule up on the tenant by its opentide marker first: one match is adopted (updated and its id recorded), none is created, several fail the rule ([deployment-state](deployment-state.md#adoption)). A pull or merge request run records the id in the inflight id record, so staging tenants take creates on every platform; a push run without `RELEASE` records it nowhere ([a stated limitation](deployment-state.md#the-run-cannot-persist-state)). `DISABLEMENT` and `DELETION` with no binding look up the same way; when nothing carries the marker they report `external_id_missing` (a warning) and write nothing.
 
 | Strategy | Binding present | No binding |
 |----------|-----------------|------------|
-| `PREVIEW`, `RELEASE` | Update the remote rule | Create and record the returned id; refused with `deployment_state_ignored` when the shard directory is gitignored, and with `deployment_state_unpersisted` in a CI run other than a `RELEASE` run on a push |
-| `DISABLEMENT` | Update the remote rule as disabled; keep the binding | `external_id_missing` (warning), no vendor call |
-| `DELETION` | Delete the remote rule, then remove the binding | `external_id_missing` (warning), no vendor call |
+| `PREVIEW`, `RELEASE` | Update the remote rule | Look up by marker: adopt one match, create when none, fail on several or a failed lookup; record the id in the shard, or, in a pull or merge request run, the inflight id record (row 7). Refused with `deployment_state_ignored` when the shard directory is gitignored; `deployment_state_unpersisted` only for a platform that does not adopt, in a CI run other than a `RELEASE` run on a push (row 6) |
+| `DISABLEMENT` | Update the remote rule as disabled; keep the binding | Look up by marker: disable one match and record its binding; none, `external_id_missing` (warning), no write (row 4) |
+| `DELETION` | Delete the remote rule, then remove the binding; in a run that cannot persist state, a shard binding on a tenant that accepts `RELEASE` is kept and nothing is sent (`deployment_state_shard_kept`, row 3c) | Look up by marker: delete one match; none, `external_id_missing` (warning), no write (row 4) |
 | `INERT` | Not deployed | Not deployed |
 
 A rule that carries `rule_id`, `rule_id_bundle`, or `rule_id::<tenant>` on any platform block is refused before any platform client is built (`external_id_in_rule`). Deploy continues with independent rules and exits 1 when any selected rule reported an error. The strategies themselves are unchanged. Microsoft Defender, Sentinel, Splunk, HarfangLab, Carbon Black Cloud, and Elastic address rules without a vendor-assigned id and never use deployment state. Microsoft Defender's rule id is `metadata.uuid`: an update that finds no rule creates it ([microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#deploy)).
@@ -199,7 +199,7 @@ A deploy MAY be narrowed to chosen objects with `--uuid` and `--file` for rules.
 - a rule's policy membership on one tenant, which reconcile joins and leaves ([sysdig-1.1](platforms/sysdig-1.1.md#reconcile)).
 - a Splunk search macro, by its key on the tenant, (app, name, arity) ([splunk-macros-1.0](platforms/splunk-macros-1.0.md#lifecycle)).
 
-A narrowed deploy MUST apply everything a deploy applies (preflight, the write check, `max_changed_rules`, the order of definitions around rules, the refusal to create in a run that cannot keep its id) and MUST NOT delete a definition. The flag or interface that selects a definition entry is not specified here.
+A narrowed deploy MUST apply everything a deploy applies (preflight, the write check, `max_changed_rules`, the order of definitions around rules, the lookup by marker before a create, and the refusal to create in a run that cannot keep its id on a platform that does not adopt) and MUST NOT delete a definition. The flag or interface that selects a definition entry is not specified here.
 
 ### `[promotion]`
 
@@ -269,3 +269,4 @@ Default rule status in fixtures: `STAGING` — see [fixtures/valid/rule-1.0.yaml
 | 1.3 | 2026-10-20 | `UNIVERSAL` joins the strategy table. opentide already accepts it for a status `strategy`; the spec did not list it. Additive. The `deployment_state_unpersisted` condition names a run by its strategies, not a deployment plan. |
 | 1.7 | 2026-12-11 | [Retiring Falco definitions](#retiring-falco-definitions): an append of `platforms/sysdig-falco.toml` that leaves the file for a tenant is deleted after the rules; a base is only reported retirable, and deleted on `deploy --retire-definitions`, which needs a `RELEASE` run that is not narrowed. Only a full run (with `RELEASE`, not narrowed) deletes or retires; a narrowed run writes only the entries its selected rules name, transitively. Retiring a base drops its appends' state entries. Entries carry no status and are not promoted ([RFC 0029](../rfcs/0029-falco-definitions.md); opentidehq/opentide#3457). Additive: nothing changes for rules. |
 | 1.8 | 2026-12-12 | The Sysdig Falco macros and lists are the `[[macros]]` and `[[lists]]` of `platforms/sysdig.toml` (sysdig-1.1 1.16, sysdig-falco-1.0 draft rev. 3); retiring them is unchanged. |
+| 1.15 | 2026-12-21 | Creates on a platform that keeps vendor ids look the rule up by its opentide marker first and adopt a match, in every run; pull or merge request runs keep ids in the inflight id record, so staging tenants take creates on every platform ([deployment-state](deployment-state.md#adoption) 1.21, [RFC 0041](../rfcs/0041-pull-request-staging.md), opentidehq/opentide#4228). |
