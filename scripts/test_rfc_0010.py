@@ -25,6 +25,7 @@ CATALOGUE = {
     "staging_tip_unread": "error",
     "change_forge_unknown": "error",
     "change_merged": "error",
+    "change_open": "error",
     "deployment_state_shard_kept": "warning",
     "staging_record_unpublished": "error",
     "inflight_record_ignored": "error",
