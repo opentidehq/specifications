@@ -52,3 +52,10 @@ members under the names the write uses.
 The reverse fixtures in `reverse/` are synthetic too, copied from opentide `crates/opentide-compile/tests/fixtures/drift/harfanglab/reverse/` at commit `71e1961c31ed947073ef578691924520da53b921`.
 
 Variants: `settings`. In `settings` the platform block sets its own `maturity` and `confidence` (without a variant, it sets neither, and write-back never adds a key). The `action`, `maturity`, `confidence` and `severity` reverse fixtures are copied from opentide `crates/opentide-compile/tests/fixtures/drift/harfanglab/reverse/` on `feat/harfanglab-write-back` (opentide#4243).
+
+## Added by the spec
+
+Two cases are written here first, for [RFC 0043](../../../rfcs/0043-harfanglab-rule-block-corrections.md) (harfanglab-1.0 1.14), and are not yet in opentide's copy ([opentide#4215](https://github.com/opentidehq/opentide/issues/4215)):
+
+- `sigma_hl_status_promoted_to_stable`: the body sends `hl_status: testing` and the tenant holds `stable`, the promotion HarfangLab makes by itself; `in_sync`.
+- `sigma_hl_status_demoted_to_testing` (`compiled/sigma-stable.json`, the same body with `hl_status: stable`): the tenant holds `testing`; `drifted` on `hl_status`.

@@ -1,0 +1,29 @@
+# harfanglab_sigma_name: a Sigma rule whose name is 101 characters.
+# HarfangLab answers a Sigma rule name over 100 characters with an HTTP 500 page.
+# Expected constraint code: harfanglab_sigma_name.
+name: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000433
+  schema: rule::1.0
+  version: 1
+  created: "2026-12-22"
+  modified: "2026-12-22"
+  tlp: clear
+description: |
+  A HarfangLab Sigma rule whose name is too long.
+status: STAGING
+configurations:
+  harfanglab:
+    schema: platform::harfanglab::1.0
+    status: STAGING
+    sigma:
+      logsource:
+        category: process_creation
+        product: windows
+      selections:
+        - name: selection
+          field: Image
+          value: cmd.exe
+          modifiers:
+            - endswith
+      condition: selection

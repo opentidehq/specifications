@@ -9,3 +9,11 @@
 - `tenant-deprecated-source-id.toml`: the one deprecated `source_id`, which warns `harfanglab_source_id_deprecated`.
 
 Each file's first line names its code, where it has one.
+
+## Source keys (RFC 0042)
+
+- `tenant.toml` (above) names a source per kind.
+- `tenant-no-yara-source.toml`: a YARA rule on it fails `compile_missing_field`.
+- `tenant-deprecated-source-id.toml`: the one deprecated `source_id`, which warns `harfanglab_source_id_deprecated`.
+
+The last two are synthetic; `scripts/test_platform_harfanglab.py` checks them.

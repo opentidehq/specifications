@@ -137,7 +137,7 @@ class HarfangLabSpecTests(unittest.TestCase):
         answer = text.split("#### The write's answer", 1)[1].split("###", 1)[0]
         # opentide#4193: a 200 whose first status entry is false is not deployed.
         self.assertIn("An entry whose `status` is `false`, or no entry, fails the rule", answer)
-        self.assertIn("| 1.13 | 2026-12-22 |", text)
+        self.assertIn("| 1.14 | 2026-12-22 |", text)
 
     def test_version_and_constraints(self) -> None:
         text = _read(HARFANGLAB)
@@ -157,6 +157,11 @@ class HarfangLabSpecTests(unittest.TestCase):
                 "harfanglab_yara_form",
                 "harfanglab_yara_section_header",
                 "harfanglab_yara_import",
+                "harfanglab_sigma_name",
+                "harfanglab_sigma_group_mixed",
+                "harfanglab_sigma_empty",
+                "harfanglab_yara_os",
+                "harfanglab_yara_score",
                 "harfanglab_yara_rule_name",
             ],
         )
