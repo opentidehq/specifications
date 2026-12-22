@@ -57,7 +57,7 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 | `Alert, Block & Quarantine` | `quarantine` | quarantine: `block_on_agent: true`, `quarantine_on_agent: true` |
 | any other | `alert` | alert only: both flags `false` |
 
-Both kinds send `global_state` and the two agent flags. `DISABLEMENT` forces, for a Sigma rule and a YARA file alike, `global_state: disabled` and both flags `false`, regardless of `action`; a Sigma rule is also sent `enabled: false`. A disabled rule MUST NOT keep a block or quarantine flag on the tenant.
+Both kinds send `global_state` and the two agent flags. `DISABLEMENT` forces, for a Sigma rule and a YARA file alike, `global_state: disabled` and both flags `false`, regardless of `action`; a Sigma rule is also sent `enabled: false`. A disabled rule MUST NOT keep a block or quarantine flag on the tenant. A disabled YARA file is updated, never created: `DISABLEMENT` writes only a file the tenant already holds. Unconfirmed: that HarfangLab reads `global_state: disabled` with both flags `false` as a disabled rule that neither blocks nor quarantines comes from its documentation and the request bodies, not from a recorded tenant answer.
 
 | `maturity` | `hl_status` |
 |------------|-------------|
@@ -301,7 +301,7 @@ Every non-private rule of a `signature` SHOULD set meta `context`. A missing `co
 
 | Block status strategy | HarfangLab result |
 |-----------------------|-------------------|
-| `DISABLEMENT` | Created or updated disabled: `global_state: disabled`, `block_on_agent: false`, `quarantine_on_agent: false` for both kinds, and `enabled: false` for a Sigma rule. |
+| `DISABLEMENT` | Written disabled: `global_state: disabled`, `block_on_agent: false`, `quarantine_on_agent: false` for both kinds, and `enabled: false` for a Sigma rule. A Sigma rule is created or updated; a YARA file is only updated, never created. |
 | `DELETION` | The Sigma or YARA rule deleted by `metadata.uuid`. |
 | any other | Create or update by `metadata.uuid`. |
 
