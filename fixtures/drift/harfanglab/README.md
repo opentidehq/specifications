@@ -38,3 +38,5 @@ the placeholder and disablement cases) rely on the same assumption: a read retur
 members under the names the write uses.
 
 The reverse fixtures in `reverse/` are synthetic too, copied from opentide `crates/opentide-compile/tests/fixtures/drift/harfanglab/reverse/` at commit `71e1961c31ed947073ef578691924520da53b921`.
+
+Variants: `settings`. In `settings` the platform block sets its own `maturity` and `confidence` (without a variant, it sets neither, and write-back never adds a key). The `action`, `maturity`, `confidence` and `severity` reverse fixtures are copied from opentide `crates/opentide-compile/tests/fixtures/drift/harfanglab/reverse/` on `feat/harfanglab-write-back` (opentide#4243).
