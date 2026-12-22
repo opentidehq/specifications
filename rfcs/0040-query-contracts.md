@@ -215,7 +215,7 @@ The proposal is six decisions:
 
 1. **Where:** an optional `rule.contract` in `rule::2.1`. A rule stays one file.
 2. **The language:** Verus's specification expressions, unchanged, with a detection vocabulary
-   (behaviours, `sequence`, `count`, `catches`, `exact`, `carries`). Its meaning is first-order logic
+   (behaviours, `sequence`, `window`, `catches`, `exact`, `carries`). Its meaning is first-order logic
    over finite timed traces with aggregation. Agents write it, and people read a generated English
    version (section 6).
 3. **What is proved:** what the query computes, meaning completeness, soundness, data flow, stage
@@ -238,7 +238,7 @@ The proposal is six decisions:
 | `specs/model.md` | New. The Tide event model (ECS's names and categories, roles, the `tide.*` fields ECS lacks), the binding catalogs, and how `signal.entities` values map to fields. |
 | `specs/semantics/<language>-1.0.md` | New, one per language: what each operator and function means, its value outside its domain, its nondeterminism, and the test-framework case that confirms it. KQL, EQL and Sigma first. |
 | `specs/mir.md` | New, informative: the four levels, the nodes and reading rules of Appendix B, and provenance. |
-| `specs/objects/rule-2.1.md` | New, after RFC 0012's `rule-2.0.md`: `rule.contract`, `detection.<platform>.contract`, and `when` on `rule.fidelity.false_positives[]` and `rule.fidelity.blind_spots[]`. |
+| `specs/objects/rule-2.1.md` | New, after RFC 0012's `rule-2.0.md`: `rule.contract`, `detection.<platform>.contract`, `when` on `rule.fidelity.false_positives[]` and `rule.fidelity.blind_spots[]`, and `platforms` on `blind_spots[]`. |
 | `specs/exclusions.md` (RFC 0025) | A rule's exclusion entry MAY name a `false_positive`; on a rule with a contract it MUST (section 14). |
 | `specs/validation.md` | The `contracts` check and its codes, and the lints of section 12. |
 | `specs/backtest.md` | The alert model is named as the meaning of `alerts`. |
@@ -259,7 +259,7 @@ objective model does not change.
 - **Trace:** a finite sequence of events with an end time, timestamps non-decreasing along it.
 - **Behaviour, occurrence:** a definition the contract names, true of one event or of a pattern of
   events (a `sequence`, a threshold, a `first_seen`). An occurrence is what it binds: the event, a
-  sequence's steps, or a threshold's events. Its **extent** runs from its first event to its last, or to
+  sequence's steps, or a window. Its **extent** runs from its first event to its last, or to
   its deadline when it waits for something not to happen.
 - **Obligation:** one `ensures` entry, for one platform block and one tenant. **Implied
   obligation:** a check every contract gets without writing it. **Precondition:** a `requires`
@@ -286,7 +286,7 @@ objective model does not change.
   (the context inputs), and what nobody controls, which is the engine's **choice** at a
   nondeterministic node and the **answer** of an uninterpreted or opaque one.
 - **Allowance:** what `catches` does not owe because of how the platform runs the rule: runs,
-  suppression, ties and alert caps (section 8).
+  suppression, ties, alert caps and four letters whose case engines disagree on (section 8).
 - **Example, near miss, counterexample:** a shortest trace on which a behaviour holds; one on which
   all but one of its conditions hold; a trace on which an obligation fails. All are printed, never
   stored.
@@ -294,23 +294,23 @@ objective model does not change.
 
 ### 4. The contract
 
-The contract is a mapping under `rule.contract` with five optional keys (Appendix A.1):
+The contract is a mapping under `rule.contract`. Every key is optional and has one shape
+(Appendix A.1):
 
-- `spec`: definitions. Each key is a name, with parameters if it has any, and each value is a
-  formula. Every entry is a Verus `spec fn` whose types are inferred. A YAML list is a list constant.
-- `context`: inputs the rule reads but does not own, such as lookups, watchlists and models
-  (A.8).
-- `requires`: assumptions about the traces, such as a bound on arrival delay.
-- `ensures`: obligations. Each is a formula, or a mapping with `name`, `holds` and optionally
-  `accept` (section 8).
-- `proof`: hints (section 7).
+| Key | Shape | Holds |
+|---|---|---|
+| `spec` | name to formula, or to a list of values | definitions; each is a Verus `spec fn` whose types are inferred |
+| `context` | name to type | inputs the rule reads but does not own, such as watchlists and models |
+| `requires` | list of formulas | assumptions about the traces, such as a bound on arrival delay |
+| `ensures` | list of formulas | obligations |
+| `accept` | list of waivers | an obligation, a platform, the verdict accepted, and a reason, an owner and an expiry |
+| `proof` | `lemmas`, `by`, `invariants` | hints (section 7) |
 
-A platform block names stages of its query with comments: `// @NAME` (```` ```@NAME``` ```` in
-SPL), `// @assert FORMULA` for a fact about the rows a line outputs, and `// @tuning: NAME` for an
-exclusion and the false positive it tunes. Languages with no comments name a clause by its exact
-text under `detection.<platform>.contract.labels`. That mapping also holds `asserts` and the
-`context` bindings. Definitions that several rules share go in libraries under `proofs/lib/`, named
-by path (`win::shells`), with nothing to import. Nothing lives beside the rule.
+A comment in a query says what its line does: `// @label: NAME` names a stage, `// @assert: FORMULA` states a
+fact about the rows the line outputs, and `// @tuning: NAME` marks an exclusion and the false positive it
+tunes. What a query cannot say in a comment goes under `detection.<platform>.contract`. Definitions that
+several rules share go in libraries under `proofs/lib/`, named by path (`win::shells`), with nothing to
+import. Nothing lives beside the rule.
 
 A complete `rule::2.1` rule with two platform blocks, as it would be committed:
 
@@ -372,12 +372,11 @@ rule:
         false_positive: Purple team replays
   contract:
     spec:
-      handler_written(e): e is Registry
-        && ["creation", "change"].any(|t| e.event.r#type.contains(t))
+      handler_written(e): e is Registry && e.event.type.contains_any(["creation", "change"])
         && e.registry.key.to_lowercase().ends_with(r"classes\ms-settings\shell\open\command")
-      fodhelper(e): e is Process && e.event.r#type.contains("start")
+      fodhelper(e): e is Process && e.event.type.contains("start")
         && e.process.name.to_lowercase() == "fodhelper.exe"
-      bypass: sequence(handler_written, fodhelper).within(1h).by((host.name, user.name))
+      bypass: sequence(handler_written, fodhelper).within(1h).by(host.name, user.name)
     ensures:
       - exact(bypass)
   detection:
@@ -442,7 +441,7 @@ rule:
         duration: 1h
 ```
 
-The contract is 10 of the file's 125 lines. `opentide prove` reports:
+The contract is 9 of the file's 124 lines. `opentide prove` reports:
 
 ```text
 $ opentide prove rules/fodhelper-uac-bypass.yaml
@@ -508,8 +507,8 @@ A contract is for what the query computes:
 | Completeness | every occurrence of a behaviour that fits in one run alerts, with its key | `catches(B)`; `catches(B).by(key)` |
 | Soundness | every alert has an occurrence among its events | `only(B)` |
 | Both | | `exact(B)`, `exact(B).by(key)`, `exact(B).strict()` |
-| Data flow | an alert's value is a given event's value | `carries(user.name == handler_written.user.name)` |
-| Stage facts | the rows at a stage of the query satisfy a formula | `// @assert rows.all(\|r\| …)` |
+| Data flow | an alert's value is a given event's value | `carries(B, \|a, o\| a.user.name == o.handler_written.user.name)` |
+| Stage facts | the rows at a stage of the query satisfy a formula | `// @assert: rows.all(\|r\| …)` |
 | Equivalence | a block against a past version or another rule | `--against REV`, `--same-as UUID` |
 | Robustness and noise | alerts survive an evasion class, or events added to the trace | `exact(B).robust_to(rename(process.executable))`, `alerts_on(trace.with(e))` |
 
@@ -547,22 +546,28 @@ MFOTL (metric first-order temporal logic, as in MonPoly and VeriMon), with the b
 model (RFC 0023) giving `alerts` its meaning. That meaning is one definition, `holds(formula,
 trace)`, written as Verus `spec` functions in `opentide-semantics` (section 11).
 
-**Syntax.** A formula is a Verus specification expression, unchanged: operators and precedence,
-`==>`, `<==>`, `forall`, `exists`, closures, `is`, `let`, and `&&&` and `|||` bullets. Every formula
-in this RFC parses with `verus_syn`, Verus's own parser. opentide parses contracts with its own
-lossless parser, because the language server needs recovery and exact positions, and holds it to
-`verus_syn` in tests. `opentide prove --emit verus` prints a contract as Verus `spec fn`s over the
+**Syntax.** A formula is a Verus specification expression: operators and precedence, `==>`, `<==>`,
+`forall`, `exists`, closures, `is` and `let`. One thing is relaxed: after a dot, a keyword is a field name, so ECS's
+`e.event.type` is written as ECS writes it and not as `e.event.r#type`. With that one token rewritten,
+every formula in this RFC parses with `verus_syn`, Verus's own parser. opentide parses contracts with
+its own lossless parser, because the language server needs recovery and exact positions, and holds it
+to `verus_syn` in tests. `opentide prove --emit verus` prints a contract as Verus `spec fn`s over the
 types of `opentide-semantics`.
+
+**YAML cannot change a formula.** YAML reads `!present(x) && y` as a tag and the value `y`, and joins the lines
+of a plain value, so a `//` comment on the first swallows the rest. Both leave a shorter formula that still
+parses. A formula whose YAML value is not exactly its text is therefore an error with a fix, never a different
+contract (Appendix A.1).
 
 **Vocabulary, not syntax.** Detection adds names, never grammar:
 
 - methods take Rust's names (`to_lowercase`, `starts_with`, `contains`, `any`, `all`, `filter`);
-- options are builder methods (`.within(1h)`, `.by(host.name)`);
+- options are builder methods with one meaning everywhere (`.within(1h)`, `.by(host.name)`, `.filter(|o| …)`);
 - durations are suffixed literals (`30m`), as Verus writes `5int`;
 - categories are tested with `is` (`e is Process`);
-- a sequence's steps are named by their behaviours (`handler_written.user.name`).
+- a sequence's steps are named by their behaviours (`o.handler_written.user.name`).
 
-`sequence`, `count`, `distinct`, `window`, `first_seen`, `catches`, `only`, `exact` and `carries`
+`sequence`, `window`, `any_of`, `first_seen`, `catches`, `only`, `exact` and `carries`
 are `std` definitions written in the language itself. The prover recognises each one and decides it
 with a procedure of its own (Appendix A.4). The values a formula reads include the trace, the
 block's alerts, the events behind each alert, the rows at a labelled stage, the block's runs and
@@ -576,14 +581,16 @@ columns. For example, `process.parent.name` is the file name in `ParentProcessNa
 `SecurityEvent`, `InitiatingProcessFileName` on Defender, `Processes.parent_process_name` in
 Splunk's CIM, and itself on Elastic.
 
-**Missing values keep Verus's laws.** `x != v` is always `!(x == v)`, so it holds when `x` is
-missing. "Present and different" is written `present(x) && x != v`. Where the block's binding catalog
+**Missing values.** Every test on a missing value is false, `x == x` included, and `!` and `!=` negate as in
+Verus, so `x != v` holds when `x` is missing. "Present and different" is written `present(x) && x != v`. Where the block's binding catalog
 marks a field as possibly missing, a negation over it with no `present` beside it is the warning
 `contract_absence_implicit`. The platforms disagree here, so the prover reports any difference
 as a counterexample with the field missing.
 
 **Written by agents, read by people.** Nobody types a contract by hand, so the language is chosen to
-be unambiguous and checkable rather than easy to learn. It has no levels and no templates. People
+be unambiguous and checkable, with one way to say each thing. An agent learns it from one page (Appendix A.0), which is also
+the first resource opentide's MCP server offers. A wrong guess fails loudly: an unknown field, category, method or
+ECS value is an error that names the nearest right one. People
 get readings instead: the language server, `opentide prove --explain` and the MCP tool
 `review_contract` render every definition, obligation, hint and verdict in English, generated from
 the typed formula, with both cases of every negation over a field that can be missing:
@@ -646,10 +653,11 @@ blind spots and false positives. Who controls what decides the verdict when it d
 `limit`) and a node no proof can open (an anomaly model, an LLM call, a geo-IP table). A rule whose
 answer turns on one is not proved wrong. It has been shown to rest on something nobody has stated.
 
-`catches` and `exact` build in four **allowances**, each derived from the block and printed in the
+`catches` and `exact` build in five **allowances**, each derived from the block and printed in the
 report with what it costs (Appendix A.5): an occurrence is not owed when no single run sees its whole
 extent, when suppression dropped its alert in favour of an earlier one for the same key, when its order
-rests on equal timestamps, or when its run reached the platform's alert cap. `.strict()` drops all four.
+rests on equal timestamps, when its run reached the platform's alert cap, or when it turns on one of the four letters outside
+ASCII whose case reaches ASCII (`İ`, `ı`, `ſ` and the Kelvin sign), which engines fold differently. `.strict()` drops all five.
 
 Arithmetic is exact. A float is a rational with the engine's rounding as an interval around it, and
 time is a whole number of the platform's clock ticks; both come from the semantics profile. A verdict
@@ -691,9 +699,10 @@ leaves out, which is where a wrong intent shows. The report also says:
 - when a behaviour is the query's own logic restated, so the proof shows that the two agree and not
   that either is right (`contract_restates_query`).
 
-An obligation MAY carry `accept: bounded`, `unknown` or `depends`, with `reason`, `owner`
-and `expires`. RFC 0039 may then promote the block without a proof. `accept` never accepts
-`refuted` and never changes the verdict, and reports show both.
+An `accept` entry names one obligation, written or implied, one platform, and the verdict it accepts (`bounded`,
+`unknown` or `depends`), with a `reason`, an `owner` and an `expires` date. RFC 0039 may then promote that block
+without a proof. It never accepts `refuted`, covers no other block and never changes the verdict, and reports
+show both.
 
 ### 9. From query to MIR
 
@@ -955,9 +964,10 @@ contract's structure is checked by the rule model, through the `schema` check, l
 
 | Code | Severity | When |
 |---|---|---|
-| `contract_syntax` | error | A formula or hint does not parse. |
-| `contract_type` | error | A formula does not type-check against the event model or the columns at a label. |
-| `contract_unbound_name` | error | A definition, lemma, label, context input or library name is not defined. |
+| `contract_syntax` | error | A formula or hint does not parse, its YAML value is not exactly its text, or a comment has an unknown `@` key; with the fix. |
+| `contract_type` | error | A formula does not type-check against the event model or the columns at a label, or compares a field with a value ECS does not allow for it. |
+| `contract_unbound_name` | error | A definition, obligation, lemma, label, context input or library name is not defined. |
+| `contract_name_taken` | error | A definition is declared twice (`f(e)` and `f(x)` are one name), or takes a standard name, a field root or a keyword. |
 | `contract_circular` | error | A formula in `spec`, `requires` or `ensures` reads the query. |
 | `contract_unsupported` | error | A Verus construct with no meaning in a contract: a trigger, `old`, `choose`, `decreases`, `tracked` values, proof statements outside `proof`, or recursion. |
 | `contract_ambiguous` | error | `a.event(B)` can name more than one event of an alert. |
@@ -984,6 +994,8 @@ contract's structure is checked by the rule model, through the `schema` check, l
 | `contract_condition_redundant` | hint | Removing a condition of a behaviour never changes it. |
 | `contract_one_sided` | hint | The contract bounds misses but not noise, or noise but not misses. |
 | `contract_restates_query` | hint | A behaviour lowers to the query's own logic in every block. |
+| `contract_unused` | hint | No obligation, `when` or assertion uses a definition. |
+| `contract_every_event` | hint | A `forall` over events ranges over every event there could be, and never says which are in the trace. |
 | `contract_hint_unused` | hint | An obligation is proved without the hint. |
 | `blind_spot_stale` | hint | The rule alerts on every occurrence a blind spot exempts. |
 
@@ -1059,8 +1071,8 @@ What an agent gets back for the public Fodhelper query, cut to one failure:
 }
 ```
 
-Resources expose the language, `std`, the libraries, each language's semantics profile with its
-test status, the binding catalogs and a rule's last verdicts (`opentide://contracts/language`,
+Resources expose the language on one page, the language in full, `std`, the libraries, each language's semantics profile with its
+test status, the binding catalogs and a rule's last verdicts (`opentide://contracts/card`, `opentide://contracts/language`,
 `opentide://contracts/std`, `opentide://contracts/library/{+path}`, `opentide://semantics/{language}`,
 `opentide://bindings/{platform}`, `opentide://proofs/{uuid}`). Prompts, opentide's first:
 `write_contract` (from the requirement and the threat, never from the query), `fix_refuted` (decide
@@ -1216,7 +1228,7 @@ intend, and hold what no proof covers.
 | Kernel differentials | each kernel | the oracles of section 16 on generated inputs | seeds per pull request; nightly |
 | End-to-end differentials | the whole prover | against a brute-force enumerator of every trace up to n events; the evaluator against VeriMon, MonPoly and RTLola; parallel against sequential, WebAssembly against native, byte for byte | small n per pull request; nightly |
 | Fuzzing | crashes, hangs, wrong answers | new LibAFL targets with census-pinned generators: contract syntax, types, lowering, prover against the enumerator, mutated certificates, trace edges (equal timestamps, bin and run edges, missing fields, Unicode case, large counts), the MCP tools | nightly, rotating |
-| Metamorphic tests | the prover's sensitivity | rewrites that keep meaning prove equivalent; every random trace on which a rule fails still fails after each fold, and no rule pair is refuted only above the size the folds give; rewrites that change it (a flipped operator, a window off by one, `has` for `contains`) are refuted | nightly |
+| Metamorphic tests | the prover's sensitivity | rewrites that keep meaning prove equivalent; every random trace on which a rule fails still fails after each fold, and no rule pair is refuted only above the size the folds give; rewrites that change it (a flipped operator, a window off by one, `contains_word` for `contains`) are refuted | nightly |
 | Budgets and determinism | termination, reproducibility | a larger budget never changes `proved` or `refuted`; the same certificate bytes on every OS | per pull request; nightly |
 | Parse checks | the untrusted parsers and the grammar tables | every corpus query's tree is accepted, mutated trees are rejected, and a bounded ambiguity search finds no second tree | per pull request; ambiguity nightly |
 | Mutation testing | the unverified glue | cargo-mutants on the parsers, command line, language server and MCP glue | nightly |
@@ -1322,9 +1334,13 @@ blocks agree, and an existing rule never fails validation for lacking one.
   is unreadable for most reviewers, and the third brings Sigma's semantics and little beyond its
   correlation rules. MFOTL stays the meaning.
 - **Whole Verus or Dafny, or Creusot's Pearlite.** Authors would write types and executable items, and
-  none has windows, sequences or alerts. Pearlite lacks `<==>`, `is`, `&&&` and `|||`, and opentide
+  none has windows, sequences or alerts. Pearlite lacks `<==>` and `is`, and opentide
   already verifies 28 crates with Verus, so one logic serves the contracts, their semantics and the
   checker.
+- **One Verus block in a string.** It would drop YAML's traps, but diagnostics, diffs, waivers and hints would lose the entry
+  they attach to, and a name would need `spec fn` in front of it.
+- **Every formula in a `|` block.** Safe with nothing to check, and a line longer for each definition. Refusing the values
+  YAML would change is as safe.
 - **Keyed YAML forms.** They read well for simple shapes, but every new shape needs a keyword, and they
   cannot say where an alert's value came from or how two traces relate.
 
@@ -1403,8 +1419,11 @@ on a tenant.
 | Long queries | 5,453 rules (SPL 2,261, ES\|QL 613, KQL 2,579) parsed after macro expansion; with summaries, the share keeping a node nothing can model is 1.6% in SPL, 1.8% in KQL and 3.9% in ES\|QL; 50 rules (0.9%) are truly opaque |
 | Language bench | every entry of the SPL, KQL, ES\|QL and EQL catalogs (1,616) and 677 entries of the other ten languages classified by how it lowers; weighted by real use, 90.2% exact and 0.15% opaque. It also found two gaps in opentide: ES\|QL's `KQL()` read with Kibana's precedence rather than Elasticsearch's, and catalog rows missing for several command options |
 | 50 rules | contracts written for 50 public rules across all 14 platforms; with this language, a median contract of about 10 lines, 15% of its rule file (largest 19), estimated from the final rewrite; eight bugs in the public rules found by writing them |
-| Two long rules | Splunk's 246-line "HTTP Base64 Activity With JVM Errors" and Elastic's 144-line ES\|QL "Entra ID Sign-in Brute Force Attempted (Microsoft 365)" lowered by hand with no opaque node, with contracts of 23 and 18 lines and eight defects found |
-| Syntax | every formula and proof block in this RFC parses with `verus_syn` 0.0.0-2026-12-06-0432 |
+| Two long rules | Splunk's 246-line "HTTP Base64 Activity With JVM Errors" and Elastic's 144-line ES\|QL "Entra ID Sign-in Brute Force Attempted (Microsoft 365)" lowered by hand with no opaque node, with contracts of 24 and 18 lines and eight defects found |
+| Syntax | every formula and proof block in this RFC parses with `verus_syn` 0.0.0-2026-12-06-0432, once a keyword after a dot is written as a raw identifier |
+| Agents writing contracts | six agents each wrote contracts for eight rules from a reference alone, with no checker: two from a longer reference with the options this RFC drops, four from the page in Appendix A.0, two of those on rules the page was not adjusted to. All 48 files parsed. With the longer reference, both agents read "within 5 minutes of the last failure" as the whole attack, neither could limit a waiver to one platform, and both compared the list `event.type` with `==`. No writer on the short page did any of these; one still keyed a reset on the wrong account. A small sample, read by the design's author |
+| YAML and formulas | opentide's YAML parser (saphyr 0.4.1) turned `!present(x) && y` into `y`, and cut a two-line formula at a `//` comment, and Verus's parser accepted both results |
+| Counting patterns | on 4,188 small traces, counting occurrences that share no event always gave the largest possible count, and adding an event never lowered it. Counting by last event took one burst of seven failures for three bursts of five |
 | Complex rules, by fold | multi-event rules sorted by the hardest construct their text uses. Sentinel, 922: 318 need no absence, 468 keep a witness for one, 85 counting, 10 statistics, 10 state, 31 opaque. ES\|QL, 273: 65, 137, 63, 0, 0, 8. Splunk, 206: 14, 69, 37, 43, 38, 5. It reads constructs, not verdicts |
 | The events fold | 1,800 random pairs of small rules with absence, "at most n" and latest rows, each compared on every trace over 12 possible events: 1,982 refuted directions, none whose shortest trace was above the computed size, 455 exactly at it |
 | The runs fold | 238,480 random traces of 2,981 rule pairs whose suppression groups by the contract's key: `catches` with and without suppression never disagreed. An allowance for any recent alert of the key, instead of for the alert that was dropped, would break the fold: a rule with no absence then needs a third event to fail |
@@ -1489,33 +1508,157 @@ caveats:
 
 ## Appendix A: the proof language
 
-The normative text of `specs/contracts.md`. Its sections are cited as A.0 to A.11, and "section N"
+The normative text of `specs/contracts.md`. Its sections are cited as A.0 to A.12, and "section N"
 means a section of this RFC's detailed design.
 
-### A.0 What comes from where
+### A.0 The language on one page
 
-| Construct | Taken from | Meaning here |
+What an agent reads first: the resource `opentide://contracts/card` is this section and the names of the
+methods in A.3. A.1 to A.11 are the precise rules, and win where the two differ.
+
+A contract says what a rule's alerts mean, and opentide proves the queries meet it. It lives in the
+rule, under `rule.contract`. Write it from the threat, never from the query.
+
+```yaml
+rule:
+  contract:
+    spec:                          # definitions: `name(params): formula`, `name: formula`, or `name: [values]`
+      failed(e): e is Authentication && e.event.outcome == "failure"
+      success(e): e is Authentication && e.event.outcome == "success"
+      burst: window(failed).filter(|w| w.count() >= 30)
+      guessed: sequence(burst, success).by(user.name).within(15m)
+    context:                       # data the rule reads but does not own: `name: type`
+      vpn_ranges: Set<Cidr>
+    requires:                      # assumptions about the data: a list of formulas
+      - trace.all(|e| e.event.ingested - e.timestamp <= 10m)
+    ensures:                       # obligations: a list of formulas
+      - exact(guessed)
+      - carries(guessed, |a, o| a.source.ip == o.success.source.ip)
+    accept:                        # waivers, for a verdict short of `proved`
+      - obligation: exact(guessed) # the entry's text
+        platform: splunk
+        verdict: bounded           # or depends, unknown; never refuted
+        reason: The transaction command has no fold yet.
+        owner: detection-engineering
+        expires: "2027-03-01"
+```
+
+Every key is optional.
+
+#### Writing a formula in YAML
+
+- Write it plain after the key, and continue on indented lines if it is long.
+- Use a `|` block when it starts with anything but a letter, holds `: ` or ` #`, or has a `//` comment or a `let`.
+- Never quote a formula. A quoted one, and one that YAML would change (`!present(x)` reads as a tag), is an error.
+- A list of values is a YAML list: `shells: [cmd.exe, powershell.exe]`. Its items are plain YAML text, not formulas.
+
+#### Formulas
+
+A formula is a Verus specification expression, so Rust's syntax and precedence:
+
+- `&&`, `||`, `!`, `==`, `!=`, `<`, `<=`, `>`, `>=`, `+`, `-`, `*`, `/`, `==>` (implies), `<==>`, `if c { x } else { y }`,
+  `let x = …;` before the result, closures `|x| …`, `"text"`, `r"raw \ text"`, `30s`, `5m`, `1h`, `14d`.
+- Fields are ECS names on an event: `e.process.parent.name`, `e.event.type`, `e.timestamp`.
+  `e is Process` tests the category (`Process`, `Registry`, `File`, `Network`, `Dns`, `Authentication`, `Iam`,
+  `Api`, `Alert`, …). `e.parent`, `e.ancestors` and `e.children` are the events of the
+  process tree: `e.ancestors.any(|p| p.process.name == "winword.exe")`. ECS fields that
+  hold several values are lists, tested with `contains`: `e.event.type.contains("start")`.
+- **Text is compared exactly.** To ignore case, lower it first: `e.process.name.to_lowercase() == "cmd.exe"`.
+- **A field can be missing.** Every test on a missing value is false, and a method on one gives a missing value. `!`
+  and `!=` turn that false into true, so for "present and different" write `present(x) && x != v`. There is no
+  `Some` and no `unwrap`.
+- A map is read with `m[key]`, missing when the key is, and a record with its fields: `ti[e.source.ip].confidence >= 80`.
+- A definition's types are inferred. Its name is new: not a standard name, a field root (`user`, `process`)
+  or a keyword.
+
+#### Behaviours
+
+A behaviour is what the rule looks for. Its **occurrences** are what `ensures` talks about.
+
+| Write | It occurs | An occurrence `o` gives |
 |---|---|---|
-| The rule as a function from a trace to alerts | design by contract (Eiffel, Dafny, Verus) | what a contract describes |
-| Every formula: operators and their precedence, `==>`, `<==>`, `&&&` and `\|\|\|` bullets, `forall\|x: T\|`, `exists`, closures, `is`, `if`/`else`, `let` | Verus's specification expressions, unchanged; the parser is tested against `verus_syn`, Verus's own parser | definitions, assumptions, obligations, assertions |
-| `spec` entries, `requires`, `ensures` | Verus `spec fn`, `requires`, `ensures` | definitions (the YAML key is the `spec fn`'s name), assumptions about the data, obligations |
-| Method names: `to_lowercase`, `starts_with`, `ends_with`, `contains`, `trim`, `split`, `len`, `any`, `all`, `filter`, `map` | Rust's standard library | strings, lists and sets |
-| Options as methods: `.within(1h)`, `.by(host.name)` | Rust's builder pattern | a combinator's options, in place of named arguments |
-| Durations `30s`, `5m`, `1h`, `14d` | Verus's suffixed literals (`5int`, `3nat`) | one token, as Rust lexes it |
-| `// @assert` in a query | Verus `assert` | an obligation about the rows at a stage of the query |
-| `proof`: `lemmas`, `by` blocks (`assert`, `assert … by`, `if`/`else`, lemma calls), `invariants` | Verus proof blocks and `proof fn`s; Dafny's loop invariants | hints an agent writes: decided before they are used, never part of the meaning |
-| `catches`, `only`, `exact` | completeness and soundness of a detector | the three shapes most obligations take |
-| `a.events`: the events behind a value | why-provenance (Green, Karvounarakis and Tannen, PODS 2007) | which events produced an alert or a row |
-| `runs`, `span`, `alerts.unsuppressed` | the scheduled-query model of SIEMs; RFC 0023's alert model | the schedule and suppression as values |
-| `context` inputs | Verus `uninterp spec fn`; CodeQL models as data | lookups, lists, entity facts, models: quantified over, never assumed |
-| Obligations over two blocks, two versions or two traces | 2-safety hyperproperties; translation validation; SQL equivalence (VeriEQL, QED) | `alerts[block]`, `--against`, `--same-as` |
-| Combinators: `sequence`, `count`, `distinct`, `first_seen` | EQL sequences, ES\|QL `STATS`, Elastic new terms, Datadog's detection methods, Sigma's correlations | readable shorthands the prover recognises |
-| `fidelity.*.when`, `// @tuning` | RFC 0012's `fidelity`; RFC 0025's exclusions | the imprecision and gaps a proof accepts, stated |
-| Printed witnesses | SV-COMP's correctness and violation witnesses | traces the prover prints; never stored |
-| Implied obligations | Rust's type system: guarantees nobody writes | every block, alert provenance, non-vacuity, tuning |
-| Roles (`principal`, `target`, `src`, `observer`) | Google UDM, OCSF actor and target, Sigma's field taxonomy | who did what to whom, on any platform |
-| Field names | ECS, which OpenTelemetry is merging into its semantic conventions | the Tide event model, bound to each platform's columns |
-| The meaning of every formula | MFOTL with aggregation (MonPoly, VeriMon), stated as Verus `spec` functions in `opentide-semantics` | first-order logic over a finite timed trace |
+| `name(e): formula` | at each event that passes | the event's fields |
+| `sequence(A, B, …)` | when the steps happen in order | each step by its name: `o.success.user.name` |
+| `window(A).filter(\|w\| …)` | at each event of A where the filter holds on the window that ends there | what `w` has |
+| `A.not_then(B).within(d)` | when A happens and no B follows within d | what A gives |
+| `chain(A).link(\|x, y\| …).hops(m, n)` | when m to n events of A link one to the next | `o.first`, `o.last`, `o.events` |
+| `first_seen(A, field)` | at an event of A with a value of the field not seen before | the event's fields |
+| `outlier(W, \|w\| number).sigma(s)` | when a window of W is s deviations above the mean of the windows before it | what W gives |
+| `any_of(A, B, …)` | when any of them does | what they all have |
+
+Options:
+
+- `.by(host.name, user.name)`: every event has the same values, the one `.without` or `.not_then` looks for included. An event that
+  misses one is in no occurrence, and neither is one that misses `first_seen`'s field. Where steps keep the value in
+  different fields, define it: `account(e): coalesce(e.user.target.name, e.user.name)`, then `.by(account)`.
+- `.within(d)`: how far back it looks, d included. On a `sequence` or `chain`, from the first event to the last; on
+  `first_seen` and `outlier`, the history.
+- `.filter(|o| …)`: keeps the occurrences that pass. It never changes what the behaviour counts or compares with, so a
+  floor belongs on the `outlier`, not on its window.
+- On `sequence`: `.gap(d)`, at most d from one step's last event to the next step; `.without(C)`, no C between the first event and
+  the last; `.skew(d)`, sources whose clocks disagree by up to d.
+- On `window`: `.tumbling(d)` in place of `.within(d)`, for fixed bins that occur once each (`1d` is a calendar day in UTC); `.at(e)`, the window that ends at the
+  event e. On `outlier`: `.peers(field)`, to compare with the other keys of the same group instead of the past.
+
+A step, and what a combinator takes, is a definition's name. A window that has no `.by` takes the one of the behaviour around it, and
+the same for `.within`, each on its own. Every occurrence has `o.first`, `o.last` and `o.events`. A field read on a pattern is its last event's;
+for another step's, start with the step's name: `window(guessed).by(success.source.ip)`. In `any_of`, each alternative keeps its own key.
+
+A window `w` has `count()`, `count(|e| …)`, `distinct(field)`, `sum(field)`, `min(field)`, `max(field)`, `avg(field)`,
+`stdev(field)`, `values(field)`, `span()`, and `gaps()`, the times between its events, with `min()`, `max()`, `avg()` and `stdev()`. Where A is itself a pattern, `count()` counts
+occurrences that share no event, so three bursts are three separate bursts.
+
+`count` and `distinct` are numbers. Where a field is asked for, write a path (`user.name`), the name of a one-event definition, or a
+closure (`|e| …`).
+
+#### Obligations
+
+| Write | It says |
+|---|---|
+| `catches(B)` | every occurrence of B raises an alert with its key; with no key, one that holds an event of it |
+| `only(B)` | every alert has an occurrence of B among its events |
+| `exact(B)` | both: what most contracts need |
+| `carries(B, \|a, o\| …)` | every alert has an occurrence of B for which the formula holds |
+| `alerts.all(\|a\| …)` | something about every alert: `a.severity`, `a.title`, `a.events`, `a.row.COLUMN`, `a.entities(Host)` |
+
+- Give a long obligation a name in `spec` and list the name.
+- The key is B's `.by`; `catches(B).by(host.name)` sets another.
+- `exact` and `catches` do not owe an occurrence that no single run sees whole, whose alert was suppressed for an earlier one of the
+  same key, or that a platform's alert cap cut (A.5 has the full list). `.strict()` drops these allowances.
+- `exact(B).robust_to(rename(process.executable))` holds under an evasion too: `rename`, `option_chars`, `ps_abbrev`,
+  `whitespace`, `cmd_insert`, `append_arg`, `path_alias`.
+
+Four checks come free with every contract, so never write them: every platform block meets every
+obligation, every entity an alert maps comes from an event behind it, every behaviour can happen, and every
+exclusion removes only what a declared false positive explains. Whether fields exist and whether the schedule
+covers the look-back are checked elsewhere too.
+
+#### Known gaps
+
+A false positive or a blind spot the rule accepts gets a `when` formula where the rule already lists it,
+and the proof then leaves those out:
+
+```yaml
+rule:
+  fidelity:
+    false_positives:
+      - name: Backup servers
+        when: e.host.name.to_lowercase().starts_with("bkp-")
+    blind_spots:
+      - name: Bursts across a bin edge
+        platforms: [splunk]
+        when: o.first.timestamp.bin(10m) != o.last.timestamp.bin(10m)
+```
+
+A `when` over `e` passes when every event of the occurrence, or of the alert, does. A blind spot may also read `o`, the
+whole occurrence, and a false positive `a`, the alert. A gap that misses attacks is a blind spot; one that adds alerts is a
+false positive.
+
+#### Notes in the query
+
+A comment in the query names what a line does: `// @label: NAME`, `// @assert: FORMULA` (over `rows`, the
+line's output: `rows.all(|r| r.WriteTime <= r.StartTime)`), and `// @tuning: NAME OF THE FALSE POSITIVE` on an
+exclusion.
 
 ### A.1 Where a contract lives
 
@@ -1524,60 +1667,76 @@ rule:
   fidelity:
     false_positives:
       - name: TEXT
-        when: FORMULA                  # optional: over one event `e`, or an occurrence `o`
+        platforms: [PLATFORM, ...]     # optional: every platform
+        when: FORMULA                  # optional: over an event `e` or the alert `a`
     blind_spots:
       - name: TEXT
-        when: FORMULA                  # optional
+        platforms: [PLATFORM, ...]     # optional: every platform
+        when: FORMULA                  # optional: over an event `e` or the occurrence `o`
   contract:
-    spec:                              # definitions, each a Verus spec fn named by its key
+    spec:
       NAME: FORMULA
       NAME(x, y): FORMULA
-      NAME: [VALUE, ...]               # a YAML list is a list constant
+      NAME: [VALUE, ...]
     context:                           # inputs the rule reads but does not own (A.8)
       NAME: TYPE
-    requires:                          # assumptions about the data
+    requires:
       - FORMULA
-    ensures:                           # obligations
+    ensures:
       - FORMULA
-      - name: TEXT                     # when an obligation needs a sentence or a waiver
-        holds: FORMULA
-        accept: bounded
+    accept:
+      - obligation: FORMULA            # an ensures entry's text, or an implied obligation's name
+        platform: PLATFORM
+        verdict: bounded               # or unknown, depends
+        reason: TEXT
+        owner: TEXT
+        expires: DATE                  # the last day it holds
     proof:                             # hints, written by agents (A.11)
       lemmas:
         NAME(x, y): FORMULA            # proved for every x and y, then a fact
       by:
-        OBLIGATION: |                  # an ensures entry's name, or its text
+        OBLIGATION: |                  # an ensures entry's text, or an implied obligation's name
           STATEMENTS                   # Verus proof statements
       invariants:
         LABEL: FORMULA                 # over `s`, one key's state at a stateful node
   detection:
     PLATFORM:
       query: |
-        ...  // @LABEL                 # names the rows this line outputs
-        ...  // @assert FORMULA        # an obligation about those rows
-        ...  // @tuning: FALSE POSITIVE NAME
+        ...  // @label: LABEL          # names the rows this line outputs
+        ...  // @assert: FORMULA       # an obligation about those rows
+        ...  // @tuning: NAME          # an exclusion, and the false positive it tunes
       contract:                        # only for what the query cannot say in a comment
         labels: { LABEL: CLAUSE }
         asserts: { LABEL: FORMULA }
-        context: { NAME: SOURCE }
+        tuning: { NAME: CLAUSE }
+        bindings: { NAME: SOURCE }     # what each context input is here (A.8)
+        summaries: { NAME: SUMMARY }   # what a macro or function means here (A.8)
 ```
 
-- **A definition is a Verus `spec fn`, named by its key.** The parameters' types are inferred. A
-  definition with no parameters is a behaviour, a constant or a list. The body is a Verus block:
-  `let` statements, then an expression, or `&&&` and `|||` bullets.
-- **An obligation is one formula**, named by its own text. The `name`/`holds` form is for one that
-  needs a sentence or `accept`.
-- **YAML holds no logic.** A formula is a plain YAML string and may run over several lines. One that
-  starts with `!`, `&`, `|`, `[`, `{` or `"`, or holds `: ` (a typed binder `|a: Alert|`) or ` #`, goes
-  in a block (`|`). The language server flags the others and `opentide fmt` wraps them.
+- **A definition is a Verus `spec fn`, named by its key.** Its parameters' types are inferred from its body, and one
+  used at two types is checked at each. The body is an expression, or `let` statements and then one. A
+  name is declared once, whatever its parameters, and is not a name of `std`, the root of a field
+  (`user`, `target`) or a keyword, so a bare name in `.by(account)` can mean only one thing
+  (`contract_name_taken`).
+- **An obligation is one formula, and its text is its name** in reports, `accept` and `proof.by`. A long one
+  gets a name in `spec`, and `ensures` lists the name.
+- **A formula's YAML value is its text.** It is a plain scalar, on one line or continued on indented ones, or a
+  literal block (`|`). These are `contract_syntax`, each with its fix, because YAML would change the formula
+  or has another way to write it: a tag or an anchor (what a leading `!` or `&` becomes), a quoted or
+  folded scalar, and a `//` comment in a plain scalar of several lines. A number, a boolean or a date is read as it
+  is written. A formula that starts with anything but a letter, or holds `: ` or ` #`, needs the block.
+- **A list constant is a YAML list** of text, numbers or booleans. Its items are values and not formulas, so an item
+  written as `r"…"` is an error.
+- **A comment key is one of three**, `@label:`, `@assert:` and `@tuning:`, and any other word after `@` in a comment of a rule with a
+  contract is `contract_syntax`. A misspelt assertion must not turn into a label.
 - **A contract may not read the query.** A formula in `spec`, `requires` or `ensures` that reads
   `query.value` or the query's own `let` values is the error `contract_circular`: an
   intent defined by its implementation proves nothing. `when`, summaries and assertions may read
   the query.
-- **Every key is optional.** A rule with no contract is still checked by every lint.
-- **Hints are outside the meaning.** `proof` never changes what an obligation says; an agent adds a
-  hint when a verdict reports an open sub-goal (A.11).
-- **Some obligations are implied** and never written (A.5).
+- **The schema version is the language's version.** `rule::2.1` fixes what every construct and `std` name means. A
+  change to a meaning needs a new rule schema version, and `opentide migrate` carries contracts over.
+- **A rule with no contract** is still checked by every lint. `proof` never changes what an obligation says, and
+  some obligations are implied and never written (A.5).
 
 A complete contract, for Carbon Black's public `atbroker.exe` hunt:
 
@@ -1608,10 +1767,10 @@ and equal timestamps keep their order. Events follow the **Tide event model** (A
 
 | Value | Type | Meaning |
 |---|---|---|
-| `e.process.name`, `e.timestamp` | the field's type | a field (ECS's `@timestamp` is `timestamp`); `==`, `<`, a method's test and every other test on a missing field is false, but `!=` is `!(==)`, as in Verus, so a missing field differs from every value; a method applied to a missing value gives a missing value, and `present(e.f)` tests for one |
+| `e.process.name`, `e.timestamp` | the field's type | a field (ECS's `@timestamp` is `timestamp`), a list where ECS says it is an array (`event.type`, `host.ip`, `process.args`) |
 | `e is Process` | `bool` | the event's category, ECS's in CamelCase: `Process`, `Registry`, `File`, `Network`, `Authentication`, `Iam`, … |
-| `e.parent`, `e.ancestors`, `e.children`, `e.descendants` | `Event`, `Seq<Event>`, `Set<Event>` | process relatives through the trace's process tree; ancestors nearest first |
-| a field path as an argument: `.by(host.name)`, `distinct(B, user.name)` | a projection | that field of each event |
+| `e.parent`, `e.ancestors`, `e.children`, `e.descendants` | `Event`, `Seq<Event>`, `Set<Event>` | process relatives through the trace's process tree; ancestors nearest first. Each is that process's start event, or a missing one |
+| a field path as an argument: `.by(host.name)`, `w.distinct(user.name)` | a projection | short for `\|e\| e.host.name`; a definition over one event or a closure will do too. On a pattern it reads the last event, and a path that starts with a step's name reads that step: `.by(success.source.ip)` |
 | `alerts` | `Set<Alert>` | the alert records the block raises on the trace: one per row of an alert, after the schedule, look-back, trigger, grouping, suppression and exclusions |
 | `alerts.unsuppressed`, `alerts.unexcluded` | `Set<Alert>` | the same before suppression, throttling and grouping; before RFC 0025 exclusions |
 | `a.alert`, `a.run`, `a.timestamp` | `AlertId`, `Run`, `Time` | the alert a record belongs to; the run that raised it; when |
@@ -1628,7 +1787,8 @@ and equal timestamps keep their order. Events follow the **Tide event model** (A
 | `same_run(x, y)`, `same_run(o)` | `bool` | some run's window holds both events, or the whole extent of the occurrence |
 | `span` | `Duration` | the longest stretch every run sees whole: look-back, minus interval, minus the part of the arrival bound that the platform's own delay (Sentinel's five minutes) does not cover; at least 0 |
 | `alerts[elastic]`, `alerts_on(t)`, `rule(UUID).alerts` | `Set<Alert>` | another block of this rule; the alerts on another trace; another rule's |
-| `trace`, `trace.all(\|e\| …)`, `trace.any(\|e\| …)`, `trace.count(\|e\| …)` | `Trace`, `bool`, `int` | the trace an obligation is about, and its events in order; no typed binder needed |
+| `trace`, `trace.all(\|e\| …)`, `trace.any(\|e\| …)`, `trace.count(\|e\| …)` | `Trace`, `bool`, `int` | the trace an obligation is about, and its events in order |
+| `forall\|e\| …`, `exists\|e\| …` | `bool` | over every value of the type there could be, not only what happened: `forall\|e\| …alerts_on(trace.with(e))…`. For events that happened, use `trace.all` and `trace.any` |
 | `t.with(e)`, `t.without(e)` | `Trace` | derived traces, for relational obligations |
 | context inputs | A.8 | lookups, lists, entity facts, models and baselines, by name |
 
@@ -1637,13 +1797,16 @@ Types take Verus's names: `String`, `int`, `Float`, `bool`, `Time`, `Duration`, 
 The language server types every formula against the event model and, for `a.row` and `rows`,
 against the query's own columns.
 
-**Missing values keep Verus's laws.** `x != v` is always `!(x == v)`, so `e.process.parent.name !=
+**Missing values.** A field, a lookup or a method's result can be missing, and nothing unwraps it. Every
+test on a missing value is false, and a method applied to one gives a missing value. That is the one place
+where `==` is not Verus's: `x == x` is false when `x` is missing, so two events with no user do not have
+the same user. `!` and `!=` keep Verus's law, `x != v` is `!(x == v)`, so `e.process.parent.name !=
 "explorer.exe"` holds for a process with no recorded parent. To say "present and different", write
-`present(e.process.parent.name) && e.process.parent.name != "explorer.exe"`. A `!` over any other
-test is true on a missing field too; the language server marks each such negation on hover, and
-`--emit verus` writes fields as `Option` so the emitted Verus means exactly the same. Platforms
-disagree here (Splunk's `x!=v` skips events without `x`; KQL compares an empty string), and the
-prover reports the difference as a counterexample with the field missing.
+`present(e.process.parent.name) && e.process.parent.name != "explorer.exe"`. The language server marks each
+such negation on hover, and `--emit verus` writes fields as `Option` and the tests as functions on them, so the
+emitted Verus means the same. Platforms disagree here (Splunk's `x!=v` skips events without `x`; KQL
+compares an empty string), and the prover reports the difference as a counterexample with the field
+missing.
 
 #### A.2.1 The Tide event model
 
@@ -1665,11 +1828,11 @@ a function of one column, or a derived value table), with these additions:
 
 ### A.3 Expressions and formulas
 
-The grammar is Verus's. These are the forms contracts use; precedence and associativity are
+The grammar is Verus's, with keywords allowed as field names after a dot. These are the forms contracts use; precedence and associativity are
 Verus's, so `==>` binds weaker than `||` and associates to the right, and `<==>` does not chain:
 
 ```
-body    := ('let' NAME '=' expr ';')* expr  |  ('&&&' expr)+  |  ('|||' expr)+
+body    := ('let' NAME '=' expr ';')* expr
 expr    := 'forall' '|' binders '|' expr  |  'exists' '|' binders '|' expr  |  '|' params '|' expr
          | 'if' expr '{' body '}' 'else' '{' body '}'
          | expr ('==>' | '<==>' | '||' | '&&') expr  |  '!' expr  |  '-' expr
@@ -1678,41 +1841,35 @@ expr    := 'forall' '|' binders '|' expr  |  'exists' '|' binders '|' expr  |  '
          | expr 'is' CATEGORY
          | expr '.' FIELD  |  expr '.' METHOD '(' args ')'  |  expr '[' expr ']'  |  PATH '(' args ')'
          | LITERAL  |  PATH  |  '(' expr, ... ')'  |  '[' expr, ... ']'  |  '{' body '}'
-binders := NAME ':' TYPE, ...
+binders := NAME (':' TYPE)?, ...                               (the type is inferred)
 LITERAL := true | false | 12 | 1.5 | "text" | r"raw \text" | 30s | 5m | 1h | 14d
 PATH    := NAME ('::' NAME)*                                   (win::shells, std::sequence)
 ```
 
-A field whose ECS name is a Rust keyword is written as Rust writes it, with a raw identifier:
-`e.event.r#type`, `e.source.r#as.number`. The language server completes them that way.
-
 Every formula in this document's examples parses with `verus_syn` 0.0.0-2026-12-06-0432, Verus's
-own parser (checked on 2026-12-22).
+own parser, after `.type` and other keywords after a dot are written as raw identifiers (checked on 2026-12-22).
 
 Verus constructs with no meaning in a contract are the error `contract_unsupported`, with a hint:
 triggers (`#[trigger]`; the prover does not instantiate quantifiers by triggers), `old`, `choose`,
-`decreases`, `proof` blocks, `assert … by` and recursion between definitions. Strings are exact: to
-ignore case, compare lowercased values. `to_ascii_lowercase()` folds ASCII letters only, as most
-engines' case-insensitive operators do; `to_lowercase()` is Unicode's full mapping, under which the
-Kelvin sign `K` lowers to `k`. Use the one the rule means: the prover reports a counterexample that
-only the other folding admits. A pattern is a raw string
+`decreases`, `proof` blocks, `assert … by`, recursion between definitions, and `&&&` and `|||`, which say what `&&` and `||` say.
+**Every test on text is exact, with no exception.** To ignore case, lower the value first and write the constant in lower case;
+a constant with a capital after `to_lowercase()` can never match, and is `contract_vacuous`. A pattern is a raw string
 (`r"…"`) given to a method; the contract's patterns are RE2.
 
 | Method or function | Returns | Meaning | Decided as |
 |---|---|---|---|
-| `to_lowercase()`, `to_uppercase()`, `to_ascii_lowercase()` | `String` | Unicode's full case mapping; ASCII letters only | rational function |
-| `eq_ignore_ascii_case(s)` | `bool` | equal up to ASCII case, as Rust's `str` method | regular test |
+| `to_lowercase()` | `String` | Unicode's full lowercase mapping, as Rust's | rational function |
 | `contains(s)`, `starts_with(s)`, `ends_with(s)` | `bool` | substrings, exact | regular test |
 | `contains_any([...])`, `contains_all([...])` | `bool` | any, or all, of the substrings | regular test |
-| `xs.contains(x)` | `bool` | membership in a list or set | regular test |
-| `has(t)`, `has_any([...])`, `has_all([...])`, `has_cs(t)` | `bool` | KQL's term match: `t` bounded by non-alphanumeric characters or an end; case-insensitive except `has_cs` | regular test |
+| `xs.contains(x)`, `xs.contains_any([...])`, `xs.contains_all([...])` | `bool` | membership in a list or set | regular test |
+| `contains_word(t)`, `contains_any_word([...])`, `contains_all_words([...])` | `bool` | `t` occurs, and where it begins or ends with a letter or digit, no letter or digit touches it there. Exact, unlike KQL's `has` | regular test |
 | `like(glob)` | `bool` | `*` any run, `?` one character; exact, as EQL's `like` | regular test |
 | `is_match(r"…")` | `bool` | the RE2 pattern matches somewhere | regular test |
 | `levenshtein(s) <= k` | `bool` | edit distance with constant `s`, `k` | Levenshtein automaton |
 | `trim()`, `replace(a, b)`, `a + b`, `format("{} at {}", x, y)`, `coalesce(a, b, ...)` | `String` | Rust `str`; concatenation; formatting; the first present value | rational function |
 | `split(sep)[i]`, `split_once(sep)`, `strip_prefix(p)`, `strip_suffix(s)` | `Option<…>` | constant arguments; none when out of range or when `sep` or the affix is absent | rational function |
 | `basename()`, `dirname()`, `extension()`, `normalize_path()` | `String` | paths, `\` or `/`; device prefixes, `.`, `..` | rational function |
-| `args()`, `args.flag(name)`, `args.value(name)` | `Seq<String>`, `bool`, `Option<String>` | `CommandLineToArgvW` on Windows, shell words elsewhere; an option in any spelling Windows tools accept (`/x`, `-x`, `–x`, `—x`) | prioritised transducer |
+| `args()`, `args.flag(name)`, `args.value(name)` | `Seq<String>`, `bool`, `Option<String>` | `CommandLineToArgvW` on Windows, shell words elsewhere; an option by its bare name, in any spelling Windows tools accept (`/x`, `-x`, `–x`, `—x`) | prioritised transducer |
 | `is_abbrev_of(word, n)` | `bool` | a unique prefix of at least n characters, as `ntdsutil` and `netsh` accept | regular test |
 | `capture(r"…", n)`, `captures_all(r"…")` | `Option<String>`, `Seq<String>` | the leftmost-first match's group; every match's group 1 | prioritised transducer |
 | `ps_arg(name)` | `Option<String>` | the value after any spelling of a PowerShell parameter | prioritised transducer |
@@ -1720,17 +1877,16 @@ only the other folding admits. A pattern is a raw string
 | `b64_contains(plain)`, `b64_contains_wide(plain)` | `bool` | the text encoded at each of the three offsets (Sigma's `base64offset`), UTF-8 or UTF-16LE | regular test |
 | `url().host`, `.path`, `.query(k)`; `registered_domain()`, `subdomain()`, `tld()` | `Option<String>` | RFC 3986 parts; the public suffix list, bundled with its version | rational function |
 | `parse_int()`, `to_string()`, `ip(s)`, `ipv4s()` | `Option<int>`, `String`, `Option<Ip>`, `Seq<Ip>` | decimal; an address; every dotted quad in a string | regular relation |
-| `ip.is_private()`, `ip.is_reserved()`, `ip.is_public()`, `cidr("10.0.0.0/8").contains(ip)` | `bool` | RFC 1918 and 4193; IANA special-purpose blocks; neither; a range | interval sets |
+| `ip.is_private()`, `ip.is_reserved()`, `ip.is_public()`, `cidr("10.0.0.0/8").contains(ip)`, `ranges.any(\|r\| r.contains(ip))` | `bool` | RFC 1918 and 4193; IANA special-purpose blocks; neither; a range; a set of ranges | interval sets |
 | `t.hour(zone)`, `t.weekday(zone)`, `t.date(zone)`, `t.bin(d)` | `int`, `int` (Monday 1), `String`, `Time` | the calendar in an IANA zone; the start of t's bin of width d | linear arithmetic with remainders |
 | `+`, `-`, `*`, `/` by a constant, `%` | numbers, times, durations | `Time - Time` is a `Duration` | linear integer arithmetic |
 | `len()`, `entropy()` | `int`, `Float` | characters; Shannon entropy | length abstraction; uninterpreted with bounds |
-| `json(path)`, `m.keys()`, `m.values()`, `m[k]` | the path's type | a JSON string by path; maps and bags | bounded depth |
+| `json(path)`, `m[k]`, `m.keys()`, `m.values()` | the path's type | a JSON string by path; maps and bags, whose `m[k]` is missing when k is | bounded depth |
 | `xs.any(\|x\| t)`, `xs.all(\|x\| t)`, `xs.count(\|x\| t)`, `xs.filter(\|x\| t)`, `xs.map(\|x\| v)`, `xs.distinct()`, `xs.len()` | `bool`, `int`, `Seq`, `Set` | lists, sets, multivalue fields, `alerts`, `rows` | bounded list; linear arithmetic over the trace's values |
 | `geo(ip).country`, `geo(a).distance_km(geo(b))` | `Option<String>`, `Float` | through the `geo` context input; distances obey the triangle inequality | uninterpreted with axioms |
 | bytes: `b.u16le(i)`, `b.slice(i, n)`, `b.count(p)`, `b.entropy()`, `b.starts_with(x)` | `int`, `Bytes`, `int`, `Float`, `bool` | file content, for `Sample` | bounded |
 
-`alerts.all(|a| …)` and `rows.all(|r| …)` say what Verus says with `forall|a: Alert| …`, and need no
-YAML block. A query's own patterns are read in its language's dialect, set in the language profile:
+A query's own patterns are read in its language's dialect, set in the language profile:
 PCRE with look-around for SPL and S1QL, RE2 for KQL and YARA-L, Lucene's for ES|QL's `RLIKE` (anchored: the
 pattern must match the whole value, and `|` binds weakest), Java's for EQL's `regex` functions (to be confirmed
 by the profile's conformance cases), Lucene's
@@ -1739,36 +1895,54 @@ for Lucene.
 ### A.4 The standard library
 
 Every combinator is a definition in `std`, written in the language itself; the prover recognises
-each one and decides it with a procedure of its own (section 10). Options are methods, each with a
-default; windows are sliding and every `within` is inclusive.
+each one and decides it with a procedure of its own (section 10). There is one way to say each thing, and an
+option means the same on every combinator that takes it.
 
-| Combinator | Holds when |
+| Combinator | Holds when | An occurrence `o` is |
+|---|---|---|
+| `f(e): FORMULA` | an event passes | the event |
+| `sequence(A, B, ...)` | the steps occur in order. Equal timestamps count as in order either way (A.5) | the steps, by name |
+| `window(A)` | at each event of A, for the window that ends there, that event included; a tumbling window once, at its bin's end | the window |
+| `A.not_then(B)` | A occurs, and no B follows within `.within(d)`: an account created and never approved, a host that stops logging (`beat.not_then(beat)`). It occurs at the deadline, and only on a trace that lasts that long, so a rule that alerts before the deadline fails `only` | A's |
+| `chain(A).link(\|x, y\| …).hops(m, n)` | m to n events of A in time order, each linked to the next, none used twice. n is required, so a chain is a bounded join | `o.events` |
+| `first_seen(A, f)` | an event of A has a value of f that no earlier event of A with its key had. `.learning(d)`: and the rule has been deployed for d | the event |
+| `outlier(W, \|w\| x).sigma(s)` | a window's x exceeds the mean of its key's earlier windows by more than s sample standard deviations; the window itself is no part of the mean. `.peers(g)`: of the same bin's windows for the other keys with the same g | the window |
+| `any_of(A, B, ...)` | any of them occurs; each keeps its own key | the one that occurs |
+
+| Option | On | Says |
+|---|---|---|
+| `.by(f, g, ...)` | all | every event has the same values, the one `.without` or `.not_then` looks for included; an event that misses one is in no occurrence. Steps that keep the value in different fields share a definition: `account(e): coalesce(e.user.target.name, e.user.name)`, then `.by(account)` |
+| `.within(d)` | all | how far back it looks, d included. On `sequence` and `chain`, from the first event to the last; on `first_seen` and `outlier`, the history. Default: the look-back |
+| `.filter(\|o\| …)` | all | keeps the occurrences that pass. What the behaviour counts, or compares with, stays the same |
+| `.gap(d)` | `sequence` | at most d from a step's last event to the next step's first |
+| `.without(C)` | `sequence` | no event of C with the key after the first event and before the last (EQL's `until`, and its missing events) |
+| `.skew(d)` | `sequence` | steps from sources whose clocks disagree may be out of order by up to d |
+| `.tumbling(d)`, `.hopping(d, s)` | `window` | fixed bins of d; bins of d that start every s |
+| `.at(e)` | `window` | the window of the event e, as a value: `window(failed).by(source.ip).within(30m).at(e).count() >= 10` |
+
+A **window** `w` has `w.count()`, `w.count(|e| …)`, `w.distinct(f)`, `w.sum(f)`, `w.min(f)`, `w.max(f)`, `w.avg(f)`,
+`w.stdev(f)`, `w.values(f)`, `w.span()`, `w.events` and `w.gaps()`, the times between consecutive events, with
+`min()`, `max()`, `avg()` and `stdev()`. Every occurrence has `o.first`, `o.last` and `o.events`, and a field read
+on a pattern is its last event's.
+
+| Also | Meaning |
 |---|---|
-| `sequence(B1, B2, ...)` | events satisfy the steps in order. `.within(d)`: at most d from the first to the last (default: the look-back). `.by(k)`: every step has the same key, a field or a tuple of fields; an event missing part of the key is in no occurrence. `.until(C)`: no event of C, with the key, before the last step. `.without(C)`: none with the key between the first and the last. Equal timestamps count as in order either way, since most platforms cannot order them, and `catches` owes nothing for an occurrence that rests on such a tie (A.5); `.ties_ordered()` asks for the trace's order. `.skew(d)`: steps from sources whose clocks disagree may be out of order by up to d (each step at most d before the one it follows), and `.within` still bounds the first step's time to the last's. `.filter(\|o\| …)`: a test over the steps |
-| a step `count(B) >= n` | inside a sequence: a threshold reached within the window; n is a number or a value of the key, such as `limits[user.name]` |
-| `B.not_then(C, d)`, with `.by(k)` | B, and no C with the key within d after it: an account created and never approved, a host that stops logging (`beat.not_then(beat, 1h)`). It occurs at the deadline, d after B, and only on a trace that lasts that long, so a rule that alerts before the deadline fails `only` |
-| `chain(B).link(\|x, y\| …).hops(m, n)`, with `.within(d)` | m to n events of B in time order, each linked to the next: a logon whose target is the source of the next one. No event is used twice; `o.first`, `o.last` and `o.events` are its ends and its hops. n is required, so a chain is a bounded join |
-| `count(B)`, `distinct(B, f)`, `sum(B, f)`, `min(B, f)`, `max(B, f)`, `avg(B, f)`, compared with a number | a threshold, with `.by(k)` and `.within(d)` (sliding), `.tumbling(d)` or `.hopping(d, s)`; the behaviour occurs at the event that reaches it. `.at(e)` gives the number at the event e instead: the window of d ending at e, with e's key, e included |
-| `window(B)`, with `.within(d)` (sliding) or `.tumbling(d)`, `.by(k)`, `.filter(\|w\| …)` | several numbers over one window: `w.count()`, `w.distinct(f)`, `w.sum(f)`, `w.min(f)`, `w.max(f)`, `w.avg(f)`, `w.stdev(f)`, `w.count(\|e\| …)`, `w.span()`, `w.events`, and `w.gaps()`, the times between consecutive events, with the same methods. The behaviour occurs at each event where the filter holds on the window of d ending there, with that event's key; the occurrence's events are the window's. `count(B) >= n` is `window(B).filter(\|w\| w.count() >= n)` |
-| `rank(B, f).top(n).within(d).at(e)` | e's key is among the n largest by f |
-| `first_seen(B, f).by(k).history(d)` | no earlier event of B within d had the same value of f, with the same key. `.learning(d).forget(d)` is Datadog's new value: the learning period counts from the rule's deployment, and a value not seen for the forget period is new again |
-| `outlier(B, x).by(k).over(d).sigma(s)` | x exceeds the mean of its key's history over d by s sample standard deviations; the history excludes the event's own window. `.peers(g)` compares with the other keys' values in the same window instead, within the group g |
-| `impossible_travel(B).by(k).kmh(v).min_km(m)` | the event and the previous event of B for its key are more than m km apart, needing more than v km/h |
-| `e.previous(B).by(k)` | the latest earlier event of B with e's key (`Option<Event>`) |
-| `n_of(k, [t1, t2, ...])` | at least k of the tests hold (YARA's `n of`, Sigma's `1 of`) |
-| `same_process(x, y)` | host, process id and start time agree |
+| `e.previous(A).by(k)` | the latest earlier event of A with e's key |
 | `exact(B)`, `catches(B)`, `only(B)`; `.by(k)`, `.strict()` | A.5; the key defaults to B's `by` |
-| `carries(f == expr, ...)` | every alert has one occurrence among its events for which every listed field f equals its expr, which reads the occurrence's steps by name (`handler_written.user.name`) |
-| `obligation.robust_to(class, ...)` | the obligation holds on every trace of the evasion classes: `rename(process.executable)`, `option_chars`, `ps_abbrev`, `whitespace`, `cmd_insert`, `append_arg`, `path_alias`, `slow(2)`, `split_keys`. A class that rewrites one event is also a relation between two: `ps_abbrev(e, e2)` says that e2 is e respelled |
+| `carries(B, \|a, o\| F)` | every alert a has an occurrence o of B among its events for which F holds |
+| `OBLIGATION.robust_to(class, ...)` | the obligation holds on every trace of the evasion classes: `rename(process.executable)`, `option_chars`, `ps_abbrev`, `whitespace`, `cmd_insert`, `append_arg`, `path_alias`, `slow(2)`, `split_keys`. A class that rewrites one event is also a relation between two: `ps_abbrev(e, e2)` says that e2 is e respelled |
 
-**Behaviours nest.** Wherever a combinator takes a behaviour, any behaviour will do: a count of
-sequences, a sequence that ends in a threshold, an outlier among daily windows. An occurrence stands at
-its last event, or at its deadline, and overlapping occurrences that end at one event count once, so
-`count(guessed).within(1d) >= 3` means three guessed logons and not three ways to pair their failures.
+**Behaviours nest.** A combinator takes the names of behaviours, and any behaviour will do: a sequence that starts
+with a burst, a window of sequences, an outlier among daily windows. A `window` with no `.by` takes that of the
+combinator around it, and one with no `.within` its `.within`, each on its own. `carries` over an `any_of` reads what
+all its behaviours have.
 
-A step is named by its behaviour: in `carries` and `.filter`, `handler_written` and `o.fodhelper`
-are the events of those steps. A behaviour used twice in one sequence gets a second name in `spec`
-(`second_logon: logon`).
+**A count of patterns counts separate ones.** Where A is itself a pattern, `w.count()` is the largest number of
+occurrences that share no event. Seven failures in a minute are one burst of five and not three, and
+`window(guessed).within(1d).filter(|w| w.count() >= 3)` means three guessed logons.
+
+A step is named by its behaviour (`o.handler_written`). A behaviour used twice in one sequence gets a second
+name in `spec` (`second_logon: logon`).
 
 ### A.5 Obligations
 
@@ -1776,12 +1950,11 @@ An `ensures` entry holds when its formula is true on every trace that meets `req
 environment (section 8), on every platform block of the rule.
 
 An **occurrence** of a behaviour B is what B binds: for a one-event behaviour, the event; for a
-`sequence`, its steps by name (`o.handler_written`, `o.fodhelper`) with `o.events`, `o.first` and
-`o.last`, which bound its extent (for `not_then`, the extent ends at the deadline); for a threshold, the event at which it is reached (`o.at`) and the events it counts
-(`o.events`). Events reached inside B through an `exists`, `e.parent` or a context input are not
+`sequence`, its steps by name (`o.handler_written`, `o.fodhelper`); for a `window`, the window. `o.first` and
+`o.last` bound its extent (for `not_then`, the extent ends at the deadline). Events reached inside B through an `exists`, `e.parent` or a context input are not
 part of the occurrence unless B names them as a step.
 
-Most obligations take one of three shapes, with four allowances built in:
+Most obligations take one of three shapes, with five allowances built in:
 
 - `catches(B)`: every occurrence o of B that the block owes raises an alert for it. With a key, that is
   an alert with the same key and an event of its own between `o.first` and `o.last`, inclusive; with no
@@ -1789,9 +1962,11 @@ Most obligations take one of three shapes, with four allowances built in:
   step) and on the alert through its mappings: B's own `by`, or `.by(k)`. An alert need not hold o
   exactly, because engines report one of several overlapping occurrences: EQL replaces a pending
   sequence with a newer one, and a query that groups by host returns one row for all of them.
-- `only(B)`: every alert has an occurrence of B among its events, in some order of equal timestamps.
+- `only(B)`: every alert has an occurrence of B among its events, in some order of equal timestamps and some reading of
+  the four letters below. Two behaviours one rule covers go in one obligation, `exact(any_of(A, B))`: `only(A)` beside
+  `only(B)` would refute every alert for the other.
 - `exact(B)` is both. For a one-event behaviour it asks for an alert whose events contain the event.
-- `.strict()` drops the four allowances: `exact(B).strict()`.
+- `.strict()` drops the five allowances: `exact(B).strict()`.
 
 | Allowance | The block does not owe an occurrence | The report prints |
 |---|---|---|
@@ -1799,14 +1974,14 @@ Most obligations take one of three shapes, with four allowances built in:
 | suppression | whose alert was raised and then dropped in favour of an earlier one for the same key. If suppression groups by less than the contract's key, the occurrence of another key that it hides is owed | the period and the key |
 | ties | that stops being one when events with equal timestamps swap places | the engine's own order for ties, if it has one |
 | alert cap | in a run that reached the platform's or the rule's alert cap, unless the last alert carries the remaining rows, as Sentinel's 150th does | the cap, and that a flood can hide an occurrence |
+| letters | whose match turns on `İ` (U+0130), `ı` (U+0131), `ſ` (U+017F) or the Kelvin sign (U+212A), the only letters outside ASCII that a one-letter case mapping takes to an ASCII letter: engines disagree about them, and no rule means them | nothing, unless one decides a verdict |
 
-- `carries(f == expr)`: what an alert's value must be. `carries(user.name ==
-  handler_written.user.name)` says the alert names the account of the step `handler_written`. All the
-  values a contract states must come from one occurrence: a row that takes `max(WriteTime)` from one
+- `carries(B, |a, o| F)`: what an alert's values must be. `carries(bypass, |a, o| a.user.name ==
+  o.handler_written.user.name)` says the alert names the account that wrote the handler. All the
+  values one `carries` states must come from one occurrence: a row that takes `max(WriteTime)` from one
   bypass and `min(StartTime)` from another shows an analyst a pair that never happened.
 
-Anything else is a formula: `alerts.all(|a| a.severity == "high" ==> a.entities(Host).len() == 1)`,
-or with Verus's quantifier in a block, `forall|a: Alert| …`.
+Anything else is a formula: `alerts.all(|a| a.severity == "high" ==> a.entities(Host).len() == 1)`.
 
 **Implied obligations.** Every rule with a contract gets these without writing them, and the report
 lists each with its verdict like any other:
@@ -1826,24 +2001,23 @@ What the allowances cost is reported, never hidden. Where `span` is 0 (a look-ba
 interval), only occurrences that happen to fall inside one window are caught, and the report says
 that this is the claim proved.
 
-Two parts of `fidelity` relax the obligations, never silently. A `when` is a formula over one event
-`e`, or over an occurrence `o`, or the name of a definition:
+Two parts of `fidelity` relax the obligations, never silently, on the `platforms` they name. A `when` over `e`
+passes when **every** event of the occurrence or the alert passes it, so an attack that touches one lab host
+is not excused by it:
 
 - **A blind spot** with `when` exempts, in every `catches`-shaped obligation, the occurrences that
-  pass it. `when: o.first.timestamp.bin(20m) != o.last.timestamp.bin(20m)` declares the cost of
+  pass it; it may read the occurrence as `o`. `when: o.first.timestamp.bin(20m) != o.last.timestamp.bin(20m)` declares the cost of
   a query's tumbling bins against a sliding intent. If the rule alerts on such occurrences anyway, `blind_spot_stale` says so.
-- **A false positive** with `when` exempts, in every `only`-shaped obligation, the alerts whose
-  events or occurrence pass it: `when: build_tools.contains(e.process.parent.name.to_lowercase())`.
+- **A false positive** with `when` exempts, in every `only`-shaped obligation, the alerts that pass it; it may read the
+  alert as `a`, which has no occurrence to read. `when: build_tools.contains(e.process.parent.name.to_lowercase())`.
+  A platform that cannot see the event a `.without` rules out alerts too much there, so that gap is a false positive
+  of the platform.
 
 **Tuning.** An inline exclusion in a query is labelled with the false positive it tunes,
-`// @tuning: build agents`, or through `contract.labels` in languages with no comments (A.6). The prover checks that every row the
+`// @tuning: build agents`, or in the block's `contract.tuning` in languages with no comments (A.6). The prover checks that every row the
 labelled operator removes passes that false positive's `when`, else `exclusion_undeclared` with the trace the exclusion hides; `catches` then holds modulo
 that `when`. An RFC 0025 exclusion entry in the rule names its false positive the same way; one in
 `exclusions.toml` is a tenant's, and is reported beside that tenant's verdict.
-
-`accept: bounded` (or `unknown`, `depends`) is a waiver with `reason`, `owner` and
-`expires`: RFC 0039 may promote the block without a proof. It never accepts `refuted` and never
-changes the verdict.
 
 Some obligations need no authoring: `opentide prove --against REV` proves every block equivalent
 to the same block at a git revision, and `--same-as UUID` to another rule, or prints a trace on
@@ -1861,23 +2035,25 @@ in its first line, and RFC 0039 promotion asks a person to approve a weakened co
 ### A.6 Assertions and labels inside a query
 
 An assertion is an obligation about the rows at one stage of a query, as Verus checks an `assert`
-in the middle of a function. It is written in a comment on the line whose output it describes, and
-`rows` names those rows:
+in the middle of a function. It is written in a comment on the line where an operator ends, and
+`rows` names that operator's output:
 
 ```kusto
 writes
 | join kind=inner starts on Computer, SubjectUserName
-| where StartTime between (WriteTime .. WriteTime + 1h)   // @assert rows.all(|r| r.WriteTime <= r.StartTime)
+| where StartTime between (WriteTime .. WriteTime + 1h)   // @assert: rows.all(|r| r.WriteTime <= r.StartTime)
 ```
 
 A long assertion continues on the comment lines right below it, each indented further than
 `@assert`.
 
 A proved assertion is a fact the prover uses for everything downstream, which is how a long query
-is proved in parts. `// @name` labels a stage for a `when`, a summary or `query.value`; `//
-@tuning: NAME` labels an exclusion. SPL writes them in its comments (```` ```@assert …``` ````).
-Languages with no comment syntax (Lucene, Kibana KQL, Falco conditions, Exabeam, Datadog) label in the block,
-by the exact text of a clause, which must occur once in the parsed query:
+is proved in parts. `// @label: NAME` names a stage for an invariant, a `when`, a summary or `query.value`. `//
+@tuning: NAME` marks an exclusion: the largest operator or condition that lies whole on its line, without the
+`and` or `|` that joins it. A line that holds none, or two, is `label_unmatched`. SPL writes all three in its
+comments (```` ```@assert: …``` ````). Languages with no comment syntax (Lucene, Kibana KQL, Falco conditions,
+Exabeam, Datadog) say it in the block, by the exact text of a clause, which must occur once in the
+parsed query:
 
 ```yaml
 detection:
@@ -1886,6 +2062,8 @@ detection:
     contract:
       labels:
         health_checks: "not process.args:(/c and echo)"
+      tuning:
+        Echo health checks: "not process.args:(/c and echo)"
       asserts:
         health_checks: rows.all(|r| r.process.name == "cmd.exe")
 ```
@@ -1930,10 +2108,10 @@ contract:
     ti: Map<Ip, Indicator>                  # std's Indicator: active, valid_until
     prevalence: Map<String, int>            # entity graph and prevalence facts
     flagged: Model<Row, bool>               # an opaque verdict: ML job, anomaly detection
-    seen:                                   # maintained by another rule
-      type: Baseline<String, Set<String>>
-      from: 4b1e6c2a-8f3d-4e5a-9b0c-7d1e2f3a4b5c
+    seen: Baseline<String, Set<String>>     # maintained by another rule, named below
     geo: Geo                                # the platform's geo-IP
+  requires:
+    - seen.maintained_by("4b1e6c2a-8f3d-4e5a-9b0c-7d1e2f3a4b5c")
 ```
 
 Each block binds them to what its query reads, or the lowering infers the binding:
@@ -1941,38 +2119,41 @@ Each block binds them to what its query reads, or the lowering infers the bindin
 ```yaml
 detection:
   google_secops:
-    contract: { context: { watchlist: "%msgraph_watchlist_permissions" } }
+    contract: { bindings: { watchlist: "%msgraph_watchlist_permissions" } }
   sentinel:
-    contract: { context: { ti: ThreatIntelligenceIndicator, flagged: series_decompose_anomalies } }
+    contract: { bindings: { ti: ThreatIntelligenceIndicator, flagged: series_decompose_anomalies } }
 ```
 
 Formulas read them as values: `watchlist.contains(x)`, `ti[ip].active`, `prevalence[h] < 10`,
 `flagged(r)`. A `Model` is opaque: an obligation that depends on its verdict holds for every
 verdict or is `depends(flagged)`, and a summary may give it a shape (`flagged(r) ==> r.count >=
-2`). A `Baseline` with `from` links the input to the rule that maintains it, so the two are proved
+2`). `maintained_by` links an input to the rule that keeps it, so the two are proved
 together. A context bound to a constant in the query (a YARA string group, a `let` list) is
 instantiated, not quantified.
 
 **Summaries** say, once, what something in a query means when the prover should not or cannot read
-its body: macros, functions, data models, parsers. They sit in a library, or in a rule's
-`contract.summaries` for a macro only that rule uses.
+its body: macros, functions, data models, parsers. They sit in a library, by language, or in a
+block's `contract.summaries` for a macro only that rule uses. Each is named by the macro or function.
 
 ```yaml
 summaries:
-  - spl_datamodel: Endpoint.Processes          # a data model is a named source
-    source: Process
-    constraint: 'tag=process tag=report'
-    fields: { Processes.process_name: process.name, Processes.dest: host.name }
-  - spl_macro: '*_filter'                      # a tuning hook: empty here; tenants may only narrow it
-    tenant_hook: true
-  - kql_function: _Im_ProcessCreate            # an ASIM parser: read its body (needs the import below)
-    expand: catalog
-  - kql_function: series_decompose_anomalies
-    context: flagged                           # its verdicts are the context input `flagged`
-  - falco_macro: spawned_process
-    holds: e.evt.dir == "<" && (e.evt.r#type == "execve" || e.evt.r#type == "execveat")
-  - kql_function: IsShell
-    holds: result <==> win::shells.contains(path.basename().to_lowercase())
+  spl:
+    Endpoint.Processes:                        # a data model is a named source
+      source: Process
+      constraint: tag=process tag=report
+      fields: { Processes.process_name: process.name, Processes.dest: host.name }
+    "*_filter":                                # a tuning hook: empty here; tenants may only narrow it
+      tenant_hook: true
+  kql:
+    _Im_ProcessCreate:                         # an ASIM parser: read its body (needs the import below)
+      expand: catalog
+    series_decompose_anomalies:
+      context: flagged                         # its verdicts are the context input `flagged`
+    IsShell(path):
+      holds: result <==> win::shells.contains(path.basename().to_lowercase())
+  falco:
+    spawned_process(e):
+      holds: e.evt.dir == "<" && (e.evt.type == "execve" || e.evt.type == "execveat")
 ```
 
 | Kind | Meaning | Verdicts |
@@ -2048,8 +2229,8 @@ contract:
   proof:
     lemmas:                      # each a Verus proof fn, types inferred: proved for every argument,
       NAME(x, y): FORMULA        # then a fact
-    by:                          # Verus proof statements for one obligation, by its name or text
-      exact(B): |
+    by:                          # Verus proof statements for one obligation
+      exact(B): |                # the ensures entry's text
         assert(F);                       // proved under what precedes it, then a fact
         assert(F) by { STATEMENTS }      // proved with its own statements
         assert forall |x: T| F by { STATEMENTS }
@@ -2079,6 +2260,31 @@ contract:
   are for. Those are `contract_unsupported`.
 
 Appendix C.6 works an example.
+
+### A.12 What comes from where
+
+| Construct | Taken from | Meaning here |
+|---|---|---|
+| The rule as a function from a trace to alerts | design by contract (Eiffel, Dafny, Verus) | what a contract describes |
+| Every formula: operators and their precedence, `==>`, `<==>`, `forall\|x\|`, `exists`, closures, `is`, `if`/`else`, `let` | Verus's specification expressions; the parser is tested against `verus_syn`, Verus's own parser | definitions, assumptions, obligations, assertions |
+| `spec` entries, `requires`, `ensures` | Verus `spec fn`, `requires`, `ensures` | definitions (the YAML key is the `spec fn`'s name), assumptions about the data, obligations |
+| Method names: `to_lowercase`, `starts_with`, `ends_with`, `contains`, `trim`, `split`, `len`, `any`, `all`, `filter`, `map` | Rust's standard library | strings, lists and sets |
+| Options as methods: `.within(1h)`, `.by(host.name)` | Rust's builder pattern | a combinator's options, in place of named arguments |
+| Durations `30s`, `5m`, `1h`, `14d` | Verus's suffixed literals (`5int`, `3nat`) | one token, as Rust lexes it |
+| `// @assert:` in a query | Verus `assert` | an obligation about the rows at a stage of the query |
+| `proof`: `lemmas`, `by` blocks (`assert`, `assert … by`, `if`/`else`, lemma calls), `invariants` | Verus proof blocks and `proof fn`s; Dafny's loop invariants | hints an agent writes: decided before they are used, never part of the meaning |
+| `catches`, `only`, `exact` | completeness and soundness of a detector | the three shapes most obligations take |
+| `a.events`: the events behind a value | why-provenance (Green, Karvounarakis and Tannen, PODS 2007) | which events produced an alert or a row |
+| `runs`, `span`, `alerts.unsuppressed` | the scheduled-query model of SIEMs; RFC 0023's alert model | the schedule and suppression as values |
+| `context` inputs | Verus `uninterp spec fn`; CodeQL models as data | lookups, lists, entity facts, models: quantified over, never assumed |
+| Obligations over two blocks, two versions or two traces | 2-safety hyperproperties; translation validation; SQL equivalence (VeriEQL, QED) | `alerts[block]`, `--against`, `--same-as` |
+| Combinators: `sequence`, `window`, `first_seen` | EQL sequences, ES\|QL `STATS`, Elastic new terms, Datadog's detection methods, Sigma's correlations | readable shorthands the prover recognises |
+| `fidelity.*.when`, `// @tuning:` | RFC 0012's `fidelity`; RFC 0025's exclusions | the imprecision and gaps a proof accepts, stated |
+| Printed witnesses | SV-COMP's correctness and violation witnesses | traces the prover prints; never stored |
+| Implied obligations | Rust's type system: guarantees nobody writes | every block, alert provenance, non-vacuity, tuning |
+| Roles (`principal`, `target`, `src`, `observer`) | Google UDM, OCSF actor and target, Sigma's field taxonomy | who did what to whom, on any platform |
+| Field names | ECS, which OpenTelemetry is merging into its semantic conventions | the Tide event model, bound to each platform's columns |
+| The meaning of every formula | MFOTL with aggregation (MonPoly, VeriMon), stated as Verus `spec` functions in `opentide-semantics` | first-order logic over a finite timed trace |
 
 ## Appendix B: the MIR in detail
 
@@ -2167,10 +2373,10 @@ obligation  forall o: occurrence of bypass, owed(o), !excluded(o)
               ==> exists a in alerts: a.host.name == o.last.host.name
                     && a.user.name == o.last.user.name
                     && a has an event in [o.first, o.last]
-            // owed: the four allowances; excluded: "Purple team replays"
+            // owed: the five allowances; excluded: "Purple team replays"
 
 plan    Sequence { by: [ host.name, user.name ], missing key: drop,
-                   ties: not owed, maxspan: 3600s inclusive, until: none }
+                   ties: not owed, maxspan: 3600s inclusive, without: none }
         ├─ step 1: Filter(handler_written) └─ Source(registry)
         └─ step 2: Filter(fodhelper)       └─ Source(process)
 
@@ -2240,7 +2446,7 @@ precondition that asks for an event ("every process has a recorded parent") keep
 |---|---|---|
 | `Source`, filters, projections, parsing, `FlatMap`, `Union`, `Let` | all | none |
 | inner `Join`, `Sequence`, `Lineage`, `Path` | keys, events | keys: every step or side is equal on the contract's key |
-| anti and outer `Join`, `Absence`, `until`, `not_then`, "at most n", `arg_max`, `TopK` of n rows, `innerunique` | keys, events | the graph of witnesses has no cycle; a top-n row keeps the n rows ranked above it |
+| anti and outer `Join`, `Absence`, `without`, `not_then`, "at most n", `arg_max`, `TopK` of n rows, `innerunique` | keys, events | the graph of witnesses has no cycle; a top-n row keeps the n rows ranked above it |
 | `Reduce` and `InlineReduce` with counts, `dcount`, sums; `Fill` | keys, counts | the plan fixes the time regions, or the covering lemma applies |
 | `avg`, `stdev`, `var`, z-scores, `gaps` | keys, counts | through moments; percentiles and medians over groups of any size stay bounded |
 | `Window` over the last n rows or the last d | keys, counts | as `Reduce`: its state would be the whole window, so it never folds as history |
@@ -2312,13 +2518,13 @@ contract:
       e.process.command_line.ps_arg("EncodedCommand")
         .base64_decode().utf16le_decode(),
       e.process.command_line)
+    # respelling a parameter keeps the alert
+    respelling_alerts: forall|e, e2| ps_abbrev(e, e2)
+      && alerts.any(|a| a.events.contains(e))
+      ==> alerts_on(trace.without(e).with(e2))
+            .any(|b| b.events.contains(e2))
   ensures:
-    - name: respelling a parameter keeps the alert
-      holds: |
-        forall|e: Event, e2: Event| ps_abbrev(e, e2)
-          && alerts.any(|a| a.events.contains(e))
-          ==> alerts_on(trace.without(e).with(e2))
-                .any(|b| b.events.contains(e2))
+    - respelling_alerts
 detection:
   sentinel:
     query: |
@@ -2331,7 +2537,7 @@ detection:
             base64_decode_tostring(substring(encodedCommand, 0,
               strlen(encodedCommand)
                 - (strlen(encodedCommand) % 8))))
-          // @assert rows.all(|r| r.events.all(|e|
+          // @assert: rows.all(|r| r.events.all(|e|
           //   r.decodedCommand == script(e)))
         | extend EfectiveCommand = iff(isnotempty(encodedCommand),
             decodedCommand, CommandLine)
@@ -2350,8 +2556,8 @@ contract:
   spec:
     failed(f): f is Authentication && f.event.outcome == "failure"
     sprayed(s): s is Authentication && s.event.outcome == "success"
-      && distinct(failed, user.name).by(source.ip)
-           .within(30m).at(s) >= 10
+      && window(failed).by(source.ip).within(30m)
+           .at(s).distinct(user.name) >= 10
   ensures:
     - catches(sprayed).by(source.ip)
     - only(sprayed)
@@ -2374,12 +2580,13 @@ Noise: a later event cannot take an alert away.
 
 ```yaml
 contract:
+  spec:
+    # a later sign-in cannot take an alert away
+    alerts_stay: forall|e| alerts.all(|a|
+      alerts_on(trace.with(e))
+        .any(|b| b.user.name == a.user.name))
   ensures:
-    - name: a later sign-in cannot take an alert away
-      holds: |
-        forall|e: Event| alerts.all(|a|
-          alerts_on(trace.with(e))
-            .any(|b| b.user.name == a.user.name))
+    - alerts_stay
 detection:
   sentinel:
     query: |
@@ -2401,20 +2608,20 @@ contract:
   spec:
     recon(e): |
       let n = e.process.name.to_lowercase();
-      let c = e.process.command_line;
+      let c = e.process.command_line.to_lowercase();
       e is Process
         && ["mobsync.exe", "explorer.exe"]
           .contains(e.process.parent.name.to_lowercase())
-        && (n == "net.exe" && c.has_all(["view", "/all"])
-          || n == "whoami.exe" && c.has("/all")
+        && (n == "net.exe" && c.contains_all_words(["view", "/all"])
+          || n == "whoami.exe" && c.contains_word("/all")
           || n == "nslookup.exe"
-            && c.has_all(["querytype=ALL", "timeout=10"])
-          || n == "netstat.exe" && c.has("-nao")
-          || n == "arp.exe" && c.has("-a")
-          || n == "ping.exe" && c.has("-t")
+            && c.contains_all_words(["querytype=all", "timeout=10"])
+          || n == "netstat.exe" && c.contains_word("-nao")
+          || n == "arp.exe" && c.contains_word("-a")
+          || n == "ping.exe" && c.contains_word("-t")
             && c.ends_with("127.0.0.1"))
-    burst: distinct(recon, process.command_line)
-      .by(host.id).within(5m) >= 3
+    burst: window(recon).by(host.id).within(5m)
+      .filter(|w| w.distinct(process.command_line) >= 3)
   ensures:
     - exact(burst).by(host.name)
 detection:
@@ -2480,7 +2687,7 @@ rule:
   contract:
     spec:
       written(e): e is File && e.event.code == "5145"
-      flood: window(written).by((host.name, user.name, source.ip)).tumbling(5m)
+      flood: window(written).by(host.name, user.name, source.ip).tumbling(5m)
         .filter(|w| w.count() >= 1000)
     ensures:
       - catches(flood)
@@ -2517,8 +2724,9 @@ rule:
     spec:
       failed(e): e is Authentication && e.event.code == "4625"
       logon(e): e is Authentication && e.event.code == "4624"
-      guessed: sequence(count(failed) >= 5, logon).by(user.name).within(1h)
-      streak: sequence(count(failed) >= 5, logon).by(user.name).without(logon)
+      five: window(failed).filter(|w| w.count() >= 5)
+      guessed: sequence(five, logon).by(user.name).within(1h)
+      streak: sequence(five, logon).by(user.name).without(logon)
     ensures:
       - catches(guessed)
       - only(streak)
@@ -2584,20 +2792,21 @@ rule:
   contract:
     spec:
       outside(e): e is Api && present(e.user_agent.original)
-        && !e.user.id.has_any(["@onmicrosoft.com", "@microsoft.com", "Unknown"])
-        && !e.user_agent.original.has_any(["Gecko", "WebKit", "Presto", "Trident", "EdgeHTML", "Blink"])
-      unseen(e, from, to): |
-        !trace.any(|p| p is Api && p.user_agent.original == e.user_agent.original
-          && from < e.timestamp - p.timestamp <= to)
-      first_use(e): outside(e) && unseen(e, 0s, 14d)
-      unfamiliar(e): outside(e) && unseen(e, 1h, 13d + 23h)
+        && !e.user.id.to_lowercase()
+          .contains_any_word(["@onmicrosoft.com", "@microsoft.com", "unknown"])
+        && !e.user_agent.original.to_lowercase()
+          .contains_any_word(["gecko", "webkit", "presto", "trident", "edgehtml", "blink"])
+      seen(e, from, to): trace.any(|p| p is Api && p.user_agent.original == e.user_agent.original
+        && from < e.timestamp - p.timestamp <= to)
+      first_use(e): outside(e) && !seen(e, 0s, 14d)
+      unfamiliar(e): outside(e) && !seen(e, 1h, 13d + 23h)
+      # the address is the latest one behind the alert
+      latest_address: alerts.all(|a| a.events.any(|e| e.source.ip == a.row.LatestIP
+        && a.events.all(|x| x.timestamp <= e.timestamp)))
     ensures:
       - catches(first_use)
       - only(unfamiliar)
-      - name: the address is the latest one behind the alert
-        holds: |
-          alerts.all(|a| a.events.any(|e| e.source.ip == a.row.LatestIP
-            && a.events.all(|x| x.timestamp <= e.timestamp)))
+      - latest_address
   detection:
     sentinel:
       query: |
@@ -2621,7 +2830,7 @@ sentinel  catches(first_use)                               proved    certified  
             the missed use, and one earlier use to block its alert
           only(unfamiliar)                                 proved    certified   folds to 2 events
             one event of the alert, and one earlier use that would explain it
-          the address is the latest one behind the alert   refuted   certified   folds to 2 events
+          latest_address                                   refuted   certified   folds to 2 events
   0s    api   user.id=u1 user_agent.original=a1 source.ip=9.9.9.9
   60s   api   user.id=u1 user_agent.original=a1 source.ip=10.0.0.9
         LatestIP is 9.9.9.9: arg_max(ClientIp, TimeGenerated) returns the greatest ClientIp
@@ -2656,7 +2865,8 @@ rule:
     spec:
       failed(e): e is Authentication && e.event.code == "4625"
       logon(e): e is Authentication && e.event.code == "4624"
-      guessed: sequence(count(failed) >= limits[user.name], logon).by(user.name).without(logon)
+      enough: window(failed).filter(|w| w.count() >= limits[w.last.user.name])
+      guessed: sequence(enough, logon).by(user.name).without(logon)
     requires:
       - limits.values().all(|n| n >= 1)
     ensures:
@@ -2676,7 +2886,7 @@ rule:
                   held = s.score,
                   score = iff(EventID == 4625, s.score + s.streak + 1, 0),
                   streak = iff(EventID == 4625, s.streak + 1, 0);
-              )  // @scored
+              )  // @label: scored
           )
         | lookup (_GetWatchlist('AccountLimits') | project TargetAccount, Limit = tolong(Limit))
             on TargetAccount
@@ -2707,24 +2917,21 @@ Each of these is one definition, over real shapes of attack:
 contract:
   spec:
     # lateral movement: 3 to 6 logons, each from the host the last one reached
-    spread: |
-      chain(logon).link(|x, y| y.source.ip == x.destination.ip && y.user.name == x.user.name)
-        .hops(3, 6).within(4h)
+    spread: chain(logon).link(|x, y| y.source.ip == x.destination.ip)
+      .hops(3, 6).by(user.name).within(4h)
     # beaconing: 20 connections or more, at nearly equal gaps
-    beacon: |
-      window(outbound).by((source.ip, destination.ip)).within(24h)
-        .filter(|w| w.count() >= 20 && 10 * w.gaps().stdev() <= w.gaps().avg())
+    beacon: window(outbound).by(source.ip, destination.ip).within(24h)
+      .filter(|w| w.count() >= 20 && 10 * w.gaps().stdev() <= w.gaps().avg())
     # something that should have followed and did not
-    unapproved: created.not_then(approved, 1h).by(user.target.name)
+    unapproved: created.not_then(approved).within(1h).by(user.target.name)
     # a campaign: three guessed logons from one address in a day
-    campaign: count(guessed).by(source.ip).within(1d) >= 3
+    campaign: window(guessed).by(source.ip).within(1d).filter(|w| w.count() >= 3)
     # a user far above their department that day
     daily: window(download).by(user.name).tumbling(1d)
     hoarder: outlier(daily, |w| w.count()).peers(user.department).sigma(3)
     # risk from other rules' alerts: enough score, over several tactics
-    risky: |
-      window(risk).by(risk.object).within(24h)
-        .filter(|w| w.sum(risk.score) >= 100 && w.distinct(threat.tactic.id) >= 3)
+    risky: window(finding).by(risk.object).within(24h)
+      .filter(|w| w.sum(risk.score) >= 100 && w.distinct(threat.tactic.id) >= 3)
 ```
 
 | Behaviour | Folds | What a wrong query trips on |

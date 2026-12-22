@@ -1,0 +1,16 @@
+{
+  "method": "PUT",
+  "path": "/api/data/threat_intelligence/YaraFile/00000000-0000-4000-8003-000000000432/",
+  "body": {
+    "id": "00000000-0000-4000-8003-000000000432",
+    "name": "HarfangLab YARA rule on two systems",
+    "content": "import \"math\"\n\nrule harfanglab_yara_rule_on_two_systems {\n    meta:\n        id = \"00000000-0000-4000-8003-000000000432\"\n        title = \"HarfangLab YARA rule on two systems\"\n        description = \"HarfangLab YARA rule in the decomposed form, for Windows and Linux, with\\na numeric score and no strings (platform::harfanglab::1.0, 1.14).\\n\"\n        author = \"\"\n        date = \"2026-12-22\"\n        modified = \"2026-12-22\"\n        tags = \"attack.defense_evasion;attack.t1027\"\n        context = \"file.pe,file.elf,memory\"\n        os = \"Windows,Linux\"\n        arch = \"x64\"\n        classification = \"packer\"\n        score = 100\n        confidence = \"moderate\"\n    condition:\n        math.entropy(0, filesize) > 7.9\n}",
+    "source_id": "66666666-7777-4888-9999-aaaaaaaaaaaa",
+    "global_state": "block",
+    "hl_status": "stable",
+    "block_on_agent": true,
+    "quarantine_on_agent": false,
+    "rule_confidence_override": "moderate",
+    "rule_level_override": "critical"
+  }
+}
