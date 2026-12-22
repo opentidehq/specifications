@@ -35,8 +35,8 @@ CODES = {
     "sigma_invalid_regex": "error; warning for constructs outside the appendix",
     "sigma_invalid_cidr": "error",
     "sigma_comparison_decimal": "error (`harfanglab` only)",
-    "sigma_aggregation": "error / warning",
-    "sigma_modifier_unsupported": "warning (`harfanglab` only)",
+    "sigma_aggregation": "error; warning under `harfanglab` for an aggregation other than `count()`",
+    "sigma_modifier_unsupported": "error (`harfanglab` only)",
     "sigma_unknown_logsource": "hint / warning",
     "sigma_unknown_field": "hint / warning",
     "sigma_unused_identifier": "warning",
@@ -47,15 +47,23 @@ CODES = {
 BY_DIALECT = {"sigma_aggregation", "sigma_unknown_logsource", "sigma_unknown_field"}
 HARFANGLAB_ONLY = {"sigma_modifier_unsupported", "sigma_comparison_decimal"}
 # Codes with a warning form ("error; warning for ..."): a `.warning.sigma` fixture shows it.
-WARNING_FORM = {"sigma_missing_attribute", "sigma_attribute_type", "sigma_modifier_combination", "sigma_invalid_regex"}
+WARNING_FORM = {
+    "sigma_missing_attribute", "sigma_attribute_type", "sigma_modifier_combination", "sigma_invalid_regex",
+    "sigma_aggregation",
+}
 # The pySigma exceptions: fixtures where the engine reports an error and pySigma loads, or the reverse.
-ORACLE_LOADS_BUT_ERROR = {"sigma_duplicate_key.standard.sigma"}
-ORACLE_REFUSES_BUT_NOT_ERROR = {"sigma_aggregation.harfanglab.sigma"}
+# A modifier outside HarfangLab's list is an error because the tenant refuses the rule; pySigma has no dialect.
+ORACLE_LOADS_BUT_ERROR = {"sigma_duplicate_key.standard.sigma", "sigma_modifier_unsupported.harfanglab.sigma"}
+# An aggregation other than `count()` is a warning under `harfanglab`; pySigma refuses every aggregation.
+ORACLE_REFUSES_BUT_NOT_ERROR = {"sigma_aggregation.harfanglab.warning.sigma"}
+# Valid fixtures of the `harfanglab` dialect that pySigma refuses: its upper-case `AND` and `OR`.
+VALID_ORACLE_REFUSES = {"upper-case-keywords.harfanglab.sigma"}
 # Error-severity codes whose first fixture is an error: pySigma must refuse it.
 ERROR_CODES = {
     "sigma_parse_error", "sigma_duplicate_key", "sigma_missing_attribute", "sigma_attribute_type",
     "sigma_unknown_identifier", "sigma_pattern_matches_none", "sigma_unknown_modifier",
     "sigma_modifier_combination", "sigma_invalid_regex", "sigma_invalid_cidr", "sigma_aggregation",
+    "sigma_modifier_unsupported",
 }
 # The HighlightSpec legend, opentide's highlights/spec.toml (0.3.3).
 HIGHLIGHT_LEGEND = {
@@ -105,7 +113,7 @@ def _diagnostic_rows() -> list[list[str]]:
 class SpecShapeTests(unittest.TestCase):
     def test_frontmatter(self) -> None:
         front = _read(SPEC).split("---", 2)[1]
-        for line in ("spec: language-sigma", 'version: "1.1"', "schema_id: null", "status: draft", "supersedes: null"):
+        for line in ("spec: language-sigma", 'version: "1.3"', "schema_id: null", "status: draft", "supersedes: null"):
             self.assertIn(f"\n{line}\n", front)
 
     def test_sections_in_order(self) -> None:
@@ -235,25 +243,27 @@ class HarfangLabCatalogueTests(unittest.TestCase):
     def test_counts(self) -> None:
         pairs = self._catalogue()
         by_product = {p: sum(1 for (q, _) in pairs if q == p) for p in ("windows", "linux", "macos")}
-        self.assertEqual(by_product, {"windows": 37, "linux": 12, "macos": 6})
-        self.assertEqual(len(pairs), 55)
-        self.assertEqual(sum(len(v) for v in pairs.values()), 740)
-        self.assertEqual(len({f for v in pairs.values() for f in v}), 416)
+        self.assertEqual(by_product, {"windows": 45, "linux": 13, "macos": 6})
+        self.assertEqual(len(pairs), 64)
+        self.assertEqual(sum(len(v) for v in pairs.values()), 745)
+        self.assertEqual(len({f for v in pairs.values() for f in v}), 420)
         for key, fields in pairs.items():
             with self.subTest(pair=key):
                 self.assertEqual(len(fields), len(set(fields)), "no field twice in a category")
 
     def test_the_spec_names_the_counts(self) -> None:
         text = _read(HARFANGLAB)
-        self.assertIn("55 pairs and 740 field entries", text)
+        self.assertIn("64 pairs, 745 field entries, and 5 field families", text)
         spec = _read(SPEC)
-        self.assertIn("55 (product, category) pairs, 740 field entries across them, and 21 modifiers", spec)
+        self.assertIn("64 (product, category) pairs, 745 field entries across them, 5 field families, and 22 modifiers", spec)
 
     def test_modifiers(self) -> None:
         text = _read(HARFANGLAB)
         section = _section(text, "#### Modifiers", "### Sigma catalogue")
         listed = re.findall(r"`(\w+)`", section.split("\n\n")[2])
         self.assertEqual(listed, MODIFIERS_21)
+        # HarfangLab's own 22nd modifier, outside the specification's table.
+        self.assertIn("a 22nd, its own `version`", section)
         outside = {"neq", "i", "m", "s", "minute", "hour", "day", "week", "month", "year"}
         for name in outside:
             self.assertIn(f"`{name}`", section)
@@ -277,12 +287,12 @@ class HarfangLabCatalogueTests(unittest.TestCase):
 
 class IndexTests(unittest.TestCase):
     def test_spec_index_llms_site_and_rfcs(self) -> None:
-        self.assertIn("| Sigma language | 1.1 | — | draft | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |", _read(ROOT / "SPECS.md"))
-        self.assertIn("| HarfangLab platform | 1.11 |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| Sigma language | 1.3 | — | draft | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| HarfangLab platform | 1.12 |", _read(ROOT / "SPECS.md"))
         self.assertIn("specs/languages/sigma-1.0.md", _read(ROOT / "llms.txt"))
         self.assertIn("specs/languages/sigma-1.0", json.loads(_read(ROOT / "site" / "meta.json"))["pages"])
         self.assertIn("| [0036](0036-sigma-language.md) | Sigma language and its HarfangLab dialect | draft |", _read(ROOT / "rfcs" / "README.md"))
-        self.assertIn('version: "1.11"', _read(HARFANGLAB))
+        self.assertIn('version: "1.12"', _read(HARFANGLAB))
         self.assertIn("| 1.10 | 2026-12-19 |", _read(HARFANGLAB))
         self.assertNotIn("Sigma: not checked.", _read(HARFANGLAB))
 
@@ -323,7 +333,11 @@ class OracleTests(unittest.TestCase):
     def test_valid_fixtures_load(self) -> None:
         for path in _fixtures("valid"):
             with self.subTest(path=path.name):
-                self.assertIsNone(_pysigma_verdict(path))
+                verdict = _pysigma_verdict(path)
+                if path.name in VALID_ORACLE_REFUSES:
+                    self.assertIsNotNone(verdict)
+                else:
+                    self.assertIsNone(verdict)
 
     def test_invalid_fixtures(self) -> None:
         for path in _fixtures("invalid"):

@@ -1,6 +1,6 @@
 ---
 spec: platform-harfanglab
-version: "1.11"
+version: "1.12"
 schema_id: platform::harfanglab::1.0
 status: normative
 supersedes: null
@@ -14,7 +14,7 @@ supersedes: null
 
 A YARA block is written either as a whole YARA text (`yara.signature`, a [`YaraSignature`](../languages/yara-1.0.md#yarasignature)) or in the decomposed form (`meta`, `strings`, `condition`, `imports`) that deploy assembles into one rule. Both are checked offline against the [YARA language](../languages/yara-1.0.md) under the [HarfangLab profile](#yara-profile).
 
-A Sigma block is checked offline against the [Sigma language](../languages/sigma-1.0.md) under its `harfanglab` dialect: Sigma specification 2.1.0, HarfangLab's [21 modifiers](#modifiers), and its closed [catalogue](#sigma-catalogue) of products, categories, and fields. Departures from the vendor's catalogue are warnings, because HarfangLab publishes no parser ([RFC 0036](../../rfcs/0036-sigma-language.md)).
+A Sigma block is checked offline against the [Sigma language](../languages/sigma-1.0.md) under its `harfanglab` dialect: Sigma specification 2.1.0, HarfangLab's [22 modifiers](#modifiers), and its closed [catalogue](#sigma-catalogue) of products, categories, and fields. Departures from the vendor's catalogue are warnings, because HarfangLab publishes no parser ([RFC 0036](../../rfcs/0036-sigma-language.md)); what the tenant refuses, a modifier outside the list and a `count()` aggregation, is an error.
 
 Shared fields are defined in [platforms](index.md#shared-platform-block).
 
@@ -28,7 +28,7 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 - A block MUST satisfy every [constraint](#constraints), reported with its code.
 - `sigma`, assembled as [the document deploy sends](#the-assembled-document), MUST be checked against the [Sigma language](../languages/sigma-1.0.md) under its `harfanglab` dialect. Its errors fail static validation; its warnings do not. A diagnostic MUST be reported on the [block field it comes from](#where-a-diagnostic-is-reported).
 - A selection is one AND map. Entries of `selections` with the same `name` MUST merge into one map, and the same `field` with the same `modifiers` twice under one `name` MUST be `sigma_duplicate_key`, an error.
-- A modifier the Sigma specification has and the [list of 21](#modifiers) lacks MUST be a warning (`sigma_modifier_unsupported`), not an error. A `product`, `category`, or field outside the [catalogue](#sigma-catalogue) MUST be a warning, not an error.
+- A modifier the Sigma specification has and the [list of 22](#modifiers) lacks MUST be an error (`sigma_modifier_unsupported`): the tenant refuses the rule. A `count()` aggregation after the condition MUST be the error `sigma_aggregation`; another aggregation MUST be its warning. A `product`, `category`, or field outside the [catalogue](#sigma-catalogue) MUST be a warning, not an error.
 - `yara.signature`, and the rule the decomposed form assembles, MUST be checked against the [YARA language](../languages/yara-1.0.md) under the [HarfangLab profile](#yara-profile). Its errors fail static validation; its warnings do not.
 - `action` SHOULD be `Alert`, `Alert & Block`, or `Alert, Block & Quarantine`. Any other string deploys as `alert`.
 - `maturity` SHOULD be `Stable`, `Testing`, or `Experimental`. Any other string deploys as `experimental`.
@@ -111,9 +111,9 @@ A `sigma` object is Sigma ([sigma-1.0](../languages/sigma-1.0.md)), checked offl
 
 | Question of #68 | Answer |
 |-----------------|--------|
-| The Sigma version `condition` follows | **Sigma specification 2.1.0** (2025-08-02, public domain): the [condition grammar](../languages/sigma-1.0.md#condition-grammar) with `or`, `and`, `not`, `1 of`, `all of`, `them`, and parentheses. Sigma 1 aggregation (`selection \| count() > 5`, `near`) was removed in 2.0; whether HarfangLab accepts it is not published, so it is the warning `sigma_aggregation`. |
-| The modifiers, and whether the list is closed | The [21 modifiers](#modifiers) below. The list is closed for warnings, not for errors: a modifier the Sigma specification has and the list lacks is the warning `sigma_modifier_unsupported`; a word in neither is the error `sigma_unknown_modifier`. |
-| The `logsource` pairs and the fields per category | Not free. A `product` (`windows`, `linux`, `macos`) and a `category` are required, a category belongs to a product, and each (product, category) pair has its own fields: 55 pairs and 740 field entries, in the [catalogue](#sigma-catalogue). A value outside it is a warning (`sigma_unknown_logsource`, `sigma_unknown_field`). |
+| The Sigma version `condition` follows | **Sigma specification 2.1.0** (2025-08-02, public domain): the [condition grammar](../languages/sigma-1.0.md#condition-grammar) with `or`, `and`, `not`, `1 of`, `all of`, `them`, and parentheses. Sigma 1 aggregation (`selection \| count() > 5`, `near`) was removed in 2.0. The tenant refuses `count()`, so it is the error `sigma_aggregation`; whether HarfangLab accepts the other aggregations is not published, so they are its warning. |
+| The modifiers, and whether the list is closed | The [22 modifiers](#modifiers) below. The list is closed: a modifier the Sigma specification has and the list lacks is the error `sigma_modifier_unsupported`, since the tenant refuses the rule; a word in neither is the error `sigma_unknown_modifier`. |
+| The `logsource` pairs and the fields per category | Not free. A `product` (`windows`, `linux`, `macos`) and a `category` are required, a category belongs to a product, and each (product, category) pair has its own fields: 64 pairs, 745 field entries, and 5 field families, in the [catalogue](#sigma-catalogue). A value outside it is a warning (`sigma_unknown_logsource`, `sigma_unknown_field`). |
 | Whether a selection is one AND map | **Yes.** A selection is one map of fields, all of which must match. There are no OR lists of maps and no keyword selections: an OR of tests is several selections combined in `condition`, or a list `value` of one field. |
 
 #### The assembled document
@@ -147,27 +147,31 @@ Each diagnostic of the document maps back onto the block field it comes from. A 
 
 #### Modifiers
 
-HarfangLab's 21 modifiers, in the order its documentation lists them:
+HarfangLab's 21 modifiers of the Sigma specification, in the order its documentation lists them:
 
 `all`, `base64`, `base64offset`, `cased`, `cidr`, `contains`, `endswith`, `exists`, `expand`, `fieldref`, `gt`, `gte`, `lt`, `lte`, `re`, `startswith`, `utf16`, `utf16le`, `utf16be`, `wide`, `windash`.
 
-The Sigma specification 2.1.0 has ten modifiers outside the list; each is `sigma_modifier_unsupported` under this dialect: `neq`, the regular-expression flags `i`, `m`, and `s` (and pySigma's long names `ignorecase`, `multiline`, `dotall`), and the time modifiers `minute`, `hour`, `day`, `week`, `month`, and `year`.
+HarfangLab 6.3 adds a 22nd, its own `version`, which is not the Sigma specification's: with `lt`, `lte`, `gt`, or `gte` it compares the values as version numbers (`AgentVersion|gte|version: 3.2.1`). A comparison beside it takes a version, as a string or a number, not only a number ([sigma-1.0](../languages/sigma-1.0.md#value-modifiers)), and a decimal beside it is a version, not `sigma_comparison_decimal`. Which values the tenant refuses there is not yet known ([opentidehq/opentide#4303](https://github.com/opentidehq/opentide/issues/4303)). Under the `standard` dialect it is `sigma_unknown_modifier`.
+
+The Sigma specification 2.1.0 has ten modifiers outside the list; each is the error `sigma_modifier_unsupported` under this dialect: `neq`, the regular-expression flags `i`, `m`, and `s` (and pySigma's long names `ignorecase`, `multiline`, `dotall`), and the time modifiers `minute`, `hour`, `day`, `week`, `month`, and `year`. A tenant refusal was observed for `re|i` ([opentidehq/opentide#4203](https://github.com/opentidehq/opentide/issues/4203)); the other nine are refused because HarfangLab's list is closed, not observed one by one, so a tenant that accepts one of them is a known risk.
 
 The modifiers a selection takes, and what they do, are the specification's ([sigma-1.0](../languages/sigma-1.0.md#value-modifiers)); the modifier checks apply as written there, so `re` and `cidr` stay first.
 
 ### Sigma catalogue
 
-The pairs and fields of the `harfanglab` dialect. A field name is matched exactly, case included (`Imphash` is a field and `imphash` is not). The tables hold the names only: the field descriptions that HarfangLab's console shows are in opentide's catalogue (`data/catalogs/sigma/harfanglab.toml`, with the EUPL-1.2 notice of its source) and serve hover and completion; they are not copied here. A category's fields are the fields of its pair alone: a name valid for `file_create` is not valid for `file_write` unless that row lists it. The catalogue is a transcription of HarfangLab's documentation as of opentidehq/coretide commit `dd66cb3` (2026-09-09), and a field HarfangLab adds later is a warning here until the catalogue follows.
+The pairs and fields of the `harfanglab` dialect. A field name is matched exactly, case included (`Imphash` is a field and `imphash` is not). The tables hold the names only: the field descriptions that HarfangLab's console shows are in opentide's catalogue (`data/catalogs/sigma/harfanglab.toml`, with the EUPL-1.2 notice of its source) and serve hover and completion; they are not copied here. A category's fields are the fields of its pair alone, plus its [field families](#sigma-catalogue): a name valid for `file_create` is not valid for `file_write` unless that row lists it or a family covers it. The catalogue is a transcription of HarfangLab's documentation as of opentidehq/coretide commit `dd66cb3` (2026-09-09, the repository is archived), with HarfangLab 6.3's additions that are known: 9 categories, 5 fields, and the 5 field families. A field HarfangLab adds later is a warning here until the catalogue follows.
 
 There are 3 products. A `service` in `logsource` is not part of the catalogue and is not checked.
 
+Five **field families** add the fields HarfangLab sends with every event of a category that has fields of its own: a name valid for such a category is one its row lists, or one that starts with a family's prefix: `Process` (the process the event comes from), `ProcessParent`, `ProcessGrandparent`, `Session` (its logon session), and `Agent` (the agent that reported it), as in `ProcessParentImage` or `AgentVersion`. The families' members are not listed: HarfangLab 6.3 documents them, and their transcription is pending. A category with no fields of its own (the rows below that say so) is not checked at all.
+
 #### Windows (`product: windows`)
 
-37 categories.
+45 categories.
 
 | Category | Fields |
 |----------|--------|
-| `process_creation` | `CommandLine`, `Company`, `CurrentDirectory`, `Description`, `GrandparentImage`, `GrandparentIntegrityLevel`, `GrandparentCommandLine`, `Image`, `ImageDriveType`, `Imphash`, `IntegrityLevel`, `InternalName`, `FileVersion`, `LegalCopyright`, `LogonId`, `md5`, `OriginalFileName`, `ParentImage`, `ParentCommandLine`, `ParentIntegrityLevel`, `Product`, `ProductVersion`, `sha1`, `sha256`, `User`, `UserSID`, `Signed`, `Signature`, `SignatureStatus`, `Ancestors`, `StackTrace`, `MinimalStackTrace`, `LnkLinked`, `LnkPath`, `LnkDriveType`, `IsFileObjectTransacted`, `AuthentihashSha1`, `AuthentihashSha256` |
+| `process_creation` | `CommandLine`, `Company`, `CurrentDirectory`, `Description`, `GrandparentImage`, `GrandparentIntegrityLevel`, `GrandparentCommandLine`, `Image`, `ImageDriveType`, `Imphash`, `IntegrityLevel`, `InternalName`, `FileVersion`, `LegalCopyright`, `LogonId`, `md5`, `OriginalFileName`, `ParentImage`, `ParentCommandLine`, `ParentIntegrityLevel`, `Product`, `ProductVersion`, `sha1`, `sha256`, `User`, `UserSID`, `Signed`, `Signature`, `SignatureStatus`, `Ancestors`, `StackTrace`, `MinimalStackTrace`, `LnkLinked`, `LnkPath`, `LnkDriveType`, `IsFileObjectTransacted`, `AuthentihashSha1`, `AuthentihashSha256`, `Protection`, `ServiceName`, `SignatureDetails` |
 | `network_connection` | `DestinationPort`, `DestinationIp`, `DestinationNames`, `DestinationHostname`, `DestinationIsIpv6`, `Image`, `Initiated`, `Protocol`, `ProtocolNumber`, `SourcePort`, `SourceIp`, `SourceIsIpv6`, `User`, `ConnectionGuid` |
 | `network_dpi` | `DestinationPort`, `DestinationIp`, `DestinationNames`, `DestinationHostname`, `DestinationIsIpv6`, `Image`, `Initiated`, `Protocol`, `ProtocolNumber`, `SourcePort`, `SourceIp`, `SourceIsIpv6`, `User`, `ConnectionGuid`, `IncomingApplicationProtocol`, `OutgoingApplicationProtocol`, `OutgoingTlsVersion`, `OutgoingTlsSni`, `OutgoingTlsAlpn`, `OutgoingTlsJa3`, `OutgoingTlsJa3n`, `OutgoingTlsJa4`, `IncomingTlsVersion`, `IncomingTlsAlpn`, `IncomingTlsJa3s`, `IncomingTlsCertificateThumbprintSha1`, `IncomingTlsCertificateThumbprintSha256`, `IncomingTlsCertificateDisplayName`, `IncomingTlsCertificateIssuerName`, `OutgoingHttpRequestVersion`, `OutgoingHttpRequestContentType`, `OutgoingHttpRequestContentLength`, `OutgoingHttpRequestMethod`, `OutgoingHttpRequestPath`, `OutgoingHttpRequestUserAgent`, `OutgoingHttpRequestHost`, `OutgoingHttpRequestReferer`, `OutgoingHttpRequestCookies`, `IncomingHttpResponseVersion`, `IncomingHttpResponseContentType`, `IncomingHttpResponseContentLength`, `IncomingHttpResponseCode`, `IncomingHttpResponseLastModified`, `IncomingHttpResponseServer`, `OutgoingSshProtoVersion`, `OutgoingSshSoftwareVersion`, `OutgoingSshBannerComments`, `IncomingSshProtoVersion`, `IncomingSshSoftwareVersion`, `IncomingSshBannerComments`, `IncomingSshServerPubkeyAndCertAlgo`, `IncomingSshServerFingerprint` |
 | `network_close` | `DestinationPort`, `DestinationIp`, `DestinationNames`, `DestinationHostname`, `DestinationIsIpv6`, `Image`, `Initiated`, `Protocol`, `ProtocolNumber`, `SourcePort`, `SourceIp`, `SourceIsIpv6`, `User`, `ConnectionGuid`, `ConnectionSuccessful`, `IncomingBytesCount`, `OutgoingBytesCount`, `IncomingApplicationProtocol`, `OutgoingApplicationProtocol` |
@@ -204,14 +208,22 @@ There are 3 products. A `service` in `logsource` is not part of the catalogue an
 | `win32k_getasynckeystate` | `ProcessId`, `Image`, `MsSinceLastKeyEvent`, `BackgroundCallCount` |
 | `win32k_registerrawinputdevices` | `ProcessId`, `Image`, `UsagePage`, `UsagePageStr`, `ReturnValue`, `UsageId`, `UsageIdStr`, `WindowsCount`, `VisibleWindowsCount`, `StartModuleName`, `Flags`, `FlagsStr`, `ThreadInfoFlags`, `StartAddressProtection` |
 | `win32k_setwindowshookex` | `ProcessId`, `Image`, `HookLibrary`, `HookFunction`, `ReturnValue`, `FilterType`, `FilterTypeStr` |
+| `file_written_executable` | none yet: HarfangLab 6.3 adds the category, and its fields are not transcribed yet, so a field is not checked |
+| `file_written_pdf` | none yet: HarfangLab 6.3 adds the category, and its fields are not transcribed yet, so a field is not checked |
+| `ldap_request` | none yet: HarfangLab 6.3 adds the category, and its fields are not transcribed yet, so a field is not checked |
+| `msi_installation` | none yet: HarfangLab 6.3 adds the category, and its fields are not transcribed yet, so a field is not checked |
+| `primary_token_change` | none yet: HarfangLab 6.3 adds the category, and its fields are not transcribed yet, so a field is not checked |
+| `volume_shadow_copy` | none yet: HarfangLab 6.3 adds the category, and its fields are not transcribed yet, so a field is not checked |
+| `wmi_event` | none yet: HarfangLab 6.3 adds the category, and its fields are not transcribed yet, so a field is not checked |
+| `filesystem_event` | none: not in HarfangLab's documentation, but its stock rules use it, so the category is known and a field is not checked |
 
 #### Linux (`product: linux`)
 
-12 categories.
+13 categories.
 
 | Category | Fields |
 |----------|--------|
-| `process_creation` | `Image`, `CommandLine`, `CurrentDirectory`, `md5`, `sha1`, `sha256`, `User`, `RealUsername`, `EffectiveUsername`, `SavedUsername`, `RealGroup`, `EffectiveGroup`, `SavedGroup`, `ParentImage`, `ParentCommandLine`, `GrandparentImage`, `GrandparentCommandLine`, `Ancestors`, `MemfdName` |
+| `process_creation` | `Image`, `CommandLine`, `CurrentDirectory`, `md5`, `sha1`, `sha256`, `User`, `RealUsername`, `EffectiveUsername`, `SavedUsername`, `RealGroup`, `EffectiveGroup`, `SavedGroup`, `ParentImage`, `ParentCommandLine`, `GrandparentImage`, `GrandparentCommandLine`, `Ancestors`, `MemfdName`, `Stdin`, `Stdout` |
 | `process_ptrace` | `SourceImage`, `SourceProcessId`, `TargetImage`, `TargetProcessId`, `PtraceRequest`, `PtraceRequestStr`, `PtraceOptions`, `PtraceOptionsStr`, `TargetIsChild` |
 | `bpf_event` | `Image`, `Kind`, `InstructionCount`, `BpfDump`, `ProgramLoaded`, `ProgramType`, `ProgramTypeStr`, `ProgramFlags`, `ProgramFlagsStr`, `ExpectedAttachType`, `ExpectedAttachTypeStr`, `FunctionHooked` |
 | `library_event` | `Image`, `ImageLoaded`, `ImageSize`, `Hashes` |
@@ -223,6 +235,7 @@ There are 3 products. A `service` in `logsource` is not part of the catalogue an
 | `logout_event` | `TargetUid`, `TargetUsername`, `TargetGid`, `TargetGroup`, `SourceUsername`, `SourceHost`, `Tty` |
 | `url_request` | `RequestUrl`, `RequestUrlScheme`, `RequestUrlHost`, `RequestUrlPort`, `RequestUrlPath`, `RequestUrlQueryParams`, `RequestUrlUsername`, `RequestUrlPassword` |
 | `dns_query` | `QueryName`, `QueryType`, `QueryStatusCategory`, `IpAddresses`, `TextRecords`, `Image`, `User` |
+| `driver_load` | none yet: HarfangLab 6.3 adds the category, and its fields are not transcribed yet, so a field is not checked |
 
 #### macOS (`product: macos`)
 
@@ -447,3 +460,4 @@ Fixtures: [fixtures/platforms/harfanglab-sigma.yaml](../../fixtures/platforms/ha
 | 1.9 | 2026-12-15 | A `DELETE` answered with a 404 whose JSON has a string `detail` is `skipped`, already gone; any other 404 fails the rule. HarfangLab failed the rule on every redeploy of a deletion already applied ([opentide#3844](https://github.com/opentidehq/opentide/pull/3844)). Schema id unchanged. |
 | 1.10 | 2026-12-19 | Sigma is checked offline ([RFC 0036](../../rfcs/0036-sigma-language.md), [sigma-1.0](../languages/sigma-1.0.md), draft until the RFC is accepted): the answers to the Sigma questions of [specifications#68](https://github.com/opentidehq/specifications/issues/68) (Sigma 2.1.0; [21 modifiers](#modifiers), a spec modifier outside them a warning; 55 (product, category) pairs and 740 field entries in the [catalogue](#sigma-catalogue); a selection is one AND map, entries with the same `name` merge, and a repeated field with the same modifiers is `sigma_duplicate_key`), [the assembled document](#the-assembled-document), and [where each diagnostic is reported](#where-a-diagnostic-is-reported). The "Sigma: not checked" row of the validation table is replaced. The YARA questions of #68 stay as 1.2 to 1.5 answered them. Schema id unchanged. |
 | 1.11 | 2026-12-21 | Pull-request staging: no lookup, the rule id is `metadata.uuid`; a pull or merge request run records it in the inflight id record, and `retire-staging` deletes a closed change's rule (`DELETE <endpoint><uuid>/`, not-found counted as deleted) only when the rule read back carries the tenant's `source_id`; otherwise it is kept and reported (`staging_retire_failed`). ([RFC 0041](../../rfcs/0041-pull-request-staging.md), [opentide#4228](https://github.com/opentidehq/opentide/issues/4228)). The record is kept for a `PREVIEW`-only tenant's address always, and for a tenant that accepts `RELEASE` only for an address production does not deploy there; retire deletes a binding with no open and no merged holder whether or not the default branch holds the rule, after the ownership check and never when a shard or another record binds it. Schema id unchanged. Retire never deletes an address the fetched default-branch tip would deploy on a tenant that accepts `RELEASE`; a failed ownership check, a shard or other record binding the address, or that guard leaves the rule, removes the binding, and logs `staging_retired` as left (`staging_retire_failed` stays for a refused delete or an unreadable answer); limitation: unmerged content on a both-strategies tenant is overwritten at the rule's next production deploy. |
+| 1.12 | 2026-12-22 | Sigma: what the tenant refuses is an error ([opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196)). `sigma_modifier_unsupported` is an error, not a warning; a `count()` aggregation is the error `sigma_aggregation`, the other aggregations stay warnings. A tenant refusal was observed for `re\|i` ([opentidehq/opentide#4203](https://github.com/opentidehq/opentide/issues/4203)); the other nine are refused because HarfangLab's list is closed, not observed one by one, so a tenant that accepts one of them is a known risk. The [catalogue](#sigma-catalogue) follows HarfangLab 6.3 as far as it is known: 64 pairs (9 new categories, `windows` `filesystem_event` among them, undocumented but used by HarfangLab's stock rules), 745 field entries, and 5 field families by prefix (`Process`, `ProcessParent`, `ProcessGrandparent`, `Session`, `Agent`) ([opentidehq/opentide#4198](https://github.com/opentidehq/opentide/issues/4198)). The list of [modifiers](#modifiers) gains HarfangLab's own `version` (22; [opentidehq/opentide#4201](https://github.com/opentidehq/opentide/issues/4201)). [language-sigma](../languages/sigma-1.0.md) 1.3. Schema id unchanged. |
