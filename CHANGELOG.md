@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## language-sigma 1.4, platform-harfanglab 1.14
+
+- Under the Sigma `harfanglab` dialect, a misused `version` is a warning form of `sigma_modifier_combination` ([opentidehq/opentide#4303](https://github.com/opentidehq/opentide/issues/4303)), [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#modifiers): `version` with no `lt`, `lte`, `gt`, or `gte`, or beside a modifier that is not one of them; and, beside `version` and a comparison, a boolean, a null, or a string that is not a string of digits separated by dots (`3`, `3.2.1`). Warnings until HarfangLab documents what its tenant refuses. New fixture `fixtures/languages/sigma/invalid/sigma_modifier_combination.harfanglab.warning.sigma`, a warning pySigma refuses (it has no `version`). Schema ids unchanged.
+
 ## metadata 1.3
 
 - A rule's `metadata.uuid` is a UUID of any version from 1 to 8 written `8-4-4-4-12`, never the nil or the max UUID ([opentidehq/opentide#4225](https://github.com/opentidehq/opentide/issues/4225)). A rule may keep the id it was imported with: HarfangLab ships Sigma rules with version 1 UUIDs. Every other object's `metadata.uuid`, and a signal's `uuid` and `reuse`, stay UUIDv4. Relaxes a requirement; nothing valid before becomes invalid. Schema ids unchanged; `rule-1.0` and `rule-1.1` record it in their history.
