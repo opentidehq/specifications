@@ -24,6 +24,9 @@ EXPECTED_INVALID = {
     "unknown-forge.json": "`bitbucket` is not a forge",
     "bad-state.json": '`github.7` is "completed"',
     "not-json.json": "not JSON",
+    "root-not-object.json": "not an object",
+    "forge-not-object.json": "`github` is \"merged\", not an object",
+    "signed-number.json": "`github.+7` is not a change number",
 }
 
 
