@@ -1,6 +1,6 @@
 ---
 spec: platform-harfanglab
-version: "1.21"
+version: "1.22"
 schema_id: platform::harfanglab::1.0
 status: normative
 supersedes: null
@@ -358,6 +358,9 @@ HarfangLab keeps Sigma rule sources and YARA file sources apart, each with its o
 - Where `source_id` is set, an implementation MUST use it for a kind whose own key is not set, and validation MUST warn `harfanglab_source_id_deprecated`. The warning does not stop a deploy.
 - A rule of a kind with neither its own key nor a `source_id` on its tenant MUST fail to compile with `compile_missing_field`, naming the key to set (`sigma_source_id` or `yara_source_id`). The other kind's key never counts. A rule being deleted (`DELETION`) sends no body and never fails `compile_missing_field`; a YARA file is still not deleted on a tenant with no YARA source ([YARA files](#yara-files)). This is a breaking change: before 1.16 such a rule was sent with `source_id: null`.
 - A tenant that sets `source_id` alone while its two kinds have different sources writes one kind to a source of the other kind. Setting both new keys is the repair.
+- Validation MUST report a source a deploy would miss, before the deploy compiles, as an error with the code `missing_field` ([validation](../validation.md#platform-setup)); a blank value counts as unset:
+  - **No source.** A tenant that sets none of `sigma_source_id`, `yara_source_id` and `source_id`, whether or not a rule targets it. Reported at the tenant's `setup.sigma_source_id`, naming both keys.
+  - **No source of a kind** ([opentidehq/opentide#4371](https://github.com/opentidehq/opentide/issues/4371)). A tenant that sets a source of one kind only, while the workspace holds a rule whose HarfangLab block is of the other kind and is not `DELETION`: neither the kind's key nor `source_id` is set. Every tenant of the platform counts, whatever its strategies, since a rule's status changes over its life. Reported once per tenant and kind, at the tenant's missing key, naming the key and the rules of that kind. A tenant with no source at all is reported once, as **No source**, not again per kind.
 
 ### Deploy
 
@@ -717,3 +720,4 @@ Fixtures: [fixtures/platforms/harfanglab-sigma.yaml](../../fixtures/platforms/ha
 | 1.19 | 2026-12-22 | [The write's answer](#the-writes-answer): any top-level `status` decides, a choice unconfirmed on a tenant; the quoted entry is masked and cut to 2,000 characters ([opentidehq/opentide#4296](https://github.com/opentidehq/opentide/pull/4296)). |
 | 1.20 | 2026-12-22 | [A rule of the other kind left on the tenant](#a-rule-of-the-other-kind-left-on-the-tenant) ([opentidehq/opentide#4224](https://github.com/opentidehq/opentide/issues/4224)): after a YARA write, deploy reads `SigmaRule/{uuid}/` once; the tenant's own Sigma rule is the warning `harfanglab_rule_leftover`, another source's an information note, any other answer nothing; never a failure, a delete or a state change; drift adds the note. The advisory `harfanglab_rule_name_duplicate`: two rules of one kind with one `name`. A YARA file left by a Sigma rule is not specified yet. Fixtures `fixtures/platforms/harfanglab/leftover.json`, `fixtures/cross-object/harfanglab-name-duplicate/`. Schema id unchanged. |
 | 1.21 | 2026-12-22 | `harfanglab_yara_os` covers every `meta.os` value ([opentidehq/opentide#4372](https://github.com/opentidehq/opentide/issues/4372)): a value that is not `Windows`, `MacOS`, or `Linux` (case-sensitive), alone or in a list, is refused, as an empty or repeated list already was. Before, `os: Plan9`, `os: ''` and `os: [Windows, Plan9]` deployed as written and left `file` in `context` unrewritten, and `os: 'Windows,Linux'` deployed `os = "Windows,Linux"` with `context = "file"`. A value with a comma is refused with a message that says to write a list. New fixture `fixtures/invalid/rule-harfanglab-yara-os-unknown.yaml` ([validation](../validation.md) 1.44). New refusals: an `os` value outside the three. Schema id unchanged. |
+| 1.22 | 2026-12-22 | [Tenant setup](#tenant-setup): validation reports, as the error `missing_field`, a tenant that sets no source ([opentidehq/opentide#4258](https://github.com/opentidehq/opentide/pull/4258)) and a tenant with no source of a kind that a rule of the workspace deploys, `DELETION` aside ([opentidehq/opentide#4371](https://github.com/opentidehq/opentide/issues/4371)), so a pull request's checks fail what the deploy's compile would ([validation](../validation.md#platform-setup) 1.45). Schema id unchanged. |
