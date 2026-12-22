@@ -35,8 +35,8 @@ CODES = {
     "sigma_invalid_regex": "error; warning for constructs outside the appendix",
     "sigma_invalid_cidr": "error",
     "sigma_comparison_decimal": "error (`harfanglab` only)",
-    "sigma_aggregation": "error / warning",
-    "sigma_modifier_unsupported": "warning (`harfanglab` only)",
+    "sigma_aggregation": "error; warning under `harfanglab` for an aggregation other than `count()`",
+    "sigma_modifier_unsupported": "error (`harfanglab` only)",
     "sigma_unknown_logsource": "hint / warning",
     "sigma_unknown_field": "hint / warning",
     "sigma_unused_identifier": "warning",
@@ -47,15 +47,21 @@ CODES = {
 BY_DIALECT = {"sigma_aggregation", "sigma_unknown_logsource", "sigma_unknown_field"}
 HARFANGLAB_ONLY = {"sigma_modifier_unsupported", "sigma_comparison_decimal"}
 # Codes with a warning form ("error; warning for ..."): a `.warning.sigma` fixture shows it.
-WARNING_FORM = {"sigma_missing_attribute", "sigma_attribute_type", "sigma_modifier_combination", "sigma_invalid_regex"}
+WARNING_FORM = {
+    "sigma_missing_attribute", "sigma_attribute_type", "sigma_modifier_combination", "sigma_invalid_regex",
+    "sigma_aggregation",
+}
 # The pySigma exceptions: fixtures where the engine reports an error and pySigma loads, or the reverse.
-ORACLE_LOADS_BUT_ERROR = {"sigma_duplicate_key.standard.sigma"}
-ORACLE_REFUSES_BUT_NOT_ERROR = {"sigma_aggregation.harfanglab.sigma"}
+# A modifier outside HarfangLab's list is an error because the tenant refuses the rule; pySigma has no dialect.
+ORACLE_LOADS_BUT_ERROR = {"sigma_duplicate_key.standard.sigma", "sigma_modifier_unsupported.harfanglab.sigma"}
+# An aggregation other than `count()` is a warning under `harfanglab`; pySigma refuses every aggregation.
+ORACLE_REFUSES_BUT_NOT_ERROR = {"sigma_aggregation.harfanglab.warning.sigma"}
 # Error-severity codes whose first fixture is an error: pySigma must refuse it.
 ERROR_CODES = {
     "sigma_parse_error", "sigma_duplicate_key", "sigma_missing_attribute", "sigma_attribute_type",
     "sigma_unknown_identifier", "sigma_pattern_matches_none", "sigma_unknown_modifier",
     "sigma_modifier_combination", "sigma_invalid_regex", "sigma_invalid_cidr", "sigma_aggregation",
+    "sigma_modifier_unsupported",
 }
 # The HighlightSpec legend, opentide's highlights/spec.toml (0.3.3).
 HIGHLIGHT_LEGEND = {
@@ -105,7 +111,7 @@ def _diagnostic_rows() -> list[list[str]]:
 class SpecShapeTests(unittest.TestCase):
     def test_frontmatter(self) -> None:
         front = _read(SPEC).split("---", 2)[1]
-        for line in ("spec: language-sigma", 'version: "1.1"', "schema_id: null", "status: draft", "supersedes: null"):
+        for line in ("spec: language-sigma", 'version: "1.2"', "schema_id: null", "status: draft", "supersedes: null"):
             self.assertIn(f"\n{line}\n", front)
 
     def test_sections_in_order(self) -> None:
@@ -254,6 +260,8 @@ class HarfangLabCatalogueTests(unittest.TestCase):
         section = _section(text, "#### Modifiers", "### Sigma catalogue")
         listed = re.findall(r"`(\w+)`", section.split("\n\n")[2])
         self.assertEqual(listed, MODIFIERS_21)
+        # HarfangLab's own 22nd modifier, outside the specification's table.
+        self.assertIn("a 22nd, its own `version`", section)
         outside = {"neq", "i", "m", "s", "minute", "hour", "day", "week", "month", "year"}
         for name in outside:
             self.assertIn(f"`{name}`", section)
@@ -277,12 +285,12 @@ class HarfangLabCatalogueTests(unittest.TestCase):
 
 class IndexTests(unittest.TestCase):
     def test_spec_index_llms_site_and_rfcs(self) -> None:
-        self.assertIn("| Sigma language | 1.1 | — | draft | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |", _read(ROOT / "SPECS.md"))
-        self.assertIn("| HarfangLab platform | 1.11 |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| Sigma language | 1.2 | — | draft | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| HarfangLab platform | 1.14 |", _read(ROOT / "SPECS.md"))
         self.assertIn("specs/languages/sigma-1.0.md", _read(ROOT / "llms.txt"))
         self.assertIn("specs/languages/sigma-1.0", json.loads(_read(ROOT / "site" / "meta.json"))["pages"])
         self.assertIn("| [0036](0036-sigma-language.md) | Sigma language and its HarfangLab dialect | draft |", _read(ROOT / "rfcs" / "README.md"))
-        self.assertIn('version: "1.11"', _read(HARFANGLAB))
+        self.assertIn('version: "1.14"', _read(HARFANGLAB))
         self.assertIn("| 1.10 | 2026-12-19 |", _read(HARFANGLAB))
         self.assertNotIn("Sigma: not checked.", _read(HARFANGLAB))
 
