@@ -1,0 +1,17 @@
+# The tenant the fixtures/platforms/harfanglab-sigma-groups.yaml and
+# harfanglab-yara-multi-os.yaml rules deploy to, and whose request bodies are
+# the *.api.json files beside this one (RFC 0043). The per-kind source keys are
+# RFC 0042's (rfcs/0042-harfanglab-sources-and-yara-ids.md).
+[platform]
+enabled = true
+name = "HarfangLab"
+
+[[tenants]]
+name = "harfanglab-prod"
+strategies = ["RELEASE"]
+[tenants.setup]
+ssl = true
+url = "https://manager.example"
+api_token = "$HARFANGLAB_API_TOKEN"
+sigma_source_id = "11111111-2222-4333-8444-555555555555"
+yara_source_id = "66666666-7777-4888-9999-aaaaaaaaaaaa"
