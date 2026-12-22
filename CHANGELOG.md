@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## drift 1.20
+
+- [The expectation](specs/drift.md#the-expectation): a rule to disable or delete with no binding is skipped, except where the platform's spec defines a lookup without a binding. A HarfangLab YARA file is looked up by its marker ([harfanglab-1.0](specs/platforms/harfanglab-1.0.md#drift-read-back)): no candidate is `in_sync`, and a tenant with no YARA source is still skipped. With no binding, the remote id is the lookup's candidate when found, `null` otherwise.
+
 ## platform-harfanglab 1.23
 
 - [A rule of the other kind left on the tenant](specs/platforms/harfanglab-1.0.md#a-rule-of-the-other-kind-left-on-the-tenant) ([opentidehq/opentide#4369](https://github.com/opentidehq/opentide/issues/4369)): after a Sigma write, deploy looks in the run's complete YARA listing for files with the rule's marker; one in the tenant's YARA source is the warning `harfanglab_rule_leftover`, one in another source an information note. With no complete listing in the run there is no check, and the check never makes a listing. Fixture `fixtures/platforms/harfanglab/leftover-yara.json`.
