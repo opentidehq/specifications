@@ -47,6 +47,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Inflight record: an `id` appears under at most one (kind, name, append) entry; one id bound twice fails `deployment_state_shape` ([specs/platforms/sysdig-falco-1.0.md](specs/platforms/sysdig-falco-1.0.md)).
 
+## deployment-state 1.27
+
+- Erratum, `opentide deploy retire-staging`: a platform whose connector cannot yet make the ownership check has its rule left and its record entry kept (a failed check removes the binding); `staging_retired` is logged as left with reason `ownership check not available`, exit 0; a later retire, once the platform has the check, deletes it ([specs/deployment-state.md](specs/deployment-state.md#the-ownership-check)).
+
 ## deployment-state 1.26
 
 - Erratum, derived addresses on a tenant that accepts `RELEASE` (from the review of [opentidehq/opentide#4362](https://github.com/opentidehq/opentide/pull/4362)): the tip index is the union of the addresses under the pull request's and the tip's configuration; an unreadable tip, or a tip rule that cannot be routed, records no derived address on such a tenant and reports `derived_address_tip_unread` (warning) once; a pull-request run unbinds an address production now deploys; the fold's tip check uses the strategies the push deploys; `retire-staging` re-checks the tip before deleting any derived address ([specs/deployment-state.md](specs/deployment-state.md#inflight-id-record)).
