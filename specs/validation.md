@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.43"
+version: "1.44"
 schema_id: null
 status: normative
 supersedes: null
@@ -237,6 +237,7 @@ This repository’s CI (`scripts/object_fixtures.py`) is **not** `opentide valid
 | [fixtures/invalid/rule-harfanglab-sigma-group-mixed.yaml](../fixtures/invalid/rule-harfanglab-sigma-group-mixed.yaml) | `harfanglab_sigma_group_mixed` |
 | [fixtures/invalid/rule-harfanglab-sigma-group-empty.yaml](../fixtures/invalid/rule-harfanglab-sigma-group-empty.yaml) | `harfanglab_sigma_empty` |
 | [fixtures/invalid/rule-harfanglab-yara-os-duplicate.yaml](../fixtures/invalid/rule-harfanglab-yara-os-duplicate.yaml) | `harfanglab_yara_os` |
+| [fixtures/invalid/rule-harfanglab-yara-os-unknown.yaml](../fixtures/invalid/rule-harfanglab-yara-os-unknown.yaml) | `harfanglab_yara_os` |
 | [fixtures/invalid/rule-harfanglab-yara-score-range.yaml](../fixtures/invalid/rule-harfanglab-yara-score-range.yaml) | `harfanglab_yara_score` |
 | [fixtures/invalid/rule-harfanglab-yara-include.yaml](../fixtures/invalid/rule-harfanglab-yara-include.yaml) | `yara_include` |
 | [fixtures/invalid/rule-yara-signature-alias.yaml](../fixtures/invalid/rule-yara-signature-alias.yaml) | `yara_signature_alias` |
@@ -394,6 +395,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.44 | 2026-12-22 | `harfanglab_yara_os` covers every `meta.os` value ([harfanglab-1.0](platforms/harfanglab-1.0.md#constraints) 1.21, [opentidehq/opentide#4372](https://github.com/opentidehq/opentide/issues/4372)): a value outside `Windows`, `MacOS`, `Linux`, alone or in a list, is refused. The fixture checker refuses `fixtures/invalid/rule-harfanglab-yara-os-unknown.yaml` (`os: 'Windows,Linux'`). No code is added. |
 | 1.43 | 2026-12-22 | The advisory `harfanglab_rule_name_duplicate` ([opentidehq/opentide#4224](https://github.com/opentidehq/opentide/issues/4224), [harfanglab-1.0](platforms/harfanglab-1.0.md#advisories) 1.20): the first platform advisory computed over the workspace index rather than one rule, so a scoped run reports it against rules outside the scope. No constraint code is added. |
 | 1.42 | 2026-12-22 | The advisory `harfanglab_source_id_deprecated` (warning): a HarfangLab tenant sets the deprecated `source_id` setup key ([harfanglab-1.0](platforms/harfanglab-1.0.md#tenant-setup) 1.16, [RFC 0042](../rfcs/0042-harfanglab-sources-and-yara-ids.md)). It never fails a run. No constraint code is added. |
 | 1.41 | 2026-12-22 | HarfangLab 6.3 rule block corrections ([harfanglab-1.0](platforms/harfanglab-1.0.md) 1.14, [RFC 0043](../rfcs/0043-harfanglab-rule-block-corrections.md)): the constraint codes `harfanglab_sigma_name`, `harfanglab_sigma_group_mixed`, `harfanglab_sigma_empty`, `harfanglab_yara_os`, and `harfanglab_yara_score`, with their invalid fixtures, and the advisory `harfanglab_block_not_stable`. Follows 1.39 ([specifications#243](https://github.com/opentidehq/specifications/pull/243)) and 1.40 ([specifications#238](https://github.com/opentidehq/specifications/pull/238)). |
