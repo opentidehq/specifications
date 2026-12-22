@@ -2,7 +2,7 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
-## validation 1.40
+## validation 1.39
 
 - [Language diagnostics](specs/validation.md#language-diagnostics): under the Sigma `harfanglab` dialect, `sigma_modifier_unsupported` and a `count()` aggregation (`sigma_aggregation`) are errors ([language-sigma 1.3](specs/languages/sigma-1.0.md), [opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196)). No constraint code is added.
 
