@@ -2,9 +2,9 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
-## language-sigma 1.4, platform-harfanglab 1.14
+## language-sigma 1.5, platform-harfanglab 1.18
 
-- Under the Sigma `harfanglab` dialect, a misused `version` is a warning form of `sigma_modifier_combination` ([opentidehq/opentide#4303](https://github.com/opentidehq/opentide/issues/4303)), [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#modifiers): `version` with no `lt`, `lte`, `gt`, or `gte`, or beside a modifier that is not one of them; and, beside `version` and a comparison, a boolean, a null, or a string that is not a string of digits separated by dots (`3`, `3.2.1`). Warnings until HarfangLab documents what its tenant refuses. New fixture `fixtures/languages/sigma/invalid/sigma_modifier_combination.harfanglab.warning.sigma`, a warning pySigma refuses (it has no `version`). Schema ids unchanged.
+- Under the Sigma `harfanglab` dialect, a misused `version` is a warning form of `sigma_modifier_combination` ([opentidehq/opentide#4303](https://github.com/opentidehq/opentide/issues/4303)), [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#modifiers): `version` with no `lt`, `lte`, `gt`, or `gte`, or beside a modifier that is not one of them; and, beside `version` and a comparison, a boolean, a null, or a string that is not a string of digits separated by dots (`3`, `3.2.1`). Warnings until HarfangLab documents what its tenant refuses; whether a version may carry a suffix (`3.2.1-rc1`) is unverified, and it warns. New fixture `fixtures/languages/sigma/invalid/sigma_modifier_combination.harfanglab.warning.sigma`, a warning pySigma refuses (it has no `version`). Schema ids unchanged.
 
 ## metadata 1.3
 
