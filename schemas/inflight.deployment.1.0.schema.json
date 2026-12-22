@@ -518,7 +518,7 @@
               "type": "string",
               "pattern": "\\S"
             },
-            "description": "Former derived addresses (or, for HarfangLab, ids) a pull-request run replaced, sorted, distinct; deleted by staging_cleanup after the platform's ownership check."
+            "description": "The rule's former derived addresses on that tenant (for harfanglab, Sigma rule ids) that a pull-request run replaced, sorted, distinct, never the binding; deleted by staging_cleanup after the platform's ownership check."
           }
         },
         "microsoft_defender": {
@@ -534,7 +534,7 @@
               "type": "string",
               "pattern": "\\S"
             },
-            "description": "Former derived addresses (or, for HarfangLab, ids) a pull-request run replaced, sorted, distinct; deleted by staging_cleanup after the platform's ownership check."
+            "description": "The rule's former derived addresses on that tenant (for harfanglab, Sigma rule ids) that a pull-request run replaced, sorted, distinct, never the binding; deleted by staging_cleanup after the platform's ownership check."
           }
         },
         "splunk": {
@@ -550,7 +550,7 @@
               "type": "string",
               "pattern": "\\S"
             },
-            "description": "Former derived addresses (or, for HarfangLab, ids) a pull-request run replaced, sorted, distinct; deleted by staging_cleanup after the platform's ownership check."
+            "description": "The rule's former derived addresses on that tenant (for harfanglab, Sigma rule ids) that a pull-request run replaced, sorted, distinct, never the binding; deleted by staging_cleanup after the platform's ownership check."
           }
         },
         "harfanglab": {
@@ -566,7 +566,7 @@
               "type": "string",
               "pattern": "\\S"
             },
-            "description": "Former derived addresses (or, for HarfangLab, ids) a pull-request run replaced, sorted, distinct; deleted by staging_cleanup after the platform's ownership check."
+            "description": "The rule's former derived addresses on that tenant (for harfanglab, Sigma rule ids) that a pull-request run replaced, sorted, distinct, never the binding; deleted by staging_cleanup after the platform's ownership check."
           }
         },
         "carbon_black_cloud": {
@@ -582,7 +582,7 @@
               "type": "string",
               "pattern": "\\S"
             },
-            "description": "Former derived addresses (or, for HarfangLab, ids) a pull-request run replaced, sorted, distinct; deleted by staging_cleanup after the platform's ownership check."
+            "description": "The rule's former derived addresses on that tenant (for harfanglab, Sigma rule ids) that a pull-request run replaced, sorted, distinct, never the binding; deleted by staging_cleanup after the platform's ownership check."
           }
         },
         "elastic": {
@@ -598,7 +598,7 @@
               "type": "string",
               "pattern": "\\S"
             },
-            "description": "Former derived addresses (or, for HarfangLab, ids) a pull-request run replaced, sorted, distinct; deleted by staging_cleanup after the platform's ownership check."
+            "description": "The rule's former derived addresses on that tenant (for harfanglab, Sigma rule ids) that a pull-request run replaced, sorted, distinct, never the binding; deleted by staging_cleanup after the platform's ownership check."
           }
         }
       }

@@ -173,6 +173,8 @@ class InflightRecordReaderTests(unittest.TestCase):
         self.assertEqual(_codes(record), {"deployment_state_shape"})
         record["duplicates"] = {"splunk": {"sp": ["b", "a"]}}
         self.assertEqual(_codes(record), {"deployment_state_shape"})
+        record["duplicates"] = {"splunk": {"sp": ["opentide new name"]}}
+        self.assertEqual(_codes(record), {"deployment_state_shape"})  # never the binding
         record["duplicates"] = {"splunk": {"sp": ["a"]}}
         record["displaced"] = {"splunk": {"sp": ["a"]}}
         self.assertEqual(_codes(record), {"deployment_state_shape"})

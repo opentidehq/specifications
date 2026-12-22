@@ -96,6 +96,21 @@ def _duplicates_in_order(duplicates: object) -> bool:
     return True
 
 
+def _derived_duplicates_not_bound(doc: dict) -> bool:
+    """1.25: a derived platform's duplicates never list the address the record binds on that tenant."""
+    duplicates, platforms = doc.get("duplicates"), doc.get("platforms")
+    if not isinstance(duplicates, dict) or not isinstance(platforms, dict):
+        return True
+    for platform in DERIVED_PLATFORMS:
+        held, bound = duplicates.get(platform), platforms.get(platform)
+        if not isinstance(held, dict) or not isinstance(bound, dict):
+            continue
+        for tenant, addresses in held.items():
+            if isinstance(addresses, list) and bound.get(tenant) in addresses:
+                return False
+    return True
+
+
 def record_codes(filename: str, text: str, schema: dict | None = None) -> list[str]:
     """Reader-side diagnostic codes for one inflight id record stored as *filename*."""
     import jsonschema
@@ -133,6 +148,8 @@ def record_codes(filename: str, text: str, schema: dict | None = None) -> list[s
     if not _changes_in_order(probe.get("changes")):
         shape = True
     if not (_duplicates_in_order(probe.get("duplicates")) and _duplicates_in_order(probe.get("displaced"))):
+        shape = True
+    if not _derived_duplicates_not_bound(probe):
         shape = True
     if shape:
         codes.append("deployment_state_shape")
