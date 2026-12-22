@@ -2,6 +2,18 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-harfanglab 1.12
+
+- HarfangLab 6.3 rule block corrections ([RFC 0043](rfcs/0043-harfanglab-rule-block-corrections.md), draft; epic [opentidehq/opentide#4227](https://github.com/opentidehq/opentide/issues/4227)), from a HarfangLab 6.3.25 tenant, its 6.3 documentation, and the 2,521 Sigma rules and 794 YARA files HarfangLab ships. Sigma: OR groups, an optional `group` on the entries of one selection name, which become a list of maps in first-seen group order; grouped and ungrouped entries under one name are `harfanglab_sigma_group_mixed`; deploy refuses `sigma_duplicate_key` instead of keeping one entry ([#4204](https://github.com/opentidehq/opentide/issues/4204)). `logsource.service` (optional, non-empty), with `category` optional beside it; four of HarfangLab's eight documented services listed (`security`, `system`, `powershell`, `windefend`), any other a `sigma_unknown_logsource` warning; `event_data.` and `user_data.` fields accepted ([#4205](https://github.com/opentidehq/opentide/issues/4205)). A Sigma rule `name` of at most 100 characters (`harfanglab_sigma_name`; the tenant answers a longer one with an HTTP 500 page, [#4219](https://github.com/opentidehq/opentide/issues/4219)). A selection `value` takes `null` and lists of strings, numbers, and `null`; a decimal in a comparison is [language-sigma](specs/languages/sigma-1.0.md)'s `sigma_comparison_decimal` ([#4220](https://github.com/opentidehq/opentide/issues/4220)). YARA, decomposed form: `meta.os` one OS or a list without duplicates (`harfanglab_yara_os`), the `file` context rewritten per OS in order and meta `os` joined with commas; `meta.score` also an integer from 0 to 100 (`harfanglab_yara_score`); `strings` optional ([#4222](https://github.com/opentidehq/opentide/issues/4222)). Advisory `harfanglab_block_not_stable`: a blocking `action` without `maturity: Stable` only alerts ([#4215](https://github.com/opentidehq/opentide/issues/4215)). New fixtures `fixtures/platforms/harfanglab-sigma-groups.yaml`, `harfanglab-yara-multi-os.yaml`, and four invalid fixtures; the fixture checker applies the four new codes. Schema id unchanged.
+
+## validation 1.38
+
+- HarfangLab constraint codes `harfanglab_sigma_name`, `harfanglab_sigma_group_mixed`, `harfanglab_yara_os`, `harfanglab_yara_score`, their invalid fixtures, and the advisory `harfanglab_block_not_stable` ([RFC 0043](rfcs/0043-harfanglab-rule-block-corrections.md)).
+
+## platforms 1.27
+
+- The `harfanglab` row names `harfanglab_sigma_name` ([RFC 0043](rfcs/0043-harfanglab-rule-block-corrections.md)).
+
 ## deployment-state 1.23
 
 - Erratum, [inflight id record](specs/deployment-state.md#inflight-id-record): a record holding only `displaced` or `duplicates` entries is valid (`platforms` and `changes` stay required but may be empty objects), which a fold leaves after moving the record's last binding into the shard; a record holding none of the three is deleted. `schemas/inflight.deployment.1.0.schema.json` now requires a non-empty `platforms`, `displaced`, or `duplicates` and still refuses empty `displaced`/`duplicates` maps and per-platform maps. New fixtures: a displaced-only valid record and `invalid/all-empty.json`. Schema id unchanged (`inflight.deployment::1.0`): no released opentide uses it yet. Found in the review of [opentidehq/opentide#4270](https://github.com/opentidehq/opentide/issues/4270).

@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.37"
+version: "1.38"
 schema_id: null
 status: normative
 supersedes: null
@@ -149,10 +149,11 @@ A platform spec MAY list advisories: conditions that validation SHOULD report as
 | `datadog_condition_mixed` | warning | Datadog: one group of a case's condition (between parentheses, or either side of `THEN`) joins comparisons with both `&&` and `\|\|`, whose precedence Datadog does not document |
 | `datadog_message_template` | warning | Datadog: `message` holds a conditional or helper template tag that Datadog's template-variable list does not name |
 | `harfanglab_yara_context` | warning | HarfangLab: a YARA rule's meta `context` is not a comma-joined list of `file`, `memory`, `file.pe`, `file.elf`, `file.macho` |
+| `harfanglab_block_not_stable` | warning | HarfangLab: `action` blocks or quarantines and `maturity` is not `Stable`, so the rule only alerts |
 | `microsoft_defender_no_entities` | warning | Microsoft Defender: the block maps no entity |
 | `microsoft_defender_impacted_asset_identifier` | warning | Microsoft Defender: a `hosts` or `accounts` mapping sets no strong identifier of its device or user |
 
-The conditions and their reasons are in [elastic-1.0](platforms/elastic-1.0.md#advisories), [sysdig-1.1](platforms/sysdig-1.1.md#diagnostics), [bitdefender-1.0](platforms/bitdefender-1.0.md#advisories), [graylog-1.0](platforms/graylog-1.0.md#advisories), [google-secops-1.0](platforms/google-secops-1.0.md#advisories), [microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#advisories), and [harfanglab-1.0](platforms/harfanglab-1.0.md#yara-profile).
+The conditions and their reasons are in [elastic-1.0](platforms/elastic-1.0.md#advisories), [sysdig-1.1](platforms/sysdig-1.1.md#diagnostics), [bitdefender-1.0](platforms/bitdefender-1.0.md#advisories), [graylog-1.0](platforms/graylog-1.0.md#advisories), [google-secops-1.0](platforms/google-secops-1.0.md#advisories), [microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#advisories), and [harfanglab-1.0](platforms/harfanglab-1.0.md#advisories).
 
 ### Language diagnostics
 
@@ -226,6 +227,10 @@ This repository’s CI (`scripts/object_fixtures.py`) is **not** `opentide valid
 | [fixtures/invalid/rule-sysdig-source-observation.yaml](../fixtures/invalid/rule-sysdig-source-observation.yaml) | `sysdig_source_managed_only` |
 | [fixtures/invalid/rule-harfanglab-sigma-and-yara.yaml](../fixtures/invalid/rule-harfanglab-sigma-and-yara.yaml) | `harfanglab_rule_kind` |
 | [fixtures/invalid/rule-harfanglab-yara-both-forms.yaml](../fixtures/invalid/rule-harfanglab-yara-both-forms.yaml) | `harfanglab_yara_form` |
+| [fixtures/invalid/rule-harfanglab-sigma-name-length.yaml](../fixtures/invalid/rule-harfanglab-sigma-name-length.yaml) | `harfanglab_sigma_name` |
+| [fixtures/invalid/rule-harfanglab-sigma-group-mixed.yaml](../fixtures/invalid/rule-harfanglab-sigma-group-mixed.yaml) | `harfanglab_sigma_group_mixed` |
+| [fixtures/invalid/rule-harfanglab-yara-os-duplicate.yaml](../fixtures/invalid/rule-harfanglab-yara-os-duplicate.yaml) | `harfanglab_yara_os` |
+| [fixtures/invalid/rule-harfanglab-yara-score-range.yaml](../fixtures/invalid/rule-harfanglab-yara-score-range.yaml) | `harfanglab_yara_score` |
 | [fixtures/invalid/rule-harfanglab-yara-include.yaml](../fixtures/invalid/rule-harfanglab-yara-include.yaml) | `yara_include` |
 | [fixtures/invalid/rule-yara-signature-alias.yaml](../fixtures/invalid/rule-yara-signature-alias.yaml) | `yara_signature_alias` |
 | [fixtures/invalid/rule-bitdefender-two-kinds.yaml](../fixtures/invalid/rule-bitdefender-two-kinds.yaml) | `bitdefender_rule_kind` |
@@ -318,7 +323,7 @@ On a rule's `configurations.graylog` block the checker applies the [Graylog cons
 On a rule's `configurations.exabeam` block the checker applies every [Exabeam constraint code](platforms/exabeam-1.0.md#constraints) but the workspace check `exabeam_name_duplicate`, reports an unknown key (as `unknown_field`) at the key's own path, and, on each sequence `query` (profile `rule`) and each `system: exabeam` hunt (profile `search`), the [Exabeam Query Language](languages/exabeam-1.0.md#diagnostics) errors that need no field catalogue, through the reference checker `scripts/exabeam_language.py`.
 On a rule's `configurations.google_secops` block the checker applies the [Google SecOps constraint codes](platforms/google-secops-1.0.md#constraints) that need no YARA-L parser: `google_secops_rule_name`, `google_secops_severity`, `google_secops_run_frequency`, `google_secops_schedule`, and `google_secops_meta_key`. On its sections it applies the [YARA-L codes](languages/yara-l-1.0.md#diagnostics) that need no parser: `yaral_section_alias`, `yaral_section_empty`, `yaral_section_header`, `yaral_section_missing`, `yaral_match_shape`, `yaral_match_window`, and `yaral_option`. The workspace check `google_secops_name_duplicate` and the other YARA-L codes are left to opentide and the analysis engine.
 
-On a rule's `configurations.harfanglab` block the checker applies `harfanglab_rule_kind`, `harfanglab_yara_form`, and `harfanglab_yara_section_header`. On any `yara.signature` it applies the [YARA codes](languages/yara-1.0.md#diagnostics) that need no YARA parser: `yara_signature_alias`, `yara_include`, `yara_empty_signature`, `yara_duplicate_rule`, and `yara_unknown_module` (an `import` of a module outside the [language's modules](languages/yara-1.0.md#modules)). The other YARA codes are left to the analysis engine.
+On a rule's `configurations.harfanglab` block the checker applies `harfanglab_rule_kind`, `harfanglab_yara_form`, `harfanglab_yara_section_header`, `harfanglab_sigma_name` (on the rule's `name`), `harfanglab_sigma_group_mixed`, `harfanglab_yara_os`, and `harfanglab_yara_score`. On any `yara.signature` it applies the [YARA codes](languages/yara-1.0.md#diagnostics) that need no YARA parser: `yara_signature_alias`, `yara_include`, `yara_empty_signature`, `yara_duplicate_rule`, and `yara_unknown_module` (an `import` of a module outside the [language's modules](languages/yara-1.0.md#modules)). The other YARA codes are left to the analysis engine.
 
 On a rule's `configurations.microsoft_defender` block the checker applies every [Microsoft Defender constraint code](platforms/microsoft-defender-1.0.md#constraints) and reports an unknown key (as `unknown_field`) at the key's own path.
 
@@ -377,6 +382,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.38 | 2026-12-22 | HarfangLab 6.3 rule block corrections ([harfanglab-1.0](platforms/harfanglab-1.0.md) 1.12, [RFC 0043](../rfcs/0043-harfanglab-rule-block-corrections.md)): the constraint codes `harfanglab_sigma_name`, `harfanglab_sigma_group_mixed`, `harfanglab_yara_os`, and `harfanglab_yara_score`, with their invalid fixtures, and the advisory `harfanglab_block_not_stable`. |
 | 1.36 | 2026-12-20 | The S1QL language adds a hint, `s1ql_field_near_miss`, for a field that is a near miss of a catalogued one ([s1ql-1.0](languages/s1ql-1.0.md), [opentidehq/opentide#4133](https://github.com/opentidehq/opentide/issues/4133)); it is listed in [language diagnostics](#language-diagnostics) and never fails a run. No constraint code is added. |
 | 1.35 | 2026-12-19 | The Sigma language's diagnostics ([sigma-1.0](languages/sigma-1.0.md), [RFC 0036](../rfcs/0036-sigma-language.md), draft) join [language diagnostics](#language-diagnostics); a HarfangLab `sigma` block is checked offline under the `harfanglab` dialect, and `validate query` for `harfanglab` no longer reports Sigma as unchecked. No constraint code is added; the fixture checker is unchanged. |
 | 1.34 | 2026-12-19 | SentinelOne rule queries are checked offline against [S1QL 2.0](languages/s1ql-1.0.md) (`s1ql_*` diagnostics, `.s1ql` files); a `system: sentinel_one` hunt is PowerQuery and is not checked offline; the `--live` row names the PowerQuery run an approximation of STAR rule creation ([sentinel-one-1.0](platforms/sentinel-one-1.0.md#query-validation), [RFC 0035](../rfcs/0035-sentinelone-s1ql-language.md)). |

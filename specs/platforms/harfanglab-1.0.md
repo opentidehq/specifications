@@ -1,6 +1,6 @@
 ---
 spec: platform-harfanglab
-version: "1.11"
+version: "1.12"
 schema_id: platform::harfanglab::1.0
 status: normative
 supersedes: null
@@ -23,11 +23,12 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 - Static validation MUST NOT require `sigma` or `yara`. `maturity`, `confidence`, and `action` have defaults, so a block with only the shared fields validates.
 - A block MUST NOT carry both `sigma` and `yara` (`harfanglab_rule_kind`). A Sigma detection and a YARA file for the same threat are two opentide rules.
 - Deploy MUST fail unless `sigma` or `yara` is present.
-- A `sigma` object MUST include `logsource.category`, `logsource.product`, `selections`, and `condition` for static validation. Each selection MUST include `name`, `field`, and `value`. The HarfangLab loader supplies an empty `selections` list when that key is omitted, so registry load accepts a Sigma block the validator rejects.
-- A `yara` object MUST use exactly one form. The **signature** form sets `signature` and none of `meta`, `strings`, `condition`, `imports` (`harfanglab_yara_form`). The **decomposed** form MUST include `meta.context`, `meta.os`, `strings`, and `condition`.
+- A `sigma` object MUST include `logsource.product`, `selections`, and `condition`, and at least one of `logsource.category` and `logsource.service`, for static validation. Each selection MUST include `name`, `field`, and `value` (which may be `null`). The HarfangLab loader supplies an empty `selections` list when that key is omitted, so registry load accepts a Sigma block the validator rejects.
+- The Tide rule `name` of a Sigma block MUST be at most 100 characters, counted as Unicode scalar values (`harfanglab_sigma_name`). HarfangLab answers a longer Sigma rule name with an HTTP 500 page.
+- A `yara` object MUST use exactly one form. The **signature** form sets `signature` and none of `meta`, `strings`, `condition`, `imports` (`harfanglab_yara_form`). The **decomposed** form MUST include `meta.context`, `meta.os`, and `condition`; `strings` is optional.
 - A block MUST satisfy every [constraint](#constraints), reported with its code.
 - `sigma`, assembled as [the document deploy sends](#the-assembled-document), MUST be checked against the [Sigma language](../languages/sigma-1.0.md) under its `harfanglab` dialect. Its errors fail static validation; its warnings do not. A diagnostic MUST be reported on the [block field it comes from](#where-a-diagnostic-is-reported).
-- A selection is one AND map. Entries of `selections` with the same `name` MUST merge into one map, and the same `field` with the same `modifiers` twice under one `name` MUST be `sigma_duplicate_key`, an error.
+- A selection is one AND map, or a list of AND maps (an OR of groups). Entries of `selections` with the same `name` and no `group` MUST merge into one map. Entries with the same `name` and a `group` MUST become a list of maps, one per `group`, in the order each group first appears, each map merging that group's entries. Under one `name`, entries with a `group` and entries without one MUST NOT be mixed (`harfanglab_sigma_group_mixed`). The same `field` with the same `modifiers` twice under one `name` and `group` MUST be `sigma_duplicate_key`, an error, and deploy MUST refuse to compile such a block rather than keep one of the two.
 - A modifier the Sigma specification has and the [list of 21](#modifiers) lacks MUST be a warning (`sigma_modifier_unsupported`), not an error. A `product`, `category`, or field outside the [catalogue](#sigma-catalogue) MUST be a warning, not an error.
 - `yara.signature`, and the rule the decomposed form assembles, MUST be checked against the [YARA language](../languages/yara-1.0.md) under the [HarfangLab profile](#yara-profile). Its errors fail static validation; its warnings do not.
 - `action` SHOULD be `Alert`, `Alert & Block`, or `Alert, Block & Quarantine`. Any other string deploys as `alert`.
@@ -53,9 +54,11 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 | `action` | `global_state` | Agent |
 |----------|----------------|-------|
 | `Alert` | `alert` | alert only |
-| `Alert & Block` | `block` | block |
-| `Alert, Block & Quarantine` | `quarantine` | quarantine |
+| `Alert & Block` | `block` | block, when the rule is stable |
+| `Alert, Block & Quarantine` | `quarantine` | quarantine, when the rule is stable |
 | any other | `alert` | alert only |
+
+HarfangLab blocks or quarantines only with a stable rule (`hl_status: stable`): a testing or experimental rule only alerts, whatever its `global_state`. `maturity` defaults to `Experimental`, so a blocking `action` without `maturity: Stable` is the [advisory](#advisories) `harfanglab_block_not_stable`.
 
 On a Sigma deploy, `DISABLEMENT` forces `global_state` to `disabled` and sets the rule disabled, regardless of `action`. A YARA deploy does not consult the status strategy when it builds `global_state`; the action table above still applies.
 
@@ -90,8 +93,9 @@ Deploy builds a Sigma YAML document. The title is the Tide rule `name`, the id i
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `logsource.category` | string | yes | Sigma logsource category (`process_creation`). |
+| `logsource.category` | string | yes, unless `service` is set | Sigma logsource category (`process_creation`). |
 | `logsource.product` | string | yes | Sigma logsource product (`windows`). |
+| `logsource.service` | string | optional | Sigma logsource service: a Windows event log channel (`security`, `system`). Non-empty. Checked against the [services](#services) list, a warning when outside it. |
 | `selections` | list[Selection] | yes | Named selections. |
 | `condition` | string | yes | Sigma condition expression (`selection`, `selection1 and selection2`). |
 | `false_positives` | list[string] | optional | Sigma false-positive notes. |
@@ -101,8 +105,9 @@ Deploy builds a Sigma YAML document. The title is the Tide rule `name`, the id i
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `name` | string | yes | Selection name used by `condition`. |
+| `group` | string | optional | OR group within the selection `name`. Entries of one name with different groups are separate maps of one Sigma selection, which matches when any of them matches. Non-empty. |
 | `field` | string | yes | Event field (`Image`, `CommandLine`). |
-| `value` | string \| number \| boolean \| list of those | yes | Match value. A list is a Sigma list. |
+| `value` | string \| integer \| float \| boolean \| null \| list of string, integer, float, and null | yes | Match value. A list is a Sigma value list. `null` (written `null`, `~`, or nothing) matches a field that is empty or absent. |
 | `modifiers` | list[string] | optional | Sigma modifiers (`contains`, `endswith`). Empty when omitted. |
 
 ### Sigma language and dialect
@@ -114,7 +119,7 @@ A `sigma` object is Sigma ([sigma-1.0](../languages/sigma-1.0.md)), checked offl
 | The Sigma version `condition` follows | **Sigma specification 2.1.0** (2025-08-02, public domain): the [condition grammar](../languages/sigma-1.0.md#condition-grammar) with `or`, `and`, `not`, `1 of`, `all of`, `them`, and parentheses. Sigma 1 aggregation (`selection \| count() > 5`, `near`) was removed in 2.0; whether HarfangLab accepts it is not published, so it is the warning `sigma_aggregation`. |
 | The modifiers, and whether the list is closed | The [21 modifiers](#modifiers) below. The list is closed for warnings, not for errors: a modifier the Sigma specification has and the list lacks is the warning `sigma_modifier_unsupported`; a word in neither is the error `sigma_unknown_modifier`. |
 | The `logsource` pairs and the fields per category | Not free. A `product` (`windows`, `linux`, `macos`) and a `category` are required, a category belongs to a product, and each (product, category) pair has its own fields: 55 pairs and 740 field entries, in the [catalogue](#sigma-catalogue). A value outside it is a warning (`sigma_unknown_logsource`, `sigma_unknown_field`). |
-| Whether a selection is one AND map | **Yes.** A selection is one map of fields, all of which must match. There are no OR lists of maps and no keyword selections: an OR of tests is several selections combined in `condition`, or a list `value` of one field. |
+| Whether a selection is one AND map | **A map, or a list of maps.** A map's fields must all match. A list of maps (an OR of groups) is written with `group` on the entries of one `name`: 755 of the 2,521 Sigma rules HarfangLab ships use one ([RFC 0043](../../rfcs/0043-harfanglab-rule-block-corrections.md)). There are no keyword selections. |
 
 #### The assembled document
 
@@ -125,11 +130,11 @@ Deploy builds one Sigma document from the block, and the language server checks 
 | `title`, `id`, `author` | The rule's `name`, `metadata.uuid`, and `metadata.author` |
 | `level` | `response.alert_severity`, as the [level table](#action-maturity-and-confidence) maps it |
 | `tags`, `falsepositives` | `tags`, and `sigma.false_positives` |
-| `logsource` | `sigma.logsource.product` and `sigma.logsource.category` |
-| `detection.<name>` | The selection `name`: the entries of `selections` with that name, merged into one map |
+| `logsource` | `sigma.logsource.product`, `sigma.logsource.category`, and `sigma.logsource.service`, each when set |
+| `detection.<name>` | The selection `name`: the entries of `selections` with that name merged into one map, or, when they carry `group`, a list of maps, one per group |
 | `detection.condition` | `sigma.condition` |
 
-An entry of `selections` becomes the map entry `field|modifier|modifier: value`, with the modifiers in the order written. Entries with the same `name` are merged, in order, into one map: that is how a selection tests several fields. The same field with the same modifiers twice in one name is `sigma_duplicate_key`, an error: the merged map would hold the key once and lose a test, and a YAML reader that keeps the last of a repeated key, as PyYAML does, would keep only that one. The same field with different modifiers is two keys. A `value` that is a list is a Sigma value list: an OR of its items, or an AND with the `all` modifier.
+An entry of `selections` becomes the map entry `field|modifier|modifier: value`, with the modifiers in the order written. Entries with the same `name` and no `group` are merged, in order, into one map: that is how a selection tests several fields. Entries with the same `name` and a `group` become a list of maps, one per group in the order each group first appears, each holding its entries in order; the group names themselves are not written. A `null` value is written `null`; in a list, numbers and `null` are written unquoted and strings quoted. The same field with the same modifiers twice in one name and group is `sigma_duplicate_key`, an error, and deploy refuses to compile it: the merged map would hold the key once and lose a test, and a YAML reader that keeps the last of a repeated key, as PyYAML does, would keep only that one. The same field with different modifiers is two keys. A `value` that is a list is a Sigma value list: an OR of its items, or an AND with the `all` modifier.
 
 #### Where a diagnostic is reported
 
@@ -140,10 +145,11 @@ Each diagnostic of the document maps back onto the block field it comes from. A 
 | `sigma_parse_error` of the condition, `sigma_unknown_identifier`, `sigma_pattern_matches_none`, `sigma_aggregation`, `sigma_all_of_them` | `sigma.condition` |
 | `sigma_unused_identifier` | `sigma.selections[i].name`, `i` the first entry of that name |
 | `sigma_duplicate_key` | `sigma.selections[i].field`, `i` the second entry |
+| `harfanglab_sigma_group_mixed` | `sigma.selections[i].group`, `i` the first entry of that name whose `group` presence differs from the name's first entry |
 | `sigma_unknown_field` | `sigma.selections[i].field` |
 | `sigma_unknown_modifier`, `sigma_modifier_unsupported`, `sigma_modifier_combination` for a modifier | `sigma.selections[i].modifiers[j]` |
-| `sigma_modifier_combination` for a value (`exists` with a string, `lt` with a quoted number), `sigma_invalid_regex`, `sigma_invalid_cidr` | `sigma.selections[i].value`, and its item `value[k]` when `value` is a list |
-| `sigma_unknown_logsource` | `sigma.logsource.product` or `sigma.logsource.category` |
+| `sigma_modifier_combination` for a value (`exists` with a string, `lt` with a quoted number), `sigma_comparison_decimal`, `sigma_invalid_regex`, `sigma_invalid_cidr` | `sigma.selections[i].value`, and its item `value[k]` when `value` is a list |
+| `sigma_unknown_logsource` | `sigma.logsource.product`, `sigma.logsource.category`, or `sigma.logsource.service` |
 
 #### Modifiers
 
@@ -159,7 +165,19 @@ The modifiers a selection takes, and what they do, are the specification's ([sig
 
 The pairs and fields of the `harfanglab` dialect. A field name is matched exactly, case included (`Imphash` is a field and `imphash` is not). The tables hold the names only: the field descriptions that HarfangLab's console shows are in opentide's catalogue (`data/catalogs/sigma/harfanglab.toml`, with the EUPL-1.2 notice of its source) and serve hover and completion; they are not copied here. A category's fields are the fields of its pair alone: a name valid for `file_create` is not valid for `file_write` unless that row lists it. The catalogue is a transcription of HarfangLab's documentation as of opentidehq/coretide commit `dd66cb3` (2026-09-09), and a field HarfangLab adds later is a warning here until the catalogue follows.
 
-There are 3 products. A `service` in `logsource` is not part of the catalogue and is not checked.
+There are 3 products.
+
+#### Services
+
+HarfangLab's 6.3 documentation lists eight Windows event log services for `logsource.service`, and a HarfangLab 6.3.25 tenant accepts them. Four of them, security, system, PowerShell, and Defender, are named in the evidence and are listed here in the Sigma specification's spelling of those services. A `service` outside this list is the warning `sigma_unknown_logsource`, never an error, until the other four are transcribed ([RFC 0043](../../rfcs/0043-harfanglab-rule-block-corrections.md), unresolved question 1):
+
+`security`, `system`, `powershell`, `windefend`.
+
+With a `service` and no `category`, no (product, category) pair applies, and fields are not checked against the catalogue.
+
+#### Event data fields
+
+A field that starts with `event_data.` or `user_data.` (`event_data.TargetUserName`) is a Windows event log member, accepted under every pair and with every service, and never `sigma_unknown_field`.
 
 #### Windows (`product: windows`)
 
@@ -254,7 +272,7 @@ The author writes every meta line, `context` included. Deploy adds and rewrites 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `meta` | [YaraMeta](#yarameta) | yes | Scan context, OS, and optional score override. |
-| `strings` | string | yes | YARA string section body, one definition per line, without the `strings:` header. |
+| `strings` | string | optional | YARA string section body, one definition per line, without the `strings:` header. When it is absent, the rule has no `strings:` section. |
 | `condition` | string | yes | YARA condition body, without the `condition:` header. |
 | `imports` | list[string] | optional | YARA modules (`pe`, `elf`). Each becomes `import "<module>"`. |
 
@@ -262,10 +280,10 @@ The author writes every meta line, `context` included. Deploy adds and rewrites 
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `context` | list[string] | yes | Scan contexts. The value `file` is rewritten from `os`: `Windows` → `file.pe`, `MacOS` → `file.macho`, `Linux` → `file.elf`. Other context values are kept. |
-| `os` | string | yes | `Windows`, `MacOS`, or `Linux`. Also written to meta `os`. |
+| `context` | list[string] | yes | Scan contexts. The value `file` is rewritten from `os`, each OS in the order written: `Windows` → `file.pe`, `MacOS` → `file.macho`, `Linux` → `file.elf`, so `os: [Windows, Linux]` writes `file.pe,file.elf`. Other context values are kept in place. |
+| `os` | string \| list[string] | yes | `Windows`, `MacOS`, or `Linux`, or a non-empty list of them without duplicates (`harfanglab_yara_os`). Written to meta `os`, a list joined with commas (`os = "Windows,Linux"`). |
 | `arch` | list[string] | optional | Architectures, joined with commas. |
-| `score` | string | optional | `Informational`, `Low`, `Medium`, `High`, or `Critical`. A known value overrides the score taken from `response.alert_severity`. An unknown value falls back to that severity, then to 50. |
+| `score` | string \| integer | optional | `Informational`, `Low`, `Medium`, `High`, or `Critical`, or an integer from 0 to 100 (`harfanglab_yara_score`). An integer is written as the meta `score`; a known word overrides the score taken from `response.alert_severity` with its value from the [severity table](#action-maturity-and-confidence). An unknown word falls back to that severity, then to 50. |
 | `classification` | string | optional | Free-form classification written to meta. |
 
 Author meta uses `metadata.author`, then `metadata.organisation.name`. `metadata.created` and `metadata.modified` are written when set. Public references are joined into meta `references`.
@@ -282,6 +300,10 @@ Static validation MUST reject a block that breaks any of these, and report the c
 | `harfanglab_yara_form` | A `yara` object sets `signature`, or the decomposed keys, not both. |
 | `harfanglab_yara_section_header` | Decomposed form: `strings` and `condition` contain no `strings:`, `condition:`, or `rule` header. Deploy writes the headers. |
 | `harfanglab_yara_import` | Decomposed form: each `imports` entry is a module the [YARA language](../languages/yara-1.0.md#modules) knows. |
+| `harfanglab_sigma_name` | Sigma block: the Tide rule `name`, which deploy sends as the Sigma rule name, is at most 100 characters, counted as Unicode scalar values. |
+| `harfanglab_sigma_group_mixed` | Sigma block: under one selection `name`, either every entry sets `group` or none does. |
+| `harfanglab_yara_os` | Decomposed form: a `meta.os` list is not empty and names no OS twice. |
+| `harfanglab_yara_score` | Decomposed form: an integer `meta.score` is from 0 to 100. |
 | `harfanglab_yara_rule_name` | Decomposed form: the YARA rule name deploy derives from the rule `name` is not a YARA keyword, keeps only ASCII letters, digits, and `_`, and is at most 128 characters. A name such as `Condition` derives `condition`, `Détection` keeps `é`, and a 140-character name derives a 140-character identifier. YARA-X refuses the first two; the 128-character bound is kept so that the derived name stays one libyara takes too. |
 
 ### YARA profile
@@ -291,6 +313,14 @@ The [HarfangLab profile](../languages/yara-1.0.md#platform-profiles) of the YARA
 While `yara_x_syntax` is `refused`, [YARA-X-only syntax](../languages/yara-1.0.md#yara-x-only-syntax) in `yara.signature` or the rule the decomposed form assembles is the error `yara_x_only_syntax`. HarfangLab does not document its YARA engine. The profile moves to `allowed` once a live deploy confirms HarfangLab takes that syntax ([RFC 0020](../../rfcs/0020-yara-x-reference-language.md)). Every other YARA error is YARA-X's, under every profile.
 
 Every non-private rule of a `signature` SHOULD set meta `context`. A missing `context` is `yara_meta_missing`. A value that is not a comma-joined list, without blanks, of `file`, `memory`, `file.pe`, `file.elf`, and `file.macho` is the `harfanglab_yara_context` [advisory](../validation.md#platform-advisories). `file`, `memory`, and `file,memory` are the values HarfangLab's published rules use. `file.pe`, `file.elf`, and `file.macho` are the values the decomposed form's `os` rewrite writes, alone or with others (`file.pe,memory`). The advisory applies to the decomposed form too, on the `context` deploy writes. A present `context` that is not a string is the advisory, not `yara_meta_missing`. No HarfangLab document defines the key ([RFC 0015](../../rfcs/0015-yara-language.md#harfanglab-yara)).
+
+### Advisories
+
+[Platform advisories](../validation.md#platform-advisories) of a HarfangLab block, warnings that never fail validation. `harfanglab_yara_context` is in the [YARA profile](#yara-profile).
+
+| Code | Condition |
+|------|-----------|
+| `harfanglab_block_not_stable` | `action` is `Alert & Block` or `Alert, Block & Quarantine`, and `maturity` is not `Stable` (the default `Experimental` included). HarfangLab blocks and quarantines only with a stable rule, so the rule only alerts. Reported at `configurations.harfanglab.action`. |
 
 ### Deploy
 
@@ -429,7 +459,68 @@ configurations:
         }
 ```
 
-Fixtures: [fixtures/platforms/harfanglab-sigma.yaml](../../fixtures/platforms/harfanglab-sigma.yaml), [fixtures/platforms/harfanglab-yara.yaml](../../fixtures/platforms/harfanglab-yara.yaml), [fixtures/platforms/harfanglab-yara-signature.yaml](../../fixtures/platforms/harfanglab-yara-signature.yaml); invalid: [rule-harfanglab-sigma-and-yara.yaml](../../fixtures/invalid/rule-harfanglab-sigma-and-yara.yaml), [rule-harfanglab-yara-both-forms.yaml](../../fixtures/invalid/rule-harfanglab-yara-both-forms.yaml).
+Sigma with OR groups, a service, `null`, and a number list:
+
+```yaml
+configurations:
+  harfanglab:
+    schema: platform::harfanglab::1.0
+    sigma:
+      logsource:
+        product: windows
+        service: security
+      selections:
+        - name: logon
+          field: EventID
+          value: [4624, 4625]
+        - name: account
+          group: machine
+          field: event_data.TargetUserName
+          value: "$"
+          modifiers: [endswith]
+        - name: account
+          group: anonymous
+          field: event_data.TargetUserName
+          value: ANONYMOUS LOGON
+        - name: account
+          group: anonymous
+          field: event_data.WorkstationName
+          value: null
+      condition: logon and not account
+```
+
+assembles to this detection:
+
+```yaml
+detection:
+    logon:
+        EventID:
+            - 4624
+            - 4625
+    account:
+        -   event_data.TargetUserName|endswith: $
+        -   event_data.TargetUserName: ANONYMOUS LOGON
+            event_data.WorkstationName: null
+    condition: logon and not account
+```
+
+YARA, decomposed form on two systems with a numeric score and no strings:
+
+```yaml
+configurations:
+  harfanglab:
+    schema: platform::harfanglab::1.0
+    yara:
+      meta:
+        context: [file]
+        os: [Windows, Linux]
+        score: 100
+      imports: [math]
+      condition: |
+        math.entropy(0, filesize) > 7.9
+```
+
+Fixtures: [fixtures/platforms/harfanglab-sigma.yaml](../../fixtures/platforms/harfanglab-sigma.yaml), [fixtures/platforms/harfanglab-sigma-groups.yaml](../../fixtures/platforms/harfanglab-sigma-groups.yaml), [fixtures/platforms/harfanglab-yara.yaml](../../fixtures/platforms/harfanglab-yara.yaml), [fixtures/platforms/harfanglab-yara-multi-os.yaml](../../fixtures/platforms/harfanglab-yara-multi-os.yaml), [fixtures/platforms/harfanglab-yara-signature.yaml](../../fixtures/platforms/harfanglab-yara-signature.yaml); invalid: [rule-harfanglab-sigma-and-yara.yaml](../../fixtures/invalid/rule-harfanglab-sigma-and-yara.yaml), [rule-harfanglab-yara-both-forms.yaml](../../fixtures/invalid/rule-harfanglab-yara-both-forms.yaml), [rule-harfanglab-sigma-name-length.yaml](../../fixtures/invalid/rule-harfanglab-sigma-name-length.yaml), [rule-harfanglab-sigma-group-mixed.yaml](../../fixtures/invalid/rule-harfanglab-sigma-group-mixed.yaml), [rule-harfanglab-yara-os-duplicate.yaml](../../fixtures/invalid/rule-harfanglab-yara-os-duplicate.yaml), [rule-harfanglab-yara-score-range.yaml](../../fixtures/invalid/rule-harfanglab-yara-score-range.yaml).
 
 ## History
 
@@ -447,3 +538,4 @@ Fixtures: [fixtures/platforms/harfanglab-sigma.yaml](../../fixtures/platforms/ha
 | 1.9 | 2026-12-15 | A `DELETE` answered with a 404 whose JSON has a string `detail` is `skipped`, already gone; any other 404 fails the rule. HarfangLab failed the rule on every redeploy of a deletion already applied ([opentide#3844](https://github.com/opentidehq/opentide/pull/3844)). Schema id unchanged. |
 | 1.10 | 2026-12-19 | Sigma is checked offline ([RFC 0036](../../rfcs/0036-sigma-language.md), [sigma-1.0](../languages/sigma-1.0.md), draft until the RFC is accepted): the answers to the Sigma questions of [specifications#68](https://github.com/opentidehq/specifications/issues/68) (Sigma 2.1.0; [21 modifiers](#modifiers), a spec modifier outside them a warning; 55 (product, category) pairs and 740 field entries in the [catalogue](#sigma-catalogue); a selection is one AND map, entries with the same `name` merge, and a repeated field with the same modifiers is `sigma_duplicate_key`), [the assembled document](#the-assembled-document), and [where each diagnostic is reported](#where-a-diagnostic-is-reported). The "Sigma: not checked" row of the validation table is replaced. The YARA questions of #68 stay as 1.2 to 1.5 answered them. Schema id unchanged. |
 | 1.11 | 2026-12-21 | Pull-request staging: no lookup, the rule id is `metadata.uuid`; a pull or merge request run records it in the inflight id record, and `retire-staging` deletes a closed change's rule (`DELETE <endpoint><uuid>/`, not-found counted as deleted) only when the rule read back carries the tenant's `source_id`; otherwise it is kept and reported (`staging_retire_failed`). ([RFC 0041](../../rfcs/0041-pull-request-staging.md), [opentide#4228](https://github.com/opentidehq/opentide/issues/4228)). The record is kept for a `PREVIEW`-only tenant's address always, and for a tenant that accepts `RELEASE` only for an address production does not deploy there; retire deletes a binding with no open and no merged holder whether or not the default branch holds the rule, after the ownership check and never when a shard or another record binds it. Schema id unchanged. Retire never deletes an address the fetched default-branch tip would deploy on a tenant that accepts `RELEASE`; a failed ownership check, a shard or other record binding the address, or that guard leaves the rule, removes the binding, and logs `staging_retired` as left (`staging_retire_failed` stays for a refused delete or an unreadable answer); limitation: unmerged content on a both-strategies tenant is overwritten at the rule's next production deploy. |
+| 1.12 | 2026-12-22 | HarfangLab 6.3 rule block corrections ([RFC 0043](../../rfcs/0043-harfanglab-rule-block-corrections.md), epic [opentide#4227](https://github.com/opentidehq/opentide/issues/4227)), all additive but one new error: OR groups, an optional `group` on selections (`harfanglab_sigma_group_mixed`), with deploy refusing `sigma_duplicate_key` ([opentide#4204](https://github.com/opentidehq/opentide/issues/4204)); `logsource.service`, with `category` optional beside it, four confirmed [services](#services), and `event_data.` and `user_data.` fields ([opentide#4205](https://github.com/opentidehq/opentide/issues/4205)); a Sigma rule name of at most 100 characters (`harfanglab_sigma_name`, [opentide#4219](https://github.com/opentidehq/opentide/issues/4219)); a selection `value` takes `null` and lists of numbers and `null`, and a decimal in a comparison is [sigma-1.0](../languages/sigma-1.0.md)'s `sigma_comparison_decimal` ([opentide#4220](https://github.com/opentidehq/opentide/issues/4220)); decomposed YARA takes several `os` (`harfanglab_yara_os`), an integer `score` from 0 to 100 (`harfanglab_yara_score`), and no `strings` ([opentide#4222](https://github.com/opentidehq/opentide/issues/4222)); the advisory `harfanglab_block_not_stable` ([opentide#4215](https://github.com/opentidehq/opentide/issues/4215)). New error: a Sigma rule name over 100 characters, which the tenant refused already. Schema id unchanged. |

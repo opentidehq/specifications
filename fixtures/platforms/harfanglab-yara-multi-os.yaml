@@ -1,0 +1,42 @@
+name: HarfangLab YARA rule on two systems
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000432
+  schema: rule::1.0
+  version: 1
+  created: "2026-12-22"
+  modified: "2026-12-22"
+  tlp: clear
+description: |
+  HarfangLab YARA rule in the decomposed form, for Windows and Linux, with
+  a numeric score and no strings (platform::harfanglab::1.0, 1.12).
+status: STAGING
+severity: Critical
+response:
+  alert_severity: Critical
+configurations:
+  harfanglab:
+    enabled: true
+    schema: platform::harfanglab::1.0
+    status: STAGING
+    maturity: Stable
+    confidence: Moderate
+    action: "Alert & Block"
+    tags:
+      - attack.defense_evasion
+      - attack.t1027
+    yara:
+      meta:
+        context:
+          - file
+          - memory
+        os:
+          - Windows
+          - Linux
+        arch:
+          - x64
+        score: 100
+        classification: packer
+      imports:
+        - math
+      condition: |
+        math.entropy(0, filesize) > 7.9

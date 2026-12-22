@@ -125,7 +125,7 @@ class SpecShapeTests(unittest.TestCase):
 class HarfangLabSpecTests(unittest.TestCase):
     def test_version_and_constraints(self) -> None:
         text = _read(HARFANGLAB)
-        self.assertIn('version: "1.11"', text)
+        self.assertIn('version: "1.12"', text)
         deploy = text.split("### Deploy", 1)[1].split("###", 1)[0]
         # opentide#3574: both kinds are written at one address, so a YARA file is created under its uuid.
         self.assertIn("a `PUT` the tenant answers 404 is followed by a `POST` to `<endpoint>` whose body carries the uuid as `id`", deploy)
@@ -141,6 +141,10 @@ class HarfangLabSpecTests(unittest.TestCase):
                 "harfanglab_yara_form",
                 "harfanglab_yara_section_header",
                 "harfanglab_yara_import",
+                "harfanglab_sigma_name",
+                "harfanglab_sigma_group_mixed",
+                "harfanglab_yara_os",
+                "harfanglab_yara_score",
                 "harfanglab_yara_rule_name",
             ],
         )
