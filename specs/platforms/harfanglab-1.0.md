@@ -1,6 +1,6 @@
 ---
 spec: platform-harfanglab
-version: "1.18"
+version: "1.19"
 schema_id: platform::harfanglab::1.0
 status: normative
 supersedes: null
@@ -429,6 +429,8 @@ A create or update is deployed only when HarfangLab says it stored the rule. The
 - an answer with no `status` member that is an object with a non-empty string `id`, the rule echoed back: stored;
 - anything else: no entry.
 
+Any top-level `status` member decides, so an answer whose `status` is not an array with a first element holding a boolean `status` has no entry, even with an `id` beside it (`{"id": "x", "status": null}` fails the rule). This is a choice, stricter than the echoed-rule form and unconfirmed on a tenant; the body sent carries no top-level `status`, so a tenant echoing the rule back never answers one. An entry quoted as the reason has the request's credentials masked, as every quoted answer does, and is cut to its first 2,000 characters ([opentidehq/opentide#4296](https://github.com/opentidehq/opentide/pull/4296)).
+
 The write is deployed when the HTTP status is 200 or 201 and the entry says stored. An entry whose `status` is `false`, or no entry, fails the rule, and the deploy's exit code with it, with the entry (or the start of the answer) as the reason, even under HTTP 200. Any other HTTP status fails the rule as before. HarfangLab was observed answering an invalid Sigma rule `200` with `{"status": [{"status": false, …}]}`, which was reported deployed ([opentidehq/opentide#4193](https://github.com/opentidehq/opentide/issues/4193)). Unverified: the exact answer forms of a HarfangLab 6.3 `POST` and `PUT`; the three above are the ones the implementation accepts, and any other is a refusal, never a pass.
 
 ### Pull-request staging
@@ -693,3 +695,4 @@ Fixtures: [fixtures/platforms/harfanglab-sigma.yaml](../../fixtures/platforms/ha
 | 1.16 | 2026-12-22 | [RFC 0042](../../rfcs/0042-harfanglab-sources-and-yara-ids.md) (draft; [opentidehq/opentide#4227](https://github.com/opentidehq/opentide/issues/4227)). Tenant setup: `sigma_source_id` and `yara_source_id`, one kind's source id never sent with the other ([opentide#4207](https://github.com/opentidehq/opentide/issues/4207)); `source_id` is deprecated (`harfanglab_source_id_deprecated`). **Breaking:** a kind with no source fails `compile_missing_field` (a `DELETION` never does). Drift compares each kind's own members (a YARA file's `enabled` never), and `content` without its final newlines; only the two overrides may be left out of a body without counting (a newline is U+000A; the stripping observed live, [opentide#4208](https://github.com/opentidehq/opentide/issues/4208); what rests on a `YaraFile`'s members is documentation-derived and unconfirmed). Schema id unchanged. |
 | 1.17 | 2026-12-22 | Sigma: a misused [`version`](#modifiers) is a warning ([opentidehq/opentide#4303](https://github.com/opentidehq/opentide/issues/4303), [language-sigma](../languages/sigma-1.0.md) 1.5), an unquoted number beside it included (`3.10` reads as `3.1`). Unverified: whether the tenant takes a version with a suffix (`3.2.1-rc1`), which warns. Schema id unchanged. |
 | 1.18 | 2026-12-22 | [RFC 0042](../../rfcs/0042-harfanglab-sources-and-yara-ids.md) (draft; [opentidehq/opentide#4194](https://github.com/opentidehq/opentide/issues/4194)). A YARA file adopts ([RFC 0041](../../rfcs/0041-pull-request-staging.md)): marker meta `id` = uuid in `content`, a complete unfiltered list counting only the tenant's YARA source, its id from the create answer in deployment state; a recorded id answered 404 is row 3b only when no source lists it, and only a deploy strategy creates; a create with no id fails; `DISABLEMENT` updates and never creates; a tenant with no YARA source sends no `DELETE` and keeps the binding; pull-request runs record the tenant's id and `retire-staging` deletes by it; drift reads by the binding or the lookup and writes nothing. Schema id unchanged. |
+| 1.19 | 2026-12-22 | [The write's answer](#the-writes-answer): any top-level `status` decides, a choice unconfirmed on a tenant; the quoted entry is masked and cut to 2,000 characters ([opentidehq/opentide#4296](https://github.com/opentidehq/opentide/pull/4296)). |

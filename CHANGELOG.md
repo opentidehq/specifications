@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-harfanglab 1.19
+
+- [The write's answer](specs/platforms/harfanglab-1.0.md#the-writes-answer): any top-level `status` member decides, so `{"id": "x", "status": null}` fails the rule: a choice, unconfirmed on a tenant. The entry quoted as the reason is masked and cut to 2,000 characters ([opentidehq/opentide#4296](https://github.com/opentidehq/opentide/pull/4296)).
+
 ## platform-harfanglab 1.18
 
 - YARA files are adopted by their marker ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-files), [RFC 0042](rfcs/0042-harfanglab-sources-and-yara-ids.md), draft; [opentidehq/opentide#4194](https://github.com/opentidehq/opentide/issues/4194)): the tenant's id is kept in deployment state, `DISABLEMENT` updates and never creates, and `retire-staging` deletes by that id. A tenant with no YARA source sends no `DELETE`; a rule that changes from `yara` to `sigma` leaves its old file, removed by hand.
