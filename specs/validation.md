@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.44"
+version: "1.45"
 schema_id: null
 status: normative
 supersedes: null
@@ -156,6 +156,14 @@ A platform spec MAY list advisories: conditions that validation SHOULD report as
 | `microsoft_defender_impacted_asset_identifier` | warning | Microsoft Defender: a `hosts` or `accounts` mapping sets no strong identifier of its device or user |
 
 The conditions and their reasons are in [elastic-1.0](platforms/elastic-1.0.md#advisories), [sysdig-1.1](platforms/sysdig-1.1.md#diagnostics), [bitdefender-1.0](platforms/bitdefender-1.0.md#advisories), [graylog-1.0](platforms/graylog-1.0.md#advisories), [google-secops-1.0](platforms/google-secops-1.0.md#advisories), [microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#advisories), [harfanglab-1.0](platforms/harfanglab-1.0.md#advisories), and [harfanglab-1.0](platforms/harfanglab-1.0.md#tenant-setup) (`harfanglab_source_id_deprecated`).
+
+### Platform setup
+
+A platform spec MAY require validation to report a tenant's setup that its rules cannot deploy with, as an error, under the code of the [configuration](configuration.md) finding (`missing_field` for a key that must be set). Unlike an advisory, such a finding sets `VALIDATION_ERROR_RAISED`. The `configuration` check reports it; where the condition reads the workspace's rules, it reads every rule of the workspace index.
+
+| Platform | Code | When |
+|----------|------|------|
+| HarfangLab | `missing_field` | A tenant sets no source key at all, or no source of a kind that a rule of the workspace deploys, `DELETION` and `INERT` aside ([harfanglab-1.0](platforms/harfanglab-1.0.md#tenant-setup) 1.22) |
 
 ### Language diagnostics
 
@@ -395,6 +403,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.45 | 2026-12-22 | [Platform setup](#platform-setup): a platform's setup errors that read its rules; the first is HarfangLab's `missing_field` for a tenant with no source, or no source of a kind a rule deploys ([harfanglab-1.0](platforms/harfanglab-1.0.md#tenant-setup) 1.22, [opentidehq/opentide#4371](https://github.com/opentidehq/opentide/issues/4371), [opentidehq/opentide#4258](https://github.com/opentidehq/opentide/pull/4258)). No new code. |
 | 1.44 | 2026-12-22 | `harfanglab_yara_os` covers every `meta.os` value ([harfanglab-1.0](platforms/harfanglab-1.0.md#constraints) 1.21, [opentidehq/opentide#4372](https://github.com/opentidehq/opentide/issues/4372)): a value outside `Windows`, `MacOS`, `Linux`, alone or in a list, is refused. The fixture checker refuses `fixtures/invalid/rule-harfanglab-yara-os-unknown.yaml` (`os: 'Windows,Linux'`). No code is added. |
 | 1.43 | 2026-12-22 | The advisory `harfanglab_rule_name_duplicate` ([opentidehq/opentide#4224](https://github.com/opentidehq/opentide/issues/4224), [harfanglab-1.0](platforms/harfanglab-1.0.md#advisories) 1.20): the first platform advisory computed over the workspace index rather than one rule, so a scoped run reports it against rules outside the scope. No constraint code is added. |
 | 1.42 | 2026-12-22 | The advisory `harfanglab_source_id_deprecated` (warning): a HarfangLab tenant sets the deprecated `source_id` setup key ([harfanglab-1.0](platforms/harfanglab-1.0.md#tenant-setup) 1.16, [RFC 0042](../rfcs/0042-harfanglab-sources-and-yara-ids.md)). It never fails a run. No constraint code is added. |
