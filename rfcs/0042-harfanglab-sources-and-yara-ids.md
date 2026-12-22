@@ -34,7 +34,7 @@ Choices:
 | opentide issues #4194, #4207, #4208, #4209 (read 2026-12-22; `development` at `db5413b89`) | The findings above. #4209's evidence is HarfangLab 6.3.25 documentation and OpenTide code run on tenant data, not a recorded tenant answer |
 | HarfangLab API | Django REST framework conventions (paging, ignored unknown query parameters) are assumed, not confirmed |
 
-The behaviour of `enabled`, `block_on_agent` and `quarantine_on_agent` on a YARA file, and the stripping of a final newline, are documentation-derived and unconfirmed. No HarfangLab tenant was read for this RFC.
+The stripping of a final newline was observed live on a HarfangLab 6.3.25 tenant (#4208, which names no kind). The behaviour of `enabled`, `block_on_agent` and `quarantine_on_agent` on a YARA file is documentation-derived and unconfirmed. No HarfangLab tenant was read while writing this RFC.
 
 | Endpoint | Use | Auth | Errors |
 |----------|-----|------|--------|
@@ -390,7 +390,7 @@ Unchanged: offline YARA and Sigma checks; `--live` is `supported: false`.
 
 ### 12. Drift
 
-A read-only run uses the binding or the lookup's one candidate and writes nothing. No candidate is `missing` (`in_sync` when expected disabled or removed); several, or an incomplete lookup, is `unreadable`. Members are compared per kind, a YARA file's `enabled` excluded; `content` ignores final newlines; only `rule_confidence_override` and `rule_level_override` may be left out of a body without counting.
+A read-only run uses the binding or the lookup's one candidate and writes nothing. No candidate is `missing` (`in_sync` when expected disabled or removed); several, or an incomplete lookup, is `unreadable`. Members are compared per kind, a YARA file's `enabled` excluded; `content` ignores final newlines (U+000A only, no CRLF normalisation); only `rule_confidence_override` and `rule_level_override` may be left out of a body without counting.
 
 ### 13. Fixtures
 
@@ -407,7 +407,7 @@ The paths are under `fixtures/platforms/` unless written in full. There is no dr
 
 ### 14. Upgrade
 
-**Breaking.** A rule of a kind with no source id now fails `compile_missing_field`; before, it was sent with `source_id: null`.
+**Breaking.** A rule of a kind with no source id now fails `compile_missing_field` (a `DELETION` never does); before, it was sent with `source_id: null`.
 
 1. Set `sigma_source_id` and `yara_source_id` on every HarfangLab tenant and remove `source_id`. A configuration with `source_id` alone keeps deploying, with a warning.
 2. In a signature-form block, add `id = "<metadata.uuid>"` to the `meta` of a rule, so the file can be found without state.
@@ -441,7 +441,7 @@ There is no tooling beyond the warning and the error.
 2. **How the list pages.** Position: the Django REST framework form; a shortfall against the total fails.
 3. **Where the create answer holds the file's `id`.** Position: its `id`; none fails the rule.
 4. **`enabled` and the agent flags on a YARA file.** Position: documentation-derived; send the flags, not `enabled`.
-5. **The final newline**, for Sigma and for YARA. Position: ignored on both.
+5. **The final newline of a YARA `content`.** Observed stripped (#4208) with no kind named. Position: ignored on both kinds.
 6. **A `PUT` whose body `id` differs from the addressed file.** Position: the body carries the uuid, as before.
 7. **A signature without the marker.** Position: deployed and recorded, never adopted, as [RFC 0041](0041-pull-request-staging.md) treats a Sysdig tuning. Requiring the marker would be a second breaking change.
 
