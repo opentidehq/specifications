@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.39"
+version: "1.40"
 schema_id: null
 status: normative
 supersedes: null
@@ -17,7 +17,7 @@ opentide validates detection content through a structured pipeline: ID uniquenes
 - `opentide validate` MUST run default checks: `id-uniqueness`, `uuid-format`, `schema`.
 - Schema validation MUST load each object via `metadata.schema` and validate against the registered Pydantic model.
 - Vocabulary validation MUST walk metaschema `tide.vocab` annotations for each object type.
-- UUID values MUST be UUID version 4.
+- UUID values MUST be UUID version 4, written `8-4-4-4-12`, except a rule's `metadata.uuid`, which MUST be a UUID of a version from 1 to 8 and never the nil or the max UUID ([metadata](metadata.md)). A signal's `uuid` and `reuse` stay UUIDv4.
 - Object UUIDs MUST be unique across the workspace registry.
 - Cross-object references MUST resolve to existing objects when checked.
 - Threat `chaining` relationships MUST reference valid targets when checked.
@@ -35,7 +35,7 @@ opentide validates detection content through a structured pipeline: ID uniquenes
 | Check | Identifier | Default | Description |
 |-------|------------|---------|-------------|
 | ID uniqueness | `id-uniqueness` | yes | No UUID used twice among objects' `metadata.uuid` and objective signal definitions' `uuid`, compared without regard to ASCII case and never trimmed |
-| UUID format | `uuid-format` | yes | Every UUID must be valid UUIDv4 |
+| UUID format | `uuid-format` | yes | Every UUID must be a valid UUIDv4, except a rule's `metadata.uuid`: a UUID of version 1 to 8, not nil or max (`invalid_uuid`) |
 | Schema | `schema` | yes | Pydantic model validation + vocab + cross-ref |
 | CVE | `cve` | no | CVE reference integrity (optional flag) |
 | Sharing config | `sharing-config` | no | `sharing.toml` integration blocks: required keys, unique names, known keys, `max_tlp`, `object_types`, and `organisation_uuid`. On for `opentide share push`. |
@@ -208,6 +208,10 @@ This repository’s CI (`scripts/object_fixtures.py`) is **not** `opentide valid
 | [fixtures/valid/threat-chaining-preceeds-1.0.yaml](../fixtures/valid/threat-chaining-preceeds-1.0.yaml) | Passes `threat::1.0` with the deprecated `preceeds` (a deprecation warning in `opentide validate`) |
 | [fixtures/invalid/threat-chaining-preceeds-1.1.yaml](../fixtures/invalid/threat-chaining-preceeds-1.1.yaml) | Fails `schema`/vocabulary on `threat::1.1`; checker code `chaining_relation_unknown` |
 | [fixtures/invalid/rule-bad-uuid.yaml](../fixtures/invalid/rule-bad-uuid.yaml) | `invalid_uuid` |
+| [fixtures/invalid/rule-nil-uuid.yaml](../fixtures/invalid/rule-nil-uuid.yaml) | `invalid_uuid` |
+| [fixtures/invalid/rule-max-uuid.yaml](../fixtures/invalid/rule-max-uuid.yaml) | `invalid_uuid` |
+| [fixtures/invalid/rule-v9-uuid.yaml](../fixtures/invalid/rule-v9-uuid.yaml) | `invalid_uuid` |
+| [fixtures/invalid/objective-v1-uuid.yaml](../fixtures/invalid/objective-v1-uuid.yaml) | `invalid_uuid` |
 | [fixtures/invalid/rule-unknown-schema.yaml](../fixtures/invalid/rule-unknown-schema.yaml) | `unknown_schema` |
 | [fixtures/invalid/rule-missing-metadata.yaml](../fixtures/invalid/rule-missing-metadata.yaml) | `missing_metadata` |
 | [fixtures/invalid/rule-reviewed-bad-date.yaml](../fixtures/invalid/rule-reviewed-bad-date.yaml) | `invalid_reviewed` |
@@ -367,6 +371,11 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 | [fixtures/valid/rule-1.0.yaml](../fixtures/valid/rule-1.0.yaml) | Passes `uuid-format` + `schema` (`opentide validate`) |
 | [fixtures/valid/threat-1.0.yaml](../fixtures/valid/threat-1.0.yaml) | Passes `threat::1.0` lists (`impact`, `leverage`) and `list[ThreatActor]` |
 | [fixtures/invalid/rule-bad-uuid.yaml](../fixtures/invalid/rule-bad-uuid.yaml) | Fails `uuid-format` (`opentide validate`); checker code `invalid_uuid` |
+| [fixtures/invalid/rule-nil-uuid.yaml](../fixtures/invalid/rule-nil-uuid.yaml) | The nil UUID on a rule: fails `uuid-format`; checker code `invalid_uuid` |
+| [fixtures/invalid/rule-max-uuid.yaml](../fixtures/invalid/rule-max-uuid.yaml) | The max UUID on a rule: fails `uuid-format`; checker code `invalid_uuid` |
+| [fixtures/invalid/rule-v9-uuid.yaml](../fixtures/invalid/rule-v9-uuid.yaml) | A version 9 UUID on a rule: fails `uuid-format`; checker code `invalid_uuid` |
+| [fixtures/invalid/objective-v1-uuid.yaml](../fixtures/invalid/objective-v1-uuid.yaml) | A version 1 UUID on an objective: fails `uuid-format`, as only a rule takes versions other than 4; checker code `invalid_uuid` |
+| [fixtures/valid/rule-1.1-imported-uuid.yaml](../fixtures/valid/rule-1.1-imported-uuid.yaml) | A version 1 UUID on a rule passes `uuid-format` |
 | [fixtures/invalid/rule-unknown-schema.yaml](../fixtures/invalid/rule-unknown-schema.yaml) | Fails `schema` (`opentide validate`); checker code `unknown_schema` |
 | [fixtures/cross-object/rule-references-objective.yaml](../fixtures/cross-object/rule-references-objective.yaml) | Passes when sibling objective fixture present |
 | [fixtures/deployment/valid/00000000-0000-4000-8003-000000000010.json](../fixtures/deployment/valid/00000000-0000-4000-8003-000000000010.json) | Valid `deployment.state::1.0` shard in writer form |
@@ -377,6 +386,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.40 | 2026-12-22 | `uuid-format`: a rule's `metadata.uuid` is a UUID of any version from 1 to 8, never nil or max, so a rule imported with its own id (a version 1 UUID in HarfangLab's stock Sigma rules) is not `invalid_uuid` ([opentidehq/opentide#4225](https://github.com/opentidehq/opentide/issues/4225)). Every other UUID stays UUIDv4. The fixture checker takes `fixtures/valid/rule-1.1-imported-uuid.yaml` and refuses `fixtures/invalid/rule-nil-uuid.yaml`, `rule-max-uuid.yaml`, `rule-v9-uuid.yaml` and `objective-v1-uuid.yaml`. |
 | 1.39 | 2026-12-22 | Sigma under the `harfanglab` dialect: `sigma_modifier_unsupported` and a `count()` aggregation (`sigma_aggregation`) are errors, since HarfangLab's tenant refuses them ([sigma-1.0](languages/sigma-1.0.md) 1.3, [opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196)). No constraint code is added. |
 | 1.38 | 2026-12-21 | The Sigma language's `harfanglab` dialect adds an error, `sigma_comparison_decimal`, for a decimal with a comparison modifier ([sigma-1.0](languages/sigma-1.0.md) 1.1, [opentidehq/opentide#4220](https://github.com/opentidehq/opentide/issues/4220)); it is listed in [language diagnostics](#language-diagnostics). No constraint code is added. |
 | 1.37 | 2026-12-21 | The S1QL language adds a hint, `s1ql_ocsf_field`, for an OCSF field path ([s1ql-1.0](languages/s1ql-1.0.md) 1.2, [opentidehq/opentide#4141](https://github.com/opentidehq/opentide/issues/4141)); it is listed in [language diagnostics](#language-diagnostics) and never fails a run. No constraint code is added. |

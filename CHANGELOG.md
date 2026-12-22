@@ -2,6 +2,14 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## metadata 1.3
+
+- A rule's `metadata.uuid` is a UUID of any version from 1 to 8 written `8-4-4-4-12`, never the nil or the max UUID ([opentidehq/opentide#4225](https://github.com/opentidehq/opentide/issues/4225)). A rule may keep the id it was imported with: HarfangLab ships Sigma rules with version 1 UUIDs. Every other object's `metadata.uuid`, and a signal's `uuid` and `reuse`, stay UUIDv4. Relaxes a requirement; nothing valid before becomes invalid. Schema ids unchanged; `rule-1.0` and `rule-1.1` record it in their history.
+
+## validation 1.40
+
+- `uuid-format` takes a rule's `metadata.uuid` of any version from 1 to 8, never nil or max ([metadata](specs/metadata.md) 1.3, [opentidehq/opentide#4225](https://github.com/opentidehq/opentide/issues/4225)). Fixtures: `valid/rule-1.1-imported-uuid.yaml`, `invalid/rule-nil-uuid.yaml`, `invalid/rule-max-uuid.yaml`, `invalid/rule-v9-uuid.yaml`, `invalid/objective-v1-uuid.yaml` (an objective keeps the UUIDv4 rule).
+
 ## validation 1.39
 
 - [Language diagnostics](specs/validation.md#language-diagnostics): under the Sigma `harfanglab` dialect, `sigma_modifier_unsupported` and a `count()` aggregation (`sigma_aggregation`) are errors ([language-sigma 1.3](specs/languages/sigma-1.0.md), [opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196)). No constraint code is added.
