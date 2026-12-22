@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-harfanglab 1.23
+
+- [A rule of the other kind left on the tenant](specs/platforms/harfanglab-1.0.md#a-rule-of-the-other-kind-left-on-the-tenant) ([opentidehq/opentide#4369](https://github.com/opentidehq/opentide/issues/4369)): after a Sigma write, deploy looks in the run's complete YARA listing for files with the rule's marker; one in the tenant's YARA source is the warning `harfanglab_rule_leftover`, one in another source an information note. With no complete listing in the run there is no check, and the check never makes a listing. Fixture `fixtures/platforms/harfanglab/leftover-yara.json`.
+
 ## platform-harfanglab 1.22
 
 - [Tenant setup](specs/platforms/harfanglab-1.0.md#tenant-setup): validation reports, as the error `missing_field`, a tenant that sets no source key ([opentidehq/opentide#4258](https://github.com/opentidehq/opentide/pull/4258)), and a tenant with no source of a kind (neither the kind's key nor `source_id`) that a rule of the workspace deploys, `DELETION` and `INERT` aside, once per tenant and kind, naming the key and the rules ([opentidehq/opentide#4371](https://github.com/opentidehq/opentide/issues/4371)). A pull request's checks now fail what the deploy's compile (`compile_missing_field`) would. Schema id unchanged.
