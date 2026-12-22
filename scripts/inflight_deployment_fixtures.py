@@ -23,6 +23,7 @@ DERIVED_PLATFORMS = ("carbon_black_cloud", "elastic", "harfanglab", "microsoft_d
 RECORD_PLATFORMS = tuple(sorted(STATE_PLATFORMS + DERIVED_PLATFORMS))
 
 _VALID_NAME = "00000000-0000-4000-8003-000000000041.json"
+_DERIVED_NAME = "00000000-0000-4000-8003-000000000044.json"
 # Invalid record fixture -> (filename it is checked under, expected code).
 EXPECTED_INVALID_RECORDS = {
     "bad-schema.json": (_VALID_NAME, "deployment_state_shape"),
@@ -42,6 +43,9 @@ EXPECTED_INVALID_RECORDS = {
     "empty-displaced.json": (_VALID_NAME, "deployment_state_shape"),
     "unsorted-displaced.json": (_VALID_NAME, "deployment_state_shape"),
     "all-empty.json": (_VALID_NAME, "deployment_state_shape"),
+    "derived-duplicates-unsorted.json": (_DERIVED_NAME, "deployment_state_shape"),
+    "derived-duplicates-bound.json": (_DERIVED_NAME, "deployment_state_shape"),
+    "derived-displaced.json": (_DERIVED_NAME, "deployment_state_shape"),
 }
 
 
@@ -96,6 +100,21 @@ def _duplicates_in_order(duplicates: object) -> bool:
     return True
 
 
+def _derived_duplicates_not_bound(doc: dict) -> bool:
+    """1.25: a derived platform's duplicates never list the address the record binds on that tenant."""
+    duplicates, platforms = doc.get("duplicates"), doc.get("platforms")
+    if not isinstance(duplicates, dict) or not isinstance(platforms, dict):
+        return True
+    for platform in DERIVED_PLATFORMS:
+        held, bound = duplicates.get(platform), platforms.get(platform)
+        if not isinstance(held, dict) or not isinstance(bound, dict):
+            continue
+        for tenant, addresses in held.items():
+            if isinstance(addresses, list) and bound.get(tenant) in addresses:
+                return False
+    return True
+
+
 def record_codes(filename: str, text: str, schema: dict | None = None) -> list[str]:
     """Reader-side diagnostic codes for one inflight id record stored as *filename*."""
     import jsonschema
@@ -133,6 +152,8 @@ def record_codes(filename: str, text: str, schema: dict | None = None) -> list[s
     if not _changes_in_order(probe.get("changes")):
         shape = True
     if not (_duplicates_in_order(probe.get("duplicates")) and _duplicates_in_order(probe.get("displaced"))):
+        shape = True
+    if not _derived_duplicates_not_bound(probe):
         shape = True
     if shape:
         codes.append("deployment_state_shape")

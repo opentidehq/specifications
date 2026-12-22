@@ -1,6 +1,6 @@
 ---
 spec: sysdig-falco
-version: "1.1"
+version: "1.2"
 schema_id: sysdig.falco::1.0
 status: normative
 supersedes: ../objects/falco-1.0.md
@@ -346,7 +346,7 @@ Per Sysdig tenant, `.opentide/inflight/sysdig-falco/<tenant>.json`, schema id `s
 |-----|------|----------|---------|
 | `schema` | string | yes | `sysdig.falco.inflight::1.0` |
 | `tenant` | string | yes | The tenant, equal to the file's stem |
-| `entries` | array | yes | One per entry a pull or merge request run created or adopted, sorted by `kind`, `name`, then `append` (`false` first); a (kind, name, append) appears once. May be empty only while `duplicates` or `displaced` is not |
+| `entries` | array | yes | One per entry a pull or merge request run created or adopted, sorted by `kind`, `name`, then `append` (`false` first); a (kind, name, append) appears once, and an `id` appears under at most one of them (one id bound twice would make the fold and `staging_cleanup` ambiguous). May be empty only while `duplicates` or `displaced` is not |
 | `entries[].kind`, `name`, `append`, `id` | | yes | As in the state file |
 | `entries[].version` | integer | no | The entry's own Sysdig `version` as deploy last left it, as in the state file |
 | `entries[].changes` | array | yes | One item for each pull or merge request that holds the entry, sorted by `platform` then `number`, one item per change. It MUST NOT be empty: an entry whose last holder closed unmerged is deleted, not kept |
@@ -489,6 +489,7 @@ Fixtures, each the `[[lists]]` and `[[macros]]` tables of a `platforms/sysdig.to
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.2 | 2026-12-22 | Inflight record: an `id` appears under at most one entry; a record that binds one id under two (kind, name, append) keys fails `deployment_state_shape` (`fixtures/inflight/sysdig-falco/invalid/id-under-two-keys.json`). With [deployment-state 1.25](../deployment-state.md). |
 | 1.1 | 2026-12-21 | [Pull-request staging](#pull-request-staging) ([RFC 0041](../../rfcs/0041-pull-request-staging.md); opentidehq/opentide#4228): a pull or merge request run creates, updates, and deletes entries on a staging tenant and records them in `.opentide/inflight/sysdig-falco/<tenant>.json`; it binds only to an entry the state file or that record names, and never adopts one by its key; `sysdig_falco_entry_adopted`, `sysdig_falco_entry_duplicated`, `sysdig_falco_entry_lookup_failed`; `opentide deploy retire-staging` deletes what a closed, unmerged change created, and never folds; production reads the record for ownership only. The inflight record is `sysdig.falco.inflight::1.0` (schema, with the optional `displaced`, fixtures, `scripts/inflight_name_keyed_fixtures.py`), a change item may carry `merged: true` and an entry's `changes` list is never empty, the production fold moves an entry with a merged change into the state file (only on a tenant that accepts `RELEASE`) and lists a displaced state file id in the new root `displaced` for `staging_cleanup` (`duplicates` keeps only ids the record replay found in conflict), a production run writes an entry it bound through a record into the state file, name-keyed changes without the forge are treated as not merged and never displace, retire never deletes a key the fetched default-branch tip would deploy on a tenant that accepts `RELEASE` and logs `staging_retired` as left when that guard or a failed ownership check applies (stated limitation: unmerged content on a both-strategies tenant is overwritten at its next production deploy), and `retire-staging` deletes an entry whose last holder closed unmerged, an append included. A push run without `RELEASE` records nowhere. The deploy requirement that entries are not found by listing is narrowed to the lookup. |
 | 1.0 | 2026-12-18 | Normative: implemented in opentide 1.3.0 and 1.3.1; RFC 0029 accepted. No change to the requirements. |
 | 1.0 (draft rev. 5) | 2026-12-13 | [Drift](#drift): the read's not-found signal, and a link to the read-back stated in sysdig-1.1 (drift 1.4). |
