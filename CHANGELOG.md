@@ -51,6 +51,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Inflight record: an `id` appears under at most one (kind, name, append) entry; one id bound twice fails `deployment_state_shape` ([specs/platforms/sysdig-falco-1.0.md](specs/platforms/sysdig-falco-1.0.md)).
 
+## deployment-state 1.28
+
+- Erratum: `derived_address_production_unread` (warning, the production `RELEASE` push's fold): when the workspace being pushed cannot be routed (a status that maps to no strategy, or a modifier error), every merged derived binding is dropped as production's, reported once with the reason; its staging copy may be left on the tenant and production is never touched ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)).
+
 ## deployment-state 1.27
 
 - Erratum, `opentide deploy retire-staging`: a platform whose connector cannot yet make the ownership check has its rule left and its record entry kept (a failed check removes the binding); `staging_retired` is logged as left with reason `ownership check not available`, exit 0; a later retire, once the platform has the check, deletes it ([specs/deployment-state.md](specs/deployment-state.md#the-ownership-check)).
