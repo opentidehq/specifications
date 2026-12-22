@@ -1,6 +1,6 @@
 ---
 spec: language-sigma
-version: "1.0"
+version: "1.1"
 schema_id: null
 status: draft
 supersedes: null
@@ -53,9 +53,9 @@ Any command that takes a query file reads a `.sigma` file as Sigma. `.yml` and `
 | Dialect | Used for | Catalogue | Findings |
 |---------|----------|-----------|----------|
 | `standard` | `.sigma` files, a Sigma YAML document in an editor | The SigmaHQ taxonomy: log sources, and the fields of the log sources whose fields it lists ([Catalogues](#catalogues)) | Hints only: `sigma_unknown_logsource`, `sigma_unknown_field`. Sigma 1 aggregation is an error. |
-| `harfanglab` | A HarfangLab `sigma` block, `validate query --platform harfanglab` | HarfangLab's products, categories, fields, and 21 modifiers ([harfanglab-1.0](../platforms/harfanglab-1.0.md#sigma-catalogue)) | Warnings: `sigma_unknown_logsource`, `sigma_unknown_field`, `sigma_modifier_unsupported`, `sigma_aggregation`. A `product` and a `category` are required. |
+| `harfanglab` | A HarfangLab `sigma` block, `validate query --platform harfanglab` | HarfangLab's products, categories, fields, and 21 modifiers ([harfanglab-1.0](../platforms/harfanglab-1.0.md#sigma-catalogue)) | Warnings: `sigma_unknown_logsource`, `sigma_unknown_field`, `sigma_modifier_unsupported`, `sigma_aggregation`. A `product` and a `category` are required. HarfangLab's engine also differs in four places: a `re` value is Rust `regex` syntax, an inline flag group (`(?i)`) draws no warning, an upper-case `AND` or `OR` between two operands is a keyword, and a decimal with a comparison modifier is the error `sigma_comparison_decimal`. |
 
-An implementation SHOULD offer a dialect for a platform by the platform's id (`harfanglab`). Adding a dialect adds a catalogue and a severity column to the [diagnostics](#diagnostics); it never adds grammar.
+An implementation SHOULD offer a dialect for a platform by the platform's id (`harfanglab`). Adding a dialect adds a catalogue and a severity column to the [diagnostics](#diagnostics); it never adds grammar. The one exception is the upper-case `AND` and `OR` that HarfangLab's engine accepts: the grammar reads them in operator position under every dialect, and the `standard` dialect reports them (see [Condition grammar](#condition-grammar)).
 
 ### Lexical structure and the YAML subset
 
@@ -138,7 +138,7 @@ A modifier is a word after a pipe in a field key. Modifiers apply in order. The 
 | `expand` | specific | A string with `%name%` placeholders. |
 | `fieldref` | specific | A string: the name of another field. |
 
-A word that is none of these is `sigma_unknown_modifier`. A combination pySigma refuses is `sigma_modifier_combination` (an error); one that loads and never does what it seems is the same code as a warning. A regular expression that cannot compile is `sigma_invalid_regex`, and a `cidr` value that is not a network, `sigma_invalid_cidr`.
+A word that is none of these is `sigma_unknown_modifier`. A combination pySigma refuses is `sigma_modifier_combination` (an error); one that loads and never does what it seems is the same code as a warning. A regular expression that cannot compile is `sigma_invalid_regex`: under `standard` against RE2 syntax (pySigma compiles with google-re2), under `harfanglab` against the Rust `regex` crate's syntax, which HarfangLab's engine compiles with. Under `harfanglab`, `(?x)`, `(?i-u)`, `\u2800` and `a{1,1001}` are taken and `\Q…\E` and the octal `\101` are refused. A decimal with `lt`, `lte`, `gt`, or `gte` is `sigma_comparison_decimal` under `harfanglab`, whose engine refuses it; an integer is not reported. A decimal is a YAML float as PyYAML's `safe_load` reads it (see [the scalar types](#lexical-structure-and-the-yaml-subset)): `1.5`, `-1.5`, `+1.5`, `2.`, `.5`, `1.5e+3`, `1_0.5`, `1:30.5`, `.inf`, `-.inf`, `.nan`. PyYAML's YAML 1.1 rules read an exponent without a sign (`1e3`, `1.0e3`) and a signed leading dot (`-.5`) as strings, so with a comparison modifier those are `sigma_modifier_combination`, not this code. A `cidr` value that is not a network is `sigma_invalid_cidr`.
 
 ### Condition grammar
 
@@ -159,7 +159,7 @@ id_char     = letter | digit | "_" | "-" ;       (* letter and digit are ASCII *
 aggregation = "|" , { ? any character to the end of the scalar ? } ;
 ```
 
-Binding, from least to most: `or`, `and`, `not`, a selector (`1 of`, `any of`, `all of`), a parenthesised expression. `a or b and not c` is `a or (b and (not c))`. The keywords `and`, `or`, `not`, and `of` are lower case and match whole words: `notepad` is an identifier, and `AND` is not a keyword (it is an identifier, and an identifier after an identifier is `sigma_parse_error`). `any of` reads as `1 of`. A number other than `1` before `of` is `sigma_parse_error`: neither Sigma 2.1.0 nor pySigma has `2 of`.
+Binding, from least to most: `or`, `and`, `not`, a selector (`1 of`, `any of`, `all of`), a parenthesised expression. `a or b and not c` is `a or (b and (not c))`. The keywords `and`, `or`, `not`, and `of` are lower case and match whole words: `notepad` is an identifier. The exact words `AND` and `OR` are keywords only between two operands (operator position), where an identifier could never stand; anywhere else they are identifiers. HarfangLab's engine accepts them there. pySigma does not, so under `standard` an upper-case `AND` or `OR` in operator position is `sigma_parse_error`. This version defines only the exact words `AND` and `OR`. `any of` reads as `1 of`. A number other than `1` before `of` is `sigma_parse_error`: neither Sigma 2.1.0 nor pySigma has `2 of`.
 
 `them` is every search identifier that does not start with `_`. A pattern with `*` matches the identifiers it spans; an identifier that starts with `_` is matched only by a pattern that starts with `_`. A pattern that matches nothing is `sigma_pattern_matches_none`. An identifier the detection lacks is `sigma_unknown_identifier`.
 
@@ -236,7 +236,7 @@ A severity of the form "error; warning for X" means the code is an error, except
 
 | Code | Severity | Trigger | Example |
 |------|----------|---------|---------|
-| `sigma_parse_error` | error | A YAML syntax error (a tab in indentation, an unclosed quote or flow collection, bad indentation, a non-scalar key, nesting past the ceiling), or a condition syntax error (an empty condition, an unbalanced parenthesis, a dangling operator, two operands in a row, an upper-case `AND`, `N of` for a number other than 1). Once per document, the first. | `condition: selection and`; `condition: a AND b` |
+| `sigma_parse_error` | error | A YAML syntax error (a tab in indentation, an unclosed quote or flow collection, bad indentation, a non-scalar key, nesting past the ceiling), or a condition syntax error (an empty condition, an unbalanced parenthesis, a dangling operator, two operands in a row, an upper-case `AND` or `OR` between two operands under `standard`, `N of` for a number other than 1). Once per document, the first. | `condition: selection and`; `condition: a AND b` |
 | `sigma_duplicate_key` | error | A mapping repeats a key: a search identifier, a field key (the same field with the same modifiers twice), or an attribute. | `Image: a` twice in one selection |
 | `sigma_missing_attribute` | error; warning for `correlation.group-by` | A required key is missing: `title`, `logsource`, `detection`, `detection.condition`, or no search identifier; a correlation's `correlation`, `type`, `rules`, `timespan`, the `condition` its type needs, and the `condition.field` its `value_*` type needs; a filter's `logsource`, `filter`, `filter.rules`, `filter.condition`. A correlation without `group-by` is the warning. | a rule with no `logsource` |
 | `sigma_attribute_type` | error; warning for a `YYYY/M/D` date and an over-long `description`, and under `harfanglab` for a tag with no namespace (HarfangLab's model takes free-form tags such as `ransomware`) | A value of the wrong type or outside its enum: `status`, `level`, `related[].type`, correlation `type`; `id` or a `related` id not a UUID; a `title` over 256 characters or not a string; a `description` over 65,535 characters (the warning); `date` or `modified` not `YYYY-MM-DD` (the slash form `YYYY/M/D` pySigma accepts is the warning); `logsource` not a map; a correlation `timespan` not a number above zero and a unit; a correlation `condition` that is not a map of exactly one comparison with a number, or has an unknown key; a field value that is a map or holds a list, or a search identifier that is an empty map or list; `tags` not a list of strings, or a tag with no namespace; a boolean `generate` that is not. | `level: severe` |
@@ -244,8 +244,9 @@ A severity of the form "error; warning for X" means the code is an error, except
 | `sigma_pattern_matches_none` | error | `1 of`, `any of`, or `all of` with a pattern, or `them`, that matches no search identifier (an identifier that starts with `_` counts only for a pattern that starts with `_`). | `1 of filter*` with no `filter` search |
 | `sigma_unknown_modifier` | error | A modifier that is not in the [modifier table](#value-modifiers). | `Image\|bogus: a` |
 | `sigma_modifier_combination` | error; warning for a bare encoding and `all` on one value | Error: `re` or `cidr` after another modifier; a flag (`i`, `m`, `s`, or a long name) with no `re` before it; `exists` with a value that is not a boolean; `lt`, `lte`, `gt`, `gte`, or a time modifier with a value that is not a number, or two comparison modifiers; `contains`, `startswith`, `endswith`, or `windash` with a number; `fieldref` or `re` with a value that is not a string; `base64` or `base64offset` after a modifier that adds wildcards (`contains\|base64offset`) or with a wildcard in the value. Warning: `utf16`, `utf16le`, `utf16be`, or `wide` with no `base64` or `base64offset` after it; `all` on a single value. | `Image\|i: a`; `EventID\|lt: '5'` |
-| `sigma_invalid_regex` | error; warning for constructs outside the appendix | Error: a `re` value that RE2 syntax refuses (a back-reference, a look-around, an unclosed group). Warning: an inline flag group (`(?i)`, which the `i` sub-modifier replaces) or a lazy quantifier (`.*?`), which the appendix does not list. The escapes `\d`, `\w`, `\s`, `\b`, and `(?:` are never reported: every backend takes them and most SigmaHQ regular expressions use them. | `Image\|re: '(unclosed'` |
+| `sigma_invalid_regex` | error; warning for constructs outside the appendix | Error: a `re` value that RE2 syntax refuses (a back-reference, a look-around, an unclosed group); under `harfanglab`, one the Rust `regex` crate's syntax refuses (`\Q…\E`, an octal escape, a look-around, nesting past 250). Warning: an inline flag group under `standard` (`(?i)`, which the `i` sub-modifier replaces; HarfangLab's engine takes `(?i)` and refuses `re\|i`, so `harfanglab` does not report it) or a lazy quantifier (`.*?`), which the appendix does not list. The escapes `\d`, `\w`, `\s`, `\b`, and `(?:` are never reported: every backend takes them and most SigmaHQ regular expressions use them. | `Image\|re: '(unclosed'` |
 | `sigma_invalid_cidr` | error | A `cidr` value that is not an IPv4 or IPv6 network. | `DestinationIp\|cidr: '10.0.0.300/8'` |
+| `sigma_comparison_decimal` | error (`harfanglab` only) | A decimal (a YAML float as PyYAML's `safe_load` reads it, [value modifiers](#value-modifiers); `1e3` is a string) with `lt`, `lte`, `gt`, or `gte`: HarfangLab's engine refuses it. An integer is not reported, and the standard dialect has no such code. | `SourceProcessId\|gt: 1.5` under `harfanglab` |
 | `sigma_aggregation` | error / warning | A `\|` after a condition: Sigma 1 aggregation (`count`, `min`, `max`, `avg`, `sum`, `by`) or `near`. Removed in 2.0; pySigma refuses it. HarfangLab's support is not published, so under `harfanglab` it is a warning. | `selection \| count() > 5` |
 | `sigma_modifier_unsupported` | warning (`harfanglab` only) | A modifier the specification has and the dialect's list does not. The standard dialect has no such list. | `Image\|neq: a` under `harfanglab` |
 | `sigma_unknown_logsource` | hint / warning | `harfanglab`: no `product` or no `category`, a `product` outside `windows`, `linux`, `macos`, or a `category` the product does not have. `standard`: a `product`, `category`, or `service` that no taxonomy row has, under the taxonomy `sigma`. | `product: plan9` |
@@ -287,7 +288,7 @@ An exception is listed in opentide's `crates/testdata/oracles/exceptions.toml`, 
 | Dialect of a YAML document an editor reads as Sigma | `standard` | none |
 | `taxonomy` | `sigma` | the rule's `taxonomy` key; any other turns the taxonomy checks off |
 | A field or a log source outside the taxonomy | a hint | none |
-| Condition keywords | lower case only | none |
+| Condition keywords | lower case; `AND` and `OR` between two operands under `harfanglab` | none |
 | Empty file | no finding | none |
 
 ## Examples
@@ -426,7 +427,10 @@ filter:
 |------|------------|
 | `condition: selection and not filter` with no `filter` search | `sigma_unknown_identifier` (error) |
 | `condition: 1 of filter*` with no search starting `filter` | `sigma_pattern_matches_none` (error) |
-| `condition: selection AND filter` | `sigma_parse_error` (error): the keywords are lower case |
+| `condition: selection AND filter` | `sigma_parse_error` (error) under `standard`: the keywords are lower case. No finding under `harfanglab` (read as `selection and filter`) |
+| `Image\|re: '(?i)cmd'` | `sigma_invalid_regex` (warning) under `standard`; nothing under `harfanglab` |
+| `Image\|re: '\Q.*\E'` | nothing under `standard` (RE2 quotes it); `sigma_invalid_regex` (error) under `harfanglab` |
+| `SourceProcessId\|gt: 1.5` under `harfanglab` | `sigma_comparison_decimal` (error); `gt: 2` is not reported |
 | `Image\|bogus: a` | `sigma_unknown_modifier` (error) |
 | `Image\|contains\|re: a` | `sigma_modifier_combination` (error): `re` is the first modifier |
 | `CommandLine\|all: a` | `sigma_modifier_combination` (warning): one value |
@@ -442,3 +446,4 @@ Fixtures: [fixtures/languages/sigma/valid/](../../fixtures/languages/sigma/valid
 | Version | Date | Notes |
 |---------|------|-------|
 | 1.0 | 2026-12-19 | Initial draft ([RFC 0036](../../rfcs/0036-sigma-language.md)): language id `sigma`, `.sigma` files, detection rules, correlation rules, and filters of Sigma specification 2.1.0, the condition grammar with its precedence, the `standard` and `harfanglab` dialects, 17 stable `sigma_*` diagnostics, highlighting on the existing HighlightSpec captures, and the attribute, modifier, taxonomy, and HarfangLab catalogues. pySigma 2.x is the conformance oracle. Answers the Sigma half of [specifications#68](https://github.com/opentidehq/specifications/issues/68). |
+| 1.1 | 2026-12-21 | The `harfanglab` dialect follows HarfangLab 6.3.25's engine, as live tests against a tenant found ([opentide#4227](https://github.com/opentidehq/opentide/issues/4227)): a `re` value is read as Rust `regex` syntax, not RE2 ([opentide#4202](https://github.com/opentidehq/opentide/issues/4202)); the inline-flag warning is `standard`'s alone, since the tenant takes `(?i)` and refuses `re\|i` ([opentide#4203](https://github.com/opentidehq/opentide/issues/4203)); an upper-case `AND` or `OR` between two operands is a keyword, which `standard` reports as `sigma_parse_error` ([opentide#4206](https://github.com/opentidehq/opentide/issues/4206)); and a new code, `sigma_comparison_decimal` (18 codes), for a decimal with a comparison modifier ([opentide#4220](https://github.com/opentidehq/opentide/issues/4220)). |

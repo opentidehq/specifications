@@ -2,6 +2,19 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## validation 1.38
+
+- The Sigma code `sigma_comparison_decimal` joins [language diagnostics](specs/validation.md#language-diagnostics) ([language-sigma 1.1](specs/languages/sigma-1.0.md), [opentidehq/opentide#4220](https://github.com/opentidehq/opentide/issues/4220)): an error under the `harfanglab` dialect. No constraint code is added.
+
+## language-sigma 1.1
+
+- The `harfanglab` dialect follows HarfangLab 6.3.25's engine, as live tests against a tenant found ([opentidehq/opentide#4227](https://github.com/opentidehq/opentide/issues/4227)), [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md):
+  - a `re` value is read as Rust `regex` syntax, not RE2: `(?x)`, `(?i-u)`, `\u2800`, `a{1,1001}` are taken, `\Q…\E` and `\101` refused ([opentidehq/opentide#4202](https://github.com/opentidehq/opentide/issues/4202));
+  - the inline-flag warning of `sigma_invalid_regex` is the `standard` dialect's alone: the tenant takes `(?i)` and refuses `re|i` ([opentidehq/opentide#4203](https://github.com/opentidehq/opentide/issues/4203));
+  - an upper-case `AND` or `OR` between two operands is a keyword; the `standard` dialect reports it as `sigma_parse_error`, as before ([opentidehq/opentide#4206](https://github.com/opentidehq/opentide/issues/4206));
+  - a new code, `sigma_comparison_decimal` (18 stable `sigma_*` diagnostics): a decimal with `lt`, `lte`, `gt`, or `gte` is an error under `harfanglab`; an integer is not reported ([opentidehq/opentide#4220](https://github.com/opentidehq/opentide/issues/4220)). Fixture `fixtures/languages/sigma/invalid/sigma_comparison_decimal.harfanglab.sigma`.
+- Additive and draft, so the file keeps its name and the schema id stays null.
+
 ## deployment-state 1.23
 
 - Erratum, [inflight id record](specs/deployment-state.md#inflight-id-record): a record holding only `displaced` or `duplicates` entries is valid (`platforms` and `changes` stay required but may be empty objects), which a fold leaves after moving the record's last binding into the shard; a record holding none of the three is deleted. `schemas/inflight.deployment.1.0.schema.json` now requires a non-empty `platforms`, `displaced`, or `duplicates` and still refuses empty `displaced`/`duplicates` maps and per-platform maps. New fixtures: a displaced-only valid record and `invalid/all-empty.json`. Schema id unchanged (`inflight.deployment::1.0`): no released opentide uses it yet. Found in the review of [opentidehq/opentide#4270](https://github.com/opentidehq/opentide/issues/4270).

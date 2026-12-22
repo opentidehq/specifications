@@ -34,6 +34,7 @@ CODES = {
     "sigma_modifier_combination": "error; warning for a bare encoding and `all` on one value",
     "sigma_invalid_regex": "error; warning for constructs outside the appendix",
     "sigma_invalid_cidr": "error",
+    "sigma_comparison_decimal": "error (`harfanglab` only)",
     "sigma_aggregation": "error / warning",
     "sigma_modifier_unsupported": "warning (`harfanglab` only)",
     "sigma_unknown_logsource": "hint / warning",
@@ -44,7 +45,7 @@ CODES = {
 }
 # Codes whose severity differs by dialect need a fixture for each dialect.
 BY_DIALECT = {"sigma_aggregation", "sigma_unknown_logsource", "sigma_unknown_field"}
-HARFANGLAB_ONLY = {"sigma_modifier_unsupported"}
+HARFANGLAB_ONLY = {"sigma_modifier_unsupported", "sigma_comparison_decimal"}
 # Codes with a warning form ("error; warning for ..."): a `.warning.sigma` fixture shows it.
 WARNING_FORM = {"sigma_missing_attribute", "sigma_attribute_type", "sigma_modifier_combination", "sigma_invalid_regex"}
 # The pySigma exceptions: fixtures where the engine reports an error and pySigma loads, or the reverse.
@@ -104,7 +105,7 @@ def _diagnostic_rows() -> list[list[str]]:
 class SpecShapeTests(unittest.TestCase):
     def test_frontmatter(self) -> None:
         front = _read(SPEC).split("---", 2)[1]
-        for line in ("spec: language-sigma", 'version: "1.0"', "schema_id: null", "status: draft", "supersedes: null"):
+        for line in ("spec: language-sigma", 'version: "1.1"', "schema_id: null", "status: draft", "supersedes: null"):
             self.assertIn(f"\n{line}\n", front)
 
     def test_sections_in_order(self) -> None:
@@ -276,7 +277,7 @@ class HarfangLabCatalogueTests(unittest.TestCase):
 
 class IndexTests(unittest.TestCase):
     def test_spec_index_llms_site_and_rfcs(self) -> None:
-        self.assertIn("| Sigma language | 1.0 | — | draft | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| Sigma language | 1.1 | — | draft | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |", _read(ROOT / "SPECS.md"))
         self.assertIn("| HarfangLab platform | 1.11 |", _read(ROOT / "SPECS.md"))
         self.assertIn("specs/languages/sigma-1.0.md", _read(ROOT / "llms.txt"))
         self.assertIn("specs/languages/sigma-1.0", json.loads(_read(ROOT / "site" / "meta.json"))["pages"])
