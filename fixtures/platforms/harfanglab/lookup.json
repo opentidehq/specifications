@@ -176,6 +176,65 @@
       ],
       "outcome": "harfanglab_rule_lookup_failed",
       "ids": []
+    },
+    {
+      "name": "a_null_source_id",
+      "pages": [
+        {
+          "status": 200,
+          "count": 1,
+          "next": null,
+          "results": [
+            {
+              "id": "f1",
+              "content": "rule a {\n  meta:\n    id = \"00000000-0000-4000-8005-000000000702\"\n  condition:\n    false\n}\n",
+              "source_id": null
+            }
+          ]
+        }
+      ],
+      "outcome": "create",
+      "ids": []
+    },
+    {
+      "name": "recorded_id_in_another_source",
+      "recorded_id": "f1",
+      "pages": [
+        {
+          "status": 200,
+          "count": 1,
+          "next": null,
+          "results": [
+            {
+              "id": "f1",
+              "content": "rule a {\n  meta:\n    id = \"00000000-0000-4000-8005-000000000702\"\n  condition:\n    false\n}\n",
+              "source_id": "yara-source-2"
+            }
+          ]
+        }
+      ],
+      "outcome": "harfanglab_rule_lookup_failed",
+      "ids": []
+    },
+    {
+      "name": "recorded_id_in_no_source",
+      "recorded_id": "f9",
+      "pages": [
+        {
+          "status": 200,
+          "count": 1,
+          "next": null,
+          "results": [
+            {
+              "id": "f1",
+              "content": "rule a {\n  meta:\n    id = \"00000000-0000-4000-8005-000000000702\"\n  condition:\n    false\n}\n",
+              "source_id": "yara-source-2"
+            }
+          ]
+        }
+      ],
+      "outcome": "create",
+      "ids": []
     }
   ]
 }

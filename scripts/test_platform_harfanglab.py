@@ -306,7 +306,7 @@ def _marker(content: str, uuid: str) -> bool:
     )
 
 
-def _lookup(pages: list[dict], uuid: str, source: str) -> tuple[str, list[str]]:
+def _lookup(pages: list[dict], uuid: str, source: str, recorded: str | None = None) -> tuple[str, list[str]]:
     failed = ("harfanglab_rule_lookup_failed", [])
     items: list[dict] = []
     for page in pages:
@@ -315,7 +315,9 @@ def _lookup(pages: list[dict], uuid: str, source: str) -> tuple[str, list[str]]:
         items += page["results"]
     if pages[-1]["next"] is not None or len(items) < pages[-1]["count"]:
         return failed
-    if any(not isinstance(item.get(key), str) for item in items for key in ("id", "content", "source_id")):
+    if any(key not in item for item in items for key in ("id", "content", "source_id")):
+        return failed
+    if recorded is not None and any(item["id"] == recorded for item in items):
         return failed
     ids = [item["id"] for item in items if item["source_id"] == source and _marker(item["content"], uuid)]
     if not ids:
@@ -347,7 +349,7 @@ class AdoptionTests(unittest.TestCase):
         data = json.loads(_read(GOLDEN / "lookup.json"))
         for case in data["cases"]:
             with self.subTest(case["name"]):
-                found = _lookup(case["pages"], data["uuid"], data["yara_source_id"])
+                found = _lookup(case["pages"], data["uuid"], data["yara_source_id"], case.get("recorded_id"))
                 self.assertEqual(found, (case["outcome"], case["ids"]))
 
     def test_the_spec_names_the_lookup_codes(self) -> None:

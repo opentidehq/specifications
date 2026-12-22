@@ -6,7 +6,7 @@
 - **Status:** draft
 - **Created:** 2026-12-21
 - **Type:** platform
-- **Normative text:** [harfanglab-1.0](../specs/platforms/harfanglab-1.0.md) 1.17 (1.16 the source keys and drift comparison, 1.17 adoption), [deployment-state](../specs/deployment-state.md) 1.24, [deployment](../specs/deployment.md) 1.16, [drift](../specs/drift.md) 1.18, [platforms](../specs/platforms/index.md) 1.28, [validation](../specs/validation.md) 1.42. Where this RFC and a spec differ, the spec wins.
+- **Normative text:** [harfanglab-1.0](../specs/platforms/harfanglab-1.0.md) 1.18 (1.16 the source keys and drift comparison, 1.18 adoption), [deployment-state](../specs/deployment-state.md) 1.24, [deployment](../specs/deployment.md) 1.16, [drift](../specs/drift.md) 1.18, [platforms](../specs/platforms/index.md) 1.28, [validation](../specs/validation.md) 1.42. Where this RFC and a spec differ, the spec wins.
 - **Issue:** [opentidehq/opentide#4227](https://github.com/opentidehq/opentide/issues/4227) (epic); findings [#4194](https://github.com/opentidehq/opentide/issues/4194), [#4207](https://github.com/opentidehq/opentide/issues/4207), [#4208](https://github.com/opentidehq/opentide/issues/4208), [#4209](https://github.com/opentidehq/opentide/issues/4209)
 - **Related:** [RFC 0041](0041-pull-request-staging.md) (adoption and the inflight id record, which this builds on), [RFC 0010](0010-deployment-external-ids.md), [RFC 0024](0024-drift-detection.md), [RFC 0034](0034-deploy-verification.md), [RFC 0036](0036-sigma-language.md), [RFC 0043](0043-harfanglab-rule-block-corrections.md) (the block's keys and the request bodies)
 - **Implementation:** opentidehq/opentide#4227 and the issues above
@@ -49,7 +49,7 @@ Least-privilege permissions and rate limits are not documented by any source rea
 
 | Path | Version | Change |
 |------|---------|--------|
-| `specs/platforms/harfanglab-1.0.md` | 1.14 → 1.17 | Tenant setup; Deploy (Sigma rules, YARA files); Pull-request staging; Drift read-back |
+| `specs/platforms/harfanglab-1.0.md` | 1.14 → 1.18 | Tenant setup; Deploy (Sigma rules, YARA files); Pull-request staging; Drift read-back |
 | `specs/deployment-state.md` | 1.23 → 1.24 | `harfanglab` in the shard for YARA files; adoption table; deploy decisions; record |
 | `specs/deployment.md` | 1.15 → 1.16 | Retiring deleted rules |
 | `specs/drift.md` | 1.16 → 1.18 | Read endpoint, states, reason |
@@ -358,7 +358,7 @@ Sign-in is the token. Roles are not documented by any source read here. This RFC
 
 | Vendor answer | Result |
 |---------------|--------|
-| A recorded id answers 404 with a string `detail` (`PUT`, `GET`, `DELETE`) | Row 3b: the binding counts as absent and the lookup runs |
+| A recorded id answers 404 with a string `detail` (`PUT`, `GET`, `DELETE`) | The complete listing is read. It holds the id in any source, or the tenant has no YARA source: fail, keep the binding. Otherwise row 3b; only a deploy strategy creates |
 | Any other 404, a page or an empty answer | The rule fails |
 | A create answers no `id` | The rule fails; nothing is recorded; the next lookup finds the file by its marker |
 | Several candidates, or an incomplete lookup | The rule fails with no write |
@@ -369,7 +369,7 @@ flowchart TD
   B -- yes --> C[write at the recorded id]
   C -- 404 with detail --> L
   B -- no --> L[list every YaraFile]
-  L -- incomplete or several --> F[fail, no write]
+  L -- incomplete, several, or the recorded id still listed --> F[fail, no write]
   L -- one --> U[adopt: update, disable or delete; record the id]
   L -- none --> N{strategy}
   N -- deploy --> P[POST; record the id answered]
@@ -411,7 +411,7 @@ The paths are under `fixtures/platforms/` unless written in full. There is no dr
 
 1. Set `sigma_source_id` and `yara_source_id` on every HarfangLab tenant and remove `source_id`. A configuration with `source_id` alone keeps deploying, with a warning.
 2. In a signature-form block, add `id = "<metadata.uuid>"` to the `meta` of a rule, so the file can be found without state.
-3. Deploy. A file an earlier deploy created is found by its marker and its id recorded; commit the shard. A signature deployed before without the marker is not found: the next deploy creates a second file, and the old one is removed by hand.
+3. Deploy. A file an earlier deploy created is found by its marker and its id recorded; commit the shard. A signature deployed before without the marker is not found: the next deploy creates a second file, and the old one is removed by hand. So is a file that carries the marker in another source, or in none (`source_id` null): it is not a candidate, so it is duplicated (a new one is created in the configured source), and the old one is removed by hand.
 4. A Sigma rule needs nothing.
 
 There is no tooling beyond the warning and the error.

@@ -31,7 +31,7 @@ CODES = {
     "sigma_unknown_identifier": "error",
     "sigma_pattern_matches_none": "error",
     "sigma_unknown_modifier": "error",
-    "sigma_modifier_combination": "error; warning for a bare encoding and `all` on one value",
+    "sigma_modifier_combination": "error; warning for a bare encoding, `all` on one value, and under `harfanglab` a misused `version`",
     "sigma_invalid_regex": "error; warning for constructs outside the appendix",
     "sigma_invalid_cidr": "error",
     "sigma_comparison_decimal": "error (`harfanglab` only)",
@@ -55,7 +55,11 @@ WARNING_FORM = {
 # A modifier outside HarfangLab's list is an error because the tenant refuses the rule; pySigma has no dialect.
 ORACLE_LOADS_BUT_ERROR = {"sigma_duplicate_key.standard.sigma", "sigma_modifier_unsupported.harfanglab.sigma"}
 # An aggregation other than `count()` is a warning under `harfanglab`; pySigma refuses every aggregation.
-ORACLE_REFUSES_BUT_NOT_ERROR = {"sigma_aggregation.harfanglab.warning.sigma"}
+ORACLE_REFUSES_BUT_NOT_ERROR = {
+    "sigma_aggregation.harfanglab.warning.sigma",
+    # A misused `version` is a warning under `harfanglab`; pySigma has no `version` modifier.
+    "sigma_modifier_combination.harfanglab.warning.sigma",
+}
 # Valid fixtures of the `harfanglab` dialect that pySigma refuses: its upper-case `AND` and `OR`.
 VALID_ORACLE_REFUSES = {"upper-case-keywords.harfanglab.sigma"}
 # Error-severity codes whose first fixture is an error: pySigma must refuse it.
@@ -113,7 +117,7 @@ def _diagnostic_rows() -> list[list[str]]:
 class SpecShapeTests(unittest.TestCase):
     def test_frontmatter(self) -> None:
         front = _read(SPEC).split("---", 2)[1]
-        for line in ("spec: language-sigma", 'version: "1.4"', "schema_id: null", "status: draft", "supersedes: null"):
+        for line in ("spec: language-sigma", 'version: "1.5"', "schema_id: null", "status: draft", "supersedes: null"):
             self.assertIn(f"\n{line}\n", front)
 
     def test_sections_in_order(self) -> None:
@@ -311,12 +315,12 @@ class HarfangLabCatalogueTests(unittest.TestCase):
 
 class IndexTests(unittest.TestCase):
     def test_spec_index_llms_site_and_rfcs(self) -> None:
-        self.assertIn("| Sigma language | 1.3 | — | draft | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |", _read(ROOT / "SPECS.md"))
-        self.assertIn("| HarfangLab platform | 1.17 |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| Sigma language | 1.5 | — | draft | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| HarfangLab platform | 1.18 |", _read(ROOT / "SPECS.md"))
         self.assertIn("specs/languages/sigma-1.0.md", _read(ROOT / "llms.txt"))
         self.assertIn("specs/languages/sigma-1.0", json.loads(_read(ROOT / "site" / "meta.json"))["pages"])
         self.assertIn("| [0036](0036-sigma-language.md) | Sigma language and its HarfangLab dialect | draft |", _read(ROOT / "rfcs" / "README.md"))
-        self.assertIn('version: "1.17"', _read(HARFANGLAB))
+        self.assertIn('version: "1.18"', _read(HARFANGLAB))
         self.assertIn("| 1.10 | 2026-12-19 |", _read(HARFANGLAB))
         self.assertNotIn("Sigma: not checked.", _read(HARFANGLAB))
 
