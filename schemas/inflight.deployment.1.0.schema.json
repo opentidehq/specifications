@@ -504,6 +504,102 @@
             },
             "description": "Bindings in conflict, sorted by id; deleted by staging_cleanup after the ownership check."
           }
+        },
+        "sentinel": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "description": "Former derived addresses (or, for HarfangLab, ids) a pull-request run replaced, sorted, distinct; deleted by staging_cleanup after the platform's ownership check."
+          }
+        },
+        "microsoft_defender": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "description": "Former derived addresses (or, for HarfangLab, ids) a pull-request run replaced, sorted, distinct; deleted by staging_cleanup after the platform's ownership check."
+          }
+        },
+        "splunk": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "description": "Former derived addresses (or, for HarfangLab, ids) a pull-request run replaced, sorted, distinct; deleted by staging_cleanup after the platform's ownership check."
+          }
+        },
+        "harfanglab": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "description": "Former derived addresses (or, for HarfangLab, ids) a pull-request run replaced, sorted, distinct; deleted by staging_cleanup after the platform's ownership check."
+          }
+        },
+        "carbon_black_cloud": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "description": "Former derived addresses (or, for HarfangLab, ids) a pull-request run replaced, sorted, distinct; deleted by staging_cleanup after the platform's ownership check."
+          }
+        },
+        "elastic": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "description": "Former derived addresses (or, for HarfangLab, ids) a pull-request run replaced, sorted, distinct; deleted by staging_cleanup after the platform's ownership check."
+          }
         }
       }
     }

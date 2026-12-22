@@ -105,7 +105,10 @@ class InflightRecordReaderTests(unittest.TestCase):
         record["duplicates"] = {"sentinel_one": {"s1": ["01"]}}
         self.assertEqual(_codes(record), {"deployment_state_shape"})
         record["duplicates"] = {"sentinel": {"s": ["x"]}}
-        self.assertEqual(_codes(record), {"deployment_state_shape"})
+        self.assertEqual(_codes(record), set())  # 1.25: a replaced derived address
+        del record["duplicates"]
+        record["displaced"] = {"sentinel": {"s": ["x"]}}
+        self.assertEqual(_codes(record), {"deployment_state_shape"})  # the fold displaces only ids
 
     def test_displaced_has_the_duplicates_shape(self) -> None:
         """R3: the fold's displaced shard bindings sit under their own key."""
@@ -160,6 +163,19 @@ class InflightRecordReaderTests(unittest.TestCase):
             self.assertEqual(_codes(record), set())
             self.assertEqual(writer_problems(render(record)), [])
         self.assertEqual(_codes(_record({}, {})), {"deployment_state_shape"})
+
+    def test_a_replaced_derived_address_goes_to_duplicates(self) -> None:
+        """1.25: a Splunk rename in a pull request keeps the former saved-search name for staging_cleanup."""
+        record = _record({"splunk": {"sp": "opentide new name"}}, {"splunk": {"sp": [_change(1)]}})
+        record["duplicates"] = {"splunk": {"sp": ["opentide old name"]}}
+        self.assertEqual(_codes(record), set())
+        record["duplicates"] = {"splunk": {"sp": [" "]}}
+        self.assertEqual(_codes(record), {"deployment_state_shape"})
+        record["duplicates"] = {"splunk": {"sp": ["b", "a"]}}
+        self.assertEqual(_codes(record), {"deployment_state_shape"})
+        record["duplicates"] = {"splunk": {"sp": ["a"]}}
+        record["displaced"] = {"splunk": {"sp": ["a"]}}
+        self.assertEqual(_codes(record), {"deployment_state_shape"})
 
     def test_empty_displaced_and_duplicates_maps_are_refused(self) -> None:
         for key in ("displaced", "duplicates"):
