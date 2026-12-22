@@ -358,6 +358,58 @@ class AdoptionTests(unittest.TestCase):
     def test_the_spec_names_the_lookup_codes(self) -> None:
         for code in ("adopted", "duplicated", "lookup_failed"):
             self.assertIn(f"`harfanglab_rule_{code}`", _read(SPEC))
+class LeftoverTests(unittest.TestCase):
+    """harfanglab-1.0 1.20: a rule of the other kind left on the tenant, and two rules with one name."""
+
+    @staticmethod
+    def finding(status: int, body: object, sigma_source: str) -> dict[str, str] | None:
+        """The finding of the read of `SigmaRule/{uuid}/` after a YARA write, by the spec's table."""
+        if status != 200 or not isinstance(body, dict):
+            return None
+        severity = "warning" if body.get("source_id") == sigma_source else "information"
+        return {"code": "harfanglab_rule_leftover", "severity": severity}
+
+    def test_each_answer_gives_the_spec_s_finding(self) -> None:
+        cases = _golden("leftover.json")
+        rule = _rule(cases["rule"])
+        self.assertIn("yara", rule["configurations"]["harfanglab"])
+        uuid = rule["metadata"]["uuid"]
+        self.assertTrue(cases["read"].endswith(f"/api/data/threat_intelligence/SigmaRule/{uuid}/"))
+        self.assertTrue(cases["read"].startswith(f"GET {_setup()['url']}/"))
+        seen = set()
+        for case in cases["cases"]:
+            with self.subTest(case=case["name"]):
+                self.assertEqual(self.finding(case["status"], case["body"], _setup()["sigma_source_id"]), case["finding"])
+                seen.add(json.dumps(case["finding"], sort_keys=True))
+        # Every row of the table is held by a case: the warning, the note, and nothing.
+        self.assertEqual(len(seen), 3)
+
+    def test_the_spec_names_the_leftover(self) -> None:
+        text = _section(_read(SPEC), "#### A rule of the other kind left on the tenant", "#### Request bodies")
+        for phrase in ("`harfanglab_rule_leftover`", "**warning**", "**information**", "MUST NOT delete", "A dry run"):
+            self.assertIn(phrase, text)
+        drift = _section(_read(SPEC), "### Drift read-back", "#### Write-back")
+        self.assertIn("`harfanglab_rule_leftover`", drift)
+        self.assertIn("| `harfanglab_rule_leftover` | finding note |", _read(ROOT / "specs" / "drift.md"))
+
+    def test_name_duplicates_are_the_expected_findings(self) -> None:
+        workspace = ROOT / "fixtures" / "cross-object" / "harfanglab-name-duplicate"
+        first: dict[tuple[str, str], str] = {}
+        found = []
+        for path in sorted((workspace / "rules").glob("*.yaml")):
+            rule = yaml.safe_load(_read(path))
+            block = rule["configurations"]["harfanglab"]
+            kind = "sigma" if "sigma" in block else "yara"
+            rel = path.relative_to(workspace).as_posix()
+            key = (kind, rule["name"])
+            if key in first:
+                found.append({"file": rel, "path": "name", "code": "harfanglab_rule_name_duplicate",
+                              "severity": "warning", "earlier": first[key]})
+            else:
+                first[key] = rel
+        self.assertEqual(found, json.loads(_read(workspace / "expected.json")))
+        self.assertIn("| `harfanglab_rule_name_duplicate` | warning |", _read(ROOT / "specs" / "validation.md"))
+        self.assertIn("| `harfanglab_rule_name_duplicate` |", _section(_read(SPEC), "### Advisories", "### Tenant setup"))
 
 
 if __name__ == "__main__":

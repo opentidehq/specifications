@@ -1,0 +1,30 @@
+name: Command shell started
+metadata:
+  uuid: 00000000-0000-4000-8003-0000000004a2
+  schema: rule::1.0
+  version: 1
+  created: "2026-01-01"
+  modified: "2026-01-02"
+  tlp: clear
+description: |
+  A second Sigma rule of the same name: harfanglab_rule_name_duplicate, naming a-sigma.yaml.
+status: STAGING
+severity: High
+response:
+  alert_severity: High
+configurations:
+  harfanglab:
+    enabled: true
+    schema: platform::harfanglab::1.0
+    status: STAGING
+    sigma:
+      logsource:
+        category: process_creation
+        product: windows
+      selections:
+        - name: selection
+          field: Image
+          value: cmd.exe
+          modifiers:
+            - endswith
+      condition: selection
