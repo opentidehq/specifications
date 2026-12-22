@@ -1,0 +1,240 @@
+{
+  "uuid": "00000000-0000-4000-8005-000000000702",
+  "yara_source_id": "yara-source-1",
+  "cases": [
+    {
+      "name": "no_match",
+      "pages": [
+        {
+          "status": 200,
+          "count": 1,
+          "next": null,
+          "results": [
+            {
+              "id": "f1",
+              "content": "// id = \"00000000-0000-4000-8005-000000000702\"\nrule a {\n  meta:\n    ref = \"00000000-0000-4000-8005-000000000702\"\n  condition:\n    false\n}\n",
+              "source_id": "yara-source-1"
+            }
+          ]
+        }
+      ],
+      "outcome": "create",
+      "ids": []
+    },
+    {
+      "name": "one_match_on_the_second_page",
+      "pages": [
+        {
+          "status": 200,
+          "count": 2,
+          "next": "2",
+          "results": [
+            {
+              "id": "f1",
+              "content": "// id = \"00000000-0000-4000-8005-000000000702\"\nrule a {\n  meta:\n    ref = \"00000000-0000-4000-8005-000000000702\"\n  condition:\n    false\n}\n",
+              "source_id": "yara-source-1"
+            }
+          ]
+        },
+        {
+          "status": 200,
+          "count": 2,
+          "next": null,
+          "results": [
+            {
+              "id": "f2",
+              "content": "rule a {\n  meta:\n    id = \"00000000-0000-4000-8005-000000000702\"\n  condition:\n    false\n}\n",
+              "source_id": "yara-source-1"
+            }
+          ]
+        }
+      ],
+      "outcome": "adopt",
+      "ids": [
+        "f2"
+      ]
+    },
+    {
+      "name": "marker_in_another_source",
+      "pages": [
+        {
+          "status": 200,
+          "count": 1,
+          "next": null,
+          "results": [
+            {
+              "id": "f1",
+              "content": "rule a {\n  meta:\n    id = \"00000000-0000-4000-8005-000000000702\"\n  condition:\n    false\n}\n",
+              "source_id": "yara-source-2"
+            }
+          ]
+        }
+      ],
+      "outcome": "create",
+      "ids": []
+    },
+    {
+      "name": "two_matches",
+      "pages": [
+        {
+          "status": 200,
+          "count": 2,
+          "next": null,
+          "results": [
+            {
+              "id": "f1",
+              "content": "rule a {\n  meta:\n    id = \"00000000-0000-4000-8005-000000000702\"\n  condition:\n    false\n}\n",
+              "source_id": "yara-source-1"
+            },
+            {
+              "id": "f2",
+              "content": "rule a {\n  meta:\n    id = \"00000000-0000-4000-8005-000000000702\"\n  condition:\n    false\n}\n",
+              "source_id": "yara-source-1"
+            }
+          ]
+        }
+      ],
+      "outcome": "harfanglab_rule_duplicated",
+      "ids": [
+        "f1",
+        "f2"
+      ]
+    },
+    {
+      "name": "an_item_without_content",
+      "pages": [
+        {
+          "status": 200,
+          "count": 1,
+          "next": null,
+          "results": [
+            {
+              "id": "f1",
+              "source_id": "yara-source-1"
+            }
+          ]
+        }
+      ],
+      "outcome": "harfanglab_rule_lookup_failed",
+      "ids": []
+    },
+    {
+      "name": "an_item_without_source_id",
+      "pages": [
+        {
+          "status": 200,
+          "count": 1,
+          "next": null,
+          "results": [
+            {
+              "id": "f1",
+              "content": "rule a {\n  meta:\n    id = \"00000000-0000-4000-8005-000000000702\"\n  condition:\n    false\n}\n"
+            }
+          ]
+        }
+      ],
+      "outcome": "harfanglab_rule_lookup_failed",
+      "ids": []
+    },
+    {
+      "name": "a_page_fails",
+      "pages": [
+        {
+          "status": 200,
+          "count": 2,
+          "next": "2",
+          "results": [
+            {
+              "id": "f1",
+              "content": "rule a {\n  meta:\n    id = \"00000000-0000-4000-8005-000000000702\"\n  condition:\n    false\n}\n",
+              "source_id": "yara-source-1"
+            }
+          ]
+        },
+        {
+          "status": 500
+        }
+      ],
+      "outcome": "harfanglab_rule_lookup_failed",
+      "ids": []
+    },
+    {
+      "name": "fewer_than_the_total",
+      "pages": [
+        {
+          "status": 200,
+          "count": 3,
+          "next": null,
+          "results": [
+            {
+              "id": "f1",
+              "content": "rule a {\n  meta:\n    id = \"00000000-0000-4000-8005-000000000702\"\n  condition:\n    false\n}\n",
+              "source_id": "yara-source-1"
+            }
+          ]
+        }
+      ],
+      "outcome": "harfanglab_rule_lookup_failed",
+      "ids": []
+    },
+    {
+      "name": "a_null_source_id",
+      "pages": [
+        {
+          "status": 200,
+          "count": 1,
+          "next": null,
+          "results": [
+            {
+              "id": "f1",
+              "content": "rule a {\n  meta:\n    id = \"00000000-0000-4000-8005-000000000702\"\n  condition:\n    false\n}\n",
+              "source_id": null
+            }
+          ]
+        }
+      ],
+      "outcome": "create",
+      "ids": []
+    },
+    {
+      "name": "recorded_id_in_another_source",
+      "recorded_id": "f1",
+      "pages": [
+        {
+          "status": 200,
+          "count": 1,
+          "next": null,
+          "results": [
+            {
+              "id": "f1",
+              "content": "rule a {\n  meta:\n    id = \"00000000-0000-4000-8005-000000000702\"\n  condition:\n    false\n}\n",
+              "source_id": "yara-source-2"
+            }
+          ]
+        }
+      ],
+      "outcome": "harfanglab_rule_lookup_failed",
+      "ids": []
+    },
+    {
+      "name": "recorded_id_in_no_source",
+      "recorded_id": "f9",
+      "pages": [
+        {
+          "status": 200,
+          "count": 1,
+          "next": null,
+          "results": [
+            {
+              "id": "f1",
+              "content": "rule a {\n  meta:\n    id = \"00000000-0000-4000-8005-000000000702\"\n  condition:\n    false\n}\n",
+              "source_id": "yara-source-2"
+            }
+          ]
+        }
+      ],
+      "outcome": "create",
+      "ids": []
+    }
+  ]
+}
