@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opentide.org/schemas/change-states.1.0.schema.json",
+  "title": "opentide change-states file",
+  "description": "The forge answers read by opentide deploy --change-states FILE: per forge, the state of each pull or merge request by its number (specs/deployment-state.md#forge-answers---change-states). A key written twice, at either level, is refused; JSON Schema cannot see it, so readers check it. {} is valid and means nothing is known.",
+  "type": "object",
+  "propertyNames": {
+    "enum": ["github", "gitlab", "azure"]
+  },
+  "additionalProperties": {
+    "$ref": "#/$defs/changes"
+  },
+  "$defs": {
+    "changes": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[1-9][0-9]*$",
+        "not": {
+          "pattern": "\\n"
+        }
+      },
+      "additionalProperties": {
+        "enum": ["merged", "open", "closed"]
+      }
+    }
+  }
+}

@@ -23,6 +23,7 @@ DERIVED_PLATFORMS = ("carbon_black_cloud", "elastic", "harfanglab", "microsoft_d
 RECORD_PLATFORMS = tuple(sorted(STATE_PLATFORMS + DERIVED_PLATFORMS))
 
 _VALID_NAME = "00000000-0000-4000-8003-000000000041.json"
+_DERIVED_NAME = "00000000-0000-4000-8003-000000000044.json"
 # Invalid record fixture -> (filename it is checked under, expected code).
 EXPECTED_INVALID_RECORDS = {
     "bad-schema.json": (_VALID_NAME, "deployment_state_shape"),
@@ -42,6 +43,9 @@ EXPECTED_INVALID_RECORDS = {
     "empty-displaced.json": (_VALID_NAME, "deployment_state_shape"),
     "unsorted-displaced.json": (_VALID_NAME, "deployment_state_shape"),
     "all-empty.json": (_VALID_NAME, "deployment_state_shape"),
+    "derived-duplicates-unsorted.json": (_DERIVED_NAME, "deployment_state_shape"),
+    "derived-duplicates-bound.json": (_DERIVED_NAME, "deployment_state_shape"),
+    "derived-displaced.json": (_DERIVED_NAME, "deployment_state_shape"),
 }
 
 
