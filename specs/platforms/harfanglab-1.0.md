@@ -1,6 +1,6 @@
 ---
 spec: platform-harfanglab
-version: "1.11"
+version: "1.13"
 schema_id: platform::harfanglab::1.0
 status: normative
 supersedes: null
@@ -42,8 +42,8 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `maturity` | string | optional | `Experimental` | Rule maturity. Mapped to HarfangLab `hl_status`. |
-| `confidence` | string | optional | `Moderate` | Analyst confidence. Mapped to `rule_confidence_override`. |
-| `action` | string | optional | `Alert` | What the agent does on a match. Mapped to `global_state`. |
+| `confidence` | string | optional | `Moderate` | Analyst confidence. Mapped to `rule_confidence_override`, sent only when the block sets it. |
+| `action` | string | optional | `Alert` | What the agent does on a match. Mapped to `global_state`, `block_on_agent`, and `quarantine_on_agent`. |
 | `tags` | list[string] | optional | null | Sigma tags, and the YARA `tags` meta line of the decomposed form. |
 | `sigma` | [HarfangLabSigma](#sigma-harfanglabsigma) | optional | null | Behavioural rule. Not with `yara`. |
 | `yara` | [HarfangLabYara](#yara-harfanglabyara) | optional | null | File or memory scan rule. Not with `sigma`. |
@@ -52,12 +52,12 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 
 | `action` | `global_state` | Agent |
 |----------|----------------|-------|
-| `Alert` | `alert` | alert only |
-| `Alert & Block` | `block` | block |
-| `Alert, Block & Quarantine` | `quarantine` | quarantine |
-| any other | `alert` | alert only |
+| `Alert` | `alert` | alert only: `block_on_agent: false`, `quarantine_on_agent: false` |
+| `Alert & Block` | `block` | block: `block_on_agent: true`, `quarantine_on_agent: false` |
+| `Alert, Block & Quarantine` | `quarantine` | quarantine: `block_on_agent: true`, `quarantine_on_agent: true` |
+| any other | `alert` | alert only: both flags `false` |
 
-On a Sigma deploy, `DISABLEMENT` forces `global_state` to `disabled` and sets the rule disabled, regardless of `action`. A YARA deploy does not consult the status strategy when it builds `global_state`; the action table above still applies.
+Both kinds send `global_state` and the two agent flags. `DISABLEMENT` forces, for a Sigma rule and a YARA file alike, `global_state: disabled` and both flags `false`, regardless of `action`; a Sigma rule is also sent `enabled: false`. A disabled rule MUST NOT keep a block or quarantine flag on the tenant.
 
 | `maturity` | `hl_status` |
 |------------|-------------|
@@ -72,6 +72,8 @@ On a Sigma deploy, `DISABLEMENT` forces `global_state` to `disabled` and sets th
 | `Moderate` | `moderate` |
 | `Strong` | `strong` |
 | any other | `moderate` |
+
+`rule_confidence_override` is sent only when the block sets `confidence`, and `rule_level_override` only when the rule sets `response.alert_severity` (mapped as the level table below maps it). An unset field sends no override, so the tenant scores the rule by its own text: the Sigma document's `level`, a YARA file's meta. A deploy MUST NOT send the `Moderate` or medium default as an override. A field the author removes is not sent, so the override an earlier deploy set stays on an existing tenant rule; clearing it is [opentidehq/opentide#4297](https://github.com/opentidehq/opentide/issues/4297).
 
 Sigma `level` and the YARA score come from `response.alert_severity`, not from these three fields:
 
@@ -123,6 +125,9 @@ Deploy builds one Sigma document from the block, and the language server checks 
 | Document key | From |
 |--------------|------|
 | `title`, `id`, `author` | The rule's `name`, `metadata.uuid`, and `metadata.author` |
+| `description` | The rule's `description`, when set |
+| `references` | The values of the rule's `references.public`, in order, when there are any |
+| `date`, `modified` | `metadata.created` and `metadata.modified`, each when set |
 | `level` | `response.alert_severity`, as the [level table](#action-maturity-and-confidence) maps it |
 | `tags`, `falsepositives` | `tags`, and `sigma.false_positives` |
 | `logsource` | `sigma.logsource.product` and `sigma.logsource.category` |
@@ -296,7 +301,7 @@ Every non-private rule of a `signature` SHOULD set meta `context`. A missing `co
 
 | Block status strategy | HarfangLab result |
 |-----------------------|-------------------|
-| `DISABLEMENT` | Sigma rule disabled (`global_state: disabled`, `enabled: false`). A YARA rule is still created or updated with the `action` mapping. |
+| `DISABLEMENT` | Created or updated disabled: `global_state: disabled`, `block_on_agent: false`, `quarantine_on_agent: false` for both kinds, and `enabled: false` for a Sigma rule. |
 | `DELETION` | The Sigma or YARA rule deleted by `metadata.uuid`. |
 | any other | Create or update by `metadata.uuid`. |
 
@@ -305,6 +310,33 @@ Both kinds are addressed at `<endpoint><uuid>/`, the uuid one path segment: an u
 The tenant `source_id` is sent with the rule. A HarfangLab tenant takes both kinds of rule: the block's `sigma` or `yara` key alone selects the compiler and the HarfangLab endpoint (`SigmaRule` or `YaraFile`), for create, update, and delete. A tenant configuration carries no rule kind; an implementation MUST NOT skip or fail a rule because of a tenant setting about its kind.
 
 A YARA rule's `content` is `yara.signature` in the signature form, verbatim, and the assembled rule in the decomposed form. Every other part of the YARA deploy is the same for both forms: endpoint, payload fields, name, identity, and the status strategy table above.
+
+#### Request bodies
+
+The body of a create (`POST`) and an update (`PUT`) is the same, with `id` (the uuid) added on the `POST`:
+
+| Member | Sigma rule | YARA file | From |
+|--------|:----------:|:---------:|------|
+| `name` | ✓ | ✓ | The rule's `name` |
+| `content` | ✓ | ✓ | The [assembled document](#the-assembled-document), or the YARA text |
+| `source_id` | ✓ | ✓ | The tenant's `source_id` |
+| `enabled` | ✓ | — | `false` under `DISABLEMENT`, else `true` |
+| `global_state`, `block_on_agent`, `quarantine_on_agent` | ✓ | ✓ | The [action table](#action-maturity-and-confidence), or disabled |
+| `hl_status` | ✓ | ✓ | The [maturity table](#action-maturity-and-confidence) |
+| `rule_confidence_override` | when set | when set | The block's `confidence` |
+| `rule_level_override` | when set | when set | The rule's `response.alert_severity` |
+
+A body MUST NOT carry `overwrite`. On a HarfangLab 6.3.25 tenant, a create with `overwrite: true` stored the rule `stable` and ignored the requested level, confidence, and action (a new YARA file came out enabled with block and quarantine on), and answered an invalid Sigma rule `200` without creating it; without `overwrite`, the same requests were stored as asked ([opentidehq/opentide#4192](https://github.com/opentidehq/opentide/issues/4192)). A create ignores `enabled: false`, so `global_state: disabled` is what disables a new rule.
+
+#### The write's answer
+
+A create or update is deployed only when HarfangLab says it stored the rule. The answer that decides is the `POST`'s when the `PUT` was answered 404, else the `PUT`'s. An implementation reads one entry from it:
+
+- an answer with a `status` member: the first element of that array, which is stored when its own `status` is `true`;
+- an answer with no `status` member that is an object with a non-empty string `id`, the rule echoed back: stored;
+- anything else: no entry.
+
+The write is deployed when the HTTP status is 200 or 201 and the entry says stored. An entry whose `status` is `false`, or no entry, fails the rule, and the deploy's exit code with it, with the entry (or the start of the answer) as the reason, even under HTTP 200. Any other HTTP status fails the rule as before. HarfangLab was observed answering an invalid Sigma rule `200` with `{"status": [{"status": false, …}]}`, which was reported deployed ([opentidehq/opentide#4193](https://github.com/opentidehq/opentide/issues/4193)). Unverified: the exact answer forms of a HarfangLab 6.3 `POST` and `PUT`; the three above are the ones the implementation accepts, and any other is a refusal, never a pass.
 
 ### Pull-request staging
 
@@ -355,9 +387,9 @@ The fixtures of this read-back are synthetic: no recorded HarfangLab answer exis
 | Field | Default |
 |-------|---------|
 | `maturity` | `Experimental` |
-| `confidence` | `Moderate` |
+| `confidence` | `Moderate` (no `rule_confidence_override` is sent) |
 | `action` | `Alert` |
-| Sigma level / YARA score | from `response.alert_severity`, else medium / 50 |
+| Sigma level / YARA score | from `response.alert_severity`, else medium / 50 (no `rule_level_override` is sent) |
 | Rule id | `metadata.uuid` |
 
 ## Examples
@@ -447,3 +479,4 @@ Fixtures: [fixtures/platforms/harfanglab-sigma.yaml](../../fixtures/platforms/ha
 | 1.9 | 2026-12-15 | A `DELETE` answered with a 404 whose JSON has a string `detail` is `skipped`, already gone; any other 404 fails the rule. HarfangLab failed the rule on every redeploy of a deletion already applied ([opentide#3844](https://github.com/opentidehq/opentide/pull/3844)). Schema id unchanged. |
 | 1.10 | 2026-12-19 | Sigma is checked offline ([RFC 0036](../../rfcs/0036-sigma-language.md), [sigma-1.0](../languages/sigma-1.0.md), draft until the RFC is accepted): the answers to the Sigma questions of [specifications#68](https://github.com/opentidehq/specifications/issues/68) (Sigma 2.1.0; [21 modifiers](#modifiers), a spec modifier outside them a warning; 55 (product, category) pairs and 740 field entries in the [catalogue](#sigma-catalogue); a selection is one AND map, entries with the same `name` merge, and a repeated field with the same modifiers is `sigma_duplicate_key`), [the assembled document](#the-assembled-document), and [where each diagnostic is reported](#where-a-diagnostic-is-reported). The "Sigma: not checked" row of the validation table is replaced. The YARA questions of #68 stay as 1.2 to 1.5 answered them. Schema id unchanged. |
 | 1.11 | 2026-12-21 | Pull-request staging: no lookup, the rule id is `metadata.uuid`; a pull or merge request run records it in the inflight id record, and `retire-staging` deletes a closed change's rule (`DELETE <endpoint><uuid>/`, not-found counted as deleted) only when the rule read back carries the tenant's `source_id`; otherwise it is kept and reported (`staging_retire_failed`). ([RFC 0041](../../rfcs/0041-pull-request-staging.md), [opentide#4228](https://github.com/opentidehq/opentide/issues/4228)). The record is kept for a `PREVIEW`-only tenant's address always, and for a tenant that accepts `RELEASE` only for an address production does not deploy there; retire deletes a binding with no open and no merged holder whether or not the default branch holds the rule, after the ownership check and never when a shard or another record binds it. Schema id unchanged. Retire never deletes an address the fetched default-branch tip would deploy on a tenant that accepts `RELEASE`; a failed ownership check, a shard or other record binding the address, or that guard leaves the rule, removes the binding, and logs `staging_retired` as left (`staging_retire_failed` stays for a refused delete or an unreadable answer); limitation: unmerged content on a both-strategies tenant is overwritten at the rule's next production deploy. |
+| 1.13 | 2026-12-22 | Request bodies, aligned with HarfangLab 6.3 ([epic opentidehq/opentide#4227](https://github.com/opentidehq/opentide/issues/4227)): no `overwrite` in any body ([#4192](https://github.com/opentidehq/opentide/issues/4192)); a YARA file sends `block_on_agent` and `quarantine_on_agent` from `action`, and `DISABLEMENT` disables both kinds with both flags off, where a YARA file kept its `action` ([#4195](https://github.com/opentidehq/opentide/issues/4195)); `rule_confidence_override` and `rule_level_override` only when the author sets them ([#4210](https://github.com/opentidehq/opentide/issues/4210)); the Sigma document carries `references`, `date`, and `modified` ([#4218](https://github.com/opentidehq/opentide/issues/4218)). The write's answer: deployed only when its first `status` entry, or the rule echoed back, says stored ([#4193](https://github.com/opentidehq/opentide/issues/4193)). Schema id unchanged. |
