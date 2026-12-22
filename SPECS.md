@@ -10,7 +10,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Spec | Version | Schema ID | Status | Path |
 |------|---------|-----------|--------|------|
 | Versioning | 1.1 | — | normative | [specs/versioning.md](specs/versioning.md) |
-| Metadata | 1.2 | — | normative | [specs/metadata.md](specs/metadata.md) |
+| Metadata | 1.3 | — | normative | [specs/metadata.md](specs/metadata.md) |
 | Threat object | 1.0 | `threat::1.0` | normative | [specs/objects/threat-1.0.md](specs/objects/threat-1.0.md) |
 | Threat object | 1.1 | `threat::1.1` | normative | [specs/objects/threat-1.1.md](specs/objects/threat-1.1.md) |
 | Objective object | 1.0 | `objective::1.0` | normative | [specs/objects/objective-1.0.md](specs/objects/objective-1.0.md) |
@@ -58,7 +58,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Datadog search syntax | 1.1 | — | normative | [specs/languages/datadog-1.0.md](specs/languages/datadog-1.0.md) |
 | S1QL language (queryLang 2.0) | 1.2 | — | normative | [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) |
 | Sigma language | 1.0 | — | draft | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |
-| Validation | 1.37 | — | normative | [specs/validation.md](specs/validation.md) |
+| Validation | 1.38 | — | normative | [specs/validation.md](specs/validation.md) |
 | Sharing | 1.3 | — | normative | [specs/sharing.md](specs/sharing.md) |
 | MISP connector | 1.0 | `sharing::misp::1.0` | normative | [specs/sharing/misp-1.0.md](specs/sharing/misp-1.0.md) |
 

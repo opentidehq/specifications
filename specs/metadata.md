@@ -1,6 +1,6 @@
 ---
 spec: metadata
-version: "1.2"
+version: "1.3"
 schema_id: null
 status: normative
 supersedes: null
@@ -16,7 +16,7 @@ Shared metadata block present on all Tide objects (threat, objective, rule). Pro
 
 - Every core object MUST include a `metadata` object.
 - `metadata.schema` MUST be a registered schema identifier; unknown identifiers are invalid.
-- `metadata.uuid` MUST be a UUIDv4 string.
+- `metadata.uuid` MUST be a UUID string written `8-4-4-4-12` (hexadecimal digits in either case, nothing around it). On a rule (`rule::1.0`, `rule::1.1`) it MUST be a UUID of a version from 1 to 8 ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)), never the nil UUID or the max UUID: a rule may keep the id it was imported with, such as a Sigma rule's `id`. On every other object it MUST be a UUIDv4. The variant is not checked.
 - `metadata.version` MUST be present (semver string or integer).
 - `metadata.created` and `metadata.modified` MUST be ISO 8601 date or datetime strings (coerced to string on load).
 - `metadata.tlp` MUST be a valid Traffic Light Protocol value from the `tlp` vocabulary.
@@ -30,7 +30,7 @@ Shared metadata block present on all Tide objects (threat, objective, rule). Pro
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `uuid` | string (UUIDv4) | yes | Globally unique object identifier |
+| `uuid` | string (UUID: version 1 to 8 on a rule, UUIDv4 on any other object) | yes | Globally unique object identifier |
 | `schema` | string | yes | Schema identifier, e.g. `rule::1.0` (alias: `schema_id` in Pydantic) |
 | `version` | string \| integer | yes | Business version of this instance |
 | `created` | string | yes | Creation date |
@@ -90,6 +90,7 @@ metadata:
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.3 | 2026-12-22 | A rule's `metadata.uuid` is a UUID of any version from 1 to 8, never nil or max; every other object's stays a UUIDv4 ([opentidehq/opentide#4225](https://github.com/opentidehq/opentide/issues/4225): HarfangLab ships Sigma rules with version 1 UUIDs). Relaxes a requirement: every object valid under 1.2 is valid under 1.3. |
 | 1.2 | 2026-09-30 | Optional `metadata.reviewed` on `rule::1.1` only ([RFC 0008](../rfcs/0008-rule-reviewed-date.md)). |
 | 1.1 | 2026-09-28 | Optional `metadata.pap` for sharing ([RFC 0005](../rfcs/0005-sharing-system.md)). Sharing uses `organisation.uuid` as the default publishing organisation. |
 | 1.0 | 2026-06-25 | Initial spec from opentide `models/metadata.py` |

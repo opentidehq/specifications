@@ -2,6 +2,14 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## metadata 1.3
+
+- A rule's `metadata.uuid` is a UUID of any version from 1 to 8 written `8-4-4-4-12`, never the nil or the max UUID ([opentidehq/opentide#4225](https://github.com/opentidehq/opentide/issues/4225)). A rule may keep the id it was imported with: HarfangLab ships Sigma rules with version 1 UUIDs. Every other object's `metadata.uuid`, and a signal's `uuid` and `reuse`, stay UUIDv4. Relaxes a requirement; nothing valid before becomes invalid. Schema ids unchanged; `rule-1.0` and `rule-1.1` record it in their history.
+
+## validation 1.38
+
+- `uuid-format` takes a rule's `metadata.uuid` of any version from 1 to 8, never nil or max ([metadata](specs/metadata.md) 1.3, [opentidehq/opentide#4225](https://github.com/opentidehq/opentide/issues/4225)). Fixtures: `valid/rule-1.1-imported-uuid.yaml`, `invalid/rule-nil-uuid.yaml`, `invalid/objective-v1-uuid.yaml` (an objective keeps the UUIDv4 rule).
+
 ## deployment-state 1.22
 
 - Erratum, deploy decisions row 3b ([specs/deployment-state.md](specs/deployment-state.md#deploy-decisions)): a binding whose remote rule is gone and whose marker lookup finds no match is removed. `DELETION` counts as deleted; `DISABLEMENT` warns `external_id_missing`. A run that persists state removes it from the shard; a run that cannot removes a record binding and, under row 3c, leaves a shard binding on a tenant that accepts `RELEASE` untouched. 1.21 could be read as keeping the stale binding forever.

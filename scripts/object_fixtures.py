@@ -181,6 +181,22 @@ def _require_uuid_v4(value: Any, *, path: str, errors: list[CheckError]) -> None
         errors.append(CheckError("invalid_uuid", "must be UUID version 4", path))
 
 
+UUID_HYPHENATED = re.compile(
+    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+)
+
+
+def _require_rule_uuid(value: Any, *, path: str, errors: list[CheckError]) -> None:
+    """A rule's metadata.uuid: a UUID of a version from 1 to 8 written 8-4-4-4-12 (metadata 1.3)."""
+    if not isinstance(value, str) or not UUID_HYPHENATED.match(value):
+        errors.append(CheckError("invalid_uuid", "must be a UUID string", path))
+        return
+    # The version digit as written: `uuid.UUID.version` is None for a UUID of another variant
+    # (the nil and the max UUID among them), and the variant is not checked.
+    if not 1 <= int(value[14], 16) <= 8:
+        errors.append(CheckError("invalid_uuid", "must be a UUID of a version from 1 to 8", path))
+
+
 def _require_vocab_name(
     value: Any,
     vocab: Vocab | None,
@@ -379,7 +395,10 @@ def _validate_metadata(metadata: Any, errors: list[CheckError]) -> str | None:
                 "metadata.schema",
             )
         )
-    _require_uuid_v4(metadata.get("uuid"), path="metadata.uuid", errors=errors)
+    if isinstance(schema, str) and schema.startswith("rule::"):
+        _require_rule_uuid(metadata.get("uuid"), path="metadata.uuid", errors=errors)
+    else:
+        _require_uuid_v4(metadata.get("uuid"), path="metadata.uuid", errors=errors)
     if "version" not in metadata:
         errors.append(CheckError("missing_field", "metadata.version is required", "metadata.version"))
     for key in ("created", "modified"):
@@ -2920,6 +2939,8 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "threat-chaining-preceeds-1.1.yaml": "chaining_relation_unknown",
     "threat-chaining-wrong-stage.yaml": "chaining_relation_unknown",
     "rule-bad-uuid.yaml": "invalid_uuid",
+    "rule-nil-uuid.yaml": "invalid_uuid",
+    "objective-v1-uuid.yaml": "invalid_uuid",
     "rule-unknown-schema.yaml": "unknown_schema",
     "rule-missing-metadata.yaml": "missing_metadata",
     "rule-reviewed-bad-date.yaml": "invalid_reviewed",
