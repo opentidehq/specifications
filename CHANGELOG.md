@@ -55,6 +55,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Inflight record: an `id` appears under at most one (kind, name, append) entry; one id bound twice fails `deployment_state_shape` ([specs/platforms/sysdig-falco-1.0.md](specs/platforms/sysdig-falco-1.0.md)).
 
+## platform-google-secops 1.8
+
+- Retiring the staging copy: a `displaced` entry's refused delete is `staging_retire_failed` with the entry kept, and is neither disabled nor archived; disable-and-archive follows only a marker check that passed ([opentidehq/opentide#4403](https://github.com/opentidehq/opentide/pull/4403); [specs/platforms/google-secops-1.0.md](specs/platforms/google-secops-1.0.md)).
+
 ## deployment-state 1.29
 
 - Erratum, `opentide deploy retire-staging` ([opentidehq/opentide#4404](https://github.com/opentidehq/opentide/pull/4404)): the input is "closed without merging" (`--closed-unmerged <number>`, replacing `--change`, or `closed` in `--change-states`), and a merged change is never retired as closed; errors `staging_tip_unread`, `change_forge_unknown`, `change_merged` (exit 1, nothing deleted); an Exit semantics row for retire-staging, where a run that leaves every entry for want of an ownership check exits 0 ([specs/deployment-state.md](specs/deployment-state.md#closed-without-merging)).
