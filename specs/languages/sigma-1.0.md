@@ -1,6 +1,6 @@
 ---
 spec: language-sigma
-version: "1.1"
+version: "1.2"
 schema_id: null
 status: draft
 supersedes: null
@@ -439,11 +439,12 @@ filter:
 | `product: windows`, `category: dns` under `harfanglab` | `sigma_unknown_logsource` (warning): no `dns` category; `dns_query` is the name |
 | `condition: selection \| count() > 5` | `sigma_aggregation`: an error under `standard`, a warning under `harfanglab` |
 
-Fixtures: [fixtures/languages/sigma/valid/](../../fixtures/languages/sigma/valid/) (each clean under the dialect its name gives, `<name>.<dialect>.sigma`, and loaded by pySigma) and [invalid/](../../fixtures/languages/sigma/invalid/) (at least one per code and per dialect where severity differs, `<code>.<dialect>.sigma`, each reporting its code and nothing else). The fixtures of the error codes pySigma refuses were checked with pySigma 2.5.0, which refuses each; the exceptions above are the ones it loads. No opentide release implements the language yet, so the engine's own verdicts on the fixtures are the first thing its corpus gate proves.
+Fixtures: [fixtures/languages/sigma/valid/](../../fixtures/languages/sigma/valid/) (each clean under the dialect its name gives, `<name>.<dialect>.sigma`, and loaded by pySigma, except `upper-case-keywords.harfanglab.sigma`: its upper-case `AND` and `OR` are the `harfanglab` dialect's, which pySigma refuses and `standard` reports as `sigma_parse_error`) and [invalid/](../../fixtures/languages/sigma/invalid/) (at least one per code and per dialect where severity differs, `<code>.<dialect>.sigma`, each reporting its code and nothing else). The fixtures of the error codes pySigma refuses were checked with pySigma 2.5.0, which refuses each; the exceptions above are the ones it loads. No opentide release implements the language yet, so the engine's own verdicts on the fixtures are the first thing its corpus gate proves.
 
 ## History
 
 | Version | Date | Notes |
 |---------|------|-------|
 | 1.0 | 2026-12-19 | Initial draft ([RFC 0036](../../rfcs/0036-sigma-language.md)): language id `sigma`, `.sigma` files, detection rules, correlation rules, and filters of Sigma specification 2.1.0, the condition grammar with its precedence, the `standard` and `harfanglab` dialects, 17 stable `sigma_*` diagnostics, highlighting on the existing HighlightSpec captures, and the attribute, modifier, taxonomy, and HarfangLab catalogues. pySigma 2.x is the conformance oracle. Answers the Sigma half of [specifications#68](https://github.com/opentidehq/specifications/issues/68). |
+| 1.2 | 2026-12-22 | Two valid fixtures of the `harfanglab` dialect, from the review of 1.1: `upper-case-keywords.harfanglab.sigma` (upper-case `AND` and `OR` between operands, clean under `harfanglab`; the one valid fixture pySigma does not load) and `comparison-integer.harfanglab.sigma` (an integer with `gt` and `lte`, never `sigma_comparison_decimal`). No code or rule changes. |
 | 1.1 | 2026-12-21 | The `harfanglab` dialect follows HarfangLab 6.3.25's engine, as live tests against a tenant found ([opentide#4227](https://github.com/opentidehq/opentide/issues/4227)): a `re` value is read as Rust `regex` syntax, not RE2 ([opentide#4202](https://github.com/opentidehq/opentide/issues/4202)); the inline-flag warning is `standard`'s alone, since the tenant takes `(?i)` and refuses `re\|i` ([opentide#4203](https://github.com/opentidehq/opentide/issues/4203)); an upper-case `AND` or `OR` between two operands is a keyword, which `standard` reports as `sigma_parse_error` ([opentide#4206](https://github.com/opentidehq/opentide/issues/4206)); and a new code, `sigma_comparison_decimal` (18 codes), for a decimal with a comparison modifier ([opentide#4220](https://github.com/opentidehq/opentide/issues/4220)). |

@@ -51,6 +51,8 @@ WARNING_FORM = {"sigma_missing_attribute", "sigma_attribute_type", "sigma_modifi
 # The pySigma exceptions: fixtures where the engine reports an error and pySigma loads, or the reverse.
 ORACLE_LOADS_BUT_ERROR = {"sigma_duplicate_key.standard.sigma"}
 ORACLE_REFUSES_BUT_NOT_ERROR = {"sigma_aggregation.harfanglab.sigma"}
+# Valid fixtures of the `harfanglab` dialect that pySigma refuses: its upper-case `AND` and `OR`.
+VALID_ORACLE_REFUSES = {"upper-case-keywords.harfanglab.sigma"}
 # Error-severity codes whose first fixture is an error: pySigma must refuse it.
 ERROR_CODES = {
     "sigma_parse_error", "sigma_duplicate_key", "sigma_missing_attribute", "sigma_attribute_type",
@@ -105,7 +107,7 @@ def _diagnostic_rows() -> list[list[str]]:
 class SpecShapeTests(unittest.TestCase):
     def test_frontmatter(self) -> None:
         front = _read(SPEC).split("---", 2)[1]
-        for line in ("spec: language-sigma", 'version: "1.1"', "schema_id: null", "status: draft", "supersedes: null"):
+        for line in ("spec: language-sigma", 'version: "1.2"', "schema_id: null", "status: draft", "supersedes: null"):
             self.assertIn(f"\n{line}\n", front)
 
     def test_sections_in_order(self) -> None:
@@ -277,7 +279,7 @@ class HarfangLabCatalogueTests(unittest.TestCase):
 
 class IndexTests(unittest.TestCase):
     def test_spec_index_llms_site_and_rfcs(self) -> None:
-        self.assertIn("| Sigma language | 1.1 | — | draft | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| Sigma language | 1.2 | — | draft | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |", _read(ROOT / "SPECS.md"))
         self.assertIn("| HarfangLab platform | 1.11 |", _read(ROOT / "SPECS.md"))
         self.assertIn("specs/languages/sigma-1.0.md", _read(ROOT / "llms.txt"))
         self.assertIn("specs/languages/sigma-1.0", json.loads(_read(ROOT / "site" / "meta.json"))["pages"])
@@ -323,7 +325,11 @@ class OracleTests(unittest.TestCase):
     def test_valid_fixtures_load(self) -> None:
         for path in _fixtures("valid"):
             with self.subTest(path=path.name):
-                self.assertIsNone(_pysigma_verdict(path))
+                verdict = _pysigma_verdict(path)
+                if path.name in VALID_ORACLE_REFUSES:
+                    self.assertIsNotNone(verdict)
+                else:
+                    self.assertIsNone(verdict)
 
     def test_invalid_fixtures(self) -> None:
         for path in _fixtures("invalid"):
