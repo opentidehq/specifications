@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-harfanglab 1.13
+
+- [Doctor](specs/platforms/harfanglab-1.0.md#doctor): what `opentide doctor --live` checks on a HarfangLab tenant, never writing ([opentidehq/opentide#4217](https://github.com/opentidehq/opentide/issues/4217)). `connectivity` reads one Sigma rule. `tenant_setup` reads one YARA file, a refusal being the warning `harfanglab_yara_unreadable`, and sends `OPTIONS` to each endpoint: an answer without a `POST` action, or with another status than `5xx` or `401`, is the warning `harfanglab_write_unconfirmed`; `5xx` or `401` fails the check. Additive; schema id unchanged.
+
 ## validation 1.39
 
 - [Language diagnostics](specs/validation.md#language-diagnostics): under the Sigma `harfanglab` dialect, `sigma_modifier_unsupported` and a `count()` aggregation (`sigma_aggregation`) are errors ([language-sigma 1.3](specs/languages/sigma-1.0.md), [opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196)). No constraint code is added.

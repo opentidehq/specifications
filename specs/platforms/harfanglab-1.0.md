@@ -1,6 +1,6 @@
 ---
 spec: platform-harfanglab
-version: "1.12"
+version: "1.13"
 schema_id: platform::harfanglab::1.0
 status: normative
 supersedes: null
@@ -343,6 +343,24 @@ A pull or merge request deploys to a staging tenant like any run. HarfangLab nee
 | `opentide validate query` (offline) | yes: the same YARA check, and a `.yar` or `.yara` file under the `harfanglab` profile; a `.sigma`, `.yml`, or `.yaml` file under the `harfanglab` dialect |
 | `opentide validate query --live` | no (`supported: false`) |
 
+### Doctor
+
+`opentide doctor --live` checks a HarfangLab tenant without writing to it. HarfangLab has no sign-in of its own: the API token is the credential.
+
+- `connectivity` reads one Sigma rule (`GET /api/data/threat_intelligence/SigmaRule/?limit=1`). `401` or `403` fails it as `authentication_failed`; any other status that is not `2xx` fails it as `tenant_refused`.
+- `tenant_setup` runs once `connectivity` passed and checks the token's access to each kind, Sigma rules first:
+  - It reads one YARA file (`GET /api/data/threat_intelligence/YaraFile/?limit=1`). `401` or `403` is the warning `harfanglab_yara_unreadable`, not a failure, since a workspace may deploy Sigma rules alone; the `OPTIONS` request for YARA files is then not sent. Any other status that is not `2xx` fails the check.
+  - It sends `OPTIONS` to the endpoint of each kind (`/api/data/threat_intelligence/SigmaRule/`, `/api/data/threat_intelligence/YaraFile/`). `OPTIONS` is a read: the check never sends a write, since any write would change the tenant, and the tenant ignores a client id on create. An answer `2xx` whose JSON object has an `actions` object with a `POST` member confirms the token may create rules of that kind (Django REST Framework metadata lists `POST` only for a user allowed to create).
+  - A `2xx` answer without that member, or an answer with another status that is not `5xx` or `401` (such as `403`, `404`, `405`, or `429` after retries), is the warning `harfanglab_write_unconfirmed`, once per kind, worded by what the tenant answered. It is never a failure: a tenant may not list its actions, and `deploy` is what finds out.
+  - `5xx` or `401` on `OPTIONS` fails the check: the tenant setup could not be checked, and the finding names no permission.
+
+| Code | Severity | Meaning |
+|------|----------|---------|
+| `harfanglab_yara_unreadable` | warning | The token may not read YARA files: a deploy of YARA rules with it is refused. |
+| `harfanglab_write_unconfirmed` | warning | The token's permission to create rules of a kind is not confirmed by that endpoint's `OPTIONS` answer. |
+
+The token's user needs a role that may read, create, update, and delete Sigma rules and YARA files, and read the telemetry for `opentide query`. HarfangLab 6.3's names for those permissions are not yet confirmed on a tenant, nor that it answers `OPTIONS` with Django REST Framework metadata; if it does not, the result is the warning, never a false failure. A check of each source a tenant setup names waits for separate Sigma and YARA source ids ([opentidehq/opentide#4207](https://github.com/opentidehq/opentide/issues/4207)).
+
 ### Drift read-back
 
 How [drift](../drift.md) reads a rule back. It only reads.
@@ -461,3 +479,4 @@ Fixtures: [fixtures/platforms/harfanglab-sigma.yaml](../../fixtures/platforms/ha
 | 1.10 | 2026-12-19 | Sigma is checked offline ([RFC 0036](../../rfcs/0036-sigma-language.md), [sigma-1.0](../languages/sigma-1.0.md), draft until the RFC is accepted): the answers to the Sigma questions of [specifications#68](https://github.com/opentidehq/specifications/issues/68) (Sigma 2.1.0; [21 modifiers](#modifiers), a spec modifier outside them a warning; 55 (product, category) pairs and 740 field entries in the [catalogue](#sigma-catalogue); a selection is one AND map, entries with the same `name` merge, and a repeated field with the same modifiers is `sigma_duplicate_key`), [the assembled document](#the-assembled-document), and [where each diagnostic is reported](#where-a-diagnostic-is-reported). The "Sigma: not checked" row of the validation table is replaced. The YARA questions of #68 stay as 1.2 to 1.5 answered them. Schema id unchanged. |
 | 1.11 | 2026-12-21 | Pull-request staging: no lookup, the rule id is `metadata.uuid`; a pull or merge request run records it in the inflight id record, and `retire-staging` deletes a closed change's rule (`DELETE <endpoint><uuid>/`, not-found counted as deleted) only when the rule read back carries the tenant's `source_id`; otherwise it is kept and reported (`staging_retire_failed`). ([RFC 0041](../../rfcs/0041-pull-request-staging.md), [opentide#4228](https://github.com/opentidehq/opentide/issues/4228)). The record is kept for a `PREVIEW`-only tenant's address always, and for a tenant that accepts `RELEASE` only for an address production does not deploy there; retire deletes a binding with no open and no merged holder whether or not the default branch holds the rule, after the ownership check and never when a shard or another record binds it. Schema id unchanged. Retire never deletes an address the fetched default-branch tip would deploy on a tenant that accepts `RELEASE`; a failed ownership check, a shard or other record binding the address, or that guard leaves the rule, removes the binding, and logs `staging_retired` as left (`staging_retire_failed` stays for a refused delete or an unreadable answer); limitation: unmerged content on a both-strategies tenant is overwritten at the rule's next production deploy. |
 | 1.12 | 2026-12-22 | Sigma: what the tenant refuses is an error ([opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196)). `sigma_modifier_unsupported` is an error, not a warning; a `count()` aggregation is the error `sigma_aggregation`, the other aggregations stay warnings. A tenant refusal was observed for `re\|i` ([opentidehq/opentide#4203](https://github.com/opentidehq/opentide/issues/4203)); the other nine are refused because HarfangLab's list is closed, not observed one by one, so a tenant that accepts one of them is a known risk. The [catalogue](#sigma-catalogue) follows HarfangLab 6.3 as far as it is known: 64 pairs (9 new categories, `windows` `filesystem_event` among them, undocumented but used by HarfangLab's stock rules), 745 field entries, and 5 field families by prefix (`Process`, `ProcessParent`, `ProcessGrandparent`, `Session`, `Agent`) ([opentidehq/opentide#4198](https://github.com/opentidehq/opentide/issues/4198)). The list of [modifiers](#modifiers) gains HarfangLab's own `version` (22; [opentidehq/opentide#4201](https://github.com/opentidehq/opentide/issues/4201)). [language-sigma](../languages/sigma-1.0.md) 1.3. Schema id unchanged. |
+| 1.13 | 2026-12-22 | [Doctor](#doctor): `opentide doctor --live` reads one Sigma rule for `connectivity`; `tenant_setup` reads one YARA file (refused: the warning `harfanglab_yara_unreadable`) and each endpoint's `OPTIONS` answer, never a write (no `POST` action, or another status than `5xx` or `401`: the warning `harfanglab_write_unconfirmed`; `5xx` or `401`: the check fails) ([opentidehq/opentide#4217](https://github.com/opentidehq/opentide/issues/4217)). Schema id unchanged. |
