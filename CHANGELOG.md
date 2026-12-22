@@ -8,6 +8,40 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Request bodies, [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#request-bodies), aligned with what a HarfangLab 6.3.25 tenant does ([epic opentidehq/opentide#4227](https://github.com/opentidehq/opentide/issues/4227)): no `overwrite` in any body ([#4192](https://github.com/opentidehq/opentide/issues/4192)); a YARA file sends `block_on_agent` and `quarantine_on_agent`, and `DISABLEMENT` sends `global_state: disabled` with both flags off for both kinds, never creating a YARA file (the flags' effect is documentation-derived, unconfirmed) ([#4195](https://github.com/opentidehq/opentide/issues/4195)); `rule_confidence_override` and `rule_level_override` only when the author sets `confidence` or `response.alert_severity`, so removing one leaves the tenant's earlier override ([#4210](https://github.com/opentidehq/opentide/issues/4210), clearing it is [#4297](https://github.com/opentidehq/opentide/issues/4297)); the Sigma document carries `references`, `date`, and `modified` ([#4218](https://github.com/opentidehq/opentide/issues/4218)).
 - The write's answer, [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#the-writes-answer): a create or update is deployed only at HTTP 200 or 201 with an answer whose first `status` entry is `true`, or that echoes the rule back with its `id`; a `false` entry or no entry fails the rule and the exit code ([#4193](https://github.com/opentidehq/opentide/issues/4193)). Schema id unchanged.
 
+## validation 1.39
+
+- [Language diagnostics](specs/validation.md#language-diagnostics): under the Sigma `harfanglab` dialect, `sigma_modifier_unsupported` and a `count()` aggregation (`sigma_aggregation`) are errors ([language-sigma 1.3](specs/languages/sigma-1.0.md), [opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196)). No constraint code is added.
+
+## platform-harfanglab 1.12
+
+- [Sigma language and dialect](specs/platforms/harfanglab-1.0.md#sigma-language-and-dialect): a modifier outside the [list](specs/platforms/harfanglab-1.0.md#modifiers) and a `count()` aggregation are errors, the list gains HarfangLab's own `version` (22), as language-sigma 1.3 below says. The [catalogue](specs/platforms/harfanglab-1.0.md#sigma-catalogue) follows HarfangLab 6.3 as far as it is known ([opentidehq/opentide#4198](https://github.com/opentidehq/opentide/issues/4198)): 64 pairs (9 new categories with no fields transcribed yet, among them `windows` `filesystem_event`, undocumented but used by HarfangLab's stock rules), 745 field entries (`Protection`, `ServiceName`, `SignatureDetails` on Windows and `Stdin`, `Stdout` on Linux `process_creation`), and 5 field families by prefix (`Process`, `ProcessParent`, `ProcessGrandparent`, `Session`, `Agent`). Schema id unchanged.
+
+## language-sigma 1.3
+
+- Under the Sigma language's `harfanglab` dialect, what HarfangLab's tenant refuses is an error ([opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196)), [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#modifiers), and [language diagnostics](specs/validation.md#language-diagnostics):
+  - `sigma_modifier_unsupported`, a modifier of the Sigma specification outside HarfangLab's list (`neq`, `i`, `m`, `s`, `minute` to `year`), is an error, not a warning. A tenant refusal was observed for `re|i` ([opentidehq/opentide#4203](https://github.com/opentidehq/opentide/issues/4203)); the other nine are refused because the list is closed, not observed one by one.
+  - `count()` after a condition is the error `sigma_aggregation`; the other Sigma 1 aggregations stay its warning. `count` is the word after the pipe as YAML reads it. New fixture `fixtures/languages/sigma/invalid/sigma_aggregation.harfanglab.warning.sigma` (`max`); `sigma_aggregation.harfanglab.sigma` (`count()`) is now an error.
+  - HarfangLab's own modifier `version` joins the dialect's list, which is 22 ([opentidehq/opentide#4201](https://github.com/opentidehq/opentide/issues/4201)): `AgentVersion|gte|version: 3.2` is clean: a comparison beside `version` takes a version string or a number, not only a number, and a decimal beside it is not `sigma_comparison_decimal`. Under `standard` it stays `sigma_unknown_modifier`.
+- The pySigma exceptions follow: `sigma_modifier_unsupported.harfanglab.sigma` is an error pySigma loads, and `sigma_aggregation.harfanglab.warning.sigma` a warning pySigma refuses.
+- Validation now refuses HarfangLab Sigma blocks it passed; the language spec is a draft, so the file keeps its name and the schema ids are unchanged.
+
+## language-sigma 1.2
+
+- Two valid fixtures of the `harfanglab` dialect ([specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md), from the review of 1.1, [opentidehq/opentide#4227](https://github.com/opentidehq/opentide/issues/4227)): `fixtures/languages/sigma/valid/upper-case-keywords.harfanglab.sigma`, upper-case `AND` and `OR` between operands, clean under `harfanglab` (pySigma refuses it, so the fixtures paragraph names it as the one valid fixture pySigma does not load); and `fixtures/languages/sigma/valid/comparison-integer.harfanglab.sigma`, an integer with `gt` and `lte`, which is never `sigma_comparison_decimal`. No code, rule or schema id changes.
+
+## validation 1.38
+
+- The Sigma code `sigma_comparison_decimal` joins [language diagnostics](specs/validation.md#language-diagnostics) ([language-sigma 1.1](specs/languages/sigma-1.0.md), [opentidehq/opentide#4220](https://github.com/opentidehq/opentide/issues/4220)): an error under the `harfanglab` dialect. No constraint code is added.
+
+## language-sigma 1.1
+
+- The `harfanglab` dialect follows HarfangLab 6.3.25's engine, as live tests against a tenant found ([opentidehq/opentide#4227](https://github.com/opentidehq/opentide/issues/4227)), [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md):
+  - a `re` value is read as Rust `regex` syntax, not RE2: `(?x)`, `(?i-u)`, `\u2800`, `a{1,1001}` are taken, `\Q…\E` and `\101` refused ([opentidehq/opentide#4202](https://github.com/opentidehq/opentide/issues/4202));
+  - the inline-flag warning of `sigma_invalid_regex` is the `standard` dialect's alone: the tenant takes `(?i)` and refuses `re|i` ([opentidehq/opentide#4203](https://github.com/opentidehq/opentide/issues/4203));
+  - an upper-case `AND` or `OR` between two operands is a keyword; the `standard` dialect reports it as `sigma_parse_error`, as before ([opentidehq/opentide#4206](https://github.com/opentidehq/opentide/issues/4206));
+  - a new code, `sigma_comparison_decimal` (18 stable `sigma_*` diagnostics): a decimal with `lt`, `lte`, `gt`, or `gte` is an error under `harfanglab`; an integer is not reported ([opentidehq/opentide#4220](https://github.com/opentidehq/opentide/issues/4220)). Fixture `fixtures/languages/sigma/invalid/sigma_comparison_decimal.harfanglab.sigma`.
+- Additive and draft, so the file keeps its name and the schema id stays null.
+
 ## deployment-state 1.23
 
 - Erratum, [inflight id record](specs/deployment-state.md#inflight-id-record): a record holding only `displaced` or `duplicates` entries is valid (`platforms` and `changes` stay required but may be empty objects), which a fold leaves after moving the record's last binding into the shard; a record holding none of the three is deleted. `schemas/inflight.deployment.1.0.schema.json` now requires a non-empty `platforms`, `displaced`, or `duplicates` and still refuses empty `displaced`/`duplicates` maps and per-platform maps. New fixtures: a displaced-only valid record and `invalid/all-empty.json`. Schema id unchanged (`inflight.deployment::1.0`): no released opentide uses it yet. Found in the review of [opentidehq/opentide#4270](https://github.com/opentidehq/opentide/issues/4270).
