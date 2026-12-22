@@ -5,7 +5,7 @@
 - **Author:** opentide maintainers
 - **Status:** draft
 - **Created:** 2026-12-20
-- **Updated:** 2026-12-22
+- **Updated:** 2026-12-23
 - **Spec:** `specs/contracts.md` (new: the proof language, Appendix A), `specs/semantics.md` (new: the formal semantics and the certificate formats), `specs/model.md` (new: the Tide event model and binding catalogs), `specs/mir.md` (new, informative), `specs/semantics/<language>-1.0.md` (new: semantics profiles), `specs/objects/rule-2.1.md` (new), `specs/exclusions.md`, `specs/validation.md`
 - **Related:** RFC 0012 (`rule::2.0`, which this builds on), RFC 0013 (visibility), RFC 0023 (the alert model), RFC 0025 (exclusions), RFC 0033 (Splunk macros), RFC 0036 (Sigma), RFC 0039 (environments and promotion, an open draft: [#224](https://github.com/opentidehq/specifications/pull/224))
 
@@ -26,7 +26,9 @@ English with the nearest events each one leaves out. Each query, in any of opent
 subqueries, joins, windows, schedule and suppression into one mid-level representation, the MIR,
 and decided by opentide's own procedures in safe Rust, with no SMT solver. Folding goes past single
 events and event order: absence, latest rows, sessions, running counts, outlier baselines, nested
-aggregates and suppression each have a fold that ends in a proof (section 10).
+aggregates and suppression each have a fold that ends in a proof (section 10). What nobody can model, an
+LLM call or an anomaly model, is proved around: for every answer it could give, or with the condition on
+those answers printed.
 
 Every crate from the parsed query to the verdict is proved in Verus, the search included. No verdict
 rests on the search alone: each carries a certificate, and it counts only when a small checker, proved
@@ -286,9 +288,12 @@ objective model does not change.
   found it; `certified`, `checked` or `unchecked` (section 11).
 - **Environment:** what a verdict quantifies over besides the trace, in two parts: the tenant's **data**
   (the context inputs), and what nobody controls, which is the engine's **choice** at a
-  nondeterministic node and the **answer** of an uninterpreted or opaque one.
+  nondeterministic node and the **answer** of a closed box.
+- **Closed box, signature:** a command or function no profile can model, such as an LLM call or an
+  anomaly model; what its answer may read, whether two calls agree, and how it fails (section 10).
 - **Allowance:** what `catches` does not owe because of how the platform runs the rule: runs,
-  suppression, ties, alert caps and four letters whose case engines disagree on (section 8).
+  suppression, ties, alert caps, estimated counts and four letters whose case engines disagree on
+  (section 8).
 - **Example, near miss, counterexample:** a shortest trace on which a behaviour holds; one on which
   all but one of its conditions hold; a trace on which an obligation fails. All are printed, never
   stored.
@@ -652,14 +657,16 @@ blind spots and false positives. Who controls what decides the verdict when it d
 | `bounded(k)` | holds on all of at most k events | all | all |
 
 `depends` covers a platform that may keep any row of a group (`take_any`, `innerunique`, an unordered
-`limit`) and a node no proof can open (an anomaly model, an LLM call, a geo-IP table). A rule whose
-answer turns on one is not proved wrong. It has been shown to rest on something nobody has stated.
+`limit`) and a closed box (an anomaly model, an LLM call, a geo-IP table). A rule whose answer turns on
+one is not proved wrong. It has been shown to rest on something nobody has stated, so the report states
+it: the condition on the choice or the answer under which the obligation is proved (section 10).
 
-`catches` and `exact` build in five **allowances**, each derived from the block and printed in the
+`catches` and `exact` build in six **allowances**, each derived from the block and printed in the
 report with what it costs (Appendix A.5): an occurrence is not owed when no single run sees its whole
 extent, when suppression dropped its alert in favour of an earlier one for the same key, when its order
-rests on equal timestamps, when its run reached the platform's alert cap, or when it turns on one of the four letters outside
-ASCII whose case reaches ASCII (`İ`, `ı`, `ſ` and the Kelvin sign), which engines fold differently. `.strict()` drops all five.
+rests on equal timestamps, when its run reached the platform's alert cap, when a distinct count is past
+what the engine counts exactly, or when it turns on one of the four letters outside
+ASCII whose case reaches ASCII (`İ`, `ı`, `ſ` and the Kelvin sign), which engines fold differently. `.strict()` drops all six.
 
 Arithmetic is exact. A float is a rational with the engine's rounding as an interval around it, and
 time is a whole number of the platform's clock ticks; both come from the semantics profile. A verdict
@@ -674,7 +681,7 @@ A conforming implementation:
    `vacuous` when k is below what the formula needs;
 4. MUST answer `depends`, naming the node and printing two environments that differ only there, when it
    finds a trace that fails under some choices or answers and not under others, and none that fails
-   under all; and `unknown`, with a reason and the open sub-goal, when it can give none of these answers
+   under all, and SHOULD print a condition under which the obligation is proved; and `unknown`, with a reason and the open sub-goal, when it can give none of these answers
    within its budget;
 5. MUST attach a trust level to every verdict but `unknown` (section 11), and SHOULD print one
    counterexample per query node that decides a failure, so one run shows every defect;
@@ -726,8 +733,7 @@ in a library (Appendix A.8):
 | `tenant_hook` | tuning hooks such as contentctl's `*_filter` | proved assuming the hook passes everything, and reported so |
 | `relation` | lookups, watchlists, `externaldata`, `ENRICH` | hold for every table |
 | `expand: catalog` | ASIM and solution parsers | as the expanded query |
-| `uninterpreted` | geo-IP, hashes | proved for every such function, else `depends` |
-| `opaque` | anomaly models, LLM calls, SPL `map` | `depends` wherever their answer matters |
+| `box` | anomaly models, LLM calls, geo-IP, plugins, scripts | as section 10 decides a closed box: every answer its signature allows |
 | `contract` | a function or macro with a contract of its own | modular: its body is proved once against its contract, and call sites use the contract |
 
 **The MIR.** Every query and every contract lowers to one mid-level representation before anything
@@ -738,7 +744,7 @@ can be compared mechanically, and one prover serves every language. The four lev
 
 | Level | What it is | Nodes |
 |---|---|---|
-| **Term** | a value computed from one event | `Field`, `Const`, `Call(function, args)`, each function tagged with its decision class (rational function, transducer, linear arithmetic, bounded, uninterpreted, opaque); `List(k)` for multivalues; `Scalar(plan)` for a one-row sub-plan |
+| **Term** | a value computed from one event | `Field`, `Const`, `Call(function, args)`, each function tagged with its decision class (rational function, transducer, linear arithmetic, bounded, nonlinear, closed box); `List(k)` for multivalues; `Scalar(plan)` for a one-row sub-plan |
 | **Predicate** | a yes-or-no test on one event | Boolean combinations of `Present`; `Str{op, fold, values, quantifier}` with `op` one of `Eq`, `Prefix`, `Suffix`, `Contains`, `Term`, `Glob`, `Regex{dialect, anchored}`; intervals over numbers, IPs and times; `Enum`; `Cmp`; `Opaque`. Two-valued: each language's nulls are settled in its lowering |
 | **Plan** | how rows flow | `Source`, `MapFilterProject`, `FlatMap`, `Reduce{keys, aggregates, window}`, `InlineReduce`, `Window{order, partition, frame, reset}`, `Session`, `Apply`, `Automaton`, `Fill{bins, value}`, `Join{kind, equivalences, within, multiplicity}`, `SemiJoin`, `AntiJoin`, `Sequence{steps, keys, within, order, until}`, `Absence`, `Lineage`, `Path{link, min, max}`, `Union`, `Let`, `Relation`, `Limit`, `TopK`, `Dedup`, `Opaque`. Each node records its missing-key policy, tie order and window edges, whether it is nondeterministic, and which folds pass through it (section 10) |
 | **Alert** | when rows become alerts | the backtest's `AlertModel` and `Schedule`: runs, look-back, the clock each run selects on, trigger, alert unit, deduplication, suppression, caps, grouping |
@@ -750,7 +756,16 @@ idioms rewrite into the node they emulate by proved lemmas (bucket-and-expand in
 the runs, suppression and late events of the alert level are defined as a stream.
 
 **Lowering is total.** Every node of a query becomes MIR. A node no profile can model becomes
-`Opaque`, with its span and reason, and the verdict says where it mattered. Every MIR node keeps the
+`Opaque`, with its span, its reason and its signature (section 10), and the verdict says where it
+mattered.
+
+**Limits are part of the meaning.** Engines cut work short, and an attacker can make them: `spath` with
+no path reads the first 5,000 bytes of an event, `map` runs 10 searches, a regex stops after a number
+of steps and extracts nothing, `COMPLETION` reads 100 rows. Each limit is a row of the semantics
+profile that says what happens past it: the rest is cut, skipped or picked by the engine, the value is
+missing, or the query fails. No proof assumes a limit is never reached. A trace that crosses one and
+loses an alert is a counterexample like any other, and the report prints the condition that rules it
+out (`e.event.original.len() <= 5000`), which an agent fixes in the query or states in `requires`. Every MIR node keeps the
 source span and macro it came from. A census test in each language crate fails when an operator or
 function of its catalog has no class in its semantics profile. Classified this way, every one of the
 1,616 commands, operators, functions and options in opentide's SPL, KQL, ES|QL and EQL catalogs
@@ -812,7 +827,8 @@ plan.
 
 Sorted by the hardest construct in each, 891 of Sentinel's 922 multi-event rules (97%), 265 of the 273
 in Elastic's ES|QL and 201 of Splunk's 206 use only constructs a fold covers. That counts constructs,
-not proofs. What stays `bounded` or `unknown` is history that no invariant in reach explains, conditions
+not proofs. The other 44 rest on a closed box, whose
+two bounds hold no box and fold like any plan. What stays `bounded` or `unknown` is history that no invariant in reach explains, conditions
 that multiply two unbounded values, and ratios or several widths over sliding windows, unless the query
 and the contract reduce to the same form.
 
@@ -824,7 +840,7 @@ fragment:
 |---|---|---|---|
 | tests on one event: strings, captures, decoders, value functions | pre-images through transducers, products of symbolic automata, shortest witness | equivalence: a bisimulation up to congruence; inclusion and emptiness: a closed set of states | complete, except backreferences, recursion and substring tests between two fields, which are bounded |
 | Boolean structure over those tests | a CDCL core with theory propagation | an LRAT proof | complete |
-| keys and uninterpreted functions | union-find, congruence closure | the chain of equalities | complete |
+| keys, and functions known only by their equalities | union-find, congruence closure | the chain of equalities | complete |
 | time constraints | difference-bound matrices | a negative cycle per infeasible region | complete |
 | counts and linear aggregates | Fourier–Motzkin, simplex, the Omega test | Farkas coefficients; cutting-plane steps | complete for one key and one window |
 | thresholds, keyed sequences, ancestry, first-seen | normal forms, multiplicity templates, partition elimination, regular path queries | the chain of rewrites, each a Verus lemma; the homomorphism for ancestry | proved by normal form, refuted by template |
@@ -841,6 +857,42 @@ fragment:
 | the alert level: runs, `span`, suppression, caps | the runs fold, then arithmetic on the schedule | the fold's lemma and its side condition | complete when suppression groups by the contract's key; a coarser key is refuted by the alert it hides |
 | anything else | symbolic trace search up to k events | the cover of every trace shape up to k | `bounded(k)` |
 | a refutation, in any fragment | any of the above | the trace, run by the verified evaluator | |
+
+**Closed boxes.** No semantics exists for an LLM call or a vendor's anomaly model, so the proof never
+pretends to one. It covers every answer the box could give, within a **signature** each profile row
+states:
+
+| The signature says | If it says nothing |
+|---|---|
+| `reads`: the row, its group, the whole table, or something outside the query | something outside |
+| `same_answer`: always, within a run, or never, for equal inputs | never: two calls may differ |
+| `on_failure`: a null, a dropped row, or a failed query | any of them |
+| `max_rows`, and which rows go first | any rows may be skipped |
+| `holds`: what every answer satisfies | nothing |
+
+Silence always means the worst case, so a missing or incomplete signature can cost a proof and never
+make a false one. Treating a box as a function would: a rule that pages when the model says yes and
+opens a ticket when it says no would be proved to miss nothing, and two calls on one row can answer no
+and then yes. The boxes are then decided by the first of these that settles the obligation:
+
+| Method | How | Certificate | Settles |
+|---|---|---|---|
+| **Bounds** | the plan is proved twice with no box in it: once where the box keeps every row (the *upper* plan) and once where it keeps none (the *lower*), swapped under a negation. Every real result lies between the two | the two proofs, and one lemma per node that it preserves "between" | `only`: proved on the upper plan, refuted on the lower. `catches`: proved on the lower, refuted on the upper. Otherwise `depends`. Every fold and procedure applies, because neither plan has a box. A box that can fail the whole query keeps none of its rows in the lower plan |
+| **Facts** | the `holds` of the signature: an entropy is at most the logarithm of the length, a distance is at most half the globe | the fact's instance | thresholds a box can or cannot reach |
+| **Exact algebra and intervals** | `sqrt`, `pow` and deviations become polynomials; `log`, trigonometry and entropy are enclosed in rational intervals, split until each part is decided | a sum of squares; the list of intervals, each checked | nonlinear conditions, except where both sides touch, which is `depends(rounding)` |
+| **Evaluation** | hashes, decoders and distances have a verified implementation. The search treats them as unknown, runs them on the values it found, and adds the result when it disagrees | the evaluated points | refutations that need a real hash or distance |
+| **Conditions** | when the bounds disagree, the prover looks for the weakest statement about the answers under which the obligation is proved, and discards one that no occurrence meets | the proof under that condition | turns `depends` into something an agent can fix, state or test |
+
+The search for a condition is free to guess, since the condition is proved sufficient before it is
+printed. An agent that accepts one writes it in `requires`, where the English summary shows it and
+`contract_weakened` guards it. Whether the box meets it on real data is a question for the test
+framework, not for a proof.
+
+An **estimate** (`dcount`, `COUNT_DISTINCT`) is a box whose answer is exact up to a count the profile
+gives. Past it, any number is possible: the vendor's error is a standard deviation over random values,
+not a bound, and an attacker who picks the values can hold the count down. With a threshold inside the
+exact range, `only` is proved outright and `catches` up to the `estimate` allowance; with one above it,
+the verdict is `depends`. Appendix C.8 works three public rules through these methods.
 
 Ancestry folds like any join, over the axioms of a process forest. Where a sub-plan is too large, its
 proved assertion or summary stands in for it, and it is opened only when a counterexample passes
@@ -916,7 +968,7 @@ pub fn check(ob: &Obligation, cert: &Certificate) -> bool
 ```
 
 `admissible` says that the trace is well formed and meets `requires`, and that the environment gives
-every context input a value, every uninterpreted and opaque node an interpretation and every
+every context input a value, every closed box answers its signature allows, call by call, and every
 nondeterministic node a choice. On one concrete trace the choices are finite and a closed box is asked
 finitely often, so the checker tries every choice and carries each answer as an unknown. A refutation
 prints the lookup rows it used, and `depends` the choice or answer it turns on.
@@ -956,7 +1008,8 @@ checked by proved code:
 - the semantics as written, which the tests of section 17 hold;
 - the grammar tables, held by corpus gates, an ambiguity search and fuzzing;
 - the semantics profiles and binding catalogs, each row confirmed by a test on the vendor's engine;
-- the summaries an author wrote.
+- the summaries an author wrote, and the signatures of closed boxes. Each `holds` that ships has a
+  Verus function that satisfies it, so no set of facts contradicts itself and proves everything.
 
 The gap that remains is whether a language's semantics is what the vendor's engine does. Tests hold
 it, and every verdict names the profile rows it rests on.
@@ -985,7 +1038,7 @@ contract's structure is checked by the rule model, through the `schema` check, l
 | `contract_hint_refuted` | error | A hint is false; with its counterexample. |
 | `contract_bounded` | warning | No counterexample up to k events, and no proof. |
 | `contract_unknown` | warning | Undecided: `budget`, `fragment` or `tenant_dependent`, with the open sub-goal. |
-| `contract_depends` | warning | The verdict turns on an engine's free choice or on a closed box's answer; with the node and two environments that differ. |
+| `contract_depends` | warning | The verdict turns on an engine's free choice or on a closed box's answer; with the node, two environments that differ, and the condition under which it is proved. |
 | `contract_uncertified` | warning | A verdict's trust level is `checked` or `unchecked`. |
 | `contract_unresolved` | warning | A macro or function the query calls has no definition and no summary. |
 | `contract_unbound_field` | warning | A model field a formula needs has no binding for the platform. |
@@ -1017,6 +1070,10 @@ Lints that need no contract, computed on the MIR:
 | `query_dead_branch` | warning | A branch, list value or search never changes the result. |
 | `join_on_time_bucket` | warning | Two sources are joined on equal `bin()` values instead of a time difference. |
 | `baseline_includes_row` | warning | A row is compared with the mean and deviation of a set that holds the row itself; with the smallest set in which it can ever alert. |
+| `time_never_read` | warning | The query's own time filters skip hours that no run ever reads; with the hours, for the schedule. |
+| `limit_before_box` | warning | A `limit` with no order picks which rows an LLM call or a model judges, so a flood can push the attack out. |
+| `box_failure_silent` | warning | A failed or empty answer of a closed box drops the row. |
+| `estimate_threshold` | warning | An estimated distinct count is compared with a number above what the engine counts exactly; with the exact function. |
 | `subquery_unordered` | hint | A join relates two events with no order or time bound between them. |
 | `exclusion_no_effect` | warning | An exclusion is disjoint from its query. |
 | `platform_queries_disagree` | hint | Two blocks of one rule alert on different traces; with a trace. |
@@ -1183,13 +1240,13 @@ with `#[verus_spec]` attributes, and only specifications and proofs inside `veru
 | `opentide-automata` | symbolic automata, the regex dialects (RE2, PCRE, Java, .NET, Lucene), counters, Aho–Corasick, transducers | full |
 | `opentide-closure` | union-find with a proof forest, congruence closure | full |
 | `opentide-dbm` | difference-bound matrices: zones, octagons, residues for bins | full |
-| `opentide-arith` | exact rationals, Fourier–Motzkin, simplex, the Omega test, cardinalities and stars, quadratic forms and moment lemmas | full |
+| `opentide-arith` | exact rationals and rational intervals, Fourier–Motzkin, simplex, the Omega test, cardinalities and stars, quadratic forms and moment lemmas | full |
 | `opentide-sat` | the CDCL core, its LRAT output, the RUP checker | full |
 | `opentide-egraph` | an e-graph whose union-find keeps a proof forest, a fixed rule set named by lemma, extraction by a fixed cost | full: every merge is justified |
 | `opentide-induct` | invariants from atoms, interval and octagon domains, k-induction, property-directed reachability, loop acceleration, the two-trace product | full |
-| `opentide-fold` | the five folds with a lemma per node, demand graphs, the case search and its cover, unfolding | full |
+| `opentide-fold` | the upper and lower plans of closed boxes, the five folds with a lemma per node, demand graphs, the case search and its cover, unfolding | full |
 | `opentide-terms` | arenas, hash-consing, why-provenance | full |
-| `opentide-values` | case mapping, domains, time zones, IP ranges, decoders, over tables generated from Unicode, the public suffix list and tzdb | full; the generators are tested against ICU, `psl` and `jiff` |
+| `opentide-values` | case mapping, domains, time zones, IP ranges, decoders, hashes, over tables generated from Unicode, the public suffix list and tzdb | full; the generators are tested against ICU, `psl` and `jiff` |
 | `opentide-prover` | the orchestrator: a pool over vstd's threads and `RwLock`, budgets, the certificate cache, the prover and refuter race, the merge | full for safety; progress is tested |
 
 Section 19 gives the order. Each crate lands with its tests, and the kernels may merge into fewer
@@ -1233,6 +1290,7 @@ intend, and hold what no proof covers.
 | End-to-end differentials | the whole prover | against a brute-force enumerator of every trace up to n events; the evaluator against VeriMon, MonPoly and RTLola; parallel against sequential, WebAssembly against native, byte for byte | small n per pull request; nightly |
 | Fuzzing | crashes, hangs, wrong answers | new LibAFL targets with census-pinned generators: contract syntax, types, lowering, prover against the enumerator, mutated certificates, trace edges (equal timestamps, bin and run edges, missing fields, Unicode case, large counts), the MCP tools | nightly, rotating |
 | Metamorphic tests | the prover's sensitivity | rewrites that keep meaning prove equivalent; every random trace on which a rule fails still fails after each fold, and no rule pair is refuted only above the size the folds give; rewrites that change it (a flipped operator, a window off by one, `contains_word` for `contains`) are refuted | nightly |
+| Closed boxes | the bounds and the conditions | random plans with boxes at any position, against every answer on every small trace; a condition holds exactly on the answers that keep the obligation. Each signature row names the vendor test that confirms it | small sizes per pull request; nightly |
 | Budgets and determinism | termination, reproducibility | a larger budget never changes `proved` or `refuted`; the same certificate bytes on every OS | per pull request; nightly |
 | Parse checks | the untrusted parsers and the grammar tables | every corpus query's tree is accepted, mutated trees are rejected, and a bounded ambiguity search finds no second tree | per pull request; ambiguity nightly |
 | Mutation testing | the unverified glue | cargo-mutants on the parsers, command line, language server and MCP glue | nightly |
@@ -1249,6 +1307,8 @@ injection and simulation, and each profile row names its case.
 - **A changed library is a changed contract.** `--against` compares the definitions, summaries and
   bindings a contract resolves to, not its text, so an agent cannot weaken a contract through a
   library without `contract_weakened` naming it.
+- **An attacker writes a model's prompt.** An LLM call in a rule reads command lines and user names, so
+  its answer can be the attacker's. A proof that covers every answer covers that one.
 - **A counterexample is a recipe for evasion.** Reports carry the rule's TLP, sharing never exports a
   verdict or a trace, and a report on a public repository prints codes and not traces unless the
   workspace allows it.
@@ -1326,6 +1386,9 @@ blocks agree, and an existing rule never fails validation for lacking one.
 - **Leaving parts unverified behind the checker.** An unverified orchestrator could not forge a
   verdict, but it could lose one or answer differently by schedule. A verified parser per language
   would be stronger still, but grammars follow vendors; one proved tree checker covers them all.
+- **Trusting a closed box's documentation, or sampling it.** "Error under 1%" and "same input, same
+  answer" are true on average and false for an attacker, and samples say nothing about the next answer.
+  Both would turn an assumption into a `proved`. They belong in a printed condition.
 - **Bounded search alone for stateful and negated rules.** It is far less to build, and it finds most
   real bugs. But "no counterexample up to 24 events" says nothing about the 25th, and thresholds in the
   hundreds are out of its reach. It stays as the last resort.
@@ -1377,7 +1440,9 @@ blocks agree, and an existing rule never fails validation for lacking one.
 7. Whether summary catalogs for CIM and ASIM are bundled or generated from the vendors' apps, and who
    keeps them current.
 8. Engine facts that need tests before verdicts rest on them: Splunk's subsearch, `join` and `sort`
-   caps; ES|QL's default `LIMIT`; where Kusto's `dcount` is exact; whether Kibana applies a rule's
+   caps; ES|QL's default `LIMIT`; where Kusto's `dcount` is exact; whether Splunk
+   runs `rex` with PCRE's just-in-time compiler, which counts its step limits differently; what
+   `COMPLETION` returns when a call fails; whether Kibana applies a rule's
    timestamp override to ES|QL rules; which fields an EQL sequence's alert keeps when its events
    disagree.
 9. The bound k and budgets per obligation in the command line, the language server and the browser.
@@ -1398,6 +1463,9 @@ blocks agree, and an existing rule never fails validation for lacking one.
     a richer table or answers `unknown` on those constructs.
 18. Whether copyleft monitors (MonPoly) and the Java and .NET regex engines are acceptable as nightly
     oracles run as outside tools.
+
+19. How often a real rule's condition on a closed box is short enough to read, and what the report
+    shows when it is not.
 
 ## Future possibilities
 
@@ -1434,6 +1502,10 @@ on a tenant.
 | Folds composed | 4,000 random pairs of rules that count events with no later success, per account or across accounts, in sliding or tumbling windows: 4,534 refuted directions, none above the size the folds give together, 460 exactly at it |
 | Sliding windows | the covering lemma agreed with an exact optimum on all 180 pairs of widths and thresholds tried. With two sliding windows in one condition, the distinct times a counterexample needs grew from 4 to 9 as the counts grew, so that shape is not claimed complete |
 | Running state | the invariants for a `streamstats` count and a `row_window_session` rule found from the rules' own comparisons in under 1 s, each checked initial, inductive and sufficient; a false claim about the session's length refuted with a trace of six events. Z3 stood in for the engine |
+| Closed boxes | 131,593 random plans with one to three boxes, each on all 4,096 small traces and under every answer: the result always lay between the two bounds, and every verdict read off them matched the one from trying every answer |
+| Boxes in public rules | of 12 Elastic rules that call an LLM, 10 filter on its answer, 8 of them cut their rows with an unordered `LIMIT` of 10 or 50 first, and 2 keep a row whose call failed. Of 26 Sentinel rules on `series_decompose_anomalies`, 6 are refuted whatever it answers (14 below) |
+| Distinct counts | 95 of 153 Sentinel and 150 of 178 ES\|QL rules with an estimated distinct count compare it only with fixed numbers below 1,000. In a HyperLogLog of 16,384 registers, 3,805 values chosen for where they hash were counted as 16 |
+| Regex limits | 364 of the 377 `rex` patterns in Splunk's security_content, each run on an event made to match it: under Splunk's documented limits, a longer event made 7 patterns in 6 rules extract nothing in PCRE2's interpreter. The four of them run again with its just-in-time compiler still matched |
 | Outlier baselines | 32 rules of Splunk's security_content (30 in production) compare a row with mean + k·σ of a set that holds the row. At k = 3 (29 rules) no value can alert among fewer than 11 rows |
 | Replays | no replayed counterexample, out of more than 11,500, disagreed with the separately written evaluator |
 
@@ -1469,6 +1541,15 @@ caveats:
     destination, so one unrelated request after each beacon hides it.
 13. Sentinel, Azure portal brute force: with no sign-in history, an account needs 26 failures and not
     the ten the rule states.
+14. Sentinel, time series anomaly for traffic volume, and five others: the series stops at midnight
+    yesterday, and only hours after `ago(2d)` are kept, so a daily run at 05:00 never reads the first
+    six hours of any day (Appendix C.8).
+15. Splunk, randomly generated Windows service name: `ut_shannon > 3` cannot hold for a name of eight
+    characters or fewer, and Impacket's psexec uses four.
+16. Splunk, potential password in username: it accepts names from eight characters, and the same
+    threshold means that none of eight can alert.
+17. Elastic, correlated alerts on similar user identities: alerts two minutes apart in different
+    five-minute bins are never compared, whatever the model would say.
 
 ## References
 
@@ -1505,6 +1586,9 @@ caveats:
 - Parsing: Jourdan, Pottier and Leroy, validating LR(1) parsers (ESOP 2012).
 - Witnesses and waivers: [SV-COMP witnesses](https://gitlab.com/sosy-lab/benchmarking/sv-witnesses); [Rust's `expect` attribute](https://doc.rust-lang.org/reference/attributes/diagnostics.html); [CodeQL models as data](https://codeql.github.com/docs/codeql-language-guides/customizing-library-models-for-java-and-kotlin/).
 - Implementation and testing: [cargo-verus-mutants](https://crates.io/crates/cargo-verus-mutants), [LibAFL](https://github.com/AFLplusplus/LibAFL), [loom](https://crates.io/crates/loom), [shuttle](https://crates.io/crates/shuttle), [regex-automata](https://crates.io/crates/regex-automata), [varisat](https://crates.io/crates/varisat), [rustfst](https://crates.io/crates/rustfst), [ena](https://crates.io/crates/ena).
+
+- Closed boxes and limits: P. Godefroid, A. Nori, S. Rajamani and S. Tetali, [Compositional may-must program analysis](https://microsoft.com/en-us/research/wp-content/uploads/2016/02/smash.pdf) (POPL 2010); A. Albarghouthi, I. Dillig and A. Gurfinkel, [Maximal specification synthesis](https://doi.org/10.1145/2914770.2837628) (POPL 2016); E. Polgreen, A. Reynolds and S. Seshia, [Satisfiability and synthesis modulo oracles](https://arxiv.org/abs/2107.13477) (VMCAI 2022); A. Cimatti et al., [Incremental linearization](https://arxiv.org/abs/1801.08723) (TOCL 2018); S. Gao, S. Kong and E. Clarke, [Proof generation from delta-decisions](https://arxiv.org/abs/1409.6414) (2014); P. Reviriego, J. Adell and D. Ting, [HyperLogLog under attack](https://arxiv.org/abs/2011.10355) (2020); T. Neumann and A. Kemper, [Unnesting arbitrary queries](https://dl.gi.de/items/137d6917-d8fe-43aa-940b-e27da7c01625/full) (BTW 2015).
+- Vendor limits: [Splunk `limits.conf`](https://help.splunk.com/en/splunk-enterprise/administer/admin-manual/9.1/configuration-file-reference/9.1.9-configuration-file-reference/limits.conf) and [`map`](https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/9.1/search-commands/map), [ES|QL `COMPLETION`](https://www.elastic.co/docs/reference/query-languages/esql/commands/completion), [Kusto `dcount`](https://learn.microsoft.com/en-us/azure/kusto/query/dcount-aggfunction).
 
 **opentide**
 
@@ -1884,10 +1968,10 @@ a constant with a capital after `to_lowercase()` can never match, and is `contra
 | `ip.is_private()`, `ip.is_reserved()`, `ip.is_public()`, `cidr("10.0.0.0/8").contains(ip)`, `ranges.any(\|r\| r.contains(ip))` | `bool` | RFC 1918 and 4193; IANA special-purpose blocks; neither; a range; a set of ranges | interval sets |
 | `t.hour(zone)`, `t.weekday(zone)`, `t.date(zone)`, `t.bin(d)` | `int`, `int` (Monday 1), `String`, `Time` | the calendar in an IANA zone; the start of t's bin of width d | linear arithmetic with remainders |
 | `+`, `-`, `*`, `/` by a constant, `%` | numbers, times, durations | `Time - Time` is a `Duration` | linear integer arithmetic |
-| `len()`, `entropy()` | `int`, `Float` | characters; Shannon entropy | length abstraction; uninterpreted with bounds |
+| `len()`, `entropy()` | `int`, `Float` | characters; Shannon entropy in bits | length abstraction; at most the logarithm of the number of distinct characters, then intervals |
 | `json(path)`, `m[k]`, `m.keys()`, `m.values()` | the path's type | a JSON string by path; maps and bags, whose `m[k]` is missing when k is | bounded depth |
 | `xs.any(\|x\| t)`, `xs.all(\|x\| t)`, `xs.count(\|x\| t)`, `xs.filter(\|x\| t)`, `xs.map(\|x\| v)`, `xs.distinct()`, `xs.len()` | `bool`, `int`, `Seq`, `Set` | lists, sets, multivalue fields, `alerts`, `rows` | bounded list; linear arithmetic over the trace's values |
-| `geo(ip).country`, `geo(a).distance_km(geo(b))` | `Option<String>`, `Float` | through the `geo` context input; distances obey the triangle inequality | uninterpreted with axioms |
+| `geo(ip).country`, `geo(a).distance_km(geo(b))` | `Option<String>`, `Float` | through the `geo` context input; a distance is symmetric, at least 0 and at most half the globe, and obeys the triangle inequality up to the profile's rounding | closed box with facts |
 | bytes: `b.u16le(i)`, `b.slice(i, n)`, `b.count(p)`, `b.entropy()`, `b.starts_with(x)` | `int`, `Bytes`, `int`, `Float`, `bool` | file content, for `Sample` | bounded |
 
 A query's own patterns are read in its language's dialect, set in the language profile:
@@ -1958,7 +2042,7 @@ An **occurrence** of a behaviour B is what B binds: for a one-event behaviour, t
 `o.last` bound its extent (for `not_then`, the extent ends at the deadline). Events reached inside B through an `exists`, `e.parent` or a context input are not
 part of the occurrence unless B names them as a step.
 
-Most obligations take one of three shapes, with five allowances built in:
+Most obligations take one of three shapes, with six allowances built in:
 
 - `catches(B)`: every occurrence o of B that the block owes raises an alert for it. With a key, that is
   an alert with the same key and an event of its own between `o.first` and `o.last`, inclusive; with no
@@ -1970,7 +2054,7 @@ Most obligations take one of three shapes, with five allowances built in:
   the four letters below. Two behaviours one rule covers go in one obligation, `exact(any_of(A, B))`: `only(A)` beside
   `only(B)` would refute every alert for the other.
 - `exact(B)` is both. For a one-event behaviour it asks for an alert whose events contain the event.
-- `.strict()` drops the five allowances: `exact(B).strict()`.
+- `.strict()` drops the six allowances: `exact(B).strict()`.
 
 | Allowance | The block does not owe an occurrence | The report prints |
 |---|---|---|
@@ -1978,6 +2062,7 @@ Most obligations take one of three shapes, with five allowances built in:
 | suppression | whose alert was raised and then dropped in favour of an earlier one for the same key. If suppression groups by less than the contract's key, the occurrence of another key that it hides is owed | the period and the key |
 | ties | that stops being one when events with equal timestamps swap places | the engine's own order for ties, if it has one |
 | alert cap | in a run that reached the platform's or the rule's alert cap, unless the last alert carries the remaining rows, as Sentinel's 150th does | the cap, and that a flood can hide an occurrence |
+| estimate | with more distinct values than the engine counts exactly, when the threshold is inside that range | the count, and the exact function: `count_distinct`, `mv_count(values(x))` |
 | letters | whose match turns on `İ` (U+0130), `ı` (U+0131), `ſ` (U+017F) or the Kelvin sign (U+212A), the only letters outside ASCII that a one-letter case mapping takes to an ASCII letter: engines disagree about them, and no rule means them | nothing, unless one decides a verdict |
 
 - `carries(B, |a, o| F)`: what an alert's values must be. `carries(bypass, |a, o| a.user.name ==
@@ -2111,7 +2196,7 @@ contract:
     watchlist: Set<String>                  # a reference list, watchlist or lookup column
     ti: Map<Ip, Indicator>                  # std's Indicator: active, valid_until
     prevalence: Map<String, int>            # entity graph and prevalence facts
-    flagged: Model<Row, bool>               # an opaque verdict: ML job, anomaly detection
+    flagged: Model<Row, bool>               # a closed box's verdict: ML job, anomaly detection
     seen: Baseline<String, Set<String>>     # maintained by another rule, named below
     geo: Geo                                # the platform's geo-IP
   requires:
@@ -2129,9 +2214,9 @@ detection:
 ```
 
 Formulas read them as values: `watchlist.contains(x)`, `ti[ip].active`, `prevalence[h] < 10`,
-`flagged(r)`. A `Model` is opaque: an obligation that depends on its verdict holds for every
-verdict or is `depends(flagged)`, and a summary may give it a shape (`flagged(r) ==> r.count >=
-2`). `maintained_by` links an input to the rule that keeps it, so the two are proved
+`flagged(r)`, the answer the query itself got for that row. A `Model` is a closed box: an obligation
+that depends on its verdict holds for every verdict or is `depends(flagged)`, and a summary may give it
+a shape (`flagged(r) ==> r.count >= 2`). `maintained_by` links an input to the rule that keeps it, so the two are proved
 together. A context bound to a constant in the query (a YARA string group, a `let` list) is
 instantiated, not quantified.
 
@@ -2153,6 +2238,8 @@ summaries:
       expand: catalog
     series_decompose_anomalies:
       context: flagged                         # its verdicts are the context input `flagged`
+    enrich_owner_plugin:                       # a closed box of this tenant, by its signature
+      box: { reads: row, same_answer: run, on_failure: [null] }
     IsShell(path):
       holds: result <==> win::shells.contains(path.basename().to_lowercase())
   falco:
@@ -2166,8 +2253,7 @@ summaries:
 | `source` and `fields` | a named source: a constraint and a field binding | exact |
 | `tenant_hook` | expands to nothing; a tenant may only narrow it | `catches` is reported "assuming the hook passes everything" |
 | `context: NAME` | the node reads a context input | for every value of the input |
-| `uninterpreted` | equal inputs give equal outputs | proved for every such function, else `depends` |
-| `opaque` | nothing is known | `depends` for obligations its answer decides |
+| `box` | a closed box, by its signature: `reads` (`row`, `group`, `table`, `outside`), `same_answer` (`always`, `run`, `never`), `on_failure` (`null`, `drop`, `error`), `max_rows`, `holds`. A key left out takes its worst value. Vendors' boxes ship with the semantics profile | for every answer the signature allows, else `depends` with a condition |
 | `holds` | the prover proves the body against it once, then uses it at every call site | modular, as in Verus |
 
 `expand: catalog` needs the body. opentide's bundled KQL catalog holds the 1,019 ASIM parsers'
@@ -2181,12 +2267,12 @@ bodies imported first, from the Azure-Sentinel repository's `Parsers` folder (MI
 | `proved` | holds for every trace that meets `requires`, in every environment, outside the declared blind spots and false positives |
 | `refuted` | a counterexample trace (a pair for relational obligations) and the tenant's data, run by the verified evaluator and printed; it fails whatever the engine chooses and a closed box answers |
 | `bounded(k)` | no counterexample with at most k events; `vacuous` when k is below what the formula needs |
-| `depends(NODE)` | on one trace, holds for some of the engine's choices, or a closed box's answers, and fails for others; two that differ are printed |
+| `depends(NODE)` | on one trace, holds for some of the engine's choices, or a closed box's answers, and fails for others; two that differ are printed, with a condition under which it is proved |
 | `unknown(reason)` | a budget, or a formula outside every fold and procedure |
 | `unsupported` | the platform has no semantics for the check; never a pass |
 
 Every report starts with coverage: each node of the deployed query, how it was modelled (`exact`,
-`bounded`, `nondeterministic`, `uninterpreted`, `opaque`, or `no effect on firing`), its lineage
+`bounded`, `nondeterministic`, `closed box`, or `no effect on firing`), its lineage
 for the columns an obligation reads, and the macro or function it came from. A waiver is shown
 beside the verdict it accepts.
 
@@ -2304,8 +2390,8 @@ The four levels of section 9 lower every entry of opentide's catalogs with these
 | an alert payload on the alert level | entities, custom details, dynamic titles and severities, YARA-L `outcome`, risk scores, Defender actions |
 | a `Map` sort with paths, bounded | KQL `dynamic`, `parse_json`, `bag_unpack`; SPL `spath`; CQL `kvParse` |
 | multivalue modes on atoms: any, all, null, plan-dependent | ES\|QL's null on multivalue input against pushed-down filters that match any value |
-| estimates: `Estimate{exact_up_to, error}` | `dcount`, `COUNT_DISTINCT` (HyperLogLog++), percentiles |
-| limits with an origin | ES\|QL's default `LIMIT` 1,000, `max_signals`, SPL subsearch caps (10,000 rows, 60 s), CQL `groupBy`'s 20,000 groups, Sentinel's 150 alerts per run |
+| estimates: `Estimate{exact_up_to}`, any number past it | `dcount`, `COUNT_DISTINCT` (HyperLogLog++), approximate percentiles |
+| limits with an origin and an outcome: cut, skipped, missing or failed | text cut-offs (`spath`'s 5,000 bytes, fields Azure Monitor truncates), regex step limits; ES\|QL's default `LIMIT` 1,000, `max_signals`, SPL subsearch caps (10,000 rows, 60 s), CQL `groupBy`'s 20,000 groups, Sentinel's 150 alerts per run |
 | join kinds and relation match modes | KQL's nine joins and `innerunique`; lookups by CIDR, glob, regex and prefix; `OUTPUTNEW` |
 | `Fill{bins, value}`: rows with no event behind them | KQL `make-series`, SPL `timechart`. A silent source is a row that holds 0, which an ordinary grouped count never outputs |
 | `Path{link, min, max}`: a chain unrolled to joins, each event used once | KQL `graph-match` over a bounded number of hops, `chain`, lateral movement |
@@ -2317,9 +2403,17 @@ The four levels of section 9 lower every entry of opentide's catalogs with these
 | `AlertsOf(rule)` sources | YARA-L composite detections, Datadog signal rules, Splunk risk incident rules |
 | a `Sink` node | `outputlookup`, `collect`, `sendalert` |
 
-Four shapes stay opaque by design: SPL `map` (it substitutes values into search text), column sets
-that depend on the data (`chart by`, `xyseries`, `spath` with no path), a subsearch whose value
-names an index or a command, and KQL's `fork`, `facet` and unbounded graph operators.
+Four shapes look opaque and are not. Each lowers to a node the folds already pass through:
+
+| Shape | Lowers to |
+|---|---|
+| SPL `map`, `foreach` over rows | `Apply`, a join that runs its inner plan once per outer row, when every `$token$` stands where a value goes. Unnesting then turns it into a keyed `Join`. Its cap (10 searches by default) is a limit whose rows the engine picks, and a value that holds a quote is a case of its own |
+| columns named by the data: `chart by`, `xyseries`, `spath` with no path, `bag_unpack`, `pivot` | one `Map` column from name to value. A later `$name` reads the map, and a name no row has is missing |
+| KQL `fork`, `facet`, ES\|QL `FORK` | `Union` with a tag for the branch |
+| unbounded graph operators | `Path` with no maximum: proved by a set of nodes that holds the start and that no link leaves, refuted by one path |
+
+What stays a closed box is a call that leaves the query (a model, a plugin, a script, an HTTP request)
+and search text built from data where a value names an index, a field or a command.
 
 ### B.2 How nodes are read
 
@@ -2377,7 +2471,7 @@ obligation  forall o: occurrence of bypass, owed(o), !excluded(o)
               ==> exists a in alerts: a.host.name == o.last.host.name
                     && a.user.name == o.last.user.name
                     && a has an event in [o.first, o.last]
-            // owed: the five allowances; excluded: "Purple team replays"
+            // owed: the six allowances; excluded: "Purple team replays"
 
 plan    Sequence { by: [ host.name, user.name ], missing key: drop,
                    ties: not owed, maxspan: 3600s inclusive, without: none }
@@ -2438,8 +2532,9 @@ proof fn keeps_failure(ob: Obligation, t: Trace, env: Env)
         admissible(ob, t, env),
         !holds(ob, t, env),
     ensures
-        admissible(ob, fold(ob, t, env), env),
-        !holds(ob, fold(ob, t, env), env),
+        // the answers fold with the trace: a kept row keeps the answer it had
+        admissible(ob, fold(ob, t, env).0, fold(ob, t, env).1),
+        !holds(ob, fold(ob, t, env).0, fold(ob, t, env).1),
 ```
 
 The last two end in a symbolic case, and prove that a failing trace gives a failing case. `admissible`
@@ -2456,7 +2551,8 @@ precondition that asks for an event ("every process has a recorded parent") keep
 | `Window` over the last n rows or the last d | keys, counts | as `Reduce`: its state would be the whole window, so it never folds as history |
 | `streamstats` since a reset, `transaction`, `Session`, `scan`, `Automaton` | keys, history | partitioned by the contract's key; an invariant within the atoms and linear arithmetic, or from a hint |
 | `Schedule`, trigger, suppression, caps | runs | suppression groups by the contract's key |
-| `Limit` with no order, `Opaque` | none | the answer is `depends` or `bounded` where they matter |
+| `Opaque` | all | through its upper and lower plans, which hold no box. A box whose value is computed with or grouped on, and not only tested, stays bounded |
+| `Limit` with no order | none | the answer is `depends` or `bounded` where it matters |
 
 **How many events are kept.** Take a trace on which an obligation fails. Keep the events the failure
 is about: the missed occurrence, or one smallest alert. Then keep, for each thing that would undo the
@@ -2946,3 +3042,74 @@ contract:
 | `campaign` | keys, counts over occurrences | counting pairs of failures and logons |
 | `hoarder` | counts and moments, across the department | the user's own total inside the mean |
 | `risky` | keys, counts | one noisy rule that reaches 100 alone |
+
+### C.8 A closed box, a fact and an exact formula
+
+**An anomaly model.** Azure-Sentinel's "Time series anomaly detection for total volume of traffic",
+trimmed. It runs once a day. The contract asks for one thing: an hour the model flags, in which one
+address sent everything, must alert.
+
+```yaml
+rule:
+  contract:
+    context: { flagged: "Model<Row, bool>" }
+    spec:
+      traffic(e): e is Network && present(e.source.ip) && present(e.destination.ip)
+      hour: window(traffic).by(observer.vendor).tumbling(1h)
+      spike: hour.filter(|w| w.distinct(source.ip) == 1 && flagged(w))
+    ensures: [catches(spike)]
+  detection:
+    sentinel:
+      contract: { bindings: { flagged: series_decompose_anomalies } }
+      query: |
+        let Alerts = CommonSecurityLog
+        | where isnotempty(DestinationIP) and isnotempty(SourceIP)
+        | make-series Total = count() on TimeGenerated
+            from startofday(ago(14d)) to startofday(ago(1d)) step 1h by DeviceVendor
+        | extend (anomalies, score, baseline) = series_decompose_anomalies(Total, 5, -1, 'linefit')
+        | mv-expand Total to typeof(double), TimeGenerated to typeof(datetime), anomalies to typeof(double)
+        | where anomalies > 0;
+        Alerts
+        | where TimeGenerated > ago(2d)
+        | join (…) on AnomalyHour, DeviceVendor   // the hour's sources, each with its share
+        | where PercentTotal > 50
+```
+
+```text
+sentinel  catches(spike)   refuted   certified   whatever series_decompose_anomalies answers
+            upper plan: the model flags every hour, and the alert is still missing
+  day 1 03:00   network   observer.vendor=v1 source.ip=10.0.0.9 destination.ip=9.9.9.9
+        run of day 2, 05:00   its series ends on day 1 at 00:00
+        run of day 3, 05:00   keeps hours after day 1, 05:00
+          next            start the filter at startofday(ago(2d))
+```
+
+Nobody has to know how the model works to see this. The later the daily run, the more is lost: 6 of 24
+hours at 05:00, 13 at noon. Five more public rules share the two filters.
+
+**An LLM call.** Elastic's "Correlated Alerts on Similar User Identities" groups alerts in five-minute
+bins, asks a model whether two user names belong to one person, and keeps the rows it says yes to. The
+behaviour is alerts from two modules, two categories and two users within five minutes:
+
+```text
+elastic   only(correlated)      proved    certified   for every answer of COMPLETION
+          catches(correlated)   refuted   certified   whatever COMPLETION answers
+            alerts at 4m and 6m fall in two bins, and no row holds both
+with a sliding window in place of the bins
+elastic   catches(correlated)   depends(COMPLETION)
+            proved when the call succeeds and answers true for every row that holds such a case
+```
+
+The first line is worth having even though nobody can prove what a model says: a prompt written by an
+attacker can hide an alert, and it cannot invent one.
+
+**A fact.** Splunk's "Randomly Generated Windows Service Name" alerts when a name's entropy is above
+3 bits. An entropy is at most the logarithm of the number of distinct characters, and `log2(8)` is 3.
+So the rule is refuted for every random name of up to eight characters, with no need to compute one.
+
+**An exact formula.** Splunk's "Detect Spike in S3 Bucket deletion" folds each new count into a running
+mean and deviation, then alerts at three deviations above the *updated* mean, through `sqrt` and `pow`.
+With `d` the distance from the old mean and `s` the old deviation, squaring both sides gives a
+polynomial, and the condition is exactly `d > 0 && 710 * d * d > 6480 * s * s`: 3.02 old deviations. The
+query needs no rounding argument, and a contract that says "three deviations above the past" is refuted
+by a count at 3.01.
