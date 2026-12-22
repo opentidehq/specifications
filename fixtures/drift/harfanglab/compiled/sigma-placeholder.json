@@ -5,7 +5,7 @@
     "body": {
       "name": "LSASS memory read",
       "content": "title: LSASS read\nid: 00000000-0000-4000-8005-000000000701\nlogsource:\n    category: process_creation\n    product: windows\ndetection:\n    selection:\n        CommandLine|contains: sekurlsa\n    condition: selection\nlevel: high\n",
-      "source_id": "<tenant:source_id>",
+      "source_id": "<tenant:sigma_source_id>",
       "enabled": true,
       "global_state": "block",
       "hl_status": "testing",
