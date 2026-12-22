@@ -64,6 +64,7 @@ An RFC that adds or reworks a platform (anything that creates or changes a file 
 - every validation code with its trigger, message, failing example, and fixture;
 - the exact vendor request for the complete block (equal to its golden), and the YAML-to-wire mapping;
 - tenant setup and authentication, and the deploy lifecycle per status, with retries and the plan, dry run, and `--json` rows;
+- pull-request staging: how a pull-request run finds a rule it created earlier without the deployment shard (the marker and the listing call), records the id in the inflight id record, and removes its staging copy when the pull request closes unmerged. Every platform MUST deploy to a staging tenant from a pull or merge request ([deployment-state](specs/deployment-state.md#pull-request-staging));
 - research with dated sources, the upgrade path, unresolved questions with the position taken, and a test plan.
 
 `scripts/test_rfc_platform_checklist.py` fails CI when a platform RFC lacks one of these.

@@ -2,31 +2,91 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
-## platform-harfanglab 1.11
+## metadata 1.3
 
-- Source ids per kind, [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#tenant-setup) ([RFC 0042](rfcs/0042-harfanglab-sources-and-yara-ids.md), draft; [opentidehq/opentide#4207](https://github.com/opentidehq/opentide/issues/4207)): `sigma_source_id` and `yara_source_id` in `[tenants.setup]`, and one kind's source id is never sent with the other. `source_id` is deprecated: the fallback for a kind with no key, with the warning `harfanglab_source_id_deprecated`.
-- YARA file ids, [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-files) ([opentidehq/opentide#4194](https://github.com/opentidehq/opentide/issues/4194)): the id is the one the tenant's create answer gives, kept in deployment state; update, read-back and delete address it; a file with no recorded id is found by a complete lookup by source and name; a delete is "already gone" only for the recorded id's 404 or an empty complete lookup. The YARA body sends `block_on_agent` and `quarantine_on_agent` and not `enabled` ([opentidehq/opentide#4209](https://github.com/opentidehq/opentide/issues/4209)).
-- Drift read-back, [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#drift-read-back): members compared per kind, `enabled` not compared for a YARA file, `content` compared without its final newlines ([opentidehq/opentide#4208](https://github.com/opentidehq/opentide/issues/4208)). The fixtures follow.
+- A rule's `metadata.uuid` is a UUID of any version from 1 to 8 written `8-4-4-4-12`, never the nil or the max UUID ([opentidehq/opentide#4225](https://github.com/opentidehq/opentide/issues/4225)). A rule may keep the id it was imported with: HarfangLab ships Sigma rules with version 1 UUIDs. Every other object's `metadata.uuid`, and a signal's `uuid` and `reuse`, stay UUIDv4. Relaxes a requirement; nothing valid before becomes invalid. Schema ids unchanged; `rule-1.0` and `rule-1.1` record it in their history.
 
-## deployment-state 1.21
+## validation 1.40
 
-- `harfanglab` is state-backed for YARA files ([specs/deployment-state.md](specs/deployment-state.md#harfanglab-yara-files), [RFC 0042](rfcs/0042-harfanglab-sources-and-yara-ids.md)): the create answer's `id`, verbatim, under `platforms.harfanglab.<tenant>`; the shard JSON Schema and the valid fixtures follow. A Sigma rule keeps no state. A YARA file with no binding is found by a complete lookup, the one exception to "no rediscovery".
+- `uuid-format` takes a rule's `metadata.uuid` of any version from 1 to 8, never nil or max ([metadata](specs/metadata.md) 1.3, [opentidehq/opentide#4225](https://github.com/opentidehq/opentide/issues/4225)). Fixtures: `valid/rule-1.1-imported-uuid.yaml`, `invalid/rule-nil-uuid.yaml`, `invalid/rule-max-uuid.yaml`, `invalid/rule-v9-uuid.yaml`, `invalid/objective-v1-uuid.yaml` (an objective keeps the UUIDv4 rule).
 
-## drift 1.16
+## validation 1.39
 
-- HarfangLab reads a YARA file at its recorded id, compares the members per kind, and compares `content` without its final newlines ([specs/drift.md](specs/drift.md), [harfanglab-1.0](specs/platforms/harfanglab-1.0.md#drift-read-back) 1.11).
+- [Language diagnostics](specs/validation.md#language-diagnostics): under the Sigma `harfanglab` dialect, `sigma_modifier_unsupported` and a `count()` aggregation (`sigma_aggregation`) are errors ([language-sigma 1.3](specs/languages/sigma-1.0.md), [opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196)). No constraint code is added.
 
-## deployment 1.15
+## platform-harfanglab 1.12
 
-- HarfangLab YARA files are retired by their recorded id ([specs/deployment.md](specs/deployment.md)).
+- [Sigma language and dialect](specs/platforms/harfanglab-1.0.md#sigma-language-and-dialect): a modifier outside the [list](specs/platforms/harfanglab-1.0.md#modifiers) and a `count()` aggregation are errors, the list gains HarfangLab's own `version` (22), as language-sigma 1.3 below says. The [catalogue](specs/platforms/harfanglab-1.0.md#sigma-catalogue) follows HarfangLab 6.3 as far as it is known ([opentidehq/opentide#4198](https://github.com/opentidehq/opentide/issues/4198)): 64 pairs (9 new categories with no fields transcribed yet, among them `windows` `filesystem_event`, undocumented but used by HarfangLab's stock rules), 745 field entries (`Protection`, `ServiceName`, `SignatureDetails` on Windows and `Stdin`, `Stdout` on Linux `process_creation`), and 5 field families by prefix (`Process`, `ProcessParent`, `ProcessGrandparent`, `Session`, `Agent`). Schema id unchanged.
 
-## platforms 1.27
+## language-sigma 1.3
 
-- HarfangLab's identity row: Sigma by `metadata.uuid`, a YARA file by the id the tenant assigns, kept in deployment state ([specs/platforms/index.md](specs/platforms/index.md)).
+- Under the Sigma language's `harfanglab` dialect, what HarfangLab's tenant refuses is an error ([opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196)), [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#modifiers), and [language diagnostics](specs/validation.md#language-diagnostics):
+  - `sigma_modifier_unsupported`, a modifier of the Sigma specification outside HarfangLab's list (`neq`, `i`, `m`, `s`, `minute` to `year`), is an error, not a warning. A tenant refusal was observed for `re|i` ([opentidehq/opentide#4203](https://github.com/opentidehq/opentide/issues/4203)); the other nine are refused because the list is closed, not observed one by one.
+  - `count()` after a condition is the error `sigma_aggregation`; the other Sigma 1 aggregations stay its warning. `count` is the word after the pipe as YAML reads it. New fixture `fixtures/languages/sigma/invalid/sigma_aggregation.harfanglab.warning.sigma` (`max`); `sigma_aggregation.harfanglab.sigma` (`count()`) is now an error.
+  - HarfangLab's own modifier `version` joins the dialect's list, which is 22 ([opentidehq/opentide#4201](https://github.com/opentidehq/opentide/issues/4201)): `AgentVersion|gte|version: 3.2` is clean: a comparison beside `version` takes a version string or a number, not only a number, and a decimal beside it is not `sigma_comparison_decimal`. Under `standard` it stays `sigma_unknown_modifier`.
+- The pySigma exceptions follow: `sigma_modifier_unsupported.harfanglab.sigma` is an error pySigma loads, and `sigma_aggregation.harfanglab.warning.sigma` a warning pySigma refuses.
+- Validation now refuses HarfangLab Sigma blocks it passed; the language spec is a draft, so the file keeps its name and the schema ids are unchanged.
+
+## language-sigma 1.2
+
+- Two valid fixtures of the `harfanglab` dialect ([specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md), from the review of 1.1, [opentidehq/opentide#4227](https://github.com/opentidehq/opentide/issues/4227)): `fixtures/languages/sigma/valid/upper-case-keywords.harfanglab.sigma`, upper-case `AND` and `OR` between operands, clean under `harfanglab` (pySigma refuses it, so the fixtures paragraph names it as the one valid fixture pySigma does not load); and `fixtures/languages/sigma/valid/comparison-integer.harfanglab.sigma`, an integer with `gt` and `lte`, which is never `sigma_comparison_decimal`. No code, rule or schema id changes.
 
 ## validation 1.38
 
-- The advisory `harfanglab_source_id_deprecated` (warning) joins [platform advisories](specs/validation.md#platform-advisories). It never fails a run. No constraint code is added.
+- The Sigma code `sigma_comparison_decimal` joins [language diagnostics](specs/validation.md#language-diagnostics) ([language-sigma 1.1](specs/languages/sigma-1.0.md), [opentidehq/opentide#4220](https://github.com/opentidehq/opentide/issues/4220)): an error under the `harfanglab` dialect. No constraint code is added.
+
+## language-sigma 1.1
+
+- The `harfanglab` dialect follows HarfangLab 6.3.25's engine, as live tests against a tenant found ([opentidehq/opentide#4227](https://github.com/opentidehq/opentide/issues/4227)), [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md):
+  - a `re` value is read as Rust `regex` syntax, not RE2: `(?x)`, `(?i-u)`, `\u2800`, `a{1,1001}` are taken, `\Q…\E` and `\101` refused ([opentidehq/opentide#4202](https://github.com/opentidehq/opentide/issues/4202));
+  - the inline-flag warning of `sigma_invalid_regex` is the `standard` dialect's alone: the tenant takes `(?i)` and refuses `re|i` ([opentidehq/opentide#4203](https://github.com/opentidehq/opentide/issues/4203));
+  - an upper-case `AND` or `OR` between two operands is a keyword; the `standard` dialect reports it as `sigma_parse_error`, as before ([opentidehq/opentide#4206](https://github.com/opentidehq/opentide/issues/4206));
+  - a new code, `sigma_comparison_decimal` (18 stable `sigma_*` diagnostics): a decimal with `lt`, `lte`, `gt`, or `gte` is an error under `harfanglab`; an integer is not reported ([opentidehq/opentide#4220](https://github.com/opentidehq/opentide/issues/4220)). Fixture `fixtures/languages/sigma/invalid/sigma_comparison_decimal.harfanglab.sigma`.
+- Additive and draft, so the file keeps its name and the schema id stays null.
+
+## deployment-state 1.23
+
+- Erratum, [inflight id record](specs/deployment-state.md#inflight-id-record): a record holding only `displaced` or `duplicates` entries is valid (`platforms` and `changes` stay required but may be empty objects), which a fold leaves after moving the record's last binding into the shard; a record holding none of the three is deleted. `schemas/inflight.deployment.1.0.schema.json` now requires a non-empty `platforms`, `displaced`, or `duplicates` and still refuses empty `displaced`/`duplicates` maps and per-platform maps. New fixtures: a displaced-only valid record and `invalid/all-empty.json`. Schema id unchanged (`inflight.deployment::1.0`): no released opentide uses it yet. Found in the review of [opentidehq/opentide#4270](https://github.com/opentidehq/opentide/issues/4270).
+
+## deployment-state 1.22
+
+- Erratum, deploy decisions row 3b ([specs/deployment-state.md](specs/deployment-state.md#deploy-decisions)): a binding whose remote rule is gone and whose marker lookup finds no match is removed. `DELETION` counts as deleted; `DISABLEMENT` warns `external_id_missing`. A run that persists state removes it from the shard; a run that cannot removes a record binding and, under row 3c, leaves a shard binding on a tenant that accepts `RELEASE` untouched. 1.21 could be read as keeping the stale binding forever.
+
+## deployment-state 1.21
+
+- Pull-request staging on every platform ([RFC 0041](rfcs/0041-pull-request-staging.md), draft; [specifications#234](https://github.com/opentidehq/specifications/issues/234); [opentidehq/opentide#4228](https://github.com/opentidehq/opentide/issues/4228), [#4229](https://github.com/opentidehq/opentide/issues/4229)). New requirement: every platform deploys to a staging tenant from a pull or merge request (create, update, disable, delete). [Adoption](specs/deployment-state.md#adoption): a rule with no binding is looked up on the tenant by its opentide marker before a create, in every run; one match is adopted (`<platform>_rule_adopted`), several fail (`<platform>_rule_duplicated`), a failed lookup fails and never falls through to a create (`<platform>_rule_lookup_failed`). Deploy decisions rows 3b, 4, 4a, 7, 7b; `deployment_state_unpersisted` (row 6) remains only for a platform that does not adopt (a deployer plugin). [Inflight id record](specs/deployment-state.md#inflight-id-record) `.opentide/inflight/deployment/<uuid>.json` (`inflight.deployment::1.0`): the shard format plus the changes holding each binding, published by the staging job (CI requirement 9), read after the shard, folded into the shard by the production job, and used by `opentide deploy retire-staging` (`staging_cleanup`, CI requirement 10) to delete a closed, unmerged change's staging copy; the six platforms without vendor ids are recorded by their derived address for that cleanup. Name-keyed records for Sysdig Falco definitions and Splunk macros. New JSON Schema `schemas/inflight.deployment.1.0.schema.json`; fixtures `fixtures/inflight/deployment/`, checked by `scripts/inflight_deployment_fixtures.py`. Shards unchanged; schema id unchanged. Review round: retire never folds; fold covers every record; a different shard id is displaced into the record's `duplicates`, which `staging_cleanup` deletes; second review round: the shard is the state of the tenants production deploys and the record the state of the tenants only `PREVIEW` reaches, so change items carry `merged: true` (set by the fold), only a binding a merged change held on a tenant that accepts `RELEASE` is folded, a `PREVIEW`-only tenant's bindings stay in the record, change lists are never empty, retire deletes every binding no open or merged change holds after an ownership check (whatever the default branch holds), the scheduled `staging_cleanup` sweeps every record, and lookups exclude ids under `duplicates`; production reads the name-keyed records for ownership; row 3c only on tenants that accept `RELEASE`; third review round: retire never deletes what the default-branch tip deploys on a tenant that accepts `RELEASE`, a failed ownership check leaves the rule (`staging_retired`, left), the record gains `displaced` (shard bindings the fold displaced, retired without the marker requirement), a version-merged binding never displaces without the forge, production writes name-keyed entries it bound into the state file, and `staging_cleanup` holds the staging lock; row 3b in every run; row 3c: a run that cannot persist state never deletes, unbinds or replaces a shard binding (`deployment_state_shard_kept`); one exact match rule (case as written, last description line, candidates bound to another rule excluded); listings end on the API's end marker; [Concurrency](specs/deployment-state.md#concurrency) and [Forks](specs/deployment-state.md#forks-and-the-jobs-write-access) (`staging_record_unpublished`, `pull_request_target` forbidden); `.opentide/inflight/` MUST be committed (`inflight_record_ignored`). Name-keyed records get schema ids `sysdig.falco.inflight::1.0` and `splunk.macros.inflight::1.0`, JSON Schemas, fixtures, and `scripts/inflight_name_keyed_fixtures.py`.
+
+## workspace 1.18, deployment 1.15, drift 1.16
+
+- [workspace](specs/workspace.md#inflight-id-records): inflight id records beside the shards; `deploy_staging` publishes them; new `staging_cleanup` job. [deployment](specs/deployment.md): creates look up by marker first; staging tenants take creates on every platform. [drift](specs/drift.md): on a `PREVIEW`-only tenant a record binding counts after the shard; `ci_cannot_create` only for a platform that does not adopt ([RFC 0041](rfcs/0041-pull-request-staging.md)).
+
+## Pull-request staging in the platform specs
+
+- A "Pull-request staging" section (marker, listing call and cost, adoption codes, record, delete call on close, what was not verified) in [sentinel-one-1.0](specs/platforms/sentinel-one-1.0.md#pull-request-staging) 1.6 (new marker: description line `opentide: <uuid>`, a full cursor listing of 100 per page; `description__contains` only once verified), [crowdstrike-1.0](specs/platforms/crowdstrike-1.0.md#pull-request-staging) 1.5 (new marker: description line; the ids query and entities read), [bitdefender-1.0](specs/platforms/bitdefender-1.0.md#pull-request-staging) 1.7 (the existing `opentide:<uuid>` tag), [google-secops-1.0](specs/platforms/google-secops-1.0.md#pull-request-staging) 1.7 (the existing `opentide_uuid` meta entry), [datadog-1.0](specs/platforms/datadog-1.0.md#pull-request-staging) 1.6 (tag `opentide_uuid:<uuid>`, the create-confirmed listing), [exabeam-1.0](specs/platforms/exabeam-1.0.md#pull-request-staging) 1.3 (description line), [graylog-1.0](specs/platforms/graylog-1.0.md#pull-request-staging) 1.7 (tag on 7.2; new description paragraph on 6.3 to 7.1, which changes those create goldens), [sysdig-1.1](specs/platforms/sysdig-1.1.md#pull-request-staging) 1.20 (new marker: tag `opentide_uuid:<uuid>`, listed by name; the create and update goldens gain it; a tuning is never adopted), [sysdig-falco-1.0](specs/platforms/sysdig-falco-1.0.md#pull-request-staging) 1.1 and [splunk-macros-1.0](specs/platforms/splunk-macros-1.0.md#pull-request-staging) 1.1 (by key, only entries the state or inflight record already owns) ([RFC 0041](rfcs/0041-pull-request-staging.md)). The rules that deploy never lists or rediscovers are replaced by the exact lookup by marker. A listing that reaches its page cap fails the lookup; server-side filters are optional and only where verified. Falco definitions and Splunk macros state the fork limitation: a rerun without a published record is `*_name_taken` on its own entry. Review round: listings end on the API's end marker or total; Graylog puts its tag first (the 7.2 goldens change), drops `query=tags:opentide`, and accepts the description marker on 7.2; Google SecOps lists archived rules and retire deletes; Exabeam states its unpaged-listing risk; Sysdig's rename in a pull request leaves the shard's rule.
+
+## platform-sentinel 1.6
+
+- Pull-request staging ([RFC 0041](rfcs/0041-pull-request-staging.md), [opentidehq/opentide#4228](https://github.com/opentidehq/opentide/issues/4228)): a new "Pull-request staging" section. The address is derived from the rule, so there is no lookup; a pull or merge request run records it in the inflight id record, and `opentide deploy retire-staging` deletes a closed change's staging copy, only after an ownership check (the id equals the rule uuid and the rule is `Scheduled` or `NRT`; weak, stated). Schema id unchanged.
+
+## platform-microsoft-defender 1.9
+
+- Pull-request staging ([RFC 0041](rfcs/0041-pull-request-staging.md), [opentidehq/opentide#4228](https://github.com/opentidehq/opentide/issues/4228)): a new "Pull-request staging" section. The address is derived from the rule, so there is no lookup; a pull or merge request run records it in the inflight id record, and `opentide deploy retire-staging` deletes a closed change's staging copy, only after an ownership check (the id is `opentide-` and the rule uuid). Schema id unchanged.
+
+## platform-splunk 1.6
+
+- Pull-request staging ([RFC 0041](rfcs/0041-pull-request-staging.md), [opentidehq/opentide#4228](https://github.com/opentidehq/opentide/issues/4228)): a new "Pull-request staging" section. The address is derived from the rule, so there is no lookup; a pull or merge request run records it in the inflight id record, and `opentide deploy retire-staging` deletes a closed change's staging copy, only after an ownership check (the saved search's last description line is `opentide rule <uuid>`; a same-named search without it is never deleted). Schema id unchanged.
+
+## platform-harfanglab 1.11
+
+- Pull-request staging ([RFC 0041](rfcs/0041-pull-request-staging.md), [opentidehq/opentide#4228](https://github.com/opentidehq/opentide/issues/4228)): a new "Pull-request staging" section. The address is derived from the rule, so there is no lookup; a pull or merge request run records it in the inflight id record, and `opentide deploy retire-staging` deletes a closed change's staging copy, only after an ownership check (the rule's source is the tenant's `source_id`). Schema id unchanged.
+
+## platform-carbon-black-cloud 1.6
+
+- Pull-request staging ([RFC 0041](rfcs/0041-pull-request-staging.md), [opentidehq/opentide#4228](https://github.com/opentidehq/opentide/issues/4228)): a new "Pull-request staging" section. The address is derived from the rule, so there is no lookup; a pull or merge request run records it in the inflight id record, and `opentide deploy retire-staging` deletes a closed change's staging copy, only after an ownership check (the report holds exactly the rule's one IOC). Schema id unchanged.
+
+## platform-elastic 1.8
+
+- Pull-request staging ([RFC 0041](rfcs/0041-pull-request-staging.md), [opentidehq/opentide#4228](https://github.com/opentidehq/opentide/issues/4228)): a new "Pull-request staging" section. The address is derived from the rule, so there is no lookup; a pull or merge request run records it in the inflight id record, and `opentide deploy retire-staging` deletes a closed change's staging copy, only after an ownership check (the `rule_id`, a whole `opentide` tag, and not a prebuilt rule). Schema id unchanged.
 
 ## validation 1.37
 

@@ -27,8 +27,7 @@
         "google_secops": { "$ref": "#/$defs/secopsRuleTenants" },
         "graylog": { "$ref": "#/$defs/objectIdTenants" },
         "exabeam": { "$ref": "#/$defs/uuidTenants" },
-        "datadog": { "$ref": "#/$defs/verbatimTenants" },
-        "harfanglab": { "$ref": "#/$defs/verbatimTenants" }
+        "datadog": { "$ref": "#/$defs/verbatimTenants" }
       }
     }
   },
@@ -107,7 +106,7 @@
     },
     "verbatimTenants": {
       "type": "object",
-      "description": "Tenant name to the create-response id (a Datadog rule, a HarfangLab YARA file), verbatim, as a string with at least one non-whitespace character.",
+      "description": "Tenant name to the create-response id, verbatim, as a string with at least one non-whitespace character.",
       "propertyNames": { "$ref": "#/$defs/tenantName" },
       "additionalProperties": {
         "type": "string",

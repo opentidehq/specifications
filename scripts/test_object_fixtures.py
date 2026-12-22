@@ -18,6 +18,8 @@ from object_fixtures import (
     validate_elastic_block,
     validate_rule,
     validate_searches,
+    _require_rule_uuid,
+    _require_uuid_v4,
     validate_threat,
 )
 
@@ -250,6 +252,39 @@ class ThreatFixtureTests(unittest.TestCase):
     def test_non_mapping_document(self) -> None:
         errors = validate_document(["not", "an", "object"], self.vocabs)
         self.assertIn("invalid_yaml", _codes(errors))
+
+
+class UuidCheckTests(unittest.TestCase):
+    """The UUID checks read the whole value: `$` alone also matches before a trailing newline."""
+
+    @staticmethod
+    def _rule(value: str) -> set[str]:
+        errors: list[CheckError] = []
+        _require_rule_uuid(value, path="metadata.uuid", errors=errors)
+        return _codes(errors)
+
+    @staticmethod
+    def _v4(value: str) -> set[str]:
+        errors: list[CheckError] = []
+        _require_uuid_v4(value, path="metadata.uuid", errors=errors)
+        return _codes(errors)
+
+    def test_rule_uuid_versions(self) -> None:
+        for digit in "12345678":
+            self.assertEqual(self._rule(f"6ba7b810-9dad-{digit}1d1-80b4-00c04fd430c8"), set())
+        for value in (
+            "6ba7b810-9dad-91d1-80b4-00c04fd430c8",
+            "00000000-0000-0000-0000-000000000000",
+            "ffffffff-ffff-ffff-ffff-ffffffffffff",
+            "{6ba7b810-9dad-11d1-80b4-00c04fd430c8}",
+            "6ba7b8109dad11d180b400c04fd430c8",
+        ):
+            self.assertEqual(self._rule(value), {"invalid_uuid"}, value)
+
+    def test_a_trailing_newline_is_refused(self) -> None:
+        self.assertEqual(self._rule("6ba7b810-9dad-11d1-80b4-00c04fd430c8\n"), {"invalid_uuid"})
+        self.assertEqual(self._v4("1b4e28ba-2fa1-41d2-883f-0016d3cca427\n"), {"invalid_uuid"})
+        self.assertEqual(self._v4("1b4e28ba-2fa1-41d2-883f-0016d3cca427"), set())
 
 
 class RuleReviewedTests(unittest.TestCase):

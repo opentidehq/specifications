@@ -96,6 +96,8 @@ DEPLOY_CODES = [
     "datadog_create_unconfirmed",
     "datadog_create_confirmed",
     "datadog_rule_duplicated",
+    "datadog_rule_adopted",
+    "datadog_rule_lookup_failed",
     "datadog_concurrent_modification",
     "datadog_rule_missing",
     "datadog_rule_recreated",
@@ -516,7 +518,7 @@ class SpecShapeTests(unittest.TestCase):
 
     def test_rule_id_and_state(self) -> None:
         text = _read(SPEC)
-        self.assertIn("Deploy MUST NOT bind a rule it finds by listing, by name, or by the `opentide_uuid` tag.", text)
+        self.assertIn("deploy MUST NOT bind a rule by name or by any other property.", text)
         self.assertIn("No pattern is set on the id", text)
 
 
