@@ -1,0 +1,23 @@
+configurations:
+  harfanglab:
+    enabled: true
+    name: ""                        # empty: the rule's name
+    schema: platform::harfanglab::1.0
+    status: STAGING
+    flags: [pilot]
+    tenants: [hl-eu]
+    contributors: [Detection team]
+    maturity: Stable                # hl_status; a blocking action needs Stable
+    confidence: Strong              # rule_confidence_override
+    action: "Alert & Block"         # global_state and the agent flags
+    yara:
+      signature: |
+        rule Loader_Stage1 {
+          meta:
+            id = "00000000-0000-4000-8003-000000000150"
+            context = "file,memory"
+          strings:
+            $cfg = { 43 46 47 21 [4-16] 00 01 }
+          condition:
+            $cfg
+        }

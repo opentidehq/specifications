@@ -387,12 +387,12 @@ A `404` on that `PUT` is followed by a `POST` with the same body and the uuid as
 
 A `DELETION` is `DELETE` at the `PUT` address, with no body.
 
-The update deploy sends for the complete YARA block ([rule-harfanglab-yara-multi-os.update.api.json](../fixtures/platforms/harfanglab/rule-harfanglab-yara-multi-os.update.api.json)). How a YARA file is addressed, and how its create is answered, are [RFC 0042](0042-harfanglab-sources-and-yara-ids.md)'s; this RFC changes only its `content`: two OS in the meta `os` line, the `file` context written per OS, the integer score, and no `strings:` section.
+The update deploy sends for the complete YARA block ([rule-harfanglab-yara-multi-os.update.api.json](../fixtures/platforms/harfanglab/rule-harfanglab-yara-multi-os.update.api.json)). How a YARA file is addressed, and how its create is answered, are [RFC 0042](0042-harfanglab-sources-and-yara-ids.md)'s; (`yara-file-a1` is a made-up recorded id) this RFC changes only its `content`: two OS in the meta `os` line, the `file` context written per OS, the integer score, and no `strings:` section.
 
 ```json
 {
   "method": "PUT",
-  "path": "/api/data/threat_intelligence/YaraFile/00000000-0000-4000-8003-000000000432/",
+  "path": "/api/data/threat_intelligence/YaraFile/yara-file-a1/",
   "body": {
     "id": "00000000-0000-4000-8003-000000000432",
     "name": "HarfangLab YARA rule on two systems",

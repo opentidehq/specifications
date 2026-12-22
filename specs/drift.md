@@ -1,6 +1,6 @@
 ---
 spec: drift
-version: "1.17"
+version: "1.18"
 schema_id: drift.policy::1.0
 status: normative
 supersedes: null
@@ -170,8 +170,8 @@ A dry run cannot know some values without a tenant: `<send-time:…>` (computed 
 | `drifted` | Present, and the platform's unchanged check rejects what it holds (`enabled` included). | yes |
 | `missing` | Expected present, and the read answers the platform's own not-found for the object: a `404` is that only when the answer identifies the rule (its id in the error body, or an id absent from a filtered list that answered). | yes |
 | `lingering` | Expected absent (`DELETION`, or a disable the platform carries out by deleting), still present. | yes |
-| `not_deployed` | No binding on a platform that assigns ids: never deployed, or its state was lost. | yes |
-| `unreadable` | The tenant answered for this object but refused it (other than refusing the credential), or sent a body that could not be parsed; or the rule does not compile for its platform (`rule not compiled (<code>)`), so nothing was read. | not compared |
+| `not_deployed` | No binding on a platform that assigns ids: never deployed, or its state was lost. A HarfangLab YARA file with no binding is looked up by its marker instead ([harfanglab-1.0](platforms/harfanglab-1.0.md#drift-read-back)). | yes |
+| `unreadable` | The tenant answered for this object but refused it (other than refusing the credential), or sent a body that could not be parsed; or a HarfangLab YARA lookup was incomplete or ambiguous; or the rule does not compile for its platform (`rule not compiled (<code>)`), so nothing was read. | not compared |
 | `not_reached` | A credential is unset or refused (`401`, `403`), the tenant did not answer, or its route was not found (a `404` that does not identify the rule, such as a missing workspace or Kibana space). The object and the rest of that tenant are not read. | not compared |
 | `unsupported` | The platform has no read-back, or the kind has no parity fixtures yet. | not compared |
 
@@ -254,7 +254,7 @@ The `--json` envelope's `data`:
 | `differences` | The fields that differ. Empty for `missing`, `lingering`, `not_deployed`, `unreadable`, `not_reached` and `unsupported`. |
 | `inflight` | `null`, or the shard's `number`, `url` and `written_at` for an `inflight` finding, and beside the differences of a `drifted` finding that matched neither. |
 | `notes` | Codes that qualify the finding: `stale_inflight`, `no_field_identified`, `ci_cannot_create`, `sysdig_policy_unrecorded` (information, [Object kinds](#object-kinds)). |
-| `reason` | For `unreadable` and `not_reached`: the error's class and HTTP status with a fixed message (`refused (HTTP 403)`), or `rule not compiled (<code>)`. Otherwise `null`. |
+| `reason` | For `unreadable` and `not_reached`: the error's class and HTTP status with a fixed message (`refused (HTTP 403)`), `rule not compiled (<code>)`, or a HarfangLab lookup's code. Otherwise `null`. |
 
 Each difference carries:
 
@@ -294,7 +294,7 @@ Reports become issues, which everyone who can read the repository can read. A re
 - MUST NOT print paths the profile marks `secrets`;
 - MUST cut values at 240 characters;
 - MUST print differences only, never whole bodies;
-- MUST give a finding's `reason` (for `unreadable` and `not_reached`) as the error's class and HTTP status with a fixed message, or as `rule not compiled (<code>)`;
+- MUST give a finding's `reason` (for `unreadable` and `not_reached`) as the error's class and HTTP status with a fixed message, or as `rule not compiled (<code>)` or a lookup's code;
 - MUST NOT put in any `reason`, a fix row's included, the vendor's response text or the request URL, which carry subscription, workspace, project and principal ids;
 - SHOULD redact resource ids that embed account identifiers, such as ARM ids with subscription ids;
 - SHOULD redact person identifiers, such as Kibana `created_by`, Datadog `creator` and Defender `createdBy`.
@@ -320,7 +320,7 @@ Rule names and queries are already in the repository, so the report adds no new 
 | `splunk` | `GET saved/searches/<name>` (Atom) | description line `opentide rule <uuid>` | Booleans as `1`/`0`; the verdict is `SavedSearch::unchanged`; the send-time minute and hour of `cron_schedule` match any value; `action.*` redacted; a rule expected absent is `lingering` if any saved search's description carries its uuid ([splunk-1.0](platforms/splunk-1.0.md#drift-read-back)) |
 | `sentinel_one` | `GET /web/api/v2.1/cloud-detection/rules?ids=` | none | A list filtered to one id: an empty `data` is `missing`; ids near 1.9e18: never parse as floats |
 | `crowdstrike` | `GET /correlation-rules/entities/rules/v1?ids=` | `comment` prefix | One id per call; the rule is the item whose `id` or `rule_id` is the bound id; an id absent from `resources` with `errors` empty or only of `code` `404`, or a `404` naming the id, is `missing`; absent is `missing` even when expected disabled; removed `start`/`end` stay and read `drifted` ([crowdstrike-1.0](platforms/crowdstrike-1.0.md#drift-read-back)) |
-| `harfanglab` | `SigmaRule/{uuid}/`, `YaraFile/{uuid}/` | none | Both kinds by uuid ([harfanglab-1.0](platforms/harfanglab-1.0.md#drift-read-back)); members compared per kind, `content` without its final newlines; a `404` with a JSON `detail` is `missing`, so a wrong route reads every rule `missing`; a YARA file is expected as its dry-run body has it |
+| `harfanglab` | `SigmaRule/{uuid}/`, `YaraFile/{id}/` | none; YARA: meta `id` | A Sigma rule by uuid; a YARA file by its binding's id, else by the marker lookup, which drift reads and never records (no candidate is `missing`, or `in_sync` when expected disabled or removed; several or an incomplete lookup is `unreadable`) ([harfanglab-1.0](platforms/harfanglab-1.0.md#drift-read-back)); members compared per kind, `content` without its final newlines; a Sigma `404` with a JSON `detail` is `missing`; a YARA file is expected as its dry-run body has it |
 | `carbon_black_cloud` | watchlist, report, IOC | report title | Watchlist by name, then each report; no per-rule not-found, absent means no report of that title; compares the compiler's deploy body; a disable deletes, so expected-disabled is in sync only when absent ([carbon-black-cloud-1.0](platforms/carbon-black-cloud-1.0.md#drift-read-back)) |
 | `elastic` | `GET /api/detection_engine/rules?rule_id=` | tags | Per space; omitted block keys must be empty or Kibana's default; `required_fields[].ecs` ignored; `revision` and `updated_by` as evidence ([elastic-1.0](platforms/elastic-1.0.md)) |
 | `sysdig` | rule and policies | none | Disabled means held by no policy deployment state records for it |
@@ -344,7 +344,7 @@ A deploy defect is a field the deploy never repairs: its write leaves the field 
 | `sentinel` | Fixed (opentide `0932dac`, 2026-12-11): the unchanged check rejects held members the body no longer sends, and ARM's PUT is a create-or-replace. Fields the repository no longer sent were kept. |
 | `elastic` | Fixed ([opentide#3582](https://github.com/opentidehq/opentide/pull/3582)): with an `actions` or `exceptions` table, a field it no longer sends is not copied back, so the `PUT` drops it and the check sees the difference. |
 | `elastic` | Fixed ([opentide#3611](https://github.com/opentidehq/opentide/pull/3611), was [#3600](https://github.com/opentidehq/opentide/issues/3600)): omitted block keys must be empty or Kibana's documented default (`max_signals` 100, `interval` 5m, `from` now-6m, `to` now); Kibana's `required_fields[].ecs` is ignored; a top-level `false` is not empty. |
-| `harfanglab` | Fixed ([opentide#3583](https://github.com/opentidehq/opentide/pull/3583)): a YARA file is created with the uuid as its `id` and put and deleted at `YaraFile/<uuid>/`. |
+| `harfanglab` | The 1.7 fix ([opentide#3583](https://github.com/opentidehq/opentide/pull/3583), a YARA file created with the uuid as its `id`) did not hold: the tenant assigns the id and ignores the one sent ([opentide#4194](https://github.com/opentidehq/opentide/issues/4194)). [harfanglab-1.0](platforms/harfanglab-1.0.md#yara-files) 1.18 adopts the file and records the create answer's id. |
 | `carbon_black_cloud` | Fixed ([opentide#3619](https://github.com/opentidehq/opentide/issues/3619)): rules sharing a report overwrote its description, so they could never all be in sync. Reports are no longer shared: each rule is its own report, holding its IOC alone ([carbon-black-cloud-1.0](platforms/carbon-black-cloud-1.0.md) 1.4). |
 
 A platform's `drift` capability is `yes` only once its read-back and parity fixtures have landed and the defects on its row are fixed ([platforms](platforms/index.md#platform-capability-matrix)).
@@ -633,3 +633,4 @@ opentide drift fix --to tenant --platform sysdig --yes
 | 1.15 | 2026-12-17 | The kind `splunk_search_macro` for `splunk` ([splunk-macros-1.0](platforms/splunk-macros-1.0.md#drift); [RFC 0033](../rfcs/0033-splunk-search-macros.md); opentidehq/opentide#3555): key `{app, name, arity}` as the macros state file keys it, read `GET /servicesNS/nobody/<app>/configs/conf-macros/<stanza>`, in sync under the deploy's own unchanged check, both directions, the reverse mapping of its managed fields, fixtures in `fixtures/drift/splunk_search_macro/` (synthetic). `--kind` takes it. Splunk search macros leave the out-of-scope list, except those the repository does not hold (unmanaged). The kind is `splunk_search_macro`, not `macro`, which would read as Sysdig's Falco macro (`sysdig_falco_definition`'s `kind`). |
 | 1.16 | 2026-12-21 | Pull-request staging: on a `PREVIEW`-only tenant drift reads bindings of the inflight id record after the shard, so a rule a pull request created there is compared, not `not_deployed`; `ci_cannot_create` remains only for a platform that does not adopt ([deployment-state](deployment-state.md#inflight-id-record) 1.21, [RFC 0041](../rfcs/0041-pull-request-staging.md), opentidehq/opentide#4228). |
 | 1.17 | 2026-12-22 | HarfangLab's members are compared per kind and `content` without its final newlines ([harfanglab-1.0](platforms/harfanglab-1.0.md#drift-read-back) 1.16, [RFC 0042](../rfcs/0042-harfanglab-sources-and-yara-ids.md)). A rule that does not compile is `unreadable` (`rule not compiled (<code>)`) instead of stopping the run ([opentide#4223](https://github.com/opentidehq/opentide/issues/4223)). |
+| 1.18 | 2026-12-22 | A HarfangLab YARA file is read by its binding or found by its marker, never written; no candidate is `missing`, an incomplete or ambiguous lookup `unreadable` ([harfanglab-1.0](platforms/harfanglab-1.0.md#drift-read-back) 1.18, [RFC 0042](../rfcs/0042-harfanglab-sources-and-yara-ids.md)). |

@@ -1,6 +1,6 @@
 {
   "method": "PUT",
-  "path": "/api/data/threat_intelligence/YaraFile/00000000-0000-4000-8003-000000000432/",
+  "path": "/api/data/threat_intelligence/YaraFile/yara-file-a1/",
   "body": {
     "id": "00000000-0000-4000-8003-000000000432",
     "name": "HarfangLab YARA rule on two systems",
