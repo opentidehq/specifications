@@ -26,9 +26,11 @@ English with the nearest events each one leaves out. Each query, in any of opent
 subqueries, joins, windows, schedule and suppression into one mid-level representation, the MIR,
 and decided by opentide's own procedures in safe Rust, with no SMT solver. Folding goes past single
 events and event order: absence, latest rows, sessions, running counts, outlier baselines, nested
-aggregates and suppression each have a fold that ends in a proof (section 10). The search is untrusted.
-Every verdict carries a certificate, and it counts only when a checker proved correct in Verus
-accepts it. Every crate from the parsed query to the verdict is itself proved in Verus.
+aggregates and suppression each have a fold that ends in a proof (section 10).
+
+Every crate from the parsed query to the verdict is proved in Verus, the search included. No verdict
+rests on the search alone: each carries a certificate, and it counts only when a small checker, proved
+as well, accepts it.
 
 What is not logic stays where it is. Columns, schedules and log sources are `validate` lints, and
 tests that inject logs or simulate attacks belong to opentide's test framework. Contracts arrive in
@@ -121,9 +123,9 @@ requirement.
    every proof. SAT competitions require a proof with every "unsatisfiable" answer, checked by tools
    such as the verified cake_lpr, and proof-carrying code ships its evidence with the result (Necula,
    POPL 1997). Solvers do get answers wrong: building a Verus-verified LRAT checker exposed
-   wrong "unsatisfiable" answers in five solvers, Z3 among them (arXiv 2611.28704). **Here:** the
-   search is untrusted, and every verdict carries a certificate that a Verus-verified checker must
-   accept.
+   wrong "unsatisfiable" answers in five solvers, Z3 among them (arXiv 2611.28704). **Here:** a
+   verdict counts only when a small checker proved in Verus accepts its certificate. The search is
+   proved too, but no verdict rests on it.
 5. **Results land where the code is written.** At Meta, the same Infer analysis, with the same false
    positive rate, had a fix rate near zero when its findings went out as batch lists, and over 70%
    once it commented on code review (Distefano, Fähndrich, Logozzo and O'Hearn, CACM 2019).
@@ -814,8 +816,9 @@ not proofs. What stays `bounded` or `unknown` is history that no invariant in re
 that multiply two unbounded values, and ratios or several widths over sliding windows, unless the query
 and the contract reduce to the same form.
 
-**Deciding a case.** The procedures are not normative and not trusted: each answer is checked through
-its certificate (section 11). The reference implementation has one per fragment:
+**Deciding a case.** The procedures are not normative: an implementation MAY use others, because each
+answer is checked through its certificate (section 11). opentide's are proved in Verus, one per
+fragment:
 
 | Fragment | Procedure (search) | Certificate (checked) | Decides |
 |---|---|---|---|
@@ -871,8 +874,9 @@ search, and its answer counts only through a certificate the checker accepts.
 
 ### 11. Trust
 
-A verdict is worth what the code behind it is worth, so the prover is built the way proof
-assistants are built: search is untrusted, and a small checker proved correct decides what counts.
+A verdict is worth what the code behind it is worth, so two things guard it. Every step from the
+parsed query to the verdict is proved in Verus, the search included. And, as in a proof assistant, one
+small checker decides what counts, so a verdict needs the checker to be right and not the search.
 
 **One semantics.** The meaning of traces, the MIR (`eval_term`, `eval_pred`, `eval_plan`, and
 `alerts_of` with the block's schedule) and the language (`holds`) is defined once, as Verus `spec`
@@ -929,11 +933,11 @@ trusted of them.
 **The proved chain.** Everything between a query's source text and a verdict is proved in Verus or
 checked by proved code:
 
-- **Parsing.** The query parsers stay on `logos` and `rowan` and are untrusted search. Each hands
-  its tree to `opentide-parse-check`, which accepts it only if its tokens tile the source exactly,
-  each token belongs to its lexical class, each node matches a production of the language's grammar
-  table, and the tree obeys the table's precedence and associativity. A rejected tree gives
-  `unknown`, never a proof.
+- **Parsing.** The query parsers stay on `logos` and `rowan` and are not proved, so nothing trusts
+  them. Each hands its tree to `opentide-parse-check`, which accepts it only if its tokens tile the
+  source exactly, each token belongs to its lexical class, each node matches a production of the
+  language's grammar table, and the tree obeys the table's precedence and associativity. A rejected
+  tree gives `unknown`, never a proof.
 - **Lowering.** Each language has a reference semantics written as Verus `spec` functions, and its
   lowering is proved to preserve it.
 - **Procedures.** Each builds its certificate and runs the verified checker on it before it answers,
