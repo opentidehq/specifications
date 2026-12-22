@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-harfanglab 1.19
+
+- [The write's answer](specs/platforms/harfanglab-1.0.md#the-writes-answer): any top-level `status` member decides, so `{"id": "x", "status": null}` fails the rule: a choice, unconfirmed on a tenant. The entry quoted as the reason is masked and cut to 2,000 characters ([opentidehq/opentide#4296](https://github.com/opentidehq/opentide/pull/4296)).
+
 ## platform-harfanglab 1.16
 
 - **Breaking:** a rule of a kind with no source (no `sigma_source_id` or `yara_source_id`, and no deprecated `source_id`) fails `compile_missing_field`; it was sent with `source_id: null`. A `DELETION` never fails it ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#tenant-setup), [RFC 0042](rfcs/0042-harfanglab-sources-and-yara-ids.md), draft).
