@@ -33,7 +33,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Drift detection | 1.16 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |
 | Backtesting and alert budgets | 1.13 | `backtest.policy::1.0` | normative | [specs/backtest.md](specs/backtest.md) |
 | Metaschema keywords | 1.4 | — | normative | [specs/metaschema-keywords.md](specs/metaschema-keywords.md) |
-| Platforms | 1.27 | — | normative | [specs/platforms/index.md](specs/platforms/index.md) |
+| Platforms | 1.28 | — | normative | [specs/platforms/index.md](specs/platforms/index.md) |
 | Sentinel platform | 1.6 | `platform::sentinel::1.0` | normative | [specs/platforms/sentinel-1.0.md](specs/platforms/sentinel-1.0.md) |
 | Microsoft Defender platform | 1.9 | `platform::microsoft_defender::1.0` | normative | [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md) |
 | Defender for Endpoint platform (removed) | 1.4 | `platform::defender_for_endpoint::1.0` | deprecated | [specs/platforms/defender-for-endpoint-1.0.md](specs/platforms/defender-for-endpoint-1.0.md) |
@@ -42,7 +42,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | SentinelOne platform | 1.6 | `platform::sentinel_one::1.0` | normative | [specs/platforms/sentinel-one-1.0.md](specs/platforms/sentinel-one-1.0.md) |
 | Carbon Black Cloud platform | 1.6 | `platform::carbon_black_cloud::1.0` | normative | [specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md) |
 | CrowdStrike platform | 1.5 | `platform::crowdstrike::1.0` | normative | [specs/platforms/crowdstrike-1.0.md](specs/platforms/crowdstrike-1.0.md) |
-| HarfangLab platform | 1.12 | `platform::harfanglab::1.0` | normative | [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md) |
+| HarfangLab platform | 1.13 | `platform::harfanglab::1.0` | normative | [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md) |
 | Elastic Security platform | 1.8 | `platform::elastic::1.0` | normative | [specs/platforms/elastic-1.0.md](specs/platforms/elastic-1.0.md) |
 | Sysdig Secure platform | 1.20 | `platform::sysdig::1.1` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |
 | Sysdig Falco definitions | 1.1 | `sysdig.falco::1.0` | normative | [specs/platforms/sysdig-falco-1.0.md](specs/platforms/sysdig-falco-1.0.md) |
@@ -57,8 +57,8 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | YARA-L language | 1.1 | — | normative | [specs/languages/yara-l-1.0.md](specs/languages/yara-l-1.0.md) |
 | Datadog search syntax | 1.1 | — | normative | [specs/languages/datadog-1.0.md](specs/languages/datadog-1.0.md) |
 | S1QL language (queryLang 2.0) | 1.2 | — | normative | [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) |
-| Sigma language | 1.0 | — | draft | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |
-| Validation | 1.38 | — | normative | [specs/validation.md](specs/validation.md) |
+| Sigma language | 1.3 | — | draft | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |
+| Validation | 1.41 | — | normative | [specs/validation.md](specs/validation.md) |
 | Sharing | 1.3 | — | normative | [specs/sharing.md](specs/sharing.md) |
 | MISP connector | 1.0 | `sharing::misp::1.0` | normative | [specs/sharing/misp-1.0.md](specs/sharing/misp-1.0.md) |
 

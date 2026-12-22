@@ -937,7 +937,7 @@ HARFANGLAB_OS = ("Windows", "MacOS", "Linux")
 
 
 def _validate_harfanglab_sigma(sigma: dict[str, Any], rule_name: Any, base: str) -> list[CheckError]:
-    """`harfanglab_sigma_name` and `harfanglab_sigma_group_mixed` (harfanglab-1.0 1.12)."""
+    """`harfanglab_sigma_name`, `harfanglab_sigma_group_mixed` and `harfanglab_sigma_empty` (harfanglab-1.0 1.13)."""
     errors: list[CheckError] = []
     if isinstance(rule_name, str) and len(rule_name) > HARFANGLAB_SIGMA_NAME_MAX:
         errors.append(
@@ -947,6 +947,9 @@ def _validate_harfanglab_sigma(sigma: dict[str, Any], rule_name: Any, base: str)
                 "name",
             )
         )
+    logsource = sigma.get("logsource")
+    if isinstance(logsource, dict) and logsource.get("service") == "":
+        errors.append(CheckError("harfanglab_sigma_empty", "logsource.service is empty", f"{base}.sigma.logsource.service"))
     selections = sigma.get("selections")
     if not isinstance(selections, list):
         return errors
@@ -955,6 +958,10 @@ def _validate_harfanglab_sigma(sigma: dict[str, Any], rule_name: Any, base: str)
         if not isinstance(entry, dict) or not isinstance(entry.get("name"), str):
             continue
         has_group = "group" in entry
+        if entry.get("group") == "":
+            errors.append(
+                CheckError("harfanglab_sigma_empty", f"selection {entry['name']!r} has an empty group", f"{base}.sigma.selections.{index}.group")
+            )
         first = grouped.setdefault(entry["name"], has_group)
         if first != has_group:
             errors.append(
@@ -968,7 +975,7 @@ def _validate_harfanglab_sigma(sigma: dict[str, Any], rule_name: Any, base: str)
 
 
 def _validate_harfanglab_yara_meta(meta: dict[str, Any], base: str) -> list[CheckError]:
-    """`harfanglab_yara_os` and `harfanglab_yara_score` (harfanglab-1.0 1.12)."""
+    """`harfanglab_yara_os` and `harfanglab_yara_score` (harfanglab-1.0 1.13)."""
     errors: list[CheckError] = []
     os_value = meta.get("os")
     if isinstance(os_value, list) and (not os_value or len(set(map(str, os_value))) != len(os_value)):
@@ -2994,6 +3001,7 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "rule-harfanglab-sigma-and-yara.yaml": "harfanglab_rule_kind",
     "rule-harfanglab-yara-both-forms.yaml": "harfanglab_yara_form",
     "rule-harfanglab-sigma-name-length.yaml": "harfanglab_sigma_name",
+    "rule-harfanglab-sigma-group-empty.yaml": "harfanglab_sigma_empty",
     "rule-harfanglab-sigma-group-mixed.yaml": "harfanglab_sigma_group_mixed",
     "rule-harfanglab-yara-os-duplicate.yaml": "harfanglab_yara_os",
     "rule-harfanglab-yara-score-range.yaml": "harfanglab_yara_score",

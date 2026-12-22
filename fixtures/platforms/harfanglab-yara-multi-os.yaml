@@ -8,7 +8,7 @@ metadata:
   tlp: clear
 description: |
   HarfangLab YARA rule in the decomposed form, for Windows and Linux, with
-  a numeric score and no strings (platform::harfanglab::1.0, 1.12).
+  a numeric score and no strings (platform::harfanglab::1.0, 1.13).
 status: STAGING
 severity: Critical
 response:
