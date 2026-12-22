@@ -160,7 +160,7 @@ class ShardReaderTests(unittest.TestCase):
             self.assertEqual(_codes(_shard({"crowdstrike": {"t": value}})), {"deployment_state_shape"})
 
     def test_platforms_without_state_are_rejected(self) -> None:
-        for platform in ("sentinel", "splunk", "harfanglab", "carbon_black_cloud", "elastic"):
+        for platform in ("sentinel", "splunk", "carbon_black_cloud", "elastic"):
             doc = _shard({platform: {"t": "1"}})
             self.assertEqual(_codes(doc), {"deployment_state_platform"}, platform)
 

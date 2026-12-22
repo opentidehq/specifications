@@ -1,0 +1,16 @@
+{
+  "method": "POST",
+  "url": "https://manager.example/api/data/threat_intelligence/YaraFile/",
+  "body": {
+    "id": "00000000-0000-4000-8003-000000000150",
+    "name": "HarfangLab YARA complete",
+    "content": "rule Loader_Stage1 {\n  meta:\n    id = \"00000000-0000-4000-8003-000000000150\"\n    context = \"file,memory\"\n  strings:\n    $cfg = { 43 46 47 21 [4-16] 00 01 }\n  condition:\n    $cfg\n}\n",
+    "source_id": "66666666-7777-4888-9999-aaaaaaaaaaaa",
+    "global_state": "block",
+    "hl_status": "stable",
+    "block_on_agent": true,
+    "quarantine_on_agent": false,
+    "rule_confidence_override": "strong",
+    "rule_level_override": "high"
+  }
+}

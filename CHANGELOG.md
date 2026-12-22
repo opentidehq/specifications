@@ -11,9 +11,33 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - The advisory `harfanglab_rule_name_duplicate` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#advisories) 1.20), the first platform advisory computed over the workspace index ([opentidehq/opentide#4224](https://github.com/opentidehq/opentide/issues/4224)).
 
-## drift 1.18
+## drift 1.19
 
 - The finding note `harfanglab_rule_leftover`: a HarfangLab YARA rule whose uuid also names a live Sigma rule of the tenant's Sigma source ([opentidehq/opentide#4224](https://github.com/opentidehq/opentide/issues/4224)).
+
+## platform-harfanglab 1.19
+
+- [The write's answer](specs/platforms/harfanglab-1.0.md#the-writes-answer): any top-level `status` member decides, so `{"id": "x", "status": null}` fails the rule: a choice, unconfirmed on a tenant. The entry quoted as the reason is masked and cut to 2,000 characters ([opentidehq/opentide#4296](https://github.com/opentidehq/opentide/pull/4296)).
+
+## platform-harfanglab 1.18
+
+- YARA files are adopted by their marker ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-files), [RFC 0042](rfcs/0042-harfanglab-sources-and-yara-ids.md), draft; [opentidehq/opentide#4194](https://github.com/opentidehq/opentide/issues/4194)): the tenant's id is kept in deployment state, `DISABLEMENT` updates and never creates, and `retire-staging` deletes by that id. A tenant with no YARA source sends no `DELETE`; a rule that changes from `yara` to `sigma` leaves its old file, removed by hand.
+
+## deployment-state 1.24
+
+- `harfanglab` is state-backed for YARA files and adopts them by marker ([specs/deployment-state.md](specs/deployment-state.md#adoption)).
+
+## drift 1.18
+
+- HarfangLab reads a YARA file by its binding or its marker ([specs/drift.md](specs/drift.md)).
+
+## deployment 1.16
+
+- HarfangLab YARA files are retired by their id, or by the marker lookup ([specs/deployment.md](specs/deployment.md#retiring-deleted-rules)).
+
+## platforms 1.28
+
+- HarfangLab's identity: Sigma by `metadata.uuid`, a YARA file by the id the tenant assigns ([specs/platforms/index.md](specs/platforms/index.md)).
 
 ## language-sigma 1.5, platform-harfanglab 1.17
 
