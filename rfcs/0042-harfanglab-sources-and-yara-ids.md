@@ -6,19 +6,18 @@
 - **Status:** draft
 - **Created:** 2026-12-21
 - **Normative text:** [harfanglab-1.0](../specs/platforms/harfanglab-1.0.md) 1.16, [drift](../specs/drift.md) 1.17, [validation](../specs/validation.md) 1.42. Where this RFC and a spec differ, the spec wins.
-- **Issue:** [opentidehq/opentide#4227](https://github.com/opentidehq/opentide/issues/4227) (epic); findings [#4207](https://github.com/opentidehq/opentide/issues/4207), [#4208](https://github.com/opentidehq/opentide/issues/4208), [#4209](https://github.com/opentidehq/opentide/issues/4209), [#4223](https://github.com/opentidehq/opentide/issues/4223)
+- **Issue:** [opentidehq/opentide#4227](https://github.com/opentidehq/opentide/issues/4227) (epic); findings [#4207](https://github.com/opentidehq/opentide/issues/4207), [#4208](https://github.com/opentidehq/opentide/issues/4208), [#4209](https://github.com/opentidehq/opentide/issues/4209)
 - **Implementation:** opentidehq/opentide#4227 and the issues above
 
 ## Summary
 
-A HarfangLab tenant gets one source id per rule kind. Drift compares each kind's own members and ignores the newlines ending `content`. A rule that does not compile no longer stops drift. Schema ids are unchanged; the source change is **breaking** for a tenant with no source id.
+A HarfangLab tenant gets one source id per rule kind. Drift compares each kind's own members and ignores the newlines ending `content`. Schema ids are unchanged; the source change is **breaking** for a tenant with no source id.
 
 ## Motivation
 
 1. **One source id cannot serve both kinds** ([#4207](https://github.com/opentidehq/opentide/issues/4207)): Sigma and YARA sources have separate ids, and the issue reports that the wrong kind is answered 404.
 2. **A Sigma `content` reads changed after every deploy** ([#4208](https://github.com/opentidehq/opentide/issues/4208)): the final newline.
 3. **A YARA file's own values were differences** ([#4209](https://github.com/opentidehq/opentide/issues/4209)). The request bodies were fixed in [harfanglab-1.0](../specs/platforms/harfanglab-1.0.md#request-bodies) 1.13; the comparison follows them.
-4. **One rule that does not compile stops drift** for the whole repository ([#4223](https://github.com/opentidehq/opentide/issues/4223)).
 
 What rests on HarfangLab's behaviour here (the stripped final newline; `block_on_agent`, `quarantine_on_agent`, and `enabled` on a YARA file) is documentation-derived and unconfirmed: #4209's evidence is documentation and OpenTide code run on tenant data, and no recorded tenant answer exists for either.
 
@@ -26,7 +25,7 @@ What rests on HarfangLab's behaviour here (the stripped final newline; `block_on
 
 - `specs/platforms/harfanglab-1.0.md`: `sigma_source_id` and `yara_source_id` in `[tenants.setup]`; `source_id` deprecated as the fallback; a kind with no source fails `compile_missing_field`; drift compared members per kind, `content` without final newlines, and only `rule_confidence_override` and `rule_level_override` may be left out of a body without counting.
 - `specs/validation.md`: advisory `harfanglab_source_id_deprecated`.
-- `specs/drift.md`: a rule that does not compile is `unreadable`, reason `rule not compiled (<code>)`; every selected pair is compared or reported.
+- `specs/drift.md`: the HarfangLab read-back row follows the comparison.
 - `fixtures/platforms/harfanglab/`: tenants with two keys, one missing, and the deprecated key. `fixtures/drift/harfanglab/`: the YARA bodies carry a source and the agent flags.
 - No vocabulary or schema change.
 
