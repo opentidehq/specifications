@@ -3,7 +3,7 @@
 - **RFC:** 0041
 - **Title:** Pull-request staging on every platform: adoption by marker and the inflight id record
 - **Author:** opentide maintainers
-- **Status:** draft
+- **Status:** accepted
 - **Created:** 2026-12-21
 - **Normative text:** [deployment-state](../specs/deployment-state.md) 1.21 ([Adoption](../specs/deployment-state.md#adoption), [Inflight id record](../specs/deployment-state.md#inflight-id-record), CI requirements 9 and 10); [workspace](../specs/workspace.md) 1.18; [deployment](../specs/deployment.md) 1.15; [drift](../specs/drift.md) 1.16; a "Pull-request staging" section in [sentinel-one-1.0](../specs/platforms/sentinel-one-1.0.md#pull-request-staging) 1.6, [crowdstrike-1.0](../specs/platforms/crowdstrike-1.0.md#pull-request-staging) 1.5, [sysdig-1.1](../specs/platforms/sysdig-1.1.md#pull-request-staging) 1.20, [sysdig-falco-1.0](../specs/platforms/sysdig-falco-1.0.md#pull-request-staging) 1.1, [bitdefender-1.0](../specs/platforms/bitdefender-1.0.md#pull-request-staging) 1.7, [graylog-1.0](../specs/platforms/graylog-1.0.md#pull-request-staging) 1.7, [exabeam-1.0](../specs/platforms/exabeam-1.0.md#pull-request-staging) 1.3, [google-secops-1.0](../specs/platforms/google-secops-1.0.md#pull-request-staging) 1.7, [datadog-1.0](../specs/platforms/datadog-1.0.md#pull-request-staging) 1.6, [splunk-macros-1.0](../specs/platforms/splunk-macros-1.0.md#pull-request-staging) 1.1. Where this RFC and a spec differ, the spec wins.
 - **Issue:** [opentidehq/specifications#234](https://github.com/opentidehq/specifications/issues/234)
