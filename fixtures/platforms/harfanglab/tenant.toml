@@ -1,0 +1,8 @@
+[[tenants]]
+name = "hl-eu"
+strategies = ["PREVIEW", "RELEASE"]
+[tenants.setup]
+url = "https://harfanglab.example.com"
+api_token = "$HARFANGLAB_API_TOKEN"
+sigma_source_id = "sigma-source-1"
+yara_source_id = "yara-source-1"
