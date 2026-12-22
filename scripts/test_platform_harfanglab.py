@@ -352,6 +352,9 @@ class AdoptionTests(unittest.TestCase):
                 found = _lookup(case["pages"], data["uuid"], data["yara_source_id"], case.get("recorded_id"))
                 self.assertEqual(found, (case["outcome"], case["ids"]))
 
+    def test_no_yara_source_means_no_delete(self) -> None:
+        self.assertIn("sends no `DELETE`", _read(SPEC))
+
     def test_the_spec_names_the_lookup_codes(self) -> None:
         for code in ("adopted", "duplicated", "lookup_failed"):
             self.assertIn(f"`harfanglab_rule_{code}`", _read(SPEC))

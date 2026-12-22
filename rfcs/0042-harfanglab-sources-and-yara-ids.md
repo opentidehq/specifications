@@ -353,7 +353,7 @@ Sign-in is the token. Roles are not documented by any source read here. This RFC
 |-----------------|-------|------------------|---------------|
 | `PREVIEW`, `RELEASE`, `UNIVERSAL` | `PUT` by uuid, `POST` after 404 | `PUT` at the id | `POST`; record the answer's `id` |
 | `DISABLEMENT` | disabled, created if absent | `PUT` disabled, flags `false` | skipped, `external_id_missing`, no write |
-| `DELETION` | `DELETE` by uuid | `DELETE` at the id | `external_id_missing`, no write |
+| `DELETION` | `DELETE` by uuid | `DELETE` at the id; with no YARA source, none: fail, keep the binding | `external_id_missing`, no write; with no YARA source, fail |
 | `INERT` | not deployed | not deployed | not deployed |
 
 | Vendor answer | Result |
@@ -365,7 +365,8 @@ Sign-in is the token. Roles are not documented by any source read here. This RFC
 
 ```mermaid
 flowchart TD
-  A[YARA rule on a tenant] --> B{binding?}
+  A[YARA rule on a tenant] -- DELETION, no YARA source --> F
+  A --> B{binding?}
   B -- yes --> C[write at the recorded id]
   C -- 404 with detail --> L
   B -- no --> L[list every YaraFile]
