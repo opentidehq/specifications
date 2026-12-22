@@ -50,7 +50,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Bitdefender GravityZone platform | 1.7 | `platform::bitdefender::1.0` | normative | [specs/platforms/bitdefender-1.0.md](specs/platforms/bitdefender-1.0.md) |
 | Graylog platform | 1.7 | `platform::graylog::1.0` | normative | [specs/platforms/graylog-1.0.md](specs/platforms/graylog-1.0.md) |
 | Exabeam New-Scale SIEM platform | 1.3 | `platform::exabeam::1.0` | normative | [specs/platforms/exabeam-1.0.md](specs/platforms/exabeam-1.0.md) |
-| Google Security Operations platform | 1.7 | `platform::google_secops::1.0` | normative | [specs/platforms/google-secops-1.0.md](specs/platforms/google-secops-1.0.md) |
+| Google Security Operations platform | 1.8 | `platform::google_secops::1.0` | normative | [specs/platforms/google-secops-1.0.md](specs/platforms/google-secops-1.0.md) |
 | Datadog Cloud SIEM platform | 1.6 | `platform::datadog::1.0` | normative | [specs/platforms/datadog-1.0.md](specs/platforms/datadog-1.0.md) |
 | YARA language | 1.6 | — | normative | [specs/languages/yara-1.0.md](specs/languages/yara-1.0.md) |
 | Exabeam Query Language | 1.1 | — | normative | [specs/languages/exabeam-1.0.md](specs/languages/exabeam-1.0.md) |
