@@ -8,7 +8,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## platform-harfanglab 1.14
 
-- [Sigma language and dialect](specs/platforms/harfanglab-1.0.md#sigma-language-and-dialect): a modifier outside the [list](specs/platforms/harfanglab-1.0.md#modifiers) and a `count()` aggregation are errors, the list gains HarfangLab's own `version` (22), as language-sigma 1.2 below says. Schema id unchanged.
+- [Sigma language and dialect](specs/platforms/harfanglab-1.0.md#sigma-language-and-dialect): a modifier outside the [list](specs/platforms/harfanglab-1.0.md#modifiers) and a `count()` aggregation are errors, the list gains HarfangLab's own `version` (22), as language-sigma 1.2 below says. The [catalogue](specs/platforms/harfanglab-1.0.md#sigma-catalogue) follows HarfangLab 6.3 as far as it is known ([opentidehq/opentide#4198](https://github.com/opentidehq/opentide/issues/4198)): 64 pairs (9 new categories with no fields transcribed yet, among them `windows` `filesystem_event`, undocumented but used by HarfangLab's stock rules), 745 field entries (`Protection`, `ServiceName`, `SignatureDetails` on Windows and `Stdin`, `Stdout` on Linux `process_creation`), and 5 field families by prefix (`Process`, `ProcessParent`, `ProcessGrandparent`, `Session`, `Agent`). Schema id unchanged.
 
 ## language-sigma 1.2
 

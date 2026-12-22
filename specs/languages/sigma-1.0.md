@@ -196,7 +196,7 @@ Catalogues serve hover, completion, and the dialect checks. They are data, not g
 | Attributes | both | The JSON schemas of the Sigma specification 2.1.0 (public domain) | Each attribute's key, type, required flag, enum values, and summary |
 | Modifiers | both | Sigma's modifiers appendix 2.1.0 (public domain), and pySigma's modifier names (LGPL-2.1; names only, no code) | Each modifier's class, what it needs, its value type |
 | Taxonomy | `standard` | The taxonomy appendix 2.1.0 (public domain) and SigmaHQ's `tests/logsource.json` (Detection Rule License 1.1) | Log sources: products, categories, services; the fields of each log source, with the `common` fields of its product |
-| HarfangLab | `harfanglab` | opentidehq/coretide's `HarfangLab.yaml` (EUPL-1.2), a transcription of HarfangLab's console documentation | The 3 products, 55 (product, category) pairs, 740 field entries across them, and 21 modifiers |
+| HarfangLab | `harfanglab` | opentidehq/coretide's `HarfangLab.yaml` (EUPL-1.2), a transcription of HarfangLab's console documentation, with HarfangLab 6.3's known additions | The 3 products, 64 (product, category) pairs, 745 field entries across them, 5 field families, and 22 modifiers |
 
 At the pinned sources (Sigma 2.1.0, `logsource.json` version 20251205), the taxonomy has 31 products, 40 categories, and 83 services, and lists fields for the log sources whose fields it knows. A log source whose list is empty is unchecked, and so is one whose list holds only its product's `common` fields. The HarfangLab catalogue's tables are in [harfanglab-1.0](../platforms/harfanglab-1.0.md#sigma-catalogue). Neither catalogue makes an error.
 

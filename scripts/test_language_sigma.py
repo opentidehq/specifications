@@ -241,19 +241,19 @@ class HarfangLabCatalogueTests(unittest.TestCase):
     def test_counts(self) -> None:
         pairs = self._catalogue()
         by_product = {p: sum(1 for (q, _) in pairs if q == p) for p in ("windows", "linux", "macos")}
-        self.assertEqual(by_product, {"windows": 37, "linux": 12, "macos": 6})
-        self.assertEqual(len(pairs), 55)
-        self.assertEqual(sum(len(v) for v in pairs.values()), 740)
-        self.assertEqual(len({f for v in pairs.values() for f in v}), 416)
+        self.assertEqual(by_product, {"windows": 45, "linux": 13, "macos": 6})
+        self.assertEqual(len(pairs), 64)
+        self.assertEqual(sum(len(v) for v in pairs.values()), 745)
+        self.assertEqual(len({f for v in pairs.values() for f in v}), 420)
         for key, fields in pairs.items():
             with self.subTest(pair=key):
                 self.assertEqual(len(fields), len(set(fields)), "no field twice in a category")
 
     def test_the_spec_names_the_counts(self) -> None:
         text = _read(HARFANGLAB)
-        self.assertIn("55 pairs and 740 field entries", text)
+        self.assertIn("64 pairs, 745 field entries, and 5 field families", text)
         spec = _read(SPEC)
-        self.assertIn("55 (product, category) pairs, 740 field entries across them, and 21 modifiers", spec)
+        self.assertIn("64 (product, category) pairs, 745 field entries across them, 5 field families, and 22 modifiers", spec)
 
     def test_modifiers(self) -> None:
         text = _read(HARFANGLAB)
