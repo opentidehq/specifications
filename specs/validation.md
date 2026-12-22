@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.41"
+version: "1.42"
 schema_id: null
 status: normative
 supersedes: null
@@ -150,10 +150,11 @@ A platform spec MAY list advisories: conditions that validation SHOULD report as
 | `datadog_message_template` | warning | Datadog: `message` holds a conditional or helper template tag that Datadog's template-variable list does not name |
 | `harfanglab_yara_context` | warning | HarfangLab: a YARA rule's meta `context` is not a comma-joined list of `file`, `memory`, `file.pe`, `file.elf`, `file.macho` |
 | `harfanglab_block_not_stable` | warning | HarfangLab: `action` blocks or quarantines and `maturity` is not `Stable`, so the rule only alerts |
+| `harfanglab_source_id_deprecated` | warning | HarfangLab: a tenant's `[tenants.setup]` sets the deprecated `source_id`, one id for both kinds, instead of `sigma_source_id` and `yara_source_id` |
 | `microsoft_defender_no_entities` | warning | Microsoft Defender: the block maps no entity |
 | `microsoft_defender_impacted_asset_identifier` | warning | Microsoft Defender: a `hosts` or `accounts` mapping sets no strong identifier of its device or user |
 
-The conditions and their reasons are in [elastic-1.0](platforms/elastic-1.0.md#advisories), [sysdig-1.1](platforms/sysdig-1.1.md#diagnostics), [bitdefender-1.0](platforms/bitdefender-1.0.md#advisories), [graylog-1.0](platforms/graylog-1.0.md#advisories), [google-secops-1.0](platforms/google-secops-1.0.md#advisories), [microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#advisories), and [harfanglab-1.0](platforms/harfanglab-1.0.md#advisories).
+The conditions and their reasons are in [elastic-1.0](platforms/elastic-1.0.md#advisories), [sysdig-1.1](platforms/sysdig-1.1.md#diagnostics), [bitdefender-1.0](platforms/bitdefender-1.0.md#advisories), [graylog-1.0](platforms/graylog-1.0.md#advisories), [google-secops-1.0](platforms/google-secops-1.0.md#advisories), [microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#advisories), [harfanglab-1.0](platforms/harfanglab-1.0.md#advisories), and [harfanglab-1.0](platforms/harfanglab-1.0.md#tenant-setup) (`harfanglab_source_id_deprecated`).
 
 ### Language diagnostics
 
@@ -392,6 +393,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.42 | 2026-12-22 | The advisory `harfanglab_source_id_deprecated` (warning): a HarfangLab tenant sets the deprecated `source_id` setup key ([harfanglab-1.0](platforms/harfanglab-1.0.md#tenant-setup) 1.16, [RFC 0042](../rfcs/0042-harfanglab-sources-and-yara-ids.md)). It never fails a run. No constraint code is added. |
 | 1.41 | 2026-12-22 | HarfangLab 6.3 rule block corrections ([harfanglab-1.0](platforms/harfanglab-1.0.md) 1.14, [RFC 0043](../rfcs/0043-harfanglab-rule-block-corrections.md)): the constraint codes `harfanglab_sigma_name`, `harfanglab_sigma_group_mixed`, `harfanglab_sigma_empty`, `harfanglab_yara_os`, and `harfanglab_yara_score`, with their invalid fixtures, and the advisory `harfanglab_block_not_stable`. Follows 1.39 ([specifications#243](https://github.com/opentidehq/specifications/pull/243)) and 1.40 ([specifications#238](https://github.com/opentidehq/specifications/pull/238)). |
 | 1.40 | 2026-12-22 | `uuid-format`: a rule's `metadata.uuid` is a UUID of any version from 1 to 8, never nil or max, so a rule imported with its own id (a version 1 UUID in HarfangLab's stock Sigma rules) is not `invalid_uuid` ([opentidehq/opentide#4225](https://github.com/opentidehq/opentide/issues/4225)). Every other UUID stays UUIDv4. The fixture checker takes `fixtures/valid/rule-1.1-imported-uuid.yaml` and refuses `fixtures/invalid/rule-nil-uuid.yaml`, `rule-max-uuid.yaml`, `rule-v9-uuid.yaml` and `objective-v1-uuid.yaml`. |
 | 1.39 | 2026-12-22 | Sigma under the `harfanglab` dialect: `sigma_modifier_unsupported` and a `count()` aggregation (`sigma_aggregation`) are errors, since HarfangLab's tenant refuses them ([sigma-1.0](languages/sigma-1.0.md) 1.3, [opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196)). No constraint code is added. |

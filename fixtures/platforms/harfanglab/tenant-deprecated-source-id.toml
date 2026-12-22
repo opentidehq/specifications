@@ -1,0 +1,7 @@
+# harfanglab_source_id_deprecated: the one source_id stands for both kinds
+[[tenants]]
+name = "hl-eu"
+[tenants.setup]
+url = "https://harfanglab.example.com"
+api_token = "$HARFANGLAB_API_TOKEN"
+source_id = "source-1"

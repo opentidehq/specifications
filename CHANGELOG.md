@@ -2,6 +2,21 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-harfanglab 1.16
+
+- **Breaking:** a rule of a kind with no source (no `sigma_source_id` or `yara_source_id`, and no deprecated `source_id`) fails `compile_missing_field`; it was sent with `source_id: null`. A `DELETION` never fails it ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#tenant-setup), [RFC 0042](rfcs/0042-harfanglab-sources-and-yara-ids.md), draft).
+- Source ids per kind: `sigma_source_id` and `yara_source_id`; `source_id` is deprecated ([opentidehq/opentide#4207](https://github.com/opentidehq/opentide/issues/4207)).
+- Drift compares each kind's own members and `content` without its final newlines ([#4208](https://github.com/opentidehq/opentide/issues/4208), [#4209](https://github.com/opentidehq/opentide/issues/4209)).
+
+## drift 1.17
+
+- HarfangLab's members are compared per kind and `content` without its final newlines ([specs/drift.md](specs/drift.md)).
+- A rule that does not compile is `unreadable` (`rule not compiled (<code>)`) and the other rules are compared ([opentidehq/opentide#4223](https://github.com/opentidehq/opentide/issues/4223)).
+
+## validation 1.42
+
+- The advisory `harfanglab_source_id_deprecated` (warning) joins [platform advisories](specs/validation.md#platform-advisories). No constraint code is added.
+
 ## platform-harfanglab 1.15
 
 - [Doctor](specs/platforms/harfanglab-1.0.md#doctor): what `opentide doctor --live` checks on a HarfangLab tenant, never writing ([opentidehq/opentide#4217](https://github.com/opentidehq/opentide/issues/4217)). `connectivity` reads one Sigma rule. `tenant_setup` reads one YARA file first, a refusal being the warning `harfanglab_yara_unreadable`, then sends `OPTIONS` to each endpoint, Sigma rules first: an answer without a `POST` action, or with another status than `5xx` or `401`, is the warning `harfanglab_write_unconfirmed`; `5xx` or `401` fails the check. Additive; schema id unchanged.

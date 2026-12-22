@@ -218,6 +218,29 @@ class GoldenTests(unittest.TestCase):
         self.assertNotEqual(setup["sigma_source_id"], setup["yara_source_id"])
 
 
+def _source(setup: dict[str, Any], kind: str) -> str | None:
+    """RFC 0042: the source a rule of `kind` writes to, its own key, else the deprecated `source_id`."""
+    return setup.get(f"{kind}_source_id") or setup.get("source_id")
+
+
+class SourceTests(unittest.TestCase):
+    def _other(self, name: str) -> dict[str, Any]:
+        return tomllib.loads(_read(GOLDEN / name))["tenants"][0]["setup"]
+
+    def test_the_other_kinds_source_never_counts(self) -> None:
+        setup = self._other("tenant-no-yara-source.toml")
+        self.assertIsNotNone(_source(setup, "sigma"))
+        self.assertIsNone(_source(setup, "yara"))
+
+    def test_the_deprecated_key_stands_for_both_kinds(self) -> None:
+        setup = self._other("tenant-deprecated-source-id.toml")
+        self.assertEqual(_source(setup, "sigma"), _source(setup, "yara"))
+
+    def test_the_spec_names_the_codes(self) -> None:
+        for code in ("compile_missing_field", "harfanglab_source_id_deprecated"):
+            self.assertIn(f"`{code}`", _read(SPEC))
+
+
 class RfcTests(unittest.TestCase):
     def test_complete_blocks_are_the_fixtures(self) -> None:
         text = _section(_read(RFC), "### 2. Complete block", "### 3. Minimal block")
@@ -248,7 +271,7 @@ class RfcTests(unittest.TestCase):
         self.assertIn("[specs/validation.md](../specs/validation.md) 1.41", rfc)
         self.assertIn("[specs/platforms/index.md](../specs/platforms/index.md) 1.27", rfc)
         self.assertIn("[specs/languages/sigma-1.0.md](../specs/languages/sigma-1.0.md) 1.4", rfc)
-        self.assertIn('version: "1.15"', _read(SPEC))
+        self.assertIn("\n| 1.14 |", _read(SPEC))
 
 
 class SpecTests(unittest.TestCase):

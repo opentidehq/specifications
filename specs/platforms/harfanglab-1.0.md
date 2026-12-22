@@ -1,6 +1,6 @@
 ---
 spec: platform-harfanglab
-version: "1.15"
+version: "1.16"
 schema_id: platform::harfanglab::1.0
 status: normative
 supersedes: null
@@ -341,6 +341,21 @@ Every non-private rule of a `signature` SHOULD set meta `context`. A missing `co
 |------|-----------|
 | `harfanglab_block_not_stable` | `action` is `Alert & Block` or `Alert, Block & Quarantine`, and `maturity` is not `Stable` (the default `Experimental` included). HarfangLab blocks and quarantines only with a stable rule, so the rule only alerts. Reported at `configurations.harfanglab.action`. |
 
+### Tenant setup
+
+HarfangLab keeps Sigma rule sources and YARA file sources apart, each with its own source id, and [opentide#4207](https://github.com/opentidehq/opentide/issues/4207) reports that a write naming a source of the other kind is answered 404. A HarfangLab tenant's `[tenants.setup]` therefore names a source per kind. This section specifies the source keys only; the tenant's other setup keys are not specified here.
+
+| `tenants.setup` field | Type | Required | Default | Meaning |
+|-----------------------|------|----------|---------|---------|
+| `sigma_source_id` | string | no | none | The id of the tenant's Sigma rule source. Sent as `source_id` in a `SigmaRule` body, and never in a `YaraFile` body. |
+| `yara_source_id` | string | no | none | The id of the tenant's YARA file source. Sent as `source_id` in a `YaraFile` body, and never in a `SigmaRule` body. |
+| `source_id` | string | no | none | **Deprecated.** While it is set, it is the fallback for a kind whose own key is not set. |
+
+- A write MUST NOT send one kind's source id with the other kind.
+- Where `source_id` is set, an implementation MUST use it for a kind whose own key is not set, and validation MUST warn `harfanglab_source_id_deprecated`. The warning does not stop a deploy.
+- A rule of a kind with neither its own key nor a `source_id` on its tenant MUST fail to compile with `compile_missing_field`, naming the key to set (`sigma_source_id` or `yara_source_id`). The other kind's key never counts. A rule being deleted (`DELETION`) sends no body and never fails `compile_missing_field`. This is a breaking change: before 1.16 such a rule was sent with `source_id: null`.
+- A tenant that sets `source_id` alone while its two kinds have different sources writes one kind to a source of the other kind. Setting both new keys is the repair.
+
 ### Deploy
 
 | Block status strategy | HarfangLab result |
@@ -351,7 +366,7 @@ Every non-private rule of a `signature` SHOULD set meta `context`. A missing `co
 
 Both kinds are addressed at `<endpoint><uuid>/`, the uuid one path segment: an update is a `PUT` there, a delete a `DELETE` there (a 404 whose JSON has a string `detail` is `skipped`, already gone, as [deployment](../deployment.md) says; any other 404, a page or an empty answer, fails the rule; a route 404 that carries `detail` cannot be told apart and reads `skipped` too), and a `PUT` the tenant answers 404 is followed by a `POST` to `<endpoint>` with the same body. A YARA body carries the uuid as `id` on both, so a YARA file is created under the id its update and delete use; a Sigma body carries no `id` (the uuid is the document's `id`) ([opentide#3574](https://github.com/opentidehq/opentide/issues/3574)).
 
-The tenant `source_id` is sent with the rule. A HarfangLab tenant takes both kinds of rule: the block's `sigma` or `yara` key alone selects the compiler and the HarfangLab endpoint (`SigmaRule` or `YaraFile`), for create, update, and delete. A tenant configuration carries no rule kind; an implementation MUST NOT skip or fail a rule because of a tenant setting about its kind.
+The `source_id` of the body is the [tenant setup](#tenant-setup) key of the block's kind. A HarfangLab tenant takes both kinds of rule: the block's `sigma` or `yara` key alone selects the compiler and the HarfangLab endpoint (`SigmaRule` or `YaraFile`), for create, update, and delete. A tenant configuration carries no rule kind; an implementation MUST NOT skip or fail a rule because of a tenant setting about its kind.
 
 A YARA rule's `content` is `yara.signature` in the signature form, verbatim, and the assembled rule in the decomposed form. Every other part of the YARA deploy is the same for both forms: endpoint, payload fields, name, identity, and the status strategy table above.
 
@@ -364,7 +379,7 @@ The body of a create (`POST`) and an update (`PUT`) is the same:
 | `id` | — | ✓ | The rule's `metadata.uuid`, on the `PUT` and the `POST` alike |
 | `name` | ✓ | ✓ | The rule's `name` |
 | `content` | ✓ | ✓ | The [assembled document](#the-assembled-document), or the YARA text |
-| `source_id` | ✓ | ✓ | The tenant's `source_id` |
+| `source_id` | ✓ | ✓ | The tenant's [source id of the kind](#tenant-setup) |
 | `enabled` | ✓ | — | `false` under `DISABLEMENT`, else `true` |
 | `global_state`, `block_on_agent`, `quarantine_on_agent` | ✓ | ✓ | The [action table](#action-maturity-and-confidence), or disabled |
 | `hl_status` | ✓ | ✓ | The [maturity table](#action-maturity-and-confidence) |
@@ -395,7 +410,7 @@ A pull or merge request deploys to a staging tenant like any run. HarfangLab nee
 2. A `404` with a string `detail` is not found, as [Deploy](#deploy) reads it. Not found on both endpoints counts as deleted. Any other failed read fails the binding.
 3. A `200` goes to the ownership check. When it passes, `DELETE {url}/api/data/threat_intelligence/<kind>/<id>/` on the endpoint that answered. A `2xx` is deleted; a `404` with a string `detail` counts as deleted. Any other answer is `staging_retire_failed` (error, exit 1) and keeps the binding, with the closed change in its list, so the next run retries ([deployment state](../deployment-state.md#closed-without-merging)).
 
-**Ownership before delete.** The id is the bare uuid, so it is not namespaced. Deploy sends the tenant `source_id` with every rule ([Deploy](#deploy)). Retire MUST delete only a rule whose id is the record's `object_uuid` and whose source is the tenant's `source_id`. A rule that answers another source, or none, is never deleted: retire leaves the rule, removes this record's binding, and logs `staging_retired` as left, with a message that the object was not proven opentide's. This is the strongest check the spec supports, because deploy writes no other opentide marker into a HarfangLab rule.
+**Ownership before delete.** The id is the bare uuid, so it is not namespaced. Deploy sends the tenant's [source id of the rule's kind](#tenant-setup) with every rule. Retire MUST delete only a rule whose id is the record's `object_uuid` and whose source is the tenant's source of its kind: `sigma_source_id` (or the deprecated `source_id`) for a Sigma rule, and `yara_source_id` (or `source_id`) for a YARA rule ([tenant setup](#tenant-setup)). A rule that answers another source, or none, is never deleted: retire leaves the rule, removes this record's binding, and logs `staging_retired` as left, with a message that the object was not proven opentide's. This is the strongest check the spec supports, because deploy writes no other opentide marker into a HarfangLab rule.
 
 **Not verified.** The read's member that holds the source and its form (the spec lists the form of `source_id` as unverified in the [drift read-back](#drift-read-back)): if the answer carries no such member, or it differs in form, retire deletes nothing and reports the rule as not proven, which is the safe failure; that a route `404` carrying `detail` reads as not found (the spec says it cannot be told apart), so a wrong route can read as deleted; the `DELETE` answer for each kind. No live HarfangLab tenant has been run through a retire.
 
@@ -424,7 +439,7 @@ A pull or merge request deploys to a staging tenant like any run. HarfangLab nee
 | `harfanglab_yara_unreadable` | warning | The token may not read YARA files: a deploy of YARA rules with it is refused. |
 | `harfanglab_write_unconfirmed` | warning | The token's permission to create rules of a kind is not confirmed by that endpoint's `OPTIONS` answer. |
 
-The token's user needs a role that may read, create, update, and delete Sigma rules and YARA files, and read the telemetry for `opentide query`. HarfangLab 6.3's names for those permissions are not yet confirmed on a tenant, nor that it answers `OPTIONS` with Django REST Framework metadata; if it does not, a `2xx`, or a `4xx` other than `401`, without the metadata is the warning `harfanglab_write_unconfirmed`, not a failure. A check of each source a tenant setup names waits for separate Sigma and YARA source ids ([opentidehq/opentide#4207](https://github.com/opentidehq/opentide/issues/4207)).
+The token's user needs a role that may read, create, update, and delete Sigma rules and YARA files, and read the telemetry for `opentide query`. HarfangLab 6.3's names for those permissions are not yet confirmed on a tenant, nor that it answers `OPTIONS` with Django REST Framework metadata; if it does not, a `2xx`, or a `4xx` other than `401`, without the metadata is the warning `harfanglab_write_unconfirmed`, not a failure. This section specifies no check of the sources a [tenant setup](#tenant-setup) names.
 
 ### Drift read-back
 
@@ -433,8 +448,17 @@ How [drift](../drift.md) reads a rule back. It only reads.
 - **Endpoint.** `GET {url}/api/data/threat_intelligence/SigmaRule/{uuid}/` or `YaraFile/{uuid}/`.
 - **Answer.** A JSON object, the written members under the write's names. A YARA file is expected as its dry-run body has it.
 - **`hl_status` promoted by HarfangLab.** HarfangLab promotes a testing rule to stable by itself. A Sigma rule whose body sends `hl_status: testing` and that the tenant holds as `stable` MUST NOT be a difference; it is `in_sync` on that member. Every other `hl_status` held against the one sent is a difference, `stable` sent and `testing` held included. Fixtures `sigma_hl_status_promoted_to_stable` and `sigma_hl_status_demoted_to_testing` ([RFC 0043](../../rfcs/0043-harfanglab-rule-block-corrections.md), [opentide#4215](https://github.com/opentidehq/opentide/issues/4215)).
+- **Compared members.** Per kind. A member outside the kind's list never causes a difference, so a YARA file's `enabled`, which a YARA body does not send, is never compared.
+
+  | Kind | Members compared |
+  |------|------------------|
+  | Sigma | `name`, `content`, `source_id`, `enabled`, `global_state`, `hl_status`, `block_on_agent`, `quarantine_on_agent`, `rule_confidence_override`, `rule_level_override` |
+  | YARA | the same without `enabled` |
+
+- **`content`.** Compared without the newlines that end it, on both sides, so a tenant that strips a final newline is not drift: that stripping was observed live on a HarfangLab 6.3.25 tenant ([opentide#4208](https://github.com/opentidehq/opentide/issues/4208)). A newline here is U+000A and nothing else: a CRLF is not normalised, so a carriage return left at the end, or inside the text, is a difference, as is any other change, a trailing space included.
+- **Null and missing.** A null member and a missing one are the same. The two override members, `rule_confidence_override` and `rule_level_override`, which the body leaves out when the rule sets none, are never a difference when the body leaves them out, whatever the tenant holds. Any other member the body leaves out or sends null MUST be missing or null on the tenant. A member the body sends and the tenant does not hold is a difference. A value that is not null, a boolean, a text, or a whole number is a difference.
 - **Not found.** A `404` with a JSON `detail` is `missing`. A route `404` answers the same way, so a wrong route reads every rule `missing`. That is never in sync for a rule that deploys, or for a Sigma rule under `DISABLEMENT`, which a disable of an absent rule creates. A YARA file under `DISABLEMENT` is never created ([Deploy](#deploy)); today's deploy still `POST`s one after a 404, and [opentide#4194](https://github.com/opentidehq/opentide/issues/4194) implements the rule. Any other `404` is `not_reached`.
-- **Unverified.** The read member names; whether `YaraFile` answers `enabled`, which a YARA body does not send; the members HarfangLab writes (`id`, `creation_date`, `last_update`, `hits`, `rule_level`); the form of `source_id`.
+- **Unverified.** The read member names; that the final newline is stripped from a YARA `content` as well (the live observation names no kind); that a `YaraFile` holds `block_on_agent` and `quarantine_on_agent` as written and does not let `enabled` change. The `YaraFile` members are documentation-derived and unconfirmed ([#4209](https://github.com/opentidehq/opentide/issues/4209)). Also unverified: the members HarfangLab writes (`id`, `creation_date`, `last_update`, `hits`, `rule_level`), and the form of `source_id`.
 
 #### Write-back
 
@@ -473,6 +497,7 @@ The fixtures of this read-back are synthetic: no recorded HarfangLab answer exis
 | `confidence` | `Moderate` (no `rule_confidence_override` is sent) |
 | `action` | `Alert` |
 | Sigma level / YARA score | from `response.alert_severity`, else medium / 50 (no `rule_level_override` is sent) |
+| Sigma and YARA source id | the deprecated `source_id` setup key, else the deploy fails |
 | Rule id | `metadata.uuid` |
 
 ## Examples
@@ -627,3 +652,4 @@ Fixtures: [fixtures/platforms/harfanglab-sigma.yaml](../../fixtures/platforms/ha
 | 1.13 | 2026-12-22 | Request bodies, aligned with HarfangLab 6.3 ([epic opentidehq/opentide#4227](https://github.com/opentidehq/opentide/issues/4227)): no `overwrite` in any body ([#4192](https://github.com/opentidehq/opentide/issues/4192)); a YARA file sends `block_on_agent` and `quarantine_on_agent` from `action`, and `DISABLEMENT` disables both kinds with both flags off, where a YARA file kept its `action` ([#4195](https://github.com/opentidehq/opentide/issues/4195)); `rule_confidence_override` and `rule_level_override` only when the author sets them ([#4210](https://github.com/opentidehq/opentide/issues/4210)); the Sigma document carries `references`, `date`, and `modified` ([#4218](https://github.com/opentidehq/opentide/issues/4218)). The write's answer: deployed only when its first `status` entry, or the rule echoed back, says stored ([#4193](https://github.com/opentidehq/opentide/issues/4193)). Write-back: `global_state` (with the flags that follow it), `hl_status`, `rule_confidence_override` and `rule_level_override` map back to `action`, `maturity`, `confidence` and `response.alert_severity`, except a setting the `content` carries, which is refused (`derived_field`), with reverse fixtures ([#4243](https://github.com/opentidehq/opentide/issues/4243)). Schema id unchanged. |
 | 1.14 | 2026-12-22 | HarfangLab 6.3 rule block corrections ([RFC 0043](../../rfcs/0043-harfanglab-rule-block-corrections.md), epic [opentide#4227](https://github.com/opentidehq/opentide/issues/4227)). Sigma: OR groups, an optional `group` on selections (`harfanglab_sigma_group_mixed`), with deploy now refusing `sigma_duplicate_key`, which it deployed before by keeping the last entry ([opentide#4204](https://github.com/opentidehq/opentide/issues/4204)); `logsource.service`, with `category` optional beside it, four named [services](#services) (their spellings unverified), and `event_data.` and `user_data.` fields ([opentide#4205](https://github.com/opentidehq/opentide/issues/4205)); an empty `group` or `service` is `harfanglab_sigma_empty`; a Sigma rule name of at most 100 characters (`harfanglab_sigma_name`, [opentide#4219](https://github.com/opentidehq/opentide/issues/4219)); a selection `value` takes `null` and lists of strings, numbers, and `null`, and a decimal in a comparison is [sigma-1.0](../languages/sigma-1.0.md)'s `sigma_comparison_decimal` ([opentide#4220](https://github.com/opentidehq/opentide/issues/4220)). A text correction: a list `value` no longer names booleans, which earlier versions listed and the opentide model never took. YARA: decomposed YARA takes several `os` (`harfanglab_yara_os`; the comma-joined meta line unverified), an integer `score` from 0 to 100 (`harfanglab_yara_score`), and no `strings` ([opentide#4222](https://github.com/opentidehq/opentide/issues/4222)). The advisory `harfanglab_block_not_stable`, and drift no longer reports a rule HarfangLab promoted from testing to stable ([opentide#4215](https://github.com/opentidehq/opentide/issues/4215)). New refusals: a Sigma rule name over 100 characters, which the tenant refused already; a duplicate key at deploy, which `validate` already refused; an empty `group` or `service`. Schema id unchanged. |
 | 1.15 | 2026-12-22 | [Doctor](#doctor): `opentide doctor --live` reads one Sigma rule for `connectivity`; `tenant_setup` reads one YARA file first (refused: the warning `harfanglab_yara_unreadable`), then each endpoint's `OPTIONS` answer, Sigma rules first, never a write (no `POST` action, or another status than `5xx` or `401`: the warning `harfanglab_write_unconfirmed`; `5xx` or `401`: the check fails) ([opentidehq/opentide#4217](https://github.com/opentidehq/opentide/issues/4217)). Schema id unchanged. |
+| 1.16 | 2026-12-22 | [RFC 0042](../../rfcs/0042-harfanglab-sources-and-yara-ids.md) (draft; [opentidehq/opentide#4227](https://github.com/opentidehq/opentide/issues/4227)). Tenant setup: `sigma_source_id` and `yara_source_id`, one kind's source id never sent with the other ([opentide#4207](https://github.com/opentidehq/opentide/issues/4207)); `source_id` is deprecated (`harfanglab_source_id_deprecated`). **Breaking:** a kind with no source fails `compile_missing_field` (a `DELETION` never does). Drift compares each kind's own members (a YARA file's `enabled` never), and `content` without its final newlines; only the two overrides may be left out of a body without counting (a newline is U+000A; the stripping observed live, [opentide#4208](https://github.com/opentidehq/opentide/issues/4208); what rests on a `YaraFile`'s members is documentation-derived and unconfirmed). Schema id unchanged. |
