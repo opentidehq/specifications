@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## language-sigma 1.2
+
+- Two valid fixtures of the `harfanglab` dialect ([specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md), from the review of 1.1, [opentidehq/opentide#4227](https://github.com/opentidehq/opentide/issues/4227)): `fixtures/languages/sigma/valid/upper-case-keywords.harfanglab.sigma`, upper-case `AND` and `OR` between operands, clean under `harfanglab` (pySigma refuses it, so the fixtures paragraph names it as the one valid fixture pySigma does not load); and `fixtures/languages/sigma/valid/comparison-integer.harfanglab.sigma`, an integer with `gt` and `lte`, which is never `sigma_comparison_decimal`. No code, rule or schema id changes.
+
 ## validation 1.38
 
 - The Sigma code `sigma_comparison_decimal` joins [language diagnostics](specs/validation.md#language-diagnostics) ([language-sigma 1.1](specs/languages/sigma-1.0.md), [opentidehq/opentide#4220](https://github.com/opentidehq/opentide/issues/4220)): an error under the `harfanglab` dialect. No constraint code is added.
