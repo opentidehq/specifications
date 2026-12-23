@@ -7,6 +7,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Erratum (opentidehq/opentide#4575), two ways a pull-request run forgot a Sysdig rule it left on the staging tenant ([specs/deployment-state.md](specs/deployment-state.md#inflight-id-record)):
   - A rule renamed again: the rule the run stops binding goes to the record's `duplicates`, unless the run deleted it or found it gone. A later run of the same rule may take it back by its marker, a production run included when another change's run took the record's binding.
   - A run that deleted a rule the shard of a `PREVIEW`-only tenant still binds keeps `replaces` in the record while the shard binds it, so a renamed tuning is not created again. The same for a tuning found gone.
+  - The fold never displaces a rule production took back, and `staging_cleanup` leaves one that production is about to take back.
 
 ## platform-carbon-black-cloud 1.10
 
