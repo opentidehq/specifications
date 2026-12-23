@@ -1,6 +1,6 @@
 ---
 spec: language-sigma
-version: "1.9"
+version: "1.10"
 schema_id: null
 status: normative
 supersedes: null
@@ -71,6 +71,8 @@ The file is UTF-8. A byte-order mark at the start is ignored. Line feed and carr
 | Block scalars | `\|` (literal) and `>` (folded), with chomping (`-`, `+`) and indentation indicators. |
 | Anchors, aliases, tags | `&name`, `*name`, `!tag`, `!!tag`. Parsed and kept in the tree; see [Requirements](#requirements). |
 | Keys | A scalar. An explicit key (`? key`) and a non-scalar key are `sigma_parse_error`. |
+
+A value's text is the one YAML loads, and every check reads that text: a quoted scalar's with its escapes read, a plain or quoted scalar's over several lines folded, and a block scalar's without its indentation, folded where its header says so, and with the last line breaks its header keeps. So `cidr: |-` with `10.0.0.0/8` under it is the network, and `cidr: |` is `sigma_invalid_cidr`, since its text ends in a line break, which pySigma refuses too.
 
 A plain scalar's type is the one PyYAML's `safe_load` gives it, which is what pySigma reads: null (`null`, `~`, empty), boolean (`true` and `false` in the three YAML spellings, and the YAML 1.1 words `yes`, `no`, `on`, `off`), integer, float, timestamp (`2024-01-31`), else string. A quoted scalar is a string, unless a tag types it: a standard tag gives a scalar its type, quoted or not (`!!int '5'` is a number, `!!str 5` a string). The type decides what [modifiers](#value-modifiers) accept: `'5'` is a string and `5` a number.
 
@@ -279,6 +281,9 @@ What pySigma refuses and the engine does not report yet:
 - Outside a search: `!!binary` data that is not base64, a decimal of more than 4,300 digits, a base 60 float too large to compute, and `!!omap` or `!!pairs` on a list of anything but one-key maps.
 - `!!set`, as such, on the document, a `logsource`, a `correlation`, its `condition`, or an item of `related`.
 - The tags of a document with a `%TAG` directive.
+- A block scalar whose first line of text is indented less than a blank line before it: PyYAML ends the scalar there and cannot read the document, and the engine reads on.
+
+One more exception is not tied to a code: PyYAML takes the characters U+0085, U+2028, and U+2029 for line breaks, as YAML 1.1 does, and the engine reads them as text, as YAML 1.2 does. So an unquoted `cidr: 10.0.0.0/8` with one of them after it is `sigma_invalid_cidr`, and pySigma loads it.
 
 Under `harfanglab` the engine follows HarfangLab's tenant, and pySigma has no dialect:
 
@@ -487,3 +492,4 @@ Fixtures: [fixtures/languages/sigma/valid/](../../fixtures/languages/sigma/valid
 | 1.7 | 2026-12-23 | `sigma_modifier_combination` names every modifier that takes a string, with a number, a boolean, or a null ([opentidehq/opentide#4529](https://github.com/opentidehq/opentide/issues/4529)): `cidr: 10`, `contains: null`. The [value modifiers](#value-modifiers) table already said they take a string and pySigma refuses the rest, but the code's row listed only a number under four of them. One beside `exists`, a comparison, or a time modifier is an error whatever the value: pySigma refuses every such pair. No code is added. |
 | 1.8 | 2026-12-23 | Values pySigma cannot load or compare are the error `sigma_attribute_type` ([opentidehq/opentide#4529](https://github.com/opentidehq/opentide/issues/4529)): an unquoted date, a number past the largest float, or `!!binary` data in a search; and, anywhere in the document, a value that is a date the calendar does not have or a radix without digits, and a tag YAML does not know or that does not fit. A standard tag types a quoted scalar too. An IPv6 zone id in `cidr` stays the error `sigma_invalid_cidr`, now a named exception to pySigma, as are a null and a mixed list as a search identifier's value and a merge key in a search. What pySigma refuses and the engine does not report yet is listed. No code is added or removed. |
 | 1.9 | 2026-12-23 | Two invalid fixtures of the `harfanglab` dialect, for exceptions 1.8 named: `sigma_attribute_type.harfanglab.sigma` (a search identifier with no value) and `sigma_invalid_cidr.harfanglab.sigma` (an IPv6 zone id). pySigma loads both. No code or rule changes. |
+| 1.10 | 2026-12-23 | States what was left unsaid ([opentidehq/opentide#4529](https://github.com/opentidehq/opentide/issues/4529)): a value's text is the one YAML loads, so a block scalar is checked without its indentation and with the line breaks its header keeps. Two more differences from pySigma are listed, a block scalar that starts with a wider blank line, and U+0085, U+2028, and U+2029. No code or rule changes. |
