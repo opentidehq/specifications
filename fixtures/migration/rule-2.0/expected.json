@@ -1,0 +1,20 @@
+{
+  "_comment": "Written by hand from specs/objects/rule-2.0.md#migration. `reported`: the 1.x paths the migration reports for a file it writes. `needs_person`: the 1.x path that stops it.",
+  "reported": {
+    "complete.yaml": [
+      "configurations.sentinel.contributors",
+      "file",
+      "response.procedure.containment",
+      "severity"
+    ],
+    "no-response.yaml": [
+      "status"
+    ]
+  },
+  "needs_person": {
+    "both-dicts.yaml": "platforms.splunk",
+    "elastic-language.yaml": "response.procedure.searches[0].language",
+    "placeholder-text.yaml": "response.procedure.searches[0].query",
+    "unknown-system.yaml": "response.procedure.searches[0].system"
+  }
+}

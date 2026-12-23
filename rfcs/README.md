@@ -28,7 +28,7 @@ An RFC that adds or reworks a platform also follows the [platform-rfc skill](htt
 | [0009](0009-machine-readable-vocabulary-contract.md) | A machine-readable vocabulary contract | accepted |
 | [0010](0010-deployment-external-ids.md) | Deployment external ids | accepted |
 | [0011](0011-signal-reuse.md) | Signal reuse across detection objectives | accepted |
-| [0012](0012-rule-document-shape.md) | Rules should read like the other objects | draft |
+| [0012](0012-rule-document-shape.md) | Rules should read like the other objects | accepted |
 | [0013](0013-visibility-logsource-is-a-dataset.md) | A log source is a dataset, with its columns | accepted |
 | [0014](0014-sysdig-falco-platform.md) | Sysdig Secure and Falco detection platform | accepted |
 | [0015](0015-yara-language.md) | One YARA language across detection platforms | accepted |

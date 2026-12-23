@@ -165,6 +165,14 @@ def _check_fixtures() -> list[str]:
         FIXTURES / "valid" / "rule-1.0.yaml",
         FIXTURES / "valid" / "rule-1.1.yaml",
         FIXTURES / "valid" / "rule-1.1-unreviewed.yaml",
+        FIXTURES / "valid" / "rule-2.0.yaml",
+        FIXTURES / "valid" / "rule-2.0-minimal.yaml",
+        FIXTURES / "valid" / "rule-2.0-draft.yaml",
+        FIXTURES / "valid" / "rule-2.0-searches.yaml",
+        FIXTURES / "valid" / "rule-2.0-payload-severity.yaml",
+        FIXTURES / "cross-object" / "rule-2.0-signals" / "expected.json",
+        FIXTURES / "migration" / "rule-2.0" / "expected.json",
+        FIXTURES / "rendering" / "rule-2.0.analysis.md",
         FIXTURES / "invalid" / "rule-reviewed-bad-date.yaml",
         FIXTURES / "invalid" / "rule-1.0-reviewed.yaml",
         FIXTURES / "valid" / "rule-elastic-1.0.yaml",
@@ -383,6 +391,16 @@ def _validate_rule_pins(path: Path, doc: dict) -> list[str]:
             continue
         if pins.get("techniques") != "att&ck::1.2":
             errors.append(f"{path}: [{section}] must pin techniques = 'att&ck::1.2'")
+    # rule::2.0 holds its content in `rule` (RFC 0012): the 1.x paths do not exist there.
+    pins = doc.get("rule::2.0")
+    if not isinstance(pins, dict):
+        errors.append(f"{path}: missing [rule::2.0]")
+        return errors
+    if pins.get("rule.mitre_attack") != "att&ck::1.2":
+        errors.append(f"{path}: [rule::2.0] must pin rule.mitre_attack = 'att&ck::1.2'")
+    for key in pins:
+        if not key.startswith(("metadata.", "rule.")):
+            errors.append(f"{path}: [rule::2.0] pins {key!r}, which is not a path of a rule::2.0 document")
     return errors
 
 

@@ -122,6 +122,7 @@ Shared block fields and the capability matrix are in [platforms/index.md](../pla
 ## Relationships
 
 - [metadata.md](../metadata.md) — identity and schema routing
+- [rule-2.0.md](rule-2.0.md): the next major revision, with the content in one `rule` block. No opentide release registers it yet. This revision stays valid and is not deprecated
 - [rule-1.1.md](rule-1.1.md) — minor revision with optional `metadata.reviewed`. This revision does not define that field and MUST reject it.
 - [objective-1.0.md](objective-1.0.md) — linked via `detection_model` (the objective, or one of its signals)
 - [objective-1.1.md](objective-1.1.md) — same link; `reuse` bindings add indirect coverage
@@ -202,6 +203,7 @@ configurations:
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.0 | 2026-12-23 | Relationships: [`rule::2.0`](rule-2.0.md) is specified. This revision is unchanged, stays normative and is not deprecated ([RFC 0012](../../rfcs/0012-rule-document-shape.md), [specifications#24](https://github.com/opentidehq/specifications/issues/24)). |
 | 1.0 | 2026-12-23 | A `searches[]` entry with `system: crowdstrike` is CQL ([crowdstrike-1.0](../platforms/crowdstrike-1.0.md#query-language) 1.6, [specifications#69](https://github.com/opentidehq/specifications/issues/69)), and one with `system: carbon_black_cloud` is Lucene, a process search ([carbon-black-cloud-1.0](../platforms/carbon-black-cloud-1.0.md#query-language) 1.9, [specifications#70](https://github.com/opentidehq/specifications/issues/70)), as opentide checks and runs them. Clarification, no field change: `schema_id` stays `rule::1.0`. |
 | 1.0 | 2026-12-22 | `metadata.uuid` is a UUID of any version from 1 to 8, never nil or max ([metadata](../metadata.md) 1.3, [opentidehq/opentide#4225](https://github.com/opentidehq/opentide/issues/4225)). Relaxes a requirement, no field change: `schema_id` stays `rule::1.0`. |
 | 1.0 | 2026-12-19 | A `searches[]` entry with `system: sentinel_one` is PowerQuery, the language of `opentide query --platform sentinel_one`; the rule queries of the SentinelOne block are [S1QL 2.0](../languages/s1ql-1.0.md) ([RFC 0035](../../rfcs/0035-sentinelone-s1ql-language.md), [specifications#67](https://github.com/opentidehq/specifications/issues/67)). Clarification, no field change: the frontmatter `version` is the schema revision and does not change, and `schema_id` stays `rule::1.0`. |

@@ -27,6 +27,7 @@
     "specs/objects/objective-1.1",
     "specs/objects/rule-1.0",
     "specs/objects/rule-1.1",
+    "specs/objects/rule-2.0",
     "specs/objects/falco-1.0",
     "---Platforms---",
     "specs/platforms",

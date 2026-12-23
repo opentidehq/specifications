@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.47"
+version: "1.48"
 schema_id: null
 status: normative
 supersedes: null
@@ -96,6 +96,32 @@ A Splunk rule's query is then checked against its tenants' macros: each backtick
 | `duplicate_id` | id-uniqueness | an identifier (an object's `metadata.uuid`, a signal definition's `uuid`) was already used earlier in index order: families `threat`, `objective`, `rule`, then paths in byte order, then `metadata.uuid` before definitions in list order | `objective.signals[i].uuid`, `metadata.uuid` |
 
 Bindings resolve against the full workspace index in every scope, and their codes are reported on the binding objective. Every UUID comparison ignores case, ASCII letters only, and never trims: a UUID with blanks around it (a quoted scalar) names nothing. The same holds for every reference (`detection_model`, `objective.threats[]`, `threat.chaining[].vector`) and for `id-uniqueness`. Paths count list positions from 0; `--json` gives them as `field_path` arrays. [fixtures/cross-object/signal-reuse/](../fixtures/cross-object/signal-reuse/) holds two workspaces with the expected diagnostics.
+
+### Rule document shape (`rule::2.0`)
+
+[rule-2.0](objects/rule-2.0.md#validation-codes) defines these codes, with their exact conditions and paths. They are reported by the `schema` check. The last three rows need the workspace index or the configuration, and read the full index in every scope.
+
+| Code | Severity | What it finds |
+|------|----------|---------------|
+| `rule_legacy_key` | error | a `rule::1.x` key on a `rule::2.0` document: `configurations`, `platforms` and the other old root keys, or `contributors` on a block |
+| `rule_body_requires_2_0` | error | a `rule` block on a `rule::1.x` document |
+| `rule_platform_unknown` | error | a name that is no platform, in `rule.detection`, a `platforms` list or a search |
+| `rule_block_schema` | error | a block's `schema` that is not a canonical identifier of its platform |
+| `invalid_uuid`, `rule_signal_duplicate` | error | an entry of `rule.signals` that is no UUID, or is listed twice |
+| `false_positive_duplicate`, `blind_spot_duplicate` | error | a repeated `name` in `rule.fidelity` |
+| `empty_analysis`, `empty_analysis_step`, `empty_verdicts` | error | a part of `rule.analysis` that says nothing |
+| `analysis_question_duplicate`, `search_name_duplicate` | error | a repeated question, or a repeated name of a search |
+| `unknown_false_positive` | error | a step that names no false positive of the rule |
+| `search_language` | error | a `language` missing on `elastic`, or set where the platform has one language |
+| `search_not_runnable` | warning | a search on a platform with no search language |
+| `search_parameter_name`, `search_parameter_undeclared`, `search_placeholder_position` | error | a parameter or a placeholder that cannot be replaced safely |
+| `search_parameter_unused` | warning | a parameter no placeholder uses |
+| `search_window` | error | a `window` that is not a time range |
+| `invalid_ref` | error | needs the workspace: an entry of `rule.signals` or `covered_by` that names nothing it may name |
+| `signal_covered_by_objective` | info | needs the workspace: a signal listed beside an objective that holds it |
+| `search_platform_not_enabled` | warning | needs the configuration: a search on a platform the workspace has not enabled |
+
+A document has one shape: `rule_legacy_key` replaces the unknown-key error of the same key, and the content under a legacy key is not checked. The payload codes of the platform specs apply unchanged, at `rule.detection.<platform>` paths. In the release that registers `rule::2.0`, `rule_revision_superseded` (info, off in CI output) MAY tell that a `rule::1.x` file has a newer revision ([versioning](versioning.md#superseded-and-deprecated)). `rule::1.0` and `rule::1.1` get no deprecation warning.
 
 ### Drift policy
 
@@ -231,6 +257,25 @@ This repository’s CI (`scripts/object_fixtures.py`) is **not** `opentide valid
 | [fixtures/invalid/rule-missing-metadata.yaml](../fixtures/invalid/rule-missing-metadata.yaml) | `missing_metadata` |
 | [fixtures/invalid/rule-reviewed-bad-date.yaml](../fixtures/invalid/rule-reviewed-bad-date.yaml) | `invalid_reviewed` |
 | [fixtures/invalid/rule-1.0-reviewed.yaml](../fixtures/invalid/rule-1.0-reviewed.yaml) | `reviewed_not_in_schema` |
+| [fixtures/invalid/rule-2.0-configurations.yaml](../fixtures/invalid/rule-2.0-configurations.yaml) | `rule_legacy_key` |
+| [fixtures/invalid/rule-2.0-platforms.yaml](../fixtures/invalid/rule-2.0-platforms.yaml) | `rule_legacy_key` |
+| [fixtures/invalid/rule-2.0-root-keys.yaml](../fixtures/invalid/rule-2.0-root-keys.yaml) | `rule_legacy_key` |
+| [fixtures/invalid/rule-2.0-legacy-body.yaml](../fixtures/invalid/rule-2.0-legacy-body.yaml) | `rule_legacy_key` |
+| [fixtures/invalid/rule-2.0-missing-body.yaml](../fixtures/invalid/rule-2.0-missing-body.yaml) | `missing_field` |
+| [fixtures/invalid/rule-1.1-rule-body.yaml](../fixtures/invalid/rule-1.1-rule-body.yaml) | `rule_body_requires_2_0` |
+| [fixtures/invalid/rule-2.0-platform-unknown.yaml](../fixtures/invalid/rule-2.0-platform-unknown.yaml) | `rule_platform_unknown` |
+| [fixtures/invalid/rule-2.0-platform-on-rule.yaml](../fixtures/invalid/rule-2.0-platform-on-rule.yaml) | `unknown_key` |
+| [fixtures/invalid/rule-2.0-block-no-status.yaml](../fixtures/invalid/rule-2.0-block-no-status.yaml) | `missing_field` |
+| [fixtures/invalid/rule-2.0-block-no-alert-severity.yaml](../fixtures/invalid/rule-2.0-block-no-alert-severity.yaml) | `missing_field` |
+| [fixtures/invalid/rule-2.0-block-contributors.yaml](../fixtures/invalid/rule-2.0-block-contributors.yaml) | `rule_legacy_key` |
+| [fixtures/invalid/rule-2.0-block-schema.yaml](../fixtures/invalid/rule-2.0-block-schema.yaml) | `rule_block_schema` |
+| [fixtures/invalid/rule-2.0-contract.yaml](../fixtures/invalid/rule-2.0-contract.yaml) | `unknown_key` |
+| [fixtures/invalid/rule-2.0-signals.yaml](../fixtures/invalid/rule-2.0-signals.yaml) | `rule_signal_duplicate` |
+| [fixtures/invalid/rule-2.0-fidelity.yaml](../fixtures/invalid/rule-2.0-fidelity.yaml) | `false_positive_duplicate` |
+| [fixtures/invalid/rule-2.0-analysis.yaml](../fixtures/invalid/rule-2.0-analysis.yaml) | `empty_analysis_step` |
+| [fixtures/invalid/rule-2.0-empty-analysis.yaml](../fixtures/invalid/rule-2.0-empty-analysis.yaml) | `empty_analysis` |
+| [fixtures/invalid/rule-2.0-searches.yaml](../fixtures/invalid/rule-2.0-searches.yaml) | `search_language` |
+| [fixtures/invalid/rule-2.0-search-query.yaml](../fixtures/invalid/rule-2.0-search-query.yaml) | `exabeam_parse_error` |
 | [fixtures/invalid/objective-no-signals.yaml](../fixtures/invalid/objective-no-signals.yaml) | `empty_signals` |
 | [fixtures/invalid/objective-signal-entry-mixed.yaml](../fixtures/invalid/objective-signal-entry-mixed.yaml) | `signal_entry_mixed` |
 | [fixtures/invalid/objective-signal-bad-uuid.yaml](../fixtures/invalid/objective-signal-bad-uuid.yaml) | `invalid_uuid` |
@@ -390,6 +435,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 | Fixture | Expected result |
 |---------|-----------------|
 | [fixtures/valid/rule-1.0.yaml](../fixtures/valid/rule-1.0.yaml) | Passes `uuid-format` + `schema` (`opentide validate`) |
+| [fixtures/valid/rule-2.0.yaml](../fixtures/valid/rule-2.0.yaml) | Passes `uuid-format` and `schema` once a release registers `rule::2.0`; `unknown_schema` before |
 | [fixtures/valid/threat-1.0.yaml](../fixtures/valid/threat-1.0.yaml) | Passes `threat::1.0` lists (`impact`, `leverage`) and `list[ThreatActor]` |
 | [fixtures/invalid/rule-bad-uuid.yaml](../fixtures/invalid/rule-bad-uuid.yaml) | Fails `uuid-format` (`opentide validate`); checker code `invalid_uuid` |
 | [fixtures/invalid/rule-nil-uuid.yaml](../fixtures/invalid/rule-nil-uuid.yaml) | The nil UUID on a rule: fails `uuid-format`; checker code `invalid_uuid` |
@@ -407,6 +453,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.48 | 2026-12-23 | [Rule document shape](#rule-document-shape-rule20): the codes of [`rule::2.0`](objects/rule-2.0.md), with their fixtures. The fixture checker applies those one document shows; `scripts/test_rfc_0012.py` holds a reference reading of the others ([RFC 0012](../rfcs/0012-rule-document-shape.md), [specifications#24](https://github.com/opentidehq/specifications/issues/24)). |
 | 1.47 | 2026-12-23 | The warning `yara_engine_version` joins [language diagnostics](#language-diagnostics), and `harfanglab_yara_context` takes `process`, `thread`, and `file.pdf` ([yara-1.0](languages/yara-1.0.md#engine-versions) 1.7, [harfanglab-1.0](platforms/harfanglab-1.0.md#yara-profile) 1.26, [opentidehq/opentide#4214](https://github.com/opentidehq/opentide/issues/4214), [opentidehq/opentide#4211](https://github.com/opentidehq/opentide/issues/4211)). [sigma-1.0](languages/sigma-1.0.md) is normative. |
 | 1.46 | 2026-12-23 | [Query validation](#query-validation) and [language diagnostics](#language-diagnostics) name CrowdStrike CQL and Carbon Black Cloud Lucene among the languages checked offline, for rules and hunts, as opentide ships them ([specifications#69](https://github.com/opentidehq/specifications/issues/69), [specifications#70](https://github.com/opentidehq/specifications/issues/70)). `--live` is unchanged: `crowdstrike` stays `supported: false`. |
 | 1.45 | 2026-12-22 | [Platform setup](#platform-setup): a platform's setup errors that read its rules; the first is HarfangLab's `missing_field` for a tenant with no source, or no source of a kind a rule deploys ([harfanglab-1.0](platforms/harfanglab-1.0.md#tenant-setup) 1.22, [opentidehq/opentide#4371](https://github.com/opentidehq/opentide/issues/4371), [opentidehq/opentide#4258](https://github.com/opentidehq/opentide/pull/4258)). No new code. |

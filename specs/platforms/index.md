@@ -1,6 +1,6 @@
 ---
 spec: platforms
-version: "1.29"
+version: "1.30"
 schema_id: null
 status: normative
 supersedes: null
@@ -10,7 +10,7 @@ supersedes: null
 
 ## Summary
 
-opentide ships fourteen detection platform integrations. Each platform has bundled TOML configuration, a deployer, an optional query validator, and a typed rule block under `configurations.<platform>`.
+opentide ships fourteen detection platform integrations. Each platform has bundled TOML configuration, a deployer, an optional query validator, and a typed rule block: under `configurations.<platform>` in a `rule::1.x` document, and under `rule.detection.<platform>` in a [`rule::2.0`](../objects/rule-2.0.md) one.
 
 The block's schema identifier is `platform::<identifier>::1.0`. This page is the capability matrix and the shared block. The field contract for each block is its own spec:
 
@@ -146,7 +146,33 @@ Every block includes these fields. Platform specs do not repeat them except wher
 | `tenants` | `tenants` | list[string] | optional | null | Tenant names this block targets. Empty or omitted means every tenant the run reaches. |
 | `contributors` | `contributors` | list[string] | optional | null | People credited on the platform rule. CrowdStrike joins them into the rule comment. |
 
+These fields are those of a `rule::1.x` document. On `rule::2.0` the envelope is defined in [rule-2.0](../objects/rule-2.0.md#platform-block): it adds the required `alert_severity`, has no `contributors`, and refuses a legacy `schema`.
+
 `schema` is the YAML key. The model field is `platform_schema` because `schema` would collide with the base model's schema method.
+
+### Where a rule revision puts each field
+
+A platform's payload is the same in every rule revision, and so is its schema identifier. What differs is where the rule holds the block and the fields the block falls back to. The platform specs, and the other specs that read a rule ([deployment](../deployment.md), [modifiers](../modifiers.md), [drift](../drift.md), [backtest](../backtest.md), [sharing](../sharing.md), [validation](../validation.md)), name the `rule::1.x` paths. For a `rule::2.0` document an implementation MUST read them as this table says:
+
+| Written in a spec | On `rule::2.0` |
+|---|---|
+| `configurations.<platform>` | `rule.detection.<platform>`, also in the path of every finding, edit and write-back |
+| `response.alert_severity` | `rule.detection.<platform>.alert_severity`. It is always set, so the default of a platform for a missing one is never used. |
+| the rule's `description` | `rule.description` |
+| the rule's `techniques`, alone or united with the inherited ones | the rule's [resolved techniques](../objects/rule-2.0.md#attck-techniques): its own list, or the inherited ones when it has none. Never the union. |
+| `detection_model` | each entry of `rule.signals` |
+| `response.responders`, `response.playbook` | `rule.analysis.responders`, `rule.analysis.playbook` |
+| `response.procedure`, `response.procedure.analysis` | the [rendered analysis](../objects/rule-2.0.md#rendering-the-analysis) |
+| `response.procedure.searches[]`, its `system` | `rule.analysis.steps[].searches[]`, its `platform` |
+| the block's `contributors` | `metadata.contributors`, then `metadata.author` when there is none |
+| the rule's root `severity` | the [derived severity](../objects/rule-2.0.md#severity) |
+| the rule's root `status` | nothing: only the blocks have one |
+
+- The payload is what is left of a block when the envelope fields are taken off. A platform's model, its constraints and its [modifiers](../modifiers.md) see the same payload in every revision.
+- What is written on a tenant for two documents that say the same thing in two revisions MUST be the same request, marker included. A document's revision MUST NOT appear in it.
+- A field of the platform spec, such as `severity` on Bitdefender, keeps its name, its scale and its precedence over `alert_severity`.
+- **Splunk.** An implementation MAY use the first search of `rule.analysis` with `platform: splunk` as the drilldown of a notable when the block sets no `drilldown.*`, with each placeholder replaced as [rule-2.0](../objects/rule-2.0.md#parameters) requires. The form Splunk's `$field$` tokens need for that is not verified on a tenant, so no implementation is required to.
+- **Splunk macros, Falco macros and lists.** They are configuration of the tenant, not part of a rule, and do not depend on the rule's revision ([splunk-macros-1.0](splunk-macros-1.0.md), [sysdig-falco-1.0](sysdig-falco-1.0.md)).
 
 ### Platform configuration location
 
@@ -244,6 +270,7 @@ Deployers register via `opentide.platforms` entry points. Validators load from `
 ## Relationships
 
 - [rule-1.0.md](../objects/rule-1.0.md) — `configurations` blocks
+- [rule-2.0.md](../objects/rule-2.0.md): `rule.detection` blocks, and the envelope of that revision
 - [configuration.md](../configuration.md) — platform TOML merge
 - [deployment.md](../deployment.md) — `status` strategies
 - [validation.md](../validation.md) — `validate` and `validate query`
@@ -267,6 +294,7 @@ Vocabulary files are not platform configuration. See [configuration.md](../confi
 ## Examples
 
 - Sentinel block on a full rule: [fixtures/valid/rule-1.0.yaml](../../fixtures/valid/rule-1.0.yaml)
+- Blocks of four platforms on `rule::2.0`: [fixtures/valid/rule-2.0-payload-severity.yaml](../../fixtures/valid/rule-2.0-payload-severity.yaml)
 - One minimal block per platform: [fixtures/platforms/](../../fixtures/platforms/)
 
 ## History
@@ -304,3 +332,4 @@ Vocabulary files are not platform configuration. See [configuration.md](../confi
 | 1.27 | 2026-12-22 | HarfangLab: a Sigma rule's `name` is at most 100 characters (`harfanglab_sigma_name`, [harfanglab-1.0](harfanglab-1.0.md) 1.14, [RFC 0043](../../rfcs/0043-harfanglab-rule-block-corrections.md)). |
 | 1.28 | 2026-12-22 | HarfangLab: a YARA file's id is the one the tenant assigns, kept in deployment state; a Sigma rule stays addressed by `metadata.uuid` ([harfanglab-1.0](harfanglab-1.0.md) 1.18, [RFC 0042](../../rfcs/0042-harfanglab-sources-and-yara-ids.md)). |
 | 1.29 | 2026-12-23 | CrowdStrike's detection language is CQL, checked offline; `--live` stays `supported: false` ([crowdstrike-1.0](crowdstrike-1.0.md#query-validation) 1.6, [specifications#69](https://github.com/opentidehq/specifications/issues/69)). Carbon Black Cloud's Lucene is its process search ([carbon-black-cloud-1.0](carbon-black-cloud-1.0.md#query-language) 1.9, [specifications#70](https://github.com/opentidehq/specifications/issues/70)). |
+| 1.30 | 2026-12-23 | [Where a rule revision puts each field](#where-a-rule-revision-puts-each-field): the `rule::1.x` paths the specs name, and what each is on [`rule::2.0`](../objects/rule-2.0.md). Payloads and every `schema_id` are unchanged ([RFC 0012](../../rfcs/0012-rule-document-shape.md), [specifications#24](https://github.com/opentidehq/specifications/issues/24)). |

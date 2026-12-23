@@ -1,6 +1,6 @@
 ---
 spec: modifiers
-version: "1.0"
+version: "1.1"
 schema_id: null
 status: normative
 supersedes: null
@@ -22,7 +22,8 @@ This spec replaces the 1.2.0 `modifications` table and its in-band markers ([RFC
 - Every other fault in a modifier MUST be reported as `modifier_invalid`. A deploy, its dry run, and `validate query --live` MUST refuse to run while a modifier the run reads has a fault.
 - A value MUST be written as given. No string is an operator: the text `x::long` is that text, and `NONE` is the word NONE.
 - An edit's path MUST resolve to a field of the platform block's model. Exception: a plugin platform with no model, whose paths are checked only for shape. The guard and the operations' rules still apply to it.
-- A modifier MUST NOT edit `status`, `enabled`, `flags`, `tenants`, or `schema`.
+- A modifier MUST NOT edit `status`, `enabled`, `flags`, `tenants`, or `schema`, nor `alert_severity` of a [`rule::2.0`](objects/rule-2.0.md#platform-block) block: a severity per tenant is an edit of the payload's own severity field.
+- A modifier's paths are those of the platform's payload, which every rule revision shares, so one modifier applies to rules of every revision. A `rule::2.0` block has no `contributors`: an edit of it is `modifier_invalid_block` for such a rule.
 - `validate` MUST check each rule's block as each tenant receives it, after that tenant's modifiers, and report what the block's model refuses there as `modifier_invalid_block`.
 
 ## Definition
@@ -187,4 +188,5 @@ status = "PRODUCTION"                    # protected field
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.1 | 2026-12-23 | `alert_severity` of a [`rule::2.0`](objects/rule-2.0.md) block is protected; one modifier applies to rules of every revision ([RFC 0012](../rfcs/0012-rule-document-shape.md), [specifications#24](https://github.com/opentidehq/specifications/issues/24)). |
 | 1.0 | 2026-12-10 | Initial spec ([RFC 0026](../rfcs/0026-typed-tenant-modifiers.md)), written after the implementation: [opentide#2677](https://github.com/opentidehq/opentide/pull/2677), merged 2026-12-09. |
