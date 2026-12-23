@@ -389,10 +389,10 @@ Every consumer needs three facts that follow from a module. They are defined her
 | Stands under | The part's rows | Where |
 |---|---|---|
 | `branch` | are one of several ways to an alert | an input of a `union` with others; both sides of a `full` join |
-| `optional` | add to an alert that is raised without them | the right of a `left` join, the left of a `right` one, `apply` with `kind: left`, an aggregate's `where`, a `scalar`, a `fill`'s input |
+| `optional` | add to rows that are there without them | the right of a `left` join, the left of a `right` one, the plan of an `apply` with `kind: left`, an aggregate's `where`, a `scalar`, a `fill`'s input, the input of a `group` without keys whose `on_empty` is or may be `row`, an input of a box whose `rows` is not `each` or `some` |
 | `forbidden` | stop an alert | the right of an `anti` join, a forbidden step, `until` |
 
-Every alert has a row that passed a filter exactly when its position is empty. Every other node adds nothing: a filter below a `group` or on a sequence's step is as strict as one above it. A plan that several `ref`s name has one position for each.
+When a filter's position is empty, no row of `main` is there without a row that passed it: were its predicate always false, `main` would have no rows. A position that is not empty promises nothing either way: a filter on the right of a `left` join is `optional`, also when a later filter asks for the columns it adds. A rule whose `trigger` holds of no rows (`lt`, or `eq` 0) alerts without any, so position says nothing of those alerts. Every other node adds nothing: a filter below a `group` or on a sequence's step is as strict as one above it. A plan that several `ref`s name has one position for each.
 
 A test's **missing outcome in place** is what happens to the row when the tested value is missing: put the test's `missing` in the filter's predicate and evaluate the conjunct of the outermost `all` that holds it. `true` keeps the row; `false` or `unknown` drops it; when it depends on other tests, it is neither.
 
@@ -451,7 +451,7 @@ A module is one JSON object. [`mir.1.0.schema.json`](../schemas/mir.1.0.schema.j
 
 - `once`: names of plans evaluated once. `tokenizers`: names to patterns of one word. `context`: what the lowering read besides the query, as names. `bounds`: [limits no node can state](#limits). Plans MUST NOT refer to themselves, directly or not.
 - `"at": [start, end]` on any node, predicate or term is its span, in bytes of the query's text. `"via"` lists the expansions around it, outermost first: `{"name", "at", "definition"}`. `"written"` MAY hold the operator as written.
-- The **canonical form** leaves out `at`, `via`, `written`, `reason`, and every key that holds the default this spec names, and is serialised by RFC 8785. Two modules are the same when their canonical forms are.
+- The **canonical form** leaves out `at`, `via`, `written`, `reason`, and every key that holds the default this spec names. Keys that are names (of plans, of tokenizers, the `names` of a join) and what a constant holds (`const`, `example`, the `empty` of an aggregate) are kept whatever they are. It is serialised by RFC 8785, except that a number keeps its type and its value, which RFC 8785's doubles would not: an `int` is written in all its digits, and a `real` always with a fraction or an exponent (`1.0`). Two modules are the same when their canonical forms are.
 - A printed form for people is not normative.
 
 A trace is `{"now": time, "events": [{"id", "source", "time", "arrived", "fields"}]}`; `arrived` is `time` when left out. An alert that an `alerts` node reads is an event with the source `alerts:` and the rule's name. An environment is one JSON object, every key optional:
@@ -464,6 +464,100 @@ A trace is `{"now": time, "events": [{"id", "source", "time", "arrived", "fields
 | `pick` | whom the engine picks among tied or unordered rows: `first`, `last`, or a number that seeds a shuffle |
 
 The schema gives both under `$defs`. [`scripts/mir_reference.py`](../scripts/mir_reference.py) checks a module against this spec and runs it on such files. It is written to be read beside this text, and where the two differ, the text wins and the script has a bug.
+
+## Verification
+
+A wrong MIR is a wrong answer in every tool that reads it, and nothing downstream can notice. opentide's implementation MUST therefore be proved, in full, in [Verus](https://github.com/verus-lang/verus), against the one formal definition below. Another implementation MAY be held to this spec by the fixtures alone, and MUST NOT call itself verified. The reasons, and what was tried, are in [RFC 0045](../rfcs/0045-detection-mir.md#9-formal-verification).
+
+### The formal definition
+
+The meaning of a module is written once, as Verus `spec` functions in the crate `opentide-semantics`. It holds specifications and lemmas only, and depends on nothing but Verus's library, so no change to an implementation can change what is proved about it. Every other specification that speaks of what a query means MUST use these names and MUST NOT define its own.
+
+```rust
+/// Every rule of this spec for a module that is not in its types: what the schema requires, and what `check` adds.
+pub open spec fn well_formed(m: Module) -> bool;
+
+/// The answers `e` gives are allowed: a candidate for each open value, answers within each box's signature, and for
+/// each engine pick one order of the rows that are tied.
+pub open spec fn admits(m: Module, t: Trace, e: Env) -> bool;
+/// `e` gives every answer that `given`, an environment file, gives.
+pub open spec fn extends(e: Env, given: PartialEnv) -> bool;
+
+pub open spec fn eval_term(m: Module, x: Term, at: Scope) -> Value;
+pub open spec fn eval_pred(m: Module, p: Predicate, at: Scope) -> Truth;               // True, False, Unknown
+pub open spec fn rows(m: Module, p: Plan, t: Trace, e: Env, run: Run) -> Multiset<Tuple>; // a row, and the events behind it
+pub open spec fn runs(m: Module, t: Trace) -> Seq<Run>;
+pub open spec fn meaning(m: Module, t: Trace, e: Env) -> Multiset<Alert>;                 // an alert holds its run and its rows
+
+pub open spec fn position(m: Module, at: Place) -> ISet<Seq<Role>>;                       // one for each way from `main`
+pub open spec fn lineage(m: Module, column: Name) -> ISet<Source>;
+pub open spec fn reads(m: Module) -> ISet<Source>;                                        // everything the alerts depend on
+pub open spec fn canonical(m: Module) -> Module;
+pub open spec fn json(m: Module) -> Json;
+```
+
+- An `Env` is total: it answers every reference table, box, open value and pick, so `meaning` always has a value. What an environment file leaves out is a `PartialEnv`, and a claim made with one MUST hold for every `Env` that `admits` allows and that `extends` it.
+- Each `spec` function MUST quote the sentences of this spec that it writes down. Where the two differ, this text wins, and the function has a bug.
+- The arithmetic of `real` is IEEE 754's, as named functions without a definition. No theorem depends on what they give.
+- `admits` MUST be proved to hold for some `Env`, for every well-formed module and trace. Otherwise "for every admitted environment" could be true of nothing.
+
+### What is proved
+
+Each row is a theorem that a function of `opentide-mir` MUST carry as its contract. A name may change, a guarantee may not.
+
+| # | Function | Guarantee |
+|---|---|---|
+| M1 | `read` | Gives a module exactly when the text is the JSON form of a well-formed one that nests no deeper than the stated limit, and then that module. Otherwise it gives at least one problem, each with a place in the text |
+| M2 | `write` | What it writes is the module's JSON form, and `read` gives the same module back |
+| M3 | `check` | Accepts a module exactly when it is `well_formed` |
+| M4 | `canonical_text` | Is the text of `canonical(m)`; `canonical` of a canonical module is itself; two texts are equal exactly when the two canonical modules are; and a module and its canonical form have the same `meaning`, for every trace and environment |
+| M5 | `provenance` | The events it allows behind a node's rows contain those that `rows` puts there |
+| M6 | `lineage`, `reads` | Give what the definitions of the same name give. And the definitions are right: two traces that agree on `reads(m)` have the same `meaning`; two that also agree on the lineage of a column give it the same values |
+| M7 | `position` | Gives every position, or says that there are too many. And the definition is right: a filter with a position that is empty, when its predicate is replaced by `false`, leaves `main` without rows |
+| M8 | `missing_in_place` | Says that a row stays, or goes, only if it does for every outcome of the other tests; and says "depends" only if two outcomes differ |
+| M9 | `evaluate` | An answer it gives is the `meaning` for every admitted `Env` that extends the one given. Otherwise it names what it lacks: the open value, box, reference, function or budget. With all of them given it answers |
+| M10 | each lowering | Any text that parses gives a `well_formed` module whose spans lie inside the text, with every `and`, `or` and `not` as written, and a box for each part it does not lower |
+| M11 | each lowering | The module's `meaning` is what the language's own semantics gives the query, under [RFC 0040](../rfcs/0040-query-contracts.md#16-implementation) |
+
+```rust
+fn read(text: &str) -> (r: Result<Module, Vec<Problem>>)
+    ensures
+        r matches Ok(m) ==> well_formed(m@) && json_text(text@) == Some(json(m@)) && depth(text@) <= DEEPEST,
+        r matches Err(ps) ==> ps@.len() > 0 && !(depth(text@) <= DEEPEST
+            && exists|m: Module| #[trigger] well_formed(m) && json_text(text@) == Some(json(m)));
+
+fn evaluate(m: &Module, t: &Trace, given: &Environment) -> (r: Result<Vec<Alert>, Lacks>)
+    requires well_formed(m@), well_formed_trace(t@),
+    ensures
+        r matches Ok(alerts) ==> forall|e: Env| admits(m@, t@, e) && extends(e, given@) ==>
+            #[trigger] meaning(m@, t@, e) == alerts@.to_multiset(),
+        r matches Err(lacks) ==> asked(m@, t@, given@, lacks@);
+
+proof fn position_is_strict(m: Module, at: Place, t: Trace, e: Env, run: Run)
+    requires well_formed(m), position(m, at).contains(Seq::empty()), admits(never(m, at), t, e),
+    ensures rows(never(m, at), main(m), t, e, run).len() == 0;   // `never`: the filter's predicate is `false`
+```
+
+### In full
+
+"In full" is a rule for the whole of `opentide-mir`, not for chosen functions:
+
+1. **Every function.** Every executable function is checked by Verus, the reader and writer of JSON included, and every one that is public has a contract. The crate MUST NOT hold a file or function that is left out, with or without a reason. Tests are the one exception.
+2. **No escape.** No `assume`, `admit`, `external_body`, `external` or `assume_specification`, and no `unsafe`. Its dependencies are Verus's library and crates that meet these same rules.
+3. **Always an answer.** Every function ends and none panics, overflows or exhausts the stack, for any input. A search that can grow past reason takes a budget, and says when it is spent.
+4. **One answer.** The same input gives the same output, byte for byte.
+5. **From the first commit.** Code whose proof is not done does not merge. A function of this spec whose proved kernel does not exist yet (a regex dialect, a time zone, a hash) is refused by `evaluate` by name, and MUST NOT be answered by unproved code.
+
+CI MUST check rules 1 and 2 on every change, and MUST check on a schedule that a changed operator in proved code makes a proof or a test fail.
+
+### What is trusted
+
+A proof is worth what it stands on. This list is complete, and a verified implementation MUST publish it:
+
+- **the tools:** Verus, the solver it runs, the Rust compiler, and Verus's specifications of the standard library;
+- **real numbers:** that the processor and the standard library add, compare, read and print doubles as IEEE 754 says. The calls are in one module, outside the crate;
+- **the definition itself:** that `opentide-semantics` says what this text says. It is held by the sentences it quotes, by review, and by its tests: `evaluate` is proved equal to `meaning`, so running it on every fixture, and against `mir_reference.py` on generated modules, tests the definition. Where they differ this text decides, and the difference becomes a fixture;
+- **the vendors:** that a language's profile says what its engine does. That is measured, never proved.
 
 ## Relationships
 
@@ -491,6 +585,7 @@ A key left out of a module has the value this table gives, and the canonical for
 | `empty`, `one`, `skip_missing` of an aggregate | `"missing"` (`list` and `set`: `"list"`), `"missing"`, `true` |
 | `trigger` of an alert | `{"op": "gt", "count": 0}` |
 | `edges` of a schedule | `[)`; of a `stream`, `[]` |
+| `missing` of `concat`, `no_match` of `capture`, `on_fail` and `fraction` of `cast` | `spread`, `missing`, `missing` and `cut` |
 | `reads`, `same_answer`, `on_failure`, `rows`, `sets`, `holds` of a box | the worst case: `outside`, `never`, any, `any`, any column, nothing |
 
 ## Examples
@@ -560,3 +655,4 @@ Every fixture of [fixtures/mir/valid/](../fixtures/mir/valid/) is a module, a tr
 | Version | Date | Notes |
 |---------|------|-------|
 | 1.0 | 2026-12-23 | Initial normative spec from accepted [RFC 0045](../rfcs/0045-detection-mir.md): values, traces and environments; limits, open values and boxes; terms, three-valued predicates, 22 plan nodes, aggregates and functions; the alert level; provenance, lineage and position; lowering and profiles; the JSON and canonical forms. |
+| 1.0 | 2026-12-23 | [Verification](#verification): opentide's implementation is proved in full in Verus, against one formal definition of a module's meaning; what is proved, the rules, and what is trusted. Errata found while writing it: an empty position is the only one that promises anything, and the input of a `group` without keys that gives a row from no input, or of a box that may, is `optional`; the canonical form keeps names, constants, and the type and value of every number. No module changes. |

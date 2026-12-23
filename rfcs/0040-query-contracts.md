@@ -1017,8 +1017,8 @@ A verdict is worth what the code behind it is worth, so two things guard it. Eve
 parsed query to the verdict is proved in Verus, the search included. And, as in a proof assistant, one
 small checker decides what counts, so a verdict needs the checker to be right and not the search.
 
-**One semantics.** The meaning of traces, the MIR (`eval_term`, `eval_pred`, `eval_plan`, and
-`alerts_of` with the block's schedule) and the language (`holds`) is defined once, as Verus `spec`
+**One semantics.** The meaning of traces, the MIR (`eval_term`, `eval_pred`, `rows`, and
+`meaning` with the block's schedule, as [specs/mir.md](../specs/mir.md#the-formal-definition) names them) and the language (`holds`) is defined once, as Verus `spec`
 functions in `opentide-semantics`. The evaluator, the checker, the procedures and the lowerings are
 all proved against this one definition. VeriMon, a monitor for MFOTL verified in Isabelle,
 cross-checks it nightly on random traces.

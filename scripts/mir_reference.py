@@ -230,6 +230,7 @@ TOKENIZERS = {
 # --- Structure ----------------------------------------------------------------------------------
 
 DROPPED = ("at", "via", "written", "reason")
+NAMED = ("plans", "tokenizers", "names")  # objects whose keys are names, which may be any word
 DEFAULTS: dict[str, dict[str, Any]] = {
     "source": {"clock": "time", "window": "run"},
     "alerts": {"clock": "time", "window": "run"},
@@ -242,6 +243,13 @@ DEFAULTS: dict[str, dict[str, Any]] = {
     "present": {"empty_list": False},
     "agg": {"skip_missing": True, "empty": "missing", "one": "missing"},
     "step": {"times": 1},
+    "box": {"reads": "outside", "same_answer": "never", "rows": "any"},
+    "alert": {"trigger": {"op": "gt", "count": 0}},
+    "every": {"edges": "[)"},
+    "stream": {"edges": "[]"},
+    "concat": {"missing": "spread"},
+    "capture": {"no_match": "missing"},
+    "cast": {"on_fail": "missing", "fraction": "cut"},
 }
 
 
@@ -256,24 +264,64 @@ def nodes(part: Any):
             yield from nodes(value)
 
 
+def kind_of(part: dict) -> str:
+    """Which of DEFAULTS an object takes."""
+    if "node" in part or "call" in part:
+        return part.get("node") or part["call"]
+    if "by" in part and "input" in part and "name" in part:
+        return "step"
+    if "schedule" in part and "unit" in part:
+        return "alert"
+    return next((k for k in ("test", "present", "agg", "box", "stream") if k in part), "every" if "lookback" in part else "")
+
+
 def canonical(part: Any) -> Any:
-    """The canonical form, before it is serialised by RFC 8785."""
+    """The canonical form, before canonical_text writes it."""
     if isinstance(part, list):
         return [canonical(v) for v in part]
     if not isinstance(part, dict):
         return part
     if "const" in part:
         return {k: v for k, v in part.items() if k not in DROPPED}
-    kind = part.get("node") or next((k for k in ("test", "present", "agg") if k in part), None)
-    kind = "step" if kind is None and "by" in part and "input" in part and "name" in part else kind
-    defaults = {**DEFAULTS.get(kind or "", {}), "list_key": "whole"}
+    kind = kind_of(part)
+    defaults = {**DEFAULTS.get(kind, {}), **({"list_key": "whole"} if "node" in part else {})}
     strings = ("prefix", "suffix", "contains", "glob", "regex", "word")
     if kind == "test" and part["op"] in strings:
         del defaults["case"]
     if kind == "agg" and part["agg"] in ("list", "set"):
         defaults["empty"] = "list"
     same = lambda a, b: type(a) is type(b) and a == b  # noqa: E731 -- 0 is not False
-    return {k: canonical(v) for k, v in part.items() if k not in DROPPED and not (k in defaults and same(v, defaults[k]))}
+    fixed = {"empty"} if kind == "agg" else {"example"} if "open" in part else set()
+
+    def under(k: str, v: Any) -> Any:
+        if k in fixed:
+            return v
+        return {name: canonical(p) for name, p in v.items()} if k in NAMED and isinstance(v, dict) else canonical(v)
+
+    form = {k: under(k, v) for k, v in part.items() if k not in DROPPED}
+    return {k: v for k, v in form.items() if not (k in defaults and same(v, defaults[k]))}
+
+
+def canonical_text(part: Any) -> str:
+    """A canonical form as one text: RFC 8785, but every number keeps its type and its value (specs/mir.md#json-form)."""
+    if isinstance(part, dict):
+        members = sorted(part.items(), key=lambda member: member[0].encode("utf-16-be", "surrogatepass"))
+        return "{" + ",".join(f"{canonical_text(k)}:{canonical_text(v)}" for k, v in members) + "}"
+    if isinstance(part, list):
+        return "[" + ",".join(map(canonical_text, part)) + "]"
+    if not isinstance(part, float):
+        return json.dumps(part, ensure_ascii=False)
+    if part == 0:
+        return "0.0"
+    sign, digits, power = decimal.Decimal(repr(part)).normalize().as_tuple()
+    text, point = "".join(map(str, digits)), len(digits) + int(power)
+    if not -6 < point <= 21:
+        out = f"{text[0]}{'.' if text[1:] else ''}{text[1:]}e{point - 1:+d}"
+    elif point <= 0:
+        out = f"0.{'0' * -point}{text}"
+    else:
+        out = f"{text[:point].ljust(point, '0')}.{text[point:] or '0'}"
+    return "-" * sign + out
 
 
 def check(module: Any, what: str = "module") -> list[str]:
@@ -1698,7 +1746,11 @@ def positions(module: dict) -> list[tuple[str, tuple[str, ...]]]:
         if node["node"] == "join":
             own = sides.get(name, {}).get(node["kind"])
             return (own,) if own else ()
-        left_out = node["node"] == "fill" or (node["node"] == "apply" and name == "plan" and node["kind"] == "left")
+        left_out = (
+            node["node"] == "fill"
+            or (node["node"] == "apply" and name == "plan" and node["kind"] == "left")
+            or (node["node"] == "group" and not node["keys"] and node["on_empty"] != "none")
+        )
         return ("optional",) if left_out else ()
 
     def terms(part: Any, path: str, at: tuple[str, ...]) -> None:
@@ -1720,7 +1772,11 @@ def positions(module: dict) -> list[tuple[str, tuple[str, ...]]]:
             if isinstance(node.get(name), dict):
                 visit(node[name], f"{path}.{name}", at + under(node, name))
         for i, child in enumerate(node.get("inputs", [])):
-            visit(child, f"{path}.inputs[{i}]", at + (("branch",) if len(node["inputs"]) > 1 else ()))
+            if node["node"] == "box":
+                own = () if node.get("rows") in ("each", "some") else ("optional",)
+            else:
+                own = ("branch",) if len(node["inputs"]) > 1 else ()
+            visit(child, f"{path}.inputs[{i}]", at + own)
         for i, step in enumerate(node["steps"] if node["node"] == "sequence" else []):
             this = at + (("forbidden",) if step.get("forbid") else ())
             out.append((f"{path}.steps[{i}]", this))

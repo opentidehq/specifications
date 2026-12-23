@@ -81,6 +81,23 @@ class MirTests(unittest.TestCase):
                     mir.evaluate(case["module"], case["trace"], environment)["rows"],
                 )
 
+    def test_canonical_form_keeps_names_and_constants(self) -> None:
+        plans = {"main": {"node": "ref", "plan": "at"}, "at": {"node": "values", "columns": [], "rows": [], "at": [0, 1]}}
+        form = mir.canonical({"plans": plans})
+        self.assertEqual(form["plans"]["at"], {"node": "values", "columns": [], "rows": []})
+        self.assertEqual(mir.canonical({"const": {"reason": 1}}), {"const": {"reason": 1}})
+        self.assertEqual(mir.canonical({"name": "n", "agg": "sum", "empty": {"at": 1}})["empty"], {"at": 1})
+
+    def test_canonical_text_keeps_every_number(self) -> None:
+        for value, text in (
+            (1, "1"), (1.0, "1.0"), (-0.0, "0.0"), (2**53 + 1, "9007199254740993"), (0.1, "0.1"), (-1.5, "-1.5"),
+            (1e21, "1e+21"), (1e20, "100000000000000000000.0"), (1e-6, "0.000001"), (1.5e-7, "1.5e-7"),
+        ):  # fmt: skip
+            self.assertEqual(mir.canonical_text(value), text)
+            self.assertIs(type(json.loads(text)), type(value))
+            self.assertEqual(json.loads(text), value)
+        self.assertEqual(mir.canonical_text({"\ufb33": 1, "\U0001f600": [True, None], "\r": "\x7f/"}), '{"\\r":"\x7f/","\U0001f600":[true,null],"\ufb33":1}')
+
     def test_the_modules_written_in_the_spec_are_well_formed(self) -> None:
         modules = [json.loads(block) for block in re.findall(r"```json\n(.*?)```", SPEC, re.S)]
         self.assertGreaterEqual(len(modules), 2)
@@ -113,6 +130,12 @@ class MirTests(unittest.TestCase):
         self.assertEqual(positions(anti), {"plans.main.left.where": (), "plans.main.right.where": ("forbidden",)})
         left = {**anti, "kind": "left"}
         self.assertEqual(positions(left)["plans.main.right.where"], ("optional",))
+        count = {"node": "group", "input": kept, "keys": [], "aggs": [], "on_empty": "row"}
+        self.assertEqual(positions(count)["plans.main.input.where"], ("optional",))
+        self.assertEqual(positions({**count, "on_empty": "none"})["plans.main.input.where"], ())
+        box = {"node": "box", "box": "score", "why": "closed", "inputs": [kept]}
+        self.assertEqual(positions(box)["plans.main.inputs[0].where"], ("optional",))
+        self.assertEqual(positions({**box, "rows": "some"})["plans.main.inputs[0].where"], ())
         limit = {"test": {"field": "n"}, "op": "gt", "values": [{"scalar": kept, "column": "most"}], "missing": False}
         over = positions({"node": "filter", "input": source, "where": limit})
         self.assertEqual(over, {"plans.main.where": (), "plans.main.where.values[0].scalar.where": ("optional",)})

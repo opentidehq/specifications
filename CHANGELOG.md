@@ -2,6 +2,11 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## mir 1.0
+
+- New section [Verification](specs/mir.md#verification) ([RFC 0045](rfcs/0045-detection-mir.md#9-formal-verification), section 9): opentide's implementation of the MIR is proved in full in Verus, from its first commit. One formal definition of what a module means (`meaning`, `rows`, `eval_pred`, `eval_term`), which other specifications state their theorems with; eleven theorems; rules that leave no part of the crate out; and the complete list of what is trusted.
+- Errata, found by writing the theorems. **Position:** only an empty one promises anything; the input of a `group` without keys whose `on_empty` is `row`, and of a box that may answer with any table, is `optional`. **Canonical form:** names and constants are kept whatever they are called, an `int` is written in full and a `real` with a fraction or an exponent. No module changes, and no fixture gives another result.
+
 ## deployment 1.22, platform-splunk 1.11 and 2.3
 
 - Erratum (opentidehq/opentide#4594): when a deploy verifies its own delete, another copy of the rule that the run left on purpose and reported is not `lingering` ([specs/deployment.md](specs/deployment.md#deploy-verification)). A pull request run that kept production's Splunk saved search, or another open change's, waited out the 30 s window and warned `deploy_unverified`.
