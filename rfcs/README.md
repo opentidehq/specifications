@@ -60,7 +60,13 @@ An RFC that adds or reworks a platform also follows the [platform-rfc skill](htt
 | [0043](0043-harfanglab-rule-block-corrections.md) | HarfangLab 6.3 rule block corrections: OR groups, event log services, null and number values, rule name length, structured YARA on several systems, blocking only when stable | draft |
 | [0044](0044-evasion-lints.md) | Evasion lints: find the bypasses a detection query leaves open, in every query language | draft |
 | [0045](0045-detection-mir.md) | The detection MIR: one small language that every detection query lowers to | accepted |
+| [0046](0046-rule-unit-tests.md) | Rule unit tests: a rule lists sample logs and the alerts they must raise, and opentide checks them offline and live | draft |
+| [0047](0047-visibility-check-and-sync.md) | Visibility check and dataset sync: find the rules a stopped or changed log made blind, and keep the workspace in step with the tenant | draft |
 | [0048](0048-linting.md) | Linting: levels, groups, team settings, and lints that find rules that cannot fire | draft |
+| [0049](0049-threat-model-2.0.md) | Threat model 2.0: procedures, relations to anything with an id, and a STIX 2.1 export | draft |
+| [0050](0050-objective-model-2.0.md) | Objective model 2.0: approaches that say what they detect, inside a scope the objective sets, and entities that every rule maps in one form | draft |
+| [0051](0051-visibility-2.0.md) | Visibility 2.0: a folder of short files, and datasets that say which records they hold | draft |
+| [0052](0052-threat-simulation.md) | Threat simulation: run a threat's procedures on test machines over SSH, and check which rules would have caught them | draft |
 
 ## Numbering
 

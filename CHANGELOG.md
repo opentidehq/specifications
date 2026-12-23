@@ -6,6 +6,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Erratum (opentidehq/opentide#4614): when the fold cannot read the rule of a merged Sysdig binding, it keeps the binding in the record with all its changes, none newly marked `merged`, for the next push that can read the rule to decide ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)). A rule file or a rules folder that does not read counts as such, and is reported as `sysdig_production_name_unread`.
 
+## platform-sysdig 1.32
+
+- Erratum ([opentidehq/opentide#4626](https://github.com/opentidehq/opentide/issues/4626)): a pending replacement whose new rule is a tuning joins no policy when the next deploy finishes it, also when the block is now a rule of its own ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement)). The tuning's name is the tuned rule's, which started to run in the block's policies and stayed in them.
+
 ## linting 1.0 (draft)
 
 - New draft spec ([RFC 0048](rfcs/0048-linting.md), [specs/linting.md](specs/linting.md)): lint levels with `advisory`, eight groups, `[codes]` and `[[overrides]]` in `lint.toml`, the `# opentide:allow` comment, and a documentation page per lint. The catalogue and the pages are data in `lints/`.
