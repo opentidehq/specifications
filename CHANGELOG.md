@@ -17,6 +17,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 ## platform-sentinel 1.7
 
 - Erratum, retiring a closed pull request ([specs/platforms/sentinel-1.0.md](specs/platforms/sentinel-1.0.md)): a `2xx` read must be that rule (a JSON object with a string `kind`, and a `name` equal to the recorded id when answered); any other answer, or one that does not read, is `staging_retire_failed` with the binding kept.
+
 ## platform-harfanglab 1.24
 
 - Erratum, retiring a closed pull request for YARA files: exact recorded id, never trimmed; a `200` that is not that file is `staging_retire_failed`, entry kept; the marker is required (a signature without one is left; `displaced` skips it); the release guard keeps a YARA file the tip deploys to the tenant, and a YARA `duplicates` entry while no shard binds the rule there; a stored YARA id folds into the shard, never `duplicates` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md)).
