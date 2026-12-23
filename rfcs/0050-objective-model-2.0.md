@@ -9,7 +9,7 @@
 - **Issue:** [specifications#312](https://github.com/opentidehq/specifications/issues/312)
 - **Depends on:** [RFC 0051](0051-visibility-2.0.md) (visibility 2.0), which defines record names and the answers about them
 - **Builds on:** [RFC 0011](0011-signal-reuse.md) (reuse and coverage), [RFC 0012](0012-rule-document-shape.md) (`rule::2.0`)
-- **Related:** RFC 0049 (threat model 2.0: threats, procedures, relations, STIX), [RFC 0040](0040-query-contracts.md) (query contracts), RFC 0052 (threat simulation, [#338](https://github.com/opentidehq/specifications/pull/338))
+- **Related:** RFC 0049 (threat model 2.0: threats, procedures, relations, STIX, [#341](https://github.com/opentidehq/specifications/pull/341)), RFC 0048 (linting: levels and groups, [#293](https://github.com/opentidehq/specifications/pull/293)), [RFC 0040](0040-query-contracts.md) (query contracts), RFC 0052 (threat simulation, [#338](https://github.com/opentidehq/specifications/pull/338))
 
 ## Summary
 
@@ -139,6 +139,9 @@ Ownership, TLP, the library of definitions and indirect coverage stay as `object
   procedure of a threat that it names (`detects_out_of_scope`).
 - Naming a threat claims the threat itself. It MUST NOT claim its procedures. A procedure that is added
   later starts as undetected.
+- A campaign, malware or tool in the scope is there for itself and its own procedures, not for what it
+  `uses`. To detect a procedure of another threat, the scope has to name that threat or procedure. A campaign
+  without techniques of its own credits a rule with none.
 - Without `detects`, an approach stands for the scope when the scope has one entry. When it has several,
   the approach claims nothing, and `detects_not_said` says so.
 - A correlation MUST NOT have `detects` (`correlation_detects`). It adds no coverage by itself. A rule that
@@ -150,11 +153,11 @@ Ownership, TLP, the library of definitions and indirect coverage stay as `object
 - `rule.mitre_attack`, when set, still wins whole. Which objectives a rule covers, directly and indirectly,
   does not change. Rules on `objective::1.x` inherit as they do today.
 - When the records an approach names hold none of the traces that a procedure in its `detects` leaves,
-  `validate` reports `detects_without_trace`. opentide MAY propose `detects` for an approach from the same
+  `detects_without_trace` says so. opentide MAY propose `detects` for an approach from the same
   comparison. It MUST NOT write it without being asked.
 
 A rule may still list the whole objective, which claims all of its approaches. This is the one claim that
-grows with the objective, so on an objective with several approaches it is `rule_implements_whole`.
+grows with the objective, so on an objective with several approaches it is reported as `rule_implements_whole`.
 
 ### 4. An objective has one subject
 
@@ -172,7 +175,8 @@ Three checks keep an objective to one subject:
 1. **Nothing outside the scope.** `detects_out_of_scope`. To grow, an objective has to add a threat to its
    list, where a reviewer sees it.
 2. **Nothing listed for show.** An entry of the scope that no approach detects is `threat_not_detected`.
-   For a threat with procedures, one of them is enough.
+   For a threat with procedures, one of them is enough. For a campaign, malware or tool, so is something
+   in the scope that it `uses`.
 3. **The threats belong together.** Two entries of the scope are linked by a relation of RFC 0049 between
    them (`uses`, `delivers`, `precedes`, `enables` or `variant-of`, in either direction), by an approach
    that detects both, or by a correlation over approaches that detect them. `related-to` does not count.
@@ -196,7 +200,7 @@ relation joins the threats.
   of the event, not of the alert.
 - Every approach listed MUST name each entity of `by` in its `signal.entities` (`correlation_entity`).
 - When the records of two approaches know the entity by different identifiers only, `correlation_identifier`
-  warns. Two of the five correlations in our test joined on a host that one log knows by address and the
+  says so. Two of the five correlations in our test joined on a host that one log knows by address and the
   other by name, and could never match. A lookup in one of the rules solves it.
 
 A correlation is a definition: it says what a rule has to do. Google SecOps, Datadog, Elastic, Splunk
@@ -297,7 +301,7 @@ rule:
 - The map replaces `entities` in the payload of `sentinel` and `microsoft_defender` on `rule::2.0`. A payload
   field that says the same on another platform wins when the block sets it.
 - What a platform cannot take MUST be reported by `validate` and in the deploy plan, and MUST NOT be dropped
-  without a word (`entity_not_sent`, warning).
+  without a word (`entity_not_sent`).
 
 ### 9. What changes in `rule::2.0` and RFC 0040
 
@@ -337,16 +341,28 @@ The binding codes keep their conditions and order. They become `approach_entry_m
 | `correlation_approach` | error | It names itself, a correlation, one approach twice, or one this objective does not have |
 | `correlation_entity` | error | An approach does not name an entity of `by` |
 | `correlation_at_least` | error | `at_least` with `ordered`, or more than there are approaches |
-| `correlation_identifier` | warning | [Section 5](#5-correlation) |
-| `detects_not_said` | warning | No `detects`, and the scope has several entries or a threat with procedures |
-| `threat_not_detected`, `objective_not_one_subject` | warning | [Section 4](#4-an-objective-has-one-subject) |
-| `detects_without_trace` | warning | [Section 3](#3-what-an-approach-detects) |
-| `rule_implements_whole` | warning | A rule lists an objective that has several approaches |
-| `rule_entity_missing`, `entity_not_sent` | warning | [Section 8](#8-entities) |
 | `search_placeholder_unmapped` | warning | [Section 9](#9-what-changes-in-rule20-and-rfc-0040) |
+| `approach_log_unknown` | info | An entry of `logs` is a log that neither opentide nor the workspace knows ([RFC 0051](0051-visibility-2.0.md#3-records)) |
 
-The two warnings of section 4 are reported only when at least one approach has `detects`, so a migrated file
-with one threat stays without findings.
+The hook and the pipelines that opentide generates run `--strict`, where a warning fails. An objective is
+often written before its rules and its data exist, and a new procedure on a threat would otherwise break the
+objectives that name it. So the other findings are lints of RFC 0048 at its level `advisory`: shown like a
+warning, and never a failure. A team raises them in `lint.toml`. The first five are in a new check,
+`objectives`, and the last three in its check `rules`.
+
+| Code | Group | When |
+|------|-------|------|
+| `detects_not_said` | `hygiene` | No `detects`, and the scope has several entries or a threat with procedures |
+| `threat_not_detected` | `hygiene` | [Section 4](#4-an-objective-has-one-subject) |
+| `objective_not_one_subject` | `hygiene` | [Section 4](#4-an-objective-has-one-subject) |
+| `detects_without_trace` | `reliability` | [Section 3](#3-what-an-approach-detects) |
+| `correlation_identifier` | `reliability` | [Section 5](#5-correlation) |
+| `rule_implements_whole` | `hygiene` | A rule lists an objective that has several approaches |
+| `rule_entity_missing` | `triage` | [Section 8](#8-entities). A block with no map at all is RFC 0048's `entities_missing` instead |
+| `entity_not_sent` | `triage` | [Section 8](#8-entities) |
+
+`threat_not_detected` and `objective_not_one_subject` are reported only when at least one approach has
+`detects`, so a migrated file with one threat stays without findings.
 
 ### 12. Migration
 
@@ -439,7 +455,7 @@ Not to be proved, and why:
 
 | Part | Reason |
 |------|--------|
-| The groups of section 4 | A wrong group costs a warning. A property test compares them with a plain search over the links |
+| The groups of section 4 | A wrong group costs one advisory. A property test compares them with a plain search over the links |
 | The state of an approach | A short table, tested row by row. The answer under it is proved in RFC 0051 |
 | Splitting an entity map | An entity has at most eight identifiers, so a test covers every case |
 | A correlation | opentide does not run it. A product that does, or a query contract, has to prove its own rule against section 5 |
@@ -449,7 +465,7 @@ Not to be proved, and why:
 - `specs/objects/objective-2.0.md`: sections 1 to 7 and 10 to 12, `status: normative`.
 - `specs/objects/rule-2.0.md`: sections 8 and 9. `specs/contracts.md` and RFC 0040: the word.
 - `specs/platforms/`: how `sentinel`, `microsoft_defender`, `splunk`, `graylog` and `elastic` send the map.
-- `specs/validation.md`: the codes of section 11.
+- `specs/validation.md`: the codes of section 11. `lints/`: a catalogue entry and a page for each lint.
 - `vocabularies/`: `signal.entities::2.0`, with the identifiers of each kind. `schemas/pins/`: both `2.0`
   tables. `detection.composition` is no longer pinned.
 - `specs/sharing/misp-1.0.md`: the word, and what replaces the composition text.
@@ -492,7 +508,7 @@ Not to be proved, and why:
 2. **Without entities.** If the answer is no, sections 1 to 7 still hold with `signal.entities::1.0`, and
    `by` names those words. Position: decide question 1 first.
 3. **A rule that lists a whole objective.** It could claim nothing until it lists approaches. Position: keep
-   the claim and the warning, because all eight public rules are written this way.
+   the claim and the finding, because all eight public rules are written this way.
 4. **More relations as links.** RFC 0049 decides the list of relations. Position: only one that says two
    threats occur in the same attack may count in section 4.
 

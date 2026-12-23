@@ -8,7 +8,7 @@
 - **Spec:** on acceptance: [`specs/visibility.md`](../specs/visibility.md) (`visibility::2.0`), [`specs/configuration.md`](../specs/configuration.md), [`specs/workspace.md`](../specs/workspace.md), [`specs/validation.md`](../specs/validation.md)
 - **Issue:** [specifications#335](https://github.com/opentidehq/specifications/issues/335)
 - **Builds on:** [RFC 0013](0013-visibility-logsource-is-a-dataset.md) (a log source is a dataset)
-- **Related:** RFC 0047 (health check and dataset sync, [#330](https://github.com/opentidehq/specifications/pull/330)), RFC 0049 (threat model 2.0), [RFC 0050](0050-objective-model-2.0.md) (objective model 2.0), RFC 0046 (rule unit tests, [#326](https://github.com/opentidehq/specifications/pull/326))
+- **Related:** RFC 0047 (health check and dataset sync, [#330](https://github.com/opentidehq/specifications/pull/330)), RFC 0048 (linting: levels and groups, [#293](https://github.com/opentidehq/specifications/pull/293)), RFC 0049 (threat model 2.0, [#341](https://github.com/opentidehq/specifications/pull/341)), [RFC 0050](0050-objective-model-2.0.md) (objective model 2.0), RFC 0046 (rule unit tests, [#326](https://github.com/opentidehq/specifications/pull/326))
 
 ## Summary
 
@@ -125,6 +125,10 @@ rows through one column. For tables opentide knows, `kind` ships with it. For ot
 and `opentide sync` lists the values that occur.
 
 A value of `kind` that contains `::` cannot be named. `sync` leaves it out and says so.
+
+A log is **known** when opentide ships it, or when a `records` entry or a detector of the workspace names it.
+A name whose log is not known never blocks: it is `trace_log_unknown` on a threat (RFC 0049) and
+`approach_log_unknown` on an approach (RFC 0050), both `info`.
 
 ### 4. Columns
 
@@ -244,7 +248,7 @@ as if nothing were declared. The tables of a declared detector count as declared
 
 | Code | Level | When |
 |------|-------|------|
-| `visibility_legacy_file` | warning; error beside the folder | `visibility.toml` exists. The message names the command that rewrites it |
+| `visibility_two_layouts` | error | `visibility.toml` exists beside the folder |
 | `visibility_platform_unknown` | error | A file of the folder is named after no platform |
 | `visibility_dataset_duplicate` | error | A name is used twice in one file |
 | `visibility_asset_unknown` | error | `assets`, or a list in `records`, names an asset that is not declared |
@@ -252,19 +256,37 @@ as if nothing were declared. The tables of a declared detector count as declared
 | `visibility_record_unknown` | info | opentide ships the log and does not know the kind |
 | `visibility_schema_unknown` | error | `schema` names no standard or class, or the platform takes none |
 | `visibility_entity_unknown` | error | `entity` names no entity or identifier |
-| `rule_record_not_collected` | warning | For every kind the rule can match, no asset gives `yes` or `cannot_say`, and at least one gives `no` |
-| `rule_record_unknown` | warning | The rule compares the `kind` column with a value that is a near miss of a known kind |
-| `rule_record_unseen` | info | The value is in no list and the snapshot has not seen it. Rare events look like this too |
-| `rule_lookback_short` | warning | The rule can miss a late record ([section 11](#11-what-must-be-proved)) |
+
+The rest are lints of RFC 0048. The hook and the pipelines that opentide generates run `--strict`, where a
+warning fails, and an `advisory` does not. A change to a visibility file, or a new opentide, must not break
+the pull request of a rule that nobody touched. The first is judged once for the workspace, in the check
+`filenames`, and the others are in the check `queries`.
+
+| Code | Group | Level | When |
+|------|-------|-------|------|
+| `visibility_legacy_file` | `hygiene` | `advisory` | `visibility.toml` exists and the folder does not. The message names the command that rewrites it |
+| `rule_record_not_collected` | `reliability` | `advisory` | For every kind the rule can match, no asset gives `yes` or `cannot_say`, and at least one gives `no` |
+| `rule_record_unknown` | `reliability` | `advisory` | The rule compares the `kind` column with a value that is a near miss of a known kind |
+| `rule_record_unseen` | `reliability` | `info` | The value is in no list and the snapshot has not seen it. Rare events look like this too |
+
+A team that wants no blind rule in production writes this in `lint.toml`:
+
+```toml
+[[overrides]]
+name = "no blind rules in production"
+conditions = { status = ["PRODUCTION"] }
+codes = { rule_record_not_collected = "error" }
+```
 
 - `rule_record_not_collected` MUST be reported once for each rule and platform, and MUST name the entry of
   `records` that says so. Only the datasets that the rule's query reads count. `not_declared` alone MUST NOT
   cause it.
 - Which kinds a rule can match comes from its lowered query ([RFC 0045](0045-detection-mir.md)). Where a
   language does not lower yet, the check says "not checked".
-- `rule_lookback_short` needs a `delay`, written or from the snapshot. 1,897 of 2,558 public scheduled
-  Sentinel rules look back exactly as far as the time between two runs, so any record later than
-  Sentinel's own five minutes can fall between them.
+- `delay` feeds `schedule_gap` of RFC 0048, which finds a rule that looks back too little for late records.
+  1,897 of 2,558 public scheduled Sentinel rules look back exactly as far as the time between two runs, so
+  any record later than Sentinel's own five minutes can fall between them. `schedule_gap` MUST read only a
+  written `delay`: the one in the snapshot is measured each night, and must not fail anyone's pull request.
 
 ### 10. Rewriting the file
 
@@ -374,32 +396,14 @@ fn settle(needs: &[Vec<Answer>]) -> (r: Answer)
             fits(needs@, a) && met(needs@, a) && fits(needs@, b) && !met(needs@, b)
 ```
 
-**3. `lookback::missing`: no record that arrives within `delay` is missed, and the advice is not a second
-longer than it has to be.** Seconds. `wait` is how long the platform holds a run back.
-
-```rust
-spec fn sees(first: int, every: int, wait: int, lookback: int, k: int, happened: int, arrived: int) -> bool {
-    let due = first + k * every;
-    due - lookback < happened <= due && arrived <= due + wait
-}
-spec fn all_seen(every: int, wait: int, lookback: int, delay: int) -> bool {
-    forall|first: int, happened: int, arrived: int| happened <= arrived <= happened + delay
-        ==> exists|k: int| sees(first, every, wait, lookback, k, happened, arrived)
-}
-fn missing(every: u64, wait: u64, lookback: u64, delay: u64) -> (r: u128)
-    requires every > 0
-    ensures
-        all_seen(every as int, wait as int, lookback + r, delay as int),
-        r > 0 ==> !all_seen(every as int, wait as int, lookback + r - 1, delay as int)
-```
-
-A model of these functions was written and proved with the Verus release opentide pins. Verus refused 13
-versions with a planted mistake, among them "undeclared means no" and "one second short".
+A model of these functions was written and proved with the Verus release opentide pins. Verus refused ten
+versions with a planted mistake, among them "undeclared means no" and "a farther name wins".
 
 Not to be proved, and why:
 
 | Part | Reason |
 |------|--------|
+| Whether a rule looks back far enough | RFC 0048 proves `schedule_gap`. This RFC only gives it `delay` |
 | Merging the four sources of a column | The merge of configuration layers is already proved. This MUST use it (`merge_layers`), not a copy |
 | `*` in a dataset's name | `glob_matches` is already proved |
 | The rewrite of the old file | It reads and writes TOML through a library, which Verus cannot reach. The command compares its result with the old file at run time |
@@ -410,7 +414,8 @@ Not to be proved, and why:
 - `specs/visibility.md`: `visibility::2.0`, sections 1 to 10. The text of 1.0 stays for `visibility.toml`.
 - `specs/configuration.md` and `specs/workspace.md`: the folder, and three schema files, one for each kind
   of file.
-- `specs/validation.md`: the codes of section 9.
+- `specs/validation.md`: the codes of section 9. `lints/`: a catalogue entry and a page for each lint, and
+  `schedule_gap` reads the folder.
 - `specs/objects/objective-1.0.md` and `objective-1.1.md`: `data.logsources` names a dataset.
 - `fixtures/`: a valid folder, one invalid file for each error, and one rewrite with its result.
 - opentide: a host that passes the text of `visibility.toml` to the engine (the language server in a
