@@ -230,16 +230,21 @@ warning, and never a failure, `--strict` included. Both codes are `advisory` by 
 
 ```toml
 [[overrides]]
+name = "Severe rules are tested before production"
 when = { alert_severity = ["High", "Critical"], status = ["PRODUCTION"] }
 codes = { rule_tests_missing = "error", rule_tests_one_sided = "error" }
 
 [[overrides]]
+name = "Rules that count, join or order events are tested"
 when = { uses = ["threshold", "join", "sequence"] }
 codes = { rule_tests_missing = "error" }
 ```
 
-- The keys of `when` are `alert_severity`, `status`, `platform`, `uses`, `objective_priority` and `path`.
-  All that are set MUST hold; one value of a list is enough.
+- `name` is optional and says why the entry exists. `codes` gives a level to a code.
+- The keys of `when` are `kind`, `alert_severity`, `status`, `platform`, `uses`, `objective_priority` and
+  `path`. All that are set MUST hold; one value of a list is enough. An entry with a key that the object
+  does not have, such as `alert_severity` for a threat, does not match.
+- A finding on a platform block is matched against that block alone.
 - Entries apply top to bottom, and the last match decides.
 
 ### 8. CI
