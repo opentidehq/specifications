@@ -1,6 +1,6 @@
 ---
 spec: platform-sysdig
-version: "1.23"
+version: "1.24"
 schema_id: platform::sysdig::1.1
 status: normative
 supersedes: sysdig-1.0.md
@@ -462,8 +462,8 @@ Sysdig keeps a rule's name on update: a `PUT` with a new name answers `200`, rai
 1. Preflight for the new name and the desired policies.
 2. `POST /api/secure/rules` with the new name. The binding becomes `{id: <new>, name: <new name>, policies: [], replaces: <old id>, replaces_name: <old name>}`, with `tuning` when the block is a tuning and `replaces_tuning` when the old binding had `tuning`.
 3. Join the new rule to every desired policy, read each back, and record them.
-4. [Retire](#delete-and-prune) the old rule, step 1: leave every policy whose `ruleNames` holds `replaces_name` (not when the binding has `replaces_tuning`).
-5. Retire it, step 2: `DELETE /api/secure/rules/<replaces>`. Then drop `replaces` and `replaces_name` from the binding.
+4. [Retire](#delete-and-prune) the old rule, steps 1 and 2: look up the rules of `replaces_name`, then leave every policy whose `ruleNames` holds it (neither when the binding has `replaces_tuning`). A lookup that no longer lists the `replaces` id finds the old rule already gone: nothing is left, step 5 sends no `DELETE`, and the replacement completes.
+5. Retire it, step 3: `DELETE /api/secure/rules/<replaces>`. Then drop `replaces` and `replaces_name` (and `replaces_tuning`) from the binding.
 
 **Invariant: a detection is never in zero policies.** Steps 4 and 5 MUST run only after every join of step 3 has landed and been read back. When a join fails, the old rule keeps running in its policies, the binding keeps `replaces`, and the run reports `sysdig_deploy_partial`.
 
@@ -477,7 +477,7 @@ Sysdig refuses to delete a rule that a policy holds (`400`, `still being used by
 
 **Retire one rule** (an id and its name):
 
-1. look up the rules of that name (`GET /api/secure/rules/groups?name=<name>`). When the answer holds a rule with another id that is not a tuning (`details.append` not `true`), custom or Sysdig's own, the retire fails with `sysdig_rule_name_taken`, naming those ids, and nothing is written: policies hold rules by name, and that Sysdig refuses a second rule of one name is [not verified](#pull-request-staging), so leaving the policies would take that rule's detection out of them. A lookup that fails, or that is not a list of rules each with an `id`, fails with `sysdig_rule_lookup_failed`, nothing written;
+1. look up the rules of that name (`GET /api/secure/rules/groups?name=<name>`). The answer must be a list of rules each with an `id`; a rule's `name` and `details.append` are read where present (a rule without `details.append` counts as not a tuning), and no other member, `tags` included, is needed. When no rule of the list has the id being retired, that rule is already gone: it counts as retired, nothing is written, no policy is left, and steps 2 and 3 do not run, as [Delete the binding](#delete-and-prune) step 2 reads the lookup for the bound rule. Otherwise, when the answer holds a rule with another id that is not a tuning (`details.append` not `true`), custom or Sysdig's own, the retire fails with `sysdig_rule_name_taken`, naming those ids, and nothing is written: policies hold rules by name, and that Sysdig refuses a second rule of one name is [not verified](#pull-request-staging), so leaving the policies would take that rule's detection out of them. A lookup that fails, or that is not a list of rules each with an `id`, fails with `sysdig_rule_lookup_failed`, nothing written;
 2. leave every policy of the tenant's policy list whose `ruleNames` holds that name, whether or not state records it, Sysdig-managed policies included; a policy that answers `404` counts as left;
 3. send `DELETE /api/secure/rules/{id}`; a `404` counts as deleted.
 
@@ -819,6 +819,7 @@ The 1.0 fixtures ([rule-sysdig-1.0.yaml](../../fixtures/valid/rule-sysdig-1.0.ya
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.24 | 2026-12-23 | Erratum, [Retire one rule](#delete-and-prune) step 1 ([opentidehq/opentide#4420](https://github.com/opentidehq/opentide/issues/4420)): a lookup that answers a valid list in which no rule has the id being retired finds that rule already gone, so it counts as retired with nothing written and no policy left, as Delete the binding step 2 reads it; a hand-deleted `replaces` rule whose name another rule now holds no longer fails `sysdig_rule_name_taken` forever. The lookup needs each rule's `id`, and reads `name` and `details.append` where present, never `tags`. [Replacement](#replacement) steps 4 and 5 cite Retire one rule's steps 1 and 2 (lookup, leave) and step 3 (`DELETE`). |
 | 1.23 | 2026-12-23 | Erratum, [Retire one rule](#delete-and-prune) and the inflight-record retire ([opentidehq/opentide#4419](https://github.com/opentidehq/opentide/issues/4419)): before leaving the policies that hold the name, the retire looks up the rules of that name; another rule with a different id that is not a tuning, custom or Sysdig's own, fails the retire (`sysdig_rule_name_taken`; `staging_retire_failed` in retire-staging) with the entry kept and nothing written, because policies hold rules by name and Sysdig's name uniqueness is not verified. Retire-staging's rule read must answer that rule, with a non-empty `name`, a `details` object and a `tags` array, else `staging_retire_failed`; a read answered `404` counts as deleted only when the rule-name lookup answers a list without the id, as Delete the binding step 2 does, and a lookup that lists it or fails is `staging_retire_failed`. |
 | 1.22 | 2026-12-23 | Clarification of the unmarked tuning: a shard binding names its tuning in every run; a tuning bound only by an inflight id record is this rule's own only in a run that reads that record (the staging run of a change it lists), and a run that does not read records (a persisting production run) treats it as a name holder, `sysdig_rule_name_taken`, with no second tuning and no double append. |
 | 1.21 | 2026-12-22 | With [deployment-state 1.25](../deployment-state.md) (opentidehq/opentide#4276): a rename row 3c keeps is recorded in the inflight id record as the new rule with `replaces`, `replaces_name`, and `replaces_tuning` naming the shard's rule; a run that cannot persist state reads it over the shard's while its `replaces` equals the shard's id, so a rerun recreates neither the rule nor a tuning; the fold moves it into the shard without displacing and production finishes the replacement. On abandon the new rule is retired despite the release guard and a `replaces` the shard binds is skipped. |
