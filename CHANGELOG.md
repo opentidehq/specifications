@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-harfanglab 1.38
+
+- Tenant recordings on HarfangLab 6.3.25 ([opentidehq/opentide#4600](https://github.com/opentidehq/opentide/issues/4600)). `harfanglab_yara_os`: a `meta.os` value that joins systems with commas and no blanks names those systems (`os: 'Windows,Linux'` is `os: [Windows, Linux]`), as the tenant reads it and as 51 of its stock YARA files write it; 1.21 refused it ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-harfanglabyara)). Each joined system is checked as a value of its own, and a blank beside a comma stays refused. The [YARA profile](specs/platforms/harfanglab-1.0.md#yara-profile) cites the tenant's refusal of `with`, and [drift read-back](specs/platforms/harfanglab-1.0.md#drift-read-back) confirms that the final newline of a YARA `content` is stripped too; neither changes a rule.
+
 ## platform-sysdig 1.30
 
 - Erratum (opentidehq/opentide#4535): in a run that cannot persist state, a rule of the change renamed again while disabled leaves its policies also when a marked rule of the third name is adopted in its place ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement)). It was left in them, running, until the change closed.

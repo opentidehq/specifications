@@ -280,7 +280,9 @@ class SpecTests(unittest.TestCase):
         text = _read(SPEC)
         self.assertIn("**Unverified:** the unit HarfangLab counts in", text)
         self.assertIn("**Unverified:** that HarfangLab spells PowerShell `powershell` and Defender `windefend`", text)
-        self.assertIn("**Unverified:** that HarfangLab reads a comma-joined `os` as several systems", text)
+        self.assertNotIn("**Unverified:** that HarfangLab reads a comma-joined `os` as several systems", text)
+        self.assertIn("A HarfangLab 6.3.25 tenant reads a comma-joined meta `os` as several systems", text)
+        self.assertIn("**Confirmed** on a HarfangLab 6.3.25 tenant: the final newline is stripped from `content` for a Sigma rule and a YARA file alike", text)
         self.assertNotIn("four confirmed", text)
 
     def test_drift_keeps_a_promotion(self) -> None:
