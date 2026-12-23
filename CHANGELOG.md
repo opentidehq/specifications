@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## deployment-state 1.38, sysdig-falco 1.4, splunk-macros 1.3
+
+- Erratum (opentidehq/opentide#4569): a name-keyed entry (Falco definition or Splunk macro) whose key reached the default branch without its change merging is handed to production by `retire-staging` instead of forgotten: the record entry is kept with its closed changes, and production takes an entry whose changes are all closed when its own file defines the key for that tenant, updates it, and writes it into the state file. Before, every production deploy failed `*_name_taken` on it until someone intervened ([specs/deployment-state.md](specs/deployment-state.md#name-keyed-state-in-pull-requests)).
+
 ## platform-carbon-black-cloud 1.10
 
 - Erratum, pull-request staging (opentidehq/opentide#4566): tenants of one organization (equal console `url` and `org_key`) share retire's org-wide search, so the `RELEASE`-tenant guard is read across them: retire never deletes an IOC id the tip deploys on any `RELEASE` tenant of the organization, and leaves it before any read. This closes a retire that deleted production's report and the permanent two-holder failure. New error `carbon_black_tenant_watchlist_shared` (validation and deploy): a block resolving to one watchlist on two tenants of one organization. A watchlist of only dangling ids, and one unreadable report in the organization, are stated to fail every retire there until fixed ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md#tenants-of-one-organization)).
