@@ -1,0 +1,919 @@
+# Every lint: its group, its default level, and what it is judged by (specs/linting.md, "The catalogue").
+# `rfc` is the RFC that defines the lint, or "shipped" when opentide reports the code today.
+
+# --- reliability ---
+
+[[lints]]
+code = "baseline_includes_row"
+group = "reliability"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "mir"
+rfc = "0048"
+summary = "The set of known values already holds the event it is compared with."
+
+[[lints]]
+code = "window_past_lookback"
+group = "reliability"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "mir"
+rfc = "0048"
+summary = "The query asks for more time than the rule's schedule lets it read."
+
+[[lints]]
+code = "schedule_gap"
+group = "reliability"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "mir"
+rfc = "0040"
+summary = "The look-back is shorter than the interval plus the query's window and the arrival delay, so events between runs are missed."
+
+[[lints]]
+code = "query_never_matches"
+group = "reliability"
+check = "queries"
+level = "error"
+judged = "block"
+needs = "mir"
+rfc = "0040"
+summary = "The query can never alert."
+
+[[lints]]
+code = "query_dead_branch"
+group = "reliability"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "mir"
+rfc = "0040"
+summary = "A branch, list value or search never changes the result."
+
+[[lints]]
+code = "test_always_true"
+group = "reliability"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "mir"
+rfc = "0048"
+summary = "A test holds for every event that has the field."
+
+[[lints]]
+code = "join_drops_rows"
+group = "reliability"
+check = "queries"
+level = "info"
+judged = "block"
+needs = "mir"
+rfc = "0048"
+summary = "A join keeps one left row per key, and the left side can hold several."
+
+[[lints]]
+code = "name_unused"
+group = "reliability"
+check = "queries"
+level = "info"
+judged = "block"
+needs = "query"
+rfc = "0048"
+summary = "The query defines a name that nothing reads."
+
+[[lints]]
+code = "alert_column_missing"
+group = "reliability"
+check = "queries"
+level = "error"
+judged = "block"
+needs = "mir"
+rfc = "0040"
+summary = "An entity mapping or custom detail names a column the query does not output."
+
+[[lints]]
+code = "latency_over_budget"
+group = "reliability"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "mir"
+rfc = "0040"
+summary = "The alert can come later than the workspace's latency budget."
+
+[[lints]]
+code = "suppression_hides_key"
+group = "reliability"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "mir"
+rfc = "0040"
+summary = "Suppression or grouping can merge alerts for two values of an entity."
+
+[[lints]]
+code = "logsource_undeclared"
+group = "reliability"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "visibility"
+rfc = "0040"
+summary = "The query reads a source visibility.toml does not declare."
+
+[[lints]]
+code = "join_on_time_bucket"
+group = "reliability"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "mir"
+rfc = "0040"
+summary = "Two sources are joined on equal time buckets instead of a time difference."
+
+[[lints]]
+code = "time_never_read"
+group = "reliability"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "mir"
+rfc = "0040"
+summary = "The query's own time filters skip hours that no run ever reads."
+
+[[lints]]
+code = "limit_before_box"
+group = "reliability"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "mir"
+rfc = "0040"
+summary = "A limit with no order picks which rows a model judges."
+
+[[lints]]
+code = "box_failure_silent"
+group = "reliability"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "mir"
+rfc = "0040"
+summary = "A failed or empty answer of a closed box drops the row."
+
+[[lints]]
+code = "estimate_threshold"
+group = "reliability"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "mir"
+rfc = "0040"
+summary = "An estimate is compared with a number it cannot be told apart from."
+
+[[lints]]
+code = "flood_disables_rule"
+group = "reliability"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "mir"
+rfc = "0040"
+summary = "More matches than the platform allows turn the rule off."
+
+[[lints]]
+code = "subquery_unordered"
+group = "reliability"
+check = "queries"
+level = "info"
+judged = "block"
+needs = "mir"
+rfc = "0040"
+summary = "A join relates two events with no order or time bound between them."
+
+[[lints]]
+code = "kql_unknown_table"
+group = "reliability"
+check = "queries"
+level = "warning"
+judged = "workspace"
+needs = "visibility"
+rfc = "shipped"
+summary = "A table is neither known to the engine nor declared in visibility.toml."
+level_without_visibility = "info"
+
+[[lints]]
+code = "kql_table_not_declared"
+group = "reliability"
+check = "queries"
+level = "warning"
+judged = "workspace"
+needs = "visibility"
+rfc = "shipped"
+summary = "A known table is not declared in visibility.toml."
+
+[[lints]]
+code = "lookback_zero"
+group = "reliability"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "rule"
+rfc = "shipped"
+summary = "Elastic: the look-back is zero."
+
+[[lints]]
+code = "eql_maxspan_window"
+group = "reliability"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "query"
+rfc = "shipped"
+summary = "Elastic: a sequence is longer than the interval plus the look-back."
+
+[[lints]]
+code = "eql_maxspan_lookback"
+group = "reliability"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "query"
+rfc = "shipped"
+summary = "Elastic: a sequence is longer than the look-back."
+
+[[lints]]
+code = "splunk_coverage_gap"
+group = "reliability"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "rule"
+rfc = "shipped"
+summary = "Splunk: the window is shorter than the time between runs."
+
+[[lints]]
+code = "splunk_latest_now"
+group = "reliability"
+check = "queries"
+level = "info"
+judged = "block"
+needs = "rule"
+rfc = "shipped"
+summary = "Splunk: the window ends now, so late events are missed."
+
+# --- evasion ---
+
+[[lints]]
+code = "alternative_missing"
+group = "evasion"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "mir"
+rfc = "0044"
+summary = "The rule names a program but not the one that does the same under another name."
+
+[[lints]]
+code = "alternative_to_review"
+group = "evasion"
+check = "queries"
+level = "info"
+judged = "block"
+needs = "mir"
+rfc = "0044"
+summary = "Another program, call, place or file type does the same job."
+
+[[lints]]
+code = "threshold_in_fixed_bins"
+group = "evasion"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "mir"
+rfc = "0044"
+summary = "A burst that crosses the edge of a fixed time bin is counted in two halves."
+
+[[lints]]
+code = "limit_fillable"
+group = "evasion"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "mir"
+rfc = "0040"
+summary = "One sender can fill a limit past which the engine drops rows."
+
+[[lints]]
+code = "limit_not_written"
+group = "evasion"
+check = "queries"
+level = "info"
+judged = "block"
+needs = "mir"
+rfc = "0044"
+summary = "A limit the engine applies is not written in the query."
+
+[[lints]]
+code = "exclusion_attacker_controlled"
+group = "evasion"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "mir"
+rfc = "0044"
+summary = "An exclusion rests on a value the attacker chooses."
+
+[[lints]]
+code = "exclusion_to_review"
+group = "evasion"
+check = "queries"
+level = "info"
+judged = "block"
+needs = "mir"
+rfc = "0044"
+summary = "An exclusion rests on a value the attacker may be able to set."
+
+[[lints]]
+code = "command_text_exact_spacing"
+group = "evasion"
+check = "queries"
+level = "info"
+judged = "block"
+needs = "mir"
+rfc = "0044"
+summary = "A command is matched with exact spacing."
+
+[[lints]]
+code = "join_keys_cleaned_differently"
+group = "evasion"
+check = "queries"
+level = "info"
+judged = "block"
+needs = "mir"
+rfc = "0044"
+summary = "The two sides of a join clean the key in different ways."
+
+[[lints]]
+code = "program_name_only"
+group = "evasion"
+check = "queries"
+level = "info"
+judged = "block"
+needs = "mir"
+rfc = "0044"
+summary = "A program is recognised by its file name alone."
+
+[[lints]]
+code = "first_seen_key_broad"
+group = "evasion"
+check = "queries"
+level = "info"
+judged = "block"
+needs = "mir"
+rfc = "0044"
+summary = "A first-seen test is keyed on something a harmless event can use up."
+
+[[lints]]
+code = "one_event_needs_two_programs"
+group = "evasion"
+check = "queries"
+level = "info"
+judged = "block"
+needs = "mir"
+rfc = "0044"
+summary = "One event has to name two programs that start separately."
+
+[[lints]]
+code = "parent_process_only"
+group = "evasion"
+check = "queries"
+level = "info"
+judged = "block"
+needs = "mir"
+rfc = "0044"
+summary = "The rule rests on a parent process the starting process can set."
+
+[[lints]]
+code = "count_has_upper_bound"
+group = "evasion"
+check = "queries"
+level = "info"
+judged = "block"
+needs = "mir"
+rfc = "0044"
+summary = "Sending more events than an upper bound stops the alert."
+
+[[lints]]
+code = "privileged_account_excluded"
+group = "evasion"
+check = "queries"
+level = "info"
+judged = "block"
+needs = "mir"
+rfc = "0044"
+summary = "An exclusion removes accounts an attacker would want."
+
+[[lints]]
+code = "missing_field_drops_event"
+group = "evasion"
+check = "queries"
+level = "info"
+judged = "block"
+needs = "mir"
+rfc = "0044"
+summary = "An event without the field is dropped by a negated test."
+
+[[lints]]
+code = "letter_case_exact"
+group = "evasion"
+check = "queries"
+level = "info"
+judged = "block"
+needs = "mir"
+rfc = "0044"
+summary = "A comparison is case-sensitive on a value whose case the sender chooses."
+
+# --- performance ---
+
+[[lints]]
+code = "result_recomputed"
+group = "performance"
+check = "queries"
+level = "advisory"
+judged = "block"
+needs = "mir"
+rfc = "0048"
+summary = "The same part of the query is computed more than once."
+
+[[lints]]
+code = "filter_late"
+group = "performance"
+check = "queries"
+level = "advisory"
+judged = "block"
+needs = "mir"
+rfc = "0048"
+summary = "A filter comes after work it could have reduced."
+
+[[lints]]
+code = "case_folded_compare"
+group = "performance"
+check = "queries"
+level = "info"
+judged = "block"
+needs = "mir"
+rfc = "0048"
+summary = "A column is lower-cased only to compare it."
+
+[[lints]]
+code = "query_slow_measured"
+group = "performance"
+check = "queries"
+level = "advisory"
+judged = "block"
+needs = "tenant"
+rfc = "0048"
+summary = "The platform measured a run longer than the budget."
+
+[[lints]]
+code = "kql_where_not_first"
+group = "performance"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "query"
+rfc = "shipped"
+summary = "KQL: a filter comes after a more expensive operator."
+
+[[lints]]
+code = "kql_join_summarize_before_project"
+group = "performance"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "query"
+rfc = "shipped"
+summary = "KQL: a join carries every column."
+
+[[lints]]
+code = "kql_wildcard_table"
+group = "performance"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "query"
+rfc = "shipped"
+summary = "KQL: a wildcard table name reads every matching table."
+
+[[lints]]
+code = "kql_unscoped_search"
+group = "performance"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "query"
+rfc = "shipped"
+summary = "KQL: search without a table scans the workspace."
+
+[[lints]]
+code = "kql_unscoped_union"
+group = "performance"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "query"
+rfc = "shipped"
+summary = "KQL: an unscoped union reads every table."
+
+[[lints]]
+code = "spl_leading_not"
+group = "performance"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "query"
+rfc = "shipped"
+summary = "SPL: a base search starts with NOT."
+
+[[lints]]
+code = "spl_wildcard"
+group = "performance"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "query"
+rfc = "shipped"
+summary = "SPL: a wildcard in a base search that nothing else narrows."
+
+[[lints]]
+code = "splunk_schedule_hotspot"
+group = "performance"
+check = "queries"
+level = "warning"
+judged = "workspace"
+needs = "rule"
+rfc = "shipped"
+summary = "Splunk: more than ten rules start on one tenant in one minute."
+
+[[lints]]
+code = "splunk_realtime"
+group = "performance"
+check = "queries"
+level = "info"
+judged = "block"
+needs = "rule"
+rfc = "shipped"
+summary = "Splunk: a real-time search holds a search slot."
+
+# --- noise ---
+
+[[lints]]
+code = "value_covered"
+group = "noise"
+check = "queries"
+level = "info"
+judged = "block"
+needs = "mir"
+rfc = "0048"
+summary = "A value in a list is already matched by another."
+
+[[lints]]
+code = "indicators_undated"
+group = "noise"
+check = "queries"
+level = "info"
+judged = "block"
+needs = "mir"
+rfc = "0048"
+summary = "Hashes or addresses are written into the query with no review date."
+
+[[lints]]
+code = "exclusion_no_effect"
+group = "noise"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "mir"
+rfc = "0040"
+summary = "An exclusion removes nothing the query matches."
+
+[[lints]]
+code = "threshold_lookback"
+group = "noise"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "rule"
+rfc = "shipped"
+summary = "Elastic: a threshold rule's windows overlap, so alerts repeat."
+
+[[lints]]
+code = "graylog_overlapping_window"
+group = "noise"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "rule"
+rfc = "shipped"
+summary = "Graylog: overlapping windows alert once per run."
+
+[[lints]]
+code = "graylog_all_streams"
+group = "noise"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "rule"
+rfc = "shipped"
+summary = "Graylog: no stream narrows the rule."
+
+[[lints]]
+code = "splunk_coverage_overlap"
+group = "noise"
+check = "queries"
+level = "info"
+judged = "block"
+needs = "rule"
+rfc = "shipped"
+summary = "Splunk: windows overlap and nothing throttles."
+
+# --- triage ---
+
+[[lints]]
+code = "entities_missing"
+group = "triage"
+check = "rules"
+level = "advisory"
+judged = "block"
+needs = "rule"
+rfc = "0048"
+summary = "The alert names no user, host or address."
+
+[[lints]]
+code = "false_positives_empty"
+group = "triage"
+check = "rules"
+level = "info"
+judged = "object"
+needs = "rule"
+rfc = "0048"
+summary = "The rule says nothing about its false alarms."
+
+[[lints]]
+code = "microsoft_defender_no_entities"
+group = "triage"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "rule"
+rfc = "shipped"
+summary = "Microsoft Defender: the block maps no entity."
+
+[[lints]]
+code = "risk_band"
+group = "triage"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "rule"
+rfc = "shipped"
+summary = "Elastic: the risk score is outside its severity's band."
+
+[[lints]]
+code = "google_secops_risk_score_missing"
+group = "triage"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "query"
+rfc = "shipped"
+summary = "Google SecOps: the outcome assigns no risk score."
+
+# --- tests ---
+
+[[lints]]
+code = "rule_tests_missing"
+group = "tests"
+check = "tests"
+level = "advisory"
+judged = "block"
+needs = "rule"
+rfc = "0046"
+summary = "A block with a query has no tests."
+
+[[lints]]
+code = "rule_tests_one_sided"
+group = "tests"
+check = "tests"
+level = "advisory"
+judged = "block"
+needs = "rule"
+rfc = "0046"
+summary = "The tests only alert, or only stay silent."
+
+# --- hygiene ---
+
+[[lints]]
+code = "technique_removed"
+group = "hygiene"
+check = "rules"
+level = "advisory"
+judged = "object"
+needs = "rule"
+rfc = "0048"
+summary = "The rule names an ATT&CK technique that has been removed."
+
+[[lints]]
+code = "query_copied"
+group = "hygiene"
+check = "queries"
+level = "warning"
+judged = "workspace"
+needs = "query"
+rfc = "0048"
+summary = "Two rules on one platform run the same query."
+
+[[lints]]
+code = "fidelity_expired"
+group = "hygiene"
+check = "rules"
+level = "warning"
+judged = "object"
+needs = "rule"
+rfc = "0040"
+summary = "A dated fidelity entry is past its date."
+
+[[lints]]
+code = "yaml_parse"
+group = "hygiene"
+check = "filenames"
+level = "error"
+judged = "object"
+needs = "rule"
+rfc = "shipped"
+summary = "The file does not parse."
+
+[[lints]]
+code = "name_missing"
+group = "hygiene"
+check = "filenames"
+level = "error"
+judged = "object"
+needs = "rule"
+rfc = "shipped"
+summary = "The object has no name."
+
+[[lints]]
+code = "filename_mismatch"
+group = "hygiene"
+check = "filenames"
+level = "warning"
+judged = "object"
+needs = "rule"
+rfc = "shipped"
+summary = "The file name does not follow the convention."
+
+[[lints]]
+code = "filename_pattern"
+group = "hygiene"
+check = "filenames"
+level = "warning"
+judged = "object"
+needs = "rule"
+rfc = "shipped"
+summary = "The file name does not match the configured pattern."
+
+[[lints]]
+code = "nested_object_file"
+group = "hygiene"
+check = "filenames"
+level = "warning"
+judged = "object"
+needs = "rule"
+rfc = "shipped"
+summary = "An object file is in a subfolder."
+
+[[lints]]
+code = "metadata_recommended"
+group = "hygiene"
+check = "metadata"
+level = "info"
+judged = "object"
+needs = "rule"
+rfc = "shipped"
+summary = "A recommended metadata key is empty."
+
+[[lints]]
+code = "reviewed_before_modified"
+group = "hygiene"
+check = "metadata"
+level = "warning"
+judged = "object"
+needs = "rule"
+rfc = "shipped"
+summary = "The review is older than the last change."
+
+[[lints]]
+code = "recommended_field_missing"
+group = "hygiene"
+check = "recommended"
+level = "info"
+judged = "object"
+needs = "rule"
+rfc = "shipped"
+summary = "A field the templates ask for is missing."
+
+[[lints]]
+code = "placeholder"
+group = "hygiene"
+check = "placeholders"
+level = "warning"
+judged = "object"
+needs = "rule"
+rfc = "shipped"
+summary = "A value opentide new filled in is still there."
+
+[[lints]]
+code = "allow_reason_missing"
+group = "hygiene"
+check = "rules"
+level = "warning"
+judged = "object"
+needs = "rule"
+rfc = "0048"
+summary = "An allow comment gives no reason."
+
+[[lints]]
+code = "allow_code_unknown"
+group = "hygiene"
+check = "rules"
+level = "warning"
+judged = "object"
+needs = "rule"
+rfc = "0048"
+summary = "An allow comment names a code that does not exist."
+
+[[lints]]
+code = "allow_unused"
+group = "hygiene"
+check = "rules"
+level = "info"
+judged = "object"
+needs = "rule"
+rfc = "0048"
+summary = "An allow comment matches no finding."
+
+# --- portability ---
+
+[[lints]]
+code = "platform_queries_disagree"
+group = "portability"
+check = "queries"
+level = "info"
+judged = "object"
+needs = "mir"
+rfc = "0040"
+summary = "Two blocks of one rule alert on different traces."
+
+[[lints]]
+code = "kql_deprecated_function"
+group = "portability"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "query"
+rfc = "shipped"
+summary = "KQL: a function has a newer name."
+
+[[lints]]
+code = "kql_deprecated_operator"
+group = "portability"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "query"
+rfc = "shipped"
+summary = "KQL: an operator has a newer spelling."
+
+[[lints]]
+code = "technique_not_enterprise"
+group = "portability"
+check = "queries"
+level = "warning"
+judged = "object"
+needs = "rule"
+rfc = "shipped"
+summary = "Elastic: the technique is not in the Enterprise matrix, so deploy skips it."
+
+[[lints]]
+code = "splunk_action_deprecated"
+group = "portability"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = "rule"
+rfc = "shipped"
+summary = "Splunk: the script action is deprecated."

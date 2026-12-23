@@ -1,0 +1,35 @@
+# The documentation page of value_covered (specs/linting.md, "Pages").
+code = "value_covered"
+title = "A value another already covers"
+why = "If a list holds `openprocess`, `openprocesstoken` adds nothing. Either it is clutter, or the short value matches more than you meant."
+how = "Two values of one test where every text the second matches is matched by the first under the same `op` and `case`."
+fix = "Drop the longer value, or make the short one stricter."
+ignore = "The list is imported and kept as its source has it."
+
+[[finds]]
+language = "sigma"
+note = "The first also matches notcloudflare.com."
+text = '''
+selection:
+    DestinationHostname|endswith:
+        - 'cloudflare.com'
+        - 'trycloudflare.com'
+'''
+
+[[accepts]]
+language = "sigma"
+note = "Neither covers the other."
+text = '''
+selection:
+    DestinationHostname|endswith:
+        - '.cloudflare.com'
+        - '.trycloudflare.com'
+'''
+
+[[evidence]]
+corpus = "SigmaHQ/sigma"
+rules = 3779
+hits = 97
+read = 20
+real = 20
+note = "All 20 held a covered value."

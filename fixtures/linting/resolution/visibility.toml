@@ -1,0 +1,36 @@
+# An unknown table is a note until the workspace has a visibility.toml.
+[config]
+
+[rules.severe]
+kinds = "rule"
+paths = "objects/rules/severe.yaml"
+objective_priority = "High"
+blocks = [
+  { platforms = "sentinel", severity = "High", status = "PRODUCTION", tenants = ["soc"], flags = [], uses = ["join"] },
+  { platforms = "splunk", severity = "High", status = "DEVELOPMENT", tenants = ["soc"], flags = [], uses = [] },
+]
+
+[rules.low]
+kinds = "rule"
+paths = "objects/rules/imported-low.yaml"
+blocks = [{ platforms = "sentinel", severity = "Low", status = "PRODUCTION", tenants = ["soc"], flags = [], uses = [] }]
+
+[rules.threat]
+kinds = "threat"
+paths = "objects/threats/a-threat.yaml"
+blocks = []
+
+[[case]]
+name = "no visibility.toml"
+rule = "low"
+code = "kql_unknown_table"
+platform = "sentinel"
+visibility = false
+expect = { level = "info", from = "default", allow = true }
+[[case]]
+name = "with one"
+rule = "low"
+code = "kql_unknown_table"
+platform = "sentinel"
+visibility = true
+expect = { level = "warning", from = "default", allow = true }

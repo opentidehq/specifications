@@ -1,0 +1,124 @@
+{
+  "about": "the set ends where the test begins, so the new device is found",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "filter",
+        "input": {
+          "node": "join",
+          "kind": "inner",
+          "left": {
+            "node": "source",
+            "name": "events"
+          },
+          "right": {
+            "node": "group",
+            "input": {
+              "node": "filter",
+              "input": {
+                "node": "source",
+                "name": "events"
+              },
+              "where": {
+                "test": {
+                  "field": "$time"
+                },
+                "op": "lt",
+                "values": [
+                  {
+                    "const": "2026-01-01T11:00:00Z",
+                    "type": "time"
+                  }
+                ],
+                "missing": false
+              }
+            },
+            "keys": [
+              [
+                "u",
+                {
+                  "field": "user"
+                }
+              ]
+            ],
+            "missing_key": "drop",
+            "aggs": [
+              {
+                "name": "known",
+                "agg": "set",
+                "of": {
+                  "field": "device"
+                }
+              }
+            ]
+          },
+          "on": [
+            [
+              {
+                "field": "user"
+              },
+              {
+                "field": "u"
+              }
+            ]
+          ],
+          "missing_key": "drop"
+        },
+        "where": {
+          "not": {
+            "test": {
+              "field": "device"
+            },
+            "op": "eq",
+            "values": [
+              {
+                "field": "known"
+              }
+            ],
+            "missing": false
+          }
+        }
+      }
+    },
+    "alert": null
+  },
+  "expect": [],
+  "trace": {
+    "now": "2026-01-01T12:00:00Z",
+    "events": [
+      {
+        "id": "old",
+        "source": "events",
+        "time": "2026-01-01T09:00:00Z",
+        "fields": {
+          "user": "ana",
+          "device": "laptop"
+        }
+      },
+      {
+        "id": "again",
+        "source": "events",
+        "time": "2026-01-01T11:30:00Z",
+        "fields": {
+          "user": "ana",
+          "device": "laptop"
+        }
+      },
+      {
+        "id": "new",
+        "source": "events",
+        "time": "2026-01-01T11:40:00Z",
+        "fields": {
+          "user": "ana",
+          "device": "phone"
+        }
+      }
+    ]
+  },
+  "alerts_on": [
+    "new"
+  ]
+}

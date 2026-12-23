@@ -1,0 +1,39 @@
+{
+  "about": "an empty value in a contains list",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "filter",
+        "input": {
+          "node": "source",
+          "name": "events"
+        },
+        "where": {
+          "not": {
+            "test": {
+              "field": "cmd"
+            },
+            "op": "contains",
+            "values": [
+              {
+                "const": "qfe list"
+              },
+              {
+                "const": ""
+              }
+            ],
+            "missing": false,
+            "case": "ascii"
+          }
+        }
+      }
+    },
+    "alert": null
+  },
+  "expect": [
+    "test_always_true"
+  ]
+}

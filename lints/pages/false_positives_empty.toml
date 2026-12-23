@@ -1,0 +1,35 @@
+# The documentation page of false_positives_empty (specs/linting.md, "Pages").
+code = "false_positives_empty"
+title = "Nothing about false alarms"
+why = "Whoever wrote the rule usually knows one harmless cause. The analyst who gets the alert does not."
+how = "The rule's false positive fields are empty, or hold only a phrase from a short list such as `Unknown`, `None` or `Unlikely`."
+fix = "Name one harmless cause, and how to recognise it."
+ignore = "The behaviour has no harmless cause. Say that in a sentence of your own."
+
+[[finds]]
+language = "sigma"
+note = "It tells the analyst nothing."
+text = '''
+falsepositives:
+    - Unknown
+'''
+
+[[accepts]]
+language = "sigma"
+note = "A cause, and how to tell."
+text = '''
+falsepositives:
+    - Backup agents that read the registry hive each night, started by svc_backup
+'''
+
+[[evidence]]
+corpus = "SigmaHQ/sigma"
+rules = 3779
+hits = 1953
+note = "A lookup."
+
+[[evidence]]
+corpus = "elastic/detection-rules"
+rules = 2349
+hits = 1259
+note = "A lookup."

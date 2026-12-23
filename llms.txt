@@ -23,6 +23,7 @@
 - specs/drift.md (schema_id: drift.policy::1.0)
 - specs/backtest.md (schema_id: backtest.policy::1.0)
 - specs/exclusions.md (schema_id: exclusions.policy::1.0; applied-exclusions record exclusions.state::1.0)
+- specs/linting.md (schema_id: lint.policy::1.0; draft: lint levels, groups, settings and allow comments)
 - specs/mir.md (schema_id: mir::1.0; the detection MIR, which every query lowers to)
 - specs/contracts.md (the contract language of `rule.contract`, RFC 0040)
 - specs/metaschema-keywords.md
@@ -88,6 +89,9 @@
 - fixtures/drift/: Drift policy fixtures (valid and invalid drift.toml) and read-back conformance fixtures
 - fixtures/backtest/: backtest.toml fixtures (valid, invalid, warning), budget resolution and status cases, and their catalogue
 - fixtures/exclusions/: Exclusions: compiled goldens per platform, valid, invalid and warning workspaces per code, applied-exclusions records
+- lints/catalogue.toml: every lint with its group, level and what it needs
+- lints/pages/: one documentation page per lint, with examples and evidence
+- fixtures/linting/: lint.toml files, level resolution cases, allow comments, and MIR modules with the lints they raise
 - fixtures/mir/: Detection MIR modules with a log and the rows or alerts they give, and modules a reader refuses
 - fixtures/contracts/: Query contracts a reader accepts, and ones it refuses
 - fixtures/deployment/: Deployment-state conformance fixtures (shards and rules with legacy external-id keys)
@@ -116,6 +120,7 @@
 - rfcs/0036-sigma-language.md
 - rfcs/0040-query-contracts.md
 - rfcs/0045-detection-mir.md
+- rfcs/0048-linting.md
 
 ## Agent skills
 

@@ -1,0 +1,35 @@
+{
+  "about": "neither covers the other",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "filter",
+        "input": {
+          "node": "source",
+          "name": "events"
+        },
+        "where": {
+          "test": {
+            "field": "host"
+          },
+          "op": "suffix",
+          "values": [
+            {
+              "const": ".cloudflare.com"
+            },
+            {
+              "const": ".trycloudflare.com"
+            }
+          ],
+          "missing": false,
+          "case": "ascii"
+        }
+      }
+    },
+    "alert": null
+  },
+  "expect": []
+}

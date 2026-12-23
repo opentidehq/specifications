@@ -1,0 +1,35 @@
+# The documentation page of name_unused (specs/linting.md, "Pages").
+code = "name_unused"
+title = "A name nothing uses"
+why = "A threshold or an exclusion list is defined, and no line reads it. The rule looks tuned and is not."
+how = "Follow each name the query defines to its uses. The MIR has no unused names, so this reads the query's own syntax tree."
+fix = "Use it, or remove it."
+ignore = "The name is a switch for a hunt that shares the text."
+
+[[finds]]
+language = "kql"
+note = "The rule has no threshold."
+text = '''
+let threshold = 2;
+Uploads
+| summarize Seen = count() by File
+// | where Seen > threshold
+'''
+
+[[accepts]]
+language = "kql"
+note = "The name is read."
+text = '''
+let threshold = 2;
+Uploads
+| summarize Seen = count() by File
+| where Seen > threshold
+'''
+
+[[evidence]]
+corpus = "Azure/Azure-Sentinel"
+rules = 2567
+hits = 32
+read = 20
+real = 20
+note = "All unused. In many, the line that used the name is commented out."

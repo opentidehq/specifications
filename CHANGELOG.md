@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## linting 1.0 (draft)
+
+- New draft spec ([RFC 0048](rfcs/0048-linting.md), [specs/linting.md](specs/linting.md)): lint levels with `advisory`, eight groups, `[codes]` and `[[overrides]]` in `lint.toml`, the `# opentide:allow` comment, and a documentation page per lint. The catalogue and the pages are data in `lints/`.
+
 ## platform-harfanglab 1.31
 
 - Erratum (opentidehq/opentide#4595): a YARA create's id is `status[0].id`, and an update's, or a rule's read back, the top-level `id` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-files)). A HarfangLab 6.3.25 create answers no top-level `id`, so a first deploy read none and failed the rule with the file on the tenant.

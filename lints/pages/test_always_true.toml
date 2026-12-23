@@ -1,0 +1,36 @@
+# The documentation page of test_always_true (specs/linting.md, "Pages").
+code = "test_always_true"
+title = "A test every event passes"
+why = "Every text contains the empty text. An empty value in a list makes a selection match everything, and an exclusion hide everything."
+how = "A test with `op` `contains`, `prefix`, `suffix` or `glob` whose value is empty or only wildcards, or an `any` that holds such a test. Report the value. A test whose stated purpose is that the field exists is `present` in the MIR and is not reported."
+fix = "Remove the empty value. To ask that the field exists, write that."
+ignore = "None known."
+
+[[finds]]
+language = "sigma"
+note = "The empty value matches every command line."
+text = '''
+filter_main_wmic:
+    Image|endswith: '\wmic.exe'
+    CommandLine|contains:
+        - 'qfe list'
+        - ''
+'''
+
+[[accepts]]
+language = "sigma"
+note = "Only the listed command is excluded."
+text = '''
+filter_main_wmic:
+    Image|endswith: '\wmic.exe'
+    CommandLine|contains:
+        - 'qfe list'
+'''
+
+[[evidence]]
+corpus = "SigmaHQ/sigma"
+rules = 3779
+hits = 1
+read = 1
+real = 1
+note = "An exclusion for wmic.exe removes every use of wmic.exe."

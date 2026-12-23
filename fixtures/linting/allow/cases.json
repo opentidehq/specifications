@@ -1,0 +1,151 @@
+[
+  {
+    "file": "query-key.yaml",
+    "about": "A comment on the key covers the whole query.",
+    "findings": [
+      {
+        "code": "exclusion_attacker_controlled",
+        "line": 7
+      },
+      {
+        "code": "program_name_only",
+        "line": 6
+      }
+    ],
+    "stay": [
+      {
+        "code": "program_name_only",
+        "line": 6
+      }
+    ],
+    "allowed": [
+      {
+        "code": "exclusion_attacker_controlled",
+        "line": 7
+      }
+    ]
+  },
+  {
+    "file": "line-above.yaml",
+    "about": "A comment on its own line covers the next line.",
+    "findings": [
+      {
+        "code": "technique_removed",
+        "line": 3
+      },
+      {
+        "code": "technique_removed",
+        "line": 4
+      }
+    ],
+    "stay": [
+      {
+        "code": "technique_removed",
+        "line": 4
+      }
+    ],
+    "allowed": [
+      {
+        "code": "technique_removed",
+        "line": 3
+      }
+    ]
+  },
+  {
+    "file": "two-codes.yaml",
+    "about": "One comment, two codes.",
+    "findings": [
+      {
+        "code": "filter_late",
+        "line": 1
+      },
+      {
+        "code": "name_unused",
+        "line": 1
+      }
+    ],
+    "stay": [],
+    "allowed": [
+      {
+        "code": "filter_late",
+        "line": 1
+      },
+      {
+        "code": "name_unused",
+        "line": 1
+      }
+    ]
+  },
+  {
+    "file": "no-reason.yaml",
+    "about": "Without a reason the finding stays.",
+    "findings": [
+      {
+        "code": "filter_late",
+        "line": 1
+      }
+    ],
+    "stay": [
+      {
+        "code": "allow_reason_missing",
+        "line": 1
+      },
+      {
+        "code": "filter_late",
+        "line": 1
+      }
+    ],
+    "allowed": []
+  },
+  {
+    "file": "unknown-code.yaml",
+    "about": "A code that does not exist.",
+    "findings": [
+      {
+        "code": "filter_late",
+        "line": 1
+      }
+    ],
+    "stay": [
+      {
+        "code": "allow_code_unknown",
+        "line": 1
+      },
+      {
+        "code": "filter_late",
+        "line": 1
+      }
+    ],
+    "allowed": []
+  },
+  {
+    "file": "unused.yaml",
+    "about": "The finding is gone, so the comment can go.",
+    "findings": [],
+    "stay": [
+      {
+        "code": "allow_unused",
+        "line": 1
+      }
+    ],
+    "allowed": []
+  },
+  {
+    "file": "not-allowed.yaml",
+    "about": "An override with allow = false keeps the finding.",
+    "findings": [
+      {
+        "code": "rule_tests_missing",
+        "line": 1,
+        "allow": false
+      }
+    ],
+    "stay": [
+      {
+        "code": "rule_tests_missing",
+        "line": 1
+      }
+    ],
+    "allowed": []
+  }
+]

@@ -1,0 +1,72 @@
+{
+  "about": "the query stores it",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "join",
+        "kind": "anti",
+        "left": {
+          "node": "ref",
+          "plan": "changes"
+        },
+        "right": {
+          "node": "filter",
+          "input": {
+            "node": "ref",
+            "plan": "changes"
+          },
+          "where": {
+            "test": {
+              "field": "old"
+            },
+            "op": "eq",
+            "values": [
+              {
+                "const": true
+              }
+            ],
+            "missing": false
+          }
+        },
+        "on": [
+          [
+            {
+              "field": "u"
+            },
+            {
+              "field": "u"
+            }
+          ]
+        ],
+        "missing_key": "drop"
+      },
+      "changes": {
+        "node": "filter",
+        "input": {
+          "node": "source",
+          "name": "events"
+        },
+        "where": {
+          "test": {
+            "field": "op"
+          },
+          "op": "eq",
+          "values": [
+            {
+              "const": "write"
+            }
+          ],
+          "missing": false
+        }
+      }
+    },
+    "once": [
+      "changes"
+    ],
+    "alert": null
+  },
+  "expect": []
+}

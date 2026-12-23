@@ -108,7 +108,8 @@ The cost is time. Until a language lowers, it has none of these lints.
 
 | Spec | Change |
 |---|---|
-| `specs/evasion.md` (new) | The lints, their levels, the catalogs and the allow comment |
+| `specs/evasion.md` (new) | On acceptance: the 17 classes, the lints and the catalogs |
+| [`specs/linting.md`](../specs/linting.md) (RFC 0048) | Levels, groups, settings and the allow comment. The codes below are in its catalogue, in the group `evasion` |
 | `specs/validation.md` | The codes below, reported by the `queries` check of `opentide lint` |
 
 `query_never_matches`, `schedule_gap` and `limit_fillable` are RFC 0040's. This RFC changes one thing about
@@ -592,7 +593,7 @@ What a finding **claims** is proved. Whether it is **worth having** is not somet
 | Position and lineage | A condition said to stand before every alert does. A column's sources are all of its sources. Both are proved in `opentide-mir` and used here |
 | Boxes and open values | They are unknown to every question, so no finding rests on what one of them does |
 | Places | A finding's span is a span of the module, and lies inside the query |
-| Allow comments | A comment removes findings of its own code at its own place, and no other |
+| Allow comments | A comment removes findings of its own code at its own place, and no other (RFC 0048) |
 | Proofs before lints | A finding is dropped for a proof only when a `certified` verdict covers its code, on its block |
 | Every function | Ends, never panics, and gives the same findings in the same order for the same module |
 
@@ -608,52 +609,103 @@ A lint whose claim is a shape and not a fact about rows, such as a group keyed o
 smaller theorem: the shape it reports is in the module. Showing that the shape loses an attack is the
 prover's work.
 
-Two of these theorems were tried on opentide's pinned Verus: the filter question on nested `all`, `any` and
-`not` with three outcomes, and the contradiction between whole-number bounds on one column. The 224 lines,
-code and proof together, verify in two seconds, 17 of 17, with no `assume` or `external_body`. Six planted
-mistakes were all refused, among them treating a missing field as false, skipping the last condition, and
-`>=` for `>` in the bounds. The contract of the central function reads:
+**The contracts.** `Row` gives each test of the filter its outcome, and `may` says which outcomes each test
+can
+have under the lint's assumption, for example "every field the attacker writes is as they like":
 
 ```rust
 /// Every outcome the filter can have on a row that agrees with `may`.
 pub fn outcomes(p: &Filter, may: &Vec<May>) -> (r: May)
-    ensures forall|row| agrees(row, may@) ==> has(r, eval(*p, row))
+    ensures forall|row: Row| agrees(row, may@) ==> has(r, eval(*p, row));
+
+/// query_never_matches, query_dead_branch.
+pub fn nothing_passes(p: &Filter, may: &Vec<May>) -> (r: bool)
+    ensures r ==> forall|row: Row| agrees(row, may@) ==> !(eval(*p, row) is True);
+
+/// exclusion_attacker_controlled, exclusion_to_review: the exclusion holds, whatever the other tests give.
+pub fn always_holds(p: &Filter, may: &Vec<May>) -> (r: bool)
+    ensures r ==> forall|row: Row| agrees(row, may@) ==> eval(*p, row) is True;
+
+/// The whole-number tests of one single-valued column leave no value.
+pub fn no_value(lo: &Vec<i64>, hi: &Vec<i64>) -> (r: bool)
+    ensures r <==> !exists|x: int| passes(x, lo@, hi@);
+
+/// alternative_missing: members of a set's `core` that the rule leaves out, and only when it lists another one.
+pub fn missing(core: &Vec<NameId>, listed: &Vec<NameId>) -> (r: Vec<NameId>)
+    ensures
+        forall|i: int| 0 <= i < r.len() ==> core@.contains(r[i]) && !lists(listed@, r[i]),
+        r.len() > 0 ==> exists|j: int| 0 <= j < core.len() && lists(listed@, core[j]),
+        r.len() > 0 ==> forall|j: int| 0 <= j < core.len() && !lists(listed@, core[j]) ==> r@.contains(core[j]);
+
+/// threshold_in_fixed_bins: n - 1 events on each side of an edge reach the threshold n in no bin.
+pub proof fn burst_unseen(n: int, w: int)
+    requires n >= 2, w >= 2,
+    ensures forall|k: int| counted(n, k, w) < n;
+
+/// limit_fillable: enough rows of one sender push out a row the query would have kept.
+pub proof fn filled(m: Module, at: Place, tr: Trace, run: Run) -> (more: Trace)
+    requires reported(m, at), kept(m, at, tr, run),
+    ensures extends(tr, more), one_sender(tr, more), !kept(m, at, more, run);
+
+/// Section 5: a finding goes only when a certified verdict answers its question, on its block.
+pub fn settled(f: &Finding, vs: &Vec<Verdict>) -> (r: bool)
+    ensures r == exists|i: int| 0 <= i < vs.len() && vs[i].trust == Trust::Certified
+        && vs[i].block == f.block && answers(vs[i].obligation, f.code);
+
+/// The whole pass: total, inside the module, and one order for one module.
+pub fn evasion(m: &Module, c: &Catalogs) -> (r: Vec<Finding>)
+    requires well_formed(*m), well_formed_catalogs(*c),
+    ensures r@ == findings(*m, *c), forall|i: int| 0 <= i < r.len() ==> is_node(*m, r[i].place);
 ```
 
-It is exact when each test appears once in the filter. When one appears twice, it may allow an outcome that
-cannot happen. That can only lose a finding, never add one, which is the side to be wrong on.
+`findings` is the spec function that lists, code by code, what section 4 describes. It is the normative
+reading of section 4, so a reviewer compares one page of specification with it, not the code. The other
+`info` lints report a shape and get no theorem beyond `evasion`'s. Allow comments and levels are proved
+once for all lints, in [RFC 0048](0048-linting.md), section 6.
+
+**Tried** on opentide's pinned Verus, with no `assume` or `external_body`: `outcomes`, `nothing_passes`,
+`always_holds` and `no_value` (17 verified), and `missing` and `burst_unseen` (with RFC 0048's trial, 28
+verified). Each run takes seconds. Eight planted mistakes in these functions were all refused, among them
+treating a missing field as false, skipping the last condition, `>=` for `>` in the bounds, and naming an
+alternative the rule already lists. `filled`, `settled` and `evasion` have not been tried.
+
+`outcomes` is exact when each test appears once in the filter. When one appears twice, it may allow an outcome
+that cannot happen. That can only lose a finding, never add one, which is the side to be wrong on.
 
 ### 7. Levels
 
-One code has one default level, so `lint.toml` can move each fact on its own, as it does today:
+Levels, groups and settings are [RFC 0048](0048-linting.md)'s. Every lint here is in the group `evasion`, so a
+team can move all of them at once, or one, or only on some rules:
 
 ```toml
-[queries.codes]
+# .opentide/configurations/lint.toml
+[codes]
 program_name_only = "off"
-exclusion_to_review = "warning"
+
+[[overrides]]
+name = "critical-rules"
+conditions = { severity = ["Critical"] }
+codes = { evasion = "warning" }
 ```
 
-A code MAY start as a `warning` only when at least 20 random findings on public rules have been read, at
-least 80% were real, and its message says what to change. Every other new code starts as `info`. `error` is
-for a rule that cannot work. `--strict` does not fail on `info`.
+A code starts as a `warning` only when at least 20 random findings on public rules have been read, at least
+80% were real, and its message says what to change. Every other new code starts as `info`. `error` is for a
+rule that cannot work. `--strict` does not fail on `info`.
 
-An `info` message asks one question and names the place. For a coding agent, the finding also carries what
-the lint assumed, such as "`user_agent.original` is written by the caller", so the agent can check that
+An `info` message asks one question and names the place. For a coding agent, the finding's `assumes` carries
+what the lint assumed, such as "`user_agent.original` is written by the caller", so the agent can check that
 before it changes the rule or allows the finding.
 
 ### 8. Allowing a finding
 
-A finding that has been reviewed is allowed with a comment on the line it points at, or on the key that
-holds the query:
+A finding that has been reviewed is allowed with RFC 0048's comment, on the line it points at or on the key
+that
+holds the query. The reason is required:
 
 ```yaml
 query: |  # opentide:allow exclusion_attacker_controlled -- only the Terraform role can call this API
   event.action: "DisableEbsEncryptionByDefault" and not user_agent.original: (*Terraform*)
 ```
-
-- The reason after `--` is REQUIRED.
-- The comment is YAML's, so it is not part of the query and never reaches the platform.
-- A comment that no longer matches a finding is reported at `info`, so old ones get cleaned up.
 
 The rule model is untouched. Authors can still describe a gap in `fidelity.blind_spots` in their own words.
 The lints neither read nor write it.

@@ -1,0 +1,35 @@
+# The documentation page of technique_removed (specs/linting.md, "Pages").
+code = "technique_removed"
+title = "The technique no longer exists"
+why = "ATT&CK removes and replaces techniques. A rule that names an old one drops off a current coverage map."
+how = "The opentide vocabulary marks a removed technique with `removed`. Report a rule, threat or objective that names one, with ATT&CK's replacement."
+fix = "Name the replacement. `opentide lint --fix` does it when ATT&CK gives exactly one."
+ignore = "Your coverage map is pinned to an older ATT&CK version."
+
+[[finds]]
+language = "yaml"
+note = "Replaced by T1685."
+text = '''
+mitre_attack:
+  - T1562.001
+'''
+
+[[accepts]]
+language = "yaml"
+note = "The current technique."
+text = '''
+mitre_attack:
+  - T1685
+'''
+
+[[evidence]]
+corpus = "Azure/Azure-Sentinel"
+rules = 2214
+hits = 134
+note = "A lookup, on the rules that name a technique."
+
+[[evidence]]
+corpus = "splunk/security_content"
+rules = 2238
+hits = 157
+note = "A lookup. 75 of them name T1562.001."

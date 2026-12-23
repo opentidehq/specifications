@@ -1,0 +1,39 @@
+{
+  "about": "a lower-cased column",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "filter",
+        "input": {
+          "node": "source",
+          "name": "events"
+        },
+        "where": {
+          "test": {
+            "call": "lower",
+            "case": "simple",
+            "args": [
+              {
+                "field": "severity"
+              }
+            ]
+          },
+          "op": "eq",
+          "values": [
+            {
+              "const": "high"
+            }
+          ],
+          "missing": false
+        }
+      }
+    },
+    "alert": null
+  },
+  "expect": [
+    "case_folded_compare"
+  ]
+}

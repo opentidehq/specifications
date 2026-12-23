@@ -1,0 +1,41 @@
+# The documentation page of filter_late (specs/linting.md, "Pages").
+code = "filter_late"
+title = "A filter after the heavy work"
+why = "Filtering first leaves less to join, parse and count."
+how = "A filter that reads only columns its input already had below a `join`, `group`, `window`, `expand` or parsing `map`, and that gives the same rows when moved below it."
+fix = "Move the filter up."
+ignore = "The joined table is tiny, or the filter reads clearer where it is."
+replaces = ["kql_where_not_first"]
+sources = ["https://learn.microsoft.com/en-us/kusto/query/best-practices"]
+
+[[finds]]
+language = "kql"
+note = "Every security event is joined before most are dropped."
+text = '''
+SecurityEvent
+| join kind=inner (IdentityInfo) on Account
+| where EventID == 4688
+'''
+
+[[accepts]]
+language = "kql"
+note = "Only process starts are joined."
+text = '''
+SecurityEvent
+| where EventID == 4688
+| join kind=inner (IdentityInfo) on Account
+'''
+
+[[evidence]]
+corpus = "Azure/Azure-Sentinel"
+rules = 2567
+hits = 42
+note = "What opentide's KQL lint reports today."
+
+[[evidence]]
+corpus = "splunk/security_content"
+rules = 2261
+hits = 345
+read = 0
+real = 0
+note = "A rough text search, not read. The Splunk side stays at info until it is."

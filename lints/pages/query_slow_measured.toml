@@ -1,0 +1,25 @@
+# The documentation page of query_slow_measured (specs/linting.md, "Pages").
+code = "query_slow_measured"
+title = "The query takes too long"
+why = "A query's shape only hints at its cost. The platform knows the real run time."
+how = "When `validate query --live` or `backtest` runs the query, keep the time the platform reports and compare it with `[queries] max_runtime`. Offline, this lint says nothing."
+fix = "Filter earlier and read fewer sources or a shorter range. Start with the performance findings beside this one."
+ignore = "The rule runs once a day and its cost is accepted."
+
+[[finds]]
+language = "toml"
+note = "The finding holds the measured time and the tenant."
+text = '''
+# lint.toml: a rule measured at two minutes is reported
+[queries]
+max_runtime = "30s"
+'''
+
+[[accepts]]
+language = "toml"
+note = "Two minutes is within the budget."
+text = '''
+# lint.toml: the same rule passes
+[queries]
+max_runtime = "5m"
+'''

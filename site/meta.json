@@ -22,6 +22,7 @@
     "specs/mir",
     "specs/contracts",
     "specs/validation",
+    "specs/linting",
     "specs/visibility",
     "specs/metaschema-keywords",
     "---Objects---",

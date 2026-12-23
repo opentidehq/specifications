@@ -1,0 +1,44 @@
+# The documentation page of schedule_gap (specs/linting.md, "Pages").
+code = "schedule_gap"
+title = "Events between runs are missed"
+why = "Each run reads one look-back. An event that arrives after its run has passed, or a sequence that starts in one run and ends in the next, is never seen whole."
+how = "Required look-back = interval + the longest span the query matches over + the arrival delay of its sources from visibility.toml. Report when the schedule's look-back plus its built-in delay is shorter, and say which part is missing. With no declared delay, the delay counts as zero."
+fix = "Set the look-back to the number in the message. Add deduplication when the overlap would repeat alerts."
+ignore = "Another rule covers the same events with a wider window."
+replaces = ["eql_maxspan_lookback", "eql_maxspan_window", "lookback_zero", "splunk_coverage_gap", "splunk_latest_now"]
+
+[[finds]]
+language = "eql"
+note = "A sequence of up to ten minutes needs a look-back of 15 minutes."
+text = '''
+// interval 5m, look-back 6m
+sequence by user.id with maxspan=10m
+  [authentication where event.outcome == "failure"]
+  [authentication where event.outcome == "success"]
+'''
+
+[[accepts]]
+language = "eql"
+note = "Five minutes of interval plus ten of sequence."
+text = '''
+// interval 5m, look-back 15m
+sequence by user.id with maxspan=10m
+  [authentication where event.outcome == "failure"]
+  [authentication where event.outcome == "success"]
+'''
+
+[[evidence]]
+corpus = "elastic/detection-rules"
+rules = 193
+hits = 26
+read = 26
+real = 26
+note = "EQL sequences. Arithmetic, so the count is the sample."
+
+[[evidence]]
+corpus = "Azure/Azure-Sentinel"
+rules = 2567
+hits = 1039
+read = 0
+real = 0
+note = "Rules with no overlap at all. Not reported until a source declares a delay."
