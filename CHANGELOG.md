@@ -2,9 +2,30 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
-## platform-harfanglab 1.36
+## platform-harfanglab 1.33
 
 - [Doctor](specs/platforms/harfanglab-1.0.md#doctor): `tenant_setup` checks each source the tenant setup names, at `SigmaSource/{id}/` or `YaraSource/{id}/` ([opentidehq/opentide#4217](https://github.com/opentidehq/opentide/issues/4217)). A missing source, or one of the other kind, is the error `harfanglab_source_missing`; any other answer is the warning `harfanglab_source_unchecked`. Recorded on a HarfangLab 6.3.25 tenant.
+
+## platform-harfanglab 1.32
+
+- [Services](specs/platforms/harfanglab-1.0.md#services) and [event data fields](specs/platforms/harfanglab-1.0.md#event-data-fields) from a HarfangLab 6.3.25 tenant ([opentidehq/opentide#4205](https://github.com/opentidehq/opentide/issues/4205)): the eight services of `product: windows` (`application`, `security`, `system`, `powershell`, `powershell-classic`, `defender`, `terminalservices-remoteconnectionmanager`, `terminalservices-localsessionmanager`); `windefend`, which the tenant refuses, is gone. A service outside the list is an error (`sigma_unknown_logsource`), and `auditd` and `sysmon`, which the tenant's API lists and the documentation does not, a warning. A service with no category has the `eventlog` family (86 recorded fields and `EventID`; the seven the tenant refuses leave the `eventlog` row), and another field is an error (`sigma_unknown_field`). `event_data.*` and `user_data.*` are fields under a service or `eventlog` only, and an error elsewhere.
+
+## language-sigma 1.11
+
+- The `harfanglab` dialect follows platform-harfanglab 1.32: errors for a service, and for a field under a service alone, that the tenant refuses, and for an `event_data.` or `user_data.` field outside a service and `eventlog` ([opentidehq/opentide#4205](https://github.com/opentidehq/opentide/issues/4205)).
+
+## deployment 1.22, platform-splunk 1.11 and 2.3
+
+- Erratum (opentidehq/opentide#4594): when a deploy verifies its own delete, another copy of the rule that the run left on purpose and reported is not `lingering` ([specs/deployment.md](specs/deployment.md#deploy-verification)). A pull request run that kept production's Splunk saved search, or another open change's, waited out the 30 s window and warned `deploy_unverified`.
+
+## deployment-state 1.41
+
+- Erratum (opentidehq/opentide#4590): the fold puts a merged Sysdig binding in the place of the shard's only when the pushed workspace deploys the rule under the binding's name and kind ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)). A change that took its rename back and merged for its other changes had moved production's id to the dropped rename's rule, and a later pull request run could then delete the rule production runs. The copy goes to `duplicates`, and `staging_cleanup` deletes it. New warning `sysdig_production_name_unread`, when the fold cannot tell.
+
+## platform-harfanglab 1.31
+
+- Erratum (opentidehq/opentide#4595): a YARA create's id is `status[0].id`, and an update's, or a rule's read back, the top-level `id` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-files)). A HarfangLab 6.3.25 create answers no top-level `id`, so a first deploy read none and failed the rule with the file on the tenant.
+- [The write's answer](specs/platforms/harfanglab-1.0.md#the-writes-answer) records the forms a 6.3.25 tenant answered: a create's `status` list, an update's echoed rule, and a refusal as HTTP `400` with `{"content": "<compiler message>"}` or `{"<member>": [messages]}`, whose message is the rule's reason.
 
 ## platform-sysdig 1.30
 
