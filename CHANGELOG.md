@@ -6,6 +6,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Tenant recordings on HarfangLab 6.3.25 ([opentidehq/opentide#4600](https://github.com/opentidehq/opentide/issues/4600)). `harfanglab_yara_os`: a `meta.os` value that joins systems with commas and no blanks names those systems (`os: 'Windows,Linux'` is `os: [Windows, Linux]`), as the tenant reads it and as 51 of its stock YARA files write it; 1.21 refused it ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-harfanglabyara)). Each joined system is checked as a value of its own, and a blank beside a comma stays refused. The [YARA profile](specs/platforms/harfanglab-1.0.md#yara-profile) cites the tenant's refusal of `with`, and [drift read-back](specs/platforms/harfanglab-1.0.md#drift-read-back) confirms that the final newline of a YARA `content` is stripped too; neither changes a rule.
 
+## deployment 1.22, platform-splunk 1.11 and 2.3
+
+- Erratum (opentidehq/opentide#4594): when a deploy verifies its own delete, another copy of the rule that the run left on purpose and reported is not `lingering` ([specs/deployment.md](specs/deployment.md#deploy-verification)). A pull request run that kept production's Splunk saved search, or another open change's, waited out the 30 s window and warned `deploy_unverified`.
+
 ## deployment-state 1.41
 
 - Erratum (opentidehq/opentide#4590): the fold puts a merged Sysdig binding in the place of the shard's only when the pushed workspace deploys the rule under the binding's name and kind ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)). A change that took its rename back and merged for its other changes had moved production's id to the dropped rename's rule, and a later pull request run could then delete the rule production runs. The copy goes to `duplicates`, and `staging_cleanup` deletes it. New warning `sysdig_production_name_unread`, when the fold cannot tell.
