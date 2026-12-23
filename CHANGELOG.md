@@ -2,6 +2,11 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## language-sigma 1.9, platform-harfanglab 1.30
+
+- Two invalid fixtures for the exceptions 1.8 named: a search identifier with no value, and an IPv6 zone id in `cidr` ([specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md#the-pysigma-oracle)).
+- [The assembled document](specs/platforms/harfanglab-1.0.md#the-assembled-document) says that a date in a selection's `value` is written as a quoted string. No behaviour changes.
+
 ## platform-carbon-black-cloud 1.12
 
 - Erratum (opentidehq/opentide#4566): for the org-wide `RELEASE`-tenant guard, a configured tenant whose `url` or `org_key` cannot be resolved in the run (an unset environment variable or secret, as for the production tenant in a staging job) counts as of the same organization, so retire leaves rather than deletes ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md#tenants-of-one-organization)).
