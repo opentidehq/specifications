@@ -26,7 +26,7 @@ UUID_V4 = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
 )
 REGISTERED_SCHEMAS = frozenset(
-    {"threat::1.0", "threat::1.1", "objective::1.0", "objective::1.1", "rule::1.0", "rule::1.1", "rule::2.0"}
+    {"threat::1.0", "threat::1.1", "objective::1.0", "objective::1.1", "objective::2.0", "rule::1.0", "rule::1.1", "rule::2.0"}
 )
 THREAT_SCHEMAS = frozenset({"threat::1.0", "threat::1.1"})
 # The chaining_relations contract each threat schema pins (schemas/pins/threat.toml).
@@ -34,7 +34,7 @@ THREAT_CHAINING_CONTRACT = {"threat::1.0": (1, 0), "threat::1.1": (2, 0)}
 RULE_SCHEMAS = frozenset({"rule::1.0", "rule::1.1", "rule::2.0"})
 # The rule schemas that accept metadata.reviewed (specs/metadata.md).
 REVIEWED_SCHEMAS = frozenset({"rule::1.1", "rule::2.0"})
-OBJECTIVE_SCHEMAS = frozenset({"objective::1.0", "objective::1.1"})
+OBJECTIVE_SCHEMAS = frozenset({"objective::1.0", "objective::1.1", "objective::2.0"})
 SIGNAL_DEFINITION_FIELDS = (
     "name",
     "uuid",
@@ -48,6 +48,49 @@ SIGNAL_DEFINITION_FIELDS = (
     "examples",
     "parent",
 )
+
+
+@dataclass(frozen=True)
+class ObjectiveShape:
+    """The names one objective revision gives its entries and their codes."""
+
+    entries: str  # the list under `objective`
+    entry: str  # one item of it, in messages
+    fields: tuple[str, ...]  # the fields of a definition
+    required: tuple[str, ...]
+
+    @property
+    def path(self) -> str:
+        return f"objective.{self.entries}"
+
+    @property
+    def mixed(self) -> str:
+        return f"{self.entry}_entry_mixed"
+
+
+_SIGNAL_SHAPE = ObjectiveShape(
+    entries="signals",
+    entry="signal",
+    fields=SIGNAL_DEFINITION_FIELDS,
+    required=("name", "uuid", "description", "severity", "methodology", "entities", "data"),
+)
+OBJECTIVE_SHAPES = {
+    "objective::1.0": _SIGNAL_SHAPE,
+    "objective::1.1": _SIGNAL_SHAPE,
+    # severity and entities describe the alert, so they are under `signal`.
+    "objective::2.0": ObjectiveShape(
+        entries="requirements",
+        entry="requirement",
+        fields=("name", "uuid", "description", "methodology", "data", "signal", "effort", "detectors", "examples", "parent"),
+        required=("name", "uuid", "description", "methodology", "data", "signal"),
+    ),
+}
+# The keys objective::2.0 defines where 1.x has others: a leftover 1.x key is unknown.
+OBJECTIVE_2_0_BODY = frozenset(
+    {"priority", "type", "description", "requirements", "composition", "investment", "threats", "mitre_attack"}
+)
+OBJECTIVE_2_0_DATA = frozenset({"availability", "description", "logsources"})
+OBJECTIVE_2_0_SIGNAL = frozenset({"severity", "entities"})
 THREAT_REQUIRED_BODY = (
     "description",
     "severity",
@@ -613,78 +656,86 @@ def validate_objective(doc: dict[str, Any], vocabs: dict[str, Vocab]) -> list[Ch
     if not isinstance(body, dict):
         errors.append(CheckError("missing_field", "objective body is required", "objective"))
         return errors
-    signals = body.get("signals")
-    if not isinstance(signals, list) or len(signals) < 1:
+    shape = OBJECTIVE_SHAPES.get(schema or "", _SIGNAL_SHAPE)
+    if schema == "objective::2.0":
+        errors.extend(_unknown_object_keys(body, OBJECTIVE_2_0_BODY, "objective"))
+    entries = body.get(shape.entries)
+    if not isinstance(entries, list) or len(entries) < 1:
         errors.append(
-            CheckError("empty_signals", "objective.signals MUST contain at least one signal", "objective.signals")
+            CheckError(f"empty_{shape.entries}", f"{shape.path} MUST contain at least one {shape.entry}", shape.path)
         )
         return errors
-    for index, signal in enumerate(signals):
-        if not isinstance(signal, dict):
-            errors.append(
-                CheckError("invalid_signal", "each signal MUST be a mapping", f"objective.signals[{index}]")
-            )
+    for index, entry in enumerate(entries):
+        at = f"{shape.path}[{index}]"
+        if not isinstance(entry, dict):
+            errors.append(CheckError(f"invalid_{shape.entry}", f"each {shape.entry} MUST be a mapping", at))
             continue
-        has_reuse = "reuse" in signal
-        definition_fields = [key for key in SIGNAL_DEFINITION_FIELDS if key in signal]
+        has_reuse = "reuse" in entry
+        definition_fields = [key for key in shape.fields if key in entry]
         # One code per binding entry, in the order of RFC 0011's "Validation
         # codes": binding_requires_1_1, signal_entry_mixed, invalid_uuid.
         if has_reuse and schema == "objective::1.0":
-            errors.append(
-                CheckError(
-                    "binding_requires_1_1",
-                    "reuse is valid only on objective::1.1",
-                    f"objective.signals[{index}].reuse",
-                )
-            )
+            errors.append(CheckError("binding_requires_1_1", "reuse is valid only on objective::1.1", f"{at}.reuse"))
             continue
         if has_reuse and definition_fields:
-            errors.append(
-                CheckError(
-                    "signal_entry_mixed",
-                    "reuse cannot be combined with definition fields",
-                    f"objective.signals[{index}]",
-                )
-            )
+            errors.append(CheckError(shape.mixed, "reuse cannot be combined with definition fields", at))
             continue
         if not has_reuse and not definition_fields:
             errors.append(
-                CheckError(
-                    "signal_entry_mixed",
-                    "an entry is a definition or a reuse binding; this one is neither",
-                    f"objective.signals[{index}]",
-                )
+                CheckError(shape.mixed, "an entry is a definition or a reuse binding; this one is neither", at)
             )
             continue
-        unknown = sorted(set(signal) - {"reuse"}) if has_reuse else []
+        unknown = sorted(set(entry) - {"reuse"}) if has_reuse else []
         if unknown:
-            errors.append(
-                CheckError("unknown_key", f"unknown keys on a binding: {unknown}", f"objective.signals[{index}]")
-            )
+            errors.append(CheckError("unknown_key", f"unknown keys on a binding: {unknown}", at))
             continue
         if has_reuse:
-            _require_uuid_v4(signal.get("reuse"), path=f"objective.signals[{index}].reuse", errors=errors)
+            _require_uuid_v4(entry.get("reuse"), path=f"{at}.reuse", errors=errors)
             continue
-        for required in ("name", "uuid", "description", "severity", "methodology", "entities", "data"):
-            if required not in signal:
+        for required in shape.required:
+            if required not in entry:
                 errors.append(
-                    CheckError(
-                        "missing_field",
-                        f"signal.{required} is required",
-                        f"objective.signals[{index}].{required}",
-                    )
+                    CheckError("missing_field", f"{shape.entry}.{required} is required", f"{at}.{required}")
                 )
+        if schema == "objective::2.0":
+            errors.extend(_requirement_shape(entry, shape, at))
         if schema != "objective::1.0":  # 1.0 definition uuids are not checked (RFC 0011, decision 11)
-            _require_uuid_v4(signal.get("uuid"), path=f"objective.signals[{index}].uuid", errors=errors)
-        effort = signal.get("effort")
+            _require_uuid_v4(entry.get("uuid"), path=f"{at}.uuid", errors=errors)
+        effort = entry.get("effort")
         if effort is not None and (isinstance(effort, bool) or not isinstance(effort, int)):
             errors.append(
                 CheckError(
                     "invalid_effort",
-                    "signal.effort MUST be an integer score, not a string or a vocabulary term",
-                    f"objective.signals[{index}].effort",
+                    f"{shape.entry}.effort MUST be an integer score, not a string or a vocabulary term",
+                    f"{at}.effort",
                 )
             )
+    return errors
+
+
+def _unknown_object_keys(mapping: dict[str, Any], allowed: frozenset[str], path: str) -> list[CheckError]:
+    return [
+        CheckError("unknown_key", f"{key!r} is not a key of this revision", f"{path}.{key}")
+        for key in sorted(set(mapping) - allowed, key=str)
+    ]
+
+
+def _requirement_shape(entry: dict[str, Any], shape: ObjectiveShape, at: str) -> list[CheckError]:
+    """What objective::2.0 moved: the alert under `signal`, and `data.description`."""
+    errors = _unknown_object_keys(entry, frozenset(shape.fields), at)
+    for name, allowed, needed in (
+        ("signal", OBJECTIVE_2_0_SIGNAL, ("severity", "entities")),
+        ("data", OBJECTIVE_2_0_DATA, ("availability", "description")),
+    ):
+        value = entry.get(name)
+        if not isinstance(value, dict):
+            continue
+        errors.extend(_unknown_object_keys(value, allowed, f"{at}.{name}"))
+        errors.extend(
+            CheckError("missing_field", f"requirement.{name}.{key} is required", f"{at}.{name}.{key}")
+            for key in needed
+            if key not in value
+        )
     return errors
 
 
@@ -3074,6 +3125,9 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "objective-signal-entry-mixed.yaml": "signal_entry_mixed",
     "objective-signal-bad-uuid.yaml": "invalid_uuid",
     "objective-1.0-signal-binding.yaml": "binding_requires_1_1",
+    "objective-2.0-no-requirements.yaml": "empty_requirements",
+    "objective-2.0-legacy-keys.yaml": "unknown_key",
+    "objective-2.0-requirement-entry-mixed.yaml": "requirement_entry_mixed",
     "objective-effort-string.yaml": "invalid_effort",
     "objective-root-composition.yaml": "unknown_key",
     "objective-signal-unknown-key.yaml": "unknown_key",
@@ -3153,7 +3207,7 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "rule-2.0-block-contributors.yaml": "rule_legacy_key",
     "rule-2.0-block-schema.yaml": "rule_block_schema",
     "rule-2.0-contract.yaml": "unknown_key",
-    "rule-2.0-signals.yaml": "rule_signal_duplicate",
+    "rule-2.0-requirements.yaml": "rule_requirement_duplicate",
     "rule-2.0-fidelity.yaml": "false_positive_duplicate",
     "rule-2.0-analysis.yaml": "empty_analysis_step",
     "rule-2.0-empty-analysis.yaml": "empty_analysis",

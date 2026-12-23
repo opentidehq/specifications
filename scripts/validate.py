@@ -170,7 +170,7 @@ def _check_fixtures() -> list[str]:
         FIXTURES / "valid" / "rule-2.0-draft.yaml",
         FIXTURES / "valid" / "rule-2.0-searches.yaml",
         FIXTURES / "valid" / "rule-2.0-payload-severity.yaml",
-        FIXTURES / "cross-object" / "rule-2.0-signals" / "expected.json",
+        FIXTURES / "cross-object" / "rule-2.0-requirements" / "expected.json",
         FIXTURES / "migration" / "rule-2.0" / "expected.json",
         FIXTURES / "rendering" / "rule-2.0.analysis.md",
         FIXTURES / "invalid" / "rule-reviewed-bad-date.yaml",
@@ -213,6 +213,11 @@ def _check_fixtures() -> list[str]:
         FIXTURES / "invalid" / "threat-chaining-wrong-stage.yaml",
         FIXTURES / "valid" / "objective-1.0.yaml",
         FIXTURES / "valid" / "objective-1.1.yaml",
+        FIXTURES / "valid" / "objective-2.0.yaml",
+        FIXTURES / "migration" / "objective-2.0" / "expected.json",
+        FIXTURES / "invalid" / "objective-2.0-no-requirements.yaml",
+        FIXTURES / "invalid" / "objective-2.0-legacy-keys.yaml",
+        FIXTURES / "invalid" / "objective-2.0-requirement-entry-mixed.yaml",
         FIXTURES / "cross-object" / "objective-reuses-signal.yaml",
         FIXTURES / "invalid" / "objective-signal-entry-mixed.yaml",
         FIXTURES / "invalid" / "objective-signal-bad-uuid.yaml",
@@ -367,25 +372,30 @@ def _validate_threat_pins(path: Path, doc: dict) -> list[str]:
 
 def _validate_objective_pins(path: Path, doc: dict) -> list[str]:
     errors: list[str] = []
-    for section in ("objective::1.0", "objective::1.1"):
+    # objective::2.0 calls the entries requirements, and holds the alert under `signal`.
+    for section, entry, alert in (
+        ("objective::1.0", "objective.signals", "objective.signals"),
+        ("objective::1.1", "objective.signals", "objective.signals"),
+        ("objective::2.0", "objective.requirements", "objective.requirements.signal"),
+    ):
         pins = doc.get(section)
         if not isinstance(pins, dict):
             errors.append(f"{path}: missing [{section}]")
             continue
-        if pins.get("objective.signals.severity") != "alert_severity::1.0":
+        if pins.get(f"{alert}.severity") != "alert_severity::1.0":
             errors.append(
-                f"{path}: [{section}] must pin objective.signals.severity = 'alert_severity::1.0'"
+                f"{path}: [{section}] must pin {alert}.severity = 'alert_severity::1.0'"
             )
         if pins.get("objective.mitre_attack") != "att&ck::1.2":
             errors.append(f"{path}: [{section}] must pin objective.mitre_attack = 'att&ck::1.2'")
-        if "objective.signals.effort" in pins:
+        if f"{entry}.effort" in pins:
             errors.append(
-                f"{path}: [{section}] must not pin objective.signals.effort; "
+                f"{path}: [{section}] must not pin {entry}.effort; "
                 "effort is an integer score, not a vocabulary term (#42)"
             )
-        if "objective.signals.data.logsources" in pins:
+        if f"{entry}.data.logsources" in pins:
             errors.append(
-                f"{path}: [{section}] must not pin objective.signals.data.logsources; "
+                f"{path}: [{section}] must not pin {entry}.data.logsources; "
                 "log sources are visibility names, not ATT&CK datasources"
             )
     return errors

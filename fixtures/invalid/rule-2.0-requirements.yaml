@@ -10,7 +10,7 @@ metadata:
   author: Detection Engineering
 rule:
   description: The Windows security log was cleared.
-  signals:
+  requirements:
     - 00000000-0000-4000-8099-00000000000a
     - 00000000-0000-4000-8099-00000000000A
     - Credential dumping

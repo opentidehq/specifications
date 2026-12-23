@@ -3,8 +3,9 @@
 
 `Workspace` below is a reference reading of the rules of objective::1.1: the
 signal library, the binding checks and their precedence, effective signals,
-direct and indirect coverage, and the MISP relations of an objective. It is
-not the opentide implementation. It must reproduce
+direct and indirect coverage, and the MISP relations of an objective. It reads
+objective::2.0 too, whose requirements are the same entries under other names
+(scripts/test_objective_2_0.py). It is not the opentide implementation. It must reproduce
 fixtures/cross-object/signal-reuse/expected.json, which was written by hand
 from the spec.
 """
@@ -20,7 +21,7 @@ from typing import Any
 
 import yaml
 
-from object_fixtures import UUID_V4, load_vocabularies, validate_fixture_file
+from object_fixtures import OBJECTIVE_SHAPES, UUID_V4, load_vocabularies, validate_fixture_file
 
 ROOT = Path(__file__).resolve().parents[1]
 RFC = ROOT / "rfcs" / "0011-signal-reuse.md"
@@ -30,10 +31,6 @@ VALIDATION = ROOT / "specs" / "validation.md"
 FIXTURES = ROOT / "fixtures" / "cross-object" / "signal-reuse"
 
 TLP_ORDER = ["clear", "green", "amber", "amber+strict", "red"]
-DEFINITION_FIELDS = {
-    "name", "uuid", "description", "severity", "methodology", "entities",
-    "data", "effort", "detectors", "examples", "parent",
-}
 # Every code a binding or a signal definition can raise, in precedence order
 # for one entry (RFC 0011, "Validation codes").
 BINDING_CODES = [
@@ -46,6 +43,13 @@ BINDING_CODES = [
     "signal_tlp",
 ]
 ALL_CODES = [*BINDING_CODES, "duplicate_id"]
+# The codes objective::2.0 gives the same faults (specs/validation.md, "Requirement bindings").
+CODES_2_0 = {
+    "signal_entry_mixed": "requirement_entry_mixed",
+    "self_signal": "self_requirement",
+    "duplicate_signal": "duplicate_requirement",
+    "signal_tlp": "requirement_tlp",
+}
 RETIRED = ["unresolved_signal", "duplicate_signal_uuid"]
 
 
@@ -57,6 +61,18 @@ class Definition:
     uuid: str
     owner: str
     tlp: str
+
+
+def shape_of(doc: dict[str, Any]) -> Any:
+    return OBJECTIVE_SHAPES[doc["metadata"]["schema"]]
+
+
+def entries_of(doc: dict[str, Any]) -> list[dict[str, Any]]:
+    return doc["objective"][shape_of(doc).entries]
+
+
+def is_mixed(doc: dict[str, Any], entry: dict[str, Any]) -> bool:
+    return bool(set(shape_of(doc).fields) & set(entry))
 
 
 def is_v4(value: Any) -> bool:
@@ -105,7 +121,7 @@ class Workspace:
 
     @staticmethod
     def definitions(doc: dict[str, Any]) -> list[tuple[int, dict[str, Any]]]:
-        return [(i, e) for i, e in enumerate(doc["objective"]["signals"]) if "reuse" not in e and "uuid" in e]
+        return [(i, e) for i, e in enumerate(entries_of(doc)) if "reuse" not in e and "uuid" in e]
 
     def _index(self) -> None:
         def row(rel: str, path: str, uuid: str, kind: str) -> bool:
@@ -122,7 +138,7 @@ class Workspace:
             if self.family(doc) != "objective":
                 continue
             for i, entry in self.definitions(doc):
-                if row(rel, f"objective.signals[{i}].uuid", entry["uuid"], "signal"):
+                if row(rel, f"{shape_of(doc).path}[{i}].uuid", entry["uuid"], "signal"):
                     self.library[entry["uuid"].lower()] = Definition(entry["uuid"].lower(), own, doc["metadata"]["tlp"])
 
     def _check(self, rel: str, doc: dict[str, Any]) -> None:
@@ -132,13 +148,14 @@ class Workspace:
         bound: set[str] = set()
 
         def report(path: str, code: str) -> None:
+            code = CODES_2_0.get(code, code) if schema == "objective::2.0" else code
             self.diagnostics.append({"file": rel, "path": path, "code": code})
 
-        for i, entry in enumerate(doc["objective"]["signals"]):
-            at = f"objective.signals[{i}]"
+        for i, entry in enumerate(entries_of(doc)):
+            at = f"{shape_of(doc).path}[{i}]"
             if "reuse" not in entry:
                 # A definition's codes are independent of each other.
-                if schema != "objective::1.1":
+                if schema == "objective::1.0":
                     continue
                 if not is_v4(entry.get("uuid")):
                     report(f"{at}.uuid", "invalid_uuid")
@@ -150,7 +167,7 @@ class Workspace:
             if schema == "objective::1.0":
                 report(f"{at}.reuse", "binding_requires_1_1")
                 continue
-            if DEFINITION_FIELDS & set(entry):
+            if is_mixed(doc, entry):
                 report(at, "signal_entry_mixed")
                 continue
             if set(entry) - {"reuse"}:
@@ -173,13 +190,13 @@ class Workspace:
             if tlp in TLP_ORDER and target.tlp in TLP_ORDER and TLP_ORDER.index(tlp) < TLP_ORDER.index(target.tlp):
                 report(f"{at}.reuse", "signal_tlp")
 
-    def effective_signals(self, doc: dict[str, Any]) -> list[str]:
+    def effective_entries(self, doc: dict[str, Any]) -> list[str]:
         out: list[str] = []
-        binds = doc["metadata"]["schema"] == "objective::1.1"
+        binds = doc["metadata"]["schema"] != "objective::1.0"
         own = doc["metadata"]["uuid"].lower()
-        for entry in doc["objective"]["signals"]:
+        for entry in entries_of(doc):
             if "reuse" in entry:
-                if not binds or DEFINITION_FIELDS & set(entry):
+                if not binds or is_mixed(doc, entry):
                     continue
                 uuid = str(entry["reuse"]).lower()
             else:
@@ -206,7 +223,7 @@ class Workspace:
         if found is None:
             return None
         kind, direct = found
-        scope, signals = (model, [model]) if kind == "signal" else (None, self.effective_signals(direct))
+        scope, signals = (model, [model]) if kind == "signal" else (None, self.effective_entries(direct))
         d = direct["metadata"]["uuid"].lower()
         threats = lambda doc: sorted(t.lower() for t in doc["objective"].get("threats") or [])
         indirect = []
@@ -214,7 +231,7 @@ class Workspace:
             o = other["metadata"]["uuid"].lower()
             if o == d:
                 continue
-            via = sorted(set(signals) & set(self.effective_signals(other)))
+            via = sorted(set(signals) & set(self.effective_entries(other)))
             if not via:
                 continue
             owns = any(self.library[s].owner == o for s in signals)
@@ -242,9 +259,9 @@ class Workspace:
             return []
         own = doc["metadata"]["uuid"].lower()
         values = {t.lower() for t in doc["objective"].get("threats") or []}
-        if doc["metadata"]["schema"] == "objective::1.1":
-            for entry in doc["objective"]["signals"]:
-                if "reuse" not in entry or DEFINITION_FIELDS & set(entry):
+        if doc["metadata"]["schema"] != "objective::1.0":
+            for entry in entries_of(doc):
+                if "reuse" not in entry or is_mixed(doc, entry):
                     continue
                 target = self.library.get(str(entry["reuse"]).lower())
                 if target is not None and target.owner != own:
@@ -274,7 +291,7 @@ class SignalReuseWorkspaces(unittest.TestCase):
         ws = Workspace(FIXTURES / "valid")
         exp = self.expected["valid"]
         self.assertEqual(ws.diagnostics, exp["diagnostics"])
-        self.assertEqual(self.by_uuid(ws, ws.objectives(), ws.effective_signals), exp["effective_signals"])
+        self.assertEqual(self.by_uuid(ws, ws.objectives(), ws.effective_entries), exp["effective_signals"])
         self.assertEqual({r["metadata"]["uuid"]: ws.coverage(r) for r in ws.rules()}, exp["coverage"])
         self.assertEqual(ws.implements(), exp["implements"])
         self.assertEqual(self.by_uuid(ws, ws.docs, ws.relations), exp["misp_relations"])
@@ -283,7 +300,7 @@ class SignalReuseWorkspaces(unittest.TestCase):
         ws = Workspace(FIXTURES / "invalid")
         exp = self.expected["invalid"]
         self.assertEqual(ws.diagnostics, exp["diagnostics"])
-        self.assertEqual(self.by_uuid(ws, ws.objectives(), ws.effective_signals), exp["effective_signals"])
+        self.assertEqual(self.by_uuid(ws, ws.objectives(), ws.effective_entries), exp["effective_signals"])
         self.assertEqual(self.by_uuid(ws, ws.docs, ws.relations), exp["misp_relations"])
 
     def test_every_code_reached_or_single_file(self) -> None:

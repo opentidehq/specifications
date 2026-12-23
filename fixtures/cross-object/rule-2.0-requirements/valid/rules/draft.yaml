@@ -8,4 +8,4 @@ metadata:
   tlp: clear
   author: Detection Engineering
 rule:
-  description: Rule of the rule::2.0 signal fixtures.
+  description: Rule of the rule::2.0 requirement fixtures.

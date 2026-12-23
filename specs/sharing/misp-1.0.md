@@ -269,10 +269,10 @@ Updates touch the seven envelope fields, the tag set, and the one `opentide` obj
 | Family | Source | Emitted |
 |--------|--------|---------|
 | `threat` | — | zero relations |
-| `objective` | `objective.threats[]`, and on `objective::1.1` the owning objective UUID of each signal bound with `reuse` (lowercase; never the objective itself; also when `threats` is absent) | one per distinct UUID |
-| `rule` | top-level `detection_model`, verbatim: an objective UUID, or a signal UUID whose owning objective's Event carries the definition. On `rule::2.0`, each entry of `rule.signals`, likewise | zero or one; on `rule::2.0` one per distinct UUID |
+| `objective` | `objective.threats[]`, and on `objective::1.1` and `objective::2.0` the owning objective UUID of each entry bound with `reuse` (lowercase; never the objective itself; also when `threats` is absent) | one per distinct UUID |
+| `rule` | top-level `detection_model`, verbatim: an objective UUID, or a signal UUID whose owning objective's Event carries the definition. On `rule::2.0`, each entry of `rule.requirements`, likewise | zero or one; on `rule::2.0` one per distinct UUID |
 
-Values are 36-character lowercase canonical UUIDs of Tide objects (or, for a rule, a signal), never MISP Event or object UUIDs, at most one attribute per distinct UUID, ordered ascending. A source UUID written in upper or mixed case is emitted lowercase, since UUIDs compare without regard to case ([RFC 0011](../../rfcs/0011-signal-reuse.md)). A value that is not a UUID fails the object. An absent, null, or empty source emits zero relations. A relation UUID whose object was not shared to that block is still emitted, with an informational note.
+Values are 36-character lowercase canonical UUIDs of Tide objects (or, for a rule, a signal or requirement), never MISP Event or object UUIDs, at most one attribute per distinct UUID, ordered ascending. A source UUID written in upper or mixed case is emitted lowercase, since UUIDs compare without regard to case ([RFC 0011](../../rfcs/0011-signal-reuse.md)). A value that is not a UUID fails the object. An absent, null, or empty source emits zero relations. A relation UUID whose object was not shared to that block is still emitted, with an informational note.
 
 No `extends_uuid` is set and no MISP event extension is created.
 
@@ -356,6 +356,7 @@ A block needs `name`, `url`, `api_key`, and `max_tlp`. It ships disabled, select
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.0 | 2026-12-23 | An `objective::2.0` relates as an `objective::1.1` does, and `rule.signals` is `rule.requirements` ([objective-2.0](../objects/objective-2.0.md), [specifications#307](https://github.com/opentidehq/specifications/issues/307)). |
 | 1.0 | 2026-12-23 | The sources of a [`rule::2.0`](../objects/rule-2.0.md) document: resolved techniques, the derived severity, and one relation per entry of `rule.signals`. `rule::1.x` is unchanged ([RFC 0012](../../rfcs/0012-rule-document-shape.md), [specifications#24](https://github.com/opentidehq/specifications/issues/24)). |
 | 1.0 | 2026-12-13 | Every relation value is emitted lowercase, whatever case the source uses. An objective's relation to the owner of a bound signal is the owner's UUID, is emitted when the objective has no `threats`, and is never the objective itself ([RFC 0011](../../rfcs/0011-signal-reuse.md) accepted). |
 | 1.0 | 2026-10-19 | `objective::1.1` relations include the owner of each signal bound with `reuse` ([RFC 0011](../../rfcs/0011-signal-reuse.md)). |

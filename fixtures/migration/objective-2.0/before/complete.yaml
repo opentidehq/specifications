@@ -1,0 +1,54 @@
+# Owned by the identity detection team.
+name: Privilege Escalation Objective
+metadata:
+  uuid: 00000000-0000-4000-8002-000000000401
+  schema: objective::1.1
+  version: 4
+  created: "2026-10-19"
+  modified: "2026-12-01"
+  tlp: amber
+  contributors: [Detection Engineering]
+references:
+  public:
+    1: https://attack.mitre.org/techniques/T1548/002/
+objective:
+  priority: High
+  type: Threat
+  description: |
+    Detect a process that gains high integrity without a prompt.
+  composition:
+    strategy: Entity
+    description: Group the signals by host
+  investment: Medium
+  threats:
+    - 00000000-0000-4000-8001-000000000001
+  mitre_attack: [T1548.002]
+  signals:
+    # The registry write and the launch, one after the other.
+    - name: Auto-elevation hijack
+      uuid: 00000000-0000-4000-8099-000000000401
+      description: A command is written under a shell handler, then an auto-elevating binary starts
+      severity: High
+      methodology: Behavioural
+      entities:
+        - Host::Hostname
+        - Host::Process
+      data:
+        availability: Complete
+        requirements: Registry and process events of every workstation
+        logsources: [SecurityEvent]
+      effort: 4
+      examples:
+        - description: The published rule
+          link: https://example.org/rules/auto-elevation
+    - reuse: 00000000-0000-4000-8099-000000000011  # owned by another objective
+    - name: Auto-elevation from a user directory
+      uuid: 00000000-0000-4000-8099-000000000402
+      description: An auto-elevating binary starts from a directory the user can write
+      severity: Medium
+      methodology: Behavioural
+      entities: [Host::Process]
+      data:
+        availability: Partial
+        requirements: Process events with the image path
+      parent: 00000000-0000-4000-8099-000000000401

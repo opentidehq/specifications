@@ -72,7 +72,7 @@ A feature asks for a meaning ("the block for Sentinel", "the rule's techniques")
 | Question | `rule::1.0`, `rule::1.1` | `rule::2.0` |
 |---|---|---|
 | The block for a platform | `configurations.<platform>`, else `platforms.<platform>` | `rule.detection.<platform>` |
-| What the rule implements | `detection_model`, as a list of none or one | `rule.signals` |
+| What the rule implements | `detection_model`, as a list of none or one | `rule.requirements` |
 | The severity of a platform's alerts | `response.alert_severity` | `rule.detection.<platform>.alert_severity` |
 
 A reader gives the value and the path it came from, so that a finding or an edit lands in the file as written. A question that a revision has no answer to (the root `status` of a `rule::2.0` document) has the answer "none", never an error and never a default taken from another revision. A plugin that is given a rule gets the same reader, or the document with its declared identifier.

@@ -4,7 +4,7 @@
 `migrate`, `render_analysis`, `resolved_techniques`, `coverage` and `workspace_diagnostics` are a
 reference reading of the spec, not the opentide implementation. They must reproduce the
 hand-written goldens in fixtures/migration/rule-2.0, fixtures/rendering and
-fixtures/cross-object/rule-2.0-signals.
+fixtures/cross-object/rule-2.0-requirements.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SPEC = ROOT / "specs" / "objects" / "rule-2.0.md"
 RFC = ROOT / "rfcs" / "0012-rule-document-shape.md"
 FIXTURES = ROOT / "fixtures"
-SIGNALS = FIXTURES / "cross-object" / "rule-2.0-signals"
+REQUIREMENTS = FIXTURES / "cross-object" / "rule-2.0-requirements"
 MIGRATION = FIXTURES / "migration" / "rule-2.0"
 VOCABS = load_vocabularies(ROOT / "vocabularies")
 SEVERITIES = ("Informational", "Low", "Medium", "High", "Critical")
@@ -94,7 +94,7 @@ CONSTRAINTS = {
             ("search_window", "9].window.after"),
         )
     ],
-    "rule-2.0-signals.yaml": [("rule_signal_duplicate", "rule.signals[1]"), ("invalid_uuid", "rule.signals[2]")],
+    "rule-2.0-requirements.yaml": [("rule_requirement_duplicate", "rule.requirements[1]"), ("invalid_uuid", "rule.requirements[2]")],
 }
 
 
@@ -155,7 +155,7 @@ def migrate(old: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
     rule: dict[str, Any] = {"description": old["description"]}
     new["rule"] = rule
     if old.get("detection_model"):
-        rule["signals"] = [old["detection_model"]]
+        rule["requirements"] = [old["detection_model"]]
     if old.get("techniques"):
         rule["mitre_attack"] = old["techniques"]
     if "file" in old:
@@ -266,7 +266,7 @@ class RuleWorkspace(Workspace):
         if rule["rule"].get("mitre_attack"):
             return rule["rule"]["mitre_attack"]
         found: list[str] = []
-        for uuid in rule["rule"].get("signals") or []:
+        for uuid in rule["rule"].get("requirements") or []:
             target = self.resolve(uuid.lower())
             found += self.mitre(target[1]) if target else []
         return list(dict.fromkeys(found))
@@ -274,7 +274,7 @@ class RuleWorkspace(Workspace):
     def cover(self, rule: dict[str, Any]) -> dict[str, Any]:
         direct: dict[str, list[str] | None] = {}
         reached: set[str] = set()
-        for uuid in rule["rule"].get("signals") or []:
+        for uuid in rule["rule"].get("requirements") or []:
             target = self.resolve(uuid.lower())
             if target is None:
                 continue
@@ -282,7 +282,7 @@ class RuleWorkspace(Workspace):
             objective = doc["metadata"]["uuid"].lower()
             if kind == "objective":
                 direct[objective] = None
-                reached |= set(self.effective_signals(doc))
+                reached |= set(self.effective_entries(doc))
             else:
                 reached.add(uuid.lower())
                 if direct.get(objective, []) is not None:
@@ -290,11 +290,11 @@ class RuleWorkspace(Workspace):
         indirect = []
         for _, doc in sorted(self.objectives(), key=lambda pair: pair[1]["metadata"]["uuid"].lower()):
             objective = doc["metadata"]["uuid"].lower()
-            via = sorted(reached & set(self.effective_signals(doc)))
+            via = sorted(reached & set(self.effective_entries(doc)))
             if via and objective not in direct:
-                owns = any(self.library[signal].owner == objective for signal in reached)
+                owns = any(self.library[uuid].owner == objective for uuid in reached)
                 indirect.append({"objective": objective, "reason": "owns" if owns else "shares", "via": via})
-        return {"direct": [{"objective": o, "signals": s} for o, s in sorted(direct.items())], "indirect": indirect}
+        return {"direct": [{"objective": o, "requirements": s} for o, s in sorted(direct.items())], "indirect": indirect}
 
     def rule_diagnostics(self, enabled: list[str]) -> list[dict[str, str]]:
         found = []
@@ -303,17 +303,17 @@ class RuleWorkspace(Workspace):
             if self.family(doc) != "rule":
                 continue
             rule = doc["rule"]
-            uuids = [uuid.lower() for uuid in rule.get("signals") or []]
+            uuids = [uuid.lower() for uuid in rule.get("requirements") or []]
             held: set[str] = set()
             for uuid in uuids:
                 target = self.resolve(uuid)
                 if target and target[0] == "objective":
-                    held |= set(self.effective_signals(target[1]))
+                    held |= set(self.effective_entries(target[1]))
             for index, uuid in enumerate(uuids):
                 if self.resolve(uuid) is None:
-                    found.append((rel, f"rule.signals[{index}]", "invalid_ref"))
+                    found.append((rel, f"rule.requirements[{index}]", "invalid_ref"))
                 elif uuid in held:
-                    found.append((rel, f"rule.signals[{index}]", "signal_covered_by_objective"))
+                    found.append((rel, f"rule.requirements[{index}]", "requirement_covered_by_objective"))
             for at, spot in enumerate((rule.get("fidelity") or {}).get("blind_spots") or []):
                 for index, uuid in enumerate(spot.get("covered_by") or []):
                     if uuid.lower() not in (rules | set(self.library)) - {doc["metadata"]["uuid"].lower()}:
@@ -342,7 +342,7 @@ class SpecText(unittest.TestCase):
         documented = table_codes(section(SPEC, "Validation codes"))
         self.assertLessEqual(documented, table_codes(section(ROOT / "specs" / "validation.md", "Rule document shape (`rule::2.0`)")))
         reached = {code for pairs in CONSTRAINTS.values() for code, _ in pairs}
-        reached |= {entry["code"] for entry in json.loads((SIGNALS / "expected.json").read_text())["invalid"]["diagnostics"]}
+        reached |= {entry["code"] for entry in json.loads((REQUIREMENTS / "expected.json").read_text())["invalid"]["diagnostics"]}
         reached |= {"search_not_runnable", "search_parameter_unused"}  # Searches.test_warnings
         # The model's own errors, the vocabulary's and a language engine's are not this spec's codes.
         self.assertEqual(reached - documented, {"missing_field", "unknown_key", "invalid_value", "unknown_vocab_value", "exabeam_parse_error"})
@@ -506,15 +506,15 @@ class Rendering(unittest.TestCase):
         self.assertIn("````\nindex=a ```note```\n````", render_analysis({"steps": [step]}))
 
 
-class SignalWorkspaces(unittest.TestCase):
-    EXPECTED = json.loads((SIGNALS / "expected.json").read_text(encoding="utf-8"))
+class RequirementWorkspaces(unittest.TestCase):
+    EXPECTED = json.loads((REQUIREMENTS / "expected.json").read_text(encoding="utf-8"))
 
     def test_expected(self) -> None:
         for name in ("valid", "invalid"):
-            workspace = RuleWorkspace(SIGNALS / name)
+            workspace = RuleWorkspace(REQUIREMENTS / name)
             self.assertEqual(workspace.diagnostics, [])
             self.assertEqual(workspace.rule_diagnostics(self.EXPECTED["enabled_platforms"]), self.EXPECTED[name]["diagnostics"])
-        workspace = RuleWorkspace(SIGNALS / "valid")
+        workspace = RuleWorkspace(REQUIREMENTS / "valid")
         found = {}
         for doc in workspace.rules():
             spots = (doc["rule"].get("fidelity") or {}).get("blind_spots") or []
@@ -533,11 +533,11 @@ class SignalWorkspaces(unittest.TestCase):
             before = workspace.coverage(doc)
             after = workspace.cover(migrate(doc)[0])
             assert before
-            self.assertEqual(after["direct"], [{"objective": before["direct"], "signals": [before["scope"]] if before["scope"] else None}])
+            self.assertEqual(after["direct"], [{"objective": before["direct"], "requirements": [before["scope"]] if before["scope"] else None}])
             self.assertEqual(after["indirect"], [{k: v for k, v in entry.items() if k != "threats"} for entry in before["indirect"]])
 
     def test_documents_are_valid(self) -> None:
-        for path in sorted(SIGNALS.rglob("*.yaml")):
+        for path in sorted(REQUIREMENTS.rglob("*.yaml")):
             self.assertEqual(validate_fixture_file(path, VOCABS), [], path.name)
 
 

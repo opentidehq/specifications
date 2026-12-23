@@ -18,7 +18,7 @@ Detection content in opentide is a small graph of typed **objects**, each a YAML
 | Family | Schema | Answers | Spec |
 |--------|--------|---------|------|
 | **Threat** | `threat::1.0`, `threat::1.1` | What do we defend against? On 1.1 the chaining relation `preceeds` is spelled `precedes`. | [threat-1.0](specs/objects/threat-1.0.md), [threat-1.1](specs/objects/threat-1.1.md) |
-| **Objective** | `objective::1.0`, `objective::1.1` | What are we trying to detect? On 1.1 a signal may `reuse` one defined on another objective already in the repository. | [objective-1.0](specs/objects/objective-1.0.md), [objective-1.1](specs/objects/objective-1.1.md) |
+| **Objective** | `objective::1.0`, `objective::1.1`, `objective::2.0` (no opentide release registers it yet) | What are we trying to detect? On 1.1 a signal may `reuse` one defined on another objective already in the repository. 2.0 calls these entries requirements. | [objective-1.0](specs/objects/objective-1.0.md), [objective-1.1](specs/objects/objective-1.1.md), [objective-2.0](specs/objects/objective-2.0.md) |
 | **Rule** | `rule::1.0`, `rule::1.1`, `rule::2.0` (no opentide release registers it yet) | How do we detect it, on which platform? | [rule-1.0](specs/objects/rule-1.0.md), [rule-1.1](specs/objects/rule-1.1.md), [rule-2.0](specs/objects/rule-2.0.md) |
 
 ### How objects chain

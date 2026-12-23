@@ -5,7 +5,7 @@ repo. It is not the opentide validation engine. The payload of a platform block
 goes to the checkers `rule::1.x` uses (`object_fixtures.validate_platform_blocks`):
 this module checks only what the revision itself defines.
 
-The cross-file codes (`invalid_ref`, `signal_covered_by_objective`) need a
+The cross-file codes (`invalid_ref`, `requirement_covered_by_objective`) need a
 workspace; scripts/test_rfc_0012.py holds a reference reading of them.
 """
 
@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PLATFORM_SPECS = ROOT / "specs" / "platforms"
 
 ROOT_KEYS = frozenset({"name", "metadata", "references", "rule"})
-RULE_KEYS = frozenset({"description", "signals", "mitre_attack", "fidelity", "analysis", "detection"})
+RULE_KEYS = frozenset({"description", "requirements", "mitre_attack", "fidelity", "analysis", "detection"})
 FIDELITY_KEYS = frozenset({"false_positives", "blind_spots"})
 FALSE_POSITIVE_KEYS = frozenset({"name", "description", "frequency", "identify", "tuning", "platforms"})
 BLIND_SPOT_KEYS = frozenset({"name", "description", "kind", "platforms", "covered_by", "mitigations"})
@@ -50,7 +50,7 @@ LEGACY_KEYS = {
     "techniques": "rule.mitre_attack",
     "platforms": "rule.detection",
     "configurations": "rule.detection",
-    "detection_model": "rule.signals",
+    "detection_model": "rule.requirements",
     "response": "rule.analysis, and alert_severity on each block",
     "file": "nowhere",
 }
@@ -404,7 +404,7 @@ def validate_body(doc: dict[str, Any], vocabs: dict[str, Vocab]) -> list[CheckEr
         elif key not in RULE_KEYS:
             _add(errors, "unknown_key", f"{key!r} is not a key here", f"rule.{key}")
     _require_non_empty_string(rule.get("description"), code="missing_field", path="rule.description", errors=errors)
-    _uuid_list(rule.get("signals"), "rule.signals", errors, "rule_signal_duplicate")
+    _uuid_list(rule.get("requirements"), "rule.requirements", errors, "rule_requirement_duplicate")
     if rule.get("mitre_attack") is not None:
         _require_token_list(rule["mitre_attack"], vocabs.get("att&ck"), path="rule.mitre_attack", errors=errors, id_mode=True, allow_empty=True)
     names = _fidelity(rule.get("fidelity"), vocabs, errors)
