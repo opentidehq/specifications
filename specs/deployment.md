@@ -1,6 +1,6 @@
 ---
 spec: deployment
-version: "1.19"
+version: "1.20"
 schema_id: null
 status: normative
 supersedes: null
@@ -97,7 +97,7 @@ For SentinelOne and CrowdStrike, update, disablement, and deletion require the t
 |----------|-----------------|------------|
 | `PREVIEW`, `RELEASE` | Update the remote rule | Look up by marker: adopt one match, create when none, fail on several or a failed lookup; record the id in the shard, or, in a pull or merge request run, the inflight id record (row 7). Refused with `deployment_state_ignored` when the shard directory is gitignored; `deployment_state_unpersisted` only for a platform that does not adopt, in a CI run other than a `RELEASE` run on a push (row 6) |
 | `DISABLEMENT` | Update the remote rule as disabled; keep the binding | Look up by marker: disable one match and record its binding; none, `external_id_missing` (warning), no write (row 4) |
-| `DELETION` | Delete the remote rule, then remove the binding; in a run that cannot persist state, a shard binding on a tenant that accepts `RELEASE` is kept and nothing is sent (`deployment_state_shard_kept`, row 3c) | Look up by marker: delete one match; none, `external_id_missing` (warning), no write (row 4) |
+| `DELETION` | Delete the remote rule, then remove the binding; in a run that cannot persist state, a shard binding on a tenant that accepts `RELEASE` is kept and nothing is sent (`deployment_state_shard_kept`, row 3c) | Look up by marker: delete one match; none, `external_id_missing` (warning), no write (row 4). In a run that cannot persist state, on a tenant that accepts `RELEASE`, nothing is sent ([below](#in-a-run-that-cannot-persist-state)) |
 | `INERT` | Not deployed | Not deployed |
 
 A rule that carries `rule_id`, `rule_id_bundle`, or `rule_id::<tenant>` on any platform block is refused before any platform client is built (`external_id_in_rule`). Deploy continues with independent rules and exits 1 when any selected rule reported an error. The strategies themselves are unchanged. Microsoft Defender, Sentinel, Splunk, Carbon Black Cloud, and Elastic address rules without a vendor-assigned id and never use deployment state, and neither does a HarfangLab Sigma rule. A HarfangLab YARA file has a tenant-assigned id in deployment state ([harfanglab-1.0](platforms/harfanglab-1.0.md#yara-files)). Microsoft Defender's rule id is `metadata.uuid`: an update that finds no rule creates it ([microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#deploy)).
@@ -137,6 +137,17 @@ A **retirable rule** is a rule that `opentide deploy` deployed earlier, whose ob
 | Carbon Black Cloud | Not supported: the row is `skipped`; the report is removed from the watchlist by hand |
 
 A delete the tenant answers with HTTP 404, where the connector reports the status, is `skipped` ("already gone from the tenant") and its binding is forgotten. A rule deleted from the diff on a platform that keeps ids, with no binding for that platform, is neither sent nor reported (the binding is the only proof; this is not `external_id_missing`). A HarfangLab YARA file is the exception, whatever status its deleted block had, `DISABLEMENT` included: with no binding it is looked up by its marker, and the one file found is deleted by its id; nothing is created or disabled, and no file found is `external_id_missing`, never already gone. With a binding it is deleted by the recorded id, and a 404 there forgets the binding only once the file is [proven gone](platforms/harfanglab-1.0.md#yara-files). On a tenant with no YARA source no `DELETE` is sent, by either route: the retirement fails and any binding is kept.
+
+#### In a run that cannot persist state
+
+A run that cannot persist state (a pull or merge request run, [deployment-state](deployment-state.md#deploy-decisions)) MUST NOT delete, on a tenant that accepts `RELEASE`, what production may own ([opentidehq/opentide#4582](https://github.com/opentidehq/opentide/issues/4582)). Row 3c already keeps a shard binding; the same holds for every other address of the rule there:
+
+- **`--prune`**: a retirable rule's delete is not sent on such a tenant, whatever the address: an id the shard binds, a derived address (Microsoft Defender, Sentinel, Splunk, Elastic, and HarfangLab Sigma rules, by the rule's UUID or name), or a HarfangLab YARA file found by its marker with no binding.
+- **A `DELETION` status**: a derived address on such a tenant is not deleted, and on a platform that assigns ids, a rule with no binding is not looked up by marker for deletion.
+
+Each such delete is reported `skipped` with `deployment_state_shard_kept` (warning), whose meaning is the same everywhere: a run that cannot persist state leaves this delete to the production run, which sends it after the merge. When no binding names the rule, the message names the rule's address instead of a bound id. Nothing is forgotten, no binding or record entry is removed, and the run's exit code is unchanged. A dry run plans the same rows, marked kept.
+
+The exception is the change's own copy: a binding only this change's inflight id record holds, by an id the vendor assigned, is deleted as in a run that persists state. That id is not production's. A record binding by a derived address on such a tenant is kept like any derived address, since production deploys the same address; `retire-staging` takes it later under its [`RELEASE`-tenant guard](deployment-state.md#the-release-tenant-guard). A `PREVIEW`-only tenant, whose record is its state, and a run that persists state are unchanged. The generated `deploy_staging` job runs `--strategy PREVIEW`, so it selects neither `--prune` nor a `DELETION` status; this rule covers a pull or merge request job configured with other strategies. Disabling is not restricted here: like an update, it is undone by production's next deploy of the rule, as the [both-strategies limitation](deployment-state.md#the-release-tenant-guard) states for content.
 
 A retirement is a `delete` row of the deploy result marked `retired`. A failed retirement fails the run (exit 1, `issues_found`); a skipped one does not. A run whose only work is retirements has completed.
 
@@ -287,3 +298,4 @@ Default rule status in fixtures: `STAGING` — see [fixtures/valid/rule-1.0.yaml
 | 1.17 | 2026-12-23 | Summary and Relationships: point to the draft [release](release.md) spec of [RFC 0039](../rfcs/0039-environments-and-reconciled-releases.md), which proposes replacing statuses, strategies and promotion. No change to the requirements. |
 | 1.18 | 2026-12-23 | Retiring a deleted rule with a `platform::splunk::2.0` block finds its saved searches by UUID ([splunk-2.0](platforms/splunk-2.0.md), [RFC 0030](../rfcs/0030-splunk-2.0-saved-searches.md)). |
 | 1.19 | 2026-12-23 | [Exclusions](#exclusions): compiled per tenant on the run's date, selected when `exclusions.toml` changes, shown in the plan, recorded; the hygiene job's re-arm is a narrowed deploy ([exclusions](exclusions.md) 1.0, [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md)). |
+| 1.20 | 2026-12-23 | Erratum, [in a run that cannot persist state](#in-a-run-that-cannot-persist-state) ([opentidehq/opentide#4582](https://github.com/opentidehq/opentide/issues/4582)): on a tenant that accepts `RELEASE`, such a run sends no `--prune` delete whatever the address (shard id, derived address, a HarfangLab YARA file found by marker), and a `DELETION` status deletes no derived address and looks up no unbound rule by marker; each is `skipped` with `deployment_state_shard_kept`, left to the production run. A binding only this change's record holds by a vendor id is still deleted. |
