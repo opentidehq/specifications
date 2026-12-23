@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## deployment-state 1.41
+
+- Erratum (opentidehq/opentide#4590): the fold puts a merged Sysdig binding in the place of the shard's only when the pushed workspace deploys the rule under the binding's name and kind ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)). A change that took its rename back and merged for its other changes had moved production's id to the dropped rename's rule, and a later pull request run could then delete the rule production runs. The copy goes to `duplicates`, and `staging_cleanup` deletes it. New warning `sysdig_production_name_unread`, when the fold cannot tell.
+
 ## platform-sysdig 1.30
 
 - Erratum (opentidehq/opentide#4535): in a run that cannot persist state, a rule of the change renamed again while disabled leaves its policies also when a marked rule of the third name is adopted in its place ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement)). It was left in them, running, until the change closed.
