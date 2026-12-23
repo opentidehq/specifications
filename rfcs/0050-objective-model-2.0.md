@@ -1,0 +1,507 @@
+# RFC 0050: Objective model 2.0
+
+- **RFC:** 0050
+- **Title:** Objective model 2.0: approaches that say what they detect, inside a scope the objective sets, and entities that every rule maps in one form
+- **Author:** opentide maintainers
+- **Status:** draft
+- **Created:** 2026-12-24
+- **Spec:** on acceptance: [`specs/objects/objective-2.0.md`](../specs/objects/objective-2.0.md), [`specs/objects/rule-2.0.md`](../specs/objects/rule-2.0.md), [`specs/validation.md`](../specs/validation.md), and the platform specs of [section 8](#8-entities)
+- **Issue:** [specifications#312](https://github.com/opentidehq/specifications/issues/312)
+- **Depends on:** [RFC 0051](0051-visibility-2.0.md) (visibility 2.0), which defines record names and the answers about them
+- **Builds on:** [RFC 0011](0011-signal-reuse.md) (reuse and coverage), [RFC 0012](0012-rule-document-shape.md) (`rule::2.0`)
+- **Related:** RFC 0049 (threat model 2.0: threats, procedures, relations, STIX), [RFC 0040](0040-query-contracts.md) (query contracts), RFC 0052 (threat simulation, [#338](https://github.com/opentidehq/specifications/pull/338))
+
+## Summary
+
+`objective::2.0` is a draft that so far only renames `signals` to `requirements`. This RFC settles the rest
+of the revision. An entry of an objective is an **approach**: one way to catch the threat. The objective
+keeps its list of threats as its scope, and each approach says which of them, or which of their procedures,
+it detects. A correlation is an approach of its own and replaces `composition`. Data names real records and
+real alerts. opentide works out what is covered, what waits for data and what is left to build, and reports
+an objective that has grown into several.
+
+Entities become 20 kinds with roles, and each platform block of a rule maps its columns to them in one form.
+
+## Motivation
+
+We measured the 11 objectives, 40 signals and 8 rules of the public library with opentide 1.4.1.
+
+- **Coverage is overstated.** A rule is credited with everything its objective lists. Shai-Hulud has seven
+  rules, one for each signal, and each is credited with all 13 techniques. In comments inside their
+  queries, the same rules name one to three each. opentide reports seven rules for Data Destruction, which
+  no signal detects.
+- **A bigger objective covers more.** We merged all 11 objectives into one and pointed the same eight rules
+  at it. The techniques with a rule went from 18 to 63 of 65, and nothing was reported.
+- **Correlation cannot be checked.** Nine of the 11 objectives mean their signals to be combined. Seven say
+  by which host, account or address, and in four of those at least one signal does not carry it. Two give a
+  time limit.
+- **A shared file describes one environment.** `availability` says `Partial` on 31 of 40 signals, without
+  saying where.
+- **Entities get lost.** The signals of the eight public rules promise 36 entities. The queries return 26
+  of them, and 11 reach the alert.
+
+## Detailed design
+
+### 1. `objective`
+
+```yaml
+name: Detect LINE VIPER ICMP covert channel on network devices
+metadata:
+  uuid: d8372ac1-2740-4cb2-b834-2e1622380b7b
+  schema: objective::2.0
+  version: 2
+  created: "2026-06-18"
+  modified: "2026-12-23"
+  tlp: clear
+objective:
+  priority: Critical
+  type: Threat
+  threats: [b6175f16-2b61-4116-bd97-de54b02b197e]        # LINE VIPER
+  description: |
+    LINE VIPER takes orders in ICMP packets sent through a VPN session and answers over raw TCP.
+  approaches:
+    - name: Unusual ICMP to the ASA's LAN interface from a VPN client
+      uuid: baad1929-d23a-4a58-a269-e49244a22ea6
+      description: Echo requests with large or random payloads, and no echo reply.
+      detects: [2a5faf22-c526-4d49-81b9-6a7b895de58b]    # its procedure: tasking over ICMP
+      data:
+        - description: ICMP with payload size, between VPN clients and the LAN interface
+          logs: [Zeek::conn]
+      signal:
+        severity: High
+        entities: [Target::Host, Source::IP]
+      tunables:
+        - name: Payload size
+          description: Start at 64 bytes, the size a ping tool sends
+    - name: Raw TCP from the ASA itself to a high port
+      uuid: 4d828106-7e97-4830-8e49-2454a84a0621
+      description: A connection the ASA opens itself, to no known management or update server.
+      detects: [2a5faf22-c526-4d49-81b9-6a7b895de58b]
+      data:
+        - description: Flows whose source is the ASA's own address
+          logs: [NetFlow::flow, Zeek::conn]
+      signal:
+        severity: High
+        entities: [Host, Target::IP]
+    - name: ICMP tasking answered over TCP by the same device
+      uuid: 6f0c4a52-3d1b-4c8e-9a57-b2e41d7f8c03
+      description: Both halves of the channel on one ASA, the answer within two minutes of the order.
+      correlates:
+        approaches: [baad1929-d23a-4a58-a269-e49244a22ea6, 4d828106-7e97-4830-8e49-2454a84a0621]
+        by: [Host]
+        within: PT2M
+        ordered: true
+      signal:
+        severity: Critical
+        entities: [Host, Target::IP]
+```
+
+| Field | Type | Required | Default | Change from 1.1 |
+|-------|------|----------|---------|-----------------|
+| `priority` | string | yes | — | `Critical`, `High`, `Medium` or `Low`. Free text on 1.x |
+| `type` | string | yes | — | None |
+| `description` | string | yes | — | None |
+| `threats` | list[UUID] | when `type` is `Threat` | `[]` | The **scope**. An entry is a threat or one procedure |
+| `approaches` | list[definition \| binding] | yes, at least one | — | Was `signals` |
+| `relations` | list | no | `[]` | New, as RFC 0049 defines it |
+| `composition` | | | | Gone: [a correlation is an approach](#5-correlation) |
+| `mitre_attack` | | | | Gone: computed from what the approaches detect |
+| `investment` | | | | Gone: only printed, and it describes a team |
+
+### 2. Approaches
+
+An **approach** is one way to catch a threat, as a procedure is one way to carry it out. A **signal** is
+only the alert that a rule raises.
+
+A definition has exactly one of `data` and `correlates`. With `detectors` it may have neither.
+
+| Field | Type | Required | Change from 1.1 |
+|-------|------|----------|-----------------|
+| `name`, `uuid`, `description` | string | yes | None. UUIDs stay |
+| `detects` | list[UUID] | no | New: what it detects, [out of the scope](#3-what-an-approach-detects) |
+| `data` | list of `{description, logs}` | see above | One entry for each kind of data. `description` is prose. `logs` is optional and holds record names of RFC 0051: any one of them will do |
+| `correlates` | map | see above | New: [section 5](#5-correlation) |
+| `detectors` | list[string] | no | Names a vendor's alert, `GuardDuty::Impact:IAMUser/CostHarvesting`, or a product |
+| `signal` | `{severity, entities}` | yes | `severity` and `entities` moved here |
+| `fidelity` | `{false_positives, blind_spots}` | no | New, with the names rule 2.0 uses. Without `platforms`, `frequency` and `tuning`, which belong to a rule |
+| `tunables` | list of `{name, description}` | no | New: the values to set locally |
+| `methodology` | string | no | Was required |
+| `examples` | list | no | `link` is optional |
+| `relations` | list | no | New, as RFC 0049 defines it |
+| `data.availability`, `data.logsources`, `effort`, `parent` | | | Gone. The first is computed, the second names one workspace, the third depends on who builds it, and a relation replaces the last |
+
+A binding is `reuse`, with an optional `detects` for what the reused approach detects in this objective.
+Ownership, TLP, the library of definitions and indirect coverage stay as `objective::1.1` defines them.
+
+### 3. What an approach detects
+
+- An entry of `detects` MUST be in the scope: a threat or procedure that `objective.threats` names, or a
+  procedure of a threat that it names (`detects_out_of_scope`).
+- Naming a threat claims the threat itself. It MUST NOT claim its procedures. A procedure that is added
+  later starts as undetected.
+- Without `detects`, an approach stands for the scope when the scope has one entry. When it has several,
+  the approach claims nothing, and `detects_not_said` says so.
+- A correlation MUST NOT have `detects` (`correlation_detects`). It adds no coverage by itself. A rule that
+  implements only the correlation is shown as detecting those procedures in combination.
+- A binding is read in the objective it stands in, with that objective's scope. A rule that lists the
+  approach itself is credited with what the definition says.
+- A rule is credited with the techniques that the approaches it lists stand for. RFC 0049 defines which
+  techniques a threat or a procedure stands for. The scope of the objective credits nobody with anything.
+- `rule.mitre_attack`, when set, still wins whole. Which objectives a rule covers, directly and indirectly,
+  does not change. Rules on `objective::1.x` inherit as they do today.
+- When the records an approach names hold none of the traces that a procedure in its `detects` leaves,
+  `validate` reports `detects_without_trace`. opentide MAY propose `detects` for an approach from the same
+  comparison. It MUST NOT write it without being asked.
+
+A rule may still list the whole objective, which claims all of its approaches. This is the one claim that
+grows with the objective, so on an objective with several approaches it is `rule_implements_whole`.
+
+### 4. An objective has one subject
+
+| Where threats are named | Techniques with a rule, of 65, after merging 11 objectives | Reported? |
+|---|---|---|
+| On the objective, as today | 18 becomes 63 | No |
+| On the approach only | 17 stays 17 | No |
+| On both, as proposed | 17 stays 17 | Yes, as eight separate subjects |
+
+The first row was measured with opentide 1.4.1 and the others with a draft. They count one technique less,
+Data Destruction, because no approach detects it. The rules list their approaches in the last two rows.
+
+Three checks keep an objective to one subject:
+
+1. **Nothing outside the scope.** `detects_out_of_scope`. To grow, an objective has to add a threat to its
+   list, where a reviewer sees it.
+2. **Nothing listed for show.** An entry of the scope that no approach detects is `threat_not_detected`.
+   For a threat with procedures, one of them is enough.
+3. **The threats belong together.** Two entries of the scope are linked by a relation of RFC 0049 between
+   them (`uses`, `delivers`, `precedes`, `enables` or `variant-of`, in either direction), by an approach
+   that detects both, or by a correlation over approaches that detect them. `related-to` does not count.
+   When the links leave more than one group, `objective_not_one_subject` lists the groups.
+
+There is no maximum size. All 11 public objectives pass the third check. When any two of them are merged,
+it reports 51 of the 55 pairs. Three of the others are about the same implant, and in the last one a
+relation joins the threats.
+
+### 5. Correlation
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `approaches` | list[UUID], two or more | yes | Approaches of this objective, its own or reused. None is a correlation. |
+| `by` | list[entity], one or more | yes | What must be the same in all of the signals. `Host` matches a host in any role, `Target::Host` only that one. |
+| `within` | duration | yes | From the first signal to the last, both included |
+| `ordered` | boolean | no, `false` | The signals come in the order listed |
+| `at_least` | integer, two or more | no, all | How many different approaches must signal. Not with `ordered`. |
+
+- Two signals name the same entity when they share the value of one identifier. A signal's time is the time
+  of the event, not of the alert.
+- Every approach listed MUST name each entity of `by` in its `signal.entities` (`correlation_entity`).
+- When the records of two approaches know the entity by different identifiers only, `correlation_identifier`
+  warns. Two of the five correlations in our test joined on a host that one log knows by address and the
+  other by name, and could never match. A lookup in one of the rules solves it.
+
+A correlation is a definition: it says what a rule has to do. Google SecOps, Datadog, Elastic, Splunk
+Enterprise Security and Sigma can each write such a rule.
+
+### 6. Data and alerts
+
+`logs` and `detectors` name what a product calls its own records and alerts, so they mean the same
+everywhere. The visibility files of a workspace say which of them it has. A name opentide does not know is
+reported as not checked, never as an error and never as missing.
+
+- An alert of a product counts as "this product has an alert for it". It MUST NOT count as coverage: it can
+  be switched off, or not be in the licence.
+- An alert may be the data of a correlation. An approach with only `detectors` is written for that.
+
+### 7. The state of an approach
+
+opentide gives each approach the first state that applies:
+
+| State | When |
+|-------|------|
+| `in_production` | A rule implements it and has an enabled block that is deployed to production |
+| `in_development` | A rule implements it |
+| `built_in_alert` | The workspace has a product whose alert it names |
+| `ready` | Its data is there, on at least one platform and asset |
+| `not_checked` | opentide cannot say whether its data is there |
+| `waiting_for_data` | Its data is there on no platform |
+
+A correlation without a rule is `ready` when enough of its approaches for `at_least` are in production or
+have a built-in alert, and `waiting_for_approaches` before that. `opentide info`, the MCP server and the explorer show the same states.
+The list of `ready` approaches, highest priority first, is the work queue for an agent.
+
+### 8. Entities
+
+An entity is a kind, with an optional role in front. `Source::` and `Target::` are the roles. Without a role
+it is the one that acts, or the place where it happens. An account that creates another is `Account`, and
+the new one is `Target::Account`.
+
+| Kind | Identifiers, the first is the one a bare column means |
+|------|-------------|
+| `Host` | `name`, `ip`, `fqdn`, `dns_domain`, `nt_domain`, `netbios_name`, `id`, `resource_id` |
+| `Account` | `name`, `upn`, `upn_suffix`, `nt_domain`, `dns_domain`, `sid`, `id` |
+| `Group` | `name`, `id`, `sid` |
+| `Application` | `name`, `id`, `instance` |
+| `Credential`, `Session` | `id` |
+| `Mailbox` | `address` |
+| `Container` | `id`, `name`, `image`, `pod` |
+| `Resource` | `id`, `name` |
+| `Process` | `name`, `command_line`, `path`, `id`, `sha256` |
+| `File` | `name`, `path`, `sha256`, `sha1`, `md5` |
+| `Package` | `name`, `version` |
+| `Service` | `name`, `path` |
+| `Task` | `name`, `command` |
+| `Registry` | `key`, `name`, `value` |
+| `Malware` | `name` |
+| `IP` | `address` |
+| `Domain` | `name` |
+| `URL` | `url` |
+| `Email` | `id`, `sender`, `recipient`, `subject` |
+
+They replace the 35 words of `signal.entities::1.0`, which mix things with details, such as a port, and with
+events, such as an API call. 2,395 of Microsoft's public Sentinel rules map entities. The 20 kinds hold
+everything in all but one of them, and in 97% every identifier has a place. 297 of them name one kind twice,
+and in at least 166 of those the two play different roles.
+
+Each platform block of a rule has one map, `entities`, in its envelope:
+
+```yaml
+rule:
+  implements:
+    - 21a527de-8635-4187-87d4-c9e5f5c1badc   # Large encoded upload
+  detection:
+    microsoft_defender:
+      entities:
+        Host: { name: DeviceName, id: DeviceId }
+        Process: { name: InitiatingProcessFileName, command_line: InitiatingProcessCommandLine }
+        Target::IP: RemoteIP
+        URL: RemoteUrl
+```
+
+- A column is written as the query returns it. Where the columns of a query are known, one it does not
+  return is an error of the platform's own check, as today.
+- An entity that an approach names and the map lacks is `rule_entity_missing`. A map MAY hold more than the
+  approach names.
+- RFC 0051's `columns.<name>.entity` lets opentide propose the map.
+- A log from a network sensor carries the sensor's name. The documentation MUST warn not to map it to a
+  plain `Host`: in a public data set of attacks, all 936 network alerts named the firewall as host.
+
+| Platform | What deploy sends from the map |
+|----------|--------------------------------|
+| `sentinel` | Entity mappings. Microsoft takes three identifiers for each mapping and ten mappings. A longer entry is split, and the first identifier is repeated in each part, so that each part still says which entity it is |
+| `microsoft_defender` | Entity mappings, in the form Microsoft Graph takes |
+| `splunk` | Risk objects and threat objects, when the rule uses the risk action |
+| `graylog` | Event fields and the event key |
+| `elastic` | Highlighted fields |
+| the other nine | Nothing: their rules have no field for it. opentide still uses the map |
+
+- The map replaces `entities` in the payload of `sentinel` and `microsoft_defender` on `rule::2.0`. A payload
+  field that says the same on another platform wins when the block sets it.
+- What a platform cannot take MUST be reported by `validate` and in the deploy plan, and MUST NOT be dropped
+  without a word (`entity_not_sent`, warning).
+
+### 9. What changes in `rule::2.0` and RFC 0040
+
+No release registers `rule::2.0`, so the accepted spec is amended in place:
+
+| Part | Change |
+|------|--------|
+| `rule.requirements` | Is `rule.implements`. The old name reads like what a rule needs in order to run |
+| ATT&CK techniques, step 3 | A rule inherits from the approaches it lists, not from their owning objective |
+| A platform block | Has `entities` |
+| `searches[].parameters` | Goes. A placeholder names an entity and an identifier, `{{Host.name}}` or `{{Target::Account.sid}}`, and gets its value from the alert |
+
+- `search_placeholder_unmapped` (warning) replaces the three `search_parameter_*` codes: no block of the rule
+  maps that identifier. `search_placeholder_position` stays.
+- The rule for inserting a value stays, and matters more: the value now comes from an alert, so an attacker
+  may have chosen it.
+- RFC 0040 and `specs/contracts.md` change only in the word. No query and no proof goes into an objective.
+
+### 10. Relations and STIX
+
+RFC 0049 defines `relations` and the STIX export. An objective uses `complements` for one that covers the
+other half of an attack, and `derived-from` for its source. ATT&CK is a mapping: ids stand on threats and
+procedures only, and nothing here depends on ATT&CK's data components.
+
+### 11. Validation
+
+The binding codes keep their conditions and order. They become `approach_entry_mixed`, `self_approach`,
+`duplicate_approach`, `approach_tlp` and `empty_approaches`. On a rule, `rule_requirement_duplicate` is
+`rule_implements_duplicate`, and `requirement_covered_by_objective` is `approach_covered_by_objective`.
+
+| Code | Level | When |
+|------|-------|------|
+| `threats_missing` | error | `type` is `Threat` and the scope is empty |
+| `invalid_ref` | error | An entry of `threats` or `detects` is no threat and no procedure |
+| `detects_out_of_scope` | error | [Section 3](#3-what-an-approach-detects) |
+| `correlation_detects` | error | A correlation has `detects` |
+| `correlation_approach` | error | It names itself, a correlation, one approach twice, or one this objective does not have |
+| `correlation_entity` | error | An approach does not name an entity of `by` |
+| `correlation_at_least` | error | `at_least` with `ordered`, or more than there are approaches |
+| `correlation_identifier` | warning | [Section 5](#5-correlation) |
+| `detects_not_said` | warning | No `detects`, and the scope has several entries or a threat with procedures |
+| `threat_not_detected`, `objective_not_one_subject` | warning | [Section 4](#4-an-objective-has-one-subject) |
+| `detects_without_trace` | warning | [Section 3](#3-what-an-approach-detects) |
+| `rule_implements_whole` | warning | A rule lists an objective that has several approaches |
+| `rule_entity_missing`, `entity_not_sent` | warning | [Section 8](#8-entities) |
+| `search_placeholder_unmapped` | warning | [Section 9](#9-what-changes-in-rule20-and-rfc-0040) |
+
+The two warnings of section 4 are reported only when at least one approach has `detects`, so a migrated file
+with one threat stays without findings.
+
+### 12. Migration
+
+The command follows the rules of the draft: explicit, one file, forward only, UUIDs untouched.
+
+| `objective::1.x` | What the command writes |
+|---|---|
+| `threats` | Unchanged. With several threats, each approach gets `detects` with all of them, so that nobody loses a claim. They are listed for review |
+| `priority` | One of the four words, in any case. Anything else needs a person |
+| `mitre_attack` | Dropped. The command lists the ids that no threat has, and those the objective gains |
+| `signals` | `approaches`, in the same order |
+| `data.requirements` | One `data` entry |
+| `composition` | Its text goes to the end of `description`. The command asks for the correlation unless the strategy is `Independent` |
+| `severity`, `entities` | Under `signal`. An entity word that names a thing becomes its kind. One that names a detail or an event is dropped and reported |
+| `detectors` | `<technology>::<name>`, its description at the end of the approach's |
+| `parent` | A `related-to` relation, reported |
+| `availability`, `logsources`, `effort`, `investment` | Dropped, reported when set |
+
+On a rule, the `entities` of a Sentinel or Defender block become the map.
+
+We ran a draft on the 11 public objectives. All fit the new shape without an error. 122 of their 164 entity
+words move by themselves, 34 are dropped, and 8 need a choice between a package and an application. The
+techniques of the eight public rules do not change. Four objectives list fewer techniques than their
+threats, and would claim more until somebody narrows `detects`.
+
+### 13. What must be proved
+
+A false claim of coverage looks exactly like a true one, so the function that decides it needs a proof. It
+passes the [five rules](https://github.com/opentidehq/opentide/blob/development/.agents/skills/verus/SKILL.md)
+for Verus and MUST land with this contract.
+
+**`coverage::credited`: a rule is credited with the techniques of what its approaches detect, all of them and
+nothing else.** `claims` is what each threat and procedure stands for, from RFC 0049. Objects are interned
+before the call. Quantifier triggers are left out here.
+
+```rust
+pub struct Approach { objective: usize, correlates: bool, detects: Vec<usize> }
+pub struct Workspace { scopes: Vec<Vec<usize>>, approaches: Vec<Approach>, claims: Vec<Vec<u32>> }
+
+spec fn detected(scope: Seq<usize>, correlates: bool, detects: Seq<usize>) -> Seq<usize> {
+    if correlates { Seq::empty() }
+    else if detects.len() > 0 { detects }
+    else if scope.len() == 1 { scope }
+    else { Seq::empty() }
+}
+spec fn of(w: Workspace, a: int) -> Seq<usize> {
+    let x = w.approaches@[a];
+    detected(w.scopes@[x.objective as int]@, x.correlates, x.detects@)
+}
+spec fn earned(w: Workspace, rule: Seq<usize>, t: u32) -> bool {
+    exists|r: int, i: int| 0 <= r < rule.len() && 0 <= i < of(w, rule[r] as int).len()
+        && w.claims@[of(w, rule[r] as int)[i] as int]@.contains(t)
+}
+fn credited(w: &Workspace, rule: &[usize]) -> (out: Vec<u32>)
+    requires w.wf(), forall|r: int| 0 <= r < rule@.len() ==> rule@[r] < w.approaches@.len()
+    ensures out@.no_duplicates(), forall|t: u32| out@.contains(t) <==> earned(*w, rule@, t)
+```
+
+`approaches` holds every entry of every objective, a binding with the objective it stands in. `w.wf()` says
+that every index is in range. `rule` holds the definitions a rule lists, and all entries of an objective that
+it lists whole. Two lemmas state what the definition is for:
+
+```rust
+// Neither a longer scope nor a merge of objectives credits a rule with anything new.
+proof fn growth_earns_nothing(w: Workspace, v: Workspace, rule: Seq<usize>, t: u32)
+    requires grown(w, v), earned(v, rule, t), /* rule in range */
+    ensures earned(w, rule, t)
+// A threat that becomes a procedure of another stands for the same techniques, if it has its own list.
+proof fn folding_earns_nothing(own: Seq<u32>, parent: Seq<u32>)
+    requires own.len() > 0
+    ensures claims(own, Some(parent)) == claims(own, None)
+```
+
+`grown(w, v)` holds when `v` has the same claims and approaches, with the same `detects`, and each approach's
+objective has a scope in `v` that is the same or longer. The scope in `w` MUST NOT be empty: the first threat
+of an objective is what gives an approach without `detects` its meaning. The second lemma fails for a threat
+without techniques of its own, which would take those of its new parent.
+
+The first lemma is why an approach without `detects` claims nothing in a scope of several. If it claimed them
+all, each threat added to the list would add coverage to every rule. Verus refuses that version.
+
+A model of the function and both lemmas was written and proved with the Verus release opentide pins. Verus
+refused four versions of the function with a planted mistake.
+
+**Values in searches** need no new proof. An implementation MUST write a value with the language's escape
+table in `opentide_core::escape`, for which `read(write(v)) == v` is proved, and MUST NOT scan the result for
+placeholders again.
+
+Not to be proved, and why:
+
+| Part | Reason |
+|------|--------|
+| The groups of section 4 | A wrong group costs a warning. A property test compares them with a plain search over the links |
+| The state of an approach | A short table, tested row by row. The answer under it is proved in RFC 0051 |
+| Splitting an entity map | An entity has at most eight identifiers, so a test covers every case |
+| A correlation | opentide does not run it. A product that does, or a query contract, has to prove its own rule against section 5 |
+
+### 14. Affected files on acceptance
+
+- `specs/objects/objective-2.0.md`: sections 1 to 7 and 10 to 12, `status: normative`.
+- `specs/objects/rule-2.0.md`: sections 8 and 9. `specs/contracts.md` and RFC 0040: the word.
+- `specs/platforms/`: how `sentinel`, `microsoft_defender`, `splunk`, `graylog` and `elastic` send the map.
+- `specs/validation.md`: the codes of section 11.
+- `vocabularies/`: `signal.entities::2.0`, with the identifiers of each kind. `schemas/pins/`: both `2.0`
+  tables. `detection.composition` is no longer pinned.
+- `specs/sharing/misp-1.0.md`: the word, and what replaces the composition text.
+- `fixtures/`: the 2.0 fixtures of objectives and rules, one invalid file for each error, and a merged
+  objective whose coverage has to stay the same.
+
+## Drawbacks
+
+- Coverage goes down on the day an objective moves. The number was wrong before, but somebody has to explain
+  it.
+- Authors have more to write: `detects`, `logs`, the correlation. An agent can draft them, and a person has to
+  review them.
+- An accepted spec changes before its first release.
+- opentide has to know the identifiers of each record it ships, for `correlation_identifier`.
+
+## Alternatives
+
+- **Threats on the approach only.** Nothing would say what an objective is about, and it could grow without
+  a finding.
+- **One threat for each objective.** Three of the 11 public objectives name several, with reason. Threats
+  that others share cannot be merged either.
+- **A maximum number of approaches.** Any number is wrong for some threat, and people would split files to
+  stay below it.
+- **An approach without `detects` claims the whole scope.** As on 1.x, and with the same result: see
+  [section 13](#13-what-must-be-proved).
+- **ATT&CK data components for `data`.** The model would depend on a list that others change.
+- **Categories of our own for `data`.** Windows event 4698 and a task written straight into the registry are
+  both "scheduled task creation", yet the event is not logged for the second.
+- **Keep `composition` and add fields.** The correlation would have no UUID, so no rule could implement it.
+- **Risk scores on approaches.** One public objective asks for them and gives none. `at_least` covers it.
+- **Entities found from column names.** 100 well-known names find 46% of the entities in Microsoft's rules,
+  and get the kind right 93% of the time. That is enough to suggest and not to send.
+- **Other names for an approach.** *Analytic* is what Sentinel calls its rules, *detection* is a block of rule
+  2.0, and a *requirement* has no false positives.
+
+## Unresolved questions
+
+1. **Entities.** The 20 kinds, the roles and the one map in each block are recommended here and not decided.
+   They add two of the four changes to rule 2.0. Position: as written.
+2. **Without entities.** If the answer is no, sections 1 to 7 still hold with `signal.entities::1.0`, and
+   `by` names those words. Position: decide question 1 first.
+3. **A rule that lists a whole objective.** It could claim nothing until it lists approaches. Position: keep
+   the claim and the warning, because all eight public rules are written this way.
+4. **More relations as links.** RFC 0049 decides the list of relations. Position: only one that says two
+   threats occur in the same attack may count in section 4.
+
+## References
+
+- Issue: [specifications#312](https://github.com/opentidehq/specifications/issues/312)
+- [The public library](https://github.com/opentidehq/library), read on 23 December 2026
+- Microsoft: [map data fields to entities](https://learn.microsoft.com/en-us/azure/sentinel/map-data-fields-to-entities), [entity types](https://learn.microsoft.com/en-us/azure/sentinel/entities-reference)
+- [Azure-Sentinel](https://github.com/Azure/Azure-Sentinel): Microsoft's public rules, read on 23 December 2026
+- [CAM-LDS](https://zenodo.org/records/18861762): the attack data set of section 8
+- Sigma: [correlation rules](https://sigmahq.io/docs/meta/correlations.html)
+- [Verus](https://github.com/verus-lang/verus)

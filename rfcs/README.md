@@ -59,6 +59,8 @@ An RFC that adds or reworks a platform also follows the [platform-rfc skill](htt
 | [0042](0042-harfanglab-sources-and-yara-ids.md) | HarfangLab source ids per kind, and YARA files adopted by marker | draft |
 | [0043](0043-harfanglab-rule-block-corrections.md) | HarfangLab 6.3 rule block corrections: OR groups, event log services, null and number values, rule name length, structured YARA on several systems, blocking only when stable | draft |
 | [0045](0045-detection-mir.md) | The detection MIR: one small language that every detection query lowers to | accepted |
+| [0050](0050-objective-model-2.0.md) | Objective model 2.0: approaches that say what they detect, inside a scope the objective sets, and entities that every rule maps in one form | draft |
+| [0051](0051-visibility-2.0.md) | Visibility 2.0: a folder of short files, and datasets that say which records they hold | draft |
 
 ## Numbering
 
