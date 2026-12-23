@@ -142,7 +142,7 @@ class HarfangLabSpecTests(unittest.TestCase):
 
     def test_version_and_constraints(self) -> None:
         text = _read(HARFANGLAB)
-        self.assertIn('version: "1.32"', text)
+        self.assertIn('version: "1.33"', text)
         deploy = text.split("### Deploy\n", 1)[1].split("\n#### Request bodies", 1)[0]
         # A Sigma rule is written at its uuid (a PUT answered 404 is a POST); a YARA file is adopted (opentide#4194).
         self.assertIn("a `PUT` the tenant answers 404 is followed by a `POST` to `<endpoint>`", deploy)
@@ -245,7 +245,7 @@ class CheckerTests(unittest.TestCase):
             errors = validate_harfanglab_block(block(bad))
             self.assertEqual(_codes(errors), {"harfanglab_yara_os"}, bad)
             self.assertNotIn("no blanks", errors[0].message, bad)
-        # harfanglab-1.0 1.32: the tenant reads a comma-joined value as the systems it joins.
+        # harfanglab-1.0 1.33: the tenant reads a comma-joined value as the systems it joins.
         for good in ["Windows,Linux", "Linux,MacOS,Windows", ["Windows,Linux", "MacOS"]]:
             self.assertEqual(validate_harfanglab_block(block(good)), [], good)
         errors = validate_harfanglab_block(block("Windows,Plan9"))
