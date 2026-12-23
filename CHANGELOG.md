@@ -10,6 +10,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - An OCSF value hint, [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) ([opentidehq/opentide#4191](https://github.com/opentidehq/opentide/issues/4191), part of [opentidehq/opentide#4128](https://github.com/opentidehq/opentide/issues/4128)): `s1ql_ocsf_value` (27 stable `s1ql_*` diagnostics), a hint for a literal compared by `=`, `==`, `!=`, `in` or `in:anycase` with an OCSF id attribute (`severity_id`, `class_uid`, `actor.user.type_id`) that no event class's enum holds. A quoted number is the number; the caption of one number has that number suggested (`severity_id = 'High'` suggests `4`). The uids of an extension the OCSF catalogue does not hold (SentinelOne's alerts, `class_uid = 99602001`) and the name attributes (`class_name`, `severity`) are not checked. The OCSF catalogue holds the enums. Additive, so the file keeps its name and the schema id stays null.
 
+## deployment-state 1.36
+
+- Erratum: a recorded rule that the vendor answers not found counts as gone only when the tenant's listing does not hold its id. A listing that still holds it fails the rule (`<platform>_rule_lookup_failed`) and keeps the binding, on every platform that adopts, instead of creating or adopting a second rule beside it ([opentide#4507](https://github.com/opentidehq/opentide/issues/4507), [specs/deployment-state.md](specs/deployment-state.md#adoption)).
+
 ## mir 1.0
 
 - New: the detection MIR, one small language that every detection query lowers to ([RFC 0045](rfcs/0045-detection-mir.md), [specs/mir.md](specs/mir.md)): values and traces, three-valued predicates, 22 plan nodes, the alert level, open values and boxes for what is not known, and provenance, lineage and position as three readings every consumer shares. Schema [`mir.1.0.schema.json`](schemas/mir.1.0.schema.json), fixtures in `fixtures/mir/`, and a reference evaluator, `scripts/mir_reference.py`. No rule file changes.
