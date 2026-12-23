@@ -129,9 +129,14 @@ class HarfangLabSpecTests(unittest.TestCase):
         bodies = text.split("#### Request bodies", 1)[1].split("#### The write's answer", 1)[0]
         # opentide#4192: a create with `overwrite` ignored the requested settings.
         self.assertIn("A body MUST NOT carry `overwrite`.", bodies)
-        # opentide#4195: a YARA file sends the agent flags; opentide#4210: overrides only when set.
+        # opentide#4195: a YARA file sends the agent flags; opentide#4297: an unset override is
+        # sent `null`, which clears it, never `""`.
         self.assertIn("| `global_state`, `block_on_agent`, `quarantine_on_agent` | ✓ | ✓ |", bodies)
-        self.assertIn("| `rule_confidence_override` | when set | when set |", bodies)
+        self.assertIn("| `rule_confidence_override` | ✓ | ✓ | The block's `confidence`, else `null` |", bodies)
+        self.assertIn("| `rule_level_override` | ✓ | ✓ | The rule's `response.alert_severity`, else `null` |", bodies)
+        self.assertIn("MUST NOT send an empty string", text)
+        drift = text.split("### Drift read-back", 1)[1].split("#### Write-back", 1)[0]
+        self.assertNotIn("never a difference when the body leaves them out", drift)
         self.assertIn("| `enabled` | ✓ | — |", bodies)
         self.assertIn("for a Sigma rule and a YARA file alike, `global_state: disabled` and both flags `false`", text)
         self.assertNotIn("does not consult the status strategy", text)
@@ -142,7 +147,7 @@ class HarfangLabSpecTests(unittest.TestCase):
 
     def test_version_and_constraints(self) -> None:
         text = _read(HARFANGLAB)
-        self.assertIn('version: "1.31"', text)
+        self.assertIn('version: "1.37"', text)
         deploy = text.split("### Deploy\n", 1)[1].split("\n#### Request bodies", 1)[0]
         # A Sigma rule is written at its uuid (a PUT answered 404 is a POST); a YARA file is adopted (opentide#4194).
         self.assertIn("a `PUT` the tenant answers 404 is followed by a `POST` to `<endpoint>`", deploy)
@@ -244,11 +249,22 @@ class CheckerTests(unittest.TestCase):
         for bad in ["Plan9", "", "windows", "WINDOWS", "macos", ["Windows", "Plan9"], [""]]:
             errors = validate_harfanglab_block(block(bad))
             self.assertEqual(_codes(errors), {"harfanglab_yara_os"}, bad)
-            self.assertNotIn("as a list", errors[0].message, bad)
-        errors = validate_harfanglab_block(block("Windows,Linux"))
-        self.assertEqual(_codes(errors), {"harfanglab_yara_os"})
-        self.assertEqual(len(errors), 1)
-        self.assertIn("'Windows,Linux' is not Windows, MacOS, or Linux: write several systems as a list", errors[0].message)
+            self.assertNotIn("no blanks", errors[0].message, bad)
+        # harfanglab-1.0 1.33: the tenant reads a comma-joined value as the systems it joins.
+        for good in ["Windows,Linux", "Linux,MacOS,Windows", ["Windows,Linux", "MacOS"]]:
+            self.assertEqual(validate_harfanglab_block(block(good)), [], good)
+        errors = validate_harfanglab_block(block("Windows,Plan9"))
+        self.assertEqual([error.message for error in errors], ["meta.os 'Plan9' is not Windows, MacOS, or Linux"])
+        errors = validate_harfanglab_block(block("Windows, Linux"))
+        self.assertEqual(
+            [error.message for error in errors],
+            ["meta.os ' Linux' is not Windows, MacOS, or Linux: join systems with commas and no blanks"],
+        )
+        for bad in ["Windows,", ",Linux"]:
+            self.assertEqual(_codes(validate_harfanglab_block(block(bad))), {"harfanglab_yara_os"}, bad)
+        for twice in ["Windows,Windows", ["Windows,Linux", "Linux"]]:
+            errors = validate_harfanglab_block(block(twice))
+            self.assertEqual([error.message for error in errors], ["meta.os is empty or names an OS twice"], twice)
         # A repeated unknown value is reported for the repetition and for each unknown value.
         self.assertEqual(len(validate_harfanglab_block(block(["Plan9", "Plan9"]))), 3)
 
