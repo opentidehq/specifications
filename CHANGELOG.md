@@ -4,7 +4,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## deployment-state 1.42
 
-- Erratum to 1.41 (opentidehq/opentide#4590): the fold compares a merged Sysdig binding's name under the status the push's promotion leaves the rule with, and no longer asks whether the push's strategies route its present status ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)): a rename merged at a staging status is production's. A binding production does not deploy stays in the record while a change that did not merge still holds it, so the cleanup does not delete that change's staging copy.
+- Erratum to 1.41 (opentidehq/opentide#4590): the fold compares a merged Sysdig binding's name under the status `[promotion]` moves the rule to, and routes it under that status too ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)): a rename merged at a staging status is production's. A binding production does not deploy stays in the record while a change that did not merge still holds it, so the cleanup does not delete that change's staging copy.
 
 ## deployment-state 1.41
 
