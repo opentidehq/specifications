@@ -1328,10 +1328,10 @@ with `#[verus_spec]` attributes, and only specifications and proofs inside `veru
 | Crate | Holds | Proof |
 |---|---|---|
 | `opentide-semantics` | the event model, traces, the MIR, `std`, alert generation, each language's reference semantics | specifications only, tested (section 17) |
-| `opentide-check` | certificate formats, the checker, the evaluator | full; built first |
+| `opentide-check` | certificate formats, the checker; it calls the evaluator of `opentide-mir` | full; built first, after the MIR |
 | `opentide-proof` | the parser of Verus's expression and proof syntax, the typechecker, contract to MIR | full; the editor's lossless tree is held to it and to `verus_syn` |
 | `opentide-parse-check` | the tree checker, read from each language's grammar table | full |
-| `opentide-mir` | the MIR and every language's lowering | full, against each reference semantics |
+| `opentide-mir` | the MIR, its evaluator and readings (provenance, position, `lineage`, `reads`), and every language's lowering | full, against each reference semantics |
 | `opentide-automata` | symbolic automata, the regex dialects (RE2, PCRE, Java, .NET, Lucene), counters, Aho–Corasick, transducers | full |
 | `opentide-closure` | union-find with a proof forest, congruence closure | full |
 | `opentide-dbm` | difference-bound matrices: zones, octagons, residues for bins | full |

@@ -55,7 +55,7 @@ Reading:
 
 ### Traces, rows and environments
 
-An **event** has an identity, a source, a time it happened, a time it became searchable, and fields. Its fields hold what the engine's own reads return, after its index or parser has done its work: Elasticsearch drops repeated values of a `keyword` field, and an address is in its canonical form. What storing does to a value is not part of a module. A **trace** is a finite set of events. A **row** maps column names to values; a column that a row lacks reads as `missing`. A **table** is a multiset of rows: a table has no order, and every node whose result depends on order states it.
+An **event** has an identity, a source, a time it happened, a time it became searchable, and fields. Its fields hold what the engine's own reads return, after its index or parser has done its work: Elasticsearch drops repeated values of a `keyword` field, and an address is in its canonical form. What storing does to a value is not part of a module. A **trace** is a finite set of events. A **row** maps column names to values; a column that a row lacks reads as `missing`, and a field of an event or a reference table that is null is a column the row lacks. A **table** is a multiset of rows: a table has no order, and every node whose result depends on order states it.
 
 A row of a source has the event's fields, and four columns of the module's own:
 
@@ -105,7 +105,7 @@ A term is an object with exactly one of these keys:
 
 | Term | JSON | Value |
 |---|---|---|
-| column | `{"field": "x"}`, with `"of": "a"` inside a join, sequence or path | the row's value ([Names](#traces-rows-and-environments)) |
+| column | `{"field": "x"}`, with `"of": "a"` inside a join or a sequence | the row's value ([Names](#traces-rows-and-environments)) |
 | constant | `{"const": v}`, with `"type"` for `time`, `duration`, `ip` and `real` | v; `null` is `missing` |
 | call | `{"call": f, "args": […], …options}` | [Functions](#functions) |
 | choice | `{"choose": [[p, t], …], "else": t}` | the first t whose p is true; without `else`, `missing` |
@@ -211,10 +211,10 @@ The source is what the language's own grammar names (KQL's and ES|QL's table or 
 
 | Node | Keys | Table |
 |---|---|---|
-| `join` | `kind`: `inner`, `left`, `right`, `full`, `semi`, `anti`; `left`, `right`; `on`: `[left term, right term]` pairs; key options; `where`; `names`: right column to new name; `clash`: `left`, `right`, `fill` | pairs of rows equal on every `on` pair for which `where` is true (it reads the sides with `"of": "left"` and `"of": "right"`). `left`, `right` and `full` add the unmatched rows of their side. `semi` and `anti` give the left rows with and without a match. When a column is on both sides after `names`, which may name the module's own columns too, `clash` says whose value stays: the left's by default; `fill` is the left's unless it is missing |
+| `join` | `kind`: `inner`, `left`, `right`, `full`, `semi`, `anti`; `left`, `right`; `on`: `[left term, right term]` pairs; key options; `where`; `names`: right column to new name; `clash`: `left`, `right` | pairs of rows equal on every `on` pair for which `where` is true (it reads the sides with `"of": "left"` and `"of": "right"`). `left`, `right` and `full` add the unmatched rows of their side. `semi` and `anti` give the left rows with and without a match. When a column is on both sides after `names`, which may name the module's own columns too, `clash` says whose value stays, the left's by default; where that one is missing, the other's does. A language in which a missing value replaces the other (ES\|QL's `LOOKUP JOIN`) has a `map` below the join that drops the column from the side that loses |
 | `sequence` | [Sequences](#sequences) | one row per occurrence |
 | `path` | `link`: plan; `from`, `to`: terms over a link row; `min`, `max` **L**; `time`: term; `start`, `end`: predicates; `as`: names for `first`, `last`, `hops` | one row per chain of min to max link rows in which each row's `to` equals the next row's `from`, no row is used twice and, where `time` is given, it does not decrease. `start` is a test on the first row, `end` on the last. `"max": null` has no limit. The columns of the end rows are `first.column` and `last.column`, and their own `$x` are `$first.x` and `$last.x`. Process ancestry is a path over process starts |
-| `apply` | `input`; `params`: `[name, term]`; `plan`; `kind`: `inner`, `left`; `max` **L**, `past`: `cut`, `fail` | for each input row, the inner plan's rows with that row's parameters, joined to the row; a column on both sides is the inner plan's. `max` limits how many input rows run. A lookup that gives every match as a list (SPL's) is an `apply`, `kind: left`, of a `group` without keys over the filtered `reference` |
+| `apply` | `input`; `params`: `[name, term]`; `plan`; `kind`: `inner`, `left`; `max` **L**, `past`: `cut`, `fail` | for each input row, the inner plan's rows with that row's parameters, joined to the row; a column on both sides is the inner plan's, or the row's where that is missing. `max` limits how many input rows run. A lookup that gives every match as a list (SPL's) is an `apply`, `kind: left`, of a `group` without keys over the filtered `reference` |
 | `box` | `box`: its name; `inputs`; `args`; signature | [Boxes](#boxes) |
 | `write` | `input`, `target` | the input unchanged; the rows are also sent elsewhere |
 
@@ -374,7 +374,7 @@ A module means a function from a trace and an environment to alerts:
 2. A plan node's table is computed from its inputs' tables as [Plans](#plans) says, and `ref` is the table of the plan it names. A plan listed in `once` is evaluated once per run, and every `ref` reads that table; in any other plan, engine picks and boxes may differ between two `ref`s.
 3. The alert level turns the tables of `main`, run by run, into alerts.
 
-When any part fails the run (`past: fail`, `on_fail: error`), the run gives no rows.
+When any part fails the run (`past: fail`, `on_fail: error`), the run gives no rows and raises no alert, also with a trigger that no rows meet (`lt` 1): a query that failed has not found nothing. A part fails the run whatever the parts beside it give, so an `all` with a part that is false and one that fails is a failure. Only what is not evaluated cannot fail: a case of `choose` after the one taken, and the plan of an `apply` with no rows to run for.
 
 ### Three readings
 
@@ -450,6 +450,7 @@ A module is one JSON object, in which no object names a key twice and every whol
 ```
 
 - `once`: names of plans evaluated once. `tokenizers`: names to patterns of one word. `context`: what the lowering read besides the query, as names. `bounds`: [limits no node can state](#limits). Plans MUST NOT refer to themselves, directly or not.
+- What a term names MUST be given where the term stands: a `param` by an `apply` (to its plan), a `scalar` or a box's `holds`; an `element` by a list function, `some`, `every`, or the order of a `list` or `set`; a side by the `where` of a join, or of a step. A plan that a `ref` names is given what is given at the `ref`, but one in `once` is evaluated by itself, and `main` and the plan a guardrail counts stand alone: nothing is given to them.
 - `"at": [start, end]` on any node, predicate or term is its span, in bytes of the query's text. `"via"` lists the expansions around it, outermost first: `{"name", "at", "definition"}`. `"written"` MAY hold the operator as written.
 - The **canonical form** leaves out `at`, `via`, `written`, `reason`, and every key that holds the default this spec names. Keys that are names (of plans, of tokenizers, the `names` of a join) and what a constant holds (`const`, `example`, the `empty` of an aggregate) are kept whatever they are. It is serialised by RFC 8785, except that a number keeps its type and its value, which RFC 8785's doubles would not: an `int` is written in all its digits, and a `real` always with a fraction or an exponent (`1.0`). Two modules are the same when their canonical forms are.
 - A printed form for people is not normative.
@@ -491,6 +492,7 @@ pub open spec fn rows(m: Module, p: Plan, e: Env, run: Run) -> Multiset<Tuple>; 
 pub open spec fn meaning(m: Module, t: Trace, e: Env) -> Multiset<Alert>;                 // an alert holds its run and its rows
 
 pub open spec fn position(m: Module, at: At)    -> ISet<Seq<Role>>;                       // one for each way from `main`
+// These two are named, and not defined yet: see below.
 pub open spec fn lineage(m: Module, column: Name) -> ISet<Source>;
 pub open spec fn reads(m: Module) -> ISet<Source>;                                        // everything the alerts depend on
 
@@ -506,6 +508,8 @@ pub open spec fn json_text(j: Json) -> Text;
 - Each `spec` function MUST quote the sentences of this spec that it writes down. Where the two differ, this text wins, and the function has a bug.
 - The arithmetic of `real` is IEEE 754's, as named functions without a definition. No theorem depends on what they give.
 - `admits` MUST be proved to hold for some `Env`, for every well-formed module. A `holds` that no value meets says nothing. Otherwise "for every admitted environment" could be true of nothing.
+
+`lineage` and `reads` have no definition yet. Until they do, no function MAY claim M6, and a spec that rests on them (RFCs 0046, 0047 and 0052) states what it needs of them as a requirement, not as something proved.
 
 ### What is proved
 
@@ -662,4 +666,4 @@ Every fixture of [fixtures/mir/valid/](../fixtures/mir/valid/) is a module, a tr
 | Version | Date | Notes |
 |---------|------|-------|
 | 1.0 | 2026-12-23 | Initial normative spec from accepted [RFC 0045](../rfcs/0045-detection-mir.md): values, traces and environments; limits, open values and boxes; terms, three-valued predicates, 22 plan nodes, aggregates and functions; the alert level; provenance, lineage and position; lowering and profiles; the JSON and canonical forms. |
-| 1.0 | 2026-12-23 | [Verification](#verification): opentide's implementation is proved in full in Verus, against one formal definition of a module's meaning; what is proved, the rules, and what is trusted. Errata found while writing it: what the text left open now says so (numbers past 64 bits, white space in a number, a duration's text, sums of times, session numbers, steps alike, a `pending` occurrence that is ruled out, what `holds` reads, typed values); an empty position is the only one that promises anything, and the input of a `group` without keys that gives a row from no input, or of a box that may, is `optional`; the canonical form keeps names, constants, and the type and value of every number. No module changes. |
+| 1.0 | 2026-12-23 | [Verification](#verification): opentide's implementation is proved in full in Verus, against one formal definition of a module's meaning; what is proved, the rules, and what is trusted. Errata found while writing it: what the text left open now says so (numbers past 64 bits, white space in a number, a duration's text, sums of times, session numbers, steps alike, a `pending` occurrence that is ruled out, what `holds` reads, typed values); an empty position is the only one that promises anything, and the input of a `group` without keys that gives a row from no input, or of a box that may, is `optional`; the canonical form keeps names, constants, and the type and value of every number. From the RFC review: one `missing` in a `join` too, where `clash: fill` is gone; a failed run raises nothing; what a term names must be given where it stands. |

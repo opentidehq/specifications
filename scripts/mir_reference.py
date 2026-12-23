@@ -385,7 +385,53 @@ def check(module: Any, what: str = "module") -> list[str]:
             seen |= front
         if name in seen:
             found.append(f"plans.{name}: refers to itself")
-    return found
+    return found or not_given(module)
+
+
+def not_given(module: dict) -> list[str]:
+    """The names that terms read where nothing gives them, in a module whose plans end."""
+    plans, wants = module["plans"], {}
+
+    def of_plan(name: str) -> set[tuple[str, str]]:
+        if name not in wants:
+            wants[name] = needs(plans[name])
+        return wants[name]
+
+    def needs(part: Any) -> set[tuple[str, str]]:
+        """What a part reads and nothing in it gives."""
+        if isinstance(part, list):
+            return set().union(*map(needs, part)) if part else set()
+        if not isinstance(part, dict) or "const" in part:
+            return set()
+        if part.get("node") == "ref":
+            return set() if part["plan"] in module.get("once", []) else of_plan(part["plan"])
+        found = {(kind, part[kind]) for kind in ("param", "element") if isinstance(part.get(kind), str)}
+        if "field" in part and "of" in part:
+            found.add(("of", part["of"]))
+        steps = {s.get("name", str(i)) for i, s in enumerate(part["steps"], 1)} if part.get("node") == "sequence" else set()
+        for key, child in part.items():
+            gives: set[tuple[str, str]] = set()
+            if (part.get("node") == "apply" and key == "plan") or key == "scalar":
+                gives = {("param", name) for name, _ in part.get("params", [])}
+            elif part.get("node") == "join" and key == "where":
+                gives = {("of", "left"), ("of", "right")}
+            elif key in ("where", "do") and "as" in part and ({"some", "every"} & part.keys() or part.get("call") in ("list_map", "list_filter")):
+                gives = {("element", part["as"])}
+            elif key == "order" and part.get("agg") in ("list", "set"):
+                gives = {("element", "value")}
+            elif key == "holds" and "box" in part:
+                gives = {("param", "answer")}
+            if steps and key == "steps":
+                for step in child:
+                    found |= needs({k: v for k, v in step.items() if k != "where"})
+                    found |= needs(step.get("where", {})) - {("of", name) for name in steps}
+            else:
+                found |= needs(child) - gives
+        return found
+
+    alone = {"main", *module.get("once", []), *(r.get("of", "main") for r in (module["alert"] or {}).get("guardrails", []))}
+    found = {f"plans.{plan}: nothing gives {kind} {name!r}" for plan in alone for kind, name in of_plan(plan)}
+    return sorted(found | {f"alert: nothing gives {kind} {name!r}" for kind, name in needs(module["alert"])})
 
 
 # --- Meaning ------------------------------------------------------------------------------------
@@ -446,7 +492,7 @@ class Run:
             self.start = MISSING if back is None else Time((end - back) // snap * snap)
         self.events: list[Row] = []
         for event in trace["events"]:
-            row = {k: read(v) for k, v in event.get("fields", {}).items()}
+            row = there(event.get("fields", {}))
             at = instant(event["time"])
             arrived = instant(event["arrived"]) if "arrived" in event else at
             if arrived <= self.now:
@@ -924,7 +970,7 @@ class Run:
     def node_reference(self, node: dict, _: Scope | None) -> list[Tuple]:
         if node["name"] not in self.references:
             raise NoAnswer(f"reference table {node['name']!r}")
-        return [({k: read(v) for k, v in row.items()}, frozenset()) for row in self.references[node["name"]]]
+        return [(there(row), frozenset()) for row in self.references[node["name"]]]
 
     def node_values(self, node: dict, outer: Scope | None) -> list[Tuple]:
         scope = outer or Scope({})
@@ -1249,8 +1295,7 @@ class Run:
         out, matched = [], set()
 
         def both(a: Row, b: Row) -> Row:
-            took = b if clash == "right" else {k: v for k, v in b.items() if k not in a or (clash == "fill" and a[k] is MISSING)}
-            return {**a, **took}
+            return merged(a, b) if clash == "right" else merged(b, a)
 
         for i, (row, behind) in enumerate(left):
             hits = []
@@ -1279,7 +1324,7 @@ class Run:
         for row, behind in rows:
             params = {name: self.term(t, Scope(row, outer)) for name, t in node["params"]}
             inner = self.plan(node["plan"], Scope({}, outer, params=params))
-            out += [({**row, **r}, behind | p) for r, p in inner]
+            out += [(merged(row, r), behind | p) for r, p in inner]
             if not inner and node["kind"] == "left":
                 out.append((row, behind))
         return out
@@ -1536,6 +1581,16 @@ def each_of(values: list, part: Any) -> Any:
     """A part of every element, as one list."""
     found = [x for v in values for x in listed(part(v)) if x is not MISSING]
     return found or MISSING
+
+
+def there(fields: dict) -> Row:
+    """The columns of a stored row: a field that is null is one the row does not have."""
+    return {k: v for k, v in ((k, read(v)) for k, v in fields.items()) if v is not MISSING}
+
+
+def merged(row: Row, wins: Row) -> Row:
+    """Two rows as one: where both have a column, *wins* says its value, unless it is missing there."""
+    return {**row, **{k: v for k, v in wins.items() if v is not MISSING or k not in row}}
 
 
 def column(row: Any, name: str) -> Any:

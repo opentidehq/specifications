@@ -472,7 +472,7 @@
         },
         "where": {"$ref": "#/$defs/predicate"},
         "names": {"type": "object", "additionalProperties": {"$ref": "#/$defs/name"}},
-        "clash": {"$ref": "#/$defs/option_left_right_fill"},
+        "clash": {"$ref": "#/$defs/option_left_right"},
         "missing_key": {"$ref": "#/$defs/option_same_drop_alone"},
         "list_key": {"$ref": "#/$defs/option_whole_missing_each"},
         "at": {"$ref": "#/$defs/at"},
@@ -2777,10 +2777,10 @@
         {"allOf": [{"$ref": "#/$defs/open"}, {"properties": {"open": {"anyOf": [{"const": "any"}, {"items": {"enum": ["keep", "space"]}}]}}}]}
       ]
     },
-    "option_left_right_fill": {
+    "option_left_right": {
       "anyOf": [
-        {"enum": ["left", "right", "fill"]},
-        {"allOf": [{"$ref": "#/$defs/open"}, {"properties": {"open": {"anyOf": [{"const": "any"}, {"items": {"enum": ["left", "right", "fill"]}}]}}}]}
+        {"enum": ["left", "right"]},
+        {"allOf": [{"$ref": "#/$defs/open"}, {"properties": {"open": {"anyOf": [{"const": "any"}, {"items": {"enum": ["left", "right"]}}]}}}]}
       ]
     },
     "option_missing_0": {

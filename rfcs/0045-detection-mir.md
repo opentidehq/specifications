@@ -191,7 +191,9 @@ a number past 64 bits, white space around a number, the text of a duration, the 
 in a second partition, and an occurrence that is complete and ruled out. The spec now answers them, and the reference
 script had four of them wrong.
 
-**Not done yet:** lineage, the theorems about the definition itself, and running it. The fixtures and the reference
+**Not done yet:** `lineage` and `reads`, which have a name and no definition, though other RFCs rest on them; most of the
+theorems about the definition itself; and running it. Two of those theorems are proved: some environment is admitted for every
+module, and what the JSON grammar reads always leaves a shorter text. The fixtures and the reference
 script are what test it, once an evaluator is proved equal to it.
 
 **Order.** The definition; then M1 to M8, which make the crate useful to lints; then the evaluator (M9); then one

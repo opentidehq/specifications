@@ -6,7 +6,22 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - New section [Verification](specs/mir.md#verification) ([RFC 0045](rfcs/0045-detection-mir.md#9-formal-verification), section 9): opentide's implementation of the MIR is proved in full in Verus, from its first commit. One formal definition of what a module means (`meaning`, `rows`, `eval_pred`, `eval_term`), which other specifications state their theorems with; eleven theorems; rules that leave no part of the crate out; and the complete list of what is trusted.
 - Errata, found by writing the theorems. **Position:** only an empty one promises anything; the input of a `group` without keys whose `on_empty` is `row`, and of a box that may answer with any table, is `optional`. **Canonical form:** names and constants are kept whatever they are called, an `int` is written in full and a `real` with a fraction or an exponent. No module changes.
+- Errata, found by the RFC review. **One `missing`:** a field that is null is a column the row does not have, in an event and in a reference table, and a `join` no longer tells the two apart: `clash` is the side whose value stays unless it is missing, so `fill`, which had become the same as `left`, is gone. **Failure:** a run that fails raises no alert, whatever its trigger, and a part that fails does so whatever the parts beside it give. **Names:** what a term reads (a parameter, an element, another side) MUST be given where it stands, so a plan in `once` cannot read a parameter from outside. Four valid and three invalid fixtures hold them. A module that has `clash: fill` or reads a name nothing gives is no longer well formed.
 - Errata, found by writing the definition: what the text left open, and now says. White space around a number is not part of one; a whole number, time or duration past 64 bits is `missing`; a duration's text; a sum of times is `missing`; sessions are numbered through all partitions; steps alike take their rows in order; an occurrence of `pending` that is ruled out no longer waits; `holds` reads only the answer; `{"type", "value"}` types a value of a trace or an environment, and is a plain map in a module. The reference script followed four of these wrongly, and five fixtures hold them.
+
+## platform-harfanglab 1.37
+
+- [Doctor](specs/platforms/harfanglab-1.0.md#doctor): `tenant_setup` checks each source the tenant setup names, at `SigmaSource/{id}/` or `YaraSource/{id}/` ([opentidehq/opentide#4217](https://github.com/opentidehq/opentide/issues/4217)). A missing source, or one of the other kind, is the error `harfanglab_source_missing`; any other answer is the warning `harfanglab_source_unchecked`. Recorded on a HarfangLab 6.3.25 tenant.
+
+## platform-harfanglab 1.36
+
+- An override the rule does not set is sent `null`, which clears it on the tenant, never `""` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#action-maturity-and-confidence), [opentidehq/opentide#4297](https://github.com/opentidehq/opentide/issues/4297)); drift compares both overrides like any other member.
+
+## platform-sysdig 1.31, deployment-state 1.43
+
+- Erratum (opentidehq/opentide#4603): a run that cannot persist state never deletes the rule that the shard's Sysdig binding still `replaces`, nor takes it out of its policies in a rename back or in a disable under another name, also when the inflight id record binds it ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement)). With production's rename unfinished, a pull request that deployed the old name and then the new one deleted the old rule. The production run retires it.
+- The same issue: when the fold overwrites a Sysdig shard binding that still `replaces` a rule, that rule is listed under `duplicates`, since nothing else names it ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)); and while the shard's binding still `replaces` a rule, neither a run that cannot persist state (its `--prune` included) nor `staging_cleanup` deletes any Sysdig rule the record holds for it: any may be the one that runs. The cleanup reports each as left.
+
 ## platform-harfanglab 1.35, language-sigma 1.13
 
 - The [Sigma catalogue](specs/platforms/harfanglab-1.0.md#sigma-catalogue) is what a HarfangLab 6.3.25 tenant's compiler accepts, recorded on 2026-12-23 by dry-run compiles of 898 candidate names (opentidehq/opentide#4197 to #4200): 93 (product, category) pairs, 11,127 field entries, and 16 [field families](specs/platforms/harfanglab-1.0.md#field-families) whose members are listed.
