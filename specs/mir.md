@@ -599,7 +599,7 @@ A key left out of a module has the value this table gives, and the canonical for
 | `ties`, `past` of a `keep` | `pick`, `cut` |
 | `clash` of a `join` | `left` |
 | `order` of a `cap` | none: the engine picks |
-| `in_order`, `reuse`, `times` of a `sequence` | `true`, `false`, 1 |
+| `in_order`, `reuse`, `times` of a `sequence` | `true`, `false`, and 1 where the step has no `within`, which requires `times` |
 | `empty`, `one`, `skip_missing` of an aggregate | `"missing"` (`list` and `set`: `"list"`), `"missing"`, `true` |
 | `trigger` of an alert | `{"op": "gt", "count": 0}` |
 | `edges` of a schedule | `[)`; of a `stream`, `[]` |

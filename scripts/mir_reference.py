@@ -336,6 +336,8 @@ def canonical(part: Any) -> Any:
         del defaults["case"]
     if kind == "agg" and part["agg"] in ("list", "set"):
         defaults["empty"] = "list"
+    if kind == "step" and "within" in part:
+        del defaults["times"]
     same = lambda a, b: type(a) is type(b) and a == b  # noqa: E731 -- 0 is not False
     fixed = {"empty"} if kind == "agg" else {"example"} if "open" in part else set()
 
