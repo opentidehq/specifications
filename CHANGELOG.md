@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## mir 1.0
+
+- New: the detection MIR, one small language that every detection query lowers to ([RFC 0045](rfcs/0045-detection-mir.md), [specs/mir.md](specs/mir.md)): values and traces, three-valued predicates, 22 plan nodes, the alert level, open values and boxes for what is not known, and provenance, lineage and position as three readings every consumer shares. Schema [`mir.1.0.schema.json`](schemas/mir.1.0.schema.json), fixtures in `fixtures/mir/`, and a reference evaluator, `scripts/mir_reference.py`. No rule file changes.
+
 ## platform-harfanglab 1.28
 
 - Erratum, retiring a closed pull request (opentidehq/opentide#4445): the YARA release guard applies at a uuid address, so a marked `YaraFile/<uuid>/` that the tip deploys as YARA on a `RELEASE` tenant is left as production's, never deleted; a uuid-valued entry whose listing holds two or more marked files is `staging_retire_failed` with the entry kept ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md)).
