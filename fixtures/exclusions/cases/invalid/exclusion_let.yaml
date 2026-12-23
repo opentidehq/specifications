@@ -1,0 +1,22 @@
+# A `let` value is a string, a number or a boolean.
+codes: [exclusion_let]
+today: 2026-12-23
+tenants:
+  sentinel: [contoso, fabrikam]
+  splunk: [contoso]
+  google_secops: [contoso]
+  carbon_black_cloud: [contoso]
+  bitdefender: [contoso]
+rules:
+  - uuid: 00000000-0000-4000-8003-000000000010
+    configurations:
+      sentinel:
+        query: |
+          DeviceProcessEvents
+          | where ProcessCommandLine has "-EncodedCommand"
+        exclusions:
+          - name: build-agents
+            reason: The build agents.
+            owner: detection-engineering
+            raw: '| where DeviceName !in (Agents)'
+            let: {Agents: [build-agent-01, build-agent-02]}

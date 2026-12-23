@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.52"
+version: "1.53"
 schema_id: null
 status: normative
 supersedes: null
@@ -169,6 +169,31 @@ When `.opentide/configurations/backtest.toml` exists, validation MUST check it, 
 | `backtest_exception_overlap` | error | Two exceptions for one rule both list a tenant, or both have no `tenants` |
 | `backtest_exception_expired` | warning | `expires` is before today; the exception no longer applies |
 | `backtest_exception_stale` | warning | An exception names a rule absent from the catalogue or a tenant the rule does not deploy to; it applies to nothing |
+
+### Exclusions
+
+Validation MUST check every rule's `exclusions` and `.opentide/configurations/exclusions.toml` against [exclusions](exclusions.md), in either scope, and compile each block once per distinct set of applicable entries, on the current UTC date. The language server reports the same codes. An `error` also fails the rule on that tenant at deploy. Each code has a case of its name under [fixtures/exclusions/cases/](../fixtures/exclusions/cases/).
+
+| Code | Severity | When |
+|------|----------|------|
+| `exclusion_invalid` | error | A missing or unknown key; a bad `name`; a condition with no operator, or two; an empty list or string; a value of the wrong type; a network with host bits or a `/0`; `match` and `raw` both or neither; `let` without `raw`; `raw`, `let` or `tenants` in an entry of the file; an unknown platform; a bad `[settings]`; the form before 1.0 (`query`, `tenant`), with its rewrite |
+| `exclusion_duplicate` | error | A `name` twice in one home, or in both for one rule and platform; a selection or exception of the rule under the prefix opentide reserves |
+| `exclusion_targets` | error | An entry of the file with neither `rules` nor `flags` |
+| `exclusion_unknown_tenant` | error | A tenant the platform, or no platform of `match`, has |
+| `exclusion_unsupported` | error | An applicable entry on a platform, or a kind of rule, that takes none: `bitdefender`, HarfangLab `yara`, Elastic `machine_learning` |
+| `exclusion_operator_unsupported` | error | An operator, a value or `raw` that the platform cannot compile, or not without case |
+| `exclusion_field` | error | A `field` that is not a field name of the language; in YARA-L, one with no event variable of `events`, or two variables in one entry |
+| `exclusion_not_a_filter` | error | A `raw` that does more than remove rows, or is not of the language's form |
+| `exclusion_let` | error | A `let` bound twice to different values, declared by the query, or not a scalar |
+| `exclusion_query` | error | The compiled query, or body part, fails the platform's offline check, and the base does not |
+| `exclusion_missing_expiry` | error | No `expires` on a rule exclusion with `tenants`, or on an entry of the file |
+| `exclusion_lifetime` | error | An `expires` added or changed beyond `max_lifetime`; a warning when there is no base to compare with |
+| `exclusion_field_unknown` | warning | A field the platform's catalogue does not have. A warning on every platform: tenants add fields. Where the language's own check makes it an error (Falco), that is `exclusion_query` |
+| `exclusion_unused` | warning | An entry of the file that targets no block |
+| `exclusion_expiring` | warning | `expires` is within `warn_before` |
+| `exclusion_expired` | warning | `expires` is past: deploy no longer applies the entry. Never an error, `--strict` included |
+
+`--strict` MUST NOT turn `exclusion_expiring` or `exclusion_expired` into a failure: the date moved, not the change under review.
 
 ### Platform advisories
 
@@ -515,6 +540,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.53 | 2026-12-23 | [Exclusions](#exclusions): the sixteen `exclusion_*` codes, and `--strict` never fails on a date ([exclusions](exclusions.md) 1.0, [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md)). |
 | 1.52 | 2026-12-23 | [Requirement bindings](#requirement-bindings-objective20): the codes of `objective::2.0`. The `rule::2.0` codes `rule_signal_duplicate` and `signal_covered_by_objective` are `rule_requirement_duplicate` and `requirement_covered_by_objective`; no release reported the old names ([objective-2.0](objects/objective-2.0.md), [specifications#307](https://github.com/opentidehq/specifications/issues/307)). |
 | 1.51 | 2026-12-23 | [Splunk 2.0 blocks](#splunk-20-blocks): the `splunk_*` constraint codes, configuration codes and advisories of [splunk-2.0](platforms/splunk-2.0.md) ([RFC 0030](../rfcs/0030-splunk-2.0-saved-searches.md)). An advisory may be `info`. The fixture checker takes `fixtures/platforms/splunk-2.0-*.yaml` and refuses `fixtures/invalid/rule-splunk-2.0-*.yaml` and `rule-splunk-legacy.yaml`. |
 | 1.50 | 2026-12-23 | [Rule document shape](#rule-document-shape-rule20): the codes of [`rule::2.0`](objects/rule-2.0.md), with their fixtures. The fixture checker applies those one document shows; `scripts/test_rfc_0012.py` holds a reference reading of the others ([RFC 0012](../rfcs/0012-rule-document-shape.md), [specifications#24](https://github.com/opentidehq/specifications/issues/24)). |

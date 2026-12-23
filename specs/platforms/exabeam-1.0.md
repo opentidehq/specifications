@@ -1,6 +1,6 @@
 ---
 spec: platform-exabeam
-version: "1.4"
+version: "1.5"
 schema_id: platform::exabeam::1.0
 status: normative
 supersedes: null
@@ -186,6 +186,17 @@ Validation reports these as warnings ([validation](../validation.md#platform-adv
 |------|------|
 | `exabeam_outcome_silent` | `outcome` is `none` and there is no `email`. The rule only writes a `rule-trigger` event. |
 | `exabeam_correlation_window` | Two or more sequences, and `correlation.within` is not more than the sum of the sequence windows (`threshold.within`, one minute for an any-match sequence) plus one minute for each sequence after the first ([correlation](#correlation-exabeamcorrelation)). Reported at `correlation.within`. |
+
+### Exclusions
+
+The entry, the file, the dates and the codes are in [exclusions](../exclusions.md). This section is what the platform adds.
+
+- **Mode:** inline.
+- **Target:** every `sequences[].query`: `(<query>) AND NOT ((E1) OR (E2))`.
+- **Operators:** all five. `:` is a token match and `==` compares with case, so strings compile to `RGXi`, anchored as the operator says. `cidr` is `field:[10.20.0.0/24]`, IPv4 only ([Exabeam Query Language](../languages/exabeam-1.0.md)). In a pattern `\` is written `\x5c` and `"` `\x22`.
+- **Missing fields:** an event whose field is null does not match, so `NOT` keeps it.
+- **`raw`:** an expression that is removed (`src_ip IN "Scanners"`). It counts toward the query's limit on context tables.
+- **Goldens:** [exabeam.yaml](../../fixtures/exclusions/compiled/exabeam.yaml).
 
 ### Name and description
 
@@ -455,6 +466,7 @@ Invalid fixtures: [rule-exabeam-correlation-single.yaml](../../fixtures/invalid/
 | 1.0 | 2026-11-25 | Prose only: Defender for Endpoint, now removed, is no longer cited as state-backed ([RFC 0021](../../rfcs/0021-defender-graph-beta-detection-rules.md)). No contract change. |
 | 1.0 | 2026-11-12 | Initial normative contract ([RFC 0018](../../rfcs/0018-exabeam-platform.md)): one correlation rule per block; sequences with any-match or threshold (`more_than`, `less_than`, `in`, `not_in`) conditions, in creation order; correlation, suppression, delay, schedule, outcomes; derived name, description (with ATT&CK), and severity; unique names (`exabeam_name_duplicate`) and a name check before create; whole-body `PUT`; the rule UUID in deployment state; `--live` filter checks and hunts through Search. |
 | 1.4 | 2026-12-23 | Erratum, [retiring a closed pull request](#pull-request-staging): a rule read answered `404`, and a `DELETE` answered `404`, count as deleted only when the unfiltered rule list is a `2xx` list of rules with ids that lacks the bound id, as for a `DELETION`'s `404`; a list that holds the id, fails, or is not such a list is `staging_retire_failed` and keeps the binding ([opentide#4414](https://github.com/opentidehq/opentide/issues/4414)). |
+| 1.5 | 2026-12-23 | [Exclusions](#exclusions): inline, a negated group in every sequence ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |
 | 1.3 | 2026-12-21 | Pull-request staging ([RFC 0041](../../rfcs/0041-pull-request-staging.md), [opentide#4228](https://github.com/opentidehq/opentide/issues/4228)): a rule with no binding is looked up before a create by the `opentide: <uuid>` line of its description in the unfiltered `GET /correlation-rules/v2/rules` (no server-side filter on the description, no paging, one listing per tenant per run, cached, exact client-side match); one match is adopted (`exabeam_rule_adopted`), several fail (`exabeam_rule_duplicated`), a failed or description-less listing fails the rule and creates nothing (`exabeam_rule_lookup_failed`); the name check is unchanged and never adopts; a pull-request run records ids in the inflight id record, and `opentide deploy retire-staging` removes the closed change and deletes the rule when its list empties. Matching is exact case on the last non-empty description line, excluding ids bound to another rule uuid; a count or total field disagreeing with the items fails the lookup, and a server-side cap with no such field is a stated, unverified risk; a `404` binding is looked up by marker, then adopted or created, in every run (row 3b). Second and third review rounds: `retire-staging` never writes a shard and deletes a binding whose list empties (no open or merged change holds it) after an ownership check (no shard, and no OTHER record's binding or `displaced`/`duplicates` entry, binds the id, and the rule read back carries this rule's marker; not found counts as deleted) and, on a tenant that accepts `RELEASE`, a release guard (it never deletes a rule the fetched default-branch tip holds that targets this platform and tenant); a binding that fails either check is removed and the rule left, logged `staging_retired` as left, and `staging_retire_failed` is only for a refused delete or an unreadable answer; a binding that still lists a merged change is kept; `staging_cleanup` deletes `displaced` and `duplicates` entries the same way (for `displaced` the marker requirement is skipped, the shard having proved ownership); lookups exclude ids listed in any record's `displaced` or `duplicates`. Replaces the rule that deploy never lists rules to find an unconfirmed create. No request golden changes. Unverified: the unfiltered listing and its `description` members, and whether Exabeam silently caps the unpaged listing. Schema id unchanged. |
 | 1.2 | 2026-12-17 | `DELETION` and `DISABLEMENT`: a `DELETE` or a disabling `PUT` answered `404` is the rule gone only when the tenant's rule list, unfiltered and matched on `id`, does not hold it; a list that holds it, fails or is not a list of rules with ids fails the rule (`exabeam_request_failed`) and keeps the binding ([opentide#3849](https://github.com/opentidehq/opentide/issues/3849)). Unverified: the unfiltered listing, from the API reference and not a recording. Schema id unchanged. |
 | 1.1 | 2026-12-13 | Drift read-back: the endpoint and its pacer, the `RuleDetail` answer, the not-found signal and the other statuses, `autoDisabled` as a difference, and the disablement expectation ([drift](../drift.md) 1.4). Unverified: the `404` body, `type` values, how omitted members are filled, the forms of `sequencesConfig`. Fixtures synthetic. Schema id unchanged. |

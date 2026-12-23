@@ -18,6 +18,7 @@
     "specs/drift",
     "specs/release",
     "specs/backtest",
+    "specs/exclusions",
     "specs/mir",
     "specs/contracts",
     "specs/validation",

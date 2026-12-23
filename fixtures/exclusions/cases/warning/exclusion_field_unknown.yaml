@@ -1,0 +1,27 @@
+# A field the catalogue does not have: warned, since tenants add columns.
+codes: [exclusion_field_unknown]
+today: 2026-12-23
+fields:
+  sentinel: [DeviceName, ProcessCommandLine]
+tenants:
+  sentinel: [contoso, fabrikam]
+  splunk: [contoso]
+  google_secops: [contoso]
+  carbon_black_cloud: [contoso]
+  bitdefender: [contoso]
+rules:
+  - uuid: 00000000-0000-4000-8003-000000000010
+    configurations:
+      sentinel:
+        query: |
+          DeviceProcessEvents
+          | where ProcessCommandLine has "-EncodedCommand"
+        exclusions:
+          - name: build-agents
+            reason: The build agents run encoded PowerShell on purpose.
+            owner: detection-engineering
+            expires: 2027-06-30
+            tenants: [fabrikam]
+            match:
+              - field: DevcieName
+                is: [build-agent-01, build-agent-02]

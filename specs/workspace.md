@@ -1,6 +1,6 @@
 ---
 spec: workspace
-version: "1.20"
+version: "1.21"
 schema_id: null
 status: normative
 supersedes: null
@@ -55,6 +55,20 @@ The `drift` job that `opentide setup ci --drift` generates ([drift](drift.md), o
 
 When a GitLab pipeline has the `drift` job, every other job MUST start with a rule that excludes scheduled pipelines and any pipeline with `OPENTIDE_DRIFT == "true"`, so that neither a drift schedule nor a drift pipeline run by hand on the default branch runs the production deploy. That rule SHOULD be emitted whether or not drift is on.
 
+#### Exclusions hygiene job
+
+The `opentide-exclusions` job that `opentide setup ci --exclusions` generates ([exclusions](exclusions.md#the-hygiene-job), options in [configuration](configuration.md#exclusions-options)) redeploys the rules whose applied exclusions are out of date, chiefly the expired ones. It is a production deploy job on a schedule. It MUST:
+
+1. run on a schedule and by hand, on the default branch only, never on a push, a pull request or a merge request;
+2. use the production environment's credentials and approvals, and queue as the production deploy job does ([deployment-state](deployment-state.md#continuous-integration) requirement 1): on GitLab the same `resource_group`, on Azure Pipelines the same Exclusive Lock, and on GitHub Actions, where the production job is in no `concurrency` group, the drift job's wait until no deploy job is queued or in progress. An environment with a required reviewer makes a person approve each run: `setup ci` says so, since an unapproved run re-arms nothing;
+3. check out the default branch's tip, overlay the state from it, and fold, as the production job does (requirement 2 there);
+4. run `opentide --json exclusions hygiene --rearm --format markdown --output opentide-reports/exclusions.md`, without `--rearm` under `--no-exclusions-rearm`. The command MUST NOT create, delete, retire or promote a rule. After an exit 0 or 1, the job writes the Markdown to the job summary and keeps the reports; an exit 1 also fails the job at its end;
+5. write the state back as the production job does (requirements 3, 5 and 6 there), and nothing else, to the default branch;
+6. open, update or close one issue labelled `opentide-exclusions`, unless `--no-exclusions-issue`. Azure Pipelines has no issue: the run fails and keeps its report;
+7. run `opentide exclusions hygiene --remove-expired` in a clean checkout of the tip, unless `--no-exclusions-pr`, and open or update one pull request, labelled `opentide-exclusions`, from the branch `opentide/exclusions-expired`. It is closed when nothing is expired.
+
+On GitHub the job has `contents: write`, `issues: write` and `pull-requests: write`, each only with the step that needs it. On GitLab, every other job excludes a scheduled pipeline and one with `OPENTIDE_EXCLUSIONS == "true"`, as it does for the drift job.
+
 ### `.opentide/` layout
 
 | Path | Purpose | Client may override config? |
@@ -62,9 +76,11 @@ When a GitLab pipeline has the `drift` job, every other job MUST start with a ru
 | `.opentide/configurations/` | TOML overrides (paths, deployment, schema, platforms) | Yes |
 | `.opentide/configurations/platforms/` | Per-platform TOML; `sysdig.toml` also holds the organisation's Falco macros and lists per Sysdig tenant ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md)), and `splunk.toml` its Splunk search macros per Splunk tenant ([splunk-macros-1.0](platforms/splunk-macros-1.0.md)). A `sysdig-falco.toml` here is refused (`sysdig_falco_file_moved`) | Yes |
 | `.opentide/configurations/drift.toml` | The drift policy: the direction in which each kind of finding is resolved ([drift](drift.md#the-drift-policy), contract `drift.policy::1.0`) | Yes |
+| `.opentide/configurations/exclusions.toml` | Workspace exclusions ([exclusions](exclusions.md#the-file), contract `exclusions.policy::1.0`) | Yes |
 | `.opentide/configurations/sharing.toml` | Every sharing integration block (`[[misp]]`) | Yes |
 | `.opentide/states/sharing.jsonl` | Current sharing synchronization ledger. One JSON object per line. Regenerable cache; SHOULD be gitignored. | No |
 | `.opentide/states/deployment/` | Deployment state: one `<uuid>.json` shard (`deployment.state::1.0`) per rule holding the vendor-assigned rule ids per platform and tenant (SentinelOne, CrowdStrike, Sysdig, Bitdefender, Graylog, Exabeam, Google SecOps). Authoritative; MUST be committed. | No |
+| `.opentide/states/exclusions/` | One `<uuid>.json` (`exclusions.state::1.0`) per rule with an applied exclusion: name, source, expiry and digest per platform and tenant ([exclusions](exclusions.md#the-record)). Written by a deploy that persists state; MUST be committed. | No |
 | `.opentide/states/sysdig-falco/` | One `<tenant>.json` (`sysdig.falco.state::1.0`) per Sysdig tenant, holding the Sysdig ids of its Falco macro and list entries ([deployment-state](deployment-state.md#sysdig-falco-definitions-state)). Authoritative; MUST be committed. | No |
 | `.opentide/states/splunk-macros/` | One `<tenant>.json` (`splunk.macros.state::1.0`) per Splunk tenant, recording the search macros opentide deployed there ([deployment-state](deployment-state.md#splunk-search-macros-state)). Authoritative; MUST be committed. | No |
 | `.opentide/catalogs/sysdig/<tenant>/` | Read-only snapshot of a Sysdig tenant's policies, rule names, macros, and lists, written by `opentide sync sysdig` and read by validation ([sysdig-1.1](platforms/sysdig-1.1.md#tenant-snapshot)). SHOULD be committed. | No |
@@ -197,6 +213,7 @@ A shard has a second consumer, [drift](drift.md#inflight): on a tenant that acce
 | `inflight_prune` | push to default branch | `opentide generate inflight prune` |
 | `share` | push to the default branch only, and only when setup selected the sharing stage | `opentide share push --changed` |
 | `drift` | schedule and manual run, on the default branch only; never a push, a pull request or a merge request | `opentide --json drift --strategy <scope> --format markdown --output opentide-reports/drift.md` ([Drift job](#drift-job)) |
+| `opentide-exclusions` | schedule and manual run, on the default branch only | `opentide --json exclusions hygiene --rearm --format markdown --output opentide-reports/exclusions.md` ([Exclusions hygiene job](#exclusions-hygiene-job)) |
 | `deploy_staging` | pull request / merge request | `opentide deploy --strategy PREVIEW`, in the same workflow or pipeline file as `deploy_production`; GitHub `environment: staging`; GitLab `resource_group: opentide-staging` (`opentide-deploy` where the jobs share one lock, [below](#tenants-that-accept-both-strategies)) and an environment under `staging/` (e.g. `staging/mr-$CI_MERGE_REQUEST_IID`), its variables scoped `staging/*`; Azure a deployment job on the `staging` environment |
 | `deploy_production` | push to the default branch | `opentide deploy --strategy RELEASE`, then the deployment-state write-back whenever the deploy started ([below](#production-deployment-state)); GitLab `resource_group: opentide-production` (`opentide-deploy` where the jobs share one lock) |
 
@@ -244,6 +261,7 @@ Staging, pull-request, and merge-request deploy jobs MUST NOT commit `.opentide/
 - [deployment-state.md](deployment-state.md) — `.opentide/states/deployment/` and the production write-back
 - [versioning.md](versioning.md) — schema artifact naming
 - [drift.md](drift.md) — the second consumer of `.opentide/inflight/`, and `drift.toml`
+- [exclusions.md](exclusions.md): `exclusions.toml`, the applied-exclusions record and the hygiene job
 - Object specs — where instances are stored
 
 ## Defaults & overrides
@@ -281,3 +299,4 @@ Object fixtures assume the default layout: rules under `objects/rules/`, etc.
 | 1.0 | 2026-09-28 | Optional CI stage `share` runs `opentide share push --changed` on a push to the default branch. |
 | 1.0 | 2026-09-28 | Sharing uses one client file, `sharing.toml`, and one generated ledger, `.opentide/states/sharing.jsonl`. |
 | 1.0 | 2026-06-25 | Initial spec from opentide `paths.toml` |
+| 1.21 | 2026-12-23 | The [exclusions hygiene job](#exclusions-hygiene-job); `.opentide/configurations/exclusions.toml` and `.opentide/states/exclusions/` join the layout ([exclusions](exclusions.md) 1.0, [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md)). |

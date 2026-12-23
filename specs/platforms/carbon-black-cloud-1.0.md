@@ -1,6 +1,6 @@
 ---
 spec: platform-carbon-black-cloud
-version: "1.10"
+version: "1.11"
 schema_id: platform::carbon_black_cloud::1.0
 status: normative
 supersedes: null
@@ -91,6 +91,19 @@ The engine's `lucene_*` codes apply: `lucene_parse_error` (error) for a query th
 `search_validation` is the reference for whether a query is valid. Its `valid: true` can also mean that nothing was checked: Carbon Black documents the answer `"valid": true` with the message "Unable to validate no data available" for an organization with no data.
 
 A workspace declares no fields for this platform: [visibility](../visibility.md#column-types) has no column types for `carbon_black_cloud`, because the vendor defines the whole process search schema.
+
+### Exclusions
+
+The entry, the file, the dates and the codes are in [exclusions](../exclusions.md). This section is what the platform adds.
+
+- **Mode:** inline.
+- **Target:** Lucene, around `query`: `(<query>) AND NOT ((E1) OR (E2))`.
+- **Operators:** `is` with numbers and booleans. `cidr`, and a string with `is`, `contains`, `starts_with` or `ends_with`, are `exclusion_operator_unsupported`.
+- **Why no strings (unverified):** Broadcom documents that search normalises tokens to lower case and `\` to `/`, that a leading wildcard is refused on command lines, and that wildcards are ignored in quotes. It does not say which fields are tokenised, so whether `field:value` is an equality or a token match is not known: an `is` that matched one token would exclude more than its author wrote. Probe: on a test tenant, watch a two-token value against `process_name`, `process_username` and `process_cmdline`.
+- **Why no `cidr` (unverified):** process search documents `netconn_ipv4:192.168.1.0/24` (Broadcom TechDocs, "Searching on IP Address Ranges"). The `/` is written `\/`, as "Syntax Tips for Custom Query Filters" requires for Data Forwarder filters, because two bare `/` in one Lucene query enclose a regular expression. That a watchlist reads the escaped form as a network is **(unverified)**; if it did not, the entry would exclude nothing. Probe: one watchlist query with two escaped networks.
+- **Missing fields:** an event without the field does not match the term, so `NOT` keeps it.
+- **`raw`:** an expression that is removed (`device_name:build\-01`). It is how a string is excluded here today.
+- **Goldens:** [carbon_black_cloud.yaml](../../fixtures/exclusions/compiled/carbon_black_cloud.yaml).
 
 ### Report tags and severity
 
@@ -220,4 +233,5 @@ Fixture: [fixtures/platforms/carbon-black-cloud.yaml](../../fixtures/platforms/c
 | 1.7 | 2026-12-23 | Erratum, [retiring a closed pull request](#pull-request-staging) ([opentidehq/opentide#4434](https://github.com/opentidehq/opentide/issues/4434)): a watchlist listing or report answer that does not read as its shape (a report's `id` the one requested, `iocs_v2` an array of objects with an `id`) is `staging_retire_failed` with the binding kept, and so are two or more reports holding the recorded IOC. |
 | 1.8 | 2026-12-23 | Erratum, [retiring a closed pull request](#pull-request-staging) ([opentidehq/opentide#4434](https://github.com/opentidehq/opentide/issues/4434)): retire looks for the recorded IOC across every watchlist the listing returns, not only `setup.watchlist`, since a block's own `watchlist` is not known from the default branch; a feed-subscribed watchlist (`classifier`) is skipped, a listed report answered with Carbon Black Cloud's own not-found for it (a JSON `404` naming the report id) holds nothing, any other `404` is a failed read, and every listed report answering `404` fails anyway, and the IOC counts as gone only when every listed report was read; two or more holders stay `staging_retire_failed`. |
 | 1.9 | 2026-12-23 | [Query language](#query-language): the rule query and a `system: carbon_black_cloud` hunt are one language, Lucene over process search fields, checked in the engine's Carbon Black dialect, whose codes (`lucene_bare_term`, `lucene_elasticsearch_only`, `cbc_unknown_field`) and checks are now stated, with `search_validation` as the reference ([specifications#70](https://github.com/opentidehq/specifications/issues/70)). Records what opentide does; no field change. Schema id unchanged. |
+| 1.11 | 2026-12-23 | [Exclusions](#exclusions): inline for numbers and booleans; string operators and `cidr` unsupported until verified ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |
 | 1.10 | 2026-12-23 | Erratum, [pull-request staging](#pull-request-staging) ([opentidehq/opentide#4566](https://github.com/opentidehq/opentide/issues/4566)): [tenants of one organization](#tenants-of-one-organization) (equal console `url` and `org_key`) share retire's org-wide search, so the release-tenant guard is read across them: retire never deletes, on any tenant, an IOC id the tip deploys on a `RELEASE` tenant of the same organization, and leaves it before any read (`staging_retired` left, binding removed). This closes a retire that deleted production's report (staging copy gone, production's the only holder) and the permanent two-holder failure. New validation and deploy error `carbon_black_tenant_watchlist_shared`: a block that resolves to one watchlist on two tenants of one organization would make staging overwrite production's report. Stated: a watchlist whose only ids dangle, and one unreadable report anywhere in the organization, each fail every retire there until fixed (the safe failure). |
