@@ -1,0 +1,36 @@
+# The documentation page of baseline_includes_row (specs/linting.md, "Pages").
+code = "baseline_includes_row"
+title = "Baseline holds the event"
+why = "A rule that looks for something new compares each event with a set of known values. When the set is built from the same events, every value in it is known and the rule never alerts."
+how = "A test asks that a column is not in a set, or is further above a mean than k deviations. Follow both to their source. Report when every row that can reach the test is also behind the set or the mean: same source, same filters, and a time range that holds the row's. With a set, no row can ever pass. With a mean and a constant k, the message gives the smallest n in which a row can pass: (n - 1)² > k²n for a sample deviation, n - 1 > k² for a population one. Report that form only when k is a constant above zero. A test that a value is in such a set is always true, and is not this lint's."
+fix = "End the baseline where the detection window starts."
+ignore = "The set is cut off on purpose, for example after 200 values, and an alert past that is what you want."
+
+[[finds]]
+language = "kql"
+note = "Both sides read the same days, so every device is known."
+text = '''
+Logins
+| summarize known = make_set(Device) by User
+| join kind=inner (Logins) on User
+| where known !has Device
+'''
+
+[[accepts]]
+language = "kql"
+note = "The baseline ends where the detection window starts."
+text = '''
+Logins
+| where TimeGenerated between (ago(14d) .. ago(1h))
+| summarize known = make_set(Device) by User
+| join kind=inner (Logins | where TimeGenerated > ago(1h)) on User
+| where known !has Device
+'''
+
+[[evidence]]
+corpus = "Azure/Azure-Sentinel"
+rules = 2567
+hits = 7
+read = 7
+real = 7
+note = "Six can never alert. The seventh alerts only past 200 machines in the set."

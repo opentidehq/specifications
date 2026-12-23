@@ -1,0 +1,41 @@
+# The documentation page of entities_missing (specs/linting.md, "Pages").
+code = "entities_missing"
+title = "The alert names nobody"
+why = "Without an entity, the platform cannot group the alert with others about the same user or machine, and the analyst starts with a search."
+how = "The platform's block has a field for entities (`sentinel.entities`, `microsoft_defender.entities`), and it is absent or empty. A platform joins this list when its spec gives its block such a field."
+fix = "Map at least one user, host or address."
+ignore = "The alert is about a service, such as a failed backup job."
+replaces = { microsoft_defender = ["microsoft_defender_no_entities"] }
+
+[[finds]]
+language = "yaml"
+note = "No entity is mapped."
+text = '''
+sentinel:
+  status: PRODUCTION
+  query: |
+    Changes
+    | where Action == "ExclusionAdded"
+'''
+
+[[accepts]]
+language = "yaml"
+note = "The alert names the user who made the change."
+text = '''
+sentinel:
+  status: PRODUCTION
+  query: |
+    Changes
+    | where Action == "ExclusionAdded"
+  entities:
+    - entity: Account
+      mappings:
+        - identifier: FullName
+          column: Actor
+'''
+
+[[evidence]]
+corpus = "Azure/Azure-Sentinel"
+rules = 2567
+hits = 234
+note = "94 are high severity. A lookup: the field is empty or it is not."

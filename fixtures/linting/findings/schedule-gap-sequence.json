@@ -1,0 +1,93 @@
+{
+  "about": "a ten-minute sequence with one minute of overlap",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "sequence",
+        "steps": [
+          {
+            "name": "failure",
+            "input": {
+              "node": "filter",
+              "input": {
+                "node": "source",
+                "name": "events"
+              },
+              "where": {
+                "test": {
+                  "field": "outcome"
+                },
+                "op": "eq",
+                "values": [
+                  {
+                    "const": "failure"
+                  }
+                ],
+                "missing": false
+              }
+            },
+            "by": [
+              {
+                "field": "u"
+              }
+            ]
+          },
+          {
+            "name": "success",
+            "input": {
+              "node": "filter",
+              "input": {
+                "node": "source",
+                "name": "events"
+              },
+              "where": {
+                "test": {
+                  "field": "outcome"
+                },
+                "op": "eq",
+                "values": [
+                  {
+                    "const": "success"
+                  }
+                ],
+                "missing": false
+              }
+            },
+            "by": [
+              {
+                "field": "u"
+              }
+            ]
+          }
+        ],
+        "order": [
+          {
+            "by": {
+              "field": "$time"
+            },
+            "dir": "asc",
+            "missing": "first"
+          }
+        ],
+        "ties": "apart",
+        "within": "10m",
+        "edge": "stays",
+        "pick": "pending",
+        "missing_key": "drop"
+      }
+    },
+    "alert": {
+      "schedule": {
+        "every": "5m",
+        "lookback": "6m"
+      },
+      "unit": "row"
+    }
+  },
+  "expect": [
+    "schedule_gap"
+  ]
+}

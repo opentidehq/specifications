@@ -1,0 +1,40 @@
+{
+  "about": "the constant is not in the case the function gives, so the test is another mistake",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "filter",
+        "input": {
+          "node": "source",
+          "name": "events"
+        },
+        "where": {
+          "test": {
+            "call": "lower",
+            "case": "simple",
+            "args": [
+              {
+                "field": "severity"
+              }
+            ]
+          },
+          "op": "eq",
+          "values": [
+            {
+              "const": "High"
+            }
+          ],
+          "missing": false
+        }
+      }
+    },
+    "alert": null
+  },
+  "folds": [
+    "eq"
+  ],
+  "expect": []
+}

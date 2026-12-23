@@ -1,0 +1,25 @@
+{
+  "about": "the source is up to 20 minutes late, as a person declared, and the schedule waits for none of it",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "source",
+        "name": "events"
+      }
+    },
+    "alert": {
+      "schedule": {
+        "every": "1h",
+        "lookback": "1h"
+      },
+      "unit": "run"
+    }
+  },
+  "arrival": "20m",
+  "expect": [
+    "schedule_gap"
+  ]
+}

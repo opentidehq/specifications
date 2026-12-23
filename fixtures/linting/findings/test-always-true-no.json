@@ -1,0 +1,34 @@
+{
+  "about": "every value holds text",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "filter",
+        "input": {
+          "node": "source",
+          "name": "events"
+        },
+        "where": {
+          "not": {
+            "test": {
+              "field": "cmd"
+            },
+            "op": "contains",
+            "values": [
+              {
+                "const": "qfe list"
+              }
+            ],
+            "missing": false,
+            "case": "ascii"
+          }
+        }
+      }
+    },
+    "alert": null
+  },
+  "expect": []
+}

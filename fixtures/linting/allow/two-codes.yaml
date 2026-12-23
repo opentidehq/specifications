@@ -1,0 +1,1 @@
+query: Events | where a == 1  # opentide:allow filter_late, name_unused -- the lookup is tiny

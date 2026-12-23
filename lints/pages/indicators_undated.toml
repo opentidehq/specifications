@@ -1,0 +1,35 @@
+# The documentation page of indicators_undated (specs/linting.md, "Pages").
+code = "indicators_undated"
+title = "Indicators with no end date"
+why = "Hashes and addresses age. A list from 2021 is still scanned on every run, and rarely finds anything."
+how = "Three or more different values in the query's tests that are file hashes (32, 40 or 64 hexadecimal digits and nothing else) or public addresses, in a rule with no `metadata.reviewed`. Private and documentation ranges do not count. On a rule model without that field, the lint is skipped and says so."
+fix = "Move them to a watchlist, or give the rule a review date."
+ignore = "The values identify something permanent, such as a signed driver."
+
+[[finds]]
+language = "kql"
+note = "Three hashes, and nothing says when to look at them again."
+text = '''
+let Hashes = dynamic([
+  "d25315c9d47428a48cefb956fd61958eabf8909c8cbedd362b75e8b5e073ce53",
+  "bb7d0cf1ee44aca0bcc0f739b77b935f13aec2fd537f5c29dedd883dd429ba83",
+  "6c9b19cb967b563d9d96b341ad4a89a74444c6f18e9530f4623817fe30d6400c"]);
+DeviceFileEvents
+| where SHA256 in (Hashes)
+'''
+
+[[accepts]]
+language = "kql"
+note = "The list is kept, and dated, elsewhere."
+text = '''
+DeviceFileEvents
+| where SHA256 in ((_GetWatchlist("hashes") | project SearchKey))
+'''
+
+[[evidence]]
+corpus = "Azure/Azure-Sentinel"
+rules = 2567
+hits = 6
+read = 7
+real = 6
+note = "Seven rules matched the search. One held private networks, which no longer count."

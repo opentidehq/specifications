@@ -1,0 +1,41 @@
+# The documentation page of query_copied (specs/linting.md, "Pages").
+code = "query_copied"
+title = "Two rules run the same query"
+why = "Either every alert comes twice, or someone copied a rule and forgot to change the query."
+how = "Two enabled blocks on one platform, with a tenant in common, whose lowered plans, `once` and alert trigger have the same canonical form. Schedule and suppression do not count. Before a language lowers, compare the syntax trees without comments and spacing, and the block's own threshold."
+fix = "Fix the copy, or keep one rule."
+ignore = "The rules differ in schedule on purpose, such as a scheduled rule kept beside a near-real-time one."
+
+[[finds]]
+language = "kql"
+note = "GenericAll is never detected."
+text = '''
+// rule: Large groups with GenericAll
+Paths
+| where Finding == "LargeGroupsPSRemote"
+
+// rule: Large groups with PS Remote
+Paths
+| where Finding == "LargeGroupsPSRemote"
+'''
+
+[[accepts]]
+language = "kql"
+note = "Each rule has its own query."
+text = '''
+// rule: Large groups with GenericAll
+Paths
+| where Finding == "LargeGroupsGenericAll"
+
+// rule: Large groups with PS Remote
+Paths
+| where Finding == "LargeGroupsPSRemote"
+'''
+
+[[evidence]]
+corpus = "Azure/Azure-Sentinel and splunk/security_content"
+rules = 4828
+hits = 33
+read = 33
+real = 33
+note = "Groups of rules. 29 are renamed products, new versions or near-real-time twins. Two are copy mistakes, and two need the author."
