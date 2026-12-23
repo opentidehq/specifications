@@ -1,6 +1,6 @@
 ---
 spec: deployment-state
-version: "1.30"
+version: "1.31"
 schema_id: deployment.state::1.0
 status: normative
 supersedes: null
@@ -313,7 +313,7 @@ A substring, the uuid on a line with other text, a marker that is not the descri
 | `crowdstrike` | Description line `opentide: <uuid>` | `GET /correlation-rules/queries/rules/v1`, every page (cap 100), then `GET /correlation-rules/entities/rules/v1?ids=` per page | [crowdstrike-1.0](platforms/crowdstrike-1.0.md#pull-request-staging) |
 | `sysdig` | Tag `opentide_uuid:<uuid>`; a tuning carries none and is never adopted | `GET /api/secure/rules/groups?name=<name>`, one per name (listed by name, adopted by tag) | [sysdig-1.1](platforms/sysdig-1.1.md#pull-request-staging) |
 | `bitdefender` | Tag `opentide:<uuid>` | `getCustomRulesList`, every page, cap 500 | [bitdefender-1.0](platforms/bitdefender-1.0.md#pull-request-staging) |
-| `graylog` | Tag `opentide.<uuid>`, first of its tags (7.2 and later); description paragraph `opentide: <uuid>` (6.3 to 7.1, and still accepted on 7.2 for a definition made before the upgrade) | `GET /api/events/definitions/paginated`, unfiltered, every page to `total`, cap 50 | [graylog-1.0](platforms/graylog-1.0.md#pull-request-staging) |
+| `graylog` | Tag `opentide.<uuid>`, first of its tags (7.2 and later); description paragraph `opentide: <uuid>` (6.3 to 7.1, and still accepted on 7.2 for a definition made before the upgrade) | `GET /api/events/definitions/paginated`, unfiltered, every page until the distinct definitions reach the largest `pagination.total`, cap 50 | [graylog-1.0](platforms/graylog-1.0.md#pull-request-staging) |
 | `exabeam` | Description line `opentide: <uuid>` | `GET /correlation-rules/v2/rules` | [exabeam-1.0](platforms/exabeam-1.0.md#pull-request-staging) |
 | `google_secops` | `meta` entry `opentide_uuid = "<uuid>"` in the rule text | `GET {instance}/rules?view=FULL`, every page, cap 1000 | [google-secops-1.0](platforms/google-secops-1.0.md#pull-request-staging) |
 | `datadog` | Tag `opentide_uuid:<uuid>` | `GET /api/v2/security_monitoring/rules`, every page, cap 1000 | [datadog-1.0](platforms/datadog-1.0.md#pull-request-staging) |
@@ -725,6 +725,7 @@ Fixtures: [fixtures/deployment/valid/](../fixtures/deployment/valid/) and [fixtu
 | Version | Date | Notes |
 |---------|------|-------|
 | 1.30 | 2026-12-22 | Erratum, `opentide deploy retire-staging`: `change_open` (error, exit 1, nothing read or sent) when the `--change-states` file answers `open` for a change named with `--closed-unmerged`; a `merged` answer for such a change is `change_merged`. Added to the retire-staging Exit semantics row. |
+| 1.31 | 2026-12-23 | Erratum: Graylog's listing is read until the distinct definitions reach the largest `pagination.total`, not the answer's top-level `total`, which 6.3.5 answers as `0` ([graylog-1.0](platforms/graylog-1.0.md#pull-request-staging) 1.8, [opentide#4417](https://github.com/opentidehq/opentide/issues/4417)). |
 | 1.29 | 2026-12-22 | Erratum, `opentide deploy retire-staging` (opentidehq/opentide#4404): its input is "closed without merging" (`--closed-unmerged <number>`, replacing `--change`, or `closed` in `--change-states`), and a merged change is never retired as closed; new errors `staging_tip_unread` (`HEAD` is not the fetched default-branch tip), `change_forge_unknown`, and `change_merged`, each exit 1 with nothing deleted; an Exit semantics row for retire-staging (a run that leaves every entry for want of an ownership check exits 0). |
 | 1.28 | 2026-12-22 | Erratum: `derived_address_production_unread` (warning, the fold): when the workspace being pushed cannot be routed, every merged derived binding is dropped as production's, reported once with the reason; the staging copy may be left, production is never touched. Added to Exit semantics' warnings. |
 | 1.27 | 2026-12-22 | Erratum, `opentide deploy retire-staging`: when a platform's connector cannot yet make the ownership check (no read by id or marker check), retire leaves the rule and keeps the record's entry, unlike a failed check, which removes the binding; it logs `staging_retired` as left with reason `ownership check not available` and exits 0; a later retire, once the platform has the check, deletes it. |

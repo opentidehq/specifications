@@ -2,6 +2,14 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## deployment-state 1.31
+
+- Erratum: Graylog's listing is read until the distinct definitions reach the largest `pagination.total`, not the top-level `total` ([specs/deployment-state.md](specs/deployment-state.md)).
+
+## platform-graylog 1.8
+
+- Erratum, the lookup's listing: definitions are read from `elements` and counted by `pagination.total`, never the top-level `total`, which Graylog 6.3.5 answers as `0`; the listing is whole when the distinct definitions read reach the largest total a page gave; an answer without `count` no longer fails the lookup ([specs/platforms/graylog-1.0.md](specs/platforms/graylog-1.0.md)).
+
 ## workspace 1.19
 
 - Erratum, CI metadata sources ([specs/workspace.md](specs/workspace.md)): `change.platform` is the forge that hosts the repository. An Azure Pipelines run that builds a GitHub repository names GitHub's pull request (`platform` `github`, `SYSTEM_PULLREQUEST_PULLREQUESTNUMBER`, its `github.com` URL), never GitHub's internal id; the variables of the Azure Repos URL are listed (opentidehq/opentide#4355).
