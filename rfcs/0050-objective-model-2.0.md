@@ -324,6 +324,7 @@ rule:
 
 - A column is written as the query returns it. Where the columns of a query are known, one it does not
   return is an error of the platform's own check, as today.
+- A column that holds a list gives one entity for each value. Such an entity has only that identifier.
 - An entity that an approach names and the map lacks is `rule_entity_missing`. A map MAY hold more than the
   approach names.
 - RFC 0051's `columns.<name>.entity` lets opentide propose the map.
@@ -354,12 +355,45 @@ No release registers `rule::2.0`, so the accepted spec is amended in place:
 | ATT&CK techniques, step 3 | A rule inherits from the approaches it lists, not from their owning objective |
 | A platform block | Has `entities` |
 | `searches[].parameters` | Goes. A placeholder names an entity and an identifier, `{{Host.name}}` or `{{Target::Account.sid}}`, and gets its value from the alert |
+| `searches[].entities` | New, optional: the entities in the search's results |
 
 - `search_placeholder_unmapped` (warning) replaces the three `search_parameter_*` codes: no block of the rule
   maps that identifier. `search_placeholder_position` stays.
 - The rule for inserting a value stays, and matters more: the value now comes from an alert, so an attacker
   may have chosen it.
 - RFC 0040 and `specs/contracts.md` change only in the word. No query and no proof goes into an objective.
+
+**What a search finds.** A search takes entities from the alert and often returns others: the hosts that ran
+the same file, the accounts that used the same address. `entities` names them, in the form of a block's map:
+
+```yaml
+analysis:
+  steps:
+    - question: Did the same binary run on other hosts?
+      searches:
+        - name: Same binary elsewhere
+          platform: microsoft_defender
+          window: { before: P7D }
+          query: |
+            DeviceProcessEvents
+            | where SHA256 == {{File.sha256}}
+            | summarize count() by DeviceName
+          entities:
+            Host: DeviceName
+```
+
+- The rules for a block's map hold here too, except `rule_entity_missing`: a search promises nothing to an
+  approach. A wrong column is a fault of the search, so it never holds back the deploy.
+- An entity in the result is **related** to the alert by the step's question, and that is all it says. It is
+  not a signal, and it is not suspicious for being there. A product MAY look up which signals the related
+  entities have.
+- The entity that the search was given is not a related one. Whether two are the same follows
+  [section 5](#5-correlation).
+- Without `entities` the search still answers its question for a reader, and leads to nothing else. A product
+  MUST NOT guess the entities from the names of columns. opentide proposes the map from RFC 0051's
+  `columns.<name>.entity`.
+- Values from a result are as untrusted as those of an alert, and the same rule holds when one goes into
+  another search.
 
 ### 10. Relations and STIX
 
@@ -610,7 +644,10 @@ maintainer has agreed to them, so they are no longer listed.
    the claim and the finding, because all eight public rules are written this way.
 2. **More relations as links.** RFC 0049 decides the list of relations. Position: only one that says two
    threats occur in the same attack may count in section 4.
-3. **The state of a correlation that a product runs by itself.** It has no rule, so it stays `ready`.
+3. **How far a product follows related entities.** A search for a common address can return thousands of
+   hosts. Position: the product sets the limit and says when it was reached. A key in the rule can follow
+   when real use shows that one search needs another limit.
+4. **The state of a correlation that a product runs by itself.** It has no rule, so it stays `ready`.
    Position: keep that until opentide can learn from the product that it runs, which the RFC for deploying to
    such a product has to say.
 
