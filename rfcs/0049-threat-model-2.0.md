@@ -8,7 +8,7 @@
 - **Spec:** on acceptance: `specs/objects/threat-2.0.md` (new), `specs/sharing/stix-1.0.md` (new), and the files of [section 11](#11-affected-files-on-acceptance)
 - **Issue:** [specifications#337](https://github.com/opentidehq/specifications/issues/337)
 - **Builds on:** [RFC 0012](0012-rule-document-shape.md) (`rule::2.0`), [RFC 0003](0003-per-key-vocabulary-versioning.md) (vocabulary revisions)
-- **Related:** RFC 0048 (linting), RFC 0050 (objective model 2.0), RFC 0051 (visibility) and RFC 0052 (threat simulation), all drafts, and [RFC 0040](0040-query-contracts.md) (query contracts)
+- **Related:** RFC 0048 (linting, [#293](https://github.com/opentidehq/specifications/pull/293)), RFC 0050 (objective model 2.0) and RFC 0051 (visibility, both [#340](https://github.com/opentidehq/specifications/pull/340)), RFC 0052 (threat simulation, [#338](https://github.com/opentidehq/specifications/pull/338)), all drafts, and [RFC 0040](0040-query-contracts.md) (query contracts)
 
 ## Summary
 
@@ -183,8 +183,9 @@ datasets hold them. `detail` is text: what to look for there.
   stricter TLP goes into its own threat, linked with `variant-of`.
 - In malware and in a campaign, procedures SHOULD be written in the order in which they usually first
   happen, and [the loop check](#5-checks) reads that order.
-- A threat that becomes a procedure of another keeps its UUID. A reference to it then resolves to the
-  procedure, wherever a threat or a procedure is allowed.
+- A threat that becomes a procedure of another keeps its UUID and its techniques
+  ([section 8](#8-migration)). A reference to it then resolves to the procedure, wherever a threat or a
+  procedure is allowed.
 - Another threat that does the same thing links to the procedure. It does not describe it again.
 
 ### 4. Relations
@@ -453,6 +454,12 @@ No bundle has been imported into a running OpenCTI or MISP.
   evidence, and the CVEs, software and programs that the text names and no relation does.
 - The command invents no procedures, steps or kinds. A second pass does, by an agent with a person's
   review. Threats that are ways to do the same thing become procedures of one file, with their UUIDs.
+- Folding by itself MUST NOT change what a UUID claims. A threat whose `mitre_attack` differs from the new
+  threat's keeps it as the procedure's own list. Without one the procedure takes the new threat's list, and
+  a rule that detects it could be credited with more. A threat that has no list to keep is listed for
+  review. Correcting a list is a change of its own. Of the 12 library threats folded for this RFC, nine
+  keep their list, and we corrected three by hand, each of which named a technique next to its own
+  sub-technique.
 
 All 246 library threats convert, and every result fits the schema.
 
