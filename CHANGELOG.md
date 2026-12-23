@@ -6,6 +6,23 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Erratum (opentidehq/opentide#4569, #4584): a name-keyed entry (Falco definition or Splunk macro) whose key reached the default branch without its change merging is handed to production by `retire-staging` instead of forgotten: the record entry is kept with its closed changes, and production takes an entry whose changes are all closed when its own file defines the key for that tenant, updates it, and writes it into the state file. A deploy reads the records only for keys its file defines, so `*_name_taken` on an all-closed entry now describes only the planning view (`validate`, drift). Before, every production deploy failed `*_name_taken` on it until someone intervened ([specs/deployment-state.md](specs/deployment-state.md#name-keyed-state-in-pull-requests)).
 
+## platform-sysdig 1.29, deployment-state 1.39
+
+- Erratum (opentidehq/opentide#4575), two ways a pull-request run forgot a Sysdig rule it left on the staging tenant ([specs/deployment-state.md](specs/deployment-state.md#inflight-id-record)):
+  - A rule renamed again: the rule the run stops binding goes to the record's `duplicates`, unless the run deleted it or found it gone. A later run of the same rule, production's included, takes it back: by its marker, or a tuning by the list, its name and its kind. A rename whose merge the forge did not confirm therefore no longer fails `sysdig_rule_name_taken` in production.
+  - A run that deleted a rule the shard of a `PREVIEW`-only tenant still binds keeps `replaces` in the record while the shard binds it, so a renamed tuning is not created again. The same for a tuning found gone.
+  - The fold never displaces a rule production took back, and `staging_cleanup` keeps one that production is about to take back in the list.
+  - A rename again of a rule another open change also lists is not made, with the warning `sysdig_rule_shared`: that rule is the other change's staging copy too. Nor is one that would take the place of another open change's older record binding.
+  - A rename of a rule that both the shard and the record bind: the new binding's list holds the renaming change alone, so that the merge of another change that listed the old rule does not move the new one into the shard.
+  - A run that goes by the shard's rule takes its change off a record binding production has moved on from, so that the change's merge does not displace production's rule; and an entry production took back stays listed while such a binding is there, for the fold.
+  - A rule that a binding the fold removes from the record was replacing is listed under `duplicates`, when nothing else names it.
+  - On a tenant whose shard binds another rule, `staging_cleanup` leaves a closed change's own rule to production only when the default-branch tip deploys that rule's name and kind, and then moves it to `duplicates` (also where the shard binds nothing, whatever the tip's name); it deletes any other. It used to leave and forget both.
+  - Written out where the text did not say it: a replacement looks its new name up first, in every run; a block that keeps the record binding's own name and kind is no rename back; a rule the shard's binding still `replaces` is never retired.
+
+## language-s1ql 1.5
+
+- Erratum: the grammar's `compare` takes a list of items, as the engine reads it, where it said one call. SentinelOne's reference allows one `timeshift` a query; a second is not reported, since no refusal is measured ([specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md#definition)).
+
 ## deployment 1.21, platform-splunk 1.10 and 2.2
 
 - Erratum (opentidehq/opentide#4587): a pull or merge request run's Splunk rename cleanup no longer deletes production's earlier-name saved search on a tenant that accepts `RELEASE` (left, `deployment_state_shard_kept`; a name the change recorded earlier goes to the record's `duplicates` for `staging_cleanup`), nor another open change's copy on a `PREVIEW`-only tenant: there it deletes only the old name the record binding holds for this change alone, and leaves any other with the new warning `splunk_renamed_search_kept` ([specs/platforms/splunk-1.0.md](specs/platforms/splunk-1.0.md#pull-request-staging)).
