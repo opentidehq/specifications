@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## language-s1ql 1.5
+
+- Erratum: the grammar's `compare` takes a list of items, as the engine reads it, where it said one call. SentinelOne's reference allows one `timeshift` a query; a second is not reported, since no refusal is measured ([specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md#definition)).
+
 ## deployment 1.21, platform-splunk 1.10 and 2.2
 
 - Erratum (opentidehq/opentide#4587): a pull or merge request run's Splunk rename cleanup no longer deletes production's earlier-name saved search on a tenant that accepts `RELEASE` (left, `deployment_state_shard_kept`; a name the change recorded earlier goes to the record's `duplicates` for `staging_cleanup`), nor another open change's copy on a `PREVIEW`-only tenant: there it deletes only the old name the record binding holds for this change alone, and leaves any other with the new warning `splunk_renamed_search_kept` ([specs/platforms/splunk-1.0.md](specs/platforms/splunk-1.0.md#pull-request-staging)).
