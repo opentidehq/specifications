@@ -1,6 +1,6 @@
 ---
 spec: platforms
-version: "1.29"
+version: "1.30"
 schema_id: null
 status: normative
 supersedes: null
@@ -95,7 +95,7 @@ These specs describe the blocks as the engine accepts them today, including ever
 
 ‖‖‖ Live through the rule validation endpoint (`POST /api/v2/security_monitoring/rules/validation`), which checks the whole compiled rule and creates nothing, and a search through Logs Search. The analysis engine checks every query offline against the [Datadog search syntax](../languages/datadog-1.0.md) ([datadog-1.0](datadog-1.0.md#query-validation)).
 
-° Live through a PowerQuery run (`POST /web/api/v2.1/dv/events/pq`) over the rule query as an initial filter, which approximates STAR rule creation, the authority. The analysis engine also checks every rule query offline against [S1QL 2.0](../languages/s1ql-1.0.md). A `system: sentinel_one` hunt is PowerQuery and is not checked offline ([sentinel-one-1.0](sentinel-one-1.0.md#query-validation)).
+° Live through a PowerQuery run (`POST /web/api/v2.1/dv/events/pq`) over the rule query as an initial filter, which approximates STAR rule creation, the authority. The analysis engine also checks every rule query offline against [S1QL 2.0](../languages/s1ql-1.0.md). A `system: sentinel_one` hunt is PowerQuery, checked offline under the `search` profile of the same language ([sentinel-one-1.0](sentinel-one-1.0.md#query-validation)).
 
 § HarfangLab has no rule preview. The analysis engine checks YARA offline against the [YARA language](../languages/yara-1.0.md) in `opentide validate` and in editors, and Sigma against the [Sigma language](../languages/sigma-1.0.md) under its `harfanglab` dialect.
 
@@ -304,3 +304,4 @@ Vocabulary files are not platform configuration. See [configuration.md](../confi
 | 1.27 | 2026-12-22 | HarfangLab: a Sigma rule's `name` is at most 100 characters (`harfanglab_sigma_name`, [harfanglab-1.0](harfanglab-1.0.md) 1.14, [RFC 0043](../../rfcs/0043-harfanglab-rule-block-corrections.md)). |
 | 1.28 | 2026-12-22 | HarfangLab: a YARA file's id is the one the tenant assigns, kept in deployment state; a Sigma rule stays addressed by `metadata.uuid` ([harfanglab-1.0](harfanglab-1.0.md) 1.18, [RFC 0042](../../rfcs/0042-harfanglab-sources-and-yara-ids.md)). |
 | 1.29 | 2026-12-23 | CrowdStrike's detection language is CQL, checked offline; `--live` stays `supported: false` ([crowdstrike-1.0](crowdstrike-1.0.md#query-validation) 1.6, [specifications#69](https://github.com/opentidehq/specifications/issues/69)). Carbon Black Cloud's Lucene is its process search ([carbon-black-cloud-1.0](carbon-black-cloud-1.0.md#query-language) 1.9, [specifications#70](https://github.com/opentidehq/specifications/issues/70)). |
+| 1.30 | 2026-12-23 | The SentinelOne note: a `system: sentinel_one` hunt is checked offline, under the `search` profile of [s1ql-1.0](../languages/s1ql-1.0.md) 1.4 ([opentidehq/opentide#4106](https://github.com/opentidehq/opentide/issues/4106)). No capability of the matrix changes. |
