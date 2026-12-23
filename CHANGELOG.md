@@ -2,6 +2,11 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-sysdig 1.31, deployment-state 1.43
+
+- Erratum (opentidehq/opentide#4603): a run that cannot persist state never deletes the rule that the shard's Sysdig binding still `replaces`, nor takes it out of its policies in a rename back or in a disable under another name, also when the inflight id record binds it ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement)). With production's rename unfinished, a pull request that deployed the old name and then the new one deleted the old rule. The production run retires it.
+- The same issue: when the fold overwrites a Sysdig shard binding that still `replaces` a rule, that rule is listed under `duplicates`, since nothing else names it ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)); and while the shard's binding still `replaces` a rule, neither a run that cannot persist state (its `--prune` included) nor `staging_cleanup` deletes any Sysdig rule the record holds for it: any may be the one that runs. The cleanup reports each as left.
+
 ## platform-harfanglab 1.35, language-sigma 1.13
 
 - The [Sigma catalogue](specs/platforms/harfanglab-1.0.md#sigma-catalogue) is what a HarfangLab 6.3.25 tenant's compiler accepts, recorded on 2026-12-23 by dry-run compiles of 898 candidate names (opentidehq/opentide#4197 to #4200): 93 (product, category) pairs, 11,127 field entries, and 16 [field families](specs/platforms/harfanglab-1.0.md#field-families) whose members are listed.
