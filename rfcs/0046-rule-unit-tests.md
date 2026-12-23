@@ -8,7 +8,7 @@
 - **Spec:** on acceptance: `specs/rule-tests.md` (new), [`specs/objects/rule-2.0.md`](../specs/objects/rule-2.0.md), [`specs/validation.md`](../specs/validation.md), and the platform specs of [section 5](#5-live-tests-by-platform)
 - **Issue:** [specifications#324](https://github.com/opentidehq/specifications/issues/324)
 - **Builds on:** [RFC 0012](0012-rule-document-shape.md) (`rule::2.0`), [RFC 0045](0045-detection-mir.md) (the detection MIR), [RFC 0023](0023-backtesting-and-alert-budgets.md) (what counts as an alert)
-- **Related:** [RFC 0040](0040-query-contracts.md) (query contracts), [RFC 0013](0013-visibility-logsource-is-a-dataset.md) (visibility), RFC 0048 (linting, draft)
+- **Related:** [RFC 0040](0040-query-contracts.md) (query contracts), [RFC 0013](0013-visibility-logsource-is-a-dataset.md) (visibility), RFC 0048 (linting, draft), RFC 0050 (objective model 2.0, draft) and RFC 0051 (visibility 2.0, draft), both in [specifications#340](https://github.com/opentidehq/specifications/pull/340)
 
 ## Summary
 
@@ -89,6 +89,7 @@ rule:
 | `logs` | map[dataset, list[row]] | yes | — | Each dataset or table named as the query reads it, with its rows. It is one the workspace's visibility configuration declares, or one opentide ships, such as `DeviceProcessEvents`. A dataset the query reads and the test does not name is empty. |
 | `alerts` | integer ≥ 0 | yes | — | The alerts one run of the rule MUST raise when it sees all of the logs. `0` means silence. |
 | `contains` | map[column, value] | no | null | Values that one of the alerts MUST carry. Not allowed with `alerts: 0`. |
+| `entities` | map[entity, identifiers] | no | null | The entities one of the alerts MUST carry, in the words of RFC 0050: `Host: { name: ws-01 }`. It reads the same on every platform, because the block's `entities` map says which column holds each. Not allowed with `alerts: 0`. |
 | `starts` | datetime (UTC) | no | a fixed time | When the test begins, for a rule that depends on the hour or the weekday. |
 | `lookups` | map[name, list[row]] | no | null | Rows of a watchlist, lookup or reference list the query uses. |
 | `recorded` | object | no | null | Written by opentide when the logs come from a real run: `procedure` (UUID) and `on` (date). |
@@ -133,6 +134,9 @@ of these keys is written in quotes with a leading backslash (`"\\at"`).
   with the vendor's engine, else `documented`.
 - Every report MUST end with what no platform has confirmed.
 - `not_run` MUST NOT be counted as a success.
+- **Late logs.** Where the visibility configuration gives a dataset a `delay`, the clock check MUST also
+  evaluate the runs around the logs with the rows that had not arrived yet left out. That finds a rule that
+  joins a fast dataset with a slow one and misses the pair. It is not tried yet.
 - **Clock check.** The offline evaluator MUST also move the test across the window edges it finds in the
   query. When the answer changes, the result carries `clock: sensitive` and a
   warning, else `clock: stable`, or `partial` when there are too many edges to try them all. Microsoft's
@@ -239,7 +243,8 @@ A platform moves between these groups by an amendment of its platform spec.
 
 ### 6. Validation
 
-`opentide validate` and the editor check the logs offline, with the shipped schemas and `visibility.toml`:
+`opentide validate` and the editor check the logs offline, with the shipped schemas and the workspace's visibility
+configuration (a folder with one file for each platform, RFC 0051):
 
 | Code | Level | When |
 |------|-------|------|
@@ -248,10 +253,14 @@ A platform moves between these groups by an amendment of its platform spec.
 | `rule_test_column_unknown` | error; warning on `splunk` | A column the dataset does not have. The message names the nearest one |
 | `rule_test_value_type` | error | A value of the wrong type for its column |
 | `rule_test_span_too_long` | error | The logs cover more time than one run looks back |
-| `rule_test_contains_silent` | error | `contains` with `alerts: 0` |
+| `rule_test_contains_silent` | error | `contains` or `entities` with `alerts: 0` |
+| `rule_test_entity_unmapped` | error | `entities` names an entity or an identifier that the block's map does not hold |
+| `rule_test_kind_absent` | warning | A row's kind of record is one that the visibility configuration says is not collected. A test MAY describe a log that is planned, so it is never an error. Reported once for each rule |
 | `rule_test_column_unset` | info | The query reads a column that no row sets |
 
-A dataset that `visibility.toml` does not declare gets the finding a query gets for it today. Where
+A dataset that nothing declares gets the finding a query gets for it today. A finding about a column says
+which source it comes from, and a check that needs the tenant's snapshot says so when there is none, as in
+a pull request from a fork. Where
 opentide knows no columns for a dataset, it checks none and says so.
 
 ### 7. Lint: missing tests
@@ -372,7 +381,7 @@ fn start_times(ats: &Vec<u64>, widths: &Vec<u64>, max: usize) -> (r: Option<Vec<
         exists|k: int| 0 <= k < r->Some_0.len() && #[trigger] alike(r->Some_0@[k] as int, t, ats@, widths@);
 ```
 
-`contains` is part of `word`'s input: an answer whose values are missing is not the expected answer.
+`contains` and `entities` are part of `word`'s input: an answer whose values are missing is not the expected answer.
 `cycle` is the least common multiple of the widths, after which the blocks repeat. Edges that are times of
 day in the query (a rule for nights) count as widths of a day with an offset.
 
@@ -424,15 +433,10 @@ taken on the wrong side of the block. The trial is not product code. Open are th
 
 ## Unresolved questions
 
-1. **`entities`.** The objective 2.0 work ([#312](https://github.com/opentidehq/specifications/issues/312))
-   may map each block's columns to entities. A test could then name the host or account an alert must carry
-   in the same way on every platform. Position: add it with that RFC, not before.
-2. **Late logs.** If `visibility.toml` learns how late a dataset can arrive, the clock check can cover it.
-   Position: the same.
-3. **CrowdStrike.** Whether `createEvents()` can set a tag field such as `#event_simpleName`.
-4. **YARA.** A test for `bitdefender` or a HarfangLab YARA rule needs the bytes of a file, not a log. The
+1. **CrowdStrike.** Whether `createEvents()` can set a tag field such as `#event_simpleName`.
+2. **YARA.** A test for `bitdefender` or a HarfangLab YARA rule needs the bytes of a file, not a log. The
    field for it is not designed here, and depends on whether YARA-X is small enough to include.
-5. **Sentinel parsers.** A stored function read the replaced table on the emulator. A tenant has to
+3. **Sentinel parsers.** A stored function read the replaced table on the emulator. A tenant has to
    confirm it.
 
 ## References
