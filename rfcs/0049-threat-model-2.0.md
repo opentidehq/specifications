@@ -461,7 +461,7 @@ All 246 library threats convert, and every result fits the schema.
 Four functions decide things that fail without a sign, over inputs no test can cover. They MUST be proved
 with Verus in the pull request that adds them. All four contracts were tried: a model of the functions
 verifies, and Verus refused each of 13 versions with a planted mistake. The model is in the
-[pull request](PRLINK) of this RFC. It is not opentide's code, which has to be proved when it is written.
+[pull request](https://github.com/opentidehq/specifications/pull/341) of this RFC. It is not opentide's code, which has to be proved when it is written.
 Casts and triggers are left out here.
 
 **1. A link is stored once, whichever end wrote it, and no entry is dropped without being reported.**
