@@ -1,6 +1,6 @@
 ---
 spec: platform-harfanglab
-version: "1.30"
+version: "1.36"
 schema_id: platform::harfanglab::1.0
 status: normative
 supersedes: null
@@ -531,13 +531,20 @@ A pull or merge request deploys to a staging tenant like any run, create, update
   - `OPTIONS` is a read: the check never sends a write, since any write would change the tenant, and the tenant ignores a client id on create. An answer `2xx` whose JSON object has an `actions` object with a `POST` member confirms the token may create rules of that kind (Django REST Framework metadata lists `POST` only for a user allowed to create).
   - A `2xx` answer without that member, or an answer with another status that is not `5xx` or `401` (such as `403`, `404`, `405`, or `429` after retries), is the warning `harfanglab_write_unconfirmed`, once per kind, worded by what the tenant answered. It is never a failure: a tenant may not list its actions, and `deploy` is what finds out.
   - `5xx` or `401` on `OPTIONS` fails the check: the tenant setup could not be checked, and the finding names no permission.
+- `tenant_setup` then checks that each source the [tenant setup](#tenant-setup) names is a source of its kind on the tenant ([opentidehq/opentide#4217](https://github.com/opentidehq/opentide/issues/4217)). The Sigma source is `sigma_source_id`, else `source_id`; the YARA source is `yara_source_id`, else `source_id`; a blank value is unset, and a kind with no source is not checked (validation reports it, [tenant setup](#tenant-setup)). The YARA source is not read when the YARA read was refused.
+  - It reads the source at its kind's endpoint: `GET /api/data/threat_intelligence/SigmaSource/{id}/` for the Sigma source, `GET /api/data/threat_intelligence/YaraSource/{id}/` for the YARA source, `{id}` the key's value as a path segment.
+  - A `2xx` answer whose body is a JSON object passes.
+  - A `404` whose body is a JSON object with a string `detail` (`{"detail": "No SigmaSource matches the given query."}`) is the error `harfanglab_source_missing`, at the key that named the source. The tenant answers so for an id of no source, for an id that is not a UUID, and for a source of the other kind. To tell the last apart, the check then reads the same id at the other kind's endpoint: a `2xx` JSON object there names the source as one of the other kind in the finding (a Sigma source set as `yara_source_id`, or the reverse). Any other answer to that second read leaves the finding as it is.
+  - Any other answer, such as `401` or `403`, a `404` that is not JSON (a route the tenant does not serve answers an HTML page), `429` after retries, or `5xx`, is the warning `harfanglab_source_unchecked`, naming the key and the status. It is never a pass: a tenant answer that neither shows the source nor says it is missing leaves it unchecked.
 
 | Code | Severity | Meaning |
 |------|----------|---------|
 | `harfanglab_yara_unreadable` | warning | The token may not read YARA files: a deploy of YARA rules with it is refused. |
 | `harfanglab_write_unconfirmed` | warning | The token's permission to create rules of a kind is not confirmed by that endpoint's `OPTIONS` answer. |
+| `harfanglab_source_missing` | error | A source key names no source of its kind on the tenant: a deploy of that kind is refused (a YARA file whose source is a Sigma source is answered with an HTML `500`). |
+| `harfanglab_source_unchecked` | warning | The tenant's answer to a read of a source neither showed it nor said it is missing. |
 
-The token's user needs a role that may read, create, update, and delete Sigma rules and YARA files, and read the telemetry for `opentide query`. HarfangLab 6.3's names for those permissions are not yet confirmed on a tenant, nor that it answers `OPTIONS` with Django REST Framework metadata; if it does not, a `2xx`, or a `4xx` other than `401`, without the metadata is the warning `harfanglab_write_unconfirmed`, not a failure. This section specifies no check of the sources a [tenant setup](#tenant-setup) names.
+The token's user needs a role that may read, create, update, and delete Sigma rules and YARA files, and read the telemetry for `opentide query`. HarfangLab 6.3's names for those permissions are not yet confirmed on a tenant, nor that it answers `OPTIONS` with Django REST Framework metadata; if it does not, a `2xx`, or a `4xx` other than `401`, without the metadata is the warning `harfanglab_write_unconfirmed`, not a failure. HarfangLab 6.3.25 confirmed on a tenant ([opentidehq/opentide#4217](https://github.com/opentidehq/opentide/issues/4217)): the console's name for the permission to create rules is "YARA, Sigma EDR, IOC & driver block list engines", under "Threat intelligence", in "View & edit". What a token without it is answered when it reads a source is not recorded, which is why any answer but the two above leaves the source unchecked.
 
 ### Drift read-back
 
@@ -767,3 +774,4 @@ Fixtures: [fixtures/platforms/harfanglab-sigma.yaml](../../fixtures/platforms/ha
 | 1.28 | 2026-12-23 | Erratum, [retiring a closed pull request](#pull-request-staging) ([opentidehq/opentide#4445](https://github.com/opentidehq/opentide/issues/4445)): the release guard for YARA files applies at a uuid address too. A `YaraFile/<uuid>/` that answers `200` with the marker, on a `RELEASE` tenant where the tip deploys the rule as YARA, is production's file: left, never deleted, and the entry removed from the record, as in 1.27. A uuid-valued entry whose complete listing holds two or more files carrying the rule's marker is `staging_retire_failed` with the entry kept, since at most one is production's. |
 | 1.29 | 2026-12-23 | [Exclusions](#exclusions): inline in the Sigma document; a YARA file takes none ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |
 | 1.30 | 2026-12-23 | [The assembled document](#the-assembled-document) says what deploy does with a date in a selection's `value`: it is written as a quoted string, so it is not the `sigma_attribute_type` of [sigma-1.0](../languages/sigma-1.0.md) 1.8. No behaviour changes. |
+| 1.36 | 2026-12-23 | [Doctor](#doctor): `tenant_setup` checks each source the [tenant setup](#tenant-setup) names, at `SigmaSource/{id}/` or `YaraSource/{id}/` ([opentidehq/opentide#4217](https://github.com/opentidehq/opentide/issues/4217), recorded on a HarfangLab 6.3.25 tenant). A JSON `404` with a `detail` is the error `harfanglab_source_missing`, and a read at the other kind's endpoint names a source of the other kind. Any other answer is the warning `harfanglab_source_unchecked`, never a pass. |
