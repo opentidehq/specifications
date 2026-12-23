@@ -1,0 +1,11 @@
+# A deprecated vocabulary: it stays in the tree until its sunset, and may have no keys (RFC 0009).
+name = "Deprecated vocabulary"
+field = "vocabulary-deprecated"
+key = "name"
+keys = []
+
+[deprecated]
+since = "2026-10-13"
+sunset = "2027-04-13"
+reason = "Shipped without keys while the rule schema pinned a field to it."
+replacement = "severity"

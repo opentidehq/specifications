@@ -7,6 +7,7 @@ import json
 import re
 import sys
 import tomllib
+from datetime import date
 from pathlib import Path
 
 from object_fixtures import (
@@ -18,6 +19,15 @@ from deployment_state_fixtures import check_deployment_fixtures
 from platform_config_keys import check_platform_config_keys
 from sharing_fixtures import check_sharing_fixtures
 from visibility_fixtures import check_visibility_fixtures
+from vocabulary_format import (
+    CATALOG,
+    check_catalog,
+    check_vocabulary_file,
+    check_vocabulary_fixtures,
+    fields_in,
+    past_sunset,
+)
+from vocabulary_index import check_index
 
 ROOT = Path(__file__).resolve().parents[1]
 VOCAB_DIR = ROOT / "vocabularies"
@@ -31,60 +41,6 @@ CONTRACT_PATTERN = re.compile(r"^\d+\.\d+$")
 
 def _load_json_schema() -> dict:
     return json.loads(VOCAB_SCHEMA.read_text(encoding="utf-8"))
-
-
-def _validate_vocab_file(path: Path, schema: dict) -> list[str]:
-    errors: list[str] = []
-    stem = path.name[: -len(VOCAB_SUFFIX)]
-    try:
-        doc = tomllib.loads(path.read_text(encoding="utf-8"))
-    except tomllib.TOMLDecodeError as exc:
-        return [f"{path}: TOML parse error: {exc}"]
-
-    if "version" in doc:
-        errors.append(
-            f"{path}: top-level 'version' is not permitted; use per-key version on [[keys]] entries"
-        )
-
-    field = doc.get("field")
-    if field != stem:
-        errors.append(f"{path}: field '{field}' does not match filename stem '{stem}'")
-
-    keys = doc.get("keys") or []
-    seen_names: set[str] = set()
-    seen_ids: set[str] = set()
-    key_mode = doc.get("key", "name")
-    for index, entry in enumerate(keys):
-        version = entry.get("version")
-        if not version:
-            errors.append(f"{path}: keys[{index}] missing required 'version'")
-        elif not CONTRACT_PATTERN.match(str(version)):
-            errors.append(f"{path}: keys[{index}].version invalid format: {version!r}")
-
-        removed = entry.get("removed")
-        if removed is not None and not CONTRACT_PATTERN.match(str(removed)):
-            errors.append(f"{path}: keys[{index}].removed invalid format: {removed!r}")
-
-        identity = entry.get("id") if key_mode == "id" else entry.get("name")
-        if identity is None:
-            errors.append(f"{path}: keys[{index}] missing identity ({key_mode})")
-            continue
-
-        bucket = seen_ids if key_mode == "id" else seen_names
-        if identity in bucket:
-            errors.append(f"{path}: duplicate key {key_mode}={identity!r}")
-        bucket.add(identity)
-
-    try:
-        import jsonschema
-
-        jsonschema.validate(doc, schema)
-    except ImportError:
-        errors.append("jsonschema package required: pip install jsonschema")
-    except jsonschema.ValidationError as exc:
-        errors.append(f"{path}: schema validation failed: {exc.message}")
-
-    return errors
 
 
 def _version_sort_key(version: str) -> tuple[int, ...]:
@@ -503,9 +459,15 @@ def main() -> int:
     if not vocab_files:
         errors.append(f"no vocabulary files in {VOCAB_DIR.relative_to(ROOT)}/")
 
+    known_fields = fields_in(VOCAB_DIR)
     for path in vocab_files:
-        errors.extend(_validate_vocab_file(path, schema))
+        errors.extend(
+            f"{path}: {problem}" for problem in check_vocabulary_file(path, schema, known_fields)
+        )
 
+    errors.extend(check_catalog(CATALOG.read_text(encoding="utf-8"), VOCAB_DIR))
+    errors.extend(check_index(VOCAB_DIR, PINS_DIR))
+    errors.extend(check_vocabulary_fixtures(schema, FIXTURES))
     errors.extend(_validate_pin_files())
     errors.extend(_check_fixtures())
     errors.extend(_validate_object_fixtures())
@@ -514,6 +476,10 @@ def main() -> int:
     errors.extend(check_visibility_fixtures())
     errors.extend(check_deployment_fixtures())
     errors.extend(check_platform_config_keys())
+
+    # A date passing is not a defect of the change under test, so it never fails a run.
+    for notice in past_sunset(date.today(), VOCAB_DIR):
+        print(f"notice: {notice}")
 
     if errors:
         print("validation failed:", file=sys.stderr)

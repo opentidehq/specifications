@@ -1,0 +1,5 @@
+# No keys and not deprecated: a field bound to it accepts nothing.
+name = "Empty vocabulary"
+field = "vocabulary-empty-keys"
+key = "name"
+keys = []

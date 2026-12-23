@@ -27,7 +27,7 @@ A threat vector describes an adversary capability or scenario: severity, impact,
 - `references` MAY be omitted.
 - `threat.terrain` MUST be a non-empty explanatory string describing where and how the threat operates.
 - `threat.surface` MUST be a non-empty list of `surface::1.0` vocabulary values.
-- `threat.chaining` entries MUST reference valid chaining relation vocabulary values (`chaining_relations::1.0`) when present. A relation is written `<stage>::<relation>` (`sequence::succeeds`), as every staged vocabulary is ([format.md](../vocabularies/format.md#staged-vocabularies)); because relation names are unique across the vocabulary's stages, an implementation MAY also accept the bare relation (`succeeds`) as a shorthand. The scoped form is canonical and is the one an implementation suggests.
+- `threat.chaining` entries MUST reference valid chaining relation vocabulary values (`chaining_relations::1.0`) when present. A relation is written `<stage>::<relation>` (`sequence::succeeds`), as every scoped vocabulary is ([format.md](../vocabularies/format.md#scoped-vocabularies)); because relation names are unique across the vocabulary's stages, an implementation MAY also accept the bare relation (`succeeds`) as a shorthand. The scoped form is canonical and is the one an implementation suggests.
 - The relation `preceeds` of `chaining_relations::1.0` is a misspelling of `precedes`, and is deprecated. It stays valid on `threat::1.0`, as `preceeds` and as `sequence::preceeds`, because this schema pins `chaining_relations::1.0`. An implementation SHOULD accept it with a deprecation warning that names `sequence::precedes`, so a workspace written against 1.0 keeps validating. `precedes` is not a `chaining_relations::1.0` relation: it is valid from [`threat::1.1`](threat-1.1.md), and a migration from 1.0 to 1.1 rewrites `metadata.schema` and every `preceeds` relation.
 
 ## Definition
@@ -169,6 +169,7 @@ threat:
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.0 | 2026-12-23 | Wording: `chaining_relations` is a *scoped* vocabulary, which its file now declares ([RFC 0009](../../rfcs/0009-machine-readable-vocabulary-contract.md)). No requirement changes. |
 | 1.0 | 2026-12-18 | Chaining relations are written `<stage>::<relation>`, the bare relation accepted as a shorthand, and the `chaining` entry is defined (`vector`, `relation`, `description`). `preceeds` is a misspelling of `precedes`: still valid here (this schema pins `chaining_relations::1.0`), deprecated, and replaced by [`threat::1.1`](threat-1.1.md) ([opentide#4073](https://github.com/opentidehq/opentide/issues/4073), [specifications#219](https://github.com/opentidehq/specifications/pull/219)). `schema_id` stays `threat::1.0`. |
 | 1.0 | 2026-10-19 | `mitre_attack` is pinned to `att&ck::1.2` (ATT&CK 20.0). Additive: every `att&ck::1.1` technique still validates ([opentide#568](https://github.com/opentidehq/opentide/issues/568)). `schema_id` stays `threat::1.0`. |
 | 1.0 | 2026-10-06 | Technique list key is `mitre_attack`, pinned to `att&ck::1.1`. Vocabulary id stays `att&ck`. `schema_id` stays `threat::1.0`. |

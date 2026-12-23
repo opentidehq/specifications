@@ -1,6 +1,6 @@
 ---
 spec: workspace
-version: "1.19"
+version: "1.20"
 schema_id: null
 status: normative
 supersedes: null
@@ -72,7 +72,7 @@ When a GitLab pipeline has the `drift` job, every other job MUST start with a ru
 | `.opentide/schemas/` | Generated JSON Schema | No |
 | `.opentide/templates/` | Generated YAML templates | No |
 | `.opentide/exports/` | Generated exports | No |
-| `.opentide/inflight/` | CI preview shards for open PR/MR object changes | No |
+| `.opentide/inflight/` | What open pull and merge requests propose and have on staging: CI preview shards, and the [inflight id records](#inflight-id-records). MUST be committed, and MUST NOT move under `.opentide/states/` ([deployment-state](deployment-state.md#git-policy)). | No |
 
 ### Documentation mirror paths
 
@@ -258,6 +258,7 @@ Object fixtures assume the default layout: rules under `objects/rules/`, etc.
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.20 | 2026-12-23 | `.opentide/inflight/` stays its own root ([deployment-state](deployment-state.md#git-policy) 1.32, [specifications#31](https://github.com/opentidehq/specifications/issues/31)). No path changes. |
 | 1.19 | 2026-12-23 | [CI metadata sources](#ci-metadata-sources), erratum: `change.platform` is the forge that hosts the repository, so an Azure Pipelines run that builds a GitHub repository names GitHub's pull request, by its number and never its id; the Azure Repos URL's variables are listed ([opentide#4355](https://github.com/opentidehq/opentide/issues/4355)). |
 | 1.18 | 2026-12-21 | [Inflight id records](#inflight-id-records): `.opentide/inflight/deployment/<uuid>.json` and the name-keyed records beside the inflight shards; `deploy_staging` publishes them (contents write), and a new `staging_cleanup` job retires a closed, unmerged change's staging copies. Staging jobs create on every platform that adopts; `deployment_state_unpersisted` remains only for a platform that does not ([RFC 0041](../rfcs/0041-pull-request-staging.md), opentidehq/opentide#4228). `deploy_staging` runs only for same-repository changes (no `pull_request_target`) with `pull-requests: read`; `staging_cleanup` commits only `.opentide/inflight/`, never folds, and deletes the record's `duplicates`. Second review round: the production fold moves only bindings a merged change held on a tenant that accepts `RELEASE`; a `PREVIEW`-only tenant's bindings stay in the record; `staging_cleanup` deletes any binding no open or merged change holds, runs on `closed` only for same-repository changes, and its schedule sweeps every record. Third review round: `staging_cleanup` holds the staging lock and never deletes, on a tenant that accepts `RELEASE`, what the default-branch tip deploys there. |
 | 1.17 | 2026-12-18 | The generated artifacts of `threat::1.1` (`threat.1.1.schema.json`, `threat.1.1.template.yaml`), as `objective::1.1` has ([threat-1.1](objects/threat-1.1.md)). |

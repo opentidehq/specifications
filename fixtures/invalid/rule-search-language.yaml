@@ -9,8 +9,9 @@ metadata:
   tlp: clear
 
 description: |
-  An Elastic hunt names KQL as kql instead of kuery, and a Sentinel hunt sets
-  a language its system already implies. Both fail search_language.
+  An Elastic hunt names KQL as kql instead of kuery, and the Sentinel,
+  CrowdStrike and Carbon Black Cloud hunts set a language their system already
+  implies, even when it is the right one. All four fail search_language.
 
 response:
   alert_severity: Low
@@ -27,3 +28,11 @@ response:
         query: |
           DeviceProcessEvents
           | where FileName == "cmd.exe"
+      - purpose: The same process on Falcon sensors
+        system: crowdstrike
+        language: cql
+        query: '#event_simpleName=ProcessRollup2 FileName=cmd.exe'
+      - purpose: The same process on Carbon Black Cloud sensors
+        system: carbon_black_cloud
+        language: lucene
+        query: process_name:cmd.exe

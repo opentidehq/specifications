@@ -1,6 +1,6 @@
 ---
 spec: vocabulary-catalog
-version: "1.0"
+version: "1.1"
 schema_id: null
 status: normative
 supersedes: null
@@ -17,6 +17,8 @@ Index of canonical vocabulary files bundled with opentide. Each file lives in `v
 - The set of bundled vocabularies MUST match the files in `vocabularies/` at release time.
 - Adding or removing a vocabulary MUST update this catalog and [CHANGELOG.md](../../CHANGELOG.md) via RFC.
 - Each entry MUST validate per [format.md](format.md).
+- The table MUST list exactly the files in `vocabularies/`, each with its own `name` and `field`, and the total MUST be their number. `scripts/validate.py` fails when it does not.
+- A [deprecated](format.md#deprecated-vocabularies) vocabulary stays listed, with `(deprecated, sunset YYYY-MM-DD)` after its name.
 
 ## Definition
 
@@ -58,6 +60,8 @@ Index of canonical vocabulary files bundled with opentide. Each file lives in `v
 
 **Total:** 33 vocabulary files.
 
+[`vocabularies/index.json`](../../vocabularies/index.json) is the machine-readable form, with each vocabulary's scoping, stages, contracts and counts ([format.md](format.md#vocabulary-index)).
+
 ## Relationships
 
 - [format.md](format.md) — TOML structure and sync interface
@@ -83,4 +87,5 @@ name = "clear"
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.1 | 2026-12-23 | CI holds the table and the total to `vocabularies/`; deprecated vocabularies stay listed and are marked ([RFC 0009](../../rfcs/0009-machine-readable-vocabulary-contract.md)). |
 | 1.0 | 2026-06-25 | Initial catalog — 36 vocabularies from opentide bundle |

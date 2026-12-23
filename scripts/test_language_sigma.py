@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Consistency tests for specs/languages/sigma-1.0.md and fixtures/languages/sigma/.
 
-There is no reference checker here and no opentide release implements the language yet: the
+There is no reference checker here (opentide's `crates/opentide-sigma` runs these fixtures): the
 tests tie the spec's diagnostics table, its catalogue counts, its examples, and its fixtures to
 one another, and to the indexes. pySigma is the conformance reference. When it is installed
 (`pip install pysigma`), the tests also load every fixture with it: each valid fixture loads,
@@ -117,7 +117,7 @@ def _diagnostic_rows() -> list[list[str]]:
 class SpecShapeTests(unittest.TestCase):
     def test_frontmatter(self) -> None:
         front = _read(SPEC).split("---", 2)[1]
-        for line in ("spec: language-sigma", 'version: "1.5"', "schema_id: null", "status: draft", "supersedes: null"):
+        for line in ("spec: language-sigma", 'version: "1.6"', "schema_id: null", "status: normative", "supersedes: null"):
             self.assertIn(f"\n{line}\n", front)
 
     def test_sections_in_order(self) -> None:
@@ -227,6 +227,25 @@ class DiagnosticsTests(unittest.TestCase):
         )
 
 
+class OracleExceptionTests(unittest.TestCase):
+    """The spec's exceptions table covers every fixture on which pySigma and the severities disagree."""
+
+    def test_the_fixtures_that_differ_are_listed(self) -> None:
+        section = _section(_read(SPEC), "### The pySigma oracle", "## Relationships")
+        rows = "\n".join(re.findall(r"^\| (`sigma_.+?) \|", section, flags=re.MULTILINE))
+        differing = ORACLE_LOADS_BUT_ERROR | ORACLE_REFUSES_BUT_NOT_ERROR | {"sigma_comparison_decimal.harfanglab.sigma"}
+        for name in differing:
+            with self.subTest(fixture=name):
+                self.assertIn(f"`{name.split('.')[0]}`", rows)
+        # `upper-case-keywords.harfanglab.sigma`: pySigma's refusal is the parse error the dialect does not report.
+        self.assertIn("An upper-case `AND` or `OR` between two operands is a keyword", section)
+
+    def test_the_rfc_counts_the_codes_and_the_fixtures(self) -> None:
+        rfc = _read(ROOT / "rfcs" / "0036-sigma-language.md")
+        self.assertIn(f"{len(CODES)} codes, in [sigma-1.0]", rfc)
+        self.assertIn(f"{len(_fixtures('valid'))} valid and {len(_fixtures('invalid'))} invalid conformance files", rfc)
+
+
 class HarfangLabCatalogueTests(unittest.TestCase):
     """The platform spec's catalogue holds what the language spec says it holds."""
 
@@ -315,19 +334,20 @@ class HarfangLabCatalogueTests(unittest.TestCase):
 
 class IndexTests(unittest.TestCase):
     def test_spec_index_llms_site_and_rfcs(self) -> None:
-        self.assertIn("| Sigma language | 1.5 | — | draft | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |", _read(ROOT / "SPECS.md"))
-        self.assertIn("| HarfangLab platform | 1.25 |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| Sigma language | 1.6 | — | normative | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| HarfangLab platform | 1.27 |", _read(ROOT / "SPECS.md"))
         self.assertIn("specs/languages/sigma-1.0.md", _read(ROOT / "llms.txt"))
         self.assertIn("specs/languages/sigma-1.0", json.loads(_read(ROOT / "site" / "meta.json"))["pages"])
-        self.assertIn("| [0036](0036-sigma-language.md) | Sigma language and its HarfangLab dialect | draft |", _read(ROOT / "rfcs" / "README.md"))
-        self.assertIn('version: "1.25"', _read(HARFANGLAB))
+        self.assertIn("| [0036](0036-sigma-language.md) | Sigma language and its HarfangLab dialect | accepted |", _read(ROOT / "rfcs" / "README.md"))
+        self.assertIn('version: "1.27"', _read(HARFANGLAB))
         self.assertIn("| 1.10 | 2026-12-19 |", _read(HARFANGLAB))
         self.assertNotIn("Sigma: not checked.", _read(HARFANGLAB))
 
     def test_rfc_header(self) -> None:
         head = _read(ROOT / "rfcs" / "0036-sigma-language.md").split("\n## ", 1)[0]
         self.assertTrue(head.startswith("# RFC 0036: Sigma language and its HarfangLab dialect\n\n- **RFC:** 0036\n"))
-        self.assertIn("- **Status:** draft", head)
+        self.assertIn("- **Status:** accepted", head)
+        self.assertIn("\n- **Accepted:** 2026-12-23", head)
         self.assertIsNone(re.search(r"^- \*\*Type:\*\* platform$", head, flags=re.MULTILINE))
 
 

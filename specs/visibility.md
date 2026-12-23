@@ -1,6 +1,6 @@
 ---
 spec: visibility
-version: "1.2"
+version: "1.3"
 schema_id: visibility::1.0
 status: normative
 supersedes: null
@@ -90,6 +90,8 @@ These requirements apply to every query check an implementation runs offline (`v
 | `elastic` | Elasticsearch field types: `binary`, `boolean`, `byte`, `constant_keyword`, `date`, `date_nanos`, `double`, `flattened`, `float`, `geo_point`, `half_float`, `integer`, `ip`, `keyword`, `long`, `match_only_text`, `nested`, `object`, `scaled_float`, `short`, `text`, `unsigned_long`, `version`, `wildcard` |
 | any other | none: `columns` is not allowed |
 
+**Carbon Black Cloud has no dataset and no column types.** A log source MAY have `system = "carbon_black_cloud"`, so that a signal can name it, but it declares nothing to the query checks and takes no `columns`. A process search reads one store whose [fields](https://developer.carbonblack.com/reference/carbon-black-cloud/platform/latest/platform-search-fields/) the vendor defines: a query names no table, index or sourcetype, and a workspace has no fields of its own to declare. An implementation knows those fields from its own catalog and reports only a near miss ([`cbc_unknown_field`](platforms/carbon-black-cloud-1.0.md#query-language)), so a declaration would silence nothing and add no check. A field missing from the catalog is a correction to the catalog, for every workspace.
+
 ### `[[assets]]`
 
 | Field | Type | Required | Description |
@@ -176,4 +178,5 @@ data:
 |---------|------|-------|
 | 1.0 | 2026-11-03 | First normative spec ([RFC 0013](../rfcs/0013-visibility-logsource-is-a-dataset.md), [#63](https://github.com/opentidehq/specifications/issues/63)). A log source's `name` is its dataset; optional `columns` keyed by column name; query-check semantics. The opentide 0.20.0 plural keys and `ecs` fail validation. `schema_id` stays `visibility::1.0`. Corrected before any implementation released the 2026-11-02 draft of this spec (singular dataset keys, `[[logsources.columns]]`). |
 | 1.2 | 2026-11-25 | The Defender KQL system is `microsoft_defender`, the platform that replaces the removed `defender_for_endpoint` ([RFC 0021](../rfcs/0021-defender-graph-beta-detection-rules.md)). `schema_id` stays `visibility::1.0`. |
+| 1.3 | 2026-12-23 | [Column types](#column-types) records the decision on `carbon_black_cloud`: no dataset and no column types, because the vendor defines the whole process search schema ([specifications#70](https://github.com/opentidehq/specifications/issues/70)). No behaviour change: `columns` on it already fails. `schema_id` stays `visibility::1.0`. |
 | 1.1 | 2026-11-23 | [Query checks](#query-checks): under `sentinel`, an unknown, undeclared KQL name that is a near miss of a declared or catalog table (one edit, two for names of eight characters or more; not `_CL`) is the error `kql_table_misspelt` with the table to use, where it was the `kql_unknown_table` warning (opentide#1818). `schema_id` stays `visibility::1.0`. |
