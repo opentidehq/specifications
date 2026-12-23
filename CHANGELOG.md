@@ -4,6 +4,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## objective 2.0
 
+- **A draft again** ([specifications#312](https://github.com/opentidehq/specifications/issues/312)): more changes to the objective model are wanted in the same major revision. No release registers it, so no file is affected. The rename to `requirements`, the UUIDs, `reuse` and coverage stay, and `rule::2.0` relies only on those. `objective::1.1` is the newest revision to write.
 - **Breaking, new revision:** `objective::2.0` ([specs/objects/objective-2.0.md](specs/objects/objective-2.0.md), decided with accepted [RFC 0040](rfcs/0040-query-contracts.md), [specifications#307](https://github.com/opentidehq/specifications/issues/307)). `objective.signals` is `objective.requirements`: an entry is something to build, and a signal is the alert it raises. `severity` and `entities` move under a requirement's `signal`, and `data.requirements` is `data.description`. UUIDs, `reuse`, `parent`, composition and coverage are unchanged, entries of every revision reuse each other, and `objective::1.x` stays normative. No opentide release registers it yet.
 - Fixtures: valid, invalid and `migration/objective-2.0/`, checked by `scripts/test_objective_2_0.py`, which also migrates the workspaces of `cross-object/signal-reuse/`.
 
@@ -11,9 +12,13 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - **Breaking, before any release registers it:** `rule.signals` is `rule.requirements`, `rule_signal_duplicate` is `rule_requirement_duplicate`, and `signal_covered_by_objective` is `requirement_covered_by_objective` ([specs/objects/rule-2.0.md](specs/objects/rule-2.0.md#what-the-rule-implements)). `cross-object/rule-2.0-signals/` is `cross-object/rule-2.0-requirements/`.
 
-## validation 1.52, metaschema-keywords 1.7
+## validation 1.52
 
-- The [requirement binding codes](specs/validation.md#requirement-bindings-objective20) of `objective::2.0`, and the `requirement` model vocabulary its `reuse` binds.
+- The [requirement binding codes](specs/validation.md#requirement-bindings-objective20) of `objective::2.0`.
+
+## metaschema-keywords 1.7
+
+- The `requirement` model vocabulary that `reuse` binds on `objective::2.0`.
 
 ## contracts 1.0
 

@@ -85,7 +85,7 @@ This is a breaking revision. [rule-1.0](rule-1.0.md) and [rule-1.1](rule-1.1.md)
 
 ### What the rule implements
 
-A **requirement** is an entry of an objective: `requirements[]` on [`objective::2.0`](objective-2.0.md), `signals[]` on `objective::1.x`. A rule names either in the same way, by UUID, so an objective's migration changes no rule. The alert a rule raises is its signal.
+A **requirement** is an entry of an objective: `requirements[]` on [`objective::2.0`](objective-2.0.md), `signals[]` on `objective::1.x`. A rule names either in the same way, by UUID, so an objective's migration changes no rule. `objective::2.0` is a draft; this revision relies only on what that spec says stays: the name, the UUID, `reuse` and coverage. The alert a rule raises is its signal.
 
 | `rule.requirements` lists | Direct coverage |
 |---|---|
