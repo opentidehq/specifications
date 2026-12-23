@@ -2,12 +2,22 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
-## platform-sysdig 1.28, deployment-state 1.38
+## platform-sysdig 1.29, deployment-state 1.39
 
 - Erratum (opentidehq/opentide#4575), two ways a pull-request run forgot a Sysdig rule it left on the staging tenant ([specs/deployment-state.md](specs/deployment-state.md#inflight-id-record)):
   - A rule renamed again: the rule the run stops binding goes to the record's `duplicates`, unless the run deleted it or found it gone. A later run of the same rule, production's included, takes it back: by its marker, or a tuning by the list, its name and its kind. A rename whose merge the forge did not confirm therefore no longer fails `sysdig_rule_name_taken` in production.
   - A run that deleted a rule the shard of a `PREVIEW`-only tenant still binds keeps `replaces` in the record while the shard binds it, so a renamed tuning is not created again. The same for a tuning found gone.
   - The fold never displaces a rule production took back, and `staging_cleanup` keeps one that production is about to take back in the list.
+  - A rename again of a rule another open change also lists is not made, with the warning `sysdig_rule_shared`: that rule is the other change's staging copy too.
+  - A rule that a binding moved to `duplicates` was replacing is listed too, when nothing else names it.
+
+## language-sigma 1.8
+
+- Values pySigma cannot load or compare are the error `sigma_attribute_type` ([opentidehq/opentide#4529](https://github.com/opentidehq/opentide/issues/4529), [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md#diagnostics)): in a search, an unquoted date, a number past the largest float, `!!binary` data; anywhere in the document, a value that is a date the calendar does not have or a radix without digits, a tag YAML does not know or that does not fit. An IPv6 zone id in `cidr`, a null or a mixed list as a search identifier's value, a merge key in a search, and what the engine does not report yet are named [pySigma exceptions](specs/languages/sigma-1.0.md#the-pysigma-oracle).
+
+## platform-sysdig 1.28, deployment-state 1.38
+
+- Erratum (opentidehq/opentide#4534): in a run that cannot persist state, a block renamed back to the shard rule's name takes the shard's rule again and retires the change's own rule (the record binding with `replaces`), so it is no longer left in its policies with nothing naming it; a failed retire is `sysdig_deploy_partial` with the binding kept. When another open change also holds that binding, the rule is left, only this change leaves the list, and the new warning `sysdig_rule_shared` is reported ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement)).
 
 ## exclusions 1.0
 
