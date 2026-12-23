@@ -94,7 +94,7 @@ rule:
 | `starts` | datetime (UTC) | no | `2024-01-10T12:00:00Z`, a Wednesday | When the test begins, for a rule that depends on the hour or the weekday. |
 | `tenants` | list[string] | no | every tenant of the block | The tenants whose deployed query the test is about. |
 | `lookups` | map[name, list[row]] | no | null | Rows of a watchlist, lookup or reference list, under the name the query uses. |
-| `recorded` | object | no | null | Written by opentide when the logs come from a real run: `procedures` (list of UUIDs) and `on` (date). |
+| `recorded` | object | no | null | Written by opentide when the logs come from a real run: `procedures` (list of UUIDs) and `date`. |
 
 A row holds columns of the dataset and these keys:
 
