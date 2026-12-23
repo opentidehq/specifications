@@ -4,7 +4,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## language-sigma 1.8
 
-- Values pySigma cannot load or compare are the error `sigma_attribute_type` ([opentidehq/opentide#4529](https://github.com/opentidehq/opentide/issues/4529), [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md#diagnostics)): in a search, an unquoted date or time, a number past the largest float, `!!binary` data; anywhere in the document, a date the calendar does not have, a radix without digits, a tag YAML does not know or that does not fit its value. An IPv6 zone id in `cidr` and a null as a search identifier's whole value are named [pySigma exceptions](specs/languages/sigma-1.0.md#the-pysigma-oracle).
+- Values pySigma cannot load or compare are the error `sigma_attribute_type` ([opentidehq/opentide#4529](https://github.com/opentidehq/opentide/issues/4529), [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md#diagnostics)): in a search, an unquoted date, a number past the largest float, `!!binary` data; anywhere in the document, a value that is a date the calendar does not have or a radix without digits, a tag YAML does not know or that does not fit. An IPv6 zone id in `cidr`, a null or a mixed list as a search identifier's value, a merge key in a search, and what the engine does not report yet are named [pySigma exceptions](specs/languages/sigma-1.0.md#the-pysigma-oracle).
 
 ## platform-carbon-black-cloud 1.10
 
