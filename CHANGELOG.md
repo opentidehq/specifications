@@ -26,15 +26,15 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - `[actions.<name>]` and the tenant's `setup.version` in `platforms/splunk.toml` ([specs/configuration.md](specs/configuration.md#splunk)).
 
-## validation 1.50
+## validation 1.51
 
 - The Splunk 2.0 codes and advisories; an advisory may be `info` ([specs/validation.md](specs/validation.md#splunk-20-blocks)).
 
-## platforms 1.31
+## platforms 1.32
 
 - Splunk's rows name both revisions ([specs/platforms/index.md](specs/platforms/index.md)).
 
-## deployment 1.17
+## deployment 1.18
 
 - Retiring a deleted rule with a 2.0 Splunk block ([specs/deployment.md](specs/deployment.md#retiring-deleted-rules)).
 
@@ -61,17 +61,48 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - A revision is fixed by the first release that registers it, and may be amended in place before; version-neutral readers; findings, edits and promotion use the paths of the file's own revision; superseded is not deprecated ([specs/versioning.md](specs/versioning.md), [RFC 0012](rfcs/0012-rule-document-shape.md)).
 
-## platforms 1.30
+## platforms 1.31
 
 - [Where a rule revision puts each field](specs/platforms/index.md#where-a-rule-revision-puts-each-field): the 1.x paths the specs name, and what each is on `rule::2.0`. Schema ids unchanged.
 
-## validation 1.49
+## validation 1.50
 
 - The [`rule::2.0` codes](specs/validation.md#rule-document-shape-rule20) and their fixtures.
 
 ## metadata 1.4, metaschema-keywords 1.6, modifiers 1.1, sharing 1.4
 
 - `rule::2.0` documents: the `uuid` rule and `metadata.reviewed` ([specs/metadata.md](specs/metadata.md)); a `*` segment in pin paths ([specs/metaschema-keywords.md](specs/metaschema-keywords.md)); `alert_severity` is protected from modifiers ([specs/modifiers.md](specs/modifiers.md)); `rule_statuses` reads the enabled blocks only ([specs/sharing.md](specs/sharing.md)), and the MISP connector takes one relation per entry of `rule.signals` ([specs/sharing/misp-1.0.md](specs/sharing/misp-1.0.md)).
+
+## release 1.0 (draft)
+
+- New draft spec [release](specs/release.md) ([RFC 0039](rfcs/0039-environments-and-reconciled-releases.md), draft): ordered `[[environments]]` (`on = "pull_request"` or `"default_branch"`) replace `[[statuses]]`, strategies and `[promotion]`; each tenant belongs to one `environment`; a `rule::1.2` block carries `release` (the last environment it reaches, default the last) and `active` in place of `status`; `opentide deploy --environment <name>` reconciles the environment's desired state with per-tenant deployment records (`deployment.state::2.0`, a digest of what was sent, for every platform), so deletion is absence and `--strategy`, `--all`, `--prune`, the deprecated flags and promotion go. `[legacy_statuses]` keeps `rule::1.0`/`1.1` readable; `opentide migrate release` converts a workspace. Breaking on acceptance; nothing normative changes now.
+
+## deployment 1.17
+
+- Summary and Relationships point to the draft [release](specs/release.md) spec of [RFC 0039](rfcs/0039-environments-and-reconciled-releases.md). No change to the requirements.
+
+## validation 1.49
+
+- A `system: sentinel_one` hunt is checked offline, under the `search` profile of [s1ql-1.4](specs/languages/s1ql-1.0.md) ([opentidehq/opentide#4106](https://github.com/opentidehq/opentide/issues/4106)), and its 12 pipeline codes join [language diagnostics](specs/validation.md#language-diagnostics). All are errors: a hunt that passed because nothing checked it can now fail the `queries` check. No constraint code is added.
+
+## s1ql 1.4
+
+- The `search` profile, [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) ([opentidehq/opentide#4106](https://github.com/opentidehq/opentide/issues/4106), the follow-up of [RFC 0035](rfcs/0035-sentinelone-s1ql-language.md#follow-up)): a SentinelOne hunt is the filter of a rule, which may be empty, and `| command` stages (PowerQuery). The spec adds the grammar of the pipeline, a catalogue of the commands, a kind for each function (scalar, aggregate, window, array), and where each existing code applies in a hunt.
+- 12 codes, errors under `search` only (39 stable `s1ql_*` diagnostics): `s1ql_unknown_command`, `s1ql_sort_direction`, `s1ql_columns_star`, `s1ql_command_position`, `s1ql_duplicate_let`, `s1ql_ambiguous_hyphen`, `s1ql_named_subquery`, `s1ql_first_last_without_sort`, `s1ql_nolimit_subquery`, `s1ql_dot_quote`, `s1ql_presence_in_expression` and `s1ql_subquery_position`. Each is a form SentinelOne's linter or a live case shows refused; a form its references are silent about is accepted.
+- The oracle compares the pipeline rules of `pq_lint.py`, and reads SentinelOne's 130 live cases: 26 of the 37 a tenant refused are errors, and 11, which depend on a stage's columns or a tenant's tables, or have no linter rule, are listed exceptions.
+- Replaced: "a hunt is not S1QL and MUST NOT be checked with this language". The `rule` profile does not change. Additive, so the file keeps its name and the schema id stays null. The link to the live cases is corrected.
+
+## platform-sentinel-one 1.8
+
+- [Query validation](specs/platforms/sentinel-one-1.0.md#query-validation): a `system: sentinel_one` hunt is checked offline under the `search` profile, never under `rule`. The block does not change.
+
+## platforms 1.30
+
+- The SentinelOne note of the capability matrix says a hunt is checked offline ([specs/platforms/index.md](specs/platforms/index.md)).
+
+## rule 1.0 and rule 1.1
+
+- History row, `schema_id` unchanged: a `searches[]` entry with `system: sentinel_one` is checked offline, as [S1QL](specs/languages/s1ql-1.0.md) under the `search` profile.
 
 ## validation 1.48
 

@@ -1,6 +1,6 @@
 ---
 spec: deployment
-version: "1.17"
+version: "1.18"
 schema_id: null
 status: normative
 supersedes: null
@@ -11,6 +11,8 @@ supersedes: null
 ## Summary
 
 Defines rule deployment statuses, promotion strategy, proxy settings, and debug configuration. Shipped in bundled `deployment.toml`; clients MAY override via `.opentide/configurations/deployment.toml`.
+
+**Proposed replacement.** [RFC 0039](../rfcs/0039-environments-and-reconciled-releases.md) (draft) proposes replacing statuses, strategies, promotion and the retirement of deleted rules with environments, a block's `release` and `active`, and deploys that reconcile the repository with recorded state ([release](release.md), draft). Until that RFC is accepted, this spec is normative as written.
 
 ## Requirements
 
@@ -240,6 +242,7 @@ When both `proxy_user` and `proxy_password` are present, authenticated proxy is 
 - [platforms/index.md](platforms/index.md) — per-platform deployment
 - [deployment-state.md](deployment-state.md) — vendor-assigned rule ids, deploy decisions, and the production write-back
 - [metaschema-keywords.md](metaschema-keywords.md) — `tide.config.statuses` keyword
+- [release.md](release.md) — draft replacement of statuses, strategies and promotion ([RFC 0039](../rfcs/0039-environments-and-reconciled-releases.md))
 - [drift.md](drift.md) — the verdict is the platform's unchanged check, whether the tenant holds what the repository defines; a deploy that skips unchanged writes uses the same function; fix narrows a deploy
 
 ## Defaults & overrides
@@ -271,4 +274,5 @@ Default rule status in fixtures: `STAGING` — see [fixtures/valid/rule-1.0.yaml
 | 1.8 | 2026-12-12 | The Sysdig Falco macros and lists are the `[[macros]]` and `[[lists]]` of `platforms/sysdig.toml` (sysdig-1.1 1.16, sysdig-falco-1.0 draft rev. 3); retiring them is unchanged. |
 | 1.15 | 2026-12-21 | Creates on a platform that keeps vendor ids look the rule up by its opentide marker first and adopt a match, in every run; pull or merge request runs keep ids in the inflight id record, so staging tenants take creates on every platform ([deployment-state](deployment-state.md#adoption) 1.21, [RFC 0041](../rfcs/0041-pull-request-staging.md), opentidehq/opentide#4228). |
 | 1.16 | 2026-12-22 | HarfangLab YARA files keep their tenant-assigned id in deployment state: retired by that id, or, with no binding, by the marker lookup ([harfanglab-1.0](platforms/harfanglab-1.0.md#yara-files) 1.18, [RFC 0042](../rfcs/0042-harfanglab-sources-and-yara-ids.md)); a Sigma rule is retired by its uuid. |
-| 1.17 | 2026-12-23 | Retiring a deleted rule with a `platform::splunk::2.0` block finds its saved searches by UUID ([splunk-2.0](platforms/splunk-2.0.md), [RFC 0030](../rfcs/0030-splunk-2.0-saved-searches.md)). |
+| 1.17 | 2026-12-23 | Summary and Relationships: point to the draft [release](release.md) spec of [RFC 0039](../rfcs/0039-environments-and-reconciled-releases.md), which proposes replacing statuses, strategies and promotion. No change to the requirements. |
+| 1.18 | 2026-12-23 | Retiring a deleted rule with a `platform::splunk::2.0` block finds its saved searches by UUID ([splunk-2.0](platforms/splunk-2.0.md), [RFC 0030](../rfcs/0030-splunk-2.0-saved-searches.md)). |

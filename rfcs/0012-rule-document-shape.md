@@ -8,7 +8,7 @@
 - **Revised:** 2026-12-23, revision 7: read again against fourteen platforms and RFCs 0026 to 0043, and every open question decided
 - **Accepted:** 2026-12-23
 - **Issue:** [opentidehq/specifications#24](https://github.com/opentidehq/specifications/issues/24)
-- **Specs:** [rule-2.0](../specs/objects/rule-2.0.md) (new), [versioning](../specs/versioning.md) 1.3, [platforms](../specs/platforms/index.md) 1.30, [validation](../specs/validation.md) 1.49
+- **Specs:** [rule-2.0](../specs/objects/rule-2.0.md) (new), [versioning](../specs/versioning.md) 1.3, [platforms](../specs/platforms/index.md) 1.31, [validation](../specs/validation.md) 1.50
 - **Implementation:** not started; no opentide release registers `rule::2.0`
 
 ## Summary
@@ -225,7 +225,7 @@ Two drafts change rules too. `rule::2.0` is specified so that neither needs a se
 
 ### RFC 0039: environments and releases
 
-[RFC 0039](https://github.com/opentidehq/specifications/pull/224) (draft) replaces a block's `status` with `release` and `active`, and removes the root `status`, in a `rule::1.2`. It would ship as opentide 2.0.0.
+[RFC 0039](0039-environments-and-reconciled-releases.md) (draft) replaces a block's `status` with `release` and `active`, and removes the root `status`, in a `rule::1.2`. It would ship as opentide 2.0.0.
 
 - **What it changes is one group of keys.** `rule::2.0` names `enabled`, `status` and `tenants` the deployment fields, and leaves their meaning to [deployment](../specs/deployment.md). RFC 0039 replaces a field of that group. No key moves, and nothing outside the group changes. The root `status` it removes is already absent here.
 - **The names are free.** `release` and `active` are reserved in every block, for platforms and plugins too.

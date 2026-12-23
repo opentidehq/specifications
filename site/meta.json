@@ -16,6 +16,7 @@
     "specs/deployment",
     "specs/deployment-state",
     "specs/drift",
+    "specs/release",
     "specs/backtest",
     "specs/mir",
     "specs/validation",
