@@ -21,6 +21,9 @@ reports, how it finds it, and at which level.
 - **The level says how sure we are.** `error`: the rule cannot work. `warning`: the gap was real in most
   findings we read, and there is something to change. `info`: a question the query cannot answer, for the
   author or their coding agent to think through.
+- **Proofs do not replace it.** A proof shows that a query matches its contract. For 8 of the 17 classes the
+  contract would have the same gap, and a lint can ask about 7 of those. For the other 9, a proved contract
+  can settle the question and silence the lint (section 5).
 - **It is linting and nothing else.** No key of the rule model changes, and no ADE id or finding code enters
   a rule's fields.
 
@@ -450,7 +453,116 @@ Token Used from Multiple Addresses (ES|QL); Potential REMCOS Trojan Execution (E
 **Limits.** Both notes were right to act on in only 4 of the 20 we read, because the field is often always
 there. They stay notes, one line each.
 
-### 5. Levels
+### 5. Lints and proofs
+
+RFC 0040 will prove that a query does what its contract says. That does not make these lints obsolete, for
+one reason: a proof compares the query with the contract, and the contract can have the same gap.
+
+```text
+spec      download(e): e is Process && e.process.name == "powershell.exe" && ...
+ensures   exact(download)
+```
+
+A query for `powershell.exe` is proved against this, on every trace. An attacker who runs `pwsh.exe` passes
+both. The 17 classes fall into three groups:
+
+| Group | Classes | What a proof does |
+|---|---|---|
+| A proof settles it | 1-02, 3-03, 3-04, 3-06, 4-02, 4-03, 4-04 | The fault is in the query. Any contract that describes the behaviour is refuted, with a trace that shows the miss |
+| A proof settles it if asked | 1-01, 3-01 | The contract has to name the evasion, with `robust_to(...)` |
+| A proof cannot know | 2-01, 2-02, 2-03, 2-04, 3-02, 3-05, 3-07, 4-01 | The answer is not in the query or the contract: which programs do the same job, who writes a field, what an event leaves out |
+
+Two of the three measured warnings, exclusions the attacker controls and `pwsh.exe`, are in the last group.
+So is 3-07, which neither a proof nor a lint can see.
+
+So the two work together, under four rules:
+
+1. **Lints read the contract too.** RFC 0040 lowers a contract's behaviours to the MIR. The lints MUST run
+   on them as on a query, and point at the formula. This costs nothing extra to build.
+2. **A proof silences the lint it settles.** When an obligation that covers a finding is proved at trust
+   level `certified`, on that platform block, the finding is not reported. A refuted one is reported by the
+   prover, with its trace, and the lint adds nothing.
+3. **Anything less changes nothing.** `bounded`, `unknown`, `depends` and a waiver under `accept` leave the
+   finding in place.
+4. **A lint points at the missing question.** On a rule with a contract, `program_name_only` and
+   `command_text_exact_spacing` give the `robust_to` obligation to add.
+
+| ADE | With a contract |
+|---|---|
+| 1-01 | A contract settles it only when it asks: `exact(B).robust_to(whitespace)`. The proof then finds a command that slips past, or shows there is none of that kind. |
+| 1-02 | If the contract says the two events share a user, keys cleaned differently refute it, with a pair of events that should have joined. |
+| 2-01 | A contract that names only `powershell.exe` is proved, gap included. The lint reads the contract as well, and asks the same question there. |
+| 2-02 | The contract names the same old call as the query, so the two agree. Only the catalog knows there is a newer one. |
+| 2-03 | A proof can cover two spellings of one path. It can't know that a second folder does the same job. |
+| 2-04 | The contract lists the same extensions as the query, so the proof has nothing to object to. |
+| 3-01 | A contract settles it only when it asks: `exact(B).robust_to(rename(process.executable))`. The note suggests that line on a rule that has a contract without it. |
+| 3-02 | If the contract also says "first time on this host", an attacker who trained the rule is outside it, and the proof passes. |
+| 3-03 | A burst across the edge of a bin refutes the contract, with the times. The strict form, `exact(B).strict()`, covers the schedule too. |
+| 3-04 | A contract that describes the two processes refutes a query that wants both names in one event. |
+| 3-05 | A proof takes the event as it was logged. It can't know that the parent in it was made up. |
+| 3-06 | This is a proof's work from the start: whether one sender can fill the limit is what `limit_fillable` decides. |
+| 3-07 | The event doesn't hold the option, so neither a proof nor a lint can see it. |
+| 4-01 | The contract records the exclusion as a false positive, and the proof checks that it removes nothing else. Who can write the value is not in it. |
+| 4-02 | A contract with no upper bound refutes a query that has one, with a count just above it. |
+| 4-03 | Every contract gets a check that its behaviour can happen, and a query that never alerts misses all of it. Leaving out administrators stays a question for the lint. |
+| 4-04 | A missing field or another letter case refutes the contract, with the event that was dropped. Unknown field names stay with today's checks. |
+
+For a rule with no contract, the lints are all there is. Contracts are optional, arrive rule by rule, and
+come later than the MIR. The lints also answer while the author types, and need no contract to start from.
+
+The build cost is small because most of it is shared. The MIR, its semantics, lineage and position exist for
+the proofs anyway. What the lints add is the shared questions of section 2, three catalogs and one short
+pass per code.
+
+### 6. What Verus proves about the lints
+
+A lint that is wrong costs trust: an `error` on a working rule blocks a release, and a false "nothing can
+pass this" sends an agent to change a good query. The lints of this RFC and those of RFC 0040's section 12
+go in one new crate, `opentide-lint`, above `opentide-mir` and below `opentide-analysis`. It is proved in
+full, under the rules of RFC 0040's section 16.
+
+What a finding **claims** is proved. Whether it is **worth having** is not something a prover can say.
+
+| Proved | Theorem |
+|---|---|
+| Can anything still pass? | If the answer is no, then for every row on which the chosen tests have the supposed outcomes, the filter is not true. The outcomes are the MIR's three: true, false, unknown |
+| Can the attacker hide? | If the answer is yes, the exclusion is true on every such row, whatever the other tests give |
+| `query_never_matches` | Reported only if no row passes. It is the one `error`, so it needs the strongest claim |
+| Position and lineage | A condition said to stand before every alert does. A column's sources are all of its sources. Both are proved in `opentide-mir` and used here |
+| Boxes and open values | They are unknown to every question, so no finding rests on what one of them does |
+| Places | A finding's span is a span of the module, and lies inside the query |
+| Allow comments | A comment removes findings of its own code at its own place, and no other |
+| Proofs before lints | A finding is dropped for a proof only when a `certified` verdict covers its code, on its block |
+| Every function | Ends, never panics, and gives the same findings in the same order for the same module |
+
+| Not proved | Held by |
+|---|---|
+| The rows of the catalogs | a source per row, review, and fixtures |
+| Levels, and whether a finding is useful | reading samples (section 7) |
+| Messages | fixtures, by code and place and never by wording |
+| Reading the catalogs and `lint.toml` | tests: the code lives in `opentide-analysis` and hands over plain tables |
+| That the MIR says what the query means | the proofs of the lowerings (RFC 0040, section 16) |
+
+A lint whose claim is a shape and not a fact about rows, such as a group keyed on a rounded time, has a
+smaller theorem: the shape it reports is in the module. Showing that the shape loses an attack is the
+prover's work.
+
+Two of these theorems were tried on opentide's pinned Verus: the filter question on nested `all`, `any` and
+`not` with three outcomes, and the contradiction between whole-number bounds on one column. The 224 lines,
+code and proof together, verify in two seconds, 17 of 17, with no `assume` or `external_body`. Six planted
+mistakes were all refused, among them treating a missing field as false, skipping the last condition, and
+`>=` for `>` in the bounds. The contract of the central function reads:
+
+```rust
+/// Every outcome the filter can have on a row that agrees with `may`.
+pub fn outcomes(p: &Filter, may: &Vec<May>) -> (r: May)
+    ensures forall|row| agrees(row, may@) ==> has(r, eval(*p, row))
+```
+
+It is exact when each test appears once in the filter. When one appears twice, it may allow an outcome that
+cannot happen. That can only lose a finding, never add one, which is the side to be wrong on.
+
+### 7. Levels
 
 One code has one default level, so `lint.toml` can move each fact on its own, as it does today:
 
@@ -468,7 +580,7 @@ An `info` message asks one question and names the place. For a coding agent, the
 the lint assumed, such as "`user_agent.original` is written by the caller", so the agent can check that
 before it changes the rule or allows the finding.
 
-### 6. Allowing a finding
+### 8. Allowing a finding
 
 A finding that has been reviewed is allowed with a comment on the line it points at, or on the key that
 holds the query:
@@ -485,27 +597,28 @@ query: |  # opentide:allow exclusion_attacker_controlled -- only the Terraform r
 The rule model is untouched. Authors can still describe a gap in `fidelity.blind_spots` in their own words.
 The lints neither read nor write it.
 
-### 7. Fixtures
+### 9. Fixtures
 
 `fixtures/evasion/` holds one file per example of section 4: the module, the catalogs' rows it needs, and
 the findings expected, an empty list included. ADE's published examples are among them. The same query in
 two languages MUST give the same codes, unless the languages mean different things by it.
 
-### 8. Implementation order
+### 10. Implementation order
 
-1. The shared questions of section 2 and the three catalogs, with the fixtures as hand-written modules. This
-   needs only the MIR crate.
+1. `opentide-lint` with the shared questions of section 2, proved from its first commit, and the three
+   catalogs. The fixtures are hand-written modules. This needs only the MIR crate.
 2. The three warnings with evidence, on the first language that lowers.
 3. The notes, each with a sample read before it is considered for `warning`.
 4. Each further language as it lowers. The lints do not change. The prototype's results on the public rules
    are the list to compare with.
 5. What needs RFC 0040's prover: `limit_fillable`, the harder contradictions, and commands that slip past a
    text test.
+6. When contracts arrive: the lints on their behaviours, and the rules of section 5 for dropping a finding.
 
 Filters are enough for most of section 4, so lowering filters first in the most used languages brings the
 lints forward.
 
-### 9. Security and confidentiality
+### 11. Security and confidentiality
 
 A finding explains how to evade a rule. It MUST NOT be sent anywhere the rule itself is not. In CI it
 appears in the job's log and annotations, which a public repository shows to everyone, as it does the rule.
@@ -533,6 +646,10 @@ appears in the job's log and annotations, which a public repository shows to eve
 - **One code per ADE class.** The classes overlap: the exclusion in *Ingress Transfer via Windows BITS*
   falls under three. A code per fault gives one finding with one fix, and its documentation names the
   classes.
+- **Wait for the prover and build no lints.** It would leave every rule without a contract unchecked, and
+  the 7 classes only a lint can raise unasked.
+- **Leave the lint code unproved.** Its core is small, has an exact meaning in the MIR, and fails in ways
+  that look right. Those are the reasons opentide proves code elsewhere.
 - **Have a language model review each rule.** It can use these findings, and it is not repeatable enough to
   replace them.
 
@@ -575,4 +692,4 @@ Nothing ran on a tenant.
 - [Elastic prebuilt detection rules](https://github.com/elastic/detection-rules), Elastic License 2.0
 - [RFC 0045](0045-detection-mir.md) and [specs/mir.md](../specs/mir.md): predicates, open values, lineage
   and position
-- [RFC 0040](0040-query-contracts.md), sections 5 and 12
+- [RFC 0040](0040-query-contracts.md), sections 5, 11, 12 and 16
