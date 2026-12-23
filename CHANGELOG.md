@@ -58,6 +58,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Erratum (opentidehq/opentide#4435, #4436): a `404` is the rule missing only when its body is JSON whose `error.message` contains the rule id and not `/<id>`, case-insensitively; a route `404` echoing the path, or an HTML or non-JSON body, never is. The `DISABLEMENT` read and `PATCH` use the same test, and any other `404` there fails with the new `microsoft_defender_route_not_found` ([specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md)).
 
+## language-sigma 1.7
+
+- [`sigma_modifier_combination`](specs/languages/sigma-1.0.md) names every modifier that takes a string, with a number, a boolean, or a null: `cidr: 10`, `contains: null` ([opentidehq/opentide#4529](https://github.com/opentidehq/opentide/issues/4529)). The value modifiers table already said so. No code is added.
+
 ## vocabulary-format 1.2, vocabulary-catalog 1.1, metaschema-keywords 1.5, versioning 1.2 (RFC 0009)
 
 Additive: no key, contract or pin changes. [RFC 0009](rfcs/0009-machine-readable-vocabulary-contract.md) is accepted ([#39](https://github.com/opentidehq/specifications/issues/39)).
