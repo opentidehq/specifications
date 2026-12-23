@@ -6,6 +6,14 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - New draft spec ([RFC 0048](rfcs/0048-linting.md), [specs/linting.md](specs/linting.md)): lint levels with `advisory`, eight groups, `[codes]` and `[[overrides]]` in `lint.toml`, the `# opentide:allow` comment, and a documentation page per lint. The catalogue and the pages are data in `lints/`.
 
+## deployment 1.22, platform-splunk 1.11 and 2.3
+
+- Erratum (opentidehq/opentide#4594): when a deploy verifies its own delete, another copy of the rule that the run left on purpose and reported is not `lingering` ([specs/deployment.md](specs/deployment.md#deploy-verification)). A pull request run that kept production's Splunk saved search, or another open change's, waited out the 30 s window and warned `deploy_unverified`.
+
+## deployment-state 1.41
+
+- Erratum (opentidehq/opentide#4590): the fold puts a merged Sysdig binding in the place of the shard's only when the pushed workspace deploys the rule under the binding's name and kind ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)). A change that took its rename back and merged for its other changes had moved production's id to the dropped rename's rule, and a later pull request run could then delete the rule production runs. The copy goes to `duplicates`, and `staging_cleanup` deletes it. New warning `sysdig_production_name_unread`, when the fold cannot tell.
+
 ## platform-harfanglab 1.31
 
 - Erratum (opentidehq/opentide#4595): a YARA create's id is `status[0].id`, and an update's, or a rule's read back, the top-level `id` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-files)). A HarfangLab 6.3.25 create answers no top-level `id`, so a first deploy read none and failed the rule with the file on the tenant.
