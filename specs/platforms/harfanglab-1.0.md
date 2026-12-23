@@ -1,6 +1,6 @@
 ---
 spec: platform-harfanglab
-version: "1.28"
+version: "1.29"
 schema_id: platform::harfanglab::1.0
 status: normative
 supersedes: null
@@ -276,6 +276,19 @@ Five **field families** add the fields HarfangLab sends with every event of a ca
 | `network_connection` | `DestinationPort`, `DestinationIp`, `DestinationNames`, `DestinationHostname`, `DestinationIsIpv6`, `Image`, `Initiated`, `Protocol`, `ProtocolNumber`, `SourcePort`, `SourceIp`, `SourceIsIpv6`, `User` |
 | `login_event` | `Success`, `LoginMethod`, `TargetUsername`, `SourceAddress` |
 | `logout_event` | `TargetUsername`, `LogoutMethod`, `SourceAddress` |
+
+### Exclusions
+
+The entry, the file, the dates and the codes are in [exclusions](../exclusions.md). This section is what the platform adds.
+
+- **Mode:** inline for `sigma`; unsupported for `yara`, where an applicable entry is `exclusion_unsupported`.
+- **Target:** the [assembled document](#the-assembled-document): each entry is a selection `opentide_exclusion_<name>` (`-` written `_`), and `condition` becomes `(<condition>) and not 1 of opentide_exclusion_*`. A selection of the rule MUST NOT start with `opentide_exclusion_` (`exclusion_duplicate`).
+- **Operators:** all five: no modifier, `contains`, `startswith`, `endswith`, `cidr`, all in the tenant's [modifiers](#modifiers). Sigma compares without case by default ([Sigma modifiers](https://sigmahq.io/docs/basics/modifiers.html)). In a value `\`, `*` and `?` are escaped. One entry holds a field with one operator once; a second is `exclusion_invalid`.
+- **Missing fields:** a selection on an absent field does not match, so the event stays.
+- **`raw`:** unsupported: the condition is over selections, not text.
+- **Diagnostics** on an added selection or on the added part of the condition are reported on the entry as `exclusion_query`.
+- **Not used:** HarfangLab's own whitelists. Whether one can be limited to one rule through the API is **(unverified)**, and the selection needs none.
+- **Goldens:** [harfanglab.yaml](../../fixtures/exclusions/compiled/harfanglab.yaml).
 
 ### `yara` (HarfangLabYara)
 
@@ -752,3 +765,4 @@ Fixtures: [fixtures/platforms/harfanglab-sigma.yaml](../../fixtures/platforms/ha
 | 1.26 | 2026-12-23 | The [YARA profile](#yara-profile) answers the three YARA questions of [specifications#68](https://github.com/opentidehq/specifications/issues/68) in one table, from HarfangLab's 6.3.25 documentation as opentide implements it: agents run YARA 4.5, 4.3, or 4.2, with the warning `yara_engine_version` for what is newer than 4.2 ([opentidehq/opentide#4214](https://github.com/opentidehq/opentide/issues/4214)); eight confirmed modules, `dotnet`, `string`, and `macho` new ([opentidehq/opentide#4221](https://github.com/opentidehq/opentide/issues/4221)); `pe.is_signed` and nine members of `pe.signatures[i]` refused ([opentidehq/opentide#4213](https://github.com/opentidehq/opentide/issues/4213)); `strings` left out, never empty. `filepath` is defined ([opentidehq/opentide#4212](https://github.com/opentidehq/opentide/issues/4212)), and `process`, `thread`, and `file.pdf` are known `context` values ([opentidehq/opentide#4211](https://github.com/opentidehq/opentide/issues/4211)) ([yara-1.0](../languages/yara-1.0.md) 1.7). Text corrections: the spec said HarfangLab documents neither its YARA engine nor its Sigma; both are in documentation that is not public. A Sigma field or category outside the catalogue stays a warning because the catalogue is incomplete, not because the tenant takes it. [sigma-1.0](../languages/sigma-1.0.md) 1.6 is normative ([RFC 0036](../../rfcs/0036-sigma-language.md) accepted). Schema id unchanged. |
 | 1.27 | 2026-12-23 | Erratum, [retiring a closed pull request](#pull-request-staging) ([opentidehq/opentide#4423](https://github.com/opentidehq/opentide/issues/4423), #4445): a uuid-valued entry whose two reads answer not found, on a tenant that accepts `RELEASE` where the tip deploys the rule as YARA, and whose listing finds a file carrying the rule's marker, finds production's own copy: the entry is left ("production deploys it") and removed from the record with nothing deleted, as the release guard reads a copy of the tip's kind, instead of failing `staging_retire_failed` on every run. Any other marked file still fails and keeps the entry. |
 | 1.28 | 2026-12-23 | Erratum, [retiring a closed pull request](#pull-request-staging) ([opentidehq/opentide#4445](https://github.com/opentidehq/opentide/issues/4445)): the release guard for YARA files applies at a uuid address too. A `YaraFile/<uuid>/` that answers `200` with the marker, on a `RELEASE` tenant where the tip deploys the rule as YARA, is production's file: left, never deleted, and the entry removed from the record, as in 1.27. A uuid-valued entry whose complete listing holds two or more files carrying the rule's marker is `staging_retire_failed` with the entry kept, since at most one is production's. |
+| 1.29 | 2026-12-23 | [Exclusions](#exclusions): inline in the Sigma document; a YARA file takes none ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |

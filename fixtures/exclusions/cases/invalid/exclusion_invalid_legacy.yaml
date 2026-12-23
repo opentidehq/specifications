@@ -1,0 +1,20 @@
+# The form before 1.0 (`query`, `tenant`) is not read: `opentide migrate` rewrites it.
+codes: [exclusion_invalid]
+today: 2026-12-23
+tenants:
+  sentinel: [contoso, fabrikam]
+  splunk: [contoso]
+  google_secops: [contoso]
+  carbon_black_cloud: [contoso]
+  bitdefender: [contoso]
+rules:
+  - uuid: 00000000-0000-4000-8003-000000000010
+    configurations:
+      sentinel:
+        query: |
+          DeviceProcessEvents
+          | where ProcessCommandLine has "-EncodedCommand"
+        exclusions:
+          - query: '| where DeviceName != "build-agent-01"'
+            reason: Build agent.
+            tenant: fabrikam

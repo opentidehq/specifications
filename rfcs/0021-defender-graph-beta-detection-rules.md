@@ -291,9 +291,14 @@ configurations:
     incident:  # beta-only
       exclude_from_correlation: true      # true: each alert opens its own incident
     exclusions:                           # appended to query, per tenant; not sent as such
-      - query: '| where DeviceName != BuildAgent'
+      - name: build-agent
         reason: The build agent runs encoded PowerShell on purpose.
-        tenant: fabrikam
+        owner: detection-engineering
+        expires: 2027-06-30
+        ticket: SOC-2417
+        enabled: true
+        tenants: [fabrikam]
+        raw: '| where DeviceName != BuildAgent'
         let:
           BuildAgent: build-agent-01
 ```
@@ -351,10 +356,7 @@ Paths are under `configurations.microsoft_defender`. "Not sent" means the Graph 
 | `actions.allow_files[].device_groups`, `actions.block_files[].device_groups` | list[string] | no | not sent | non-empty, non-blank names | `deviceGroupNames` | Not sent: every device group. |
 | `scope.device_groups` | list[string] | yes, in `scope` | — | non-empty, non-blank names | `detectionAction.organizationalScope.deviceGroups` | No `scope`: every device. |
 | `incident.exclude_from_correlation` | boolean | yes, in `incident` | — | `true`, `false` | `detectionAction.incidentConfiguration.isExcludedFromIncidentCorrelation` | **Beta-only.** No `incident`: not sent, Defender's default (correlated). |
-| `exclusions[].query` | string | yes | — | KQL fragment, may be empty | part of `queryText` | Appended after `query`. |
-| `exclusions[].reason` | string | yes | — | — | — | Not sent. |
-| `exclusions[].tenant` | string | no | null | a tenant name | — | Limits the exclusion to one tenant. |
-| `exclusions[].let` | map[string, scalar] | no | null | string, number, boolean | part of `queryText` | KQL `let` bindings before the query. |
+| `exclusions[]` | list of entries | no | null | [exclusions](../specs/exclusions.md#the-entry) | part of `queryText` | The form this RFC defined (`query`, `reason`, `tenant`, `let`) was replaced by [RFC 0025](0025-exclusions-on-every-platform.md). |
 
 Any other key fails `unknown_field`, at any depth. `rule_id`, `rule_id_bundle`, and `rule_id::<tenant>` fail `external_id_in_rule`.
 
@@ -452,7 +454,7 @@ The invalid fixtures each declare their expected code in their first line, and a
 | `displayName` | block `name`, else rule `name` |
 | `description` | rule `description`, as written |
 | `status` | `enabled` for `PREVIEW`, `RELEASE`, `UNIVERSAL`; `disabled` for `DISABLEMENT` |
-| `queryCondition.queryText` | `query`, then each `exclusions[]` entry whose `tenant` is unset or names this tenant, with its `let` bindings ([sentinel-1.0](../specs/platforms/sentinel-1.0.md#exclusions-sentinelexclusion)) |
+| `queryCondition.queryText` | `query`, then the `exclusions` that apply to this tenant, with their `let` bindings ([sentinel-1.0](../specs/platforms/sentinel-1.0.md#exclusions)) |
 | `schedule.frequency`, `schedule.lookback` | `NRT` → `PT0S`; `<n>H` → `PT<n>H`; `<n>D` → `P<n>D` |
 | `alertTemplate.title`, `.description` | `alert.title`, `alert.description`, else the rule's `name` and `description` |
 | `alertTemplate.severity` | `alert.severity`, else `response.alert_severity`, else `Medium`; lower-cased; `Critical` → `high` |

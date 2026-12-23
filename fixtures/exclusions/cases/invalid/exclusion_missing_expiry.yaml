@@ -1,0 +1,24 @@
+# A rule exclusion scoped to tenants has an end.
+codes: [exclusion_missing_expiry]
+today: 2026-12-23
+tenants:
+  sentinel: [contoso, fabrikam]
+  splunk: [contoso]
+  google_secops: [contoso]
+  carbon_black_cloud: [contoso]
+  bitdefender: [contoso]
+rules:
+  - uuid: 00000000-0000-4000-8003-000000000010
+    configurations:
+      sentinel:
+        query: |
+          DeviceProcessEvents
+          | where ProcessCommandLine has "-EncodedCommand"
+        exclusions:
+          - name: build-agents
+            reason: The build agents run encoded PowerShell on purpose.
+            owner: detection-engineering
+            tenants: [fabrikam]
+            match:
+              - field: DeviceName
+                is: [build-agent-01, build-agent-02]

@@ -1,0 +1,401 @@
+---
+spec: exclusions
+version: "1.0"
+schema_id: exclusions.policy::1.0
+status: normative
+supersedes: null
+---
+
+# Exclusions
+
+## Summary
+
+An exclusion removes matches of a rule that are expected on some tenants, for a stated reason, until a date. It is one small entry: a name, a reason, an owner, an expiry, and a `match`, a list of conditions over the platform's own fields. The entry lives in the rule's platform block (`configurations.<platform>.exclusions`; on [`rule::2.0`](objects/rule-2.0.md), `rule.detection.<platform>.exclusions`) or in one configuration file, `.opentide/configurations/exclusions.toml`. It is not an object family: there is no `objects/exclusions/` and no `exclusion::1.0`.
+
+Deploy compiles the entries that apply to a tenant into the rule it sends there. An entry stops applying the day after `expires`. Because a deployed query does not change by itself, deploy records what it applied, and a nightly job redeploys every rule that still carries an expired exclusion.
+
+This spec is the normative text of accepted [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md). The file's contract is `exclusions.policy::1.0`; the record's is `exclusions.state::1.0`. Each platform spec has an **Exclusions** section with its mode, where the filter lands, and its operators.
+
+## Requirements
+
+The entry:
+
+- An implementation MUST read both homes with one model and compile them with one compiler, shared by `validate`, the language server, `deploy`, its dry run, `validate query --live`, `drift` and `backtest`.
+- Every entry MUST have `name`, `reason` and `owner`. Every entry MUST have `expires`, except a rule exclusion with no `tenants`.
+- String comparisons MUST ignore case. A platform that cannot compare an operator, or a value, without case MUST refuse it (`exclusion_operator_unsupported`) and MUST NOT compile a narrower or a wider filter.
+- An entry that applies and cannot be compiled MUST fail `validate`, and MUST fail that rule on that tenant at deploy before any HTTP call. It MUST NOT be dropped.
+- The form used before this spec (`query`, `tenant`) MUST be `exclusion_invalid`, with the rewrite in the message. Implementations MUST NOT read it, and MUST NOT deploy a rule that holds it.
+
+Compiling:
+
+- For a rule `R` with applicable entries `E1 … En`, the deployed rule MUST match exactly when `R and not (E1 or … or En)`.
+- A match whose field is missing or null MUST NOT be excluded by a condition on that field, and MUST NOT be lost because the comparison answered null. A platform spec states how, or marks it **(unverified)**.
+- `field` and every value MUST be checked and escaped by the compiler. Text of an entry MUST NOT be able to change the structure of the query. `raw` is the one exception, and is checked as [Raw filters](#raw-filters) says.
+- The compiled query MUST pass the platform's offline language check, as the base query does.
+
+Dates:
+
+- Deploy MUST read the date once, in UTC, at the start of the run, and use it for every rule and tenant of the run. An entry applies while that date is on or before `expires`.
+- `validate` MUST NOT fail because a date passed.
+- A deploy that persists state MUST record the exclusions it applied ([The record](#the-record)).
+- The hygiene job MUST run on the default branch only and MUST NOT commit to it anything other than the deploy's state write-back.
+
+## Definition
+
+### Terms
+
+| Term | Meaning |
+|------|---------|
+| **Rule exclusion** | An entry of `configurations.<platform>.exclusions`, the path `rule::1.x` has; on `rule::2.0` it is `rule.detection.<platform>.exclusions`, as [platforms](platforms/index.md#where-a-rule-revision-puts-each-field) reads every such path |
+| **Workspace exclusion** | An `[[exclusions]]` entry of `exclusions.toml` |
+| **Target** | A workspace exclusion targets a block when its `match` has the platform and its `rules`, `flags` and `status` conditions hold |
+| **Applicable** | An entry applies to (rule, platform, tenant, date) when it is in the block or targets it, reaches the tenant, is `enabled`, and the date is on or before `expires` |
+| **Mode** | How a platform realises an exclusion: `inline` (compiled into the query or the rule's own filters), `native` (the vendor's per-rule exception) or `unsupported` |
+
+Suppression, which groups repeated alerts over time, is not an exclusion. Elastic's and Sysdig's block `exceptions` are what the author manages directly, with no tenant and no expiry; they are unchanged.
+
+### The entry
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `name` | string | yes | `^[a-z0-9][a-z0-9-]{0,62}$`. Unique in its home, and across both homes for one rule and platform. No `_`: names become Falco and Sigma identifiers with `-` written `_`, and two names must not become one. |
+| `reason` | string | yes | Why the matches are expected. Never sent to a vendor. |
+| `owner` | string | yes | The team or person accountable. The hygiene job groups by it. |
+| `expires` | date `YYYY-MM-DD` | yes, except a rule exclusion with no `tenants` | The last day it applies, inclusive, in UTC. A TOML date or a string. |
+| `ticket` | string | optional | A URL or key of the decision. |
+| `enabled` | boolean | optional, default `true` | `false` keeps the entry without applying it. |
+| `match` | list of [conditions](#conditions); in the file, a table of them by platform | yes, or `raw` | All conditions hold. |
+| `tenants` | list[string] | rule only, optional | Tenants of the block it applies to. Omitted: every tenant the block reaches. |
+| `raw` | string | rule only, instead of `match` | A filter in the block's language ([Raw filters](#raw-filters)). |
+| `let` | map[string, string \| number \| boolean] | rule only, KQL only, with `raw` | `let` bindings written before the query. |
+| `conditions` | table | file only, yes | Which rules, tenants and statuses ([The file](#the-file)). |
+
+A rule exclusion has exactly one of `match` and `raw`. Text fields are not blank and hold no control character. A rule exclusion without `tenants` is knowledge about the detection, true everywhere, and reviewed as the query is; that is why it may have no end.
+
+### Conditions
+
+A condition is a `field` and exactly one operator.
+
+| Operator | Value | Holds when the field |
+|----------|-------|----------------------|
+| `is` | string, number or boolean, or a non-empty list of them | equals the value, or one of them |
+| `contains` | string | contains the value |
+| `starts_with` | string | starts with the value |
+| `ends_with` | string | ends with the value |
+| `cidr` | an IPv4 or IPv6 network, or a non-empty list of them | is an address in one of the networks |
+
+- `field` is a field name of the platform's language (`DeviceName`, `src_ip`, `@usr.name`, `$e.principal.hostname`). Text that is not one is `exclusion_field`.
+- A string value is literal: `*`, `?` and `\` have no meaning. It is not empty and holds no control character. An empty string would match everything.
+- A network has no host bits set (`10.20.0.0/24`, not `10.20.0.7/24`) and is never `/0`, which would match everything.
+
+There is no regular expression, existence test, negated condition or lookup: each has a dialect per vendor. A need beyond the five operators is a rule exclusion with `raw`.
+
+### Raw filters
+
+`raw` is text of the block's language, in a rule only. Its first character says which of two forms it is, and each language has one:
+
+| Form | Languages | `raw` says | Where it lands |
+|------|-----------|------------|----------------|
+| Stages, starting with `\|` | KQL, SPL, CQL, ES\|QL | which rows **stay** (`\| where DeviceName != "build-01"`) | appended after the compiled filter, in composition order |
+| An expression | S1QL, Lucene (Carbon Black Cloud, Graylog), Exabeam, Datadog, YARA-L | which matches are **removed** (`src_ip IN "Scanners"`) | one more term of the negated group |
+
+The engine parses it in place and checks two things:
+
+1. It is a filter, else `exclusion_not_a_filter`. Stages are only: KQL `where`, `filter`, `search` and `join kind=leftanti`; SPL `search`, `where` and `regex`; a CQL filter expression, a negatable filter function or `regex`; ES|QL `WHERE`. An expression is one boolean expression with no pipe.
+2. The compiled query parses, else `exclusion_query`.
+
+A `let` name that two applicable entries bind to different values, or that the query declares, is `exclusion_let`; so is a value that is not a string, a number or a boolean. HarfangLab, Sysdig, and Elastic outside `esql` rules take no `raw` (`exclusion_operator_unsupported`): their exclusions are structures, not text.
+
+### The file
+
+`.opentide/configurations/exclusions.toml` holds `[[exclusions]]` and an optional `[settings]`. It is configuration: it is never shared, and merges across the [configuration layers](configuration.md#merge-layers) as `backtest.toml` does, an entry replacing an earlier layer's entry of the same `name` whole, in place.
+
+```toml
+schema = "exclusions.policy::1.0"   # optional
+
+[settings]
+max_lifetime = "365d"   # the longest `expires` of an entry added or changed; the default
+warn_before  = "14d"    # when to start listing an entry as expiring; the default
+
+[[exclusions]]
+name = "fabrikam-qualys-scanner"
+reason = "The Qualys scanner probes every host weekly from 10.20.0.0/24."
+owner = "fabrikam-soc"
+ticket = "FAB-3121"
+expires = 2027-03-31
+
+[exclusions.conditions]
+tenants = ["fabrikam"]
+flags = ["network-scan"]
+
+[[exclusions.match.sentinel]]
+field = "SourceIP"
+cidr = "10.20.0.0/24"
+
+[[exclusions.match.splunk]]
+field = "src_ip"
+cidr = "10.20.0.0/24"
+```
+
+`match` is a table by platform id, because field names are not portable. The platforms an entry applies to are exactly its keys.
+
+`conditions` is the guard of [modifiers](modifiers.md#guard-conditions), narrowed:
+
+| Condition | Holds when |
+|-----------|------------|
+| `rules` | the rule's `metadata.uuid` is listed |
+| `flags` | the block's `flags` share an item with the list |
+| `tenants` | the tenant is listed. Each name MUST be a tenant of at least one platform of `match` (`exclusion_unknown_tenant`) |
+| `status` | the block's `status` is listed |
+
+There is no `schema` condition: an entry targets a block of every [platform block revision](versioning.md#platform-block-revisions).
+
+Each is a non-empty list; all given conditions hold. `rules` or `flags` is required (`exclusion_targets`): an exclusion for every rule of a platform would name a field many of its queries do not have. An entry that targets no block is `exclusion_unused` (warning).
+
+The two durations are a whole number of days, `<n>d`, from 1.
+
+### Composition
+
+For one (rule, platform, tenant) the applicable entries are the rule's, then the file's, each sorted by `name`. The order changes nothing in meaning; it fixes the compiled text. A name in both homes for one rule and platform is `exclusion_duplicate`.
+
+An exclusion never widens where a rule deploys. A tenant in a rule exclusion that the platform does not have is `exclusion_unknown_tenant`, naming the configured ones. Exclusions compile after the tenant's [modifiers](modifiers.md), which cannot edit `exclusions`. A dry run with no tenant applies the entries that have no `tenants`.
+
+### Modes per platform
+
+| Platform | Mode | Where it lands |
+|----------|------|----------------|
+| [`sentinel`](platforms/sentinel-1.0.md#exclusions), [`microsoft_defender`](platforms/microsoft-defender-1.0.md#exclusions) | inline | KQL, after `query` |
+| `splunk` ([1.0](platforms/splunk-1.0.md#exclusions), [2.0](platforms/splunk-2.0.md#exclusions)) | inline | SPL, after `query` |
+| [`sentinel_one`](platforms/sentinel-one-1.0.md#exclusions) | inline | S1QL, every query of the rule |
+| [`crowdstrike`](platforms/crowdstrike-1.0.md#exclusions) | inline | CQL, after the filter |
+| [`carbon_black_cloud`](platforms/carbon-black-cloud-1.0.md#exclusions) | inline | Lucene, around `query` |
+| [`harfanglab`](platforms/harfanglab-1.0.md#exclusions) | inline for `sigma`; unsupported for `yara` | selections and `condition` of the Sigma document |
+| [`elastic`](platforms/elastic-1.0.md#exclusions) | inline; unsupported for `machine_learning` | one negated entry of the rule's `filters`; ES\|QL for `esql` |
+| [`graylog`](platforms/graylog-1.0.md#exclusions) | inline | Graylog search syntax, around `query` |
+| [`exabeam`](platforms/exabeam-1.0.md#exclusions) | inline | every `sequences[].query` |
+| [`google_secops`](platforms/google-secops-1.0.md#exclusions) | inline | YARA-L, the end of `events` |
+| [`datadog`](platforms/datadog-1.0.md#exclusions) | inline | every `queries[].query` |
+| [`sysdig`](platforms/sysdig-1.1.md#exclusions) | native | Falco `exceptions` of the rule |
+| [`bitdefender`](platforms/bitdefender-1.0.md#exclusions) | unsupported | `exclusion_unsupported` |
+
+A platform has one mode, never a tenant's choice. Everything an exclusion adds is part of the rule's own body: no mode creates a separate vendor object, so there is nothing to own, orphan or retire. The [unchanged check](drift.md#the-unchanged-check) and the write check cover it as they cover the rest of the body.
+
+### The compiled filter
+
+`F` is the field, `v` the escaped value, `E1` and `E2` the compiled entries, each its conditions joined by the language's `and` in brackets. `<Q>` is the base query.
+
+| Language | Negated filter |
+|----------|----------------|
+| KQL | `<Q>` then `\| where not((E1) or (E2))` |
+| SPL | `<Q>` then `\| search NOT ((E1) OR (E2))` |
+| S1QL | `(<Q>` newline `) AND !((E1) OR (E2))` |
+| CQL | `<Q>` then `\| !((E1) or (E2))`; a `cidr` entry is its own stage |
+| Lucene, Exabeam | `(<Q>) AND NOT ((E1) OR (E2))` |
+| ES\|QL | `<Q>` then `\| WHERE NOT COALESCE((E1) OR (E2), false)` |
+| YARA-L | one line `not (E1)` per entry at the end of `events` |
+| Datadog | `(<Q>) -((E1) OR (E2))` |
+
+| Language | `is` | `is`, a list | `contains`, `starts_with`, `ends_with` | `cidr` |
+|----------|------|--------------|-----------------------------------------|--------|
+| KQL | `F =~ "v"`; a number or boolean, `coalesce(F == v, false)` | `F in~ ("v", …)`; numbers and booleans, `coalesce(F in (v, …), false)` | `F contains "v"`, `F startswith "v"`, `F endswith "v"` | `coalesce(ipv4_is_in_any_range(F, "v", …), false)`; `ipv6_is_in_any_range` |
+| SPL | `F="v"` | `F IN ("v", …)` | `F="*v*"`, `F="v*"`, `F="*v"` | `F="v"`, IPv4 |
+| S1QL | `F = * AND F in:anycase ('v')` | `… in:anycase ('v', …)` | `F = * AND F contains 'v'`, `… starts_with 'v'`, `… ends_with 'v'` | `F = * AND net_ipsubnet(F, 'v')`, IPv4 |
+| CQL | `F=/^v$/i` | `(F=/^v$/i or …)` | `F=/v/i`, `F=/^v/i`, `F=/v$/i` | `\| !cidr(F, subnet=["v", …])`, only as the entry's one condition |
+| Lucene (Graylog) | `F:/[vV]/` | `(F:/…/ OR …)` | `F:/.*[vV].*/`, `F:/[vV].*/`, `F:/.*[vV]/` | unsupported |
+| Lucene (Carbon Black Cloud) | numbers and booleans only | the same | unsupported | unsupported |
+| ES\|QL | `TO_LOWER(TO_STRING(F)) == "v"` | `… IN ("v", …)` | `LOCATE(TO_LOWER(TO_STRING(F)), "v") > 0`, `STARTS_WITH(…)`, `ENDS_WITH(…)` | `CIDR_MATCH(F, "v", …)` |
+| Exabeam | `F:RGXi("^v$")` | `(F:RGXi("^v$") OR …)` | `F:RGXi("v")`, `F:RGXi("^v")`, `F:RGXi("v$")` | `F:[v]`, IPv4 |
+| YARA-L | `F = "v" nocase` | `(F = "v" nocase or …)` | `strings.contains(strings.to_lower(F), "v")`, `strings.starts_with`, `strings.ends_with` | `net.ip_in_range_cidr(F, "v")` |
+| Datadog | `F:"v"`, only when `v` has no letter | `(F:"v" OR …)`, the same | `F:*v*`, `F:v*`, `F:*v`, the same | `CIDR(F, v, …)`, on an `@` attribute |
+
+Numbers and booleans compare with the language's equality (`==` in KQL and ES|QL, `=` or `:` elsewhere), never with `=~` or `in~`; a list of them is `F in (…)` in KQL. KQL wraps either in `coalesce(…, false)`, because `not(null)` is null there and `where` drops the row. Values are lowered by the compiler where the language compares lowered text.
+
+Sysdig has no compiled text: its Falco exceptions take numbers, booleans and networks only, and its string operators are unsupported until the agent probe in [sysdig-1.1](platforms/sysdig-1.1.md#exclusions) passes.
+
+The platform spec gives the reason for each choice and its source. The exact text, per operator, list, conjunction, disjunction and escape, is the goldens under [fixtures/exclusions/compiled/](../fixtures/exclusions/compiled/): an implementation MUST reproduce them.
+
+On a pipeline language (KQL, SPL, CQL, ES|QL) the filter acts on the rows the query returns: a field the query aggregated or projected away cannot be excluded on. Where the query runs offline checks with a schema, that is `exclusion_query` or `exclusion_field_unknown`; elsewhere the entry excludes nothing.
+
+### Applying at deploy
+
+- The plan, the dry run and `--json` give, per (rule, tenant), `exclusions: [{name, source, mode, status, expires, reason, owner}]`, sorted as composed. `source` is `rule` or `workspace`; `status` is `applied`, `expired` or `disabled`. A dry run shows the compiled query, or the body part, of each tenant where it differs from the base.
+- **Change selection.** A run that deploys the rules its change touched MUST also select every rule whose applicable entries, for a tenant of the run, differ between the two ends of the change because `exclusions.toml` changed, on those tenants. Without this, an edit to the file reaches no tenant. `max_changed_rules` counts them.
+- **Trust.** `deploy` reads `exclusions.toml` from the checkout it deploys, as it reads every configuration file: a pull request's own entry is therefore tried on staging. `backtest` and `validate query --live` in CI read the trusted configuration, and say `config_changed` ([backtest](backtest.md#layers-and-trust)).
+- `DISABLEMENT` compiles exclusions as any update does. `DELETION` compiles nothing.
+
+### Expiry
+
+`expires` is the last day, inclusive, in UTC. Deploy is the only place where the date decides anything.
+
+`validate` helps, and never blocks on the calendar: `exclusion_expiring` (warning) from `warn_before` days before `expires`, `exclusion_expired` (warning) after it. `max_lifetime` bounds an `expires` that is added or changed: it is compared with the date of the head commit, so that a commit's result does not change with time, and is `exclusion_lifetime` (error) beyond it. The base is the merge base with the default branch; with no base to compare, every entry is held to it by the run's date and the finding is a warning. An unchanged entry is not checked again.
+
+Renewing is a pull request that edits `expires`. Ending early is one that deletes the entry.
+
+### The record
+
+`.opentide/states/exclusions/<metadata.uuid>.json` (`exclusions.state::1.0`, [schema](../schemas/exclusions.state.1.0.schema.json)) holds what the last recorded deploy of a rule applied:
+
+```json
+{
+  "object_uuid": "00000000-0000-4000-8003-000000000010",
+  "platforms": {
+    "sentinel": {
+      "fabrikam": [
+        {
+          "digest": "sha256:55866cf58c783bcf9d802ff86137e9d6a626491bd51ffd6360f26a4600140533",
+          "expires": "2027-06-30",
+          "name": "build-agents",
+          "source": "rule"
+        }
+      ]
+    }
+  },
+  "schema": "exclusions.state::1.0"
+}
+```
+
+- `expires` is `null` for a rule exclusion without one. `digest` is `sha256:` and the SHA-256, in lower-case hexadecimal, of the UTF-8 JSON of the entry's `match` for that platform, or its `raw` and `let`, with sorted keys, no spaces and no escaping of non-ASCII text. A digest covers what is compiled; a new `reason` or `owner` redeploys nothing.
+- A run that persists state writes a tenant's list after the rule's write there succeeded, or was found unchanged. A tenant with none applied has no list; an empty platform, then an empty file, is removed. A `DELETION`, a retire or a prune removes the tenant's list. A failed write leaves the list as it was.
+- The file is in the shards' [canonical form](deployment-state.md#canonical-form), is committed, and goes through the production job's overlay, write-back, replay and recovery ([deployment-state](deployment-state.md#applied-exclusions-state)).
+- It is a file of its own, not a key of the [deployment-state shard](deployment-state.md#shard-format): shards exist only for platforms whose vendor assigns the rule id, and a shard means "this rule is on that tenant" to prune. It holds no `reason`, `owner` or value.
+- A run that cannot persist state records nothing. On a tenant that accepts only `PREVIEW`, an expired exclusion therefore stays until the next deploy of that rule there. This is a stated limitation.
+
+### The hygiene job
+
+`opentide setup ci --exclusions` adds the scheduled job `opentide-exclusions` ([workspace](workspace.md#exclusions-hygiene-job), options in [configuration](configuration.md#exclusions-options)). It runs once a day, by default at `30 0 * * *` UTC, and does four things in this order:
+
+1. **Re-arm** (`opentide exclusions hygiene --rearm`). A (rule, platform, tenant) is **stale** when the record differs from the entries that apply today: a recorded name that no longer applies, an applicable name not recorded, or another digest. Every stale target is deployed from the default branch's tip, by a [narrowed deploy](deployment.md#narrowed-deploys) in the `RELEASE` strategy. It is the deploy the next merge would make. It never creates, deletes or promotes a rule, and never touches a rule whose status is not deployed by `RELEASE`.
+2. **Warn.** One issue, labelled `opentide-exclusions`, lists by `owner` the entries inside `warn_before`, the entries further away than `max_lifetime` allows today, and the targets that could not be re-armed, with the deploy error. It is updated by each run and closed when nothing is left.
+3. **Clean up** (`--remove-expired`). One pull request, on the branch `opentide/exclusions-expired`, deletes the expired entries from the file and the rules. A person merges it, or renews an entry instead.
+4. **Report.** A Markdown report and `--json`.
+
+Without `--rearm` and `--remove-expired` the command only reports.
+
+| Exit | Status | When |
+|------|--------|------|
+| 0 | `passed` | No target is stale, or every one was re-armed |
+| 1 | `stale` | Without `--rearm`: at least one target is stale |
+| 1 | `rearm_failed` | At least one re-arm failed. The report is written |
+| 2 | `error` | Usage, configuration, or an unreadable record. No re-arm is made |
+
+What this guarantees: on a tenant that accepts `RELEASE`, an expired exclusion stops applying within one run of the job after its last day, or the job fails and names the rule, the tenant and the error. It relies on the record. [Drift](drift.md) is the second net: it compiles the tip on its own date, so an expired exclusion still on a tenant is `drifted`, noted `exclusion_expired`.
+
+A rule deployed before this spec has no record, so its exclusions are stale until its next deploy: the first run re-arms them all, bounded by `max_changed_rules` (`deploy_bulk_refused`). `opentide exclusions hygiene --rearm --allow-bulk` is run by hand once.
+
+### Commands
+
+| Command | Does |
+|---------|------|
+| `opentide exclusions list` | Every entry: source, owner, tenants, expiry, what it targets, whether it is recorded as applied. `--expiring <n>d`, `--expired`, `--tenant`, `--rule`, `--owner` |
+| `opentide exclusions explain <rule> --tenant <t>` | The base query, each applicable entry, the compiled result |
+| `opentide exclusions hygiene` | [The hygiene job](#the-hygiene-job)'s command |
+| `opentide migrate --exclusions-owner <team> --exclusions-expire-in <n>d` | Rewrites the form used before 1.0 ([Upgrade](#upgrade)) |
+
+All take `--json`. The MCP tools `list_exclusions` and `explain_exclusions` answer the same. A [backtest](backtest.md) measures the query with the tenant's exclusions compiled in, and MAY report per exclusion the alerts it removed; one that removes nothing is a candidate for removal.
+
+### The language server
+
+The editor checks what deploy will send, not only what the author wrote.
+
+- **One compiler, one configuration.** The server compiles with the compiler of `deploy`, over the merged configuration, open buffers first. It MUST NOT have a compiler of its own.
+- **Variants.** For each enabled block the server groups the tenants by their set of applicable entries and compiles one variant per distinct set. Each variant passes the offline check of the platform's language; for Elastic's filters, HarfangLab's Sigma document and Sysdig's exceptions, the check of that document.
+- **Findings land on the exclusion.** A fault that only a variant has is `exclusion_query`, on the entry that causes it, naming the variant's tenants: in a rule, on `match` or `raw`; for a workspace exclusion, on the block's query with related information at the entry. With several entries in the variant, the server tries them one by one to name the cause. A refused operator or field is reported on its condition.
+- **The file is checked against what it reaches.** In `exclusions.toml` the server reports each entry's codes, then compiles the variants of the blocks it targets and reports a failure on the entry, with related information naming the rule and tenant. Past 200 targeted rules it does so in the background.
+- **Invalidation.** A change to `exclusions.toml`, to a platform file's tenants, or to a rule's `flags`, `status`, `tenants` or uuid checks again the open rules and the open `exclusions.toml`.
+- **Dates.** Applicability uses the current UTC date. An expired entry is in no variant and is reported `exclusion_expired` with the unnecessary tag.
+- **Seeing it.** The request `opentide/compiledExclusions` (`{uri, platform, tenant?}`) answers `{variants: [{tenants, exclusions: [{name, source, status, expires}], compiled}]}`.
+- **Parity.** The server and `opentide validate` MUST report the same codes on the same entries over [fixtures/exclusions/](../fixtures/exclusions/).
+
+### Codes
+
+The sixteen `exclusion_*` codes, their level and trigger are in [validation](validation.md#exclusions). At deploy, an `error` code fails the rule on that tenant.
+
+### Upgrade
+
+Only Sentinel and Defender blocks had `exclusions`. **This is a breaking change for them**: an entry written `{query, reason, tenant?, let?}` is `exclusion_invalid` until it is rewritten.
+
+| Before | After |
+|--------|-------|
+| `query` | `raw`, the same text |
+| `tenant: a` | `tenants: [a]`; a name that is not a tenant was a silent no-op and is now `exclusion_unknown_tenant` |
+| `let` | `let`; a list or a map was dropped without a word and is now `exclusion_let` |
+| no name | `name: legacy-<n>`, by position |
+| no owner | `owner`, from `--exclusions-owner` |
+| no expiry | with a tenant, `expires`, from `--exclusions-expire-in` |
+
+`opentide migrate` rewrites every rule and refuses without the two options when an entry needs them: it never invents an owner or an end. A migrated entry compiles to the text it compiled to before. A fragment that is more than a filter (`exclusion_not_a_filter`) is detection logic: move it into `query`.
+
+### Fixtures
+
+| Path | Content |
+|------|---------|
+| [fixtures/exclusions/compiled/](../fixtures/exclusions/compiled/)`<platform>.yaml` | For each platform, cases of a base, entries, and the compiled query or body part, or the code that refuses it |
+| [fixtures/exclusions/requests/](../fixtures/exclusions/requests/) | The whole request of a native platform: Sysdig's create |
+| [fixtures/exclusions/cases/](../fixtures/exclusions/cases/) | `valid/`, `invalid/` and `warning/` workspaces and the codes they raise; each code has a file of its name |
+| [fixtures/exclusions/state/](../fixtures/exclusions/state/) | Records, valid and invalid |
+
+`scripts/exclusion_fixtures.py` checks them all in CI with a reference compiler.
+
+## Relationships
+
+- [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md), the accepted proposal
+- [configuration.md](configuration.md), the file's layers and the job's options
+- [workspace.md](workspace.md), the job and the record's place
+- [modifiers.md](modifiers.md), the guard, and why a modifier cannot edit `exclusions`
+- [deployment.md](deployment.md), change selection and narrowed deploys
+- [deployment-state.md](deployment-state.md), the canonical form and the write-back
+- [drift.md](drift.md), the note `exclusion_expired`
+- [sharing.md](sharing.md), what is left out of a shared rule
+- [validation.md](validation.md), the codes
+- [platforms/index.md](platforms/index.md), the shared block and the capability matrix
+
+## Defaults & overrides
+
+| Setting | Default | Override |
+|---------|---------|----------|
+| `enabled` | `true` | the entry |
+| `max_lifetime` | `365d` | `[settings]` |
+| `warn_before` | `14d` | `[settings]` |
+| The hygiene job | off | `opentide setup ci --exclusions` |
+| Re-arm, issue, clean-up pull request | on, with the job | `--no-exclusions-rearm`, `--no-exclusions-issue`, `--no-exclusions-pr` |
+
+The bundled configuration ships no `[[exclusions]]`.
+
+## Examples
+
+A rule exclusion:
+
+```yaml
+configurations:
+  sentinel:
+    query: |
+      DeviceProcessEvents
+      | where ProcessCommandLine has "-EncodedCommand"
+    exclusions:
+      - name: build-agents
+        reason: The build agents run encoded PowerShell on purpose.
+        owner: detection-engineering
+        expires: 2027-06-30
+        tenants: [fabrikam]
+        match:
+          - field: DeviceName
+            is: [build-agent-01, build-agent-02]
+          - field: InitiatingProcessAccountName
+            is: svc_build
+```
+
+Deployed to `fabrikam` up to 2027-06-30:
+
+```kql
+DeviceProcessEvents
+| where ProcessCommandLine has "-EncodedCommand"
+| where not((DeviceName in~ ("build-agent-01", "build-agent-02") and InitiatingProcessAccountName =~ "svc_build"))
+```
+
+A rule and the file together: [fixtures/exclusions/cases/valid/rule-and-file.yaml](../fixtures/exclusions/cases/valid/rule-and-file.yaml).
+
+## History
+
+| Version | Date | Notes |
+|---------|------|-------|
+| 1.0 | 2026-12-23 | Initial spec ([RFC 0025](../rfcs/0025-exclusions-on-every-platform.md), [specifications#120](https://github.com/opentidehq/specifications/issues/120)). Replaces the Sentinel and Defender `exclusions` form (`query`, `tenant`), which is no longer read. |

@@ -1,6 +1,6 @@
 ---
 spec: platform-sentinel-one
-version: "1.8"
+version: "1.9"
 schema_id: platform::sentinel_one::1.0
 status: normative
 supersedes: null
@@ -97,6 +97,18 @@ Three checks look at a rule query. They do not agree, and only the first is the 
 An offline check MUST NOT be reported as a tenant check, and a `--live` pass MUST NOT be reported as STAR rule creation accepting the rule.
 
 A `response.procedure.searches[]` entry with `system: sentinel_one` is PowerQuery (an S1QL 2.0 initial filter and `| command` stages), the language of `opentide query --platform sentinel_one` ([rule-1.1](../objects/rule-1.1.md)). It MUST be checked offline by the same engine under the [`search` profile](../languages/s1ql-1.0.md#profiles) of s1ql-1.0, never under `rule`: a pipe and an initial shortcut field are valid in a hunt and refused in a rule. A hunt is not sent to the console by a deploy, and `--live` does not cover it, so the offline check MUST NOT be reported as a run on a tenant.
+
+### Exclusions
+
+The entry, the file, the dates and the codes are in [exclusions](../exclusions.md). This section is what the platform adds.
+
+- **Mode:** inline.
+- **Target:** S1QL: `condition`'s single-event query, or every sub-query of a correlation: `(<query>` newline `) AND !((E1) OR (E2))`. The bracket is on its own line because S1QL has `//` comments.
+- **Operators:** all five. `is` compiles to `in:anycase`, since `=` and `in` compare with case; `contains`, `starts_with` and `ends_with` ignore case by default ([s1ql-1.0](../languages/s1ql-1.0.md)). `cidr` is `net_ipsubnet`, IPv4 only.
+- **Missing fields:** each condition starts with `F = *`, which is false on an absent field ([s1ql-1.0](../languages/s1ql-1.0.md)). The entry is then false whatever the comparison itself answers on null, and the event stays.
+- **`raw`:** an expression that is removed (`src.process.name matches '^tmp[0-9]+'`).
+- **Limits:** the compiled query is held to the platform's own length limit; past it the entry fails with `exclusion_query`.
+- **Goldens:** [sentinel_one.yaml](../../fixtures/exclusions/compiled/sentinel_one.yaml).
 
 ### Deploy
 
@@ -235,3 +247,4 @@ Fixture: [fixtures/platforms/sentinel-one.yaml](../../fixtures/platforms/sentine
 | 1.6 | 2026-12-21 | [Pull-request staging](#pull-request-staging): deploy adopts. A rule with no binding is looked up by its marker, the last line `opentide: <uuid>` of `data.description` (written on every create and update, so the body changes by that line), through one cached full listing per tenant (`GET /web/api/v2.1/cloud-detection/rules`, `limit=100`, cursor paging, 100 pages at most, the cap failing the lookup), with exact client-side matching; `description__contains` is an optional narrowing, sent only once verified. New codes `sentinel_one_rule_adopted`, `sentinel_one_rule_duplicated`, `sentinel_one_rule_lookup_failed`; the inflight id record and the delete `retire-staging` makes. The drift fixtures carry the line. Matching is exact case on the last non-empty description line; a candidate already bound to another rule uuid is excluded; the listing ends on a null `nextCursor`; a recorded binding answering `404` is re-looked-up in every run; `retire-staging` never writes a shard and deletes a binding whose list empties (no open or merged change holds it) after an ownership check (no shard, and no OTHER record's binding or `displaced`/`duplicates` entry, binds the id, and the rule read back carries this rule's marker; not found counts as deleted) and, on a tenant that accepts `RELEASE`, a release guard (it never deletes a rule the fetched default-branch tip holds that targets this platform and tenant); a binding that fails either check is removed and the rule left, logged `staging_retired` as left, and `staging_retire_failed` is only for a refused delete or an unreadable answer; a binding that still lists a merged change is kept; `staging_cleanup` deletes `displaced` and `duplicates` entries the same way (for `displaced` the marker requirement is skipped, the shard having proved ownership); a candidate listed in any record's `displaced` or `duplicates` is excluded. Unverified: the `description__contains` filter (not sent until verified) and the paging members, from SentinelOne's notes and not a recording ([RFC 0041](../../rfcs/0041-pull-request-staging.md), [opentide#4228](https://github.com/opentidehq/opentide/issues/4228)). Schema id unchanged. |
 | 1.7 | 2026-12-23 | [Pull-request staging](#pull-request-staging): a rule sits in the narrowest scope it holds an id of (`groupId`, else `siteId`, else `accountId`), so a rule in a group is never adopted, nor deleted by `retire-staging`, for a site- or account-scoped tenant, though it carries the site's and the account's ids ([opentide#4375](https://github.com/opentidehq/opentide/issues/4375)). Drift read-back already read it so. Schema id unchanged. |
 | 1.8 | 2026-12-23 | [Query validation](#query-validation): a `system: sentinel_one` hunt is checked offline, under the `search` profile of [s1ql-1.0](../languages/s1ql-1.0.md) 1.4 ([opentidehq/opentide#4106](https://github.com/opentidehq/opentide/issues/4106)). 1.5 said such a hunt was not checked and MUST NOT be reported as checked. The block does not change. |
+| 1.9 | 2026-12-23 | [Exclusions](#exclusions): inline, a negated group in every query ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |

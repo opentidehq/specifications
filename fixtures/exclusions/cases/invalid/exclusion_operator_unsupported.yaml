@@ -1,0 +1,22 @@
+# Carbon Black Cloud compares strings in a way its documentation does not settle.
+codes: [exclusion_operator_unsupported]
+today: 2026-12-23
+tenants:
+  sentinel: [contoso, fabrikam]
+  splunk: [contoso]
+  google_secops: [contoso]
+  carbon_black_cloud: [contoso]
+  bitdefender: [contoso]
+rules:
+  - uuid: 00000000-0000-4000-8003-000000000010
+    configurations:
+      carbon_black_cloud:
+        query: process_cmdline:powershell*
+        exclusions:
+          - name: scanner
+            reason: The scanner.
+            owner: soc
+            expires: 2027-06-30
+            match:
+              - field: process_name
+                contains: scanner

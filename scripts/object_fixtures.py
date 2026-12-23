@@ -1804,7 +1804,7 @@ def validate_google_secops_block(block: dict[str, Any]) -> list[CheckError]:
 
 EXABEAM_BLOCK_KEYS = frozenset(
     {
-        "enabled", "name", "schema", "status", "flags", "tenants", "contributors",
+        "enabled", "name", "schema", "status", "flags", "tenants", "contributors", "exclusions",
         "sequences", "correlation", "severity", "outcome", "email", "suppression", "delay", "schedule", "test_mode",
     }
 )
@@ -2072,7 +2072,7 @@ def exabeam_advisories(block: dict[str, Any]) -> list[CheckError]:
 
 DATADOG_BLOCK_KEYS = frozenset(
     {
-        "enabled", "name", "schema", "status", "flags", "tenants", "contributors",
+        "enabled", "name", "schema", "status", "flags", "tenants", "contributors", "exclusions",
         "queries", "detection", "cases", "signal", "message", "tags", "schedule", "calculated_fields",
     }
 )
@@ -2749,8 +2749,8 @@ def validate_searches(doc: dict[str, Any]) -> list[CheckError]:
 MICROSOFT_DEFENDER_SCHEMA = "platform::microsoft_defender::1.0"
 DEFENDER_BLOCK_KEYS = frozenset(
     {
-        "enabled", "name", "schema", "status", "flags", "tenants", "contributors",
-        "query", "schedule", "alert", "entities", "actions", "scope", "incident", "exclusions",
+        "enabled", "name", "schema", "status", "flags", "tenants", "contributors", "exclusions",
+        "query", "schedule", "alert", "entities", "actions", "scope", "incident",
     }
 )
 DEFENDER_SEVERITIES = ("Informational", "Low", "Medium", "High", "Critical")

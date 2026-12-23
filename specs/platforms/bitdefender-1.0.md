@@ -1,6 +1,6 @@
 ---
 spec: platform-bitdefender
-version: "1.8"
+version: "1.9"
 schema_id: platform::bitdefender::1.0
 status: normative
 supersedes: null
@@ -146,6 +146,16 @@ Every implementation reports each code at the same `field_path`, so opentide and
 | `bitdefender_severity` | `severity` |
 | `bitdefender_yara_ascii`, `bitdefender_yara_size` | `yara.signature` |
 | advisories | `detection.criteria.<N>` for `bitdefender_registry_full_hive` and `bitdefender_contains_no_wildcard`; the block for `bitdefender_severity_collapsed` |
+
+### Exclusions
+
+The entry, the file, the dates and the codes are in [exclusions](../exclusions.md). This section is what the platform adds.
+
+- **Mode:** unsupported. An applicable entry, from the block or the file, is `exclusion_unsupported`.
+- **Target:** none.
+- **Operators:** none.
+- **Why:** a GravityZone exclusion rule (`type: 2`) is a separate rule that acts on every detection rule, which opentide refuses to manage. Whether it can be limited to one custom rule is **(unverified)**; a criterion of `detection` has no documented negated group. Probe: create an exclusion rule with a `detection` filter on a test company.
+- **Goldens:** [bitdefender.yaml](../../fixtures/exclusions/compiled/bitdefender.yaml).
 
 ### Criteria catalogue
 
@@ -443,3 +453,4 @@ Fixtures:
 | 1.6 | 2026-12-13 | Drift read-back: the listing endpoint (`getCustomRulesList` with `type: 1`, every page, one listing per tenant per run), the not-found rule (absent from a complete listing is `missing`; a failed listing is `unreadable` or `not_reached`, never `missing`), the answer's members, `bitdefender::unchanged` as the verdict, and the disablement and deletion expectations ([drift](../drift.md) 1.4). Unverified: the list envelope, `-32002` on a list read, `targets` read as `companies`, tag order, the `automaticActions` setting names, whether `filters: []` is echoed. Fixtures synthetic. Schema id unchanged. |
 | 1.7 | 2026-12-21 | Pull-request staging: deploy adopts a rule it holds no binding for by the `opentide:<uuid>` tag it already sends, read from the `getCustomRulesList` listing drift uses (client-side exact match, one listing per tenant per run), with `bitdefender_rule_adopted`, `bitdefender_rule_duplicated`, and `bitdefender_rule_lookup_failed`; a name conflict and an unconfirmed create are settled by the marker; the inflight id record and `retire-staging`, which removes the closed change and deletes when the list empties. Matching is exact case on the whole tag, excluding ids bound to another rule uuid; the listing ends on `pagesCount`; a `-32002` binding is re-looked-up in every run. Replaces the rule that deploy never lists or finds a rule by tag. Second and third review rounds: `retire-staging` never writes a shard and deletes a binding whose list empties (no open or merged change holds it) after an ownership check (no shard, and no OTHER record's binding or `displaced`/`duplicates` entry, binds the id, and the rule read back carries this rule's marker; not found counts as deleted) and, on a tenant that accepts `RELEASE`, a release guard (it never deletes a rule the fetched default-branch tip holds that targets this platform and tenant); a binding that fails either check is removed and the rule left, logged `staging_retired` as left, and `staging_retire_failed` is only for a refused delete or an unreadable answer; a binding that still lists a merged change is kept; `staging_cleanup` deletes `displaced` and `duplicates` entries the same way (for `displaced` the marker requirement is skipped, the shard having proved ownership); lookups exclude ids listed in any record's `displaced` or `duplicates`. Request bodies and goldens unchanged ([RFC 0041](../../rfcs/0041-pull-request-staging.md), opentidehq/opentide#4228). Schema id unchanged. |
 | 1.8 | 2026-12-23 | [Pull-request staging](#pull-request-staging): an adopted rule of another kind is refused by the listed `subtype` before anything is written; an unreadable `subtype` leaves it to GravityZone's refusal. A failed request to an adopted rule keeps the adopted id and `bitdefender_rule_adopted`, on a name conflict too ([opentide#4323](https://github.com/opentidehq/opentide/issues/4323)). Schema id unchanged. |
+| 1.9 | 2026-12-23 | [Exclusions](#exclusions): unsupported ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |
