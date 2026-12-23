@@ -14,6 +14,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Pull-request staging: an adopted rule of another kind than the block is refused by the listed `subtype` before anything is written, and a failed request to an adopted rule keeps the adopted id and `bitdefender_rule_adopted` ([opentide#4323](https://github.com/opentidehq/opentide/issues/4323), [specs/platforms/bitdefender-1.0.md](specs/platforms/bitdefender-1.0.md)).
 
+## platform-sysdig 1.26, deployment-state 1.35
+
+- Erratum (opentidehq/opentide#4341): in a run that cannot persist state, a `DISABLEMENT` whose shard binding row 3c keeps and whose rule was renamed is not replaced by a create: after the name check the run sends no write, records nothing, leaves the shard's rule in its policies, and warns `deployment_state_shard_kept`. A marked rule of the new name, or the record's own rule, is adopted or updated and disabled; a rule of this change renamed again while disabled leaves its policies under its held name ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement), [specs/deployment-state.md](specs/deployment-state.md#deploy-decisions)).
+
 ## platform-harfanglab 1.27
 
 - Erratum, retiring a closed pull request (opentidehq/opentide#4423): a uuid-valued entry whose listing finds a marked file, on a `RELEASE` tenant where the tip deploys the rule as YARA, is left as production's copy and removed from the record with nothing deleted; any other marked file still fails `staging_retire_failed` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md)).

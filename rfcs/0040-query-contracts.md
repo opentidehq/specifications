@@ -1548,8 +1548,9 @@ blocks agree, and an existing rule never fails validation for lacking one.
     worker within the targets.
 14. How often a real rule stops a fold (a cyclic demand graph, several sliding widths in one condition),
     and whether those rules need more than a bound.
-15. Whether opentide reads ES|QL's `KQL()` strings with Elasticsearch's precedence, a fix that also
-    changes what `validate` reports for the 59 census rules that use it.
+15. How the query inside ES|QL's `KQL()` and `QSTR()` is parsed. opentide does not read it yet
+    ([opentide#4475](https://github.com/opentidehq/opentide/issues/4475)); `KQL()` needs Elasticsearch's
+    precedence, not Kibana's, and 59 census rules use it.
 16. How the e-graph's explanations record a conditional rewrite's side conditions for the checker.
 17. Which grammars a precedence table cannot state exactly (SPL's free-form command arguments,
     Lucene's implicit operators, KQL keywords that are also names), and whether the parse check gets
@@ -1585,7 +1586,7 @@ on a tenant.
 | Robustness | 1,193 rules against seven evasion classes; 440 evaded by a renamed binary; 3 of 4 sampled rename evasions and 4 of 5 caret evasions confirmed real by hand |
 | Behaviour | 13% to 39% of the rules in each SIEM corpus decide an alert from more than one event (13,800 rules across Elastic, Sentinel, Splunk, Chronicle, Panther, SigmaHQ and Falco) |
 | Long queries | 5,453 rules (SPL 2,261, ES\|QL 613, KQL 2,579) parsed after macro expansion; with summaries, the share keeping a node nothing can model is 1.6% in SPL, 1.8% in KQL and 3.9% in ES\|QL; 50 rules (0.9%) are truly opaque |
-| Language bench | every entry of the SPL, KQL, ES\|QL and EQL catalogs (1,616) and 677 entries of the other ten languages classified by how it lowers; weighted by real use, 90.2% exact and 0.15% opaque. It also found two gaps in opentide: ES\|QL's `KQL()` read with Kibana's precedence rather than Elasticsearch's, and catalog rows missing for several command options |
+| Language bench | every entry of the SPL, KQL, ES\|QL and EQL catalogs (1,616) and 677 entries of the other ten languages classified by how it lowers; weighted by real use, 90.2% exact and 0.15% opaque. It also found two gaps in opentide: the query inside ES\|QL's `KQL()` is never read ([opentide#4475](https://github.com/opentidehq/opentide/issues/4475)), and SPL's catalog has no rows for several commands' options ([opentide#4476](https://github.com/opentidehq/opentide/issues/4476)) |
 | 50 rules | contracts written for 50 public rules across all 14 platforms; with this language, a median contract of about 10 lines, 15% of its rule file (largest 19), estimated from the final rewrite; eight bugs in the public rules found by writing them |
 | Two long rules | Splunk's 246-line "HTTP Base64 Activity With JVM Errors" and Elastic's 144-line ES\|QL "Entra ID Sign-in Brute Force Attempted (Microsoft 365)" lowered by hand with no opaque node, with contracts of 24 and 18 lines and eight defects found |
 | Syntax | every formula and proof block in this RFC parses with `verus_syn` 0.0.0-2026-12-06-0432, once a keyword after a dot is written as a raw identifier |
