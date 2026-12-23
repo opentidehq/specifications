@@ -2,6 +2,14 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## validation 1.46
+
+- The S1QL OCSF value hint `s1ql_ocsf_value` joins [language diagnostics](specs/validation.md#language-diagnostics) ([s1ql-1.3](specs/languages/s1ql-1.0.md), [opentidehq/opentide#4191](https://github.com/opentidehq/opentide/issues/4191)). It is a hint: it never fails a run. No constraint code is added.
+
+## s1ql 1.3
+
+- An OCSF value hint, [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) ([opentidehq/opentide#4191](https://github.com/opentidehq/opentide/issues/4191), part of [opentidehq/opentide#4128](https://github.com/opentidehq/opentide/issues/4128)): `s1ql_ocsf_value` (27 stable `s1ql_*` diagnostics), a hint for a literal compared by `=`, `==`, `!=`, `in` or `in:anycase` with an OCSF id attribute (`severity_id`, `class_uid`, `actor.user.type_id`) that no event class's enum holds. A quoted number is the number; the caption of one number has that number suggested (`severity_id = 'High'` suggests `4`). The uids of an extension the OCSF catalogue does not hold (SentinelOne's alerts, `class_uid = 99602001`) and the name attributes (`class_name`, `severity`) are not checked. The OCSF catalogue holds the enums. Additive, so the file keeps its name and the schema id stays null.
+
 ## platform-harfanglab 1.25
 
 - Erratum, retiring a closed pull request (opentidehq/opentide#4423): a uuid-valued entry answered not found under both kinds is deleted only when the complete YARA listing holds no file with the rule's marker (none needed on a tenant with no YARA source); an unreadable listing is `staging_retire_failed`. The release guard protects a copy only when the tip's `harfanglab` block has the copy's kind ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md)).
