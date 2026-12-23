@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## deployment 1.20
+
+- Erratum (opentidehq/opentide#4582): a run that cannot persist state deletes nothing production may own on a tenant that accepts `RELEASE`: no `--prune` delete by any address (shard id, derived address, HarfangLab YARA file found by marker), and no `DELETION` of a derived address or of an unbound rule found by marker. Each is `skipped` with `deployment_state_shard_kept` and left to the production run; the change's own record binding by a vendor id is still deleted ([specs/deployment.md](specs/deployment.md#in-a-run-that-cannot-persist-state)).
+
 ## exclusions 1.0
 
 - New spec [specs/exclusions.md](specs/exclusions.md) from accepted [RFC 0025](rfcs/0025-exclusions-on-every-platform.md): one entry shape with five case-insensitive operators, in the rule's platform block or in `.opentide/configurations/exclusions.toml` (`exclusions.policy::1.0`), compiled per platform, with an end that deploy enforces and a nightly hygiene job that redeploys for it. What was applied is recorded in `.opentide/states/exclusions/<uuid>.json` (`exclusions.state::1.0`, [schema](schemas/exclusions.state.1.0.schema.json)). There is no exclusion object: the `specs/objects/exclusion-1.0.md` of [specifications#120](https://github.com/opentidehq/specifications/issues/120) is not added.
