@@ -1,0 +1,13 @@
+# The sunset is 31 days after the deprecation; at least 180 are required.
+name = "Deprecated with a short sunset"
+field = "vocabulary-deprecated-short-sunset"
+key = "name"
+
+[deprecated]
+since = "2026-10-13"
+sunset = "2026-11-13"
+reason = "Replaced."
+
+[[keys]]
+name = "Low"
+version = "1.0"

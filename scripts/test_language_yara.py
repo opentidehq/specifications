@@ -50,6 +50,7 @@ WARNINGS = [
     "yara_slow_pattern",
     "yara_entrypoint_deprecated",
     "yara_suspicious_expression",
+    "yara_engine_version",
     "yara_module_unconfirmed",
     "yara_meta_missing",
 ]
@@ -79,7 +80,7 @@ class SpecShapeTests(unittest.TestCase):
     def test_frontmatter_and_sections(self) -> None:
         text = _read(SPEC)
         self.assertIn("spec: language-yara", text)
-        self.assertIn('version: "1.6"', text)
+        self.assertIn('version: "1.7"', text)
         self.assertIn("status: normative", text)
         self.assertEqual(re.findall(r"^## (.+)$", text, flags=re.MULTILINE), SECTIONS)
 
@@ -119,7 +120,7 @@ class SpecShapeTests(unittest.TestCase):
         self.assertIn("`console`, `crx`, `cuckoo`, `dex`, `dotnet`, `elf`, `hash`, `lnk`, `macho`, `math`, `pe`, `string`, `time`, and `zip`", modules)
         self.assertEqual(sorted(YARA_MODULES), MODULES)
         self.assertIn("| `yara_x_syntax` | `refused` | `refused` |", text)
-        self.assertIn("| Confirmed modules | `pe`, `elf`, `math`, `hash`, `time` | `pe`, `elf`, `math`, `hash`, `time` |", text)
+        self.assertIn("| Confirmed modules | `pe`, `elf`, `math`, `hash`, `time` | `pe`, `elf`, `math`, `hash`, `time`, `dotnet`, `string`, `macho` |", text)
 
 
 class HarfangLabSpecTests(unittest.TestCase):
@@ -141,7 +142,7 @@ class HarfangLabSpecTests(unittest.TestCase):
 
     def test_version_and_constraints(self) -> None:
         text = _read(HARFANGLAB)
-        self.assertIn('version: "1.25"', text)
+        self.assertIn('version: "1.28"', text)
         deploy = text.split("### Deploy\n", 1)[1].split("\n#### Request bodies", 1)[0]
         # A Sigma rule is written at its uuid (a PUT answered 404 is a POST); a YARA file is adopted (opentide#4194).
         self.assertIn("a `PUT` the tenant answers 404 is followed by a `POST` to `<endpoint>`", deploy)
@@ -169,6 +170,40 @@ class HarfangLabSpecTests(unittest.TestCase):
         self.assertNotIn("- When both are present, deploy MUST publish `sigma`", text)
         self.assertIn("| `signature` | string | yes |", text)
 
+    def test_the_yara_questions_of_issue_68_are_answered(self) -> None:
+        """One table answers the engine, the modules, and empty `strings`, and agrees with yara-1.0's profile."""
+        profile = _read(HARFANGLAB).split("### YARA profile", 1)[1].split("\n### ", 1)[0]
+        rows = dict(re.findall(r"^\| ([^|`]*(?:`\w+`[^|`]*)*) \| (.+) \|$", profile, flags=re.MULTILINE))
+        engine = rows["The engine and version HarfangLab agents run"]
+        modules = rows["The modules `imports` may take"]
+        strings = rows["Whether `strings` may be empty"]
+        for version in ("4.5", "4.3", "4.2"):
+            self.assertIn(version, engine)
+        self.assertIn("`yara_engine_version`", engine)
+        self.assertIn("`yara_module_unconfirmed`", modules)
+        self.assertIn("`harfanglab_yara_import`", modules)
+        self.assertIn("`yara_parse_error`", strings)
+        self.assertIn("`can_validate` stays `false`", profile)
+        self.assertNotIn("does not document its YARA engine", _read(HARFANGLAB))
+        table = _read(SPEC).split("### Platform profiles", 1)[1]
+        (cell,) = re.findall(r"^\| Confirmed modules \| [^|]+ \| ([^|]+) \|$", table, flags=re.MULTILINE)
+        confirmed = re.findall(r"`(\w+)`", cell)
+        self.assertLessEqual(set(confirmed), set(YARA_MODULES))
+        for text, start, end in ((modules, "Eight are confirmed: ", ", the last three"), (profile, "and confirmed modules ", ".")):
+            listed = text.split(start, 1)[1].split(end, 1)[0]
+            self.assertEqual(re.findall(r"`(\w+)`", listed), confirmed)
+        for module in set(YARA_MODULES) - set(confirmed):
+            self.assertNotIn(f"`{module}`", modules)
+
+    def test_contexts_agree(self) -> None:
+        """validation's advisory lists the contexts the profile lists."""
+        profile = _read(HARFANGLAB).split("### YARA profile", 1)[1].split("\n### ", 1)[0]
+        listed = profile.split("a comma-joined list, without blanks, of ", 1)[1].split(" is the `harfanglab_yara_context`", 1)[0]
+        (row,) = [line for line in _read(ROOT / "specs" / "validation.md").splitlines() if line.startswith("| `harfanglab_yara_context` |")]
+        contexts = set(re.findall(r"`([\w.]+)`", listed))
+        self.assertEqual(contexts, {"file", "memory", "process", "thread", "file.pe", "file.elf", "file.macho", "file.pdf"})
+        self.assertEqual(set(re.findall(r"`([\w.]+)`", row.split("list of", 1)[1])), contexts)
+
     def test_platform_index(self) -> None:
         text = _read(ROOT / "specs" / "platforms" / "index.md")
         self.assertIn("| `harfanglab` | HarfangLab | yes* | **no**§ | no | Sigma or YARA |", text)
@@ -181,11 +216,11 @@ class HarfangLabSpecTests(unittest.TestCase):
         self.assertIn("## language-yara 1.0", _read(ROOT / "CHANGELOG.md"))
         self.assertIn("## language-yara 1.6", _read(ROOT / "CHANGELOG.md"))
         self.assertIn("[0020](0020-yara-x-reference-language.md)", _read(ROOT / "rfcs" / "README.md"))
-        self.assertIn("| YARA language | 1.6 |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| YARA language | 1.7 |", _read(ROOT / "SPECS.md"))
 
     def test_bitdefender_profile(self) -> None:
         text = _read(BITDEFENDER)
-        self.assertIn('version: "1.7"', text)
+        self.assertIn('version: "1.8"', text)
         profile = text.split("### YARA profile", 1)[1].split("###", 1)[0]
         self.assertIn("`yara_x_syntax: refused`", profile)
         self.assertNotIn("libyara4", profile)

@@ -1,6 +1,6 @@
 ---
 spec: metaschema-keywords
-version: "1.4"
+version: "1.5"
 schema_id: null
 status: normative
 supersedes: null
@@ -38,7 +38,7 @@ This spec is an **implementer contract** — it defines how JSON Schema is gener
 | Keyword | Value | Effect |
 |---------|-------|--------|
 | `tide.vocab` | string, bool, or list | Resolve vocabulary contract(s) to `enum` + `markdownEnumDescriptions` |
-| `tide.vocab.scoped` | boolean | Enable stage-scoped vocabulary filtering |
+| `tide.vocab.scoped` | boolean | Authored values are `<stage>::<key>`; derived from the bound vocabulary ([below](#where-scoping-comes-from)) |
 | `tide.vocab.stages` | string \| list | Filter vocabulary entries to matching stages |
 | `tide.vocab.hints.no-wrap` | boolean | Disable enum value wrapping in descriptions |
 
@@ -52,6 +52,16 @@ This spec is an **implementer contract** — it defines how JSON Schema is gener
 | `["att&ck::1.0", "custom"]` | Union of contracts (existing list semantics + versions) |
 
 When `tide.vocab` is `true`, the leaf field name is used as the vocabulary field identifier for pin lookup.
+
+#### Where scoping comes from
+
+A vocabulary declares its scoping once, with the top-level `scoped` of its file ([vocabularies/format.md](vocabularies/format.md#scoped-vocabularies)). `tide.vocab.scoped` is derived from it:
+
+- An implementation MUST set `tide.vocab.scoped` to `true` on exactly the fields bound to a vocabulary that declares `scoped = true`.
+- A field MUST NOT be scoped differently from its vocabulary, and an implementation MUST NOT infer scoping from the shape of the vocabulary's `stages`.
+- A consumer that does not generate schemas reads the same fact for each pinned field from `bindings` in [`vocabularies/index.json`](../vocabularies/index.json).
+
+No field uses `tide.vocab.stages`, and it has no form in the pin manifests. An RFC that needs to narrow a field to some stages defines one.
 
 #### Schema pin resolution
 
@@ -157,6 +167,7 @@ Threat schema `threat::1.0` pins `threat.killchain` to `killchain::1.0` via [sch
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.5 | 2026-12-23 | `tide.vocab.scoped` is derived from the bound vocabulary's `scoped`, never set by a field on its own or inferred from `stages` ([RFC 0009](../rfcs/0009-machine-readable-vocabulary-contract.md)). |
 | 1.4 | 2026-12-11 | `schemas/pins/falco.toml` is removed with the `falco::1.0` object family, withdrawn before any release ([RFC 0029](../rfcs/0029-falco-definitions.md) rewritten). |
 | 1.3 | 2026-12-11 | `schemas/pins/falco.toml`: the pin table of `falco::1.0` (draft, [RFC 0029](../rfcs/0029-falco-definitions.md)), `metadata.tlp` at `tlp::1.0`, as the other objects pin it. |
 | 1.2 | 2026-10-19 | `signal` model vocabulary for `objective::1.1` `reuse` ([RFC 0011](../rfcs/0011-signal-reuse.md)). The `objective` vocabulary bound to `detection_model` keeps listing objectives and all their signals. |

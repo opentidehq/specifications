@@ -70,6 +70,12 @@ description = "Physical access logs held by the facilities team"
 system = "sentinel_one"
 assets = ["Contoso identity provider"]
 
+# carbon_black_cloud takes no columns: its process search fields are the vendor's.
+[[logsources]]
+name = "Carbon Black sensors"
+description = "Process events of the Windows fleet"
+system = "carbon_black_cloud"
+
 [[detectors]]
 name = "Contoso native alerts"
 description = "Alerts raised by the Contoso console"

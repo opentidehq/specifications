@@ -2,13 +2,115 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
-## validation 1.46
+## validation 1.48
 
 - The S1QL OCSF value hint `s1ql_ocsf_value` joins [language diagnostics](specs/validation.md#language-diagnostics) ([s1ql-1.3](specs/languages/s1ql-1.0.md), [opentidehq/opentide#4191](https://github.com/opentidehq/opentide/issues/4191)). It is a hint: it never fails a run. No constraint code is added.
 
 ## s1ql 1.3
 
 - An OCSF value hint, [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) ([opentidehq/opentide#4191](https://github.com/opentidehq/opentide/issues/4191), part of [opentidehq/opentide#4128](https://github.com/opentidehq/opentide/issues/4128)): `s1ql_ocsf_value` (27 stable `s1ql_*` diagnostics), a hint for a literal compared by `=`, `==`, `!=`, `in` or `in:anycase` with an OCSF id attribute (`severity_id`, `class_uid`, `actor.user.type_id`) that no event class's enum holds. A quoted number is the number; the caption of one number has that number suggested (`severity_id = 'High'` suggests `4`). The uids of an extension the OCSF catalogue does not hold (SentinelOne's alerts, `class_uid = 99602001`) and the name attributes (`class_name`, `severity`) are not checked. The OCSF catalogue holds the enums. Additive, so the file keeps its name and the schema id stays null.
+
+## mir 1.0
+
+- New: the detection MIR, one small language that every detection query lowers to ([RFC 0045](rfcs/0045-detection-mir.md), [specs/mir.md](specs/mir.md)): values and traces, three-valued predicates, 22 plan nodes, the alert level, open values and boxes for what is not known, and provenance, lineage and position as three readings every consumer shares. Schema [`mir.1.0.schema.json`](schemas/mir.1.0.schema.json), fixtures in `fixtures/mir/`, and a reference evaluator, `scripts/mir_reference.py`. No rule file changes.
+
+## platform-harfanglab 1.28
+
+- Erratum, retiring a closed pull request (opentidehq/opentide#4445): the YARA release guard applies at a uuid address, so a marked `YaraFile/<uuid>/` that the tip deploys as YARA on a `RELEASE` tenant is left as production's, never deleted; a uuid-valued entry whose listing holds two or more marked files is `staging_retire_failed` with the entry kept ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md)).
+
+## platform-graylog 1.9
+
+- A token that may not read every event definition: before the lookup's listing, deploy reads an id no definition has, and only Graylog's own `404` lets it go on (`graylog_rule_lookup_failed` otherwise); `opentide doctor --live` makes the same read in place of the listing. `eventdefinitions:read` must be held on every definition ([specs/platforms/graylog-1.0.md](specs/platforms/graylog-1.0.md)).
+
+## platform-google-secops 1.9
+
+- A recorded rule gone: only Google's own not-found (a `404` with `NOT_FOUND` in the error envelope) to `get`, `get deployment`, `update text`, `update scope` or `update deployment` means the rule is gone; any other `404` (a proxy's page) fails the rule and keeps the binding, never a second create. Under `DISABLEMENT` a rule found gone is looked up by its marker even when its text did not compile ([opentide#4345](https://github.com/opentidehq/opentide/issues/4345), [specs/platforms/google-secops-1.0.md](specs/platforms/google-secops-1.0.md)).
+
+## platform-sentinel-one 1.7
+
+- Pull-request staging: a rule sits in the narrowest scope it holds an id of (`groupId`, else `siteId`, else `accountId`), so a rule in a group is never adopted, nor deleted by `retire-staging`, for a site- or account-scoped tenant ([opentide#4375](https://github.com/opentidehq/opentide/issues/4375), [specs/platforms/sentinel-one-1.0.md](specs/platforms/sentinel-one-1.0.md)).
+
+## platform-bitdefender 1.8
+
+- Pull-request staging: an adopted rule of another kind than the block is refused by the listed `subtype` before anything is written, and a failed request to an adopted rule keeps the adopted id and `bitdefender_rule_adopted` ([opentide#4323](https://github.com/opentidehq/opentide/issues/4323), [specs/platforms/bitdefender-1.0.md](specs/platforms/bitdefender-1.0.md)).
+
+## platform-sysdig 1.26, deployment-state 1.35
+
+- Erratum (opentidehq/opentide#4341): in a run that cannot persist state, a `DISABLEMENT` whose shard binding row 3c keeps and whose rule was renamed is not replaced by a create: after the name check the run sends no write, records nothing, leaves the shard's rule in its policies, and warns `deployment_state_shard_kept`. A marked rule of the new name, or the record's own rule, is adopted or updated and disabled; a rule of this change renamed again while disabled leaves its policies under its held name ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement), [specs/deployment-state.md](specs/deployment-state.md#deploy-decisions)).
+
+## platform-harfanglab 1.27
+
+- Erratum, retiring a closed pull request (opentidehq/opentide#4423): a uuid-valued entry whose listing finds a marked file, on a `RELEASE` tenant where the tip deploys the rule as YARA, is left as production's copy and removed from the record with nothing deleted; any other marked file still fails `staging_retire_failed` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md)).
+
+## deployment-state 1.34
+
+- Erratum (opentidehq/opentide#4383, #4474): `--json` `data.inflight_fold_failed` lists an inflight id record as `{object_uuid, code, message}` and a name-keyed record (Sysdig Falco or Splunk macros `<tenant>.json`) as `{record, code, message}`, `record` its workspace-relative path with `/` separators ([specs/deployment-state.md](specs/deployment-state.md#a-record-that-cannot-be-folded)).
+
+## deployment-state 1.33, platform-sysdig-falco 1.3, platform-splunk-macros 1.2
+
+- Erratum (opentidehq/opentide#4383), worded the same in all three: production treats an entry a name-keyed record names as the workspace's for a change not known to be closed (open, merged, or one the forge was not asked about); an entry whose listed changes the forge reports all closed is `retire-staging`'s, and production fails `*_name_taken` on it. The Sysdig Falco and Splunk macro binding checks are unchanged.
+
+## platform-microsoft-defender 1.11
+
+- Erratum (opentidehq/opentide#4435, #4436): a `404` is the rule missing only when its body is JSON whose `error.message` contains the rule id and not `/<id>`, case-insensitively; a route `404` echoing the path, or an HTML or non-JSON body, never is. The `DISABLEMENT` read and `PATCH` use the same test, and any other `404` there fails with the new `microsoft_defender_route_not_found` ([specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md)).
+
+## vocabulary-format 1.2, vocabulary-catalog 1.1, metaschema-keywords 1.5, versioning 1.2 (RFC 0009)
+
+Additive: no key, contract or pin changes. [RFC 0009](rfcs/0009-machine-readable-vocabulary-contract.md) is accepted ([#39](https://github.com/opentidehq/specifications/issues/39)).
+
+- **Scoping is declared.** `actors`, `chaining_relations`, `signal.entities` and `surface` set a top-level `scoped = true`: their authored values are `<stage>::<key>`. A consumer reads that key and no longer infers it from `[[stages]]` ([specs/vocabularies/format.md](specs/vocabularies/format.md#scoped-vocabularies), [specs/metaschema-keywords.md](specs/metaschema-keywords.md#where-scoping-comes-from)).
+- **`vocabularies/index.json`**, generated by `scripts/vocabulary_index.py`: each vocabulary's scoping, stages, contracts and counts, and under `bindings` each pinned field's contract and scoping for every object schema revision. A change to a vocabulary or a pin regenerates it.
+- **Deprecation in place.** A vocabulary may carry a `deprecated` table (`since`, `sunset`, `reason`, `replacement`). It is not deleted before its sunset, at least 180 days later, or while a schema revision pins it.
+- `scripts/validate.py` also fails when the catalogue disagrees with `vocabularies/`, when the index is stale, when a scoped vocabulary has a key without a declared stage, and when a vocabulary that is not deprecated has no keys.
+
+## deployment-state 1.32
+
+- `.opentide/inflight/` stays its own root and does not move under `.opentide/states/` ([specifications#31](https://github.com/opentidehq/specifications/issues/31)): pull and merge request jobs commit the first and never the second ([specs/deployment-state.md](specs/deployment-state.md#git-policy)). No path changes.
+
+## workspace 1.20
+
+- `.opentide/inflight/` is described with both its uses, the preview shards and the inflight id records ([specs/workspace.md](specs/workspace.md)).
+
+## language-sigma 1.6
+
+- [RFC 0036](rfcs/0036-sigma-language.md) is accepted, and [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) is normative. The [pySigma exceptions](specs/languages/sigma-1.0.md#the-pysigma-oracle) name every difference found beside pySigma 2.5.0, and an error now has four stated meanings. Spelled out as errors, since pySigma refuses them: a `cidr` network with host bits set (`10.0.0.1/8`), `.inf` and `.nan` as a field value, a `logsource` with no `category`, `product`, or `service`, a `related` entry without `id` or `type`, and a filter `condition` that is a list. No code is added.
+
+## platform-harfanglab 1.26
+
+- The three YARA questions of [specifications#68](https://github.com/opentidehq/specifications/issues/68) have [one table](specs/platforms/harfanglab-1.0.md#yara-profile), beside the Sigma ones: HarfangLab's agents run YARA 4.5, 4.3, or 4.2 ([opentidehq/opentide#4214](https://github.com/opentidehq/opentide/issues/4214)); eight confirmed modules ([opentidehq/opentide#4221](https://github.com/opentidehq/opentide/issues/4221)); `strings` is left out, never empty. `harfanglab_yara_context` takes `process`, `thread`, and `file.pdf` ([opentidehq/opentide#4211](https://github.com/opentidehq/opentide/issues/4211)). Schema id unchanged.
+
+## language-yara 1.7
+
+- [specs/languages/yara-1.0.md](specs/languages/yara-1.0.md#engine-versions): under the `harfanglab` profile, the new warning `yara_engine_version` for what YARA added after 4.2; `dotnet`, `string`, and `macho` confirmed; `pe.is_signed` and nine members of `pe.signatures[i]` are `yara_unknown_module_member` ([opentidehq/opentide#4213](https://github.com/opentidehq/opentide/issues/4213)); `filepath` is defined ([opentidehq/opentide#4212](https://github.com/opentidehq/opentide/issues/4212)). opentide's `development` already does all of it.
+
+## validation 1.47
+
+- `yara_engine_version` joins the YARA warnings of [language diagnostics](specs/validation.md#language-diagnostics), and the `harfanglab_yara_context` advisory lists `process`, `thread`, and `file.pdf`.
+
+## platform-crowdstrike 1.6
+
+- `query` is CQL, checked offline (22 `cql_*` codes, a correlation rule profile and a search profile). A Next-Gen SIEM query job is the reference; `--live` stays `supported: false`. The API gives a rule no repository or view, and `search-all` is the position taken, unverified. Custom IOA rules are outside `rule::1.0` and `rule::1.1` ([specs/platforms/crowdstrike-1.0.md](specs/platforms/crowdstrike-1.0.md), [specifications#69](https://github.com/opentidehq/specifications/issues/69)).
+- `response.procedure.searches[]` names the hunt languages of `crowdstrike` (CQL) and `carbon_black_cloud` (Lucene, a process search) in `rule::1.0` and `rule::1.1`, and the search fixtures hold a hunt of each. Clarification, no field change ([specs/objects/rule-1.1.md](specs/objects/rule-1.1.md)).
+
+## platform-carbon-black-cloud 1.9
+
+- The rule query and a hunt are one language, Lucene as a process search, in the engine's Carbon Black dialect, with its codes and checks ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md), [specifications#70](https://github.com/opentidehq/specifications/issues/70)).
+
+## platforms 1.29
+
+- CrowdStrike's detection language is CQL, checked offline; `--live` is unchanged ([specs/platforms/index.md](specs/platforms/index.md)).
+
+## validation 1.46
+
+- CrowdStrike CQL and Carbon Black Cloud Lucene are named among the languages checked offline, for rules and hunts ([specs/validation.md](specs/validation.md#query-validation)).
+
+## visibility 1.3
+
+- No Carbon Black dataset and no column types: the vendor defines the whole process search schema. `columns` on it already failed; a fixture now holds it ([specs/visibility.md](specs/visibility.md#column-types)).
+
+## Governance: tags
+
+- **`main` is tagged `spec-YYYY.MM.DD.N`** (#46): CI tags each push that passes the checks and changes `specs/`, `vocabularies/`, `schemas/`, `fixtures/` or `conformance.md`. A tag names a state an implementation can pin, not a version, and never moves ([GOVERNANCE.md](GOVERNANCE.md#tags)).
 
 ## platform-harfanglab 1.25
 
@@ -374,7 +476,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## threat 1.1
 
-- **Chaining relations are scoped: `<stage>::<relation>`, canonical `sequence::precedes`.** The project owner settled it ([opentide#4073](https://github.com/opentidehq/opentide/issues/4073), [specifications#219](https://github.com/opentidehq/specifications/pull/219)): `prefix::verb` is the one model of a staged vocabulary, as [format](specs/vocabularies/format.md#staged-vocabularies) says. [RFC 0009](rfcs/0009-machine-readable-vocabulary-contract.md) is amended: `chaining_relations` sets `scoped = true` with `actors`, `signal.entities` and `surface`, and no longer leaves `threat.chaining` bare. Because relation names are unique across stages, an implementation MAY also accept the bare relation as a shorthand; the scoped form is the canonical and suggested one.
+- **Chaining relations are scoped: `<stage>::<relation>`, canonical `sequence::precedes`.** The project owner settled it ([opentide#4073](https://github.com/opentidehq/opentide/issues/4073), [specifications#219](https://github.com/opentidehq/specifications/pull/219)): `prefix::verb` is the one model of a staged vocabulary, as [format](specs/vocabularies/format.md#scoped-vocabularies) says. [RFC 0009](rfcs/0009-machine-readable-vocabulary-contract.md) is amended: `chaining_relations` sets `scoped = true` with `actors`, `signal.entities` and `surface`, and no longer leaves `threat.chaining` bare. Because relation names are unique across stages, an implementation MAY also accept the bare relation as a shorthand; the scoped form is the canonical and suggested one.
 - **`preceeds` was a misspelling; the relation is `precedes`.** `vocabularies/chaining_relations.vocab.toml`: `precedes` is a new key at `version = "2.0"` and `preceeds` gets `removed = "2.0"` ([RFC 0003](rfcs/0003-per-key-vocabulary-versioning.md): a rename is a major contract). `chaining_relations::1.0` is unchanged; `chaining_relations::2.0` has `precedes` and not `preceeds`. "occuring" is "occurring" in the descriptions.
 - **[threat-1.1](specs/objects/threat-1.1.md) is a new schema revision** (`threat::1.1`): the same object as `threat::1.0` with `threat.chaining` pinned to `chaining_relations::2.0` in `schemas/pins/threat.toml`; every other pin is equal. A published revision's pin never moves, so `threat::1.0` keeps `chaining_relations::1.0` and stays normative. Implementations SHOULD keep accepting `preceeds` and `sequence::preceeds` on `threat::1.0` with a deprecation warning that names `sequence::precedes`, so workspaces written against 1.0 keep validating; on `threat::1.1` they are reported with that replacement.
 - `scripts/object_fixtures.py` checks `threat.chaining` against the contract the schema pins (`chaining_relation_unknown`); new fixtures `valid/threat-1.1.yaml`, `valid/threat-chaining-bare.yaml`, `valid/threat-chaining-preceeds-1.0.yaml`, `invalid/threat-chaining-preceeds-1.1.yaml`, `invalid/threat-chaining-wrong-stage.yaml`.
@@ -775,6 +877,7 @@ Clarifications found by the implementation review of opentide#3687 (the simulato
 ## validation 1.28
 
 - Validation checks `backtest.toml` and reports the `backtest_*` codes.
+
 ## drift 1.6
 
 - Read-back conformance fixtures for every platform with a read-back are in `fixtures/drift/<platform>/` (synthetic, copied from opentide at a named commit, with the three Sysdig kinds).
