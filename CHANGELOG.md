@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-harfanglab 1.24
+
+- Erratum, retiring a closed pull request for YARA files: exact recorded id, never trimmed; a `200` that is not that file is `staging_retire_failed`, entry kept; the marker is required (a signature without one is left; `displaced` skips it); the release guard keeps a YARA file the tip deploys to the tenant, `duplicates` entries included; a stored YARA id folds into the shard, never `duplicates` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md)).
+
 ## platform-sysdig 1.23
 
 - Erratum, Retire one rule and the inflight-record retire: another non-tuning rule of the name with a different id, custom or Sysdig's own, fails the retire before any policy is left (`sysdig_rule_name_taken`; `staging_retire_failed` in retire-staging), entry kept, nothing written. Retire-staging's rule read must carry a non-empty `name`, a `details` object and a `tags` array, and a read `404` counts as deleted only when the rule-name lookup answers a list without the id; a lookup that lists it or fails is `staging_retire_failed` ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md)).
