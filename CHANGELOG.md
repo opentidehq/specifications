@@ -2,6 +2,22 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-elastic 1.9
+
+- Erratum, retiring a closed pull request ([specs/platforms/elastic-1.0.md](specs/platforms/elastic-1.0.md)): a `200` read must be that rule (`rule_id` equal to the recorded id, `tags` an array); any other answer, or one that does not read, is `staging_retire_failed` with the binding kept.
+
+## platform-carbon-black-cloud 1.7
+
+- Erratum, retiring a closed pull request ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md)): a watchlist listing and each report must read as their shapes (a report's `id` the one requested, `iocs_v2` an array of objects with an `id`), and two or more reports holding the recorded IOC fail too; any other answer, or one that does not read, is `staging_retire_failed` with the binding kept.
+
+## platform-splunk 1.7
+
+- Erratum, retiring a closed pull request ([specs/platforms/splunk-1.0.md](specs/platforms/splunk-1.0.md)): a `200` read must be that saved search (one `entry` item named the recorded name, with a `content` object); any other answer, or one that does not read, is `staging_retire_failed` with the binding kept.
+
+## platform-sentinel 1.7
+
+- Erratum, retiring a closed pull request ([specs/platforms/sentinel-1.0.md](specs/platforms/sentinel-1.0.md)): a `2xx` read must be that rule (a JSON object with a string `kind`, and a `name` equal to the recorded id when answered); any other answer, or one that does not read, is `staging_retire_failed` with the binding kept.
+
 ## platform-sysdig 1.23
 
 - Erratum, Retire one rule and the inflight-record retire: another non-tuning rule of the name with a different id, custom or Sysdig's own, fails the retire before any policy is left (`sysdig_rule_name_taken`; `staging_retire_failed` in retire-staging), entry kept, nothing written. Retire-staging's rule read must carry a non-empty `name`, a `details` object and a `tags` array, and a read `404` counts as deleted only when the rule-name lookup answers a list without the id; a lookup that lists it or fails is `staging_retire_failed` ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md)).
