@@ -1,0 +1,67 @@
+{
+  "about": "a written list costs nothing",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "join",
+        "kind": "anti",
+        "left": {
+          "node": "ref",
+          "plan": "changes"
+        },
+        "right": {
+          "node": "filter",
+          "input": {
+            "node": "ref",
+            "plan": "changes"
+          },
+          "where": {
+            "test": {
+              "field": "old"
+            },
+            "op": "eq",
+            "values": [
+              {
+                "const": true
+              }
+            ],
+            "missing": false
+          }
+        },
+        "on": [
+          [
+            {
+              "field": "u"
+            },
+            {
+              "field": "u"
+            }
+          ]
+        ],
+        "missing_key": "drop"
+      },
+      "changes": {
+        "node": "values",
+        "columns": [
+          "u",
+          "old"
+        ],
+        "rows": [
+          [
+            {
+              "const": "x"
+            },
+            {
+              "const": true
+            }
+          ]
+        ]
+      }
+    },
+    "alert": null
+  },
+  "expect": []
+}

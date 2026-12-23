@@ -1,6 +1,6 @@
 ---
 spec: platform-splunk
-version: "2.2"
+version: "2.3"
 schema_id: platform::splunk::2.0
 status: normative
 supersedes: null
@@ -519,7 +519,7 @@ As for 1.0. Offline, the SPL engine checks `query` with its macros expanded, and
 
 How [drift](../drift.md) reads a rule back. It only reads.
 
-- **Endpoint.** [The lookup](#finding-the-saved-search), then the settings of the saved search under the block's name. A rule expected absent is `lingering` when the lookup finds any.
+- **Endpoint.** [The lookup](#finding-the-saved-search), then the settings of the saved search under the block's name. A rule expected absent is `lingering` when the lookup finds any. When a deploy verifies its own delete, a saved search that run left and reported (`deployment_state_shard_kept`, `splunk_renamed_search_kept`) is not counted ([deployment](../deployment.md#deploy-verification) 1.22).
 - **Verdict.** Every setting the dry run sends equals the held one. Since every owned setting is sent, there is no table of omitted settings, and no `alert_actions` read.
 - **Comparison.** As text, booleans as `1` and `0`, an absent setting as empty. `actions` is a set. Of `action.correlationsearch.metadata`, only the two keys deploy sends are compared, because Enterprise Security adds its own (documented, not seen live). A text setting sent as one of the words Splunk stores as a boolean (`yes`, `True`) equals its `1` or `0`, as in [splunk-1.0](splunk-1.0.md#drift-read-back).
 - **Left to the tenant.** Settings opentide never sends, an `advanced` key or a tenant-scope parameter the block no longer writes, and the parameters of an action no longer in `actions`, which stay stored and do nothing.
@@ -585,3 +585,4 @@ configurations:
 | 2.0 | 2026-12-23 | Initial spec of `platform::splunk::2.0` ([RFC 0030](../../rfcs/0030-splunk-2.0-saved-searches.md), [specifications#151](https://github.com/opentidehq/specifications/issues/151)), beside 1.0, which stays normative. Finding-based detections are reserved. |
 | 2.1 | 2026-12-23 | [Exclusions](#exclusions): inline, one `search NOT (…)` stage after `query`, the one value the block alone does not decide ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). `schema_id` unchanged. |
 | 2.2 | 2026-12-23 | Erratum, [pull-request staging](#pull-request-staging) ([opentidehq/opentide#4587](https://github.com/opentidehq/opentide/issues/4587)): a pull-request run's rename cleanup deletes nothing on a tenant that accepts `RELEASE`, and on a `PREVIEW`-only tenant only the name the record binding holds for this change alone, as in splunk-1.0 1.10. |
+| 2.3 | 2026-12-23 | Erratum, [drift read-back](#drift-read-back) ([opentidehq/opentide#4594](https://github.com/opentidehq/opentide/issues/4594)): a deploy that verifies its own delete does not count a saved search it left on purpose and reported, as in splunk-1.0 1.11. |

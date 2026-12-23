@@ -1,0 +1,37 @@
+{
+  "about": "the first suffix matches all the second does",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "filter",
+        "input": {
+          "node": "source",
+          "name": "events"
+        },
+        "where": {
+          "test": {
+            "field": "host"
+          },
+          "op": "suffix",
+          "values": [
+            {
+              "const": "cloudflare.com"
+            },
+            {
+              "const": "tryCloudflare.com"
+            }
+          ],
+          "missing": false,
+          "case": "ascii"
+        }
+      }
+    },
+    "alert": null
+  },
+  "expect": [
+    "value_covered"
+  ]
+}

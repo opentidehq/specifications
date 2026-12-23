@@ -1,0 +1,24 @@
+{
+  "about": "a built-in delay that covers the declared one",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "source",
+        "name": "events"
+      }
+    },
+    "alert": {
+      "schedule": {
+        "every": "1h",
+        "lookback": "1h",
+        "delay": "20m"
+      },
+      "unit": "run"
+    }
+  },
+  "arrival": "20m",
+  "expect": []
+}

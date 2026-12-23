@@ -1,0 +1,31 @@
+# The documentation page of case_folded_compare (specs/linting.md, "Pages").
+code = "case_folded_compare"
+title = "Lower-casing a column to compare it"
+why = "A case change on a column is worked out for every row, and an index on the column no longer helps."
+how = "A test with `eq`, `prefix`, `suffix`, `contains` or `word` whose tested term is `lower` or `upper` of a plain field, written in the query, and whose values are ASCII constants already in that case. Report only where the language's profile lists a form of that operator that ignores case, and name it."
+fix = "Use the operator that ignores case: `=~` or `in~` in KQL."
+ignore = "The column can hold letters outside A to Z that fold to a plain letter, and the difference matters."
+
+[[finds]]
+language = "kql"
+note = "Every row is lower-cased first."
+text = '''
+Alerts
+| where tolower(Severity) in ("critical", "high")
+'''
+
+[[accepts]]
+language = "kql"
+note = "Same rows, and the index can be used."
+text = '''
+Alerts
+| where Severity in~ ("critical", "high")
+'''
+
+[[evidence]]
+corpus = "Azure/Azure-Sentinel"
+rules = 2567
+hits = 26
+read = 20
+real = 20
+note = "All could use =~ or in~ with the same result."

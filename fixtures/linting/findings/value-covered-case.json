@@ -1,0 +1,35 @@
+{
+  "about": "exact case keeps them apart",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "filter",
+        "input": {
+          "node": "source",
+          "name": "events"
+        },
+        "where": {
+          "test": {
+            "field": "script"
+          },
+          "op": "contains",
+          "values": [
+            {
+              "const": "openprocess"
+            },
+            {
+              "const": "OpenProcessToken"
+            }
+          ],
+          "missing": false,
+          "case": "exact"
+        }
+      }
+    },
+    "alert": null
+  },
+  "expect": []
+}

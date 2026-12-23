@@ -1,0 +1,45 @@
+# The documentation page of join_drops_rows (specs/linting.md, "Pages").
+code = "join_drops_rows"
+title = "Join keeps one row per key"
+why = "KQL's join without a kind keeps one left row per key. Five sign-ins by one user become one, and a count after the join is wrong."
+how = "A `join` whose left input is a `keep` of one row (`n` is 1, with `from: default`) per the join's own left keys. The query did not write that, the language did. Nothing is reported when the `keep` reads a `group` whose keys are among those keys, or another `keep` of one row per those keys, because the left side is already unique."
+fix = "Write the kind you mean, usually `kind=inner`."
+ignore = "One row per key is what you want. Then write `kind=innerunique`, which also says so."
+sources = ["https://learn.microsoft.com/en-us/kusto/query/join-operator"]
+
+[[finds]]
+language = "kql"
+note = "Repeated logins by one user count once."
+text = '''
+Logins
+| where Action == "Log in"
+| join (Failures) on User
+| summarize count() by User
+'''
+
+[[accepts]]
+language = "kql"
+note = "Every login is kept."
+text = '''
+Logins
+| where Action == "Log in"
+| join kind=inner (Failures) on User
+| summarize count() by User
+'''
+
+[[accepts]]
+language = "kql"
+note = "The left side already has one row per user."
+text = '''
+Logins
+| summarize n = count() by User
+| join (Failures) on User
+'''
+
+[[evidence]]
+corpus = "Azure/Azure-Sentinel"
+rules = 2567
+hits = 71
+read = 20
+real = 8
+note = "Rules that leave the kind out. In 12 of 20 the left side was already unique, which the MIR can tell and this search could not."
