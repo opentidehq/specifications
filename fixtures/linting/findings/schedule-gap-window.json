@@ -1,0 +1,24 @@
+{
+  "about": "five minutes read every hour",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "source",
+        "name": "events"
+      }
+    },
+    "alert": {
+      "schedule": {
+        "every": "1h",
+        "lookback": "5m"
+      },
+      "unit": "run"
+    }
+  },
+  "expect": [
+    "schedule_gap"
+  ]
+}

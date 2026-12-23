@@ -1,0 +1,23 @@
+{
+  "about": "a snap that does not divide the look-back is not judged",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "source",
+        "name": "events"
+      }
+    },
+    "alert": {
+      "schedule": {
+        "every": "1h",
+        "lookback": "30m30s",
+        "snap": "1m"
+      },
+      "unit": "run"
+    }
+  },
+  "expect": []
+}

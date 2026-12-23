@@ -1,0 +1,32 @@
+# The documentation page of query_dead_branch (specs/linting.md, "Pages").
+code = "query_dead_branch"
+title = "Part of the query can never match"
+why = "Two conditions rule each other out, so a branch, a value or a search adds nothing. The rule looks broader than it is."
+how = "For each branch, value and exclusion, combine the conditions a row has to pass there, on one column that holds one value (RFC 0044, section 2) or on time. Report when nothing is left, or when removing the part changes no row. When no branch is left, the finding is `query_never_matches`. A list value that another covers is `value_covered`."
+fix = "Correct the condition that cannot be met, or remove the branch."
+ignore = "The branch waits for a field that a later product version adds."
+
+[[finds]]
+language = "kql"
+note = "The second half can never be true."
+text = '''
+Events
+| where EventID in (4624, 4625)
+| where EventID == 4624 or (EventID == 4688 and Account == "svc")
+'''
+
+[[accepts]]
+language = "kql"
+note = "Both halves can match."
+text = '''
+Events
+| where EventID in (4624, 4688)
+| where EventID == 4624 or (EventID == 4688 and Account == "svc")
+'''
+
+[[evidence]]
+corpus = "Azure/Azure-Sentinel"
+rules = 2567
+read = 1
+real = 1
+note = "Not counted. One example was found while reading other samples, so it starts at info."

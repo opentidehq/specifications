@@ -1,0 +1,36 @@
+{
+  "about": "with match all, the longer value is the one that counts",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "filter",
+        "input": {
+          "node": "source",
+          "name": "events"
+        },
+        "where": {
+          "test": {
+            "field": "cmd"
+          },
+          "op": "contains",
+          "values": [
+            {
+              "const": "open"
+            },
+            {
+              "const": "openprocess"
+            }
+          ],
+          "case": "simple",
+          "missing": false,
+          "match": "all"
+        }
+      }
+    },
+    "alert": null
+  },
+  "expect": []
+}
