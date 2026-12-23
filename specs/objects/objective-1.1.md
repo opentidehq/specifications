@@ -138,6 +138,7 @@ Completion of `reuse` uses the `signal` model vocabulary ([metaschema-keywords.m
 - [metadata.md](../metadata.md) — shared metadata. `metadata.version` is the instance content version and does not select this schema.
 - [threat-1.0.md](threat-1.0.md) — referenced by `objective.threats`. Indirect coverage surfaces those threats as partial, via the shared signals.
 - [rule-1.0.md](rule-1.0.md) — `detection_model` is the direct objective, or a signal and its owning objective. Indirect objectives are derived from `reuse`.
+- [rule-2.0.md](rule-2.0.md#signals): `rule.signals` lists several objectives and signals. S is their union, every objective reached is direct, and the rest of the coverage walk here is unchanged.
 - [validation.md](../validation.md) — binding codes
 - [sharing/misp-1.0.md](../sharing/misp-1.0.md) — `opentide-relation` includes the owner UUID of each bound signal
 - Vocabularies: `detection.composition`, `detection.types`, `detection.methodology`, `signal.entities`, `alert_severity`, `att&ck`, `tlp`. The `signal` completion set is a model vocabulary, not a file under `vocabularies/`.
@@ -196,6 +197,7 @@ A rule with `detection_model` pointing at this objective covers it directly, and
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.1 | 2026-12-23 | Relationships: [`rule::2.0`](rule-2.0.md) lists several entries in `rule.signals`. No change of this revision ([RFC 0012](../../rfcs/0012-rule-document-shape.md), [specifications#24](https://github.com/opentidehq/specifications/issues/24)). |
 | 1.1 | 2026-12-19 | Clarified: a UUID comparison folds ASCII case only and never trims; a padded reference or binding names nothing ([opentide#4071](https://github.com/opentidehq/opentide/issues/4071)). No field change. |
 | 1.1 | 2026-12-13 | Normative: [RFC 0011](../../rfcs/0011-signal-reuse.md) accepted. A dangling binding is `invalid_ref` and a repeated identifier is `duplicate_id` at `objective.signals[i].uuid` or `metadata.uuid` (the draft's `unresolved_signal` and `duplicate_signal_uuid` never shipped). Index order; `self_signal` means the objective also defines the UUID. One code per binding entry, in a fixed order; a definition's codes are independent; every UUID comparison ignores case; on 1.1 a definition's `uuid` must be UUIDv4 and its `parent` must be in the library; narrow and inflight resolution; editor and migration requirements. The library is the first occurrence of each definition UUID; a later duplicate adds nothing. No top-level `composition`. Workspace fixtures [fixtures/cross-object/signal-reuse/](../../fixtures/cross-object/signal-reuse/). |
 | 1.1 | 2026-11-02 | `signals[].data.logsources` names log sources as [visibility.md](../visibility.md#signal-references) defines them: a log source's name is its dataset. No field change. |

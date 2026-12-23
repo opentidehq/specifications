@@ -1,0 +1,21 @@
+# Expected code: splunk_action_unknown
+# A misspelled action, which Splunk stores without a word (V4).
+name: Splunk 2.0 unknown action
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000502
+  schema: rule::1.1
+  version: 1
+  created: "2026-12-23"
+  modified: "2026-12-23"
+  tlp: clear
+description: A Splunk 2.0 block that validation refuses.
+status: STAGING
+severity: Low
+configurations:
+  splunk:
+    schema: platform::splunk::2.0
+    enabled: true
+    status: STAGING
+    query: index=main sourcetype=WinEventLog EventCode=4688
+    actions:
+      soar_tiket: {}

@@ -1,0 +1,54 @@
+# Every 1.x field that has a place in rule::2.0, and those that have none.
+name: LSASS memory read by an unsigned process
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000501
+  schema: rule::1.0
+  version: 4
+  created: "2026-01-12"
+  modified: "2026-11-20"
+  tlp: amber
+  author: Detection Engineering
+  contributors: [Threat Hunting]
+description: |
+  An unsigned process opens a handle to lsass.exe.  # not a comment
+status: STAGING
+severity: Critical # the root severity, which nothing deploys
+techniques: [T1003.001]
+detection_model: 00000000-0000-4000-8099-000000000001
+file: rules/lsass.yaml
+response:
+  alert_severity: High
+  responders: soc-l2
+  playbook: https://playbooks.example.org/credential-theft
+  procedure:
+    analysis: |
+      Rule out backup agents first.
+    containment: |
+      Isolate the host.
+    searches:
+      - purpose: |
+          Where else did
+          the binary run?
+        system: microsoft_defender
+        query: |
+          DeviceProcessEvents
+          | where SHA256 == "<hash>"
+      - purpose: Where else did the binary run?
+        system: elastic
+        language: kuery
+        query: 'process.hash.sha256 : "<hash>"'
+configurations:
+  sentinel:
+    enabled: true
+    schema: sentinel::2.4
+    status: PRODUCTION
+    contributors: [Threat Hunting, Cloud Detection]
+    # the vendor's sample query, narrowed
+    query: |
+      DeviceEvents
+      | where ActionType == "OpenProcessApiCall"
+    scheduling: { frequency: PT1H, lookback: PT2H }
+  splunk:
+    enabled: false
+    status: DEVELOPMENT
+    query: index=edr EventCode=10 TargetImage="*lsass.exe"

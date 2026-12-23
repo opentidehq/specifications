@@ -1,0 +1,30 @@
+name: Remote logon
+metadata:
+  uuid: 00000000-0000-4000-8002-000000000302
+  schema: objective::1.1
+  version: 1
+  created: "2026-12-23"
+  modified: "2026-12-23"
+  tlp: clear
+  author: Detection Engineering
+objective:
+  description: Objective of the rule::2.0 signal fixtures.
+  priority: High
+  type: Threat
+  threats: [00000000-0000-4000-8001-000000000302]
+  mitre_attack: [T1021.002]
+  composition:
+    strategy: synergetic
+    description: Compose the signals
+  signals:
+    - name: Logon from a new host
+      uuid: 00000000-0000-4000-8099-000000000303
+      description: Signal of the rule::2.0 signal fixtures.
+      severity: High
+      methodology: analytics
+      entities: ["Host::Process"]
+      data:
+        availability: Complete
+        requirements: Process events
+      effort: 1
+    - reuse: 00000000-0000-4000-8099-000000000301

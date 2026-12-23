@@ -1,0 +1,65 @@
+# Analysis searches in several query languages. The last step is a question no search answers.
+name: Sign-in from two countries within an hour
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000204
+  schema: rule::2.0
+  version: 1
+  created: "2026-12-23"
+  modified: "2026-12-23"
+  tlp: clear
+  author: Detection Engineering
+rule:
+  description: |
+    One account signs in from two countries within an hour.
+  mitre_attack: [T1078.004]
+  fidelity:
+    false_positives:
+      - name: Corporate VPN
+        frequency: common
+        identify: One of the addresses is an egress address of the VPN.
+        platforms: [splunk]
+  analysis:
+    steps:
+      - question: Where did the account sign in from today?
+        searches:
+          - name: Sign-ins by country (Splunk)
+            platform: splunk
+            parameters:
+              account: Cloud::Account
+            window: { before: P1D, after: PT1H }
+            query: |
+              index=azure sourcetype=azure:signin user={{account}}
+              | stats count by src_ip, Country
+          - name: Sign-ins by country (Elastic)
+            platform: elastic
+            language: esql
+            parameters:
+              account: Cloud::Account
+            window: { before: P1D }
+            query: |
+              FROM logs-azure.signinlogs-*
+              | WHERE user.name == {{ account }}
+              | STATS count = COUNT(*) BY source.geo.country_iso_code
+          - name: Sign-ins of the account (Exabeam)
+            platform: exabeam
+            parameters:
+              account: Cloud::Account
+            query: |
+              activity_type:"app-login" AND user:{{account}}
+        verdicts:
+          benign: One of the addresses belongs to the corporate VPN.
+          suspicious: Neither address was seen for this account before.
+        false_positive: Corporate VPN
+      - question: Which rules of the tenant changed the account's risk?
+        guide: Look for other alerts on the account in the same day.
+        searches:
+          - name: All alerts of the day
+            platform: sentinel
+            query: |
+              SecurityAlert
+              | summarize count() by AlertName, AlertSeverity
+      - question: Does the account's owner confirm the travel?
+        guide: Ask through a channel the account does not control.
+        verdicts:
+          benign: The owner confirms both sign-ins.
+          malicious: The owner does not know one of them.

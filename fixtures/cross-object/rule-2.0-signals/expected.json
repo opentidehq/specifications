@@ -1,0 +1,129 @@
+{
+  "_comment": "Expected results for this directory, written by hand from specs/objects/rule-2.0.md. UUIDs are lowercase. Lists that are sets are in ascending order; `techniques` is in the order the spec gives. `enabled_platforms` is an input: the platforms each workspace enables.",
+  "enabled_platforms": [
+    "sentinel"
+  ],
+  "valid": {
+    "diagnostics": [],
+    "rules": {
+      "00000000-0000-4000-8003-000000000301": {
+        "direct": [
+          {
+            "objective": "00000000-0000-4000-8002-000000000301",
+            "signals": [
+              "00000000-0000-4000-8099-000000000301"
+            ]
+          },
+          {
+            "objective": "00000000-0000-4000-8002-000000000303",
+            "signals": null
+          }
+        ],
+        "indirect": [
+          {
+            "objective": "00000000-0000-4000-8002-000000000302",
+            "reason": "shares",
+            "via": [
+              "00000000-0000-4000-8099-000000000301"
+            ]
+          }
+        ],
+        "techniques": [
+          "T1003.001",
+          "T1003",
+          "T1555"
+        ],
+        "open_blind_spots": []
+      },
+      "00000000-0000-4000-8003-000000000302": {
+        "direct": [
+          {
+            "objective": "00000000-0000-4000-8002-000000000302",
+            "signals": null
+          }
+        ],
+        "indirect": [
+          {
+            "objective": "00000000-0000-4000-8002-000000000301",
+            "reason": "owns",
+            "via": [
+              "00000000-0000-4000-8099-000000000301"
+            ]
+          }
+        ],
+        "techniques": [
+          "T1021.006"
+        ],
+        "open_blind_spots": []
+      },
+      "00000000-0000-4000-8003-000000000303": {
+        "direct": [],
+        "indirect": [],
+        "techniques": [],
+        "open_blind_spots": []
+      },
+      "00000000-0000-4000-8003-000000000304": {
+        "direct": [
+          {
+            "objective": "00000000-0000-4000-8002-000000000302",
+            "signals": [
+              "00000000-0000-4000-8099-000000000303"
+            ]
+          }
+        ],
+        "indirect": [],
+        "techniques": [
+          "T1021.002",
+          "T1021"
+        ],
+        "open_blind_spots": [
+          "Logon outside the collection window"
+        ]
+      }
+    }
+  },
+  "invalid": {
+    "diagnostics": [
+      {
+        "file": "rules/dangling.yaml",
+        "path": "rule.fidelity.blind_spots[0].covered_by[0]",
+        "code": "invalid_ref"
+      },
+      {
+        "file": "rules/dangling.yaml",
+        "path": "rule.fidelity.blind_spots[0].covered_by[1]",
+        "code": "invalid_ref"
+      },
+      {
+        "file": "rules/dangling.yaml",
+        "path": "rule.fidelity.blind_spots[0].covered_by[2]",
+        "code": "invalid_ref"
+      },
+      {
+        "file": "rules/dangling.yaml",
+        "path": "rule.signals[0]",
+        "code": "invalid_ref"
+      },
+      {
+        "file": "rules/dangling.yaml",
+        "path": "rule.signals[1]",
+        "code": "invalid_ref"
+      },
+      {
+        "file": "rules/dangling.yaml",
+        "path": "rule.signals[2]",
+        "code": "invalid_ref"
+      },
+      {
+        "file": "rules/redundant-signal.yaml",
+        "path": "rule.analysis.steps[0].searches[0].platform",
+        "code": "search_platform_not_enabled"
+      },
+      {
+        "file": "rules/redundant-signal.yaml",
+        "path": "rule.signals[0]",
+        "code": "signal_covered_by_objective"
+      }
+    ]
+  }
+}

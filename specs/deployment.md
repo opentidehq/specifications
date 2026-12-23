@@ -1,6 +1,6 @@
 ---
 spec: deployment
-version: "1.17"
+version: "1.18"
 schema_id: null
 status: normative
 supersedes: null
@@ -133,7 +133,7 @@ A **retirable rule** is a rule that `opentide deploy` deployed earlier, whose ob
 | Sentinel | Delete of the analytics rule named by the UUID |
 | Elastic | Delete of the detection rule whose `rule_id` is the UUID |
 | HarfangLab | A Sigma rule: delete of the UUID at the `SigmaRule` endpoint. A YARA file with an orphan binding: the first row. A YARA file whose deleted rule file has no binding: looked up by its marker and deleted when found ([harfanglab-1.0](platforms/harfanglab-1.0.md#yara-files)); never `skipped` as already gone while nothing proves it |
-| Splunk | Delete of the saved search named after the deleted file's `name`, then of every saved search of the app whose description ends `opentide rule <uuid>` |
+| Splunk | 1.0: delete of the saved search named after the deleted file's `name`, then of every saved search of the app whose description ends `opentide rule <uuid>`. 2.0: delete of every saved search the UUID lookup finds ([splunk-2.0](platforms/splunk-2.0.md#finding-the-saved-search)). The deleted file's block says which |
 | Carbon Black Cloud | Not supported: the row is `skipped`; the report is removed from the watchlist by hand |
 
 A delete the tenant answers with HTTP 404, where the connector reports the status, is `skipped` ("already gone from the tenant") and its binding is forgotten. A rule deleted from the diff on a platform that keeps ids, with no binding for that platform, is neither sent nor reported (the binding is the only proof; this is not `external_id_missing`). A HarfangLab YARA file is the exception, whatever status its deleted block had, `DISABLEMENT` included: with no binding it is looked up by its marker, and the one file found is deleted by its id; nothing is created or disabled, and no file found is `external_id_missing`, never already gone. With a binding it is deleted by the recorded id, and a 404 there forgets the binding only once the file is [proven gone](platforms/harfanglab-1.0.md#yara-files). On a tenant with no YARA source no `DELETE` is sent, by either route: the retirement fails and any binding is kept.
@@ -275,3 +275,4 @@ Default rule status in fixtures: `STAGING` — see [fixtures/valid/rule-1.0.yaml
 | 1.15 | 2026-12-21 | Creates on a platform that keeps vendor ids look the rule up by its opentide marker first and adopt a match, in every run; pull or merge request runs keep ids in the inflight id record, so staging tenants take creates on every platform ([deployment-state](deployment-state.md#adoption) 1.21, [RFC 0041](../rfcs/0041-pull-request-staging.md), opentidehq/opentide#4228). |
 | 1.16 | 2026-12-22 | HarfangLab YARA files keep their tenant-assigned id in deployment state: retired by that id, or, with no binding, by the marker lookup ([harfanglab-1.0](platforms/harfanglab-1.0.md#yara-files) 1.18, [RFC 0042](../rfcs/0042-harfanglab-sources-and-yara-ids.md)); a Sigma rule is retired by its uuid. |
 | 1.17 | 2026-12-23 | Summary and Relationships: point to the draft [release](release.md) spec of [RFC 0039](../rfcs/0039-environments-and-reconciled-releases.md), which proposes replacing statuses, strategies and promotion. No change to the requirements. |
+| 1.18 | 2026-12-23 | Retiring a deleted rule with a `platform::splunk::2.0` block finds its saved searches by UUID ([splunk-2.0](platforms/splunk-2.0.md), [RFC 0030](../rfcs/0030-splunk-2.0-saved-searches.md)). |

@@ -1,0 +1,31 @@
+# No `response`: each block gets the severity its platform's deploy uses today.
+name: Certutil downloads a file
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000502
+  schema: rule::2.0
+  version: 1
+  created: "2026-01-12"
+  modified: "2026-01-12"
+  reviewed: "2026-06-01"
+  tlp: clear
+  author: Detection Engineering
+references:
+  public:
+    1: https://attack.mitre.org/techniques/T1105/
+rule:
+  description: Certutil downloads a file.
+  detection:
+    carbon_black_cloud:
+      status: STAGING
+      alert_severity: Low
+      query: process_name:certutil.exe AND process_cmdline:urlcache
+    microsoft_defender:
+      status: STAGING
+      alert_severity: Medium
+      query: DeviceProcessEvents | where FileName =~ "certutil.exe"
+      schedule:
+        frequency: 1H
+    splunk:
+      status: STAGING
+      alert_severity: Informational
+      query: index=edr certutil.exe urlcache

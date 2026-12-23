@@ -1,0 +1,9 @@
+name: Security log cleared
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000214
+  schema: rule::2.0
+  version: 1
+  created: "2026-12-23"
+  modified: "2026-12-23"
+  tlp: clear
+  author: Detection Engineering

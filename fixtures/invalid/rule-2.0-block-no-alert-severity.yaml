@@ -1,0 +1,21 @@
+# `severity` is not the envelope field.
+name: Security log cleared
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000219
+  schema: rule::2.0
+  version: 1
+  created: "2026-12-23"
+  modified: "2026-12-23"
+  tlp: clear
+  author: Detection Engineering
+rule:
+  description: The Windows security log was cleared.
+  detection:
+    bitdefender:
+      status: DEVELOPMENT
+      severity: Low
+      detection:
+        target: process
+        criteria:
+          - field: Process.Name
+            is: wevtutil.exe
