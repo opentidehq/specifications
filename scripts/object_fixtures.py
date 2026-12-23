@@ -2839,8 +2839,9 @@ def _defender_column(value: Any, path: str) -> list[CheckError]:
 def validate_carbon_black_block(block: dict[str, Any]) -> list[CheckError]:
     """The platform::carbon_black_cloud::1.0 constraint code a block alone shows (specs/platforms/carbon-black-cloud-1.0.md#constraints).
 
-    `report` was removed in 1.4: each rule is its own report, titled with its `name`. The workspace check
-    `carbon_black_report_collision` is left to opentide.
+    `report` was removed in 1.4: each rule is its own report, titled with its `name`. The workspace checks
+    `carbon_black_report_collision` and `carbon_black_tenant_watchlist_shared` (1.10) need the tenants and are
+    left to opentide.
     """
     if "report" in block:
         return [CheckError("carbon_black_report_removed", "report was removed: the report's title is the rule's name", "configurations.carbon_black_cloud.report")]

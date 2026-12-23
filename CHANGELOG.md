@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-carbon-black-cloud 1.10
+
+- Erratum, pull-request staging (opentidehq/opentide#4566): tenants of one organization (equal console `url` and `org_key`) share retire's org-wide search, so the `RELEASE`-tenant guard is read across them: retire never deletes an IOC id the tip deploys on any `RELEASE` tenant of the organization, and leaves it before any read. This closes a retire that deleted production's report and the permanent two-holder failure. New error `carbon_black_tenant_watchlist_shared` (validation and deploy): a block resolving to one watchlist on two tenants of one organization. A watchlist of only dangling ids, and one unreadable report in the organization, are stated to fail every retire there until fixed ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md#tenants-of-one-organization)).
+
 ## objective 2.0
 
 - **A draft again** ([specifications#312](https://github.com/opentidehq/specifications/issues/312)): more changes to the objective model are wanted in the same major revision. No release registers it, so no file is affected. The rename to `requirements`, the UUIDs, `reuse` and coverage stay, and `rule::2.0` relies only on those. `objective::1.1` is the newest revision to write.
