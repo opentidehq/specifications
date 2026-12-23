@@ -2,7 +2,7 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
-## platform-harfanglab 1.33
+## platform-harfanglab 1.37
 
 - [Doctor](specs/platforms/harfanglab-1.0.md#doctor): `tenant_setup` checks each source the tenant setup names, at `SigmaSource/{id}/` or `YaraSource/{id}/` ([opentidehq/opentide#4217](https://github.com/opentidehq/opentide/issues/4217)). A missing source, or one of the other kind, is the error `harfanglab_source_missing`; any other answer is the warning `harfanglab_source_unchecked`. Recorded on a HarfangLab 6.3.25 tenant.
 
