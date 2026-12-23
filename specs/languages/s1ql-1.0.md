@@ -1,6 +1,6 @@
 ---
 spec: language-s1ql
-version: "1.4"
+version: "1.5"
 schema_id: null
 status: normative
 supersedes: null
@@ -187,7 +187,7 @@ join           = [ "sql" ] , [ "inner" | "left" | "outer" ] , "join" , branch , 
                  [ "on" , join_key , { "," , join_key } ] ;
 union          = "union" , "(" , pipeline , ")" , { "," , "(" , pipeline , ")" } ;
 transpose      = "transpose" , expr , [ "on" , items ] , [ "with_totals" ] , [ "limit" , number ] ;
-compare        = "compare" , [ out_name , "=" ] , call ;
+compare        = "compare" , items ;                                (* one timeshift call is documented; more is read, not known to be refused *)
 top            = "top" , number , items , [ "by" , items ] ;
 unknown        = identifier , ? everything up to the next pipe at this depth ? ;
 
@@ -614,6 +614,7 @@ Under `search`:
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.5 | 2026-12-23 | Erratum: the grammar's `compare` takes the items of a `let` or a `columns`, where it said one call ([opentide#4580](https://github.com/opentidehq/opentide/pull/4580)). SentinelOne documents one `timeshift` call and publishes no grammar, and neither its reference nor its live cases say that a list is refused, so the engine reads one without a diagnostic, as it already did. |
 | 1.4 | 2026-12-23 | The `search` profile: a `system: sentinel_one` hunt is checked offline as an S1QL initial filter and a pipeline ([opentide#4106](https://github.com/opentidehq/opentide/issues/4106), the follow-up of [RFC 0035](../../rfcs/0035-sentinelone-s1ql-language.md#follow-up)). It adds the pipeline grammar, a commands catalogue, the kinds of the functions, and 12 codes, all errors under `search` only (39 stable `s1ql_*` diagnostics): `s1ql_unknown_command`, `s1ql_sort_direction`, `s1ql_columns_star`, `s1ql_command_position`, `s1ql_duplicate_let`, `s1ql_ambiguous_hyphen`, `s1ql_named_subquery`, `s1ql_first_last_without_sort`, `s1ql_nolimit_subquery`, `s1ql_dot_quote`, `s1ql_presence_in_expression` and `s1ql_subquery_position`. The oracle compares the pipeline rules of `pq_lint.py` and SentinelOne's live cases. The statement that a hunt is not S1QL and MUST NOT be checked is replaced. The `rule` profile does not change. |
 | 1.3 | 2026-12-23 | A hint for a literal an OCSF enum attribute cannot hold: `s1ql_ocsf_value` (27 stable `s1ql_*` diagnostics), for a number, quoted or not, that no event class gives the attribute (`severity_id = 7`), and for a string that is no number, with the number suggested when the string is the caption of one (`severity_id = 'High'`). The OCSF catalogue holds the enums. The uids of an extension it does not hold and the name attributes are not checked ([opentide#4191](https://github.com/opentidehq/opentide/issues/4191), part of [opentide#4128](https://github.com/opentidehq/opentide/issues/4128)). |
 | 1.2 | 2026-12-21 | A hint for a near-miss OCSF path: `s1ql_ocsf_field` (26 stable `s1ql_*` diagnostics), for a path of two or more segments whose first segment begins no catalogued name, that OCSF does not resolve, and that one edit to one segment turns into a path OCSF resolves (`actor.usr.name`, `src_endpiont.ip`), with the OCSF 1.10 schema (core and platform extensions) as a new catalogue; a path OCSF resolves is never `s1ql_field_near_miss` ([opentide#4141](https://github.com/opentidehq/opentide/issues/4141), part of [opentide#4128](https://github.com/opentidehq/opentide/issues/4128)). Any other unknown field still gets no finding. |
