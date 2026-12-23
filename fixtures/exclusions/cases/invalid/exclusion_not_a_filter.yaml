@@ -1,0 +1,21 @@
+# `summarize` reshapes the result: it does more than remove rows.
+codes: [exclusion_not_a_filter]
+today: 2026-12-23
+tenants:
+  sentinel: [contoso, fabrikam]
+  splunk: [contoso]
+  google_secops: [contoso]
+  carbon_black_cloud: [contoso]
+  bitdefender: [contoso]
+rules:
+  - uuid: 00000000-0000-4000-8003-000000000010
+    configurations:
+      sentinel:
+        query: |
+          DeviceProcessEvents
+          | where ProcessCommandLine has "-EncodedCommand"
+        exclusions:
+          - name: build-agents
+            reason: The build agents.
+            owner: detection-engineering
+            raw: '| summarize count()'

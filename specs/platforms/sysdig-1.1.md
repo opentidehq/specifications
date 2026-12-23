@@ -1,6 +1,6 @@
 ---
 spec: platform-sysdig
-version: "1.26"
+version: "1.27"
 schema_id: platform::sysdig::1.1
 status: normative
 supersedes: sysdig-1.0.md
@@ -95,6 +95,19 @@ The shared `name` is the Falco rule name. Empty means the opentide rule `name`. 
 | `values` | list | optional | `[]` | Tuple form: a list of rows, each a list aligned with `fields`. An item is a value or a list of values; a single value under a list comparison (`in`, `pmatch`, `intersects`, or a modified operator) is one value list, or the name of a list. Single-field form: a flat list of values. |
 
 Falco compiles each exception into the condition, `(<condition>) and not (<exception>) …`, before it expands lists, so the [Expansion](#expansion) of the block's lists applies to exception values too.
+
+### Exclusions
+
+The entry, the file, the dates and the codes are in [exclusions](../exclusions.md). This section is what the platform adds.
+
+- **Mode:** native.
+- **Target:** the rule's Falco `exceptions`: one per entry, after the block's, named `opentide_<name>` (`-` written `_`), with `fields`, `comps` and `values`. A list in `is` or `cidr` is one row per value, the cartesian product when an entry has several. A block's own exception MUST NOT start with `opentide_` (`exclusion_duplicate`). In a [tuning](#tuning-an-existing-rule) they are appended with the block's.
+- **Operators:** `is` with numbers and booleans as `=` on number and boolean fields, and `cidr` as `=` on a network field (`fd.net`, `fd.cnet`, `fd.snet`, `fd.lnet`, `fd.rnet`). `is`, `contains`, `starts_with` and `ends_with` on a string field are `exclusion_operator_unsupported`, and so is any other pair: `cidr` on `fd.sip` names an address, not a network.
+- **Rule body:** exceptions are part of the rule Sysdig stores. A rule write replaces the whole rule, so an exception added in the console is removed by the next deploy, as it is today.
+- **Why no strings (unverified):** without case, a string compares through `icontains` and `iglob`. Both are Falco operators for string fields ([Falco conditions](https://falco.org/docs/concepts/rules/conditions/)), but Sysdig's guidance names `in`, `startswith`, `endswith`, `contains` and `glob` in exceptions, and no source says that a Sysdig agent takes the two case-insensitive ones, or from which version. A rule the agent cannot load stops detecting, so no string operator compiles until the probe passes. Probe: create a rule with both on a test tenant and read the agent's rule load status.
+- **Missing fields:** a comparison on a field with no value is false, so the event stays.
+- **`raw`:** unsupported: an exception is a structure.
+- **Goldens:** [sysdig.yaml](../../fixtures/exclusions/compiled/sysdig.yaml).
 
 ### `macros[]` (SysdigMacro)
 
@@ -843,3 +856,4 @@ The 1.0 fixtures ([rule-sysdig-1.0.yaml](../../fixtures/valid/rule-sysdig-1.0.ya
 | 1.5 | 2026-12-11 | `sysdig_policy_disabled`, a warning: a block's policy or a tenant setup's default is not enabled on the tenant. Deploy's preflight and `opentide doctor --live` report it and still deploy; validation reports it from the snapshot's `enabled`. Schema id unchanged. |
 | 1.4 | 2026-12-11 | No migration path and no 1.0 compatibility: Sysdig deploy had no users. `sysdig_policy_name` is removed: a policy given by name fails with `sysdig_policy_id`, and a tenant's 1.0 list of names with `sysdig_tenant_policies`. `opentide migrate` is no longer part of this platform. The binding is only the object form: a bare id string fails `deployment_state_shape` ([deployment-state 1.14](../deployment-state.md)). `rule-sysdig-policy-name.yaml` now expects `sysdig_policy_id`. A `platform::sysdig::1.0` block is still read under this revision. Schema id unchanged. |
 | 1.3 | 2026-12-10 | `platform::sysdig::1.1`, replacing [sysdig-1.0](sysdig-1.0.md); a `platform::sysdig::1.0` block is read under it ([Upgrade from 1.0](#upgrade-from-10)). Corrected from a live Sysdig Secure SaaS tenant (EU3, 10 December 2026) ([RFC 0028](../../rfcs/0028-sysdig-live-tenant-corrections.md), [specifications#132](https://github.com/opentidehq/specifications/issues/132)): policies by integer id; the tenant's `policies` keyed by policy type; a new rule needs a policy; Sysdig-managed policies are never joined; the source registry with its field reference (`aws_cloudtrail` refused for `awscloudtrail`, `observation` managed-only); membership reconciled against deployment state, which records the policy ids; a rename is a replacement; delete and prune leave every holding policy first; preflight; write safety; the tenant snapshot (`opentide sync sysdig`); `opentide migrate`. |
+| 1.27 | 2026-12-23 | [Exclusions](#exclusions): native: Falco exceptions of the rule, for numbers, booleans and networks; string operators unsupported until verified ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |

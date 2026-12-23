@@ -41,7 +41,7 @@ An RFC that adds or reworks a platform also follows the [platform-rfc skill](htt
 | [0022](0022-datadog-cloud-siem-platform.md) | Datadog Cloud SIEM and the Datadog search syntax | accepted |
 | [0023](0023-backtesting-and-alert-budgets.md) | Backtesting and alert budgets | accepted |
 | [0024](0024-drift-detection.md) | Drift detection: reconciling tenants with the repository | accepted |
-| [0025](0025-exclusions-on-every-platform.md) | Exclusions on every platform | draft |
+| [0025](0025-exclusions-on-every-platform.md) | Exclusions on every platform | accepted |
 | [0026](0026-typed-tenant-modifiers.md) | Typed tenant modifiers | accepted |
 | [0027](0027-datadog-live-tenant-corrections.md) | Datadog 1.0 corrections from a live organisation | accepted |
 | [0028](0028-sysdig-live-tenant-corrections.md) | Sysdig 1.1, corrected from a live tenant | accepted |
