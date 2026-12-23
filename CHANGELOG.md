@@ -6,6 +6,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Erratum (opentidehq/opentide#4582): a run that cannot persist state deletes nothing production may own on a tenant that accepts `RELEASE`: no `--prune` delete by any address (shard id, derived address, HarfangLab YARA file found by marker), and no `DELETION` of a derived address or of an unbound rule found by marker. Each is `skipped` with `deployment_state_shard_kept` and left to the production run; the change's own record binding by a vendor id is still deleted ([specs/deployment.md](specs/deployment.md#in-a-run-that-cannot-persist-state)).
 
+## language-sigma 1.8
+
+- Values pySigma cannot load or compare are the error `sigma_attribute_type` ([opentidehq/opentide#4529](https://github.com/opentidehq/opentide/issues/4529), [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md#diagnostics)): in a search, an unquoted date, a number past the largest float, `!!binary` data; anywhere in the document, a value that is a date the calendar does not have or a radix without digits, a tag YAML does not know or that does not fit. An IPv6 zone id in `cidr`, a null or a mixed list as a search identifier's value, a merge key in a search, and what the engine does not report yet are named [pySigma exceptions](specs/languages/sigma-1.0.md#the-pysigma-oracle).
+
 ## platform-sysdig 1.28, deployment-state 1.38
 
 - Erratum (opentidehq/opentide#4534): in a run that cannot persist state, a block renamed back to the shard rule's name takes the shard's rule again and retires the change's own rule (the record binding with `replaces`), so it is no longer left in its policies with nothing naming it; a failed retire is `sysdig_deploy_partial` with the binding kept. When another open change also holds that binding, the rule is left, only this change leaves the list, and the new warning `sysdig_rule_shared` is reported ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement)).

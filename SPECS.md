@@ -65,7 +65,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | YARA-L language | 1.1 | — | normative | [specs/languages/yara-l-1.0.md](specs/languages/yara-l-1.0.md) |
 | Datadog search syntax | 1.1 | — | normative | [specs/languages/datadog-1.0.md](specs/languages/datadog-1.0.md) |
 | S1QL language (queryLang 2.0) | 1.4 | — | normative | [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) |
-| Sigma language | 1.7 | — | normative | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |
+| Sigma language | 1.8 | — | normative | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |
 | Validation | 1.53 | — | normative | [specs/validation.md](specs/validation.md) |
 | Sharing | 1.5 | — | normative | [specs/sharing.md](specs/sharing.md) |
 | MISP connector | 1.0 | `sharing::misp::1.0` | normative | [specs/sharing/misp-1.0.md](specs/sharing/misp-1.0.md) |
