@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-exabeam 1.4
+
+- Erratum, retiring a closed pull request: a rule read answered `404` counts as deleted only when the unfiltered rule list is a `2xx` list of rules with ids that lacks the bound id; otherwise `staging_retire_failed`, binding kept ([specs/platforms/exabeam-1.0.md](specs/platforms/exabeam-1.0.md)).
+
 ## platform-sysdig 1.22
 
 - Clarification: a tuning bound only by an inflight id record names its tuning only in a run that reads that record (the staging run of a change it lists); a run that does not read records treats it as a name holder (`sysdig_rule_name_taken`, no second tuning, no double append); a shard binding counts in every run ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md)).
