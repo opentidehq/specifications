@@ -23,7 +23,7 @@ usual pause, delay and share of filled columns. A scheduled CI job runs both. Ea
 `datasets.json` or opens a pull request. Files that people write change only through a pull request.
 
 The decisions behind this have to be proved in Verus: when a silence counts, what a sync may drop, what a job may
-commit, and what a query reads.
+commit, and what decides a rule's alerts.
 
 ## Motivation
 
@@ -62,6 +62,11 @@ If RFC 0051 changes one of them, this RFC changes with it.
 - The check MUST cover only what an enabled rule or an approach reads: datasets, kinds of records, and
   columns. `new` ([section 3](#3-results)) is the one exception.
 - A rule counts on a tenant when its status deploys it to that tenant.
+- A rule **reads** what decides its alerts: the datasets, kinds and columns that change whether, when or on how
+  many rows it alerts. A column that the rule only shows is not one of them. A query without a projection shows
+  every column, and would otherwise look blind whenever any column is lost.
+- A lost column that rules only show is not a finding by itself. Where it is a finding because another rule reads
+  it, the finding lists the rules that show it apart from the blind ones.
 - The reads of a rule MUST come from its lowered query. Where a language does not lower yet, the check
   uses the datasets the query names and reports the rule's kinds and columns as `not_checked`.
 - An approach names records. RFC 0051's `locate` finds the datasets that hold them. An approach reads every
@@ -386,7 +391,8 @@ every tenant is in scope. `opentide sync <platform> --datasets` takes it too.
       "machines": null,
       "blind": [
         { "kind": "rule", "id": "8c0c4a0e-6f0e-4a39-9d6e-0f3a1d1b7c55", "severity": "High" }
-      ]
+      ],
+      "shown_by": []
     }
   ]
 }
@@ -402,6 +408,7 @@ every tenant is in scope. `opentide sync <platform> --datasets` takes it too.
 - `not_checked` has a `reason`: `no_event_search`, `no_arrival_time`, `no_machine_column`,
   `test_machines_mixed_in`, `language_not_lowered`, `query_not_lowered`, `costs_extra`, `not_reached` or
   `refused`. The last two make the run `visibility_incomplete`.
+- `shown_by` lists the rules that only show the column. They still work, and MUST NOT stand in `blind`.
 - `--propose` adds `proposed`, a list of `{file, dataset, kind}`.
 
 A platform without an event search is `not_checked` and does not change the exit code. `cannot_say` does not
@@ -461,7 +468,7 @@ in any of them looks right, which is the kind of failure this RFC is about.
 | P4 | `merge` | The new snapshot is the tenant's, except for what a rule reads and the tenant lost or changed, what an open finding holds, and what was not read. Everything kept is reported, and nothing else |
 | P5 | `route` | The job commits only snapshot files. With `pull-request` or `commit`, each change goes to exactly one place. With `off`, none goes anywhere |
 | P6 | `results`, `outcome`, `new` | Each question gets the one result that its answer gives. What a silent dataset covers is left out only while that dataset is itself a finding. The run ends as section 8 says |
-| P7 | `reads` | A column or kind that `reads` leaves out cannot change the query's alerts |
+| P7 | `decides` | A column or kind that `decides` leaves out cannot change whether, when or on how many rows the rule alerts |
 | P8 | `blind` | A finding names every rule that reads the thing on that tenant, once each, the most severe first, and no other. Reporting a silent dataset once loses no rule |
 
 **Contracts.** Times and durations are seconds. `sorted` means in ascending order. Names stand for the
@@ -631,7 +638,7 @@ fn outcome(rs: &Vec<Is>) -> (r: Outcome)
 fn new(tenant: &Vec<Name>, declared: &Vec<Name>) -> (r: Vec<Name>)
     ensures r@ == tenant@.filter(|n: Name| !declared@.contains(n));
 
-/// P8. None: every one, as for a query without a condition on the kind.
+/// P8. The parts come from `decides` (P7). None: every one, as for a query without a condition on the kind.
 pub struct Part { dataset: Name, kinds: Option<Vec<Name>>, columns: Option<Vec<Name>> }
 pub struct Reader { tenants: Vec<Name>, parts: Vec<Part>, rank: u8 }      // the most severe has the highest rank
 pub open spec fn among(s: Option<Vec<Name>>, x: Option<Name>) -> bool {
@@ -655,32 +662,34 @@ fn blind(f: &Finding, rs: &Vec<Reader>) -> (r: Vec<usize>)
   built in one place, so a change cannot name another file and still count as a snapshot.
 - `new` is a function of its own, because nobody asked about what it finds.
 
-**P7 is a requirement, not a proof yet.** `reads` belongs to `opentide-mir`. What a query means is defined once, in
-[RFC 0045](0045-detection-mir.md)'s specification, and this RFC uses those names: `well_formed`, `admits`,
-`meaning` and `reads`. [#347](https://github.com/opentidehq/specifications/pull/347) names `reads`, but its
-definition is not written. This RFC needs the following from it, `Part` being the one of P8:
+**P7 is a requirement, not a proof yet.** `decides` belongs to `opentide-mir`. What a query means is defined
+once, in the specification of [RFC 0045](0045-detection-mir.md), and this RFC uses its names: `well_formed`,
+`admits`, `meaning`, `decides` and `reads`. [#347](https://github.com/opentidehq/specifications/pull/347) names
+`decides` and `reads` but does not define them yet. `reads` also holds what an alert only shows, so P8's `Reader`
+MUST be built from `decides`, and `shown_by` from what `reads` adds to it. This RFC needs the following, `Part`
+being the one of P8:
 
 ```rust
-fn reads(m: &Module) -> (r: Option<Vec<Part>>)
+fn decides(m: &Module) -> (r: Option<Vec<Part>>)
     requires well_formed(m@),
     ensures
-        r is None <==> !boxes_known(m@),       // some box, at any depth, reads more than its arguments
+        r is None <==> opentide_semantics::decides(m@) is None,      // a box reads more than its arguments
         r is Some ==> forall|a: Trace, b: Trace, e: Env| admits(m@, e) && agree_on(r->0@, a, b)
-            ==> shown(#[trigger] meaning(m@, a, e)) == shown(#[trigger] meaning(m@, b, e)),
+            ==> outline(#[trigger] meaning(m@, a, e)) == outline(#[trigger] meaning(m@, b, e)),
         r is Some ==> forall|a: Trace, e: Env| admits(m@, e)
-            ==> shown(#[trigger] meaning(m@, a, e)) == shown(meaning(m@, only_kinds(a, r->0@), e));
+            ==> outline(#[trigger] meaning(m@, a, e)) == outline(meaning(m@, only_kinds(a, r->0@), e));
 ```
 
 - `agree_on`: the same events, with the same id, source and both times, and the same value read under each
   name that a part lists for their dataset and kind. `only_kinds` leaves out events of kinds no part lists.
-- `shown` is an alert's run time and the values of its rows. An alert of `meaning` also holds every event its
-  run saw, and those do differ.
-- The columns of the time filter and of joins, keys and alert payloads are reads too, and a search over the
-  whole row reads every column.
-- For a query that looks for something missing, the kinds of the missing side are read as well. "Logon
-  without logoff" reads 4624 and 4634. `reads` returns every kind only where no filter on the `kind` column
+- `outline` keeps of each alert the time of its run and its number of rows, and drops the values it shows. For
+  `reads`, `meaning` itself is equal, which RFC 0045 requires as M6.
+- The columns of the time filter, of joins, of keys and of what groups or suppresses alerts decide too, and a
+  search over the whole row reads every column.
+- For a query that looks for something missing, the kinds of the missing side decide as well. "Logon
+  without logoff" reads 4624 and 4634. `decides` returns every kind only where no filter on the `kind` column
   stands directly over a source, or where that filter holds a box or a conversion that can fail the run.
-- Where `reads` gives `None`, the rule is `not_checked`.
+- Where `decides` gives `None`, the rule is `not_checked`.
 
 **What was tried.** Every contract above except P7 was written in Verus on simplified types, with a function
 that meets it, and verifies: 65 items, no errors, on the release opentide pins. Two lemmas on folding
@@ -696,7 +705,7 @@ was tried only on a language with nothing but filters, in an earlier form.
 | The generated job commits exactly the list `route` gives it | End-to-end tests that run the job against a Git repository, in all three modes, with a refused push, a branch that moved, a commit by somebody else and a closed pull request |
 | Nothing else in the workspace changes | A test that compares every file before and after a run with findings, on workspaces with and without a Splunk or Sysdig snapshot |
 | `--propose` leaves the other lines alone | The splice that `opentide-spec` already proves, and tests |
-| `reads` answers often enough. A contract cannot stop it from always giving `None` | A count over the public rules, per language, that may only rise |
+| `decides` answers often enough. A contract cannot stop it from always giving `None` | A count over the public rules, per language, that may only rise |
 | Test machines are filtered out | Fixtures per platform, with a test machine that is the only one still sending |
 | Names from logs stay inside their code span | The writer `opentide drift` uses, and tests with backticks, pipes and line breaks |
 | The queries per platform return what is meant | Fixtures, and a test on the platform. A proof cannot say what a vendor's engine does |
@@ -709,7 +718,7 @@ Each step can ship on its own.
 1. `opentide-visibility` with P1 to P6 and P8, on fixtures.
 2. `opentide sync --datasets` for Sentinel, Defender and Elastic, and offline use of the snapshot by `validate`.
 3. `opentide visibility` for the same three, at the level of datasets, with the JSON report.
-4. `reads` on the MIR (P7), language by language. Kinds and columns are checked from then on.
+4. `decides` on the MIR (P7), language by language. Kinds and columns are checked from then on.
 5. `setup ci --visibility`.
 6. The other platforms, one by one.
 
@@ -753,7 +762,9 @@ Each step can ship on its own.
 2. **Holidays.** Position: accept the false finding. 30 days of history cannot contain a yearly holiday.
 3. **Machines.** Whether a quarter, 8 machines and 14 days are right. Position: start with them, and measure on
    the first real tenants.
-4. **Several production tenants.** Whether a dataset missing in one of them is a finding. Position: yes,
+4. **Columns that are only shown.** A lost column that fills an entity makes an alert harder to work with.
+   Position: do not report it alone at first, and ask teams once the check runs.
+5. **Several production tenants.** Whether a dataset missing in one of them is a finding. Position: yes,
    for the tenants the dataset names.
 
 ## References
