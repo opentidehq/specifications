@@ -196,15 +196,55 @@ relation joins the threats.
 | `ordered` | boolean | no, `false` | The signals come in the order listed |
 | `at_least` | integer, two or more | no, all | How many different approaches must signal. Not with `ordered`. |
 
-- Two signals name the same entity when they share the value of one identifier. A signal's time is the time
-  of the event, not of the alert.
-- Every approach listed MUST name each entity of `by` in its `signal.entities` (`correlation_entity`).
-- When the records of two approaches know the entity by different identifiers only, `correlation_identifier`
-  says so. Two of the five correlations in our test joined on a host that one log knows by address and the
-  other by name, and could never match. A lookup in one of the rules solves it.
+A correlation is a definition: it says what has to be true, and not how to compute it. Google SecOps,
+Datadog, Elastic, Splunk Enterprise Security and Sigma can each write such a rule for their own logs. A
+product that receives the signals of several platforms MAY run the definition itself, without a rule. Both
+follow this section.
 
-A correlation is a definition: it says what a rule has to do. Google SecOps, Datadog, Elastic, Splunk
-Enterprise Security and Sigma can each write such a rule.
+**When it is met.** When there is one signal for each approach, or for `at_least` different ones, such that:
+
+1. for **every** entity of `by`, one identifier has the same value in all of these signals;
+2. no more than `within` lies between the first and the last of them;
+3. with `ordered`, their times follow the order of `approaches`. Equal times are in order.
+
+It is enough that such signals exist. Further signals of the same approaches change nothing, and one
+approach never meets a correlation alone, however often it signals.
+
+**What is a signal of an approach.** An alert of a rule that implements this approach and no other. A rule
+that implements several cannot say which one it saw, so its alerts count for none, and
+`correlation_shared_rule` says so while the objective is written. A built-in alert counts when `detectors` of
+exactly one of the approaches names that alert.
+
+**When two signals name the same entity.**
+
+- An identifier that many entities share does not count: `nt_domain`, `dns_domain` and `upn_suffix`; the
+  `name`, `path`, `command_line` and `sha256` of a process; the `name` of a file; the `path` of a service; the
+  `command` of a task; the `name` and `value` of a registry entry; the `version` of a package; the `instance`
+  of an application; the `image` and `pod` of a container; and everything of an email but its `id`.
+- Values are compared without regard to ASCII case. An empty value matches nothing.
+- `Host` in `by` takes a host in any role. A signal that names two hosts takes part once for each.
+- A lookup adds identifiers to a signal, such as the mail address that belongs to a SID. It is one in the
+  rule, or one that the product declares, and gives what was true at the time of the signal. The added ones
+  count like the signal's own. A product MUST NOT join signals on anything else.
+- Every approach listed MUST name each entity of `by` in its `signal.entities` (`correlation_entity`).
+- `correlation_identifier` says when the records of the approaches have no identifier in common that counts.
+  Two of the five correlations in our test joined on a host that one log knows by address and the other by
+  name, and could never match. A lookup solves it.
+
+**Time.** A signal's time is that of the event, and not of the alert. For a signal about several events it
+is the time of the last. The answer depends only on which signals there are, never on when or in what order
+they arrived. A product MUST take in signals that arrive late, and MUST say for how long.
+
+**One match.** Two sets of signals that meet the correlation, and share a signal seen from the same entity,
+belong to the same **match**. So a match goes on for as long as new signals meet the correlation together with
+one it already holds. It is identified by the correlation, the customer, the entities of `by` and its first
+signal. A late signal can add to a match, move its start, or join two matches, which then keep the identity of
+the earlier one. It never splits a match and never takes one away. A product that runs correlations reports
+one match once. A rule on a platform MAY raise more than one alert for it.
+
+**Customers.** Signals of two customers MUST NOT meet, and neither do those of staging and production. The
+tenants of one customer on different platforms may, and that is what a correlation across platforms needs. A
+product has to be told which tenants belong together. Until it is, each tenant stands alone.
 
 ### 6. Data and alerts
 
@@ -229,9 +269,10 @@ opentide gives each approach the first state that applies:
 | `not_checked` | opentide cannot say whether its data is there |
 | `waiting_for_data` | Its data is there on no platform |
 
-A correlation without a rule is `ready` when enough of its approaches for `at_least` are in production or
-have a built-in alert, and `waiting_for_approaches` before that. `opentide info`, the MCP server and the explorer show the same states.
-The list of `ready` approaches, highest priority first, is the work queue for an agent.
+A correlation without a rule is `ready` when enough of its approaches are in production with a rule of their
+own, or have a built-in alert, and `waiting_for_approaches` before that. `opentide info`, the MCP server and
+the explorer show the same states. The list of `ready` approaches, highest priority first, is the work queue
+for an agent.
 
 ### 8. Entities
 
@@ -347,7 +388,7 @@ The binding codes keep their conditions and order. They become `approach_entry_m
 The hook and the pipelines that opentide generates run `--strict`, where a warning fails. An objective is
 often written before its rules and its data exist, and a new procedure on a threat would otherwise break the
 objectives that name it. So the other findings are lints of RFC 0048 at its level `advisory`: shown like a
-warning, and never a failure. A team raises them in `lint.toml`. The first five are in a new check,
+warning, and never a failure. A team raises them in `lint.toml`. The first six are in a new check,
 `objectives`, and the last three in its check `rules`.
 
 | Code | Group | When |
@@ -357,6 +398,7 @@ warning, and never a failure. A team raises them in `lint.toml`. The first five 
 | `objective_not_one_subject` | `hygiene` | [Section 4](#4-an-objective-has-one-subject) |
 | `detects_without_trace` | `reliability` | [Section 3](#3-what-an-approach-detects) |
 | `correlation_identifier` | `reliability` | [Section 5](#5-correlation) |
+| `correlation_shared_rule` | `reliability` | An approach of a correlation has rules, and each of them implements other approaches too |
 | `rule_implements_whole` | `hygiene` | A rule lists an objective that has several approaches |
 | `rule_entity_missing` | `triage` | [Section 8](#8-entities). A block with no map at all is RFC 0048's `entities_missing` instead |
 | `entity_not_sent` | `triage` | [Section 8](#8-entities) |
@@ -390,11 +432,12 @@ threats, and would claim more until somebody narrows `detects`.
 
 ### 13. What must be proved
 
-A false claim of coverage looks exactly like a true one, so the function that decides it needs a proof. It
-passes the [five rules](https://github.com/opentidehq/opentide/blob/development/.agents/skills/verus/SKILL.md)
-for Verus and MUST land with this contract.
+A false claim of coverage looks exactly like a true one, and a correlation that misses an attack looks like
+a day without one. So the two functions that decide them need a proof. Both pass the
+[five rules](https://github.com/opentidehq/opentide/blob/development/.agents/skills/verus/SKILL.md)
+for Verus and MUST land with these contracts.
 
-**`coverage::credited`: a rule is credited with the techniques of what its approaches detect, all of them and
+**1. `coverage::credited`: a rule is credited with the techniques of what its approaches detect, all of them and
 nothing else.** `claims` is what each threat and procedure stands for, from RFC 0049. Objects are interned
 before the call. Quantifier triggers are left out here.
 
@@ -444,8 +487,51 @@ without techniques of its own, which would take those of its new parent.
 The first lemma is why an approach without `detects` claims nothing in a scope of several. If it claimed them
 all, each threat added to the list would add coverage to every rule. Verus refuses that version.
 
-A model of the function and both lemmas was written and proved with the Verus release opentide pins. Verus
-refused four versions of the function with a planted mistake.
+**2. `correlation::is_met`: a correlation is met exactly when signals exist that section 5 asks for.** The
+function belongs in opentide, so that every product that runs correlations uses the same one. A signal is
+taken once for each entity it offers to `by`. `keys` holds every way to pick one counting identifier's value
+for each entity of `by`, interned, and `approach` is the place in `approaches`. Only signals of one customer
+are passed in.
+
+```rust
+pub struct Signal { approach: usize, keys: Vec<u64>, time: u64 }
+pub struct Correlation { approaches: usize, need: usize, ordered: bool, within: u64 }
+
+spec fn choice(s: Seq<Signal>, r: Correlation, c: Seq<int>, k: u64) -> bool {
+    &&& c.len() == r.need
+    &&& forall|p: int| 0 <= p < c.len() ==>
+        0 <= c[p] < s.len() && s[c[p]].approach < r.approaches && s[c[p]].keys@.contains(k)
+    &&& forall|p: int, q: int| 0 <= p < q < c.len() ==> s[c[p]].approach < s[c[q]].approach
+    &&& forall|p: int, q: int| 0 <= p < c.len() && 0 <= q < c.len() ==>
+        s[c[p]].time <= s[c[q]].time + r.within
+    &&& r.ordered ==> forall|p: int, q: int| 0 <= p < q < c.len() ==> s[c[p]].time <= s[c[q]].time
+}
+spec fn met(s: Seq<Signal>, r: Correlation) -> bool { exists|c: Seq<int>, k: u64| choice(s, r, c, k) }
+
+fn is_met(s: &[Signal], r: &Correlation) -> (b: bool)
+    requires 2 <= r.need <= r.approaches, r.ordered ==> r.need == r.approaches
+    ensures b == met(s@, *r)
+```
+
+```rust
+// Signals that arrive later, or in another order, never take away a set that meets the correlation.
+proof fn arrival_changes_nothing(s: Seq<Signal>, t: Seq<Signal>, at: spec_fn(int) -> int,
+                                 r: Correlation, c: Seq<int>, k: u64)
+    requires choice(s, r, c, k), forall|i: int| 0 <= i < s.len() ==> 0 <= at(i) < t.len() && t[at(i)] == s[i]
+    ensures choice(t, r, c.map_values(at), k)
+// One approach alone is not enough.
+proof fn one_approach_is_not_enough(s: Seq<Signal>, r: Correlation, a: usize)
+    requires 2 <= r.need, forall|i: int| 0 <= i < s.len() ==> s[i].approach == a
+    ensures !met(s, r)
+```
+
+The first lemma is why a match never splits: what joined two sets of signals is still there after any other
+signal. A product that keeps a state between signals, and does not read them all again, MUST prove that its
+state gives the same answer as `met` over all signals it has taken in.
+
+Models of both functions and all four lemmas were written and proved with the Verus release opentide pins.
+Verus refused 12 versions with a planted mistake, among them "equal times are not in order" and "the last
+signal is skipped".
 
 **Values in searches** need no new proof. An implementation MUST write a value with the language's escape
 table in `opentide_core::escape`, for which `read(write(v)) == v` is proved, and MUST NOT scan the result for
@@ -458,7 +544,8 @@ Not to be proved, and why:
 | The groups of section 4 | A wrong group costs one advisory. A property test compares them with a plain search over the links |
 | The state of an approach | A short table, tested row by row. The answer under it is proved in RFC 0051 |
 | Splitting an entity map | An entity has at most eight identifiers, so a test covers every case |
-| A correlation | opentide does not run it. A product that does, or a query contract, has to prove its own rule against section 5 |
+| Which identifiers count, and case | A short list and one comparison, tested row by row |
+| A correlation written as a platform's own rule | The platform runs it. A query contract can prove such a rule against section 5 |
 
 ### 14. Affected files on acceptance
 
@@ -482,6 +569,10 @@ Not to be proved, and why:
   review them.
 - An accepted spec changes before its first release.
 - opentide has to know the identifiers of each record it ships, for `correlation_identifier`.
+- Names and process numbers repeat. Two local accounts called `Administrator` are one account for a
+  correlation by `Account`. `by: [Account, Host]` tells them apart.
+- The alerts of a rule that lists a whole objective with several approaches count for no correlation until
+  it lists its own one. All eight public rules list a whole objective.
 
 ## Alternatives
 
@@ -497,6 +588,13 @@ Not to be proved, and why:
 - **Categories of our own for `data`.** Windows event 4698 and a task written straight into the registry are
   both "scheduled task creation", yet the event is not logged for the second.
 - **Keep `composition` and add fields.** The correlation would have no UUID, so no rule could implement it.
+- **A signal of a rule with several approaches counts for each of them.** The same alert, raised twice, would
+  meet a correlation of two approaches.
+- **A chain of identifiers.** One signal knows a host by name and address, a second only the name, a third only
+  the address. To accept the three as one host, no single value could be grouped by, and no platform could
+  write the rule. A declared lookup does the same in the open.
+- **A match that ends `within` after its first signal.** A late signal would move the start, and could split
+  what was already reported.
 - **Risk scores on approaches.** One public objective asks for them and gives none. `at_least` covers it.
 - **Entities found from column names.** 100 well-known names find 46% of the entities in Microsoft's rules,
   and get the kind right 93% of the time. That is enough to suggest and not to send.
@@ -512,6 +610,9 @@ maintainer has agreed to them, so they are no longer listed.
    the claim and the finding, because all eight public rules are written this way.
 2. **More relations as links.** RFC 0049 decides the list of relations. Position: only one that says two
    threats occur in the same attack may count in section 4.
+3. **The state of a correlation that a product runs by itself.** It has no rule, so it stays `ready`.
+   Position: keep that until opentide can learn from the product that it runs, which the RFC for deploying to
+   such a product has to say.
 
 ## References
 
