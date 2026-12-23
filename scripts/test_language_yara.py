@@ -249,11 +249,22 @@ class CheckerTests(unittest.TestCase):
         for bad in ["Plan9", "", "windows", "WINDOWS", "macos", ["Windows", "Plan9"], [""]]:
             errors = validate_harfanglab_block(block(bad))
             self.assertEqual(_codes(errors), {"harfanglab_yara_os"}, bad)
-            self.assertNotIn("as a list", errors[0].message, bad)
-        errors = validate_harfanglab_block(block("Windows,Linux"))
-        self.assertEqual(_codes(errors), {"harfanglab_yara_os"})
-        self.assertEqual(len(errors), 1)
-        self.assertIn("'Windows,Linux' is not Windows, MacOS, or Linux: write several systems as a list", errors[0].message)
+            self.assertNotIn("no blanks", errors[0].message, bad)
+        # harfanglab-1.0 1.33: the tenant reads a comma-joined value as the systems it joins.
+        for good in ["Windows,Linux", "Linux,MacOS,Windows", ["Windows,Linux", "MacOS"]]:
+            self.assertEqual(validate_harfanglab_block(block(good)), [], good)
+        errors = validate_harfanglab_block(block("Windows,Plan9"))
+        self.assertEqual([error.message for error in errors], ["meta.os 'Plan9' is not Windows, MacOS, or Linux"])
+        errors = validate_harfanglab_block(block("Windows, Linux"))
+        self.assertEqual(
+            [error.message for error in errors],
+            ["meta.os ' Linux' is not Windows, MacOS, or Linux: join systems with commas and no blanks"],
+        )
+        for bad in ["Windows,", ",Linux"]:
+            self.assertEqual(_codes(validate_harfanglab_block(block(bad))), {"harfanglab_yara_os"}, bad)
+        for twice in ["Windows,Windows", ["Windows,Linux", "Linux"]]:
+            errors = validate_harfanglab_block(block(twice))
+            self.assertEqual([error.message for error in errors], ["meta.os is empty or names an OS twice"], twice)
         # A repeated unknown value is reported for the repetition and for each unknown value.
         self.assertEqual(len(validate_harfanglab_block(block(["Plan9", "Plan9"]))), 3)
 

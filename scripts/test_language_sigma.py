@@ -31,7 +31,7 @@ CODES = {
     "sigma_unknown_identifier": "error",
     "sigma_pattern_matches_none": "error",
     "sigma_unknown_modifier": "error",
-    "sigma_modifier_combination": "error; warning for a bare encoding, `all` on one value, and under `harfanglab` a misused `version`",
+    "sigma_modifier_combination": "error; warning for a bare encoding, `all` on one value, and under `harfanglab` a misused `version` other than `version` alone",
     "sigma_invalid_regex": "error; warning for constructs outside the appendix",
     "sigma_invalid_cidr": "error",
     "sigma_comparison_decimal": "error (`harfanglab` only)",
@@ -87,6 +87,8 @@ MODIFIERS_21 = [
     "all", "base64", "base64offset", "cased", "cidr", "contains", "endswith", "exists", "expand", "fieldref",
     "gt", "gte", "lt", "lte", "re", "startswith", "utf16", "utf16le", "utf16be", "wide", "windash",
 ]
+# The documented modifiers a HarfangLab 6.3.25 tenant refuses as unknown (opentide#4196).
+REFUSED_6 = ["exists", "cased", "windash", "wide", "utf16", "expand"]
 
 
 def _read(path: Path) -> str:
@@ -123,7 +125,7 @@ def _diagnostic_rows() -> list[list[str]]:
 class SpecShapeTests(unittest.TestCase):
     def test_frontmatter(self) -> None:
         front = _read(SPEC).split("---", 2)[1]
-        for line in ("spec: language-sigma", 'version: "1.11"', "schema_id: null", "status: normative", "supersedes: null"):
+        for line in ("spec: language-sigma", 'version: "1.13"', "schema_id: null", "status: normative", "supersedes: null"):
             self.assertIn(f"\n{line}\n", front)
 
     def test_sections_in_order(self) -> None:
@@ -252,50 +254,83 @@ class OracleExceptionTests(unittest.TestCase):
         # The RFC counts the files at acceptance (1.6); today's are pinned, so that none is lost unseen.
         self.assertIn("11 valid and 27 invalid conformance files at acceptance", rfc)
         self.assertEqual(len(_fixtures("valid")), 11)
-        self.assertEqual(len(_fixtures("invalid")), 29)
+        self.assertEqual(len(_fixtures("invalid")), 30)
 
 
 class HarfangLabCatalogueTests(unittest.TestCase):
     """The platform spec's catalogue holds what the language spec says it holds."""
 
+    def _families(self) -> dict[str, list[str]]:
+        section = _section(_read(HARFANGLAB), "#### Field families", "#### Windows")
+        rows = re.findall(r"^\| `(\w+)` \| [^|]+ \| (.+) \|$", section, flags=re.MULTILINE)
+        families = {name: re.findall(r"`(\w+)`", members) for name, members in rows}
+        # The eventlog family's members are listed in their own section.
+        families["eventlog"] = self._eventlog_family()
+        return families
+
     def _catalogue(self) -> dict[tuple[str, str], list[str]]:
+        """Each pair's fields: its row's, then its families' members it does not list."""
         text = _read(HARFANGLAB)
         section = _section(text, "### Sigma catalogue", "### `yara` (HarfangLabYara)")
+        families = self._families()
         pairs: dict[tuple[str, str], list[str]] = {}
         product = ""
         for line in section.splitlines():
             heading = re.match(r"^#### .*\(`product: (\w+)`\)", line)
             if heading:
                 product = heading.group(1)
-            row = re.match(r"^\| `(\w+)` \| (.+) \|$", line)
+            row = re.match(r"^\| `(\w+)`(?: \(\*undocumented\*\))? \| (.+) \| (.*) \|$", line)
             if row and product:
-                pairs[(product, row.group(1))] = re.findall(r"`(\w+)`", row.group(2))
+                fields = re.findall(r"`(\w+)`", row.group(2))
+                for family in re.findall(r"`(\w+)`", row.group(3)):
+                    fields += [f for f in families[family] if f not in fields]
+                pairs[(product, row.group(1))] = fields
         return pairs
 
     def test_counts(self) -> None:
         pairs = self._catalogue()
         by_product = {p: sum(1 for (q, _) in pairs if q == p) for p in ("windows", "linux", "macos")}
-        self.assertEqual(by_product, {"windows": 45, "linux": 13, "macos": 6})
-        self.assertEqual(len(pairs), 64)
-        self.assertEqual(sum(len(v) for v in pairs.values()), 738)
-        self.assertEqual(len({f for v in pairs.values() for f in v}), 413)
+        self.assertEqual(by_product, {"windows": 70, "linux": 14, "macos": 9})
+        self.assertEqual(len(pairs), 93)
+        self.assertEqual(sum(len(v) for v in pairs.values()), 11127)
+        self.assertEqual(len({f for v in pairs.values() for f in v}), 899)
+        self.assertEqual(len(self._families()), 16)
         for key, fields in pairs.items():
             with self.subTest(pair=key):
-                self.assertEqual(len(fields), len(set(fields)), "no field twice in a category")
+                # Every category has fields, and the agent family's.
+                self.assertIn("AgentHostname", fields)
+        # A row lists no field twice (a member of its families may be one of its own).
+        section = _section(_read(HARFANGLAB), "#### Windows", "### Exclusions")
+        families = self._families()
+        for row in re.findall(r"^\| `\w+`.* \| (.+) \| (.*) \|$", section, flags=re.MULTILINE):
+            own = re.findall(r"`(\w+)`", row[0])
+            self.assertEqual(len(own), len(set(own)), row[0][:60])
+            for family in re.findall(r"`(\w+)`", row[1]):
+                self.assertIn(family, families)
+        # The seven event log fields the tenant refuses are not fields (#4199).
+        for name in ("Computer", "Keywords", "Level", "Message", "Opcode", "Provider", "Task"):
+            self.assertNotIn(name, pairs[("windows", "eventlog")])
 
     def test_the_spec_names_the_counts(self) -> None:
         text = _read(HARFANGLAB)
-        self.assertIn("64 pairs, 738 field entries, and 5 field families", text)
+        self.assertIn("93 pairs, 11,127 field entries, and 16 [field families](#field-families)", text)
+        self.assertIn("3 products, 93 (product, category) pairs, 11,127 field entries, and 16 field families.", text)
         spec = _read(SPEC)
-        self.assertIn("64 (product, category) pairs, 738 field entries across them, 5 field families, and 22 modifiers", spec)
+        self.assertIn("93 (product, category) pairs, 11,127 field entries across them, 16 field families with listed members, and 16 modifiers", spec)
 
     def test_modifiers(self) -> None:
         text = _read(HARFANGLAB)
         section = _section(text, "#### Modifiers", "### Sigma catalogue")
         listed = re.findall(r"`(\w+)`", section.split("\n\n")[2])
         self.assertEqual(listed, MODIFIERS_21)
-        # HarfangLab's own 22nd modifier, outside the specification's table.
-        self.assertIn("a 22nd, its own `version`", section)
+        # HarfangLab's own modifier, outside the specification's table.
+        self.assertIn("HarfangLab 6.3 adds its own `version`", section)
+        # The documented modifiers a 6.3.25 tenant refuses (opentide#4196), and the dialect's count.
+        refused = re.findall(r"`(\w+)`", section.split("A 6.3.25 tenant refuses six of the documented modifiers as unknown, with HTTP 400: ", 1)[1].split(" (", 1)[0])
+        self.assertEqual(sorted(refused), sorted(REFUSED_6))
+        self.assertTrue(set(REFUSED_6) < set(MODIFIERS_21))
+        self.assertIn("and `version`: 16 modifiers.", section)
+        self.assertEqual(len(MODIFIERS_21) - len(REFUSED_6) + 1, 16)
         outside = {"neq", "i", "m", "s", "minute", "hour", "day", "week", "month", "year"}
         for name in outside:
             self.assertIn(f"`{name}`", section)
@@ -365,7 +400,7 @@ class HarfangLabCatalogueTests(unittest.TestCase):
 
 class IndexTests(unittest.TestCase):
     def test_spec_index_llms_site_and_rfcs(self) -> None:
-        self.assertIn("| Sigma language | 1.11 | — | normative | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| Sigma language | 1.13 | — | normative | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |", _read(ROOT / "SPECS.md"))
         self.assertIn("| HarfangLab platform | 1.36 |", _read(ROOT / "SPECS.md"))
         self.assertIn("specs/languages/sigma-1.0.md", _read(ROOT / "llms.txt"))
         self.assertIn("specs/languages/sigma-1.0", json.loads(_read(ROOT / "site" / "meta.json"))["pages"])
