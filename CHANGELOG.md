@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## deployment-state 1.33, platform-sysdig-falco 1.3, platform-splunk-macros 1.2
+
+- Erratum (opentidehq/opentide#4383), worded the same in all three: production treats an entry a name-keyed record names as the workspace's for a change not known to be closed (open, merged, or one the forge was not asked about); an entry whose listed changes the forge reports all closed is `retire-staging`'s, and production fails `*_name_taken` on it. The Sysdig Falco and Splunk macro binding checks are unchanged.
+
 ## platform-microsoft-defender 1.11
 
 - Erratum (opentidehq/opentide#4435, #4436): a `404` is the rule missing only when its body is JSON whose `error.message` contains the rule id and not `/<id>`, case-insensitively; a route `404` echoing the path, or an HTML or non-JSON body, never is. The `DISABLEMENT` read and `PATCH` use the same test, and any other `404` there fails with the new `microsoft_defender_route_not_found` ([specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md)).
