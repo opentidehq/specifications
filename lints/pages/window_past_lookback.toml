@@ -2,7 +2,7 @@
 code = "window_past_lookback"
 title = "Query looks back further than the rule"
 why = "The platform hands each run the time range in the schedule. A query that asks for more gets no more: a 14-day baseline inside a one-day rule is one day long, or empty."
-how = "Take each time range the query puts on a source and compare its start with the run's `start`. Report when it is earlier. A source whose `window` replaces the rule's, such as SPL's `earliest=`, is not reported."
+how = "Take each time range the query puts on a source and compare its start with the run's `start`. Report when it is earlier in every run. A range inside an `any` counts by its latest start, so `startofday(ago(1d))` on a rule that reads a day is not reported. A source whose `window` replaces the rule's, such as SPL's `earliest=`, is not reported either."
 fix = "Raise the look-back, or shorten the query's range so it says what really happens."
 ignore = "The query is shared with a hunt that runs over a longer range."
 sources = ["https://learn.microsoft.com/en-us/azure/sentinel/scheduled-rules-overview"]

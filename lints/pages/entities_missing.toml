@@ -2,10 +2,10 @@
 code = "entities_missing"
 title = "The alert names nobody"
 why = "Without an entity, the platform cannot group the alert with others about the same user or machine, and the analyst starts with a search."
-how = "The platform block maps entities and this one maps none. Applies to Microsoft Sentinel and Microsoft Defender, and to a platform whose spec gives the block an entity field."
+how = "The platform's block has a field for entities (`sentinel.entities`, `microsoft_defender.entities`), and it is absent or empty. A platform joins this list when its spec gives its block such a field."
 fix = "Map at least one user, host or address."
 ignore = "The alert is about a service, such as a failed backup job."
-replaces = ["microsoft_defender_no_entities"]
+replaces = { microsoft_defender = ["microsoft_defender_no_entities"] }
 
 [[finds]]
 language = "yaml"

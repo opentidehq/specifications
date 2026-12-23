@@ -2,9 +2,9 @@
 code = "case_folded_compare"
 title = "Lower-casing a column to compare it"
 why = "A case change on a column is worked out for every row, and an index on the column no longer helps."
-how = "A test whose tested term is `lower` or `upper` of a plain field and whose values are constants, in a language with an operator that ignores case."
+how = "A test with `eq`, `prefix`, `suffix`, `contains` or `word` whose tested term is `lower` or `upper` of a plain field, written in the query, and whose values are ASCII constants already in that case. Report only where the language's profile lists a form of that operator that ignores case, and name it."
 fix = "Use the operator that ignores case: `=~` or `in~` in KQL."
-ignore = "The values hold letters outside A to Z, where the operator and the function can differ."
+ignore = "The column can hold letters outside A to Z that fold to a plain letter, and the difference matters."
 
 [[finds]]
 language = "kql"

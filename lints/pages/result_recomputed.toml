@@ -2,7 +2,7 @@
 code = "result_recomputed"
 title = "The same work done twice"
 why = "In KQL a `let` names a query and does not store its result. Used twice, the logs are read twice."
-how = "One plan that several `ref`s read and that is not in `once`, when it reads a source. Plans that are only constants, functions or a single value are not reported."
+how = "One plan that several `ref`s read, that is not in `once`, and that reads a source, itself or through another `ref`. Report the outermost such plan only. Not reported: a plan that only a `scalar` reads, and one with an engine pick, a box or a parameter, where two reads can differ on purpose."
 fix = "Wrap it in `materialize()`, or read the source once with one filter that covers both uses."
 ignore = "The table is small, or the two uses read different time ranges the engine narrows on its own."
 

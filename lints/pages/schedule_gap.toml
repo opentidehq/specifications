@@ -2,10 +2,10 @@
 code = "schedule_gap"
 title = "Events between runs are missed"
 why = "Each run reads one look-back. An event that arrives after its run has passed, or a sequence that starts in one run and ends in the next, is never seen whole."
-how = "Required look-back = interval + the longest span the query matches over + the arrival delay of its sources from visibility.toml. Report when the schedule's look-back plus its built-in delay is shorter, and say which part is missing. Only a delay that a person wrote counts, never one that opentide measured. With no declared delay, the delay counts as zero."
+how = "Report when the look-back is shorter than the interval, plus the longest span the query matches over, plus the part of the arrival delay that the schedule's built-in delay does not cover (zero when it covers all of it). A built-in delay pays only for late events, never for a short window. The message gives the look-back that is enough, and says which part is missing. The span is the largest of: a sequence's or a step's `within`, a sliding window's size, a session's longest length, and the length of a time frame. A fixed time bin adds nothing, because `threshold_in_fixed_bins` covers it. Only a delay that a person wrote in the visibility configuration counts, never one that opentide measured. With no declared delay, it is zero. RFC 0048, section 6.1, says which schedules are judged."
 fix = "Set the look-back to the number in the message. Add deduplication when the overlap would repeat alerts."
 ignore = "Another rule covers the same events with a wider window."
-replaces = ["eql_maxspan_lookback", "eql_maxspan_window", "lookback_zero", "splunk_coverage_gap", "splunk_latest_now"]
+replaces = { eql = ["eql_maxspan_lookback", "eql_maxspan_window"], splunk = ["splunk_coverage_gap"] }
 
 [[finds]]
 language = "eql"
@@ -41,4 +41,4 @@ rules = 2567
 hits = 1039
 read = 0
 real = 0
-note = "Rules with no overlap at all. Not reported until a source declares a delay."
+note = "Rules that name TimeGenerated and read exactly as far back as the time between two runs. Reported only where a source declares a delay."

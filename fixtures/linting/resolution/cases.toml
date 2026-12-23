@@ -1,4 +1,4 @@
-# An unknown table is a note until the workspace has a visibility.toml.
+# A finding of one of the lint's cases starts from the level of that case.
 [config]
 
 [rules.severe]
@@ -25,12 +25,12 @@ name = "no visibility.toml"
 rule = "low"
 code = "kql_unknown_table"
 platform = "sentinel"
-visibility = false
-expect = { level = "info", from = "default", allow = true }
+case = "the workspace has no visibility.toml"
+expect = { level = "info", from = "default: the workspace has no visibility.toml", allow = true }
+
 [[case]]
 name = "with one"
 rule = "low"
 code = "kql_unknown_table"
 platform = "sentinel"
-visibility = true
 expect = { level = "warning", from = "default", allow = true }

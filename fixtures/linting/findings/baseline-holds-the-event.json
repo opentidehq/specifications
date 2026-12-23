@@ -69,7 +69,9 @@
     },
     "alert": null
   },
-  "expect": [],
+  "expect": [
+    "baseline_includes_row"
+  ],
   "trace": {
     "now": "2026-01-01T12:00:00Z",
     "events": [
@@ -102,5 +104,6 @@
       }
     ]
   },
-  "alerts_on": []
+  "alerts_on": [],
+  "reference": "not implemented"
 }

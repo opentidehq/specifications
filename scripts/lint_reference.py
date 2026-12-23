@@ -13,11 +13,11 @@ import difflib
 import re
 import tomllib
 from collections.abc import Iterator
-from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
 import mir_reference as mir
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 LEVELS = ("error", "warning", "advisory", "info", "off")
@@ -30,6 +30,7 @@ USES = ("aggregate", "threshold", "join", "sequence", "baseline")
 OBJECT_KEYS = ("kinds", "paths", "objective_priority")
 BLOCK_KEYS = ("platforms", "tenants", "severity", "status", "flags", "uses")
 OWN_KEYS = {"filenames": {"style", "pattern", "threats", "objectives", "rules"}, "metadata": {"required"}, "queries": {"max_runtime"}}
+PAGES = {path.stem: tomllib.loads(path.read_text(encoding="utf-8")) for path in sorted((ROOT / "lints" / "pages").glob("*.toml"))}
 CATALOGUE = {lint["code"]: lint for lint in tomllib.loads((ROOT / "lints" / "catalogue.toml").read_text(encoding="utf-8"))["lints"]}
 
 
@@ -69,6 +70,8 @@ def _conditions(table: Any, where: str) -> Iterator[tuple[str, str]]:
             for value in values:
                 if value not in known.get(key, (value,)):
                     yield "lint_unknown_selector", f"{where}.{key}: {value}"
+                if key == "paths" and {"", ".", ".."} & set(value.split("/")):
+                    yield "lint_invalid_value", f"{where}.{key}: {value} can match no path"
 
 
 def faults(policy: dict) -> list[tuple[str, str]]:
@@ -77,11 +80,11 @@ def faults(policy: dict) -> list[tuple[str, str]]:
     Platform, tenant, status and priority names need the workspace, so they are not checked here.
     """
     found: list[tuple[str, str]] = []
-    twice: dict[str, str] = {}
+    twice: set[str] = set()
     for table, body in policy.items():
         if table == "codes":
             found += _levels(body, "[codes]")
-            twice.update(dict.fromkeys(body if isinstance(body, dict) else (), "[codes]"))
+            twice.update(body if isinstance(body, dict) else ())
         elif table in CHECKS:
             if not isinstance(body, dict):
                 found.append(("lint_invalid_value", f"[{table}] is not a table"))
@@ -159,18 +162,33 @@ def _matches(conditions: dict, rule: dict, block: dict | None) -> bool:
     return True
 
 
+def _segment(pattern: str, text: str) -> bool:
+    """``*`` is any run of characters, ``?`` is one, and every other character is itself."""
+    row = [False] * len(text) + [True]
+    for char in reversed(pattern):
+        after = row
+        row = [False] * (len(text) + 1)
+        for j in range(len(text), -1, -1):
+            if char == "*":
+                row[j] = after[j] or (j < len(text) and row[j + 1])
+            else:
+                row[j] = j < len(text) and char in ("?", text[j]) and after[j + 1]
+    return row[0]
+
+
 def _path(path: str, pattern: str) -> bool:
-    """``**`` is any number of folders, ``*`` and ``?`` stay within one."""
-    left, right = path.split("/"), pattern.split("/")
-
-    def walk(i: int, j: int) -> bool:
-        if j == len(right):
-            return i == len(left)
-        if right[j] == "**":
-            return any(walk(k, j + 1) for k in range(i, len(left) + 1))
-        return i < len(left) and fnmatchcase(left[i], right[j]) and walk(i + 1, j + 1)
-
-    return walk(0, 0)
+    """A segment that is exactly ``**`` is any run of segments, none too. Any other matches one."""
+    left = path.split("/")
+    row = [False] * len(left) + [True]
+    for part in reversed(pattern.split("/")):
+        after = row
+        row = [False] * (len(left) + 1)
+        for j in range(len(left), -1, -1):
+            if part == "**":
+                row[j] = after[j] or (j < len(left) and row[j + 1])
+            else:
+                row[j] = j < len(left) and after[j + 1] and _segment(part, left[j])
+    return row[0]
 
 
 def applies(conditions: dict, rule: dict, platform: str | None) -> bool:
@@ -181,23 +199,51 @@ def applies(conditions: dict, rule: dict, platform: str | None) -> bool:
     return any(_matches(conditions, rule, block) for block in blocks or [None])
 
 
-def resolve(policy: dict, code: str, rule: dict, platform: str | None = None, visibility: bool = True) -> dict:
-    """The level of a finding, the setting it came from, and whether a comment may allow it. *policy* is merged."""
+def _set(table: dict, name: str, scopes: tuple[str | None, ...]) -> tuple[str, str] | None:
+    """What a table says of a code or group: the level, and the name it is written under.
+
+    A setting on a replaced code counts for the code that replaced it, in the old code's language or
+    platform, unless the table sets the new code too.
+    """
+    if name in table:
+        return table[name], name
+    old = [code for scope, codes in PAGES.get(name, {}).get("replaces", {}).items() if scope in scopes for code in codes if code in table]
+    return min(((table[code], code) for code in old), key=lambda found: LEVELS.index(found[0]), default=None)
+
+
+def resolve(policy: dict, code: str, rule: dict, platform: str | None = None, case: str | None = None, language: str | None = None) -> dict:
+    """The level of a finding, the setting it came from, and whether a comment may allow it. *policy* is merged.
+
+    *case* is the ``when`` of the lint's case that the finding is, if it is one.
+    """
     lint = CATALOGUE[code]
     level, source, allow = lint["level"], "default", True
-    if not visibility and "level_without_visibility" in lint:
-        level = lint["level_without_visibility"]
+    if case is not None:
+        level, source = next(c["level"] for c in lint["cases"] if c["when"] == case), f"default: {case}"
     if "severity" in policy.get(lint["check"], {}):
         level, source = policy[lint["check"]]["severity"], f"[{lint['check']}] severity"
     for name in (lint["group"], code):
-        if name in policy.get("codes", {}):
-            level, source = policy["codes"][name], f"[codes] {name}"
+        if found := _set(policy.get("codes", {}), name, (language, platform)):
+            level, source = found[0], f"[codes] {found[1]}"
     for entry in policy.get("overrides", []):
-        named = [name for name in (code, lint["group"]) if name in entry["codes"]]
-        if named and applies(entry["conditions"], rule, platform):
-            level, source = entry["codes"][named[0]], f"override {entry['name']}"
+        found = _set(entry["codes"], code, (language, platform)) or _set(entry["codes"], lint["group"], ())
+        if found and applies(entry["conditions"], rule, platform):
+            level, source = found[0], f"override {entry['name']}"
             allow = entry.get("allow", allow)
     return {"level": level, "from": source, "allow": allow}
+
+
+def resolve_places(policy: dict, code: str, places: list[dict], needs: int = 1, case: str | None = None) -> dict | None:
+    """The level of a workspace finding: the highest of its places, or None when too few places are left.
+
+    A place is ``{"rule", "platform"}``, and ``"allowed": True`` when a comment there names the code.
+    """
+    left = []
+    for place in places:
+        found = resolve(policy, code, place["rule"], place.get("platform"), case)
+        if found["level"] != "off" and not (place.get("allowed") and found["allow"]):
+            left.append(found)
+    return min(left, key=lambda found: LEVELS.index(found["level"])) if len(left) >= needs else None
 
 
 def fails(levels: list[str], strict: bool) -> bool:
@@ -206,41 +252,51 @@ def fails(levels: list[str], strict: bool) -> bool:
 
 # --- Allow comments -----------------------------------------------------------------------------
 
-ALLOW = re.compile(r"(?:^|\s)#\s*opentide:allow\b(?P<rest>.*)$")
-BLOCK = re.compile(r"^(?P<indent>\s*)(?:- +)?[^\s#][^#]*?[:-]\s+[|>][-+0-9]*\s*(?:#.*)?$")
+ALLOW = re.compile(r"#\s*opentide:allow\b(?P<rest>.*)$")
 
 
 def comments(text: str) -> list[dict]:
-    """Each allow comment of a YAML file: its line, the lines it covers, its codes and its reason."""
-    lines, found, inside = text.splitlines(), [], None
-    ends: dict[int, int] = {}
-    for number, line in enumerate(lines, 1):
-        indent = len(line) - len(line.lstrip())
-        if inside and line.strip() and indent <= inside[1]:
-            inside = None
-        if inside:
-            # The text of a block scalar holds no YAML comment.
-            ends[inside[0]] = number
+    """Each allow comment of a YAML file: its line, the lines it covers, its codes and its reason.
+
+    The YAML scanner says where the scalars are. A ``#`` inside one is text, whatever its style.
+    """
+    lines, found = text.splitlines(), []
+    # For each line, the columns that hold something else than a comment end here.
+    used: dict[int, int] = {}
+    below: dict[int, int] = {}
+    for token in yaml.scan(text):
+        start, end = token.start_mark, token.end_mark
+        if isinstance(token, yaml.ScalarToken) and token.style in ("|", ">"):
+            # The block's text runs from the line after its header to its last line that is not blank.
+            last = end.line if end.column else end.line - 1
+            while last > start.line and not lines[last].strip():
+                last -= 1
+            below[start.line] = last
+            for number in range(start.line + 1, last + 1):
+                used[number] = len(lines[number]) + 1
+        elif end.index > start.index:
+            for number in range(start.line, end.line + 1):
+                used[number] = max(used.get(number, 0), end.column if number == end.line else len(lines[number]) + 1)
+    keys = {line: below[line] for line in below}
+    for number, line in enumerate(lines):
+        match = ALLOW.search(line, min(used.get(number, 0), len(line)))
+        if not match:
             continue
-        if block := BLOCK.match(line):
-            inside = (number, len(block["indent"]))
-            ends[number] = number
-        if match := ALLOW.search(line):
-            codes, _, reason = match["rest"].partition("--")
-            alone = line.lstrip().startswith("#")
-            found.append({"line": number, "alone": alone, "codes": [c for c in re.split(r"[,\s]+", codes) if c], "reason": reason.strip()})
-    for comment in found:
-        first = comment["line"]
-        if comment.pop("alone"):
-            # A comment on its own line covers the next line that is not a comment.
-            first = next((n for n in range(first + 1, len(lines) + 1) if lines[n - 1].strip() and not lines[n - 1].lstrip().startswith("#")), first)
-        comment["covers"] = [first, ends.get(first, first)]
+        codes, _, reason = match["rest"].partition("--")
+        first = number
+        if number not in used:
+            # A comment on its own line covers the next line that is not blank and not a comment.
+            first = next((n for n in range(number + 1, len(lines)) if n in used), number)
+        found.append({"line": number + 1, "covers": [first + 1, keys.get(first, first) + 1], "codes": [c for c in re.split(r"[,\s]+", codes) if c], "reason": reason.strip()})
     return found
 
 
-def allow(text: str, findings: list[dict]) -> tuple[list[dict], list[dict]]:
-    """The findings that stay, those of the comments themselves included, and the ones a comment allows."""
-    allowed: list[dict] = []
+def allow(text: str, findings: list[dict], ran: set[str] | None = None) -> tuple[list[dict], list[dict]]:
+    """The findings that stay, those of the comments themselves included, and the ones a comment allows.
+
+    *ran* holds the codes that were looked for. A comment on any other is not called unused.
+    """
+    reasons: dict[int, str] = {}
     extra: list[dict] = []
     for comment in comments(text):
         if not comment["codes"] or not comment["reason"]:
@@ -250,12 +306,15 @@ def allow(text: str, findings: list[dict]) -> tuple[list[dict], list[dict]]:
             if code not in CATALOGUE:
                 extra.append({"code": "allow_code_unknown", "line": comment["line"]})
                 continue
-            hit = [f for f in findings if f["code"] == code and comment["covers"][0] <= f["line"] <= comment["covers"][1]]
-            if not hit:
+            names = {code} | {new for new, page in PAGES.items() if any(code in old for old in page.get("replaces", {}).values())}
+            hit = [i for i, f in enumerate(findings) if f["code"] in names and comment["covers"][0] <= f["line"] <= comment["covers"][1]]
+            if not hit and (ran is None or names & ran):
                 extra.append({"code": "allow_unused", "line": comment["line"]})
-            allowed += [{**f, "reason": comment["reason"]} for f in hit if f.get("allow", True) and all(a["line"] != f["line"] or a["code"] != code for a in allowed)]
-    gone = {(f["code"], f["line"]) for f in allowed}
-    return [f for f in findings if (f["code"], f["line"]) not in gone] + extra, allowed
+            for i in hit:
+                if findings[i].get("allow", True):
+                    reasons.setdefault(i, comment["reason"])
+    stay = [f for i, f in enumerate(findings) if i not in reasons]
+    return stay + extra, [{**findings[i], "reason": reasons[i]} for i in sorted(reasons)]
 
 
 # --- Lints on a module --------------------------------------------------------------------------
@@ -274,14 +333,15 @@ def _always_true(test: dict) -> bool:
         return False
     if test["op"] in ("contains", "prefix", "suffix"):
         return "" in _texts(test)
-    return test["op"] == "glob" and any(text and set(text) == {"*"} for text in _texts(test))
+    many = "%" if test.get("wildcards", "*?") == "%_" else "*"
+    return test["op"] == "glob" and any(text and set(text) == {many} for text in _texts(test))
 
 
 def _covers(short: str, long: str, test: dict) -> bool:
-    if test.get("case", "exact") != "exact":
-        short, long = mir.ascii_fold(short), mir.ascii_fold(long)
-    how = {"contains": short in long, "prefix": long.startswith(short), "suffix": long.endswith(short)}
-    return bool(short) and short != long and how.get(test["op"], False)
+    fold = {"exact": str, "ascii": mir.ascii_fold}.get(test.get("case", "exact"), mir.simple_fold)
+    short, long = fold(short), fold(long)
+    how = {"contains": short in long, "prefix": long.startswith(short), "suffix": long.endswith(short), "eq": short == long}
+    return how.get(test["op"], False)
 
 
 def _length(limit: Any) -> int | None:
@@ -291,28 +351,84 @@ def _length(limit: Any) -> int | None:
 
 
 def _span(plans: dict) -> int:
-    return max([_length(n.get("within")) or 0 for n in mir.nodes(plans) if n.get("node") == "sequence"], default=0)
+    """The longest time that the rows behind one result can lie apart, as the query says it."""
+    spans = [0]
+    for node in mir.nodes(plans):
+        kind = node.get("node")
+        if kind == "sequence":
+            within = _length(node.get("within"))
+            spans += [within - (node.get("edge") == "splits")] if within else []
+            spans += [_length(step.get("within")) or 0 for step in node.get("steps", [])]
+        elif kind == "hop":
+            spans.append(_length(node.get("size")) or 0)
+        elif kind == "session":
+            spans.append(_length(node.get("max_span")) or 0)
+        elif kind == "window" and isinstance(node.get("frame"), dict):
+            span = node["frame"].get("span")
+            ends = [_length(end) for end in span] if isinstance(span, list) else [None]
+            spans.append(0 if None in ends else ends[1] - ends[0])
+    return max(spans)
 
 
-def lint(module: dict) -> list[str]:
-    """The codes of the lints this module can raise on its own, sorted."""
+def enough(every: int, lookback: int, delay: int, span: int, arrival: int) -> bool:
+    """RFC 0048, section 6.1, in the MIR's smallest unit of time."""
+    return lookback + delay + 1 >= every + span + (arrival if arrival > delay else delay + 1)
+
+
+def _schedule_gap(module: dict, arrival: int) -> bool:
+    schedule = (module.get("alert") or {}).get("schedule", {})
+    every, lookback, delay = (_length(schedule.get(key)) for key in ("every", "lookback", "delay"))
+    if every is None or lookback is None or schedule.get("stream") or schedule.get("reruns") or schedule.get("hours"):
+        return False
+    delay = delay or 0
+    if schedule.get("edges", "[)") != "[)" or (arrival and any(n.get("clock") == "arrived" for n in mir.nodes(module["plans"]))):
+        return False
+    if snap := _length(schedule.get("snap")):
+        if arrival > delay or any(value % snap for value in (every, lookback, delay)):
+            return False
+    return not enough(every, lookback, delay, _span(module["plans"]), arrival)
+
+
+def _reads_a_source(plans: dict, name: str, seen: frozenset = frozenset()) -> bool:
+    parts = [part for part in mir.nodes(plans[name]) if "node" in part]
+    return any(p["node"] == "source" or p["node"] == "ref" and p["plan"] not in seen and _reads_a_source(plans, p["plan"], seen | {name}) for p in parts)
+
+
+def _recomputed(module: dict) -> bool:
+    plans, counts = module["plans"], {}
+    for part in mir.nodes(plans):
+        if part.get("node") == "ref":
+            counts[part["plan"]] = counts.get(part["plan"], 0) + 1
+    return any(count > 1 and name not in module.get("once", []) and _reads_a_source(plans, name) for name, count in counts.items())
+
+
+FOLDED = ("eq", "prefix", "suffix", "contains", "word")
+
+
+def _case_folded(test: dict, folds: list[str]) -> bool:
+    """*folds* are the operators that the language has a form of that ignores case."""
+    call, values = test["test"].get("call"), _texts(test)
+    if call not in ("lower", "upper") or test["op"] not in FOLDED or test["op"] not in folds or "field" not in test["test"]["args"][0]:
+        return False
+    return len(values) == len(test["values"]) > 0 and all(v.isascii() and v == getattr(v, call)() for v in values)
+
+
+def lint(module: dict, folds: list[str] | None = None, arrival: str | None = None) -> list[str]:
+    """The codes of the lints this module can raise on its own, sorted.
+
+    *arrival* is the delay a person declared for the sources the module reads.
+    """
     found: set[str] = set()
     for test in _tests(module):
         texts = _texts(test)
         if _always_true(test):
             found.add("test_always_true")
-        elif test.get("match", "any") == "any" and any(_covers(a, b, test) for a in texts for b in texts):
+        elif test.get("match", "any") == "any" and any(_covers(a, b, test) for i, a in enumerate(texts) for j, b in enumerate(texts) if i != j):
             found.add("value_covered")
-        call = test["test"].get("call")
-        if call in ("lower", "upper") and "field" in test["test"]["args"][0] and all("const" in v for v in test["values"]):
+        if _case_folded(test, folds or []):
             found.add("case_folded_compare")
-    reads = [part["plan"] for part in mir.nodes(module["plans"]) if part.get("node") == "ref"]
-    for name in set(reads):
-        source = any(part.get("node") == "source" for part in mir.nodes(module["plans"][name]))
-        if source and reads.count(name) > 1 and name not in module.get("once", []):
-            found.add("result_recomputed")
-    schedule = (module.get("alert") or {}).get("schedule", {})
-    every, lookback = _length(schedule.get("every")), _length(schedule.get("lookback"))
-    if every is not None and lookback is not None and lookback < every + _span(module["plans"]):
+    if _recomputed(module):
+        found.add("result_recomputed")
+    if _schedule_gap(module, mir.duration(arrival) if arrival else 0):
         found.add("schedule_gap")
     return sorted(found)

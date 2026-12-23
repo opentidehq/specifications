@@ -2,7 +2,7 @@
 code = "value_covered"
 title = "A value another already covers"
 why = "If a list holds `openprocess`, `openprocesstoken` adds nothing. Either it is clutter, or the short value matches more than you meant."
-how = "Two values of one test where every text the second matches is matched by the first under the same `op` and `case`."
+how = "One test with `match: any` and `contains`, `prefix` or `suffix`, and two constant texts, compared after `case`, where the first is contained in, starts or ends the second. The longer one is reported. Two values that are equal after `case` are reported once, as a repeat, for `eq` too. No other operator is compared."
 fix = "Drop the longer value, or make the short one stricter."
 ignore = "The list is imported and kept as its source has it."
 

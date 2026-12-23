@@ -2,7 +2,7 @@
 code = "query_dead_branch"
 title = "Part of the query can never match"
 why = "Two conditions rule each other out, so a branch, a value or a search adds nothing. The rule looks broader than it is."
-how = "For each branch and each value, combine the conditions every row has to pass on one single-valued column or on time. Report when nothing is left. When no branch is left, the finding is `query_never_matches`."
+how = "For each branch, value and exclusion, combine the conditions a row has to pass there, on one column that holds one value (RFC 0044, section 2) or on time. Report when nothing is left, or when removing the part changes no row. When no branch is left, the finding is `query_never_matches`. A list value that another covers is `value_covered`."
 fix = "Correct the condition that cannot be met, or remove the branch."
 ignore = "The branch waits for a field that a later product version adds."
 
@@ -29,4 +29,4 @@ corpus = "Azure/Azure-Sentinel"
 rules = 2567
 read = 1
 real = 1
-note = "Not counted. One example was found while reading other samples."
+note = "Not counted. One example was found while reading other samples, so it starts at info."

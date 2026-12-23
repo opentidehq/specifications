@@ -147,5 +147,93 @@
       }
     ],
     "allowed": []
+  },
+  {
+    "file": "quoted.yaml",
+    "about": "A quoted text holds no comment.",
+    "findings": [
+      {
+        "code": "filter_late",
+        "line": 1
+      }
+    ],
+    "stay": [
+      {
+        "code": "filter_late",
+        "line": 1
+      }
+    ],
+    "allowed": []
+  },
+  {
+    "file": "anchor.yaml",
+    "about": "Nor does a block scalar behind an anchor.",
+    "findings": [
+      {
+        "code": "filter_late",
+        "line": 2
+      }
+    ],
+    "stay": [
+      {
+        "code": "filter_late",
+        "line": 2
+      }
+    ],
+    "allowed": []
+  },
+  {
+    "file": "one-line-two-blocks.yaml",
+    "about": "Two blocks share the line, and a mandatory setting holds for one of them.",
+    "findings": [
+      {
+        "code": "filter_late",
+        "line": 1
+      },
+      {
+        "code": "filter_late",
+        "line": 1,
+        "allow": false
+      }
+    ],
+    "stay": [
+      {
+        "code": "filter_late",
+        "line": 1
+      }
+    ],
+    "allowed": [
+      {
+        "code": "filter_late",
+        "line": 1
+      }
+    ]
+  },
+  {
+    "file": "replaced-code.yaml",
+    "about": "A comment on a replaced code counts for the new one.",
+    "findings": [
+      {
+        "code": "filter_late",
+        "line": 1
+      }
+    ],
+    "stay": [],
+    "allowed": [
+      {
+        "code": "filter_late",
+        "line": 1
+      }
+    ]
+  },
+  {
+    "file": "did-not-run.yaml",
+    "about": "The language does not lower yet, so the lint did not run and the comment is not called unused.",
+    "findings": [],
+    "stay": [],
+    "allowed": [],
+    "ran": [
+      "name_unused"
+    ]
   }
 ]

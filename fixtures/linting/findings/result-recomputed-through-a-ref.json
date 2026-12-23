@@ -1,0 +1,60 @@
+{
+  "about": "the plan reads its source through another plan",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "join",
+        "kind": "anti",
+        "left": {
+          "node": "ref",
+          "plan": "a"
+        },
+        "right": {
+          "node": "ref",
+          "plan": "a"
+        },
+        "on": [
+          [
+            {
+              "field": "u"
+            },
+            {
+              "field": "u"
+            }
+          ]
+        ],
+        "missing_key": "drop"
+      },
+      "a": {
+        "node": "filter",
+        "input": {
+          "node": "ref",
+          "plan": "b"
+        },
+        "where": {
+          "test": {
+            "field": "u"
+          },
+          "op": "eq",
+          "values": [
+            {
+              "const": "x"
+            }
+          ],
+          "missing": false
+        }
+      },
+      "b": {
+        "node": "source",
+        "name": "events"
+      }
+    },
+    "alert": null
+  },
+  "expect": [
+    "result_recomputed"
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "about": "a lower-cased column",
+  "about": "a lower-cased column, in a language with an operator that ignores case",
   "module": {
     "mir": "1.0",
     "language": "test",
@@ -33,6 +33,9 @@
     },
     "alert": null
   },
+  "folds": [
+    "eq"
+  ],
   "expect": [
     "case_folded_compare"
   ]

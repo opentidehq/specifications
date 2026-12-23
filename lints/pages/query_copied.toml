@@ -2,7 +2,7 @@
 code = "query_copied"
 title = "Two rules run the same query"
 why = "Either every alert comes twice, or someone copied a rule and forgot to change the query."
-how = "Two enabled blocks on one platform, with a tenant in common, whose lowered queries are equal. Before a language lowers, compare the syntax trees without comments and spacing."
+how = "Two enabled blocks on one platform, with a tenant in common, whose lowered plans, `once` and alert trigger have the same canonical form. Schedule and suppression do not count. Before a language lowers, compare the syntax trees without comments and spacing, and the block's own threshold."
 fix = "Fix the copy, or keep one rule."
 ignore = "The rules differ in schedule on purpose, such as a scheduled rule kept beside a near-real-time one."
 

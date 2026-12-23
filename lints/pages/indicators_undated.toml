@@ -2,7 +2,7 @@
 code = "indicators_undated"
 title = "Indicators with no end date"
 why = "Hashes and addresses age. A list from 2021 is still scanned on every run, and rarely finds anything."
-how = "Three or more file hashes or public addresses as constants in tests, in a rule whose metadata has no review date. Private and documentation ranges do not count."
+how = "Three or more different values in the query's tests that are file hashes (32, 40 or 64 hexadecimal digits and nothing else) or public addresses, in a rule with no `metadata.reviewed`. Private and documentation ranges do not count. On a rule model without that field, the lint is skipped and says so."
 fix = "Move them to a watchlist, or give the rule a review date."
 ignore = "The values identify something permanent, such as a signed driver."
 

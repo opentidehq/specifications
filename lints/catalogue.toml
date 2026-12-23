@@ -1,5 +1,6 @@
 # Every lint: its group, its default level, and what it is judged by (specs/linting.md, "The catalogue").
 # `rfc` is the RFC that defines the lint, or "shipped" when opentide reports the code today.
+# `cases` gives a kind of finding its own level. `yields_to` names the codes that are reported instead at the same place.
 
 # --- reliability ---
 
@@ -9,9 +10,10 @@ group = "reliability"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0048"
 summary = "The set of known values already holds the event it is compared with."
+cases = [{ when = "the set keeps a limited number of values", level = "info" }]
 
 [[lints]]
 code = "window_past_lookback"
@@ -19,7 +21,7 @@ group = "reliability"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "mir"
+needs = ["rule", "mir"]
 rfc = "0048"
 summary = "The query asks for more time than the rule's schedule lets it read."
 
@@ -29,7 +31,7 @@ group = "reliability"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "mir"
+needs = ["rule", "mir"]
 rfc = "0040"
 summary = "The look-back is shorter than the interval plus the query's window and the arrival delay, so events between runs are missed."
 
@@ -39,7 +41,7 @@ group = "reliability"
 check = "queries"
 level = "error"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0040"
 summary = "The query can never alert."
 
@@ -47,11 +49,12 @@ summary = "The query can never alert."
 code = "query_dead_branch"
 group = "reliability"
 check = "queries"
-level = "warning"
+level = "info"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0040"
 summary = "A branch, list value or search never changes the result."
+yields_to = ["value_covered", "query_never_matches"]
 
 [[lints]]
 code = "test_always_true"
@@ -59,7 +62,7 @@ group = "reliability"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0048"
 summary = "A test holds for every event that has the field."
 
@@ -69,7 +72,7 @@ group = "reliability"
 check = "queries"
 level = "info"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0048"
 summary = "A join keeps one left row per key, and the left side can hold several."
 
@@ -79,7 +82,7 @@ group = "reliability"
 check = "queries"
 level = "info"
 judged = "block"
-needs = "query"
+needs = ["query"]
 rfc = "0048"
 summary = "The query defines a name that nothing reads."
 
@@ -89,9 +92,10 @@ group = "reliability"
 check = "queries"
 level = "error"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0040"
 summary = "An entity mapping or custom detail names a column the query does not output."
+yields_to = ["microsoft_defender_column_not_in_output"]
 
 [[lints]]
 code = "latency_over_budget"
@@ -99,7 +103,7 @@ group = "reliability"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0040"
 summary = "The alert can come later than the workspace's latency budget."
 
@@ -109,7 +113,7 @@ group = "reliability"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0040"
 summary = "Suppression or grouping can merge alerts for two values of an entity."
 
@@ -119,9 +123,10 @@ group = "reliability"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "visibility"
+needs = ["query", "visibility"]
 rfc = "0040"
 summary = "The query reads a source visibility.toml does not declare."
+yields_to = ["kql_table_not_declared", "spl_dataset_not_declared", "elastic_dataset_not_declared"]
 
 [[lints]]
 code = "join_on_time_bucket"
@@ -129,7 +134,7 @@ group = "reliability"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0040"
 summary = "Two sources are joined on equal time buckets instead of a time difference."
 
@@ -139,7 +144,7 @@ group = "reliability"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0040"
 summary = "The query's own time filters skip hours that no run ever reads."
 
@@ -149,7 +154,7 @@ group = "reliability"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0040"
 summary = "A limit with no order picks which rows a model judges."
 
@@ -159,7 +164,7 @@ group = "reliability"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0040"
 summary = "A failed or empty answer of a closed box drops the row."
 
@@ -169,7 +174,7 @@ group = "reliability"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0040"
 summary = "An estimate is compared with a number it cannot be told apart from."
 
@@ -179,7 +184,7 @@ group = "reliability"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0040"
 summary = "More matches than the platform allows turn the rule off."
 
@@ -189,7 +194,7 @@ group = "reliability"
 check = "queries"
 level = "info"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0040"
 summary = "A join relates two events with no order or time bound between them."
 
@@ -199,10 +204,10 @@ group = "reliability"
 check = "queries"
 level = "warning"
 judged = "workspace"
-needs = "visibility"
+needs = ["query"]
 rfc = "shipped"
 summary = "A table is neither known to the engine nor declared in visibility.toml."
-level_without_visibility = "info"
+cases = [{ when = "the workspace has no visibility.toml", level = "info" }]
 
 [[lints]]
 code = "kql_table_not_declared"
@@ -210,9 +215,39 @@ group = "reliability"
 check = "queries"
 level = "warning"
 judged = "workspace"
-needs = "visibility"
+needs = ["query", "visibility"]
 rfc = "shipped"
 summary = "A known table is not declared in visibility.toml."
+
+[[lints]]
+code = "spl_dataset_not_declared"
+group = "reliability"
+check = "queries"
+level = "warning"
+judged = "workspace"
+needs = ["query", "visibility"]
+rfc = "shipped"
+summary = "A known Splunk dataset is not declared in visibility.toml."
+
+[[lints]]
+code = "elastic_dataset_not_declared"
+group = "reliability"
+check = "queries"
+level = "warning"
+judged = "workspace"
+needs = ["query", "visibility"]
+rfc = "shipped"
+summary = "A known Elastic dataset is not declared in visibility.toml."
+
+[[lints]]
+code = "microsoft_defender_column_not_in_output"
+group = "reliability"
+check = "queries"
+level = "error"
+judged = "block"
+needs = ["rule", "query"]
+rfc = "shipped"
+summary = "Microsoft Defender: a mapped column is not in the query's output."
 
 [[lints]]
 code = "lookback_zero"
@@ -220,7 +255,7 @@ group = "reliability"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "rule"
+needs = ["rule"]
 rfc = "shipped"
 summary = "Elastic: the look-back is zero."
 
@@ -230,7 +265,7 @@ group = "reliability"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "query"
+needs = ["query"]
 rfc = "shipped"
 summary = "Elastic: a sequence is longer than the interval plus the look-back."
 
@@ -240,7 +275,7 @@ group = "reliability"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "query"
+needs = ["query"]
 rfc = "shipped"
 summary = "Elastic: a sequence is longer than the look-back."
 
@@ -250,8 +285,8 @@ group = "reliability"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "rule"
-rfc = "shipped"
+needs = ["rule"]
+rfc = "0030"
 summary = "Splunk: the window is shorter than the time between runs."
 
 [[lints]]
@@ -260,8 +295,8 @@ group = "reliability"
 check = "queries"
 level = "info"
 judged = "block"
-needs = "rule"
-rfc = "shipped"
+needs = ["rule"]
+rfc = "0030"
 summary = "Splunk: the window ends now, so late events are missed."
 
 # --- evasion ---
@@ -272,7 +307,7 @@ group = "evasion"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0044"
 summary = "The rule names a program but not the one that does the same under another name."
 
@@ -282,9 +317,10 @@ group = "evasion"
 check = "queries"
 level = "info"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0044"
 summary = "Another program, call, place or file type does the same job."
+yields_to = ["alternative_missing"]
 
 [[lints]]
 code = "threshold_in_fixed_bins"
@@ -292,7 +328,7 @@ group = "evasion"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0044"
 summary = "A burst that crosses the edge of a fixed time bin is counted in two halves."
 
@@ -302,9 +338,19 @@ group = "evasion"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0040"
 summary = "One sender can fill a limit past which the engine drops rows."
+
+[[lints]]
+code = "spl_subsearch_truncation"
+group = "evasion"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = ["query"]
+rfc = "shipped"
+summary = "SPL: a subsearch is cut at its result or time limit without a word."
 
 [[lints]]
 code = "limit_not_written"
@@ -312,9 +358,10 @@ group = "evasion"
 check = "queries"
 level = "info"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0044"
 summary = "A limit the engine applies is not written in the query."
+yields_to = ["limit_fillable", "spl_subsearch_truncation"]
 
 [[lints]]
 code = "exclusion_attacker_controlled"
@@ -322,7 +369,7 @@ group = "evasion"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0044"
 summary = "An exclusion rests on a value the attacker chooses."
 
@@ -332,9 +379,10 @@ group = "evasion"
 check = "queries"
 level = "info"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0044"
 summary = "An exclusion rests on a value the attacker may be able to set."
+yields_to = ["exclusion_attacker_controlled"]
 
 [[lints]]
 code = "command_text_exact_spacing"
@@ -342,7 +390,7 @@ group = "evasion"
 check = "queries"
 level = "info"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0044"
 summary = "A command is matched with exact spacing."
 
@@ -352,7 +400,7 @@ group = "evasion"
 check = "queries"
 level = "info"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0044"
 summary = "The two sides of a join clean the key in different ways."
 
@@ -362,7 +410,7 @@ group = "evasion"
 check = "queries"
 level = "info"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0044"
 summary = "A program is recognised by its file name alone."
 
@@ -372,7 +420,7 @@ group = "evasion"
 check = "queries"
 level = "info"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0044"
 summary = "A first-seen test is keyed on something a harmless event can use up."
 
@@ -382,7 +430,7 @@ group = "evasion"
 check = "queries"
 level = "info"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0044"
 summary = "One event has to name two programs that start separately."
 
@@ -392,7 +440,7 @@ group = "evasion"
 check = "queries"
 level = "info"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0044"
 summary = "The rule rests on a parent process the starting process can set."
 
@@ -402,7 +450,7 @@ group = "evasion"
 check = "queries"
 level = "info"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0044"
 summary = "Sending more events than an upper bound stops the alert."
 
@@ -412,7 +460,7 @@ group = "evasion"
 check = "queries"
 level = "info"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0044"
 summary = "An exclusion removes accounts an attacker would want."
 
@@ -422,9 +470,19 @@ group = "evasion"
 check = "queries"
 level = "info"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0044"
 summary = "An event without the field is dropped by a negated test."
+
+[[lints]]
+code = "eql_case_sensitive"
+group = "evasion"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = ["query"]
+rfc = "shipped"
+summary = "EQL: the comparison heeds letter case, and the form that ignores it may be meant."
 
 [[lints]]
 code = "letter_case_exact"
@@ -432,9 +490,10 @@ group = "evasion"
 check = "queries"
 level = "info"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0044"
 summary = "A comparison is case-sensitive on a value whose case the sender chooses."
+yields_to = ["eql_case_sensitive"]
 
 # --- performance ---
 
@@ -444,7 +503,7 @@ group = "performance"
 check = "queries"
 level = "advisory"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0048"
 summary = "The same part of the query is computed more than once."
 
@@ -454,9 +513,10 @@ group = "performance"
 check = "queries"
 level = "advisory"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0048"
 summary = "A filter comes after work it could have reduced."
+cases = [{ when = "the query is SPL", level = "info" }]
 
 [[lints]]
 code = "case_folded_compare"
@@ -464,7 +524,7 @@ group = "performance"
 check = "queries"
 level = "info"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0048"
 summary = "A column is lower-cased only to compare it."
 
@@ -474,7 +534,7 @@ group = "performance"
 check = "queries"
 level = "advisory"
 judged = "block"
-needs = "tenant"
+needs = ["tenant"]
 rfc = "0048"
 summary = "The platform measured a run longer than the budget."
 
@@ -484,7 +544,7 @@ group = "performance"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "query"
+needs = ["query"]
 rfc = "shipped"
 summary = "KQL: a filter comes after a more expensive operator."
 
@@ -494,7 +554,7 @@ group = "performance"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "query"
+needs = ["query"]
 rfc = "shipped"
 summary = "KQL: a join carries every column."
 
@@ -504,7 +564,7 @@ group = "performance"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "query"
+needs = ["query"]
 rfc = "shipped"
 summary = "KQL: a wildcard table name reads every matching table."
 
@@ -514,7 +574,7 @@ group = "performance"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "query"
+needs = ["query"]
 rfc = "shipped"
 summary = "KQL: search without a table scans the workspace."
 
@@ -524,7 +584,7 @@ group = "performance"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "query"
+needs = ["query"]
 rfc = "shipped"
 summary = "KQL: an unscoped union reads every table."
 
@@ -534,7 +594,7 @@ group = "performance"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "query"
+needs = ["query"]
 rfc = "shipped"
 summary = "SPL: a base search starts with NOT."
 
@@ -544,7 +604,7 @@ group = "performance"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "query"
+needs = ["query"]
 rfc = "shipped"
 summary = "SPL: a wildcard in a base search that nothing else narrows."
 
@@ -554,8 +614,8 @@ group = "performance"
 check = "queries"
 level = "warning"
 judged = "workspace"
-needs = "rule"
-rfc = "shipped"
+needs = ["rule"]
+rfc = "0030"
 summary = "Splunk: more than ten rules start on one tenant in one minute."
 
 [[lints]]
@@ -564,8 +624,8 @@ group = "performance"
 check = "queries"
 level = "info"
 judged = "block"
-needs = "rule"
-rfc = "shipped"
+needs = ["rule"]
+rfc = "0030"
 summary = "Splunk: a real-time search holds a search slot."
 
 # --- noise ---
@@ -576,7 +636,7 @@ group = "noise"
 check = "queries"
 level = "info"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0048"
 summary = "A value in a list is already matched by another."
 
@@ -586,7 +646,7 @@ group = "noise"
 check = "queries"
 level = "info"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0048"
 summary = "Hashes or addresses are written into the query with no review date."
 
@@ -596,7 +656,7 @@ group = "noise"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "mir"
+needs = ["mir"]
 rfc = "0040"
 summary = "An exclusion removes nothing the query matches."
 
@@ -606,9 +666,19 @@ group = "noise"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "rule"
+needs = ["rule"]
 rfc = "shipped"
 summary = "Elastic: a threshold rule's windows overlap, so alerts repeat."
+
+[[lints]]
+code = "lookback_long"
+group = "noise"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = ["rule"]
+rfc = "shipped"
+summary = "Elastic: the overlap added to the interval is longer than an hour, so alerts repeat."
 
 [[lints]]
 code = "graylog_overlapping_window"
@@ -616,7 +686,7 @@ group = "noise"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "rule"
+needs = ["rule"]
 rfc = "shipped"
 summary = "Graylog: overlapping windows alert once per run."
 
@@ -626,7 +696,7 @@ group = "noise"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "rule"
+needs = ["rule"]
 rfc = "shipped"
 summary = "Graylog: no stream narrows the rule."
 
@@ -636,8 +706,8 @@ group = "noise"
 check = "queries"
 level = "info"
 judged = "block"
-needs = "rule"
-rfc = "shipped"
+needs = ["rule"]
+rfc = "0030"
 summary = "Splunk: windows overlap and nothing throttles."
 
 # --- triage ---
@@ -648,7 +718,7 @@ group = "triage"
 check = "rules"
 level = "advisory"
 judged = "block"
-needs = "rule"
+needs = ["rule"]
 rfc = "0048"
 summary = "The alert names no user, host or address."
 
@@ -658,7 +728,7 @@ group = "triage"
 check = "rules"
 level = "info"
 judged = "object"
-needs = "rule"
+needs = ["rule"]
 rfc = "0048"
 summary = "The rule says nothing about its false alarms."
 
@@ -668,7 +738,7 @@ group = "triage"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "rule"
+needs = ["rule"]
 rfc = "shipped"
 summary = "Microsoft Defender: the block maps no entity."
 
@@ -678,7 +748,7 @@ group = "triage"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "rule"
+needs = ["rule"]
 rfc = "shipped"
 summary = "Elastic: the risk score is outside its severity's band."
 
@@ -688,7 +758,7 @@ group = "triage"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "query"
+needs = ["query"]
 rfc = "shipped"
 summary = "Google SecOps: the outcome assigns no risk score."
 
@@ -700,7 +770,7 @@ group = "tests"
 check = "tests"
 level = "advisory"
 judged = "block"
-needs = "rule"
+needs = ["rule"]
 rfc = "0046"
 summary = "A block with a query has no tests."
 
@@ -710,7 +780,7 @@ group = "tests"
 check = "tests"
 level = "advisory"
 judged = "block"
-needs = "rule"
+needs = ["rule"]
 rfc = "0046"
 summary = "The tests only alert, or only stay silent."
 
@@ -722,7 +792,7 @@ group = "hygiene"
 check = "rules"
 level = "advisory"
 judged = "object"
-needs = "rule"
+needs = ["rule"]
 rfc = "0048"
 summary = "The rule names an ATT&CK technique that has been removed."
 
@@ -732,7 +802,7 @@ group = "hygiene"
 check = "queries"
 level = "warning"
 judged = "workspace"
-needs = "query"
+needs = ["query"]
 rfc = "0048"
 summary = "Two rules on one platform run the same query."
 
@@ -742,7 +812,7 @@ group = "hygiene"
 check = "rules"
 level = "warning"
 judged = "object"
-needs = "rule"
+needs = ["rule"]
 rfc = "0040"
 summary = "A dated fidelity entry is past its date."
 
@@ -752,7 +822,7 @@ group = "hygiene"
 check = "filenames"
 level = "error"
 judged = "object"
-needs = "rule"
+needs = ["rule"]
 rfc = "shipped"
 summary = "The file does not parse."
 
@@ -762,7 +832,7 @@ group = "hygiene"
 check = "filenames"
 level = "error"
 judged = "object"
-needs = "rule"
+needs = ["rule"]
 rfc = "shipped"
 summary = "The object has no name."
 
@@ -772,7 +842,7 @@ group = "hygiene"
 check = "filenames"
 level = "warning"
 judged = "object"
-needs = "rule"
+needs = ["rule"]
 rfc = "shipped"
 summary = "The file name does not follow the convention."
 
@@ -782,7 +852,7 @@ group = "hygiene"
 check = "filenames"
 level = "warning"
 judged = "object"
-needs = "rule"
+needs = ["rule"]
 rfc = "shipped"
 summary = "The file name does not match the configured pattern."
 
@@ -792,7 +862,7 @@ group = "hygiene"
 check = "filenames"
 level = "warning"
 judged = "object"
-needs = "rule"
+needs = ["rule"]
 rfc = "shipped"
 summary = "An object file is in a subfolder."
 
@@ -802,7 +872,7 @@ group = "hygiene"
 check = "metadata"
 level = "info"
 judged = "object"
-needs = "rule"
+needs = ["rule"]
 rfc = "shipped"
 summary = "A recommended metadata key is empty."
 
@@ -812,7 +882,7 @@ group = "hygiene"
 check = "metadata"
 level = "warning"
 judged = "object"
-needs = "rule"
+needs = ["rule"]
 rfc = "shipped"
 summary = "The review is older than the last change."
 
@@ -822,7 +892,7 @@ group = "hygiene"
 check = "recommended"
 level = "info"
 judged = "object"
-needs = "rule"
+needs = ["rule"]
 rfc = "shipped"
 summary = "A field the templates ask for is missing."
 
@@ -832,7 +902,7 @@ group = "hygiene"
 check = "placeholders"
 level = "warning"
 judged = "object"
-needs = "rule"
+needs = ["rule"]
 rfc = "shipped"
 summary = "A value opentide new filled in is still there."
 
@@ -842,7 +912,7 @@ group = "hygiene"
 check = "rules"
 level = "warning"
 judged = "object"
-needs = "rule"
+needs = ["rule"]
 rfc = "0048"
 summary = "An allow comment gives no reason."
 
@@ -852,7 +922,7 @@ group = "hygiene"
 check = "rules"
 level = "warning"
 judged = "object"
-needs = "rule"
+needs = ["rule"]
 rfc = "0048"
 summary = "An allow comment names a code that does not exist."
 
@@ -862,7 +932,7 @@ group = "hygiene"
 check = "rules"
 level = "info"
 judged = "object"
-needs = "rule"
+needs = ["rule"]
 rfc = "0048"
 summary = "An allow comment matches no finding."
 
@@ -874,7 +944,7 @@ group = "portability"
 check = "queries"
 level = "info"
 judged = "object"
-needs = "mir"
+needs = ["mir"]
 rfc = "0040"
 summary = "Two blocks of one rule alert on different traces."
 
@@ -884,7 +954,7 @@ group = "portability"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "query"
+needs = ["query"]
 rfc = "shipped"
 summary = "KQL: a function has a newer name."
 
@@ -894,7 +964,7 @@ group = "portability"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "query"
+needs = ["query"]
 rfc = "shipped"
 summary = "KQL: an operator has a newer spelling."
 
@@ -904,7 +974,7 @@ group = "portability"
 check = "queries"
 level = "warning"
 judged = "object"
-needs = "rule"
+needs = ["rule"]
 rfc = "shipped"
 summary = "Elastic: the technique is not in the Enterprise matrix, so deploy skips it."
 
@@ -914,6 +984,6 @@ group = "portability"
 check = "queries"
 level = "warning"
 judged = "block"
-needs = "rule"
-rfc = "shipped"
+needs = ["rule"]
+rfc = "0030"
 summary = "Splunk: the script action is deprecated."

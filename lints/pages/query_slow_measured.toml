@@ -2,7 +2,7 @@
 code = "query_slow_measured"
 title = "The query takes too long"
 why = "A query's shape only hints at its cost. The platform knows the real run time."
-how = "When `validate query --live` or `backtest` runs the query, keep the time the platform reports and compare it with `[queries] max_runtime`. Offline, this lint says nothing."
+how = "`validate query --live` and `backtest` report this in the run that measured it: the time the platform gives is longer than `[queries] max_runtime`. Nothing is stored, and `opentide lint` never reports it."
 fix = "Filter earlier and read fewer sources or a shorter range. Start with the performance findings beside this one."
 ignore = "The rule runs once a day and its cost is accepted."
 

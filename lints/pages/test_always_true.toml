@@ -2,7 +2,7 @@
 code = "test_always_true"
 title = "A test every event passes"
 why = "Every text contains the empty text. An empty value in a list makes a selection match everything, and an exclusion hide everything."
-how = "A test with `op` `contains`, `prefix`, `suffix` or `glob` whose value is empty or only wildcards, or an `any` that holds such a test. Report the value. A test whose stated purpose is that the field exists is `present` in the MIR and is not reported."
+how = "A test that is not `negated`, with `match: any`, and that holds a value which is empty under `contains`, `prefix` or `suffix`, or that under `glob` is one or more of the wildcard for any run (`*`, or `%` where the language writes that) and nothing else. Report the value. A language's own way to ask that a field exists, such as SPL's `user=*` or Kibana KQL's `user:*`, must lower to `present`, which is never reported."
 fix = "Remove the empty value. To ask that the field exists, write that."
 ignore = "None known."
 

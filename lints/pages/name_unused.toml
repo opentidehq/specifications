@@ -2,7 +2,7 @@
 code = "name_unused"
 title = "A name nothing uses"
 why = "A threshold or an exclusion list is defined, and no line reads it. The rule looks tuned and is not."
-how = "Follow each name the query defines to its uses. The MIR has no unused names, so this reads the query's own syntax tree."
+how = "A KQL `let` whose name no later statement reads. The MIR has no unused names, so this reads the query's own syntax tree. Other languages join when they are measured: an unused SPL `eval` column or a YARA-L outcome is part of the alert, not a leftover."
 fix = "Use it, or remove it."
 ignore = "The name is a switch for a hunt that shares the text."
 

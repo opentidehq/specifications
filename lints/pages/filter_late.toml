@@ -2,10 +2,10 @@
 code = "filter_late"
 title = "A filter after the heavy work"
 why = "Filtering first leaves less to join, parse and count."
-how = "A filter that reads only columns its input already had below a `join`, `group`, `window`, `expand` or parsing `map`, and that gives the same rows when moved below it."
+how = "A filter above a `join`, `group`, `window`, `expand`, `union` or a `map` that parses text, which gives the same rows when moved below it. It is moved one node at a time. A `map` lets it pass when it does not set a column the filter reads; an `expand` when the filter reads neither an expanded column nor the index; a `group` when every column is a plain key; a `window` when every column is a partition column. An inner `join` lets it pass to the side the columns come from, a `left`, `semi` or `anti` one to the left only, a `right` one to the right only, and a `full` one never. A `union` takes it on every input. Nothing passes a node that limits rows, and a filter that can fail the run is never moved."
 fix = "Move the filter up."
 ignore = "The joined table is tiny, or the filter reads clearer where it is."
-replaces = ["kql_where_not_first"]
+replaces = { kql = ["kql_where_not_first"] }
 sources = ["https://learn.microsoft.com/en-us/kusto/query/best-practices"]
 
 [[finds]]
@@ -38,4 +38,4 @@ rules = 2261
 hits = 345
 read = 0
 real = 0
-note = "A rough text search, not read. The Splunk side stays at info until it is."
+note = "A rough text search, not read. SPL findings start at info until it is."

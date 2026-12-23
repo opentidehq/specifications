@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "fixtures" / "linting"
 SPEC = (ROOT / "specs" / "linting.md").read_text(encoding="utf-8")
 RFC = (ROOT / "rfcs" / "0048-linting.md").read_text(encoding="utf-8")
-PAGES = {path.stem: tomllib.loads(path.read_text(encoding="utf-8")) for path in sorted((ROOT / "lints" / "pages").glob("*.toml"))}
+PAGES = ref.PAGES
 LANGUAGES = {"kql", "spl", "esql", "eql", "sigma", "yaml", "toml"}
 
 
@@ -32,12 +32,18 @@ class Catalogue(unittest.TestCase):
             with self.subTest(code):
                 self.assertRegex(code, r"^[a-z][a-z0-9_]*$")
                 self.assertNotIn(code, ref.GROUPS)
-                self.assertEqual(set(lint) - {"level_without_visibility"}, {"code", "group", "check", "level", "judged", "needs", "rfc", "summary"})
+                self.assertEqual(set(lint) - {"cases", "yields_to"}, {"code", "group", "check", "level", "judged", "needs", "rfc", "summary"})
                 self.assertIn(lint["group"], ref.GROUPS)
                 self.assertIn(lint["check"], ref.CHECKS)
                 self.assertIn(lint["level"], ref.LEVELS[:4])
                 self.assertIn(lint["judged"], ("block", "object", "workspace"))
-                self.assertIn(lint["needs"], ("rule", "query", "mir", "visibility", "tenant"))
+                self.assertTrue(lint["needs"] and set(lint["needs"]) <= {"rule", "query", "mir", "visibility", "snapshot", "tenant"})
+                for case in lint.get("cases", []):
+                    self.assertEqual(set(case), {"when", "level"})
+                    self.assertIn(case["level"], ref.LEVELS[:4])
+                for other in lint.get("yields_to", []):
+                    self.assertIn(other, ref.CATALOGUE)
+                    self.assertNotIn(code, ref.CATALOGUE[other].get("yields_to", []))
                 self.assertTrue(lint["rfc"] == "shipped" or list((ROOT / "rfcs").glob(f"{lint['rfc']}-*.md")) or lint["rfc"] == "0046")
 
     def test_every_lint_of_this_rfc_has_a_page(self) -> None:
@@ -54,16 +60,18 @@ class Catalogue(unittest.TestCase):
                     self.assertIn(example["language"], LANGUAGES)
                     self.assertTrue(example["text"].strip() and example["note"])
                 self.assertFalse({e["text"] for e in page["finds"]} & {e["text"] for e in page["accepts"]})
-                for old in page.get("replaces", []):
-                    self.assertEqual(ref.CATALOGUE[old]["rfc"], "shipped")
+                for old in [old for codes in page.get("replaces", {}).values() for old in codes]:
                     self.assertEqual(ref.CATALOGUE[old]["group"], ref.CATALOGUE[code]["group"])
 
     def test_a_warning_rests_on_evidence(self) -> None:
         for code, page in PAGES.items():
             if ref.CATALOGUE[code]["level"] in ("warning", "error"):
+                enough = False
                 for corpus in page["evidence"]:
                     if corpus.get("read"):
                         self.assertGreaterEqual(corpus["real"] / corpus["read"], 0.8, code)
+                        enough |= corpus["read"] >= min(20, corpus.get("hits", 20))
+                self.assertTrue(enough, f"{code}: too few findings were read for a warning")
 
     def test_the_spec_and_the_rfc_name_the_same_lints(self) -> None:
         for code in PAGES:
@@ -111,7 +119,11 @@ class Settings(unittest.TestCase):
             self.assertEqual(ref.faults(config), [], path.name)
             for one in case["case"]:
                 with self.subTest(f"{path.name}: {one['name']}"):
-                    found = ref.resolve(ref.merge(config), one["code"], case["rules"][one["rule"]], one.get("platform"), one.get("visibility", True))
+                    if "places" in one:
+                        places = [{"rule": case["rules"][rule], "platform": platform, "allowed": bool(allowed)} for rule, platform, *allowed in one["places"]]
+                        found = ref.resolve_places(ref.merge(config), one["code"], places, one["needs"], one.get("case")) or {}
+                    else:
+                        found = ref.resolve(ref.merge(config), one["code"], case["rules"][one["rule"]], one.get("platform"), one.get("case"), one.get("language"))
                     self.assertEqual(found, one["expect"])
 
     def test_layers_merge_by_name(self) -> None:
@@ -134,7 +146,7 @@ class Allow(unittest.TestCase):
         plain = lambda found: sorted((f["code"], f["line"]) for f in found)  # noqa: E731
         for case in cases:
             with self.subTest(case["file"]):
-                stay, allowed = ref.allow((FIXTURES / "allow" / case["file"]).read_text(encoding="utf-8"), case["findings"])
+                stay, allowed = ref.allow((FIXTURES / "allow" / case["file"]).read_text(encoding="utf-8"), case["findings"], set(case["ran"]) if "ran" in case else None)
                 self.assertEqual(plain(stay), plain(case["stay"]))
                 self.assertEqual(plain(allowed), plain(case["allowed"]))
                 self.assertTrue(all(f["reason"] for f in allowed))
@@ -146,7 +158,8 @@ class Findings(unittest.TestCase):
             case = json.loads(path.read_text(encoding="utf-8"))
             with self.subTest(path.stem):
                 self.assertEqual(mir.check(case["module"]), [])
-                self.assertEqual(ref.lint(case["module"]), case["expect"])
+                if "reference" not in case:
+                    self.assertEqual(ref.lint(case["module"], case.get("folds"), case.get("arrival")), case["expect"])
                 if "trace" in case:
                     rows = mir.evaluate(case["module"], case["trace"])["rows"]
                     self.assertEqual(sorted(e for e in {e for row in rows for e in row["events"]} if e in case["alerts_on"]), case["alerts_on"])

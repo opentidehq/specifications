@@ -110,7 +110,8 @@ The cost is time. Until a language lowers, it has none of these lints.
 |---|---|
 | `specs/evasion.md` (new) | On acceptance: the 17 classes, the lints and the catalogs |
 | [`specs/linting.md`](../specs/linting.md) (RFC 0048) | Levels, groups, settings and the allow comment. The codes below are in its catalogue, in the group `evasion` |
-| `specs/validation.md` | The codes below, reported by the `queries` check of `opentide lint` |
+| `specs/validation.md` | On acceptance: the codes below, reported by the `queries` check of `opentide lint` |
+| [`lints/catalogue.toml`](../lints/catalogue.toml) | Holds the codes already. Their pages come on acceptance |
 
 `query_never_matches`, `schedule_gap` and `limit_fillable` are RFC 0040's. This RFC changes one thing about
 them: `query_never_matches` becomes an `error`, because a rule that can never alert is broken whatever its
@@ -118,15 +119,31 @@ author meant.
 
 ### 2. How a lint reads the MIR
 
-A lint is a function from a checked module, its profile and the catalogs to findings. It MUST NOT read the
-query text or ask which language it came from. Every lint uses a few shared questions:
+A lint is a function to findings from a checked module, its profile, the catalogs and what its columns hold.
+It MUST NOT read the query text or ask which language it came from. Every lint uses a few shared questions:
 
 - **Does every alert have to pass this?** The position rules of [specs/mir.md](../specs/mir.md).
-- **Can anything still pass if these tests are false?** Set the chosen tests to false in Kleene's tables and
-  evaluate the filters. This is how the lints on program and parent names work.
-- **Can the attacker make this exclusion true alone?** Evaluate the exclusion with every test the attacker
-  does not control set to false.
+- **Can anything still pass if these comparisons fail?** Give each chosen test the outcome of a comparison that
+  fails: `false`, or `true` when the test is `negated`. Give every other test all three outcomes: true, false
+  and unknown. Then ask whether the filter can still be true. This is how the lints on program and parent
+  names work. A rule that only excludes names still passes, so it is not reported.
+- **Can the attacker make this exclusion true alone?** Give each test on a field they write the outcome
+  `true`, and every other test all three. Then ask whether the exclusion always holds.
 - **Which field and which functions is this column made of?** Its lineage.
+
+**An exclusion** is a condition that every alert has to get past and that says what must not be there: in the
+outermost `all` of such a filter, a `not`, also around a `settle`, or a `negated` test; or the right side of an
+`anti` join.
+
+**What a column holds** comes with the module, from the same vendor schema the lowering used: `one` value or
+`many`, and its type. A `$` column is `one`, and so is a count, a time or a number that a function returns.
+`list` and `set` are `many`. Every other column is unknown. Tests are combined into "no value is left" only on a
+`one` column, and by whole-number bounds only when its type is a whole number, a time or a duration. So
+`event.type == "start" and event.type == "process"` is not reported on an ECS list, where both can be true.
+
+**The system** of a filter is the one that a test every alert has to pass names, such as
+`host.os.type == "windows"`. Otherwise it is the system of the source and of the fields it tests, when they agree.
+When neither says, it is unknown, and a lint that is limited to a system stays silent.
 
 A `box` or an `open` value gives no finding by itself, and a lint whose answer depends on one stays silent.
 A partly lowered query can therefore miss findings and never invents one.
@@ -177,6 +194,7 @@ rule about dumping LSASS. So a set has two columns and a relation.
 | `job` | different programs or calls for one job | at least two members and half of `core`, and at least 60% of the values in that condition belong to the set |
 
 - A set applies only to the operating system or log it names.
+- A set marked `warning` gives `alternative_missing`. Every other set gives `alternative_to_review`.
 - A condition on the original file name that covers a member counts as naming it.
 - A set with `level = "lookup"` never gives a finding. An agent or the editor can ask for it, for example
   "what else downloads a file on Linux?". 57 sets are of this kind, among them the functions of LOLBAS,
@@ -211,6 +229,11 @@ No list can hold what an attacker brings or renames. A finding therefore says "t
 **Keeping them current.** A nightly job compares the imported lists with their sources, repeats the mining,
 and opens one pull request with the difference. A person or an agent decides on each new name. A row needs a
 source, and a set that people allow more often than they fix moves to `lookup`.
+
+**What a field is.** `fields.toml` gives each field two more columns. `role` says what it holds: a command line,
+split arguments, a program's name or path, the parent's, the original file name, the creator, an operation, a
+path, an extension, a host or a user. `system` is `windows`, `linux`, `macos` or empty. A list of sources gives
+each source its system. Appendix A does not show these columns: they are filled in when the files are written.
 
 **Licences.** LOLBAS, GTFOBins and LOOBins are GPL-3.0. The lists hold only the names of programs and a link
 to the project, no commands or descriptions. This needs a licence review before the files ship.
@@ -331,7 +354,7 @@ The attacker copies a program, gives the copy a new name, and the rule stops see
 one program silences the whole rule and the event holds something a rename doesn't change, such as the
 original file name on Windows.
 
-1. Set every test on a program's name to false and see whether anything can still pass.
+1. Let every comparison with a program's name fail, and see whether anything can still pass.
 2. Drop it when the program is started by the system, not by the attacker: spoolsv.exe is not renamed.
 3. Look up which steadier field this log source has, and name it.
 
@@ -349,7 +372,9 @@ The attacker trains the rule first: one harmless run, and the real one is no lon
 first-seen rule remembers only the host or the user, because any earlier use on that machine then hides the
 attack.
 
-1. Read the key of the history the alert is compared with.
+1. Find the history the alert is compared with. It has two shapes: an `anti` join whose right side reads the
+   same source over an earlier time, and a `group` whose earliest time is compared with the run's start.
+   Read its key.
 2. Report when it holds only a host or a user and nothing about what was done.
 3. Suggest a field the query already tests.
 
@@ -368,7 +393,7 @@ counts inside fixed clock bins, where a burst across the edge is split in two, a
 short to hold the query's own window.
 
 1. Find a group whose key is a time rounded down.
-2. Check that a filter after it compares a count with a minimum.
+2. Check that a filter after it, or the alert's own trigger, compares a count with a minimum of 2 or more.
 3. For the schedule, compare its interval with its look-back and the query's own window.
 
 **Reports:** Potential Password Spraying Attack via SSH (ES|QL); AWS Discovery API Calls via CLI from a
@@ -399,7 +424,7 @@ draft, and the note costs nothing until then.
 On Windows a program can name any process as its parent, and the log believes it. We ask when a Windows rule
 stops working once the parent is false, so the author knows what the rule rests on.
 
-1. Set every test on a parent field to false and see whether anything can still pass.
+1. Let every comparison with a parent field fail, and see whether anything can still pass.
 2. Report only on Windows sources, where one documented call sets the parent.
 3. Suggest a creator field when the source has one.
 
@@ -419,15 +444,16 @@ tell, we note a cut the query never mentions.
 
 1. Read the limits on joins, subsearches and groups.
 2. Every limit in the MIR says where it came from: the rule, a default, or the engine.
-3. Report the ones the author did not write, with the number.
+3. Report the ones the author did not write, with the number. A cut that only limits the result, with nothing but
+   renaming and output after it, is not reported.
 
 **Reports:** Rundll32 with no arguments and network traffic (SPL); Registry queries by reg.exe, from a
 CrowdStrike sample (CQL); Failed logons, from a CrowdStrike sample (CQL); The same hunt, traffic outside
 (SPL).
 **Stays silent:** Sensors in reduced functionality (CQL).
 
-**Limits.** We leave out ES|QL's 1,000 result rows, because the note would sit on every ES|QL rule. A limit
-that only trims the output is not the problem here.
+**Limits.** A limit that only trims the output is not the problem here. ES|QL's 1,000 result rows are one, and the
+note would sit on every ES|QL rule.
 
 #### ADE3-07 Ambient execution context: no lint
 
@@ -487,8 +513,12 @@ meet. We report an error when no event can ever match. We ask when the logic is 
 when it leaves out the most powerful accounts.
 
 1. Combine the tests every alert has to pass on one field, and see whether any value is left.
-2. Only where the field can hold one value. A list can equal two things at once, and the MIR says which it is.
-3. The prover of RFC 0040 later finds the harder cases, with the same code.
+2. Only where the column holds one value (section 2). A list can equal two things at once.
+3. Report the error only when no alert is possible at all. A rule that alerts when nothing arrives, such as a
+   missing heartbeat, can alert without a row.
+4. Ask about an exclusion that tests a user field for an account of the list (`root`, `SYSTEM`, `S-1-5-18`,
+   `Administrator`) or for a pattern such as `*admin*`.
+5. The prover of RFC 0040 later finds the harder cases, with the same code.
 
 **Reports:** Logon success and failure (KQL); A filter that empties the rule (SPL); Exact match on mixed
 case (ES|QL); Suspicious shell script download (DLE-2026-00016) (KQL); PowerShell Suspicious Script with
@@ -513,7 +543,8 @@ Token Used from Multiple Addresses (ES|QL); Potential REMCOS Trojan Execution (E
 **Stays silent:** GKE Endpoint Permission Enumeration (ES|QL); The same exclusion in Splunk (SPL).
 
 **Limits.** Both notes were right to act on in only 4 of the 20 we read, because the field is often always
-there. They stay notes, one line each.
+there. They stay notes, one line each. Where a platform's own code reports the same test, such as
+`eql_case_sensitive`, ours is silent.
 
 ### 5. Lints and proofs
 
@@ -541,13 +572,20 @@ So the two work together, under four rules:
 
 1. **Lints read the contract too.** RFC 0040 lowers a contract's behaviours to the MIR. The lints MUST run
    on them as on a query, and point at the formula. This costs nothing extra to build.
-2. **A proof silences the lint it settles.** When an obligation that covers a finding is proved at trust
-   level `certified`, on that platform block, the finding is not reported. A refuted one is reported by the
-   prover, with its trace, and the lint adds nothing.
-3. **Anything less changes nothing.** `bounded`, `unknown`, `depends` and a waiver under `accept` leave the
-   finding in place.
+2. **A proof silences the lint it settles.** When an obligation that answers a finding is `proved` or `refuted`
+   at trust level `certified`, with no assumption, on that block and for every tenant of it, the finding is not
+   reported. A refuted one is reported by the prover, with its trace, and the lint adds nothing.
+3. **Anything less changes nothing.** `bounded`, `unknown` and `depends` leave the finding in place, also when
+   they are `certified`. So does a proof that assumes something.
 4. **A lint points at the missing question.** On a rule with a contract, `program_name_only` and
    `command_text_exact_spacing` give the `robust_to` obligation to add.
+
+| Settled by | Codes |
+|---|---|
+| an `exact` or `catches` obligation of the block | `join_keys_cleaned_differently`, `threshold_in_fixed_bins`, `one_event_needs_two_programs`, `limit_fillable`, `limit_not_written`, `count_has_upper_bound`, `query_never_matches`, `missing_field_drops_event`, `letter_case_exact` |
+| `robust_to(whitespace)` on the finding's field | `command_text_exact_spacing` |
+| `robust_to(rename(...))` of the finding's field | `program_name_only` |
+| nothing | every other code. `schedule_gap` is arithmetic and already exact |
 
 | ADE | With a contract |
 |---|---|
@@ -580,7 +618,8 @@ code.
 
 A lint that is wrong costs trust: an `error` on a working rule blocks a release, and a false "nothing can
 pass this" sends an agent to change a good query. The lints of this RFC and those of RFC 0040's section 12
-go in one new crate, `opentide-lint`, above `opentide-mir` and below `opentide-analysis`. It is proved in
+go in one new crate, `opentide-lint`, above `opentide-mir` and below `opentide-analysis`. It uses `opentide-check`
+for the verdict of a proof. It is proved in
 full, under the rules of RFC 0040's section 16.
 
 What a finding **claims** is proved. Whether it is **worth having** is not something a prover can say.
@@ -589,13 +628,13 @@ What a finding **claims** is proved. Whether it is **worth having** is not somet
 |---|---|
 | Can anything still pass? | If the answer is no, then for every row on which the chosen tests have the supposed outcomes, the filter is not true. The outcomes are the MIR's three: true, false, unknown |
 | Can the attacker hide? | If the answer is yes, the exclusion is true on every such row, whatever the other tests give |
-| `query_never_matches` | Reported only if no row passes. It is the one `error`, so it needs the strongest claim |
+| `query_never_matches` | Reported only if no logs at all raise an alert. It is the one `error`, so it needs the strongest claim |
 | Position and lineage | A condition said to stand before every alert does. A column's sources are all of its sources. Both are proved in `opentide-mir` and used here |
 | Boxes and open values | They are unknown to every question, so no finding rests on what one of them does |
 | Places | A finding's span is a span of the module, and lies inside the query |
 | Allow comments | A comment removes findings of its own code at its own place, and no other (RFC 0048) |
-| Proofs before lints | A finding is dropped for a proof only when a `certified` verdict covers its code, on its block |
-| Every function | Ends, never panics, and gives the same findings in the same order for the same module |
+| Proofs before lints | A finding is dropped for a proof exactly when rule 2 of section 5 says so |
+| Every function | Ends, never panics, and gives the same findings in the same order for the same module, profile, catalogs and columns |
 
 | Not proved | Held by |
 |---|---|
@@ -609,24 +648,49 @@ A lint whose claim is a shape and not a fact about rows, such as a group keyed o
 smaller theorem: the shape it reports is in the module. Showing that the shape loses an attack is the
 prover's work.
 
-**The contracts.** `Row` gives each test of the filter its outcome, and `may` says which outcomes each test
-can
-have under the lint's assumption, for example "every field the attacker writes is as they like":
+**The contracts.** `Filter` is the shape of a condition: a test, `not`, `settle`, `all` or `any`. `row` gives each
+test its outcome, and `may` says which outcomes each test can have under the lint's assumption, for example "every
+field the attacker writes is as they like".
 
 ```rust
-/// Every outcome the filter can have on a row that agrees with `may`.
-pub fn outcomes(p: &Filter, may: &Vec<May>) -> (r: May)
-    ensures forall|row: Row| agrees(row, may@) ==> has(r, eval(*p, row));
+pub enum Outcome { False, Unknown, True }
+pub enum Filter { Test(usize), Not(Box<Filter>), Settle(Box<Filter>), All(Vec<Filter>), Any(Vec<Filter>) }
+pub struct May { pub f: bool, pub u: bool, pub t: bool }
 
-/// query_never_matches, query_dead_branch.
+/// The outcomes the filter can have, read off its shape.
+pub open spec fn possible(p: Filter, may: Seq<May>) -> May decreases p, 0int {
+    match p {
+        Filter::Test(i) => if i < may.len() { may[i as int] } else { every() },
+        Filter::Not(q) => may_not(possible(*q, may)),
+        Filter::Settle(q) => may_settle(possible(*q, may)),                 // unknown becomes false
+        Filter::All(v) => possible_all(v, v@.len() as int, may),            // folds may_and, from true
+        Filter::Any(v) => possible_any(v, v@.len() as int, may),            // folds may_or, from false
+    }
+}
+/// An outcome of the pair is possible when some outcome of each side gives it.
+pub open spec fn may_and(a: May, b: May) -> May {
+    May { f: a.f && some(b) || b.f && some(a), u: a.u && (b.u || b.t) || b.u && a.t, t: a.t && b.t }
+}
+pub open spec fn may_or(a: May, b: May) -> May { may_not(may_and(may_not(a), may_not(b))) }
+
+pub fn outcomes(p: &Filter, may: &Vec<May>) -> (r: May)
+    ensures r == possible(*p, may@);
+
+/// `possible` leaves nothing out. `eval` is the MIR's three-valued logic.
+pub proof fn nothing_left_out(p: Filter, may: Seq<May>, row: spec_fn(int) -> Outcome)
+    requires agrees(row, may), ensures has(possible(p, may), eval(p, row));
+
+/// query_dead_branch, program_name_only, parent_process_only.
 pub fn nothing_passes(p: &Filter, may: &Vec<May>) -> (r: bool)
-    ensures r ==> forall|row: Row| agrees(row, may@) ==> !(eval(*p, row) is True);
+    ensures r == !possible(*p, may@).t,
+        r ==> forall|row: spec_fn(int) -> Outcome| agrees(row, may@) ==> !(eval(*p, row) is True);
 
 /// exclusion_attacker_controlled, exclusion_to_review: the exclusion holds, whatever the other tests give.
 pub fn always_holds(p: &Filter, may: &Vec<May>) -> (r: bool)
-    ensures r ==> forall|row: Row| agrees(row, may@) ==> eval(*p, row) is True;
+    ensures r == (!possible(*p, may@).f && !possible(*p, may@).u),
+        r ==> forall|row: spec_fn(int) -> Outcome| agrees(row, may@) ==> eval(*p, row) is True;
 
-/// The whole-number tests of one single-valued column leave no value.
+/// The bounds on one column that holds one whole number leave no value.
 pub fn no_value(lo: &Vec<i64>, hi: &Vec<i64>) -> (r: bool)
     ensures r <==> !exists|x: int| passes(x, lo@, hi@);
 
@@ -635,42 +699,101 @@ pub fn missing(core: &Vec<NameId>, listed: &Vec<NameId>) -> (r: Vec<NameId>)
     ensures
         forall|i: int| 0 <= i < r.len() ==> core@.contains(r[i]) && !lists(listed@, r[i]),
         r.len() > 0 ==> exists|j: int| 0 <= j < core.len() && lists(listed@, core[j]),
-        r.len() > 0 ==> forall|j: int| 0 <= j < core.len() && !lists(listed@, core[j]) ==> r@.contains(core[j]);
+        (exists|j: int| 0 <= j < core.len() && lists(listed@, core[j]))
+            ==> forall|j: int| 0 <= j < core.len() && !lists(listed@, core[j]) ==> r@.contains(core[j]);
 
 /// threshold_in_fixed_bins: n - 1 events on each side of an edge reach the threshold n in no bin.
 pub proof fn burst_unseen(n: int, w: int)
     requires n >= 2, w >= 2,
     ensures forall|k: int| counted(n, k, w) < n;
-
-/// limit_fillable: enough rows of one sender push out a row the query would have kept.
-pub proof fn filled(m: Module, at: Place, tr: Trace, run: Run) -> (more: Trace)
-    requires reported(m, at), kept(m, at, tr, run),
-    ensures extends(tr, more), one_sender(tr, more), !kept(m, at, more, run);
-
-/// Section 5: a finding goes only when a certified verdict answers its question, on its block.
-pub fn settled(f: &Finding, vs: &Vec<Verdict>) -> (r: bool)
-    ensures r == exists|i: int| 0 <= i < vs.len() && vs[i].trust == Trust::Certified
-        && vs[i].block == f.block && answers(vs[i].obligation, f.code);
-
-/// The whole pass: total, inside the module, and one order for one module.
-pub fn evasion(m: &Module, c: &Catalogs) -> (r: Vec<Finding>)
-    requires well_formed(*m), well_formed_catalogs(*c),
-    ensures r@ == findings(*m, *c), forall|i: int| 0 <= i < r.len() ==> is_node(*m, r[i].place);
 ```
 
-`findings` is the spec function that lists, code by code, what section 4 describes. It is the normative
-reading of section 4, so a reviewer compares one page of specification with it, not the code. The other
-`info` lints report a shape and get no theorem beyond `evasion`'s. Allow comments and levels are proved
-once for all lints, in [RFC 0048](0048-linting.md), section 6.
+**A finding and a proof.** `Asks` is what an obligation is about, and `Settles` is a code's row in the table of
+section 5.
 
-**Tried** on opentide's pinned Verus, with no `assume` or `external_body`: `outcomes`, `nothing_passes`,
-`always_holds` and `no_value` (17 verified), and `missing` and `burst_unseen` (with RFC 0048's trial, 28
-verified). Each run takes seconds. Eight planted mistakes in these functions were all refused, among them
-treating a missing field as false, skipping the last condition, `>=` for `>` in the bounds, and naming an
-alternative the rule already lists. `filled`, `settled` and `evasion` have not been tried.
+```rust
+pub enum Trust { Certified, Checked, Unchecked }
+pub enum Ruling { Proved, Refuted, Depends, Bounded, Unknown }
+pub enum Asks { Misses, Robust { change: u32, field: u32 }, Other }
+pub enum Settles { Misses, Robust(u32), Never }
+pub struct Finding { pub code: u32, pub block: u32, pub tenants: Vec<u32>, pub place: u32, pub field: u32, pub settles: Settles }
+pub struct Verdict { pub block: u32, pub tenant: u32, pub asks: Asks, pub outcome: Ruling, pub trust: Trust, pub assumes: u32 }
 
-`outcomes` is exact when each test appears once in the filter. When one appears twice, it may allow an outcome
-that cannot happen. That can only lose a finding, never add one, which is the side to be wrong on.
+pub open spec fn answers(a: Asks, f: Finding) -> bool {
+    match f.settles {
+        Settles::Misses => a == Asks::Misses,
+        Settles::Robust(change) => a == Asks::Robust { change, field: f.field },
+        Settles::Never => false,
+    }
+}
+pub open spec fn closes(v: Verdict, f: Finding, tenant: u32) -> bool {
+    v.trust == Trust::Certified && (v.outcome == Ruling::Proved || v.outcome == Ruling::Refuted) && v.assumes == 0
+        && v.block == f.block && v.tenant == tenant && answers(v.asks, f)
+}
+pub open spec fn closed_for(f: Finding, vs: Seq<Verdict>, tenant: u32) -> bool {
+    exists|i: int| 0 <= i < vs.len() && closes(vs[i], f, tenant)
+}
+pub open spec fn is_settled(f: Finding, vs: Seq<Verdict>) -> bool {
+    f.tenants.len() > 0 && forall|t: int| 0 <= t < f.tenants.len() ==> closed_for(f, vs, f.tenants[t])
+}
+pub fn settled(f: &Finding, vs: &Vec<Verdict>) -> (r: bool)
+    ensures r == is_settled(*f, vs@);
+
+/// The findings that no proof settles, in the order they had.
+pub open spec fn left(fs: Seq<Finding>, vs: Seq<Verdict>) -> Seq<Finding> decreases fs.len() {
+    if fs.len() == 0 { Seq::empty() } else {
+        let r = left(fs.drop_last(), vs);
+        if is_settled(fs.last(), vs) { r } else { r.push(fs.last()) }
+    }
+}
+pub fn unsettled<'a>(fs: &'a Vec<Finding>, vs: &Vec<Verdict>) -> (r: Vec<&'a Finding>)
+    ensures r@.map_values(|f: &'a Finding| *f) == left(fs@, vs@);
+```
+
+**On the MIR.** `well_formed`, `admits`, `runs`, `rows` and `meaning` are RFC 0045's, in `opentide-semantics`.
+Each claim is for every environment that `admits` allows.
+
+```rust
+/// query_never_matches: no logs raise an alert.
+pub fn never_alerts(m: &Module, cols: &Columns) -> (r: bool)
+    requires well_formed(m@),
+    ensures r ==> forall|t: Trace, e: Env| admits(m@, e) && fits(t, cols@) ==> meaning(m@, t, e).len() == 0;
+
+/// limit_fillable: one sender adds events, after which no choice of the engine keeps row `v`, which still reaches the limit.
+pub proof fn filled(m: Module, at: Place, t: Trace, e: Env, k: int, v: Tuple, sender: Value) -> (more: Trace)
+    requires well_formed(m), reported(m, at), admits(m, e), may_keep(m, at, t, e, k, v),
+    ensures adds(t, more), sent_by(t, more, sender), reaches(m, at, more, e, k, v), !may_keep(m, at, more, e, k, v);
+
+/// The whole pass, in the order of the catalogue and then of the module.
+pub fn evasion(m: &Module, p: &Profile, c: &Catalogs, cols: &Columns) -> (r: Vec<Finding>)
+    requires well_formed(m@), well_formed_catalogs(*c),
+    ensures r@ == findings(m@, *p, *c, cols@), forall|i: int| 0 <= i < r.len() ==> is_node(m@, r[i].place);
+```
+
+- `fits` says that the logs hold in each column what section 2 took it to hold.
+- `reported` holds only when the limit is a known number that cuts, the sender's rows can enter the group of `v`,
+  and they can come before `v` in the order. A limit without an order is `limit_not_written`'s: the engine may drop
+  the row, and nobody can show that it must.
+- `findings` is the spec function that lists, code by code, what section 4 describes. It is the normative reading of
+  section 4, so a reviewer compares one page of specification with it, not the code. The other `info` lints report a
+  shape and get no theorem beyond `evasion`'s.
+- A contract that only says "if reported, then" is met by a function that reports nothing. Each of those MUST also
+  have a fixture on which it reports.
+
+Allow comments and levels are proved once for all lints, in [RFC 0048](0048-linting.md), section 6.
+
+**Tried** on opentide's pinned Verus, with no `assume` or `external_body`:
+
+| Verified | Verified on a small model only | Not tried |
+|---|---|---|
+| `outcomes`, `nothing_left_out`, `nothing_passes`, `always_holds`, `no_value`, `missing`, `burst_unseen`, `settled`, `unsettled` | `filled`, on a limit over a list of rows; the order of `evasion`, with two lints | `never_alerts`, and `filled` and `evasion` on the MIR |
+
+The planted mistakes were all refused, among them a missing field treated as false, a `bounded` proof that silences a
+finding, one tenant's proof used for another, and a name the rule already lists. With RFC 0048's functions, the
+trial has 143 verified items and 60 mistakes refused.
+
+`outcomes` treats two tests as independent, also when they read one field. It may then allow an outcome that cannot
+happen. That can only lose a finding, never add one, which is the side to be wrong on.
 
 ### 7. Levels
 
@@ -689,8 +812,8 @@ codes = { evasion = "warning" }
 ```
 
 A code starts as a `warning` only when at least 20 random findings on public rules have been read, at least
-80% were real, and its message says what to change. Every other new code starts as `info`. `error` is for a
-rule that cannot work. `--strict` does not fail on `info`.
+80% were real, and its message says what to change. Every other new code here starts as `info`. `error` is for a
+rule that cannot work. `--strict` does not fail on `advisory` or `info`.
 
 An `info` message asks one question and names the place. For a coding agent, the finding's `assumes` carries
 what the lint assumed, such as "`user_agent.original` is written by the caller", so the agent can check that
@@ -719,7 +842,7 @@ two languages MUST give the same codes, unless the languages mean different thin
 ### 10. Implementation order
 
 1. `opentide-lint` with the shared questions of section 2, proved from its first commit, and the lists of
-   Appendix A. The fixtures are hand-written modules. This needs only the MIR crate.
+   Appendix A. The fixtures are hand-written modules. This needs only `opentide-semantics` and `opentide-mir`.
 2. The three warnings with evidence, on the first language that lowers.
 3. The notes, each with a sample read before it is considered for `warning`.
 4. Each further language as it lowers. The lints do not change. The prototype's results on the public rules
