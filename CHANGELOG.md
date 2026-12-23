@@ -2,6 +2,13 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-harfanglab 1.35, language-sigma 1.13
+
+- The [Sigma catalogue](specs/platforms/harfanglab-1.0.md#sigma-catalogue) is what a HarfangLab 6.3.25 tenant's compiler accepts, recorded on 2026-12-23 by dry-run compiles of 898 candidate names (opentidehq/opentide#4197 to #4200): 93 (product, category) pairs, 11,127 field entries, and 16 [field families](specs/platforms/harfanglab-1.0.md#field-families) whose members are listed.
+- Added: the 11 ETW Threat Intelligence categories (#4197); the categories HarfangLab's documentation does not list but its stock rules or its API's list of log sources name, marked *undocumented* (#4200); the fields of every category, the 7 that 1.12 added with none among them. `eventlog` takes [the eventlog family](specs/platforms/harfanglab-1.0.md#the-eventlog-family).
+- The 5 families by prefix (`Process`, `ProcessParent`, `ProcessGrandparent`, `Session`, `Agent`) become `agent`, `session`, and a process family per product, on the categories the tenant gives them; eight Windows categories take no process family, and a name that only starts like a member is no longer a field (#4198).
+- An unknown field or category stays a warning; [sigma-1.0](specs/languages/sigma-1.0.md) 1.13 updates its counts.
+
 ## platform-harfanglab 1.34, language-sigma 1.12
 
 - What a HarfangLab 6.3.25 tenant was recorded refusing (opentidehq/opentide#4196, [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#modifiers)): `exists`, `cased`, `windash`, `wide`, `utf16`, and `expand`, which HarfangLab's documentation lists, are refused as unknown, so each is the error `sigma_modifier_unsupported`. The `harfanglab` dialect accepts 16 modifiers, not 22.
