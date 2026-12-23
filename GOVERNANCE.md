@@ -45,12 +45,25 @@ Contributors: issue and PR templates, the RFC template, and CI live in the [spec
 
 ## Versioning rules
 
-- No repository-wide version (there is no "specifications v1.0").
+- No repository-wide version (there is no "specifications v1.0"). A [tag](#tags) names a state of `main`, not a version.
 - Each spec file carries its own `version` in frontmatter.
 - Object schema revisions use `metadata.schema` (e.g. `rule::1.0`) and map to `specs/objects/rule-1.0.md`.
 - Object instance content uses semver in `metadata.version`; git is the authoritative history.
 
 See [Versioning](specs/versioning.md) for the full contract, including how multiple revisions coexist.
+
+## Tags
+
+A tag names a **state of `main`**, so that an implementation can say which specifications it was synced from and a reviewer can compare two states (`git diff spec-2026.12.23.1 spec-2027.01.15.2 -- specs`). It is not a version: it promises no compatibility, and a higher tag is only a later state. What changed, and whether it breaks, is in each spec's `version` and the [changelog](CHANGELOG.md).
+
+- **Name.** `spec-YYYY.MM.DD.N`: the UTC date of the tagged commit, and a number that counts that day's tags from 1. The number is always there, so two tags on one day are `spec-2026.12.23.1` and `spec-2026.12.23.2`. `N` is compared as a number.
+- **When.** A push to `main` that passes the checks is tagged when content an implementation follows differs from the last tag's: `specs/`, `vocabularies/`, `schemas/`, `fixtures/` or `conformance.md`. A push that changes only proposals, governance, the changelog or tooling gets no tag. When pushes arrive faster than the job runs, one tag on the later commit covers them.
+- **Who.** The `tag` job of the repository's CI, with `scripts/tag_release.py`. Nobody tags by hand; when a run failed, a maintainer runs the CI workflow on `main` again.
+- **Immutable.** A tag is never moved, deleted or reused. A state that turns out wrong is corrected by a new commit, which gets the next tag.
+
+opentide records the tag beside the commit and the content hashes in its `data/specifications.lock.json`. A lockfile synced from a commit that has no tag says so and names the commit alone.
+
+Why this scheme: `vN` reads as a version of the whole repository, which the versioning rules exclude, and a date without a number cannot name two states of one day. Why a job and not a manual step: a forgotten tag leaves a released opentide naming no state.
 
 ## Design rationale
 

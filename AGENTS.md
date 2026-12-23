@@ -93,6 +93,7 @@ Sections (fixed order): Summary, Requirements, Definition, Relationships, Defaul
 - **Do not** commit detection content or opentide implementation code here
 - **Do not** edit vocabulary files in client `.opentide/configurations/` — canonical copies live in `vocabularies/`
 - **Do not** invent a framework version — version each spec independently
+- **Do not** create, move or delete a `spec-*` tag: CI tags `main` ([GOVERNANCE.md](GOVERNANCE.md#tags))
 - **Do not** merge breaking spec changes without an RFC reference
 - **Do not** delete deprecated spec files — mark `status: deprecated` instead
 - **Do not** use Linear (issues, comments, projects, documents) for opentide work. Tracking is public GitHub only.

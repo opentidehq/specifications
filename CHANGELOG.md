@@ -2,6 +2,55 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## deployment-state 1.32
+
+- `.opentide/inflight/` stays its own root and does not move under `.opentide/states/` ([specifications#31](https://github.com/opentidehq/specifications/issues/31)): pull and merge request jobs commit the first and never the second ([specs/deployment-state.md](specs/deployment-state.md#git-policy)). No path changes.
+
+## workspace 1.20
+
+- `.opentide/inflight/` is described with both its uses, the preview shards and the inflight id records ([specs/workspace.md](specs/workspace.md)).
+
+## language-sigma 1.6
+
+- [RFC 0036](rfcs/0036-sigma-language.md) is accepted, and [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) is normative. The [pySigma exceptions](specs/languages/sigma-1.0.md#the-pysigma-oracle) name every difference found beside pySigma 2.5.0, and an error now has four stated meanings. Spelled out as errors, since pySigma refuses them: a `cidr` network with host bits set (`10.0.0.1/8`), `.inf` and `.nan` as a field value, a `logsource` with no `category`, `product`, or `service`, a `related` entry without `id` or `type`, and a filter `condition` that is a list. No code is added.
+
+## platform-harfanglab 1.26
+
+- The three YARA questions of [specifications#68](https://github.com/opentidehq/specifications/issues/68) have [one table](specs/platforms/harfanglab-1.0.md#yara-profile), beside the Sigma ones: HarfangLab's agents run YARA 4.5, 4.3, or 4.2 ([opentidehq/opentide#4214](https://github.com/opentidehq/opentide/issues/4214)); eight confirmed modules ([opentidehq/opentide#4221](https://github.com/opentidehq/opentide/issues/4221)); `strings` is left out, never empty. `harfanglab_yara_context` takes `process`, `thread`, and `file.pdf` ([opentidehq/opentide#4211](https://github.com/opentidehq/opentide/issues/4211)). Schema id unchanged.
+
+## language-yara 1.7
+
+- [specs/languages/yara-1.0.md](specs/languages/yara-1.0.md#engine-versions): under the `harfanglab` profile, the new warning `yara_engine_version` for what YARA added after 4.2; `dotnet`, `string`, and `macho` confirmed; `pe.is_signed` and nine members of `pe.signatures[i]` are `yara_unknown_module_member` ([opentidehq/opentide#4213](https://github.com/opentidehq/opentide/issues/4213)); `filepath` is defined ([opentidehq/opentide#4212](https://github.com/opentidehq/opentide/issues/4212)). opentide's `development` already does all of it.
+
+## validation 1.47
+
+- `yara_engine_version` joins the YARA warnings of [language diagnostics](specs/validation.md#language-diagnostics), and the `harfanglab_yara_context` advisory lists `process`, `thread`, and `file.pdf`.
+
+## platform-crowdstrike 1.6
+
+- `query` is CQL, checked offline (22 `cql_*` codes, a correlation rule profile and a search profile). A Next-Gen SIEM query job is the reference; `--live` stays `supported: false`. The API gives a rule no repository or view, and `search-all` is the position taken, unverified. Custom IOA rules are outside `rule::1.0` and `rule::1.1` ([specs/platforms/crowdstrike-1.0.md](specs/platforms/crowdstrike-1.0.md), [specifications#69](https://github.com/opentidehq/specifications/issues/69)).
+- `response.procedure.searches[]` names the hunt languages of `crowdstrike` (CQL) and `carbon_black_cloud` (Lucene, a process search) in `rule::1.0` and `rule::1.1`, and the search fixtures hold a hunt of each. Clarification, no field change ([specs/objects/rule-1.1.md](specs/objects/rule-1.1.md)).
+
+## platform-carbon-black-cloud 1.9
+
+- The rule query and a hunt are one language, Lucene as a process search, in the engine's Carbon Black dialect, with its codes and checks ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md), [specifications#70](https://github.com/opentidehq/specifications/issues/70)).
+
+## platforms 1.29
+
+- CrowdStrike's detection language is CQL, checked offline; `--live` is unchanged ([specs/platforms/index.md](specs/platforms/index.md)).
+
+## validation 1.46
+
+- CrowdStrike CQL and Carbon Black Cloud Lucene are named among the languages checked offline, for rules and hunts ([specs/validation.md](specs/validation.md#query-validation)).
+
+## visibility 1.3
+
+- No Carbon Black dataset and no column types: the vendor defines the whole process search schema. `columns` on it already failed; a fixture now holds it ([specs/visibility.md](specs/visibility.md#column-types)).
+
+## Governance: tags
+
+- **`main` is tagged `spec-YYYY.MM.DD.N`** (#46): CI tags each push that passes the checks and changes `specs/`, `vocabularies/`, `schemas/`, `fixtures/` or `conformance.md`. A tag names a state an implementation can pin, not a version, and never moves ([GOVERNANCE.md](GOVERNANCE.md#tags)).
+
 ## platform-harfanglab 1.25
 
 - Erratum, retiring a closed pull request (opentidehq/opentide#4423): a uuid-valued entry answered not found under both kinds is deleted only when the complete YARA listing holds no file with the rule's marker (none needed on a tenant with no YARA source); an unreadable listing is `staging_retire_failed`. The release guard protects a copy only when the tip's `harfanglab` block has the copy's kind ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md)).
@@ -767,6 +816,7 @@ Clarifications found by the implementation review of opentide#3687 (the simulato
 ## validation 1.28
 
 - Validation checks `backtest.toml` and reports the `backtest_*` codes.
+
 ## drift 1.6
 
 - Read-back conformance fixtures for every platform with a read-back are in `fixtures/drift/<platform>/` (synthetic, copied from opentide at a named commit, with the three Sysdig kinds).

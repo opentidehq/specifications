@@ -1,6 +1,6 @@
 ---
 spec: deployment-state
-version: "1.31"
+version: "1.32"
 schema_id: deployment.state::1.0
 status: normative
 supersedes: null
@@ -554,6 +554,8 @@ A migration is complete when the default branch contains, in one commit, every r
 | `.opentide/states/` | MUST NOT be gitignored as a whole. |
 | `.opentide/inflight/` | MUST be committed: the inflight id records and the name-keyed records are published there ([CI requirement 9](#continuous-integration)). When Git ignores it, the staging job's publish fails with `inflight_record_ignored` (error), never silently. |
 
+`.opentide/inflight/` MUST NOT move under `.opentide/states/`. The two roots separate who may write: `.opentide/states/` holds what production deployed, and pull and merge request jobs MUST NOT commit there ([workspace](workspace.md#inflight-id-records)); `.opentide/inflight/` holds what an open change proposes or has on staging, and it is the only root those jobs commit. With one root, that limit would depend on a list of exceptions in every generated pipeline, review rule and path filter, instead of on one path.
+
 `opentide setup` MUST write `.opentide/states/sharing.jsonl`, not `.opentide/states/`, as the ignore line for a new repository. Setup does not rewrite an existing `.gitignore`; `migrate-state` and the create guard are what stop an old ignore from hiding shards.
 
 ### Continuous integration
@@ -726,6 +728,7 @@ Fixtures: [fixtures/deployment/valid/](../fixtures/deployment/valid/) and [fixtu
 |---------|------|-------|
 | 1.30 | 2026-12-22 | Erratum, `opentide deploy retire-staging`: `change_open` (error, exit 1, nothing read or sent) when the `--change-states` file answers `open` for a change named with `--closed-unmerged`; a `merged` answer for such a change is `change_merged`. Added to the retire-staging Exit semantics row. |
 | 1.31 | 2026-12-23 | Erratum: Graylog's listing is read until the distinct definitions reach the largest `pagination.total`, not the answer's top-level `total`, which 6.3.5 answers as `0` ([graylog-1.0](platforms/graylog-1.0.md#pull-request-staging) 1.8, [opentide#4417](https://github.com/opentidehq/opentide/issues/4417)). |
+| 1.32 | 2026-12-23 | [Git policy](#git-policy): `.opentide/inflight/` stays its own root and MUST NOT move under `.opentide/states/`, with the reason. This settles [specifications#31](https://github.com/opentidehq/specifications/issues/31), which RFC 0010 deferred: since [RFC 0041](../rfcs/0041-pull-request-staging.md), the root also marks what pull and merge request jobs may commit. No path changes. |
 | 1.29 | 2026-12-22 | Erratum, `opentide deploy retire-staging` (opentidehq/opentide#4404): its input is "closed without merging" (`--closed-unmerged <number>`, replacing `--change`, or `closed` in `--change-states`), and a merged change is never retired as closed; new errors `staging_tip_unread` (`HEAD` is not the fetched default-branch tip), `change_forge_unknown`, and `change_merged`, each exit 1 with nothing deleted; an Exit semantics row for retire-staging (a run that leaves every entry for want of an ownership check exits 0). |
 | 1.28 | 2026-12-22 | Erratum: `derived_address_production_unread` (warning, the fold): when the workspace being pushed cannot be routed, every merged derived binding is dropped as production's, reported once with the reason; the staging copy may be left, production is never touched. Added to Exit semantics' warnings. |
 | 1.27 | 2026-12-22 | Erratum, `opentide deploy retire-staging`: when a platform's connector cannot yet make the ownership check (no read by id or marker check), retire leaves the rule and keeps the record's entry, unlike a failed check, which removes the binding; it logs `staging_retired` as left with reason `ownership check not available` and exits 0; a later retire, once the platform has the check, deletes it. |

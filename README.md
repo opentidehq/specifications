@@ -22,7 +22,7 @@ Published reading experience (opentide.org) lives in a separate **website** repo
 
 ## Versioning
 
-There is no framework-wide version. Each spec carries its own `version` in frontmatter (e.g. `rule` 1.0). Object instances use semver in `metadata.version`; schema revisions use `metadata.schema` (e.g. `rule::1.0`).
+There is no framework-wide version. A `spec-YYYY.MM.DD.N` tag names a state of `main`, not a version ([Tags](GOVERNANCE.md#tags)). Each spec carries its own `version` in frontmatter (e.g. `rule` 1.0). Object instances use semver in `metadata.version`; schema revisions use `metadata.schema` (e.g. `rule::1.0`).
 
 ## License
 

@@ -1,0 +1,7 @@
+[[logsources]]
+name = "Carbon Black sensors"
+description = "Process events of the Windows fleet"
+system = "carbon_black_cloud"
+
+[logsources.columns]
+process_name = { type = "string" }
