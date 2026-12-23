@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-sysdig 1.25
+
+- Erratum, Retire one rule step 1 (opentidehq/opentide#4420): "already gone" applies only where no read answered the rule (the pending `replaces` rule); after a `2xx` read of the id, a lookup that lacks it is `sysdig_rule_lookup_failed` (`staging_retire_failed` in retire-staging), nothing written, binding or entry kept ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md)).
+
 ## platform-sysdig 1.24
 
 - Erratum, Retire one rule step 1: a lookup whose valid list does not hold the id being retired finds the rule already gone (retired, nothing written, no policy left); the lookup needs each rule's `id` and reads `name` and `details.append` where present, never `tags`. Replacement steps 4 and 5 cite the renumbered steps ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md)).
