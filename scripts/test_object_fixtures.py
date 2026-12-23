@@ -355,6 +355,18 @@ class SearchLanguageTests(unittest.TestCase):
         self.assertEqual(doc["metadata"]["schema"], "rule::1.0")
         self.assertEqual(validate_rule(doc, self.vocabs), [])
 
+    def test_single_language_hunts_are_in_the_fixtures_and_the_rule_specs(self) -> None:
+        """A CrowdStrike and a Carbon Black Cloud hunt take no language (specifications#69, #70)."""
+        for revision in ("1.0", "1.1"):
+            doc = load_yaml(FIXTURES / "valid" / f"rule-{revision}-search-language.yaml")
+            searches = {s["system"]: s for s in doc["response"]["procedure"]["searches"]}
+            spec = (ROOT / "specs" / "objects" / f"rule-{revision}.md").read_text(encoding="utf-8")
+            for system, language in (("crowdstrike", "CrowdStrike Query Language"), ("carbon_black_cloud", "Lucene")):
+                with self.subTest(revision=revision, system=system):
+                    self.assertTrue(searches[system]["query"].strip())
+                    self.assertNotIn("language", searches[system])
+                    self.assertRegex(spec, rf"`{system}` is (the )?{language}")
+
     def test_null_language_is_omitted(self) -> None:
         for system in ("elastic", "sentinel"):
             with self.subTest(system=system):
@@ -371,15 +383,17 @@ class SearchLanguageTests(unittest.TestCase):
                 self.assertEqual(_codes(validate_searches(self._search(system="elastic", language=language))), {"search_language"})
 
     def test_language_on_another_system_is_rejected(self) -> None:
-        for system in ("sentinel", "splunk", "Elastic"):
+        for system in ("sentinel", "splunk", "crowdstrike", "carbon_black_cloud", "Elastic"):
             with self.subTest(system=system):
                 self.assertEqual(_codes(validate_searches(self._search(system=system, language="kuery"))), {"search_language"})
 
-    def test_invalid_fixture_reports_both_searches(self) -> None:
+    def test_invalid_fixture_reports_every_search(self) -> None:
         errors = validate_rule(self.invalid, self.vocabs)
         self.assertEqual([e.path for e in errors if e.code == "search_language"], [
             "response.procedure.searches[0].language",
             "response.procedure.searches[1].language",
+            "response.procedure.searches[2].language",
+            "response.procedure.searches[3].language",
         ])
         self.assertEqual(self.invalid["metadata"]["schema"], "rule::1.0")
 
