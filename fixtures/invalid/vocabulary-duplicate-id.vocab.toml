@@ -1,0 +1,14 @@
+# Two keys with names of their own share one id.
+name = "Duplicate id"
+field = "vocabulary-duplicate-id"
+key = "name"
+
+[[keys]]
+id = "3f0c1f5e-6a43-4a53-9f0e-6f7f2f0f5a11"
+name = "Independent"
+version = "1.0"
+
+[[keys]]
+id = "3f0c1f5e-6a43-4a53-9f0e-6f7f2f0f5a11"
+name = "Threshold"
+version = "1.0"

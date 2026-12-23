@@ -1,6 +1,6 @@
 ---
 spec: vocabulary-format
-version: "1.2"
+version: "1.3"
 schema_id: null
 status: normative
 supersedes: null
@@ -19,6 +19,7 @@ opentide vocabularies are TOML files (`.vocab.toml`) defining allowed enum value
 - Vocabulary files MUST NOT declare a top-level `version` property; versioning is per `[[keys]]` entry (see [RFC 0003](../../rfcs/0003-per-key-vocabulary-versioning.md)).
 - A vocabulary MUST hold at least one `[[keys]]` entry, unless it is [deprecated](#deprecated-vocabularies).
 - An entry's identity (its `name`, or its `id` when `key = "id"`) MUST be unique in the file. A key that belongs to several stages is one entry that lists them.
+- An `id` MUST be unique in the file too, also where `name` is the key. A vocabulary with a `source` keeps the ids of its upstream, which MAY repeat one.
 - A vocabulary whose authored values are `<stage>::<key>` MUST declare `scoped = true` ([Scoped vocabularies](#scoped-vocabularies)). A consumer MUST NOT infer scoping from the shape of `stages`.
 - `vocabularies/index.json` MUST equal what `scripts/vocabulary_index.py` generates ([Vocabulary index](#vocabulary-index)).
 - Clients MUST NOT override vocabulary files in `.opentide/configurations/`; extensions use `schema.toml` `[[vocabulary.*]]` entries only.
@@ -224,6 +225,7 @@ The sync script is an opentide build concern; this spec defines the data contrac
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.3 | 2026-12-23 | An `id` is unique in a file that has no `source`, also where `name` is the key (#309). No key and no contract changes. |
 | 1.2 | 2026-12-23 | Top-level `scoped` declares that authored values are `<stage>::<key>`, and replaces reading it off the shape of `stages`; top-level `deprecated` with a sunset; the generated `vocabularies/index.json` ([RFC 0009](../../rfcs/0009-machine-readable-vocabulary-contract.md)). No key and no contract changes. |
 | 1.1 | 2026-10-19 | `removed` excludes a key from contracts at or above its revision; the description said "at or below" while [Contract resolution](#contract-resolution) already required `removed > M.m`. Document the `source`, `source_version` and `source_fetched_at` provenance keys. |
 | 1.1 | 2026-06-26 | Per-key `version`/`removed`; no top-level file version ([RFC 0003](../../rfcs/0003-per-key-vocabulary-versioning.md)) |

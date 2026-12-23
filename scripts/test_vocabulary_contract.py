@@ -106,6 +106,14 @@ class ScopingTests(unittest.TestCase):
 class FormatTests(unittest.TestCase):
     """The checks the vocabulary files had before RFC 0009 still hold."""
 
+    def test_an_id_is_unique_unless_an_upstream_repeats_it(self) -> None:
+        stem = "vocabulary-duplicate-id"
+        path = FIXTURES / "invalid" / f"{stem}.vocab.toml"
+        doc = tomllib.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(_codes(doc, stem), {"duplicate_id"})
+        self.assertEqual(_codes(doc | {"source": "mitre-attack"}, stem), set())
+        self.assertEqual(_codes(doc | {"key": "id"}, stem), {"duplicate_key"})
+
     def test_each_defect_has_its_code(self) -> None:
         def broken(change) -> set[str]:
             doc = copy.deepcopy(_doc("vocabulary-scoped"))

@@ -2,6 +2,61 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## vocabulary-format 1.3
+
+- Two entries of a vocabulary no longer share an `id` (#309, [specs/vocabularies/format.md](specs/vocabularies/format.md#requirements)). `scripts/validate.py` refuses it as `duplicate_id`, except in a file with a `source`, which keeps its upstream's ids: ATT&CK's `M1013` is both an Enterprise and a Mobile mitigation.
+- `detection.composition`: "Threshold" had the `id` of "Independent" and gets its own. Objects name these entries by `name`, so no object changes, and no contract does.
+
+## deployment-state 1.40, sysdig-falco 1.4, splunk-macros 1.3
+
+- Erratum (opentidehq/opentide#4569, #4584): a name-keyed entry (Falco definition or Splunk macro) whose key reached the default branch without its change merging is handed to production by `retire-staging` instead of forgotten: the record entry is kept with its closed changes, and production takes an entry whose changes are all closed when its own file defines the key for that tenant, updates it, and writes it into the state file. A deploy reads the records only for keys its file defines, so `*_name_taken` on an all-closed entry now describes only the planning view (`validate`, drift). Before, every production deploy failed `*_name_taken` on it until someone intervened ([specs/deployment-state.md](specs/deployment-state.md#name-keyed-state-in-pull-requests)).
+
+## platform-sysdig 1.29, deployment-state 1.39
+
+- Erratum (opentidehq/opentide#4575), two ways a pull-request run forgot a Sysdig rule it left on the staging tenant ([specs/deployment-state.md](specs/deployment-state.md#inflight-id-record)):
+  - A rule renamed again: the rule the run stops binding goes to the record's `duplicates`, unless the run deleted it or found it gone. A later run of the same rule, production's included, takes it back: by its marker, or a tuning by the list, its name and its kind. A rename whose merge the forge did not confirm therefore no longer fails `sysdig_rule_name_taken` in production.
+  - A run that deleted a rule the shard of a `PREVIEW`-only tenant still binds keeps `replaces` in the record while the shard binds it, so a renamed tuning is not created again. The same for a tuning found gone.
+  - The fold never displaces a rule production took back, and `staging_cleanup` keeps one that production is about to take back in the list.
+  - A rename again of a rule another open change also lists is not made, with the warning `sysdig_rule_shared`: that rule is the other change's staging copy too. Nor is one that would take the place of another open change's older record binding.
+  - A rename of a rule that both the shard and the record bind: the new binding's list holds the renaming change alone, so that the merge of another change that listed the old rule does not move the new one into the shard.
+  - A run that goes by the shard's rule takes its change off a record binding production has moved on from, so that the change's merge does not displace production's rule; and an entry production took back stays listed while such a binding is there, for the fold.
+  - A rule that a binding the fold removes from the record was replacing is listed under `duplicates`, when nothing else names it.
+  - On a tenant whose shard binds another rule, `staging_cleanup` leaves a closed change's own rule to production only when the default-branch tip deploys that rule's name and kind, and then moves it to `duplicates` (also where the shard binds nothing, whatever the tip's name); it deletes any other. It used to leave and forget both.
+  - Written out where the text did not say it: a replacement looks its new name up first, in every run; a block that keeps the record binding's own name and kind is no rename back; a rule the shard's binding still `replaces` is never retired.
+
+## language-s1ql 1.5
+
+- Erratum: the grammar's `compare` takes a list of items, as the engine reads it, where it said one call. SentinelOne's reference allows one `timeshift` a query; a second is not reported, since no refusal is measured ([specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md#definition)).
+
+## deployment 1.21, platform-splunk 1.10 and 2.2
+
+- Erratum (opentidehq/opentide#4587): a pull or merge request run's Splunk rename cleanup no longer deletes production's earlier-name saved search on a tenant that accepts `RELEASE` (left, `deployment_state_shard_kept`; a name the change recorded earlier goes to the record's `duplicates` for `staging_cleanup`), nor another open change's copy on a `PREVIEW`-only tenant: there it deletes only the old name the record binding holds for this change alone, and leaves any other with the new warning `splunk_renamed_search_kept` ([specs/platforms/splunk-1.0.md](specs/platforms/splunk-1.0.md#pull-request-staging)).
+
+## language-sigma 1.10
+
+- A value's text is the one YAML loads, and the checks of a value read that text ([opentidehq/opentide#4529](https://github.com/opentidehq/opentide/issues/4529), [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md#lexical-structure-and-the-yaml-subset)): `cidr: |-` with a network under it is valid, and `cidr: |`, which keeps the line break after it, is `sigma_invalid_cidr`. More differences from pySigma are listed. No code or rule changes.
+
+## language-sigma 1.9, platform-harfanglab 1.30
+
+- Two invalid fixtures for the exceptions 1.8 named: a search identifier with no value, and an IPv6 zone id in `cidr` ([specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md#the-pysigma-oracle)).
+- [The assembled document](specs/platforms/harfanglab-1.0.md#the-assembled-document) says that a date in a selection's `value` is written as a quoted string. No behaviour changes.
+
+## deployment 1.20
+
+- Erratum (opentidehq/opentide#4582): a run that cannot persist state deletes nothing production may own on a tenant that accepts `RELEASE`: no `--prune` delete by any address (shard id, derived address, HarfangLab YARA file found by marker), and no `DELETION` of a derived address or of an unbound rule found by marker. Each is `skipped` with `deployment_state_shard_kept` and left to the production run; the change's own record binding by a vendor id is still deleted ([specs/deployment.md](specs/deployment.md#in-a-run-that-cannot-persist-state)).
+
+## platform-carbon-black-cloud 1.12
+
+- Erratum (opentidehq/opentide#4566): for the org-wide `RELEASE`-tenant guard, a configured tenant whose `url` or `org_key` cannot be resolved in the run (an unset environment variable or secret, as for the production tenant in a staging job) counts as of the same organization, so retire leaves rather than deletes ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md#tenants-of-one-organization)).
+
+## language-sigma 1.8
+
+- Values pySigma cannot load or compare are the error `sigma_attribute_type` ([opentidehq/opentide#4529](https://github.com/opentidehq/opentide/issues/4529), [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md#diagnostics)): in a search, an unquoted date, a number past the largest float, `!!binary` data; anywhere in the document, a value that is a date the calendar does not have or a radix without digits, a tag YAML does not know or that does not fit. An IPv6 zone id in `cidr`, a null or a mixed list as a search identifier's value, a merge key in a search, and what the engine does not report yet are named [pySigma exceptions](specs/languages/sigma-1.0.md#the-pysigma-oracle).
+
+## platform-sysdig 1.28, deployment-state 1.38
+
+- Erratum (opentidehq/opentide#4534): in a run that cannot persist state, a block renamed back to the shard rule's name takes the shard's rule again and retires the change's own rule (the record binding with `replaces`), so it is no longer left in its policies with nothing naming it; a failed retire is `sysdig_deploy_partial` with the binding kept. When another open change also holds that binding, the rule is left, only this change leaves the list, and the new warning `sysdig_rule_shared` is reported ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement)).
+
 ## exclusions 1.0
 
 - New spec [specs/exclusions.md](specs/exclusions.md) from accepted [RFC 0025](rfcs/0025-exclusions-on-every-platform.md): one entry shape with five case-insensitive operators, in the rule's platform block or in `.opentide/configurations/exclusions.toml` (`exclusions.policy::1.0`), compiled per platform, with an end that deploy enforces and a nightly hygiene job that redeploys for it. What was applied is recorded in `.opentide/states/exclusions/<uuid>.json` (`exclusions.state::1.0`, [schema](schemas/exclusions.state.1.0.schema.json)). There is no exclusion object: the `specs/objects/exclusion-1.0.md` of [specifications#120](https://github.com/opentidehq/specifications/issues/120) is not added.
