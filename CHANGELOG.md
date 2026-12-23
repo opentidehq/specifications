@@ -6,6 +6,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Erratum (opentidehq/opentide#4614): when the fold cannot read the rule of a merged Sysdig binding, it keeps the binding in the record with all its changes, none newly marked `merged`, for the next push that can read the rule to decide ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)). A rule file or a rules folder that does not read counts as such, and is reported as `sysdig_production_name_unread`.
 
+## platform-harfanglab 1.38
+
+- Erratum (opentidehq/opentide#4598): `retire-staging` sends a recorded YARA id as one percent-encoded path segment, and refuses only a blank value, `.` and `..` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#pull-request-staging)). A 6.3.25 tenant builds the id from the name the file is created with, so 1.24's refusal of whitespace kept every staging copy of a rule whose name has a space.
+
 ## platform-sysdig 1.32
 
 - Erratum ([opentidehq/opentide#4626](https://github.com/opentidehq/opentide/issues/4626)): a pending replacement whose new rule is a tuning joins no policy when the next deploy finishes it, also when the block is now a rule of its own ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement)). The tuning's name is the tuned rule's, which started to run in the block's policies and stayed in them.
@@ -64,7 +68,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Erratum (opentidehq/opentide#4590): the fold puts a merged Sysdig binding in the place of the shard's only when the pushed workspace deploys the rule under the binding's name and kind ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)). A change that took its rename back and merged for its other changes had moved production's id to the dropped rename's rule, and a later pull request run could then delete the rule production runs. The copy goes to `duplicates`, and `staging_cleanup` deletes it. New warning `sysdig_production_name_unread`, when the fold cannot tell.
 ## platform-harfanglab 1.31
 
-- Erratum (opentidehq/opentide#4595): a YARA create's id is `status[0].id`, and an update's, or a rule's read back, the top-level `id` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-files)). A HarfangLab 6.3.25 create answers no top-level `id`, so a first deploy read none and failed the rule with the file on the tenant.
+- Erratum (opentidehq/opentide#4604): a YARA create's id is `status[0].id`, and an update's, or a rule's read back, the top-level `id` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-files)). A HarfangLab 6.3.25 create answers no top-level `id`, so a first deploy read none and failed the rule with the file on the tenant.
 - [The write's answer](specs/platforms/harfanglab-1.0.md#the-writes-answer) records the forms a 6.3.25 tenant answered: a create's `status` list, an update's echoed rule, and a refusal as HTTP `400` with `{"content": "<compiler message>"}` or `{"<member>": [messages]}`, whose message is the rule's reason.
 
 ## platform-sysdig 1.30
