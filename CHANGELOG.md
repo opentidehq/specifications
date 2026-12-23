@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## Governance: tags
+
+- **`main` is tagged `spec-YYYY.MM.DD.N`** (#46): CI tags each push that passes the checks and changes `specs/`, `vocabularies/`, `schemas/`, `fixtures/` or `conformance.md`. A tag names a state an implementation can pin, not a version, and never moves ([GOVERNANCE.md](GOVERNANCE.md#tags)).
+
 ## platform-harfanglab 1.25
 
 - Erratum, retiring a closed pull request (opentidehq/opentide#4423): a uuid-valued entry answered not found under both kinds is deleted only when the complete YARA listing holds no file with the rule's marker (none needed on a tenant with no YARA source); an unreadable listing is `staging_retire_failed`. The release guard protects a copy only when the tip's `harfanglab` block has the copy's kind ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md)).
@@ -767,6 +771,7 @@ Clarifications found by the implementation review of opentide#3687 (the simulato
 ## validation 1.28
 
 - Validation checks `backtest.toml` and reports the `backtest_*` codes.
+
 ## drift 1.6
 
 - Read-back conformance fixtures for every platform with a read-back are in `fixtures/drift/<platform>/` (synthetic, copied from opentide at a named commit, with the three Sysdig kinds).
