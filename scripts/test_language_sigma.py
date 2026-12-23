@@ -249,10 +249,10 @@ class OracleExceptionTests(unittest.TestCase):
     def test_the_rfc_counts_the_codes_and_the_fixtures(self) -> None:
         rfc = _read(ROOT / "rfcs" / "0036-sigma-language.md")
         self.assertIn(f"{len(CODES)} codes, in [sigma-1.0]", rfc)
-        # The RFC counts the files at acceptance; a later revision only adds to them.
+        # The RFC counts the files at acceptance (1.6); today's are pinned, so that none is lost unseen.
         self.assertIn("11 valid and 27 invalid conformance files at acceptance", rfc)
-        self.assertGreaterEqual(len(_fixtures("valid")), 11)
-        self.assertGreaterEqual(len(_fixtures("invalid")), 27)
+        self.assertEqual(len(_fixtures("valid")), 11)
+        self.assertEqual(len(_fixtures("invalid")), 29)
 
 
 class HarfangLabCatalogueTests(unittest.TestCase):
