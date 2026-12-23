@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-sysdig 1.30
+
+- Erratum (opentidehq/opentide#4535): in a run that cannot persist state, a rule of the change renamed again while disabled leaves its policies also when a marked rule of the third name is adopted in its place ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement)). It was left in them, running, until the change closed.
+
 ## vocabulary-format 1.3
 
 - Two entries of a vocabulary no longer share an `id` (#309, [specs/vocabularies/format.md](specs/vocabularies/format.md#requirements)). `scripts/validate.py` refuses it as `duplicate_id`, except in a file with a `source`, which keeps its upstream's ids: ATT&CK's `M1013` is both an Enterprise and a Mobile mitigation.
