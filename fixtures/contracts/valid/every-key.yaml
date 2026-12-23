@@ -1,0 +1,30 @@
+# Context, data assumptions, a waiver and a list of obligations.
+rule:
+  contract:
+    spec:                          # definitions: `name(params): formula`, `name: formula`, or `name: [values]`
+      failed(e): e is Authentication && e.event.outcome == "failure"
+      success(e): e is Authentication && e.event.outcome == "success"
+      burst: window(failed).filter(|w| w.count() >= 30)
+      guessed: sequence(burst, success).by(user.name).within(15m)
+    context:                       # data the rule reads but does not own: `name: type`
+      vpn_ranges: Set<Cidr>
+    requires:                      # what the data is like: a list of formulas
+      - trace.all(|e| e.event.ingested - e.timestamp <= 10m)
+    assume:                        # what one call of a closed box or estimate answers
+      - of: COUNT_DISTINCT(xs)
+        holds: xs.distinct().len() < 1000 ==> result == xs.distinct().len()
+        source: judged             # or documented, measured
+        reason: Elastic says small counts are close to accurate, and gives no bound.
+    ensures:                       # obligations: a list of formulas
+      - exact(guessed)
+      - carries(guessed, |a, o| a.source.ip == o.success.source.ip)
+    accept:                        # waivers, for a verdict short of `proved`
+      - obligation: exact(guessed) # the entry's text
+        platform: splunk
+        verdict: bounded           # or depends, unknown; never refuted
+        reason: The transaction command has no fold yet.
+        owner: detection-engineering
+        expires: "2027-03-01"
+  detection:
+    splunk:
+      query: index=auth

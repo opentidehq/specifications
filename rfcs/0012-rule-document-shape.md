@@ -3,62 +3,50 @@
 - **RFC:** 0012
 - **Title:** Rules should read like the other objects
 - **Author:** opentide maintainers
-- **Status:** draft (revision 6, open for comments)
+- **Status:** accepted
 - **Created:** 2026-09-30
-- **Revised:** 2026-11-27, revision 6. Revisions 4 to 6 rewrite the October draft against opentide 1.0 (the Rust core, thirteen platforms); what revision 6 covers is listed under the header.
+- **Revised:** 2026-12-23, revision 7: read again against fourteen platforms and RFCs 0026 to 0043, and every open question decided
+- **Accepted:** 2026-12-23
 - **Issue:** [opentidehq/specifications#24](https://github.com/opentidehq/specifications/issues/24)
-- **Implementation plan:** [opentide `docs/internal/rule-2.0.md`](https://github.com/opentidehq/opentide/blob/claude/wonderful-faraday-n0gfwa/docs/internal/rule-2.0.md). The earlier tracker, opentidehq/opentide#394, was closed because it described the retired Python code.
-- **Status note (2026-12-18):** not implemented; opentide has no `rule::2.0` revision, and the implementation plan linked above is on an unmerged branch. Written against thirteen platforms; Datadog (the fourteenth) must be added to the severity mapping before review.
-
-Revision 6 covers, after four rounds of maintainer review:
-
-- an identity-only root
-- one `rule` block, with platform blocks grouped under `rule.detection`
-- severity on each platform block
-- one `signals` list
-- `mitre_attack`
-- a `fidelity` block for false positives and blind spots
-- an `analysis` block: how to work out whether an alert is real, as ordered steps with typed, validated and runnable searches
+- **Specs:** [rule-2.0](../specs/objects/rule-2.0.md) (new), [versioning](../specs/versioning.md) 1.3, [platforms](../specs/platforms/index.md) 1.31, [validation](../specs/validation.md) 1.50
+- **Implementation:** not started; no opentide release registers `rule::2.0`
 
 ## Summary
 
-A threat file keeps its content in a `threat:` block, and an objective file keeps its content in an `objective:` block. A rule file has neither. Its content is spread over the root, a `configurations:` wrapper, and a `response.procedure` tree that mixes alert severity, team, prose and hunt queries.
+A threat file keeps its content in a `threat` block, and an objective file in an `objective` block. A rule file has neither: its content is spread over the root, a `configurations` wrapper, and a `response.procedure` tree that mixes alert severity, team, prose and hunt queries.
 
-A `rule::2.0` file is an envelope (`name`, `metadata`, `references`) plus one `rule:` block with these parts:
+A `rule::2.0` file is an identity (`name`, `metadata`, `references`) and one `rule` block:
 
-- **What the rule detects:** `description`, `signals`, `mitre_attack`.
-- **How far to trust it:** `fidelity` (false positives and blind spots, as structured entries).
-- **How to analyse its alerts:** `analysis`, ordered steps a person or an agent follows. Each step gives the searches that answer it and what each verdict looks like.
-- **How it is implemented:** `detection`, one block per platform. Each block carries its own operational state: `enabled`, `status` and `severity`.
+- **What it detects:** `description`, `requirements`, `mitre_attack`.
+- **When it is wrong:** `fidelity`, with false positives and blind spots as structured entries.
+- **How to judge its alerts:** `analysis`, ordered steps for a person or an agent, each with the searches that answer it and what each answer means.
+- **How it runs:** `detection`, one block per platform, each with its own `enabled`, `status` and `alert_severity`.
 
-`rule::1.0` and `rule::1.1` files keep their layout and keep working ([versioning 1.1](../specs/versioning.md)). One explicit command moves a file to 2.0.
+The payload of every platform block is unchanged. `rule::1.0` and `rule::1.1` stay valid, supported and not deprecated. One explicit command moves a file.
+
+[rule-2.0](../specs/objects/rule-2.0.md) is the contract, and can be built from without this document. This RFC gives the reasons.
 
 ## Motivation
 
-**Three shapes.** Threats and objectives put the name and metadata outside, and their content in a block named after the object. Rules do not.
+**Three shapes.** Threats and objectives put their content in a block named after the object. Rules do not.
 
-**Operational state in two places.** Deploy reads `configurations.<platform>.status`, which opentide 1.0 requires on every block. A root `status` also exists, and only sharing and one MCP tool read it, as a fallback. Severity is split three ways:
+**Operational state in two places.** Deploy reads `configurations.<platform>.status`, which every block must set. A root `status` also exists, and sharing reads it only when no enabled block has one. Severity is split three ways:
 
-- Ten of the thirteen platform blocks have their own severity or priority field: Sentinel and Microsoft Defender `alert.severity`, SentinelOne and CrowdStrike `details.severity`, and `severity` or `priority` on Elastic, Sysdig, Bitdefender, Graylog, Exabeam and Google SecOps. Each falls back to `response.alert_severity`.
-- Splunk, Carbon Black Cloud and HarfangLab read `response.alert_severity` directly.
+- Eleven of the fourteen platforms have a severity or priority field of their own in the payload: Sentinel and Microsoft Defender (`alert.severity`), SentinelOne (`details.severity`), CrowdStrike, Elastic, Bitdefender, Exabeam and Google SecOps (`severity`), Sysdig and Graylog (`priority`), and Datadog (`cases[].severity`). Each falls back to `response.alert_severity`.
+- Carbon Black Cloud and HarfangLab read `response.alert_severity` directly, and Splunk does outside `trigger.severity`.
 - MISP's threat level reads a third value, the root `severity`.
 
 A rule is not "High". Its Sentinel analytics rule can be High while its noisier Splunk search is Low.
 
-**Three technique policies.** Most platforms send the block's own technique list, else the techniques inherited through `detection_model`, and never read the root `techniques`. Splunk correlation searches and Elastic merge the root list with the inherited one. MISP sends the root list only. Threats and objectives name the field `mitre_attack`.
+**Three technique policies.** Some platforms send the block's list, else the inherited one. Elastic, Exabeam, Sysdig, Google SecOps, Datadog, Graylog, Bitdefender and Splunk's correlation searches unite the rule's list with the inherited one. MISP sends the rule's list only. Threats and objectives call the field `mitre_attack`.
 
-**One link, one target.** `detection_model` holds one UUID, of an objective or a signal. A rule that implements two signals, possibly of two objectives, cannot say so.
+**One link, one target.** `detection_model` holds one UUID. A rule that implements two signals, possibly of two objectives, cannot say so. Signal reuse ([RFC 0011](0011-signal-reuse.md)) made that common: a signal now serves several objectives.
 
-**A response that is a bag.** `response` holds deployment data (`alert_severity`), routing (`responders`), a playbook link, and a `procedure` with free prose (`analysis`, `containment`) and `searches`.
+**A response that is a bag.** `response` holds deployment data (`alert_severity`), routing (`responders`), a playbook link, free prose, and `searches`. A search has no question it answers, no inputs and no time window, cannot be run by name, and is not tied to the alert it serves.
 
-- A search names its target in free text (`system: Microsoft Sentinel`), which the documentation renderer matches loosely to guess a language.
-- A search has no question it answers, no inputs and no time window.
-- It cannot be run by name.
-- Nothing ties it to the alert it serves.
+**Nowhere to say when a rule is wrong.** The Elastic and HarfangLab blocks each grew a `false_positives` list of strings. No other platform has a place for them, and blind spots have none at all.
 
-**Nowhere to say when a rule is wrong.** There is no place for known false positives or blind spots. The Elastic and HarfangLab blocks each grew their own `false_positives` strings.
-
-**"Configuration" means two things.** It names the workspace's TOML under `.opentide/configurations/` and also the per-platform detection inside a rule.
+**"Configuration" means two things:** the workspace's TOML under `.opentide/configurations/`, and the per-platform detection inside a rule. Since revision 6 the first has grown: tenant modifiers ([RFC 0026](0026-typed-tenant-modifiers.md)), Falco macros and lists ([RFC 0029](0029-falco-definitions.md)) and Splunk macros ([RFC 0033](0033-splunk-search-macros.md)) are all configuration of a platform, beside a rule key of the same name.
 
 ## Research
 
@@ -76,43 +64,27 @@ The pattern is consistent. A rule's searches are run because the rule fired, tak
 
 ## Detailed design
 
-### Affected specs
-
-- New: `specs/objects/rule-2.0.md`.
-- Changed:
-  - `specs/objects/rule-1.0.md`, `rule-1.1.md` (history notes; still normative)
-  - `specs/metadata.md`
-  - `specs/platforms/index.md` and the severity sections of each platform spec
-  - `specs/sharing.md`, `specs/sharing/misp-1.0.md`
-  - `specs/deployment.md`
-  - `specs/validation.md`
-  - `specs/metaschema-keywords.md`
-  - `specs/objects/objective-1.0.md` and `objective-1.1.md` (drift, below)
-- New vocabularies: `fidelity.frequency`, `fidelity.blind_spot`.
-- Pins: a `["rule::2.0"]` section in `schemas/pins/rule.toml`.
-
 ### The document
 
 ```yaml
 name: LSASS memory read by an unsigned process
 metadata:
-  uuid: 6d1c8a52-3f0e-4c1b-9a77-2b8e5d4f1a90
+  uuid: 00000000-0000-4000-8003-000000000201
   schema: rule::2.0
   version: 3
   created: "2026-01-12"
   modified: "2026-11-20"
   reviewed: "2026-11-20"
   tlp: amber
-  contributors: [j.doe]
+  contributors: [Detection Engineering]
 references:
   public:
     1: https://attack.mitre.org/techniques/T1003/001/
 rule:
   description: |
     An unsigned process opens a handle to lsass.exe with VM_READ access.
-  signals:
-    - 7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d   # a signal of the credential-access objective
-    - 2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f   # a signal of the defence-evasion objective
+  requirements:
+    - 00000000-0000-4000-8099-000000000001
   mitre_attack: [T1003.001]
   fidelity:
     false_positives:
@@ -120,17 +92,17 @@ rule:
         description: Backup software and some EDR agents read LSASS memory on a schedule.
         frequency: common
         identify: The process is signed by the vendor and runs from its install directory.
-        tuning: Excluded per tenant by signer in the Sentinel exclusions.
+        tuning: Excluded per tenant by signer.
     blind_spots:
       - name: Access through a signed vulnerable driver
         description: A kernel driver reads LSASS memory without opening a process handle.
         kind: evasion
-        covered_by: [9b8a7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d]   # the vulnerable-driver load rule
-        mitigations: [M1038]
+        mitigations: [Execution Prevention]
   analysis:
     responders: soc-l2
+    playbook: https://playbooks.example.org/credential-theft
     summary: |
-      A process read LSASS memory. Most alerts are backup or EDR agents; rule those out first.
+      A process read LSASS memory. Most alerts are backup or EDR agents: rule those out first.
     steps:
       - question: Is the reading process a known agent?
         guide: Check who signed the process and where it runs from.
@@ -140,7 +112,7 @@ rule:
             parameters:
               device: Host::Hostname
               process: Host::Process
-            window: {before: PT1H, after: PT15M}
+            window: { before: PT1H, after: PT15M }
             query: |
               DeviceProcessEvents
               | where DeviceName == {{device}} and FileName == {{process}}
@@ -155,18 +127,18 @@ rule:
             platform: microsoft_defender
             parameters:
               sha256: Host::File Hash
-            window: {before: P7D}
+            window: { before: P7D }
             query: |
               DeviceProcessEvents
               | where SHA256 == {{sha256}}
-              | summarize by DeviceName
+              | summarize count() by DeviceName
         verdicts:
           suspicious: Other hosts ran it in the last week.
   detection:
     sentinel:
       enabled: true
       status: STAGING
-      severity: High
+      alert_severity: High
       query: |
         DeviceEvents
         | where ActionType == "OpenProcessApiCall"
@@ -180,340 +152,161 @@ rule:
     splunk:
       enabled: true
       status: DEVELOPMENT
-      severity: Medium
+      alert_severity: Medium
       query: |
         index=edr EventCode=10 TargetImage="*lsass.exe"
 ```
 
-### The anatomy of a rule
-
-| Part | Question it answers | 2.0 | 1.x |
+| Part | Question it answers | `rule::2.0` | `rule::1.x` |
 |---|---|---|---|
 | Identity | Which object is this? | root: `name`, `metadata`, `references` | the same |
-| Intent | What does it detect, and why? | `rule.description`, `rule.signals`, `rule.mitre_attack` | root `description`, `techniques`, `detection_model` |
-| Fidelity | When is it wrong, and what can it not see? | `rule.fidelity` | none (two platform blocks improvise) |
-| Analysis | Is this alert real? Who looks, what do they check, and what does each answer mean? | `rule.analysis` | `response`, `response.procedure` |
-| Implementation | How is it expressed on each platform? | `rule.detection.<platform>`: the payload | `configurations.<platform>` |
-| Operation | Is it live, where, and how loud? | `rule.detection.<platform>`: the envelope (`enabled`, `status`, `severity`, `tenants`, `flags`) | root `status` and `severity`, `response.alert_severity`, block `status` |
+| Intent | What does it detect, and why? | `rule.description`, `rule.requirements`, `rule.mitre_attack` | root `description`, `techniques`, `detection_model` |
+| Fidelity | When is it wrong, and what can it not see? | `rule.fidelity` | none |
+| Analysis | Is this alert real? | `rule.analysis` | `response`, `response.procedure` |
+| Implementation | How is it expressed on each platform? | the payload of `rule.detection.<platform>` | `configurations.<platform>` |
+| Operation | Is it live, where, and how loud? | the envelope of `rule.detection.<platform>` | root `status` and `severity`, `response.alert_severity`, block `status` |
 
-### The root
+`metadata` stays at the root and not inside `rule`, unlike the sketch in the issue: every family has it there, and the schema is chosen from it before the rest is read.
 
-The root of a `rule::2.0` file holds `name`, `metadata` and optional `references`, and nothing else.
+### Envelope and payload
 
-| Key | Kept because |
+A platform block is an envelope that the rule revision defines and a payload that the platform's schema defines, both directly in the block. The envelope can change with the rule without touching fourteen platform schemas, and a platform schema can change without a new rule revision.
+
+They share one set of keys, so their names must never meet. That is why the envelope's severity is `alert_severity` and not `severity`, as revision 6 had it. Five payloads have a root `severity`: Bitdefender and Google SecOps with other values, Exabeam in lower case with `none`, Elastic as a value or a mapping, CrowdStrike on the same scale. With one key for both, `severity: High` in a Bitdefender block could not say which it is, and an Elastic mapping would leave the required envelope field without a value. Renaming the payload's key instead would change platform schemas, which this RFC does not do. `alert_severity` is also the name of its vocabulary, and the name it has on 1.x.
+
+### Everything that reads a rule
+
+The platform specs and most lifecycle specs name `rule::1.x` paths. Editing each of them to name both would double every sentence and break again at the next revision. [Platforms](../specs/platforms/index.md#where-a-rule-revision-puts-each-field) has one table instead, from the 1.x path to the 2.0 place, that all of them are read through. Versioning requires the same of an implementation: one reader per family that answers from the declared revision.
+
+What the changes since revision 6 mean here:
+
+| Change | Effect on `rule::2.0` |
 |---|---|
-| `name` | Every object names itself the same way. Deploy uses it as the default display name, and lint checks file names against it. |
-| `metadata` | Identity, revision, dates, TLP and authorship, shared by all objects. |
-| `references` | Provenance of the object, the same `ObjectReferences` as on threats and objectives. Sharing and exports read it in one place for every family. |
+| Datadog, the fourteenth platform ([RFC 0022](0022-datadog-cloud-siem-platform.md)) | `alert_severity` feeds a case with no `severity`; its `message` takes the rendered analysis; its searches are in Datadog search syntax |
+| Typed modifiers ([RFC 0026](0026-typed-tenant-modifiers.md)) | Their paths are payload paths, the same in every revision, so one modifier serves both. `alert_severity` is protected. |
+| Splunk macros, Falco macros and lists (RFC 0029, [RFC 0033](0033-splunk-search-macros.md)) | None: tenant configuration, resolved from the payload's query. The Falco object family was withdrawn, so a rule has no Falco object to refer to. |
+| S1QL, and PowerQuery for hunts ([RFC 0035](0035-sentinelone-s1ql-language.md)) | A search on `sentinel_one` is PowerQuery |
+| Languages of the other platforms | The table of search languages in [rule-2.0](../specs/objects/rule-2.0.md#searches). Sysdig and Bitdefender have none. |
+| Drift, deploy verification, backtests ([RFC 0024](0024-drift-detection.md), [RFC 0034](0034-deploy-verification.md), [RFC 0023](0023-backtesting-and-alert-budgets.md)) | They compare the payload and what is sent for it. A write-back edits the place the file's revision has. A backtest's `conditions.severity` reads the block's `alert_severity`. |
+| Pull-request staging ([RFC 0041](0041-pull-request-staging.md), draft; its rules are in the normative deployment specs) | None. Markers, inflight id records and shards are keyed by `metadata.uuid` and platform, and none holds the document's revision. Migrating a rule in a pull request updates its staging copy; it neither creates nor retires one. |
+| Chaining relations 2.0 ([RFC 0009](0009-machine-readable-vocabulary-contract.md)) | None: threats only. The pins name `att&ck::1.2`, as every other current revision does. |
+| Rule UUIDs of version 1 to 8 | The same rule for `rule::2.0` |
 
-The root MUST NOT carry `description`, `status`, `severity`, `techniques`, `mitre_attack`, `detection_model`, `signals`, `response`, `analysis`, `configurations`, `platforms` or `file`. Those keys identify a 1.x file. The error names the 2.0 path, for example "`configurations` is not a `rule::2.0` key; platform blocks are keys of `rule.detection`".
+## Decisions at acceptance
 
-### The `rule` block
+Each question revision 6 left open, and each fault found while reading it again.
 
-| Field | Required | Default | Meaning |
+| # | Question | Decision | Reason |
 |---|---|---|---|
-| `description` | yes | — | What the rule detects and how. Markdown. |
-| `signals` | no | `[]` | UUIDs of the objectives and signals the rule implements ([Signals](#signals)). |
-| `mitre_attack` | no | `[]` | ATT&CK technique ids, `att&ck::1.2`, as on threats and objectives ([ATT&CK](#attck)). |
-| `fidelity` | no | — | False positives and blind spots ([Fidelity](#fidelity)). |
-| `analysis` | no | — | How to work out whether an alert is real ([Analysis](#analysis)). |
-| `detection` | no | — | One block per platform the rule is implemented on ([Detection](#detection)). |
+| 1 | The name of the parent block | `fidelity` | It says both halves: firing on benign activity and staying silent on malicious. `limitations` reads as an apology for the rule, and `assessment` is too near `analysis`. |
+| 2 | A `fidelity.validation` list of tests | Not in 2.0 | A list that a person writes and nothing checks goes stale. Backtests (RFC 0023) and query contracts ([RFC 0040](0040-query-contracts.md)) are the checked form. Adding a key later is additive. |
+| 3 | Steps that branch | No | An ordered list with decisive verdicts covers how alerts are triaged. A graph needs cycle checks and a renderer, and belongs to a playbook tool. |
+| 4 | The place of the playbook link | `rule.analysis.playbook` | It is the hand-off once an alert is confirmed. The keys of `references.internal` are the author's own, so a migration into `references.internal.playbook` could overwrite one, and no tool could rely on it. |
+| 5 | Splunk drilldowns from searches | MAY, and the block's own `drilldown` wins | How `$field$` tokens are quoted in a drilldown is not verified on a tenant, and a wrong quoting would break the parameter rule. |
+| 6 | `metadata.reviewed` on other families, `criticality` of threats | Out of scope | They are other families' revisions. |
+| 7 | The severity's key | `alert_severity` | [Envelope and payload](#envelope-and-payload) |
+| 8 | Order of inherited techniques | The objective's, then its threats' | Revision 6 said the threats' only when the objective has none. RFC 0011 and opentide unite them. 2.0 changes which list wins, not what is inherited. |
+| 9 | `mitigations` by id or by name | By `name` | The `mitigations` vocabulary is keyed by name. The `M1038` of revision 6 was invalid. |
+| 10 | `frequency` and `kind` as vocabularies | Closed lists in the spec | A pin never moves inside a revision, so a vocabulary of three words could not grow without a new revision anyway. |
+| 11 | `platforms` on blind spots | Added | False positives have it, and a gap is as often one platform's. |
+| 12 | When `analysis` is empty | When none of its fields is set | Revision 6 asked for a summary or steps, which refused a migrated rule with only `responders`. |
+| 13 | One pin row per platform | One row with `*` | A new platform would otherwise edit the table of a published revision, and a plugin's platform could never have a row. |
+| 14 | Placeholders in the text of a query | `{{name}}` is always a placeholder; an undeclared one is an error; a value goes in as one literal or the search does not run | Guessing which braces are text would let an undeclared input reach a tenant. The values come from an alert, so an attacker can choose them. |
+| 15 | Names of the codes | One meaning per code | `duplicate_signal` is RFC 0011's, for a binding, so a repeated entry here is `rule_signal_duplicate`. The two language faults are the existing `search_language`. |
+| 16 | 1.x after 2.0 ships | Superseded, not deprecated | Deprecation starts a clock. It is decided once the migration has been used on real repositories. |
 
-Unknown keys MUST fail. The set of `rule` fields is closed; the set of platforms is open, and lives in `detection`.
+Kept from earlier reviews: the link is one `signals` list; `enabled` stays on blocks; searches belong to the question they answer; blocks are grouped under `rule.detection`; sharing counts enabled blocks of platforms the workspace has not enabled; a new file is written in the newest registered revision.
 
-A rule with no `detection`, or an empty one, is a valid draft.
+The issue names the pins `rule.severity`, `rule.techniques` and `rule.response.*`. Those fields do not exist in the accepted shape. Their pins are on `rule.detection.*.alert_severity` and `rule.mitre_attack`.
 
-### Signals
+## How this meets RFC 0039 and RFC 0040
 
-`rule.signals` is a list of UUIDs. Each entry MUST name an objective, or a signal defined under an objective, in the workspace; otherwise the entry is `invalid_ref`, as for `detection_model` today. An objective stands for all of its effective signals. Entries MAY name signals of different objectives.
+Two other RFCs change rules too. `rule::2.0` is specified so that neither needs a second structural break.
 
-| Listed | The rule covers |
-|---|---|
-| nothing | nothing (a draft) |
-| an objective | that objective, fully (as `detection_model: <objective>` on 1.x) |
-| a signal | that signal, and its owning objective partially (as `detection_model: <signal>` on 1.x) |
-| several | the union. Each objective reached only through some of its signals is covered partially, and reports list the via-signal UUIDs. |
+### RFC 0039: environments and releases
 
-A UUID listed twice is `duplicate_signal`. A signal listed beside its own objective adds nothing and gets the hint `signal_covered_by_objective`. With signal reuse ([RFC 0011](0011-signal-reuse.md)), indirect coverage starts from the listed signals, plus every effective signal of each listed objective.
+[RFC 0039](0039-environments-and-reconciled-releases.md) (draft) replaces a block's `status` with `release` and `active`, and removes the root `status`, in a `rule::1.2`. It would ship as opentide 2.0.0.
 
-Completion offers objectives and signals together, as the `objective` model vocabulary does for `detection_model` today. A signal is labelled `{objective name}::{signal name}`.
+- **What it changes is one group of keys.** `rule::2.0` names `enabled`, `status` and `tenants` the deployment fields, and leaves their meaning to [deployment](../specs/deployment.md). RFC 0039 replaces a field of that group. No key moves, and nothing outside the group changes. The root `status` it removes is already absent here.
+- **The names are free.** `release` and `active` are reserved in every block, for platforms and plugins too.
+- **A revision is fixed only by the release that registers it** ([versioning](../specs/versioning.md#when-a-revision-is-fixed)). Until then it may be amended in place, and an implementation must not register it while an open RFC still changes one of its fields.
 
-### ATT&CK
+So opentide MUST NOT register `rule::2.0` in a release until RFC 0039 is accepted or withdrawn:
 
-The techniques a platform sends, sharing publishes and coverage counts follow one policy:
-
-1. A block's own technique list (for example `sentinel.alert.techniques`), when it is non-empty, for that platform.
-2. Else `rule.mitre_attack`, when it is non-empty.
-3. Else the techniques inherited through `rule.signals`: for each listed objective, and for each listed signal's owning objective, its `mitre_attack`, else its threats' techniques. Duplicates are removed, and the order of `signals` is kept.
-
-Explicit beats inherited, and the lists are never merged. A rule usually detects a narrower set than its objectives, so merging would overclaim coverage.
-
-### Fidelity
-
-`rule.fidelity` says how far to trust the rule. False positives are where it fires on benign activity (precision). Blind spots are where it stays silent on malicious activity (recall). Both are lists of structured entries, so that triage, tuning, coverage reports and platforms can use them, not only people reading prose.
-
-#### `fidelity.false_positives[]`
-
-| Field | Required | Meaning |
+| RFC 0039 | `rule::2.0` | What an author sees |
 |---|---|---|
-| `name` | yes | Short label, unique among the rule's false positives. |
-| `description` | no | What benign activity triggers the rule. Markdown. |
-| `frequency` | no | `common`, `occasional` or `rare` (`fidelity.frequency::1.0`). |
-| `identify` | no | How an analyst recognises it during triage. Markdown. |
-| `tuning` | no | How it is excluded, or could be. Markdown. |
-| `platforms` | no | Platform identifiers where it occurs. Default: every platform of the rule. Each entry MUST be a registry platform. |
+| accepted before the registration | Its acceptance amends `rule::2.0` in place: `release` and `active` for `status` | One move, from 1.x to a 2.0 without `status`. No file ever holds a 2.0 `status`. |
+| withdrawn, or rejected | Registered as it stands | One move |
+| accepted after the registration, because the maintainers register 2.0 first and reopen the question later | The next minor revision replaces the field in the same place | One move, then a replacement of one key per block |
 
-The Elastic and HarfangLab blocks have their own `false_positives` (lists of strings). When a block sets none, deploy sends the `name` of each false positive that applies to that platform. Documentation renders the full entries. An analysis step names the false positive its `benign` verdict identifies, so `identify` is read next to the evidence that settles it.
+`rule::1.2` stays RFC 0039's to decide. With the first row it is the small step for authors who keep the 1.x layout. `opentide migrate` applies both rewrites in one run, since each is a function of the document.
 
-#### `fidelity.blind_spots[]`
+### RFC 0040: query contracts
 
-| Field | Required | Meaning |
-|---|---|---|
-| `name` | yes | Short label, unique among the rule's blind spots. |
-| `description` | no | What the rule cannot see, or assumes. Markdown. |
-| `kind` | no | `evasion` (an adversary can avoid it), `visibility` (the data does not show it), or `assumption` (it holds only if something else holds, such as an agent running), from `fidelity.blind_spot::1.0` |
-| `covered_by` | no | UUIDs of rules or signals that detect what this rule misses. Each MUST resolve in the workspace (`invalid_ref`). |
-| `mitigations` | no | ATT&CK mitigation ids (`mitigations::1.0`) that prevent the gap from being exploited. |
+[RFC 0040](0040-query-contracts.md) (accepted) adds `rule.contract`, a `contract` on each block, and `when` on the entries of `fidelity`, in a `rule::2.1`. All are optional, so a `rule::2.1` file is a `rule::2.0` file with another `metadata.schema`. Three things here make that hold:
 
-`covered_by` becomes a `compensates` edge in the catalogue, so coverage reports can show a technique as covered with a known gap and a compensating detection. A blind spot with no `covered_by` and no `mitigations` is an open gap, and reports list it.
+- `contract` is reserved under `rule` and in every block.
+- Entries of `fidelity` have a unique `name`, which a contract refers to, and `blind_spots` already has the `platforms` that a contract reads.
+- The block's severity is `alert_severity`.
 
-### Analysis
+This RFC proposed `rule.signals`, the word the objective had. RFC 0040 renamed it before any release registered the revision: the field is `rule.requirements`, `rule_signal_duplicate` is `rule_requirement_duplicate`, `signal_covered_by_objective` is `requirement_covered_by_objective`, and the entries belong to [`objective::2.0`](../specs/objects/objective-2.0.md) ([specifications#307](https://github.com/opentidehq/specifications/issues/307)). Some of the reasoning in this RFC still uses the first names.
 
-`rule.analysis` is how to work out whether an alert from this rule is real. It is one object, written for a person and an agent alike: a short summary, then ordered steps. Each step asks one question, gives the searches that answer it, and says what each answer means. Containment, remediation and other incident response are out of scope: they belong to the playbooks and the case-management tooling that take over once the alert is confirmed.
+## Pins and the companion change in opentide
 
-| Field | Required | Meaning | 1.x |
-|---|---|---|---|
-| `responders` | no | The team that analyses the alert: a `[[responders]]` name from `deployment.toml`, defaulted from `[deployment] default_responders` | `response.responders` |
-| `summary` | no | What an alert means and how to approach it. Markdown. | `response.procedure.analysis` |
-| `steps` | no | The ordered questions to answer ([Steps](#steps)) | `response.procedure.searches`, one step per search |
+`["rule::2.0"]` joins [schemas/pins/rule.toml](../schemas/pins/rule.toml). No vocabulary is added.
 
-An `analysis` with neither `summary` nor `steps` is `empty_analysis`.
+opentide compares its bundled pins with this repository table by table (`cargo xtask vocab sync --check`, `xtask/src/vocab/sync.rs`). A table that is here and not there is reported as `schema revision missing in bundled pins`, so its check fails from the merge of this change until `cargo xtask vocab sync` is run there and committed. That sync is safe before any implementation: the table is data that no registered revision reads, as `objective::1.1` once was.
 
-Elastic sends `summary` and the steps, rendered as Markdown with their searches as code blocks, as the investigation guide (Kibana `note`), unless the block sets `guide.investigation`. Documentation renders the same.
+## Migration
 
-#### Steps
+[rule-2.0](../specs/objects/rule-2.0.md#migration) specifies the rewrite, case by case, with goldens in [fixtures/migration/rule-2.0/](../fixtures/migration/rule-2.0/). The choices behind it:
 
-| Field | Required | Meaning |
-|---|---|---|
-| `question` | yes | What this step establishes, as a question. Unique among the rule's steps. |
-| `guide` | no | How to answer it. Markdown. |
-| `searches` | no | Queries that answer it ([Searches](#searches)). When there are several, they are alternatives on different platforms: run the one for the platform you work in. |
-| `verdicts` | no | What each answer means: `benign`, `suspicious` and `malicious`, each a Markdown description of the evidence. At least one when present. |
-| `false_positive` | no | The `name` of the `fidelity.false_positives` entry that a `benign` verdict at this step identifies. It MUST name one (`unknown_false_positive`). |
+- **Nothing is guessed.** A search whose `system` is no platform, an Elastic search with no language, a query with text that would become a placeholder, and one platform in both wrappers are left for a person, and the file is not written.
+- **Nothing is lost in silence.** Containment prose goes to the end of the summary under its own heading. Fields with no place are reported.
+- **Deploys stay the same where they can.** A rule with no `response.alert_severity` gets, on each block, the severity that platform sends today, which differs by platform. The remaining differences (united technique lists, the rendered analysis, HarfangLab's level override, CrowdStrike's comment) are listed for each file.
 
-A step with neither `guide` nor `searches` is `empty_analysis_step`.
+`scripts/test_rfc_0012.py` migrates every valid `rule::1.x` fixture of this repository, on all fourteen platforms, and checks that the payload is unchanged and valid.
 
-Steps are read in order, and a decisive verdict ends the analysis. That is how an analyst works through an alert, and it is what lets an agent follow the same procedure: run each step's search with the alert's values, compare the result with the verdicts, and stop or go on. Branching between steps is not part of this revision.
+### Order in opentide
 
-#### Searches
-
-A search is a query that someone analysing the alert runs. Its inputs come from the alert.
-
-| Field | Required | Meaning | 1.x |
-|---|---|---|---|
-| `name` | yes | Unique across the rule. It is the search's handle (`opentide query --rule <uuid> --search "<name>"`). | `purpose` |
-| `description` | no | What the result shows. Markdown. | none |
-| `platform` | yes | A platform identifier from the registry: where the search runs, and so its language. | `system` (free text) |
-| `language` | no | Required when the platform has several query languages (Elastic: `kuery`, `lucene`, `eql`, `esql`). MUST NOT be set otherwise. | `language` |
-| `parameters` | no | A map of parameter name to entity type, a `signal.entities::1.0` value (`Host::Hostname`, `Host::File Hash`, `Cloud::Account`). | none |
-| `window` | no | The time range around the alert's time: `before` and `after`, ISO 8601 durations. Default: the platform's own default range. | none |
-| `query` | yes | The query. `{{name}}` stands for a parameter's value. | `query` |
-
-A placeholder stands for one complete literal value of the query's language, so it is written without quotes (`where DeviceName == {{device}}`). Whoever runs the search substitutes a literal quoted and escaped for that language. A value can never change the query's structure.
-
-**Validation.** `opentide validate` checks every search:
-
-| Code | Severity | When |
-|---|---|---|
-| `search_platform_unknown` | error | `platform` is not in the registry |
-| `search_platform_not_enabled` | warning | the workspace has not enabled `platform` |
-| `search_language_required`, `search_language_not_allowed` | error | `language` is missing on a multi-language platform, or set on a single-language one |
-| `search_name_duplicate` | error | two searches of the rule share a `name` |
-| `search_parameter_undeclared` | error | the query uses `{{x}}` and `parameters` has no `x` |
-| `search_parameter_unused` | warning | a declared parameter is never used |
-| `search_parameter_type` | error | a parameter's type is not a `signal.entities` value |
-| `search_window_invalid` | error | `before` or `after` is not a positive ISO 8601 duration |
-| the platform engine's codes | as today | the query, with each placeholder replaced by a literal of its language, fails the offline check of the platform's language |
-
-`opentide validate query --live` also sends searches, placeholders substituted the same way, to the tenants of platforms that have a live check.
-
-**Running.** `opentide query --rule <uuid> --search "<name>" --param device=WS-0142 --at <alert time>` substitutes the parameters, applies `window` around `--at`, and runs the search on the platform's tenant. The MCP server exposes the analysis as data (steps, searches, verdicts), and its `run_query` tool takes the same inputs. An agent working an alert can therefore follow the steps with the alert's values.
-
-**Platforms.** Splunk detections MAY receive the searches whose `platform` is `splunk` as `drilldown_searches`: the `name`, the query with `{{x}}` written as `$x$`, and `window` as the earliest and latest offsets. That export is an implementation choice and is not required by this RFC.
-
-### Detection
-
-`rule.detection` maps a platform identifier to that platform's block. Its keys MUST be platforms of the registry, or platforms a loaded plugin declares; any other key is an unknown key that names the registry's platforms. Order is the author's and has no meaning.
-
-Grouping the blocks under one key keeps the `rule` block's own fields a closed set while the platforms grow with the registry and with plugins, so neither can shadow the other. Every consumer that walks the platforms (deploy, promotion, sharing, documentation, the outline, query validation) reads one map.
-
-#### Platform blocks
-
-A platform block has two parts:
-
-- **The envelope:** the fields every platform shares, defined by this rule revision.
-- **The payload:** the platform's own fields, defined by its platform schema (`platform::sentinel::1.0` and the others), unchanged.
-
-Because the envelope belongs to the rule revision, adding `severity` touches no platform schema, and a payload revision never restates the envelope.
-
-| Envelope field | Required | Meaning | 1.x |
-|---|---|---|---|
-| `enabled` | no, `false` | Whether this block takes part in deployment | same |
-| `status` | yes | A deployment status from `deployment.toml` | same. opentide 1.0 already requires it, and the 1.x spec catches up. |
-| `severity` | yes | `alert_severity::1.0`: the severity of this platform's alerts | `response.alert_severity`, shared by every block |
-| `tenants` | no | Tenants this block deploys to. Default: every tenant of the platform that is not `manual` and accepts the status's strategy. | same |
-| `flags` | no | Labels that `[[modifiers]]` conditions in platform configuration match | same |
-| `name` | no | Display name on this platform. Default: the root `name`. | same |
-| `schema` | no | The payload's schema: `platform::<key>::<major>.<minor>`, a registered revision of that key's family. Default: the newest. Legacy identifiers (`sentinel::2.4`) are refused. | legacy ids accepted |
-
-The 1.x envelope's `contributors` is not part of 2.0. Authorship is `metadata.author` and `metadata.contributors`.
-
-**Severity on the block.** The envelope `severity` is on opentide's scale. A payload field that carries the vendor's own severity or priority stays valid and wins for that vendor. Examples are Sentinel's `alert.severity`, Falco's eight-level `priority`, Elastic's severity overrides and Google SecOps `priority`. When the vendor field is unset, deploy derives it from the envelope `severity`, with the mapping each platform spec already defines for `response.alert_severity`. Splunk, Carbon Black Cloud and HarfangLab read `severity` directly.
-
-**The rule's severity is derived, never authored.** It is the highest `severity` among enabled blocks, or `Informational` with no enabled block. Sharing (MISP `threat_level_id`), documentation and catalogue sorting use it.
-
-A new platform is a new optional key of `detection` and does not bump `rule::2.0`. Blocks carry no external ids ([RFC 0010](0010-deployment-external-ids.md)). Deployment-state shards are keyed by `metadata.uuid`, so moving a block does not touch `.opentide/states/deployment/`.
-
-### Status outside deploy
-
-A `rule::2.0` rule matches a sharing block's `rule_statuses` when at least one enabled platform block has a status in the list. Blocks for platforms the workspace has not enabled count. A rule with no enabled block matches nothing. The MCP `deployment_status` tool reads block statuses only. 1.x files keep the root-status fallback ([sharing.md](../specs/sharing.md) 1.2).
-
-### Pins
-
-```toml
-["rule::2.0"]
-"metadata.tlp" = "tlp::1.0"
-"rule.mitre_attack" = "att&ck::1.2"
-"rule.fidelity.false_positives.frequency" = "fidelity.frequency::1.0"
-"rule.fidelity.blind_spots.kind" = "fidelity.blind_spot::1.0"
-"rule.fidelity.blind_spots.mitigations" = "mitigations::1.0"
-"rule.analysis.steps.searches.parameters.*" = "signal.entities::1.0"
-"rule.detection.<platform>.severity" = "alert_severity::1.0"   # one row per platform in the file
-```
-
-`rule.signals` binds the `objective` model vocabulary (objectives, and every signal defined under one). `rule.fidelity.blind_spots.covered_by` binds the rule and signal model vocabularies. `rule.analysis.responders` binds `tide.config.responders`, as on 1.x.
-
-### Migrating a file
-
-`opentide migrate rule` moves `rule::1.0` and `rule::1.1` files to `rule::2.0`. It is a dry run unless `--apply` is given. Opening, validating or deploying a 1.x file never rewrites it.
-
-| 1.x | 2.0 | Needs a person when |
-|---|---|---|
-| `description` | `rule.description` | never |
-| `detection_model: X` | `rule.signals: [X]` | never |
-| `techniques` | `rule.mitre_attack` (omitted when empty) | never |
-| `response.alert_severity` (or root `severity` without a `response`, or `Informational`) | `severity` on every platform block | a root `severity` that differs from `response.alert_severity` is reported: MISP's threat level changes |
-| `response.responders` | `rule.analysis.responders` | never |
-| `response.playbook` | `references.internal.playbook` | never (reported) |
-| `response.procedure.analysis` | `rule.analysis.summary` | never |
-| `response.procedure.containment` | appended to `rule.analysis.summary` under a "Containment" heading, so nothing is lost | never (reported: move it to the playbook) |
-| `response.procedure.searches[i]` | `rule.analysis.steps[i]`: `question` = `purpose`, with one search: `name` = `purpose` (made unique with a suffix), `platform` from `system`, `language` and `query` kept, no parameters | a `system` that names no platform (`SIEM`, `EDR console`): the file is left unchanged (exit 2, `needs_human_decision`) |
-| `configurations.<p>`, or `platforms.<p>` when it is the only copy | `rule.detection.<p>` | the same platform in both: refused |
-| a block's `contributors` | merged into `metadata.contributors` | never (reported) |
-| a legacy block `schema` | `platform::<p>::1.0` | never |
-| root `status` | removed | a rule with no enabled block is reported: it stops matching `rule_statuses` |
-| `file` | removed | never (reported) |
-| `metadata.reviewed`, `version`, `modified` | unchanged | never |
-
-The migration writes no `fidelity`, and it writes no parameters, windows or verdicts. 1.x has nothing to derive them from. It refuses a file that fails validation as declared, so it never turns an invalid 1.x file into a different invalid 2.0 file.
-
-The rewrite preserves text:
-
-- Root entries move under an inserted `rule:` with two more spaces of indentation, and their comments move with them. A block scalar keeps its content, because every line gains the same indentation.
-- `configurations:` becomes `detection:` and moves under `rule:` like the other root entries, so each platform block gains the same two spaces of indentation and keeps its content. One `severity:` line is inserted after `status:`.
-- Keys are renamed in place.
-- Each rewritten file is parsed again and compared with the intended document. A file that differs is left unchanged.
-- BOM, line endings, quoting and key order are kept.
-
-Migration is forward-only and idempotent.
-
-### Other specs that name rule fields
-
-- `specs/metadata.md`: `metadata.reviewed` is defined for `rule::1.1` and `rule::2.0`.
-- `specs/platforms/index.md`: the block envelope for 2.0 is defined here, and a block lives at `rule.detection.<platform>`. Each platform spec's severity section names the envelope `severity` as the default for its native field. The Elastic and HarfangLab specs name `fidelity.false_positives` as the default for their `false_positives`.
-- `specs/sharing.md`, `specs/sharing/misp-1.0.md`:
-  - the status match above
-  - relations from `rule.signals`
-  - `threat_level_id` from the derived rule severity
-  - techniques by the ATT&CK policy
-- `specs/deployment.md`: promotion rewrites block statuses (`configurations.*` on 1.x, `rule.detection.*` on 2.0).
-- `specs/validation.md`: the codes above.
-- `specs/metaschema-keywords.md`: model vocabularies for `signals` and `covered_by`.
-- `specs/objects/objective-1.0.md` and `objective-1.1.md`: drop the top-level `composition`, which opentide 1.0 already reports as an unknown key. Done when [RFC 0011](0011-signal-reuse.md) was accepted (decision 14).
-- [RFC 0011](0011-signal-reuse.md): direct coverage of a `rule::2.0` file is `rule.signals`.
-
-### Fixtures
-
-- Valid:
-  - a full rule (the example above)
-  - a draft with no block
-  - signals across two objectives
-  - an Elastic search with `language`
-  - a search with parameters and a window
-- Invalid:
-  - each root key a 1.x file has
-  - a block without `status` or `severity`
-  - `response.alert_severity`
-  - a block `contributors`
-  - a legacy block `schema`
-  - each search code above
-  - an empty analysis, an empty step, an unknown `false_positive`
-  - a `covered_by` that resolves to nothing
-  - a false positive with an unknown platform
-- Migration: 1.0 and 1.1 inputs with their 2.0 outputs. They cover comments, block scalars, a severity conflict, searches, legacy `platforms`, and a `system` that needs a person.
+1. Sync the pins, with this change.
+2. The version-neutral reader, with 1.x behind it. No behaviour changes.
+3. The `rule::2.0` model, validation, compilers, sharing, coverage, documentation, language server and generated artifacts, not registered.
+4. `opentide migrate` for rules, and `new` for the new revision.
+5. Register `rule::2.0`, once RFC 0039 is accepted or withdrawn.
 
 ## Drawbacks
 
-Two layouts exist until people migrate. Every consumer reads both, as the versioning spec requires.
-
-`severity` is written once per block instead of once per rule. That cost is the point: the platforms can disagree on purpose.
-
-A search sits one level deeper than on 1.x (`analysis.steps[].searches[]` instead of `response.procedure.searches[]`), and placeholders add a small syntax to query text. In return, every search answers a stated question, and is checked, runnable and tied to the alert.
-
-A rule no longer carries containment guidance or a playbook field. Migration keeps both (the prose in the summary, the link in `references`) and reports them, so a team can move them to its playbooks.
-
-A rule that relied on the root `severity` for its MISP threat level, or on Splunk's or Elastic's merge of techniques, changes payload when migrated. The migration report lists each one.
+- Two layouts exist until people migrate, and every feature reads both.
+- `alert_severity` is written once per block instead of once per rule. That is the point: platforms can disagree on purpose.
+- A search sits deeper than on 1.x, and placeholders add a small syntax to query text. In return each search answers a stated question and can be run safely.
+- A rule no longer has a place for containment. Teams that kept it there move it to a playbook.
+- `analysis` and its searches are specified before any implementation has run them. The rule that a revision can be amended until its registration is what allows a correction.
 
 ## Alternatives
 
 - **Rename `configurations` only.** Rules stay the odd object, and severity, status and searches stay where they are.
-- **Platform keys directly on `rule`** (revisions 2 to 4 of this RFC). One level less, but it mixes the rule's closed set of fields with an open set of platforms that grows with the registry and with plugins. It needs a rule that no platform may be named like a field, editor completion offers both kinds of key at once, and plugin platforms would force the `rule` block open to unknown keys.
-- **One rule-level severity that blocks override.** Two sources of truth again, which this RFC removes for status.
-- **Only the vendors' native severity fields.** Splunk, Carbon Black and HarfangLab would need new payload fields, and sharing would need an inverse mapping from thirteen vendor scales.
-- **`objective` plus `signals` fields.** Cannot link a rule to signals of several objectives.
-- **Searches as a sibling of the guidance (revision 3 of this RFC).** Searches are run because the rule fired and answer a question about the alert. Separated from that question, they lose the reason they exist.
-- **A response by stage: triage, investigation, containment, remediation, with typed actions (revisions 4 and 5 of this RFC).** It spread one procedure over four objects and turned the rule into an incident-response playbook. Containment and recovery depend on the asset, the incident and the organisation, not on the rule that fired. The rule's job is to say how to judge its alert.
-- **`false_positives` and `blind_spots` as strings on `rule`.** Cheaper, but triage, tuning and coverage could not use them, and a compensating detection could not be linked.
+- **Move the 1.x fields under `rule` with their names, as the issue first sketched.** It breaks every file and fixes only the indentation. The severity, techniques and response faults would need another break.
+- **Platform keys directly on `rule`** (revisions 2 to 4). It mixes a closed set of fields with an open set of platforms, so a plugin's platform could shadow a field.
+- **A wrapper for the payload inside each block** (`rule.detection.sentinel.payload`). It rules out every name collision, at the price of one more level in each block of each file. Reserving a few names does the same.
+- **One severity for the rule that blocks override.** Two sources of truth again.
+- **Only the vendors' own severity fields.** Splunk, Carbon Black Cloud and HarfangLab would need new payload fields, and sharing an inverse mapping from fourteen scales.
+- **Separate `objective` and `signals` fields.** It cannot link a rule to signals of several objectives.
+- **A response by stage: triage, investigation, containment, remediation** (revisions 4 and 5). It turned the rule into an incident-response playbook. Those stages depend on the asset and the organisation, not on the rule that fired.
+- **`false_positives` and `blind_spots` as strings.** Triage, tuning and coverage could not use them.
+- **Wait for RFC 0039 and accept both at once.** The two meet in one group of three keys. Waiting would hold back the reader, the model and the migration, which do not depend on it.
 
 ## Unresolved questions
 
-- **The name of the parent block.** `fidelity` (precision and recall: false positives and blind spots), `limitations`, or `assessment`?
-- **A third `fidelity` child, `validation`.** The ADS framework requires true-positive validation. A sketch: `validation[]` with `name`, `method` (manual, or an emulation test reference), and the platforms expected to alert. Add it now, or in a later additive change?
-- **Branching steps.** Should a verdict be able to name the next step, or is an ordered list with a decisive verdict enough?
-- **The playbook link.** Is `references.internal.playbook` the right home for 1.x `response.playbook`, or should `analysis` keep a `playbook` field as the hand-off once an alert is confirmed?
-- **Splunk drilldown export.** Should the platform spec make it a SHOULD?
-- **`metadata.reviewed` on threats and objectives,** and the root `criticality` on threats: for their next revisions, not this one.
-
-## Resolved in review
-
-1. `opentide new`, `extract` and the MCP rule template follow the newest revision. The registry is not flipped until every consumer reads 2.0.
-2. Sharing matches any enabled block, including blocks for platforms the workspace has not enabled.
-3. The link is one `signals` list that names objectives or signals, across objectives.
-4. `techniques` becomes `mitre_attack`, inside `rule`.
-5. `enabled` stays on blocks.
-6. Severity belongs to each platform block. The rule's severity is derived.
-7. Searches belong to the analysis, attached to the question they answer.
-8. 1.x is "superseded", not "deprecated", in the release that ships 2.0. `validate` adds a `rule_revision_superseded` hint. 1.x keeps validating and deploying.
-9. Platform blocks are grouped under `rule.detection`, not flat on `rule`.
-10. The rule says how to analyse its alert, in one `analysis` object. Containment and remediation are not part of a rule.
+None blocks the spec. One needs a live tenant: the form in which Splunk's drilldown takes the value of a `$field$` token as one safe literal. Until it is verified, the export of searches to Splunk drilldowns stays optional.
 
 ## References
 
 - [opentidehq/specifications#24](https://github.com/opentidehq/specifications/issues/24)
-- [specs/versioning.md](../specs/versioning.md) 1.1
+- [specs/versioning.md](../specs/versioning.md)
 - [RFC 0008](0008-rule-reviewed-date.md), [RFC 0010](0010-deployment-external-ids.md), [RFC 0011](0011-signal-reuse.md), [RFC 0021](0021-defender-graph-beta-detection-rules.md)
 - [Splunk Enterprise Security: drilldown searches](https://help.splunk.com/en/splunk-enterprise-security-8/administer/8.6/investigations/investigate-findings-using-drilldown-searches-and-dashboards-in-splunk-enterprise-security)
 - [Elastic Security: write investigation guides](https://www.elastic.co/docs/solutions/security/detect-and-alert/write-investigation-guides)
 - [Palantir: Alerting and Detection Strategy framework](https://github.com/palantir/alerting-detection-strategy-framework)
 - [RE&CT](https://github.com/atc-project/atc-react)
-- [opentide implementation plan](https://github.com/opentidehq/opentide/blob/claude/wonderful-faraday-n0gfwa/docs/internal/rule-2.0.md)
+- An earlier implementation plan, against thirteen platforms and revision 6: `docs/internal/rule-2.0.md` on an unmerged branch of opentide

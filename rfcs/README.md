@@ -28,7 +28,7 @@ An RFC that adds or reworks a platform also follows the [platform-rfc skill](htt
 | [0009](0009-machine-readable-vocabulary-contract.md) | A machine-readable vocabulary contract | accepted |
 | [0010](0010-deployment-external-ids.md) | Deployment external ids | accepted |
 | [0011](0011-signal-reuse.md) | Signal reuse across detection objectives | accepted |
-| [0012](0012-rule-document-shape.md) | Rules should read like the other objects | draft |
+| [0012](0012-rule-document-shape.md) | Rules should read like the other objects | accepted |
 | [0013](0013-visibility-logsource-is-a-dataset.md) | A log source is a dataset, with its columns | accepted |
 | [0014](0014-sysdig-falco-platform.md) | Sysdig Secure and Falco detection platform | accepted |
 | [0015](0015-yara-language.md) | One YARA language across detection platforms | accepted |
@@ -41,19 +41,20 @@ An RFC that adds or reworks a platform also follows the [platform-rfc skill](htt
 | [0022](0022-datadog-cloud-siem-platform.md) | Datadog Cloud SIEM and the Datadog search syntax | accepted |
 | [0023](0023-backtesting-and-alert-budgets.md) | Backtesting and alert budgets | accepted |
 | [0024](0024-drift-detection.md) | Drift detection: reconciling tenants with the repository | accepted |
-| [0025](0025-exclusions-on-every-platform.md) | Exclusions on every platform | draft |
+| [0025](0025-exclusions-on-every-platform.md) | Exclusions on every platform | accepted |
 | [0026](0026-typed-tenant-modifiers.md) | Typed tenant modifiers | accepted |
 | [0027](0027-datadog-live-tenant-corrections.md) | Datadog 1.0 corrections from a live organisation | accepted |
 | [0028](0028-sysdig-live-tenant-corrections.md) | Sysdig 1.1, corrected from a live tenant | accepted |
 | [0029](0029-falco-definitions.md) | Falco definitions: an organisation's macros and lists as tenant configuration | accepted |
-| [0030](0030-splunk-2.0-saved-searches.md) | Splunk 2.0: the saved search as Splunk shows it | draft |
+| [0030](0030-splunk-2.0-saved-searches.md) | Splunk 2.0: the saved search as Splunk shows it | accepted |
 | [0031](0031-datadog-third-party-sequence-scheduled-rules.md) | Datadog 1.2: third-party, sequence, and scheduled rules, and rule references | accepted |
 | [0032](0032-carbon-black-one-rule-one-report.md) | Carbon Black Cloud 1.4: one rule, one report; the block's `report` key removed | accepted |
 | [0033](0033-splunk-search-macros.md) | Splunk search macros: maintained, deployed, and used to validate rules | accepted |
 | [0034](0034-deploy-verification.md) | Deploy verification: read each rule back after a deploy writes it | accepted |
 | [0035](0035-sentinelone-s1ql-language.md) | SentinelOne: S1QL 2.0 is the language of a STAR rule query, and a `system: sentinel_one` hunt is PowerQuery | accepted |
 | [0036](0036-sigma-language.md) | Sigma language and its HarfangLab dialect | accepted |
-| [0040](0040-query-contracts.md) | Query contracts and trace folding: a rule states what its query must detect, and opentide proves it | draft |
+| [0039](0039-environments-and-reconciled-releases.md) | Release management as code: environments, one release field, reconciled deploys | draft |
+| [0040](0040-query-contracts.md) | Query contracts and trace folding: a rule states what its query must detect, and opentide proves it | accepted |
 | [0041](0041-pull-request-staging.md) | Pull-request staging on every platform: adoption by marker and the inflight id record | draft |
 | [0042](0042-harfanglab-sources-and-yara-ids.md) | HarfangLab source ids per kind, and YARA files adopted by marker | draft |
 | [0043](0043-harfanglab-rule-block-corrections.md) | HarfangLab 6.3 rule block corrections: OR groups, event log services, null and number values, rule name length, structured YARA on several systems, blocking only when stable | draft |

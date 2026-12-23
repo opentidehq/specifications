@@ -1,0 +1,52 @@
+# A later layer replaces an entry of the same name whole, `conditions` and `match` with it.
+today: 2026-12-23
+tenants:
+  sentinel: [contoso, fabrikam]
+  splunk: [contoso]
+  google_secops: [contoso]
+  carbon_black_cloud: [contoso]
+  bitdefender: [contoso]
+rules:
+  - uuid: 00000000-0000-4000-8003-000000000010
+    configurations:
+      sentinel:
+        flags: [network-scan]
+        query: |
+          DeviceProcessEvents
+          | where ProcessCommandLine has "-EncodedCommand"
+layers:
+  - |
+    schema = "exclusions.policy::1.0"
+
+    [settings]
+    warn_before = "30d"
+
+    [[exclusions]]
+    name = "fabrikam-qualys-scanner"
+    reason = "The Qualys scanner probes every host weekly from 10.20.0.0/24."
+    owner = "fabrikam-soc"
+    ticket = "FAB-3121"
+    expires = 2027-03-31
+
+    [exclusions.conditions]
+    tenants = ["fabrikam"]
+    flags = ["network-scan"]
+
+    [[exclusions.match.sentinel]]
+    field = "SourceIP"
+    cidr = "10.20.0.0/24"
+  - |
+    [[exclusions]]
+    name = "fabrikam-qualys-scanner"
+    reason = "The Qualys scanner probes every host weekly from 10.20.0.0/24."
+    owner = "fabrikam-soc"
+    ticket = "FAB-3121"
+    expires = 2027-06-30
+
+    [exclusions.conditions]
+    tenants = ["fabrikam"]
+    flags = ["network-scan"]
+
+    [[exclusions.match.sentinel]]
+    field = "SourceIP"
+    cidr = "10.30.0.0/24"

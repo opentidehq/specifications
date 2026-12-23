@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.47"
+version: "1.53"
 schema_id: null
 status: normative
 supersedes: null
@@ -17,7 +17,7 @@ opentide validates detection content through a structured pipeline: ID uniquenes
 - `opentide validate` MUST run default checks: `id-uniqueness`, `uuid-format`, `schema`.
 - Schema validation MUST load each object via `metadata.schema` and validate against the registered Pydantic model.
 - Vocabulary validation MUST walk metaschema `tide.vocab` annotations for each object type.
-- UUID values MUST be UUID version 4, written `8-4-4-4-12`, except a rule's `metadata.uuid`, which MUST be a UUID of a version from 1 to 8 and never the nil or the max UUID ([metadata](metadata.md)). A signal's `uuid` and `reuse` stay UUIDv4.
+- UUID values MUST be UUID version 4, written `8-4-4-4-12`, except a rule's `metadata.uuid`, which MUST be a UUID of a version from 1 to 8 and never the nil or the max UUID ([metadata](metadata.md)). A signal's or requirement's `uuid` and `reuse` stay UUIDv4.
 - Object UUIDs MUST be unique across the workspace registry.
 - Cross-object references MUST resolve to existing objects when checked.
 - Threat `chaining` relationships MUST reference valid targets when checked.
@@ -34,7 +34,7 @@ opentide validates detection content through a structured pipeline: ID uniquenes
 
 | Check | Identifier | Default | Description |
 |-------|------------|---------|-------------|
-| ID uniqueness | `id-uniqueness` | yes | No UUID used twice among objects' `metadata.uuid` and objective signal definitions' `uuid`, compared without regard to ASCII case and never trimmed |
+| ID uniqueness | `id-uniqueness` | yes | No UUID used twice among objects' `metadata.uuid` and objective definitions' `uuid` (`signals` on `objective::1.x`, `requirements` on `objective::2.0`), compared without regard to ASCII case and never trimmed |
 | UUID format | `uuid-format` | yes | Every UUID must be a valid UUIDv4, except a rule's `metadata.uuid`: a UUID of version 1 to 8, not nil or max (`invalid_uuid`) |
 | Schema | `schema` | yes | Pydantic model validation + vocab + cross-ref |
 | CVE | `cve` | no | CVE reference integrity (optional flag) |
@@ -80,6 +80,14 @@ When `platforms/splunk.toml` holds `[[macros]]` ([splunk-macros-1.0](platforms/s
 
 A Splunk rule's query is then checked against its tenants' macros: each backtick call is resolved (the file, then the tenant's committed snapshot under `.opentide/catalogs/splunk/<tenant>/`, then the engine's catalogue only when there is no snapshot) and expanded before the SPL engine parses it. The codes are `splunk_macro_call`, `splunk_macro_unknown` (an error with a snapshot, a warning without), `splunk_macro_arity` (a warning when only the catalogue knows the name), `splunk_macro_not_deployed`, `splunk_macro_not_visible`, `splunk_macro_depth`, `splunk_macro_expansion`, and `splunk_macro_cycle`, each reported at the call in the rule ([splunk-macros-1.0](platforms/splunk-macros-1.0.md#resolution)). With a snapshot, offline validation also reports `splunk_macro_name_taken`. The deploy and sync codes of that spec are not validation's.
 
+### Splunk 2.0 blocks
+
+A `platform::splunk::2.0` block is checked with the [constraint codes](platforms/splunk-2.0.md#constraints) of its spec, all errors, on the block as each tenant receives it. A block's `schema` selects the model ([versioning](versioning.md#platform-block-revisions)); on `splunk`, an identifier that is neither revision is an error.
+
+The `[actions.<name>]` tables of `platforms/splunk.toml` MUST be checked in either scope: `splunk_action_config` and `splunk_action_redefined` are configuration errors, reported at the file and the table, and set `VALIDATION_ERROR_RAISED` whether or not a rule is selected.
+
+`splunk_rule_lookup_failed` and `splunk_identity_conflict` are deploy's, not validation's ([splunk-2.0](platforms/splunk-2.0.md#finding-the-saved-search)).
+
 ### Signal bindings
 
 `objective::1.1` signal bindings ([objective-1.1](objects/objective-1.1.md), [RFC 0011](../rfcs/0011-signal-reuse.md#validation-codes)) and the signal library are checked with these codes, all errors. "Step" is the [schema check sub-step](#schema-check-sub-steps). A binding entry of `objective.signals` gets at most one code: the first that applies, in the order of the table from `binding_requires_1_1` down to `signal_tlp`. An unknown key on a binding is the model's unknown-key error in the place of `signal_entry_mixed`. `invalid_uuid` comes from the `uuid-format` check and is not reported on the `reuse` value of an entry with an earlier code; `--check` changes which codes are reported, never which code an entry gets. A definition's codes are independent of each other. The library is the first occurrence of each definition UUID.
@@ -96,6 +104,48 @@ A Splunk rule's query is then checked against its tenants' macros: each backtick
 | `duplicate_id` | id-uniqueness | an identifier (an object's `metadata.uuid`, a signal definition's `uuid`) was already used earlier in index order: families `threat`, `objective`, `rule`, then paths in byte order, then `metadata.uuid` before definitions in list order | `objective.signals[i].uuid`, `metadata.uuid` |
 
 Bindings resolve against the full workspace index in every scope, and their codes are reported on the binding objective. Every UUID comparison ignores case, ASCII letters only, and never trims: a UUID with blanks around it (a quoted scalar) names nothing. The same holds for every reference (`detection_model`, `objective.threats[]`, `threat.chaining[].vector`) and for `id-uniqueness`. Paths count list positions from 0; `--json` gives them as `field_path` arrays. [fixtures/cross-object/signal-reuse/](../fixtures/cross-object/signal-reuse/) holds two workspaces with the expected diagnostics.
+
+### Requirement bindings (`objective::2.0`)
+
+[`objective::2.0`](objects/objective-2.0.md) is a draft, and these codes may still change with it. It has the checks of [signal bindings](#signal-bindings) under its own names. The conditions, the check, the step, the order and the one-code rule are the same, on `objective.requirements` in the place of `objective.signals`. `binding_requires_1_1` cannot occur.
+
+| Code | On `objective::1.1` | Path |
+|------|---------------------|------|
+| `requirement_entry_mixed` | `signal_entry_mixed` | `objective.requirements[i]` |
+| `invalid_uuid` | the same | `objective.requirements[i].reuse`, `objective.requirements[i].uuid` |
+| `invalid_ref` | the same | `objective.requirements[i].reuse`, `objective.requirements[i].parent` |
+| `self_requirement` | `self_signal` | `objective.requirements[i].reuse` |
+| `duplicate_requirement` | `duplicate_signal` | `objective.requirements[i].reuse` |
+| `requirement_tlp` | `signal_tlp` | `objective.requirements[i].reuse` |
+| `duplicate_id` | the same | `objective.requirements[i].uuid`, `metadata.uuid` |
+
+One library holds the definitions of every revision, so a binding resolves whatever revision its owner is on. A code and a path follow the revision of the document they are reported on.
+
+### Rule document shape (`rule::2.0`)
+
+[rule-2.0](objects/rule-2.0.md#validation-codes) defines these codes, with their exact conditions and paths. They are reported by the `schema` check. The last three rows need the workspace index or the configuration, and read the full index in every scope.
+
+| Code | Severity | What it finds |
+|------|----------|---------------|
+| `rule_legacy_key` | error | a `rule::1.x` key on a `rule::2.0` document: `configurations`, `platforms` and the other old root keys, or `contributors` on a block |
+| `rule_body_requires_2_0` | error | a `rule` block on a `rule::1.x` document |
+| `rule_platform_unknown` | error | a name that is no platform, in `rule.detection`, a `platforms` list or a search |
+| `rule_block_schema` | error | a block's `schema` that is not a canonical identifier of its platform |
+| `invalid_uuid`, `rule_requirement_duplicate` | error | an entry of `rule.requirements` that is no UUID, or is listed twice |
+| `false_positive_duplicate`, `blind_spot_duplicate` | error | a repeated `name` in `rule.fidelity` |
+| `empty_analysis`, `empty_analysis_step`, `empty_verdicts` | error | a part of `rule.analysis` that says nothing |
+| `analysis_question_duplicate`, `search_name_duplicate` | error | a repeated question, or a repeated name of a search |
+| `unknown_false_positive` | error | a step that names no false positive of the rule |
+| `search_language` | error | a `language` missing on `elastic`, or set where the platform has one language |
+| `search_not_runnable` | warning | a search on a platform with no search language |
+| `search_parameter_name`, `search_parameter_undeclared`, `search_placeholder_position` | error | a parameter or a placeholder that cannot be replaced safely |
+| `search_parameter_unused` | warning | a parameter no placeholder uses |
+| `search_window` | error | a `window` that is not a time range |
+| `invalid_ref` | error | needs the workspace: an entry of `rule.requirements` or `covered_by` that names nothing it may name |
+| `requirement_covered_by_objective` | info | needs the workspace: a requirement listed beside an objective that holds it |
+| `search_platform_not_enabled` | warning | needs the configuration: a search on a platform the workspace has not enabled |
+
+A document has one shape: `rule_legacy_key` replaces the unknown-key error of the same key, and the content under a legacy key is not checked. The payload codes of the platform specs apply unchanged, at `rule.detection.<platform>` paths. In the release that registers `rule::2.0`, `rule_revision_superseded` (info, off in CI output) MAY tell that a `rule::1.x` file has a newer revision ([versioning](versioning.md#superseded-and-deprecated)). `rule::1.0` and `rule::1.1` get no deprecation warning.
 
 ### Drift policy
 
@@ -120,9 +170,34 @@ When `.opentide/configurations/backtest.toml` exists, validation MUST check it, 
 | `backtest_exception_expired` | warning | `expires` is before today; the exception no longer applies |
 | `backtest_exception_stale` | warning | An exception names a rule absent from the catalogue or a tenant the rule does not deploy to; it applies to nothing |
 
+### Exclusions
+
+Validation MUST check every rule's `exclusions` and `.opentide/configurations/exclusions.toml` against [exclusions](exclusions.md), in either scope, and compile each block once per distinct set of applicable entries, on the current UTC date. The language server reports the same codes. An `error` also fails the rule on that tenant at deploy. Each code has a case of its name under [fixtures/exclusions/cases/](../fixtures/exclusions/cases/).
+
+| Code | Severity | When |
+|------|----------|------|
+| `exclusion_invalid` | error | A missing or unknown key; a bad `name`; a condition with no operator, or two; an empty list or string; a value of the wrong type; a network with host bits or a `/0`; `match` and `raw` both or neither; `let` without `raw`; `raw`, `let` or `tenants` in an entry of the file; an unknown platform; a bad `[settings]`; the form before 1.0 (`query`, `tenant`), with its rewrite |
+| `exclusion_duplicate` | error | A `name` twice in one home, or in both for one rule and platform; a selection or exception of the rule under the prefix opentide reserves |
+| `exclusion_targets` | error | An entry of the file with neither `rules` nor `flags` |
+| `exclusion_unknown_tenant` | error | A tenant the platform, or no platform of `match`, has |
+| `exclusion_unsupported` | error | An applicable entry on a platform, or a kind of rule, that takes none: `bitdefender`, HarfangLab `yara`, Elastic `machine_learning` |
+| `exclusion_operator_unsupported` | error | An operator, a value or `raw` that the platform cannot compile, or not without case |
+| `exclusion_field` | error | A `field` that is not a field name of the language; in YARA-L, one with no event variable of `events`, or two variables in one entry |
+| `exclusion_not_a_filter` | error | A `raw` that does more than remove rows, or is not of the language's form |
+| `exclusion_let` | error | A `let` bound twice to different values, declared by the query, or not a scalar |
+| `exclusion_query` | error | The compiled query, or body part, fails the platform's offline check, and the base does not |
+| `exclusion_missing_expiry` | error | No `expires` on a rule exclusion with `tenants`, or on an entry of the file |
+| `exclusion_lifetime` | error | An `expires` added or changed beyond `max_lifetime`; a warning when there is no base to compare with |
+| `exclusion_field_unknown` | warning | A field the platform's catalogue does not have. A warning on every platform: tenants add fields. Where the language's own check makes it an error (Falco), that is `exclusion_query` |
+| `exclusion_unused` | warning | An entry of the file that targets no block |
+| `exclusion_expiring` | warning | `expires` is within `warn_before` |
+| `exclusion_expired` | warning | `expires` is past: deploy no longer applies the entry. Never an error, `--strict` included |
+
+`--strict` MUST NOT turn `exclusion_expiring` or `exclusion_expired` into a failure: the date moved, not the change under review.
+
 ### Platform advisories
 
-A platform spec MAY list advisories: conditions that validation SHOULD report as a warning without rejecting the rule. Each has a stable code, and the CLI and editors MUST report a finding under that code. Codes are unique across platform specs: a later spec MUST NOT reuse a code for a different condition, and picks a new one instead. An advisory never sets `VALIDATION_ERROR_RAISED`.
+A platform spec MAY list advisories: conditions that validation SHOULD report as a warning, or as information where the table says `info`, without rejecting the rule. Each has a stable code, and the CLI and editors MUST report a finding under that code. Codes are unique across platform specs: a later spec MUST NOT reuse a code for a different condition, and picks a new one instead. An advisory never sets `VALIDATION_ERROR_RAISED`.
 
 | Code | Severity | When |
 |------|----------|------|
@@ -154,8 +229,24 @@ A platform spec MAY list advisories: conditions that validation SHOULD report as
 | `harfanglab_source_id_deprecated` | warning | HarfangLab: a tenant's `[tenants.setup]` sets the deprecated `source_id`, one id for both kinds, instead of `sigma_source_id` and `yara_source_id` |
 | `microsoft_defender_no_entities` | warning | Microsoft Defender: the block maps no entity |
 | `microsoft_defender_impacted_asset_identifier` | warning | Microsoft Defender: a `hosts` or `accounts` mapping sets no strong identifier of its device or user |
+| `splunk_all_time` | warning | Splunk 2.0: `schedule` without `earliest`: every run searches all time |
+| `splunk_coverage_gap` | warning | Splunk 2.0: The searched window is shorter than the time between runs, so events between runs are never searched. Computed only for relative times and a cron with one period |
+| `splunk_coverage_overlap` | info | Splunk 2.0: The window is more than twice that time and there is no `throttle` |
+| `splunk_latest_now` | info | Splunk 2.0: `latest` is empty or `now`, so late events are missed |
+| `splunk_window_unsnapped` | info | Splunk 2.0: A relative time without `@` |
+| `splunk_schedule_hotspot` | warning | Splunk 2.0: More than ten rules start on one tenant in one minute |
+| `splunk_throttle_field_not_output` | warning | Splunk 2.0: A `throttle.fields` entry the query is known not to output |
+| `splunk_token_field_not_output` | warning | Splunk 2.0: A `$result.<field>$` token of an action parameter names a field the query is known not to output |
+| `splunk_realtime` | info | Splunk 2.0: `realtime` holds a search slot |
+| `splunk_action_deprecated` | warning | Splunk 2.0: `script` |
+| `splunk_es_no_output` | warning | Splunk 2.0: `enterprise_security` with neither `notable` nor `risk` |
+| `splunk_annotations_differ` | info | Splunk 2.0: `annotations.mitre_attack` differs from the rule's techniques |
+| `splunk_tenant_setting_ignored` | warning | Splunk 2.0: A 2.0 rule reaches a tenant that sets a 1.0-only setup key, or that a modifier without `conditions.schema` would have edited |
+| `splunk_param_unavailable` | warning | Splunk 2.0: A parameter newer than the tenant's Splunk was not sent |
+| `splunk_tenant_default_differs` | warning | Splunk 2.0: `opentide doctor --live`: the tenant's `saved/searches/_new` differs from an [owned setting](platforms/splunk-2.0.md#owned-settings)'s default. Deploy still sends the default of this spec |
+| `splunk_action_not_installed` | warning | Splunk 2.0: `validate --live`: an action the block uses is not in the tenant's `alerts/alert_actions` |
 
-The conditions and their reasons are in [elastic-1.0](platforms/elastic-1.0.md#advisories), [sysdig-1.1](platforms/sysdig-1.1.md#diagnostics), [bitdefender-1.0](platforms/bitdefender-1.0.md#advisories), [graylog-1.0](platforms/graylog-1.0.md#advisories), [google-secops-1.0](platforms/google-secops-1.0.md#advisories), [microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#advisories), [harfanglab-1.0](platforms/harfanglab-1.0.md#advisories), and [harfanglab-1.0](platforms/harfanglab-1.0.md#tenant-setup) (`harfanglab_source_id_deprecated`).
+The conditions and their reasons are in [elastic-1.0](platforms/elastic-1.0.md#advisories), [sysdig-1.1](platforms/sysdig-1.1.md#diagnostics), [bitdefender-1.0](platforms/bitdefender-1.0.md#advisories), [graylog-1.0](platforms/graylog-1.0.md#advisories), [google-secops-1.0](platforms/google-secops-1.0.md#advisories), [microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#advisories), [harfanglab-1.0](platforms/harfanglab-1.0.md#advisories), [splunk-2.0](platforms/splunk-2.0.md#advisories), and [harfanglab-1.0](platforms/harfanglab-1.0.md#tenant-setup) (`harfanglab_source_id_deprecated`).
 
 ### Platform setup
 
@@ -167,7 +258,7 @@ A platform spec MAY require validation to report a tenant's setup that its rules
 
 ### Language diagnostics
 
-A language spec MAY define diagnostics with stable codes. Its errors fail static validation like a constraint code. Its warnings are reported like advisories and never set `VALIDATION_ERROR_RAISED`. The Graylog dialect of the Lucene engine adds `graylog_leading_wildcard`, `graylog_regex_unsupported`, and `graylog_open_range` (errors) and `graylog_regex_operator`, `graylog_regex_quote`, `graylog_double_backslash`, and `graylog_analyzed_field` (warnings) ([graylog-1.0](platforms/graylog-1.0.md#query-diagnostics)). The YARA codes are in [yara-1.0](languages/yara-1.0.md#diagnostics): every `yara_*` error fails the rule (`yara_x_only_syntax` among them, under a profile that refuses YARA-X-only syntax), and the warnings are `yara_slow_pattern`, `yara_entrypoint_deprecated`, `yara_suspicious_expression`, `yara_engine_version` (under a profile that names its agents' engines), `yara_module_unconfirmed`, and `yara_meta_missing`. `yara_x_incompatible` is retired and never reported. A Microsoft Defender block is also checked against its query's inferred output: `microsoft_defender_column_not_in_output` and `microsoft_defender_required_columns` (errors), `microsoft_defender_column_type` and `microsoft_defender_nrt_query` (warnings), and `microsoft_defender_unprojected_output` (a note, which never fails a run). `microsoft_defender_xdr_schedule` is retired and never reported. `microsoft_defender_custom_details_limit` and `microsoft_defender_placeholder_limit` are constraint errors, like `microsoft_defender_entity_identifier` ([microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#query-checks)). The Exabeam Query Language codes are in [exabeam-1.0](languages/exabeam-1.0.md#diagnostics): every `exabeam_*` language error fails the rule, and its warnings are `exabeam_mixed_boolean`, `exabeam_implicit_and`, `exabeam_single_group`, `exabeam_pipe_misuse`, `exabeam_wildcard_in_phrase`, `exabeam_unquoted_value`, `exabeam_legacy_regex`, `exabeam_unknown_field`, `exabeam_string_field_number`, and `exabeam_unknown_value`. The YARA-L codes are in [yara-l-1.0](languages/yara-l-1.0.md#diagnostics): every `yaral_*` error fails the rule, and the warnings are `yaral_deprecated_field`, `yaral_unfiltered_event`, `yaral_leading_wildcard_regex`, `yaral_reference_list_deprecated`, and `yaral_string_escape`. The S1QL codes are in [s1ql-1.0](languages/s1ql-1.0.md#diagnostics): every `s1ql_*` language error fails the rule (`s1ql_parse_error`, `s1ql_pipe_in_rule`, `s1ql_legacy_operator`, and `s1ql_shortcut_field` among them), and the warnings are `s1ql_literal_backslash`, `s1ql_regex_dot`, `s1ql_hyphen_field`, `s1ql_all_field_search`, `s1ql_event_type_case`, `s1ql_subquery_leading_not`, and the warning forms of `s1ql_legacy_operator` (`In (`) and `s1ql_regex_backslash` (a dropped backslash before a dot); `s1ql_field_near_miss` and `s1ql_ocsf_field` are hints. The Datadog search syntax codes are in [datadog-1.0](languages/datadog-1.0.md#diagnostics): every `datadog_*` language error fails the rule (`datadog_full_text_in_rule`, `datadog_unescaped_colon`, and `datadog_comparison_without_colon` among them), the warnings are `datadog_mixed_boolean`, `datadog_lowercase_operator`, `datadog_curly_quote`, `datadog_wildcard_in_phrase`, `datadog_symbol_operator`, `datadog_detached_operator`, `datadog_calculated_field_in_rule`, `datadog_duration_in_rule`, `datadog_cidr_as_value`, `datadog_slash_regex`, `datadog_or_free_text`, `datadog_pipelines_only`, and the mixed-bracket form of `datadog_range`, and `datadog_unknown_attribute` is a hint. The Sigma codes are in [sigma-1.0](languages/sigma-1.0.md#diagnostics): every `sigma_*` error fails the rule (`sigma_parse_error`, `sigma_duplicate_key`, `sigma_missing_attribute`, `sigma_attribute_type`, `sigma_unknown_identifier`, `sigma_pattern_matches_none`, `sigma_unknown_modifier`, `sigma_modifier_combination`, `sigma_invalid_regex`, `sigma_invalid_cidr`, `sigma_aggregation` (under the `harfanglab` dialect only for `count()`), and `sigma_comparison_decimal` and `sigma_modifier_unsupported` under the `harfanglab` dialect), the warnings are `sigma_unused_identifier`, and `sigma_aggregation` other than `count()`, `sigma_unknown_logsource` and `sigma_unknown_field` under the `harfanglab` dialect, and the warning forms of the codes that name one, and `sigma_all_of_them`, `sigma_unknown_attribute`, and the standard dialect's `sigma_unknown_logsource` and `sigma_unknown_field` are hints. A HarfangLab `sigma` block is checked under the `harfanglab` dialect, on the document deploy assembles ([harfanglab-1.0](platforms/harfanglab-1.0.md#sigma-language-and-dialect)).
+A language spec MAY define diagnostics with stable codes. Its errors fail static validation like a constraint code. Its warnings are reported like advisories and never set `VALIDATION_ERROR_RAISED`. The Graylog dialect of the Lucene engine adds `graylog_leading_wildcard`, `graylog_regex_unsupported`, and `graylog_open_range` (errors) and `graylog_regex_operator`, `graylog_regex_quote`, `graylog_double_backslash`, and `graylog_analyzed_field` (warnings) ([graylog-1.0](platforms/graylog-1.0.md#query-diagnostics)). The YARA codes are in [yara-1.0](languages/yara-1.0.md#diagnostics): every `yara_*` error fails the rule (`yara_x_only_syntax` among them, under a profile that refuses YARA-X-only syntax), and the warnings are `yara_slow_pattern`, `yara_entrypoint_deprecated`, `yara_suspicious_expression`, `yara_engine_version` (under a profile that names its agents' engines), `yara_module_unconfirmed`, and `yara_meta_missing`. `yara_x_incompatible` is retired and never reported. A Microsoft Defender block is also checked against its query's inferred output: `microsoft_defender_column_not_in_output` and `microsoft_defender_required_columns` (errors), `microsoft_defender_column_type` and `microsoft_defender_nrt_query` (warnings), and `microsoft_defender_unprojected_output` (a note, which never fails a run). `microsoft_defender_xdr_schedule` is retired and never reported. `microsoft_defender_custom_details_limit` and `microsoft_defender_placeholder_limit` are constraint errors, like `microsoft_defender_entity_identifier` ([microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#query-checks)). The Exabeam Query Language codes are in [exabeam-1.0](languages/exabeam-1.0.md#diagnostics): every `exabeam_*` language error fails the rule, and its warnings are `exabeam_mixed_boolean`, `exabeam_implicit_and`, `exabeam_single_group`, `exabeam_pipe_misuse`, `exabeam_wildcard_in_phrase`, `exabeam_unquoted_value`, `exabeam_legacy_regex`, `exabeam_unknown_field`, `exabeam_string_field_number`, and `exabeam_unknown_value`. The YARA-L codes are in [yara-l-1.0](languages/yara-l-1.0.md#diagnostics): every `yaral_*` error fails the rule, and the warnings are `yaral_deprecated_field`, `yaral_unfiltered_event`, `yaral_leading_wildcard_regex`, `yaral_reference_list_deprecated`, and `yaral_string_escape`. The S1QL codes are in [s1ql-1.0](languages/s1ql-1.0.md#diagnostics): every `s1ql_*` language error fails the rule (`s1ql_parse_error`, `s1ql_pipe_in_rule`, `s1ql_legacy_operator`, and `s1ql_shortcut_field` among them), and so does every error of a `system: sentinel_one` hunt, checked under the `search` profile, whose own codes are `s1ql_unknown_command`, `s1ql_sort_direction`, `s1ql_columns_star`, `s1ql_command_position`, `s1ql_duplicate_let`, `s1ql_ambiguous_hyphen`, `s1ql_named_subquery`, `s1ql_first_last_without_sort`, `s1ql_nolimit_subquery`, `s1ql_dot_quote`, `s1ql_presence_in_expression`, and `s1ql_subquery_position`; the warnings are `s1ql_literal_backslash`, `s1ql_regex_dot`, `s1ql_hyphen_field`, `s1ql_all_field_search`, `s1ql_event_type_case`, `s1ql_subquery_leading_not`, and the warning forms of `s1ql_legacy_operator` (`In (`) and `s1ql_regex_backslash` (a dropped backslash before a dot); `s1ql_field_near_miss`, `s1ql_ocsf_field` and `s1ql_ocsf_value` are hints. The Datadog search syntax codes are in [datadog-1.0](languages/datadog-1.0.md#diagnostics): every `datadog_*` language error fails the rule (`datadog_full_text_in_rule`, `datadog_unescaped_colon`, and `datadog_comparison_without_colon` among them), the warnings are `datadog_mixed_boolean`, `datadog_lowercase_operator`, `datadog_curly_quote`, `datadog_wildcard_in_phrase`, `datadog_symbol_operator`, `datadog_detached_operator`, `datadog_calculated_field_in_rule`, `datadog_duration_in_rule`, `datadog_cidr_as_value`, `datadog_slash_regex`, `datadog_or_free_text`, `datadog_pipelines_only`, and the mixed-bracket form of `datadog_range`, and `datadog_unknown_attribute` is a hint. The Sigma codes are in [sigma-1.0](languages/sigma-1.0.md#diagnostics): every `sigma_*` error fails the rule (`sigma_parse_error`, `sigma_duplicate_key`, `sigma_missing_attribute`, `sigma_attribute_type`, `sigma_unknown_identifier`, `sigma_pattern_matches_none`, `sigma_unknown_modifier`, `sigma_modifier_combination`, `sigma_invalid_regex`, `sigma_invalid_cidr`, `sigma_aggregation` (under the `harfanglab` dialect only for `count()`), and `sigma_comparison_decimal` and `sigma_modifier_unsupported` under the `harfanglab` dialect), the warnings are `sigma_unused_identifier`, and `sigma_aggregation` other than `count()`, `sigma_unknown_logsource` and `sigma_unknown_field` under the `harfanglab` dialect, and the warning forms of the codes that name one, and `sigma_all_of_them`, `sigma_unknown_attribute`, and the standard dialect's `sigma_unknown_logsource` and `sigma_unknown_field` are hints. A HarfangLab `sigma` block is checked under the `harfanglab` dialect, on the document deploy assembles ([harfanglab-1.0](platforms/harfanglab-1.0.md#sigma-language-and-dialect)).
 
 The CQL codes (`cql_*`) are in [crowdstrike-1.0](platforms/crowdstrike-1.0.md#query-diagnostics): sixteen errors, five warnings and one hint. The Carbon Black dialect of the Lucene engine adds the warning `cbc_unknown_field` and reports `lucene_bare_term` and `lucene_elasticsearch_only` as warnings ([carbon-black-cloud-1.0](platforms/carbon-black-cloud-1.0.md#query-language)).
 
@@ -175,7 +266,7 @@ The CQL codes (`cql_*`) are in [crowdstrike-1.0](platforms/crowdstrike-1.0.md#qu
 
 Commands: `opentide validate query` (offline, the default) and `opentide validate query --platform <id> --live` (the tenant check).
 
-**Offline**, the analysis engine parses each query in its platform's language, with no tenant, credentials, or network. It is the `queries` check of `opentide validate` on its own, and it also takes a query file (`.kql`, `.spl`, `.yar`, `.s1ql`, ...). A platform with no offline parser refuses offline and names `--live`. SentinelOne rule queries (`condition.single_event.query`, `condition.correlation.sub_queries[].query`, `.s1ql` files) are checked offline against [S1QL 2.0](languages/s1ql-1.0.md), profile `rule`; a `system: sentinel_one` hunt is PowerQuery, which has no offline engine in opentide 1.5.0, so it is not checked offline and MUST NOT be reported as checked ([sentinel-one-1.0](platforms/sentinel-one-1.0.md#query-validation)). HarfangLab and Bitdefender YARA (`.yar`, `.yara`), Google SecOps YARA-L (`.yaral`, `.yl2`), the Sysdig Falco condition, Graylog queries (`.lucene` under `--platform graylog`, the Graylog dialect), the Exabeam Query Language (sequence queries, `system: exabeam` hunts, `.exabeam` files), and the Datadog search syntax (rule queries, `system: datadog` hunts, `.datadog` files) are checked offline.
+**Offline**, the analysis engine parses each query in its platform's language, with no tenant, credentials, or network. It is the `queries` check of `opentide validate` on its own, and it also takes a query file (`.kql`, `.spl`, `.yar`, `.s1ql`, ...). A platform with no offline parser refuses offline and names `--live`. SentinelOne rule queries (`condition.single_event.query`, `condition.correlation.sub_queries[].query`, `.s1ql` files) are checked offline against [S1QL 2.0](languages/s1ql-1.0.md), profile `rule`, and a `system: sentinel_one` hunt, which is PowerQuery, under its profile `search` ([sentinel-one-1.0](platforms/sentinel-one-1.0.md#query-validation)). HarfangLab and Bitdefender YARA (`.yar`, `.yara`), Google SecOps YARA-L (`.yaral`, `.yl2`), the Sysdig Falco condition, Graylog queries (`.lucene` under `--platform graylog`, the Graylog dialect), the Exabeam Query Language (sequence queries, `system: exabeam` hunts, `.exabeam` files), and the Datadog search syntax (rule queries, `system: datadog` hunts, `.datadog` files) are checked offline.
 
 CrowdStrike CQL (the block's query, `system: crowdstrike` hunts, `.cql` files) and Carbon Black Cloud Lucene (the block's query, `system: carbon_black_cloud` hunts, and `.lucene` files under `--platform carbon_black_cloud`, the Carbon Black dialect) are checked offline too ([crowdstrike-1.0](platforms/crowdstrike-1.0.md#query-validation), [carbon-black-cloud-1.0](platforms/carbon-black-cloud-1.0.md#query-validation)). Hunts are checked by `opentide validate`; `opentide validate query` reads the platform blocks and the query files it is given.
 
@@ -231,9 +322,31 @@ This repository’s CI (`scripts/object_fixtures.py`) is **not** `opentide valid
 | [fixtures/invalid/rule-missing-metadata.yaml](../fixtures/invalid/rule-missing-metadata.yaml) | `missing_metadata` |
 | [fixtures/invalid/rule-reviewed-bad-date.yaml](../fixtures/invalid/rule-reviewed-bad-date.yaml) | `invalid_reviewed` |
 | [fixtures/invalid/rule-1.0-reviewed.yaml](../fixtures/invalid/rule-1.0-reviewed.yaml) | `reviewed_not_in_schema` |
+| [fixtures/invalid/rule-2.0-configurations.yaml](../fixtures/invalid/rule-2.0-configurations.yaml) | `rule_legacy_key` |
+| [fixtures/invalid/rule-2.0-platforms.yaml](../fixtures/invalid/rule-2.0-platforms.yaml) | `rule_legacy_key` |
+| [fixtures/invalid/rule-2.0-root-keys.yaml](../fixtures/invalid/rule-2.0-root-keys.yaml) | `rule_legacy_key` |
+| [fixtures/invalid/rule-2.0-legacy-body.yaml](../fixtures/invalid/rule-2.0-legacy-body.yaml) | `rule_legacy_key` |
+| [fixtures/invalid/rule-2.0-missing-body.yaml](../fixtures/invalid/rule-2.0-missing-body.yaml) | `missing_field` |
+| [fixtures/invalid/rule-1.1-rule-body.yaml](../fixtures/invalid/rule-1.1-rule-body.yaml) | `rule_body_requires_2_0` |
+| [fixtures/invalid/rule-2.0-platform-unknown.yaml](../fixtures/invalid/rule-2.0-platform-unknown.yaml) | `rule_platform_unknown` |
+| [fixtures/invalid/rule-2.0-platform-on-rule.yaml](../fixtures/invalid/rule-2.0-platform-on-rule.yaml) | `unknown_key` |
+| [fixtures/invalid/rule-2.0-block-no-status.yaml](../fixtures/invalid/rule-2.0-block-no-status.yaml) | `missing_field` |
+| [fixtures/invalid/rule-2.0-block-no-alert-severity.yaml](../fixtures/invalid/rule-2.0-block-no-alert-severity.yaml) | `missing_field` |
+| [fixtures/invalid/rule-2.0-block-contributors.yaml](../fixtures/invalid/rule-2.0-block-contributors.yaml) | `rule_legacy_key` |
+| [fixtures/invalid/rule-2.0-block-schema.yaml](../fixtures/invalid/rule-2.0-block-schema.yaml) | `rule_block_schema` |
+| [fixtures/invalid/rule-2.0-contract.yaml](../fixtures/invalid/rule-2.0-contract.yaml) | `unknown_key` |
+| [fixtures/invalid/rule-2.0-requirements.yaml](../fixtures/invalid/rule-2.0-requirements.yaml) | `rule_requirement_duplicate` |
+| [fixtures/invalid/rule-2.0-fidelity.yaml](../fixtures/invalid/rule-2.0-fidelity.yaml) | `false_positive_duplicate` |
+| [fixtures/invalid/rule-2.0-analysis.yaml](../fixtures/invalid/rule-2.0-analysis.yaml) | `empty_analysis_step` |
+| [fixtures/invalid/rule-2.0-empty-analysis.yaml](../fixtures/invalid/rule-2.0-empty-analysis.yaml) | `empty_analysis` |
+| [fixtures/invalid/rule-2.0-searches.yaml](../fixtures/invalid/rule-2.0-searches.yaml) | `search_language` |
+| [fixtures/invalid/rule-2.0-search-query.yaml](../fixtures/invalid/rule-2.0-search-query.yaml) | `exabeam_parse_error` |
 | [fixtures/invalid/objective-no-signals.yaml](../fixtures/invalid/objective-no-signals.yaml) | `empty_signals` |
 | [fixtures/invalid/objective-signal-entry-mixed.yaml](../fixtures/invalid/objective-signal-entry-mixed.yaml) | `signal_entry_mixed` |
 | [fixtures/invalid/objective-signal-bad-uuid.yaml](../fixtures/invalid/objective-signal-bad-uuid.yaml) | `invalid_uuid` |
+| [fixtures/invalid/objective-2.0-no-requirements.yaml](../fixtures/invalid/objective-2.0-no-requirements.yaml) | `empty_requirements` |
+| [fixtures/invalid/objective-2.0-legacy-keys.yaml](../fixtures/invalid/objective-2.0-legacy-keys.yaml) | `unknown_key` |
+| [fixtures/invalid/objective-2.0-requirement-entry-mixed.yaml](../fixtures/invalid/objective-2.0-requirement-entry-mixed.yaml) | `requirement_entry_mixed` |
 | [fixtures/invalid/objective-1.0-signal-binding.yaml](../fixtures/invalid/objective-1.0-signal-binding.yaml) | `binding_requires_1_1` |
 | [fixtures/invalid/rule-elastic-esql-index.yaml](../fixtures/invalid/rule-elastic-esql-index.yaml) | `esql_source` (also `language` and `suppression_shape`) |
 | [fixtures/invalid/rule-search-language.yaml](../fixtures/invalid/rule-search-language.yaml) | `search_language` |
@@ -296,6 +409,22 @@ This repository’s CI (`scripts/object_fixtures.py`) is **not** `opentide valid
 | [fixtures/invalid/rule-datadog-schedule-timezone.yaml](../fixtures/invalid/rule-datadog-schedule-timezone.yaml) | `datadog_schedule` |
 | [fixtures/invalid/rule-datadog-calculated-field-unscheduled.yaml](../fixtures/invalid/rule-datadog-calculated-field-unscheduled.yaml) | `datadog_calculated_field` |
 | [fixtures/invalid/rule-datadog-rules-not-signals.yaml](../fixtures/invalid/rule-datadog-rules-not-signals.yaml) | `datadog_rule_reference` |
+| [fixtures/invalid/rule-splunk-2.0-action-unknown.yaml](../fixtures/invalid/rule-splunk-2.0-action-unknown.yaml) | `splunk_action_unknown` |
+| [fixtures/invalid/rule-splunk-2.0-advanced-owned.yaml](../fixtures/invalid/rule-splunk-2.0-advanced-owned.yaml) | `splunk_advanced_key_owned` |
+| [fixtures/invalid/rule-splunk-2.0-advanced-unknown.yaml](../fixtures/invalid/rule-splunk-2.0-advanced-unknown.yaml) | `splunk_advanced_key_unknown` |
+| [fixtures/invalid/rule-splunk-2.0-bad-enum.yaml](../fixtures/invalid/rule-splunk-2.0-bad-enum.yaml) | `schema_validation` |
+| [fixtures/invalid/rule-splunk-2.0-cron.yaml](../fixtures/invalid/rule-splunk-2.0-cron.yaml) | `splunk_cron_invalid` |
+| [fixtures/invalid/rule-splunk-2.0-detection-type.yaml](../fixtures/invalid/rule-splunk-2.0-detection-type.yaml) | `splunk_detection_type_reserved` |
+| [fixtures/invalid/rule-splunk-2.0-es-name-long.yaml](../fixtures/invalid/rule-splunk-2.0-es-name-long.yaml) | `splunk_es_name_too_long` |
+| [fixtures/invalid/rule-splunk-2.0-param-invalid.yaml](../fixtures/invalid/rule-splunk-2.0-param-invalid.yaml) | `splunk_action_param_invalid` |
+| [fixtures/invalid/rule-splunk-2.0-param-missing.yaml](../fixtures/invalid/rule-splunk-2.0-param-missing.yaml) | `splunk_action_param_missing` |
+| [fixtures/invalid/rule-splunk-2.0-param-unknown.yaml](../fixtures/invalid/rule-splunk-2.0-param-unknown.yaml) | `splunk_action_param_unknown` |
+| [fixtures/invalid/rule-splunk-2.0-schedule-conflict.yaml](../fixtures/invalid/rule-splunk-2.0-schedule-conflict.yaml) | `splunk_schedule_conflict` |
+| [fixtures/invalid/rule-splunk-2.0-time.yaml](../fixtures/invalid/rule-splunk-2.0-time.yaml) | `splunk_time_invalid` |
+| [fixtures/invalid/rule-splunk-2.0-trigger-unused.yaml](../fixtures/invalid/rule-splunk-2.0-trigger-unused.yaml) | `splunk_trigger_unused` |
+| [fixtures/invalid/rule-splunk-2.0-trigger.yaml](../fixtures/invalid/rule-splunk-2.0-trigger.yaml) | `splunk_trigger_incomplete` |
+| [fixtures/invalid/rule-splunk-2.0-unknown-key.yaml](../fixtures/invalid/rule-splunk-2.0-unknown-key.yaml) | `unknown_field` |
+| [fixtures/invalid/rule-splunk-legacy.yaml](../fixtures/invalid/rule-splunk-legacy.yaml) | `unknown_field` |
 | [fixtures/sharing/invalid/unknown-distribution.toml](../fixtures/sharing/invalid/unknown-distribution.toml) | `unknown_key` |
 | [fixtures/sharing/invalid/legacy-targets-table.toml](../fixtures/sharing/invalid/legacy-targets-table.toml) | `unknown_key` |
 | [fixtures/sharing/invalid/duplicate-name.toml](../fixtures/sharing/invalid/duplicate-name.toml) | `duplicate_name` |
@@ -345,6 +474,8 @@ On a rule's `configurations.google_secops` block the checker applies the [Google
 
 On a rule's `configurations.harfanglab` block the checker applies `harfanglab_rule_kind`, `harfanglab_yara_form`, `harfanglab_yara_section_header`, `harfanglab_sigma_name` (on the rule's `name`), `harfanglab_sigma_group_mixed`, `harfanglab_sigma_empty`, `harfanglab_yara_os`, and `harfanglab_yara_score`. On any `yara.signature` it applies the [YARA codes](languages/yara-1.0.md#diagnostics) that need no YARA parser: `yara_signature_alias`, `yara_include`, `yara_empty_signature`, `yara_duplicate_rule`, and `yara_unknown_module` (an `import` of a module outside the [language's modules](languages/yara-1.0.md#modules)). The other YARA codes are left to the analysis engine.
 
+On a rule's `configurations.splunk` block the checker reads `schema` first. On a 2.0 block it applies every [Splunk 2.0 constraint code](platforms/splunk-2.0.md#constraints) that reads the block alone, with the bundled action catalog; those that need the tenants have their own cases under `fixtures/platforms/splunk-2.0/invalid/`, each with its `splunk.toml`, run by `scripts/test_platform_splunk.py`. It does not check `advanced` keys against Splunk's own setting list. On a 1.0 block it checks the identifier and the block's root keys.
+
 On a rule's `configurations.microsoft_defender` block the checker applies every [Microsoft Defender constraint code](platforms/microsoft-defender-1.0.md#constraints) and reports an unknown key (as `unknown_field`) at the key's own path.
 
 On a rule's `response.procedure.searches[]` the checker reports `search_language` when `language` is set with a `system` other than `elastic`, or with a value other than `kuery`, `lucene`, `eql`, or `esql` ([rule-1.1](objects/rule-1.1.md#searches-responsesearch)).
@@ -357,6 +488,7 @@ A packed semicolon string that happens to start with a valid token MUST still fa
 |----------|----------|
 | `error` | Schema failure, duplicate UUID, invalid UUID, broken cross-ref, `external_id_in_rule`, invalid deployment-state shard |
 | `warning` | Deprecated field usage, a [platform advisory](#platform-advisories) |
+| `info` | A platform advisory whose row says `info` |
 
 ### Environment signals
 
@@ -390,6 +522,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 | Fixture | Expected result |
 |---------|-----------------|
 | [fixtures/valid/rule-1.0.yaml](../fixtures/valid/rule-1.0.yaml) | Passes `uuid-format` + `schema` (`opentide validate`) |
+| [fixtures/valid/rule-2.0.yaml](../fixtures/valid/rule-2.0.yaml) | Passes `uuid-format` and `schema` once a release registers `rule::2.0`; `unknown_schema` before |
 | [fixtures/valid/threat-1.0.yaml](../fixtures/valid/threat-1.0.yaml) | Passes `threat::1.0` lists (`impact`, `leverage`) and `list[ThreatActor]` |
 | [fixtures/invalid/rule-bad-uuid.yaml](../fixtures/invalid/rule-bad-uuid.yaml) | Fails `uuid-format` (`opentide validate`); checker code `invalid_uuid` |
 | [fixtures/invalid/rule-nil-uuid.yaml](../fixtures/invalid/rule-nil-uuid.yaml) | The nil UUID on a rule: fails `uuid-format`; checker code `invalid_uuid` |
@@ -407,6 +540,12 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.53 | 2026-12-23 | [Exclusions](#exclusions): the sixteen `exclusion_*` codes, and `--strict` never fails on a date ([exclusions](exclusions.md) 1.0, [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md)). |
+| 1.52 | 2026-12-23 | [Requirement bindings](#requirement-bindings-objective20): the codes of `objective::2.0`. The `rule::2.0` codes `rule_signal_duplicate` and `signal_covered_by_objective` are `rule_requirement_duplicate` and `requirement_covered_by_objective`; no release reported the old names ([objective-2.0](objects/objective-2.0.md), [specifications#307](https://github.com/opentidehq/specifications/issues/307)). |
+| 1.51 | 2026-12-23 | [Splunk 2.0 blocks](#splunk-20-blocks): the `splunk_*` constraint codes, configuration codes and advisories of [splunk-2.0](platforms/splunk-2.0.md) ([RFC 0030](../rfcs/0030-splunk-2.0-saved-searches.md)). An advisory may be `info`. The fixture checker takes `fixtures/platforms/splunk-2.0-*.yaml` and refuses `fixtures/invalid/rule-splunk-2.0-*.yaml` and `rule-splunk-legacy.yaml`. |
+| 1.50 | 2026-12-23 | [Rule document shape](#rule-document-shape-rule20): the codes of [`rule::2.0`](objects/rule-2.0.md), with their fixtures. The fixture checker applies those one document shows; `scripts/test_rfc_0012.py` holds a reference reading of the others ([RFC 0012](../rfcs/0012-rule-document-shape.md), [specifications#24](https://github.com/opentidehq/specifications/issues/24)). |
+| 1.49 | 2026-12-23 | A `system: sentinel_one` hunt is checked offline, under the `search` profile of [s1ql-1.0](languages/s1ql-1.0.md) 1.4 ([opentidehq/opentide#4106](https://github.com/opentidehq/opentide/issues/4106)): the 12 codes of a pipeline are listed in [language diagnostics](#language-diagnostics), all errors. A hunt that validated because it was not checked can now fail the `queries` check. No constraint code changes. |
+| 1.48 | 2026-12-23 | The S1QL language adds a hint, `s1ql_ocsf_value`, for a literal an OCSF enum attribute cannot hold ([s1ql-1.0](languages/s1ql-1.0.md) 1.3, [opentidehq/opentide#4191](https://github.com/opentidehq/opentide/issues/4191)); it is listed in [language diagnostics](#language-diagnostics). It never fails a run. No constraint code changes. |
 | 1.47 | 2026-12-23 | The warning `yara_engine_version` joins [language diagnostics](#language-diagnostics), and `harfanglab_yara_context` takes `process`, `thread`, and `file.pdf` ([yara-1.0](languages/yara-1.0.md#engine-versions) 1.7, [harfanglab-1.0](platforms/harfanglab-1.0.md#yara-profile) 1.26, [opentidehq/opentide#4214](https://github.com/opentidehq/opentide/issues/4214), [opentidehq/opentide#4211](https://github.com/opentidehq/opentide/issues/4211)). [sigma-1.0](languages/sigma-1.0.md) is normative. |
 | 1.46 | 2026-12-23 | [Query validation](#query-validation) and [language diagnostics](#language-diagnostics) name CrowdStrike CQL and Carbon Black Cloud Lucene among the languages checked offline, for rules and hunts, as opentide ships them ([specifications#69](https://github.com/opentidehq/specifications/issues/69), [specifications#70](https://github.com/opentidehq/specifications/issues/70)). `--live` is unchanged: `crowdstrike` stays `supported: false`. |
 | 1.45 | 2026-12-22 | [Platform setup](#platform-setup): a platform's setup errors that read its rules; the first is HarfangLab's `missing_field` for a tenant with no source, or no source of a kind a rule deploys ([harfanglab-1.0](platforms/harfanglab-1.0.md#tenant-setup) 1.22, [opentidehq/opentide#4371](https://github.com/opentidehq/opentide/issues/4371), [opentidehq/opentide#4258](https://github.com/opentidehq/opentide/pull/4258)). No new code. |

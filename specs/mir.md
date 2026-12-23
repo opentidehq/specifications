@@ -472,7 +472,7 @@ The schema gives both under `$defs`. [`scripts/mir_reference.py`](../scripts/mir
 - [platforms/index.md](platforms/index.md): the rule block each platform's schedule, trigger and entities are lowered from
 - [languages/](languages/): the grammar of each query language that has a spec here
 - [validation.md](validation.md): the checks that run before a query is lowered
-- [RFC 0040](../rfcs/0040-query-contracts.md) (draft): contracts proved over this MIR
+- [Query contracts](contracts.md) and [RFC 0040](../rfcs/0040-query-contracts.md): contracts proved over this MIR
 
 ## Defaults & overrides
 

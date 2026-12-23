@@ -1,0 +1,21 @@
+# Expected code: unknown_field
+# Severity belongs to `actions.triggered_alerts`; `trigger.severity` is a 1.0 key.
+name: Splunk 2.0 1.0 key in a 2.0 block
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000501
+  schema: rule::1.1
+  version: 1
+  created: "2026-12-23"
+  modified: "2026-12-23"
+  tlp: clear
+description: A Splunk 2.0 block that validation refuses.
+status: STAGING
+severity: Low
+configurations:
+  splunk:
+    schema: platform::splunk::2.0
+    enabled: true
+    status: STAGING
+    query: index=main sourcetype=WinEventLog EventCode=4688
+    trigger:
+      severity: 3

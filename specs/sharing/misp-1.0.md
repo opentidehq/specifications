@@ -176,7 +176,7 @@ Cluster values MUST be the `value` string the instance returns. The connector MU
 
 | Identifier source | Galaxy | First key that yields exactly one match |
 |-------------------|--------|------------------------------------------|
-| `threat.mitre_attack[]`, `objective.mitre_attack[]`, `rule.techniques[]` | `mitre-attack-pattern` | `meta.external_id` contains the technique id, case-insensitive after trimming |
+| `threat.mitre_attack[]`, `objective.mitre_attack[]`, a `rule::1.x` rule's `techniques[]`, a `rule::2.0` rule's [resolved techniques](../objects/rule-2.0.md#attck-techniques) | `mitre-attack-pattern` | `meta.external_id` contains the technique id, case-insensitive after trimming |
 | `threat.actors[].name` scope `att&ck::` | `threat-actor` | (a) `meta.external_id` contains the id; else (b) `meta.refs` URL final path segment equals the id; else (c) `meta.synonyms` contains the id |
 | `threat.actors[].name` scope `misp::` | `threat-actor` | cluster `uuid` equals the scoped identifier, canonical form, case-insensitive |
 
@@ -211,7 +211,7 @@ The connector sets exactly these Event fields:
 
 An object whose top-level `name` is absent or empty after trimming, or whose `metadata.created` is absent or not a valid `YYYY-MM-DD` date, is `failed` with the field named. No remote Event is created or modified.
 
-`threat_level_id` (`1` High, `2` Medium, `3` Low, `4` Undefined) is derived, never configured. Threat uses top-level `criticality`. Rule uses top-level `severity`. Objective has no source and is `4`.
+`threat_level_id` (`1` High, `2` Medium, `3` Low, `4` Undefined) is derived, never configured. Threat uses top-level `criticality`. Rule uses top-level `severity`, and on `rule::2.0` the [derived severity](../objects/rule-2.0.md#severity). Objective has no source and is `4`.
 
 | opentide scale | Source values | `threat_level_id` |
 |----------------|---------------|-------------------|
@@ -269,10 +269,10 @@ Updates touch the seven envelope fields, the tag set, and the one `opentide` obj
 | Family | Source | Emitted |
 |--------|--------|---------|
 | `threat` | — | zero relations |
-| `objective` | `objective.threats[]`, and on `objective::1.1` the owning objective UUID of each signal bound with `reuse` (lowercase; never the objective itself; also when `threats` is absent) | one per distinct UUID |
-| `rule` | top-level `detection_model`, verbatim: an objective UUID, or a signal UUID whose owning objective's Event carries the definition | zero or one |
+| `objective` | `objective.threats[]`, and on `objective::1.1` and `objective::2.0` the owning objective UUID of each entry bound with `reuse` (lowercase; never the objective itself; also when `threats` is absent) | one per distinct UUID |
+| `rule` | top-level `detection_model`, verbatim: an objective UUID, or a signal UUID whose owning objective's Event carries the definition. On `rule::2.0`, each entry of `rule.requirements`, likewise | zero or one; on `rule::2.0` one per distinct UUID |
 
-Values are 36-character lowercase canonical UUIDs of Tide objects (or, for a rule, a signal), never MISP Event or object UUIDs, at most one attribute per distinct UUID, ordered ascending. A source UUID written in upper or mixed case is emitted lowercase, since UUIDs compare without regard to case ([RFC 0011](../../rfcs/0011-signal-reuse.md)). A value that is not a UUID fails the object. An absent, null, or empty source emits zero relations. A relation UUID whose object was not shared to that block is still emitted, with an informational note.
+Values are 36-character lowercase canonical UUIDs of Tide objects (or, for a rule, a signal or requirement), never MISP Event or object UUIDs, at most one attribute per distinct UUID, ordered ascending. A source UUID written in upper or mixed case is emitted lowercase, since UUIDs compare without regard to case ([RFC 0011](../../rfcs/0011-signal-reuse.md)). A value that is not a UUID fails the object. An absent, null, or empty source emits zero relations. A relation UUID whose object was not shared to that block is still emitted, with an informational note.
 
 No `extends_uuid` is set and no MISP event extension is created.
 
@@ -356,6 +356,8 @@ A block needs `name`, `url`, `api_key`, and `max_tlp`. It ships disabled, select
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.0 | 2026-12-23 | An `objective::2.0` relates as an `objective::1.1` does, and `rule.signals` is `rule.requirements` ([objective-2.0](../objects/objective-2.0.md), [specifications#307](https://github.com/opentidehq/specifications/issues/307)). |
+| 1.0 | 2026-12-23 | The sources of a [`rule::2.0`](../objects/rule-2.0.md) document: resolved techniques, the derived severity, and one relation per entry of `rule.signals`. `rule::1.x` is unchanged ([RFC 0012](../../rfcs/0012-rule-document-shape.md), [specifications#24](https://github.com/opentidehq/specifications/issues/24)). |
 | 1.0 | 2026-12-13 | Every relation value is emitted lowercase, whatever case the source uses. An objective's relation to the owner of a bound signal is the owner's UUID, is emitted when the objective has no `threats`, and is never the objective itself ([RFC 0011](../../rfcs/0011-signal-reuse.md) accepted). |
 | 1.0 | 2026-10-19 | `objective::1.1` relations include the owner of each signal bound with `reuse` ([RFC 0011](../../rfcs/0011-signal-reuse.md)). |
 | 1.0 | 2026-10-06 | Technique-list sources are `threat.mitre_attack` and `objective.mitre_attack`. `rule.techniques` is unchanged. |

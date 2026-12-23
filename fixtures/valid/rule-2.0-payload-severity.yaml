@@ -1,0 +1,67 @@
+# `alert_severity` is the envelope's, on opentide's scale. `severity`, where a block has one, is
+# the payload's own field, on the vendor's scale. Both may stand in one block.
+name: Office application spawns encoded PowerShell
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000205
+  schema: rule::2.0
+  version: 1
+  created: "2026-12-23"
+  modified: "2026-12-23"
+  tlp: clear
+  author: Detection Engineering
+rule:
+  description: |
+    Detects an Office application starting PowerShell with an encoded command line.
+  mitre_attack:
+    - T1059.001
+    - T1566.001
+  detection:
+    bitdefender:
+      enabled: true
+      schema: platform::bitdefender::1.0
+      status: STAGING
+      alert_severity: Critical
+      severity: High
+      detection:
+        target: process
+        criteria:
+          - field: Process.Name
+            is: powershell.exe
+          - field: Process.CommandLine
+            contains: "*-enc*"
+    elastic:
+      enabled: true
+      schema: platform::elastic::1.0
+      status: STAGING
+      alert_severity: High
+      severity:
+        default: High
+        mapping:
+          - field: user.name
+            value: SYSTEM
+            severity: critical
+      type: query
+      language: kuery
+      query: |
+        process.name : "powershell.exe" and process.command_line : *-enc*
+      index:
+        - logs-endpoint.events.process-*
+    exabeam:
+      enabled: false
+      status: DEVELOPMENT
+      alert_severity: Medium
+      severity: high
+      sequences:
+        - query: |
+            process_name:"powershell.exe" AND process_command_line:WLDi("*-enc*")
+    google_secops:
+      enabled: true
+      status: STAGING
+      alert_severity: Informational
+      severity: Info
+      run_frequency: LIVE
+      events: |
+        $e.metadata.event_type = "PROCESS_LAUNCH"
+        $e.target.process.file.full_path = /\\powershell\.exe$/ nocase
+      condition: |
+        $e

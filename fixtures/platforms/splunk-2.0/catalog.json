@@ -1,0 +1,635 @@
+{
+  "reference_versions": [
+    "9.4.18",
+    "10.6.2.5"
+  ],
+  "common": {
+    "maxresults": {
+      "type": "int",
+      "scope": "tenant"
+    },
+    "maxtime": {
+      "type": "string",
+      "scope": "tenant"
+    },
+    "ttl": {
+      "type": "string",
+      "scope": "tenant"
+    },
+    "track_alert": {
+      "type": "bool",
+      "scope": "tenant"
+    }
+  },
+  "actions": {
+    "email": {
+      "label": "Send email",
+      "custom": false,
+      "verified": "live",
+      "params": {
+        "to": {
+          "type": "string",
+          "default": "",
+          "required": true,
+          "scope": "search"
+        },
+        "cc": {
+          "type": "string",
+          "default": "",
+          "scope": "search"
+        },
+        "bcc": {
+          "type": "string",
+          "default": "",
+          "scope": "search"
+        },
+        "priority": {
+          "type": "int",
+          "default": "3",
+          "allowed": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "scope": "search"
+        },
+        "subject.alert": {
+          "type": "string",
+          "default": "Splunk Alert: $name$",
+          "scope": "search"
+        },
+        "message.alert": {
+          "type": "string",
+          "default": "The alert condition for '$name$' was triggered.",
+          "scope": "search"
+        },
+        "content_type": {
+          "type": "string",
+          "default": "html",
+          "allowed": [
+            "html",
+            "plain"
+          ],
+          "scope": "search"
+        },
+        "include.results_link": {
+          "type": "bool",
+          "default": "1",
+          "scope": "search"
+        },
+        "include.search": {
+          "type": "bool",
+          "default": "0",
+          "scope": "search"
+        },
+        "include.trigger": {
+          "type": "bool",
+          "default": "0",
+          "scope": "search"
+        },
+        "include.trigger_time": {
+          "type": "bool",
+          "default": "0",
+          "scope": "search"
+        },
+        "include.view_link": {
+          "type": "bool",
+          "default": "1",
+          "scope": "search"
+        },
+        "inline": {
+          "type": "bool",
+          "default": "0",
+          "scope": "search"
+        },
+        "sendcsv": {
+          "type": "bool",
+          "default": "0",
+          "scope": "search"
+        },
+        "sendpdf": {
+          "type": "bool",
+          "default": "0",
+          "scope": "search"
+        },
+        "sendpng": {
+          "type": "bool",
+          "default": "0",
+          "scope": "search"
+        },
+        "sendresults": {
+          "type": "bool",
+          "default": "0",
+          "scope": "search"
+        },
+        "allow_empty_attachment": {
+          "type": "bool",
+          "default": "1",
+          "scope": "search"
+        },
+        "format": {
+          "type": "string",
+          "default": "table",
+          "allowed": [
+            "table",
+            "raw",
+            "csv"
+          ],
+          "scope": "search"
+        },
+        "from": {
+          "type": "string",
+          "default": "splunk",
+          "scope": "tenant"
+        },
+        "mailserver": {
+          "type": "string",
+          "default": "localhost",
+          "scope": "tenant"
+        },
+        "use_ssl": {
+          "type": "bool",
+          "default": "0",
+          "scope": "tenant"
+        },
+        "use_tls": {
+          "type": "bool",
+          "default": "0",
+          "scope": "tenant"
+        },
+        "auth_username": {
+          "type": "string",
+          "default": "",
+          "scope": "tenant"
+        },
+        "oauth_client_id": {
+          "type": "string",
+          "default": "",
+          "scope": "tenant",
+          "since": "10.6"
+        },
+        "oauth_scope": {
+          "type": "string",
+          "default": "",
+          "scope": "tenant",
+          "since": "10.6"
+        },
+        "oauth_url": {
+          "type": "string",
+          "default": "",
+          "scope": "tenant",
+          "since": "10.6"
+        }
+      }
+    },
+    "webhook": {
+      "label": "Webhook",
+      "custom": true,
+      "verified": "live",
+      "params": {
+        "url": {
+          "type": "string",
+          "default": "",
+          "required": true,
+          "scope": "search"
+        },
+        "user_agent": {
+          "type": "string",
+          "default": "Splunk/$server.guid$",
+          "scope": "tenant"
+        }
+      }
+    },
+    "logevent": {
+      "label": "Log Event",
+      "custom": true,
+      "verified": "live",
+      "params": {
+        "event": {
+          "type": "string",
+          "default": "",
+          "required": true,
+          "scope": "search"
+        },
+        "host": {
+          "type": "string",
+          "default": "",
+          "scope": "search"
+        },
+        "source": {
+          "type": "string",
+          "default": "alert:$name$",
+          "scope": "search"
+        },
+        "sourcetype": {
+          "type": "string",
+          "default": "generic_single_line",
+          "scope": "search"
+        },
+        "index": {
+          "type": "string",
+          "default": "main",
+          "scope": "search"
+        }
+      }
+    },
+    "lookup": {
+      "label": "Output results to lookup",
+      "custom": false,
+      "verified": "live",
+      "params": {
+        "filename": {
+          "type": "string",
+          "default": "",
+          "required": true,
+          "scope": "search"
+        },
+        "append": {
+          "type": "bool",
+          "default": "0",
+          "scope": "search"
+        }
+      }
+    },
+    "summary_index": {
+      "label": "Log to summary index",
+      "custom": false,
+      "verified": "live",
+      "params": {
+        "_name": {
+          "type": "string",
+          "default": "summary",
+          "scope": "search"
+        },
+        "_type": {
+          "type": "string",
+          "default": "event",
+          "allowed": [
+            "event",
+            "metric"
+          ],
+          "scope": "search"
+        },
+        "inline": {
+          "type": "bool",
+          "default": "1",
+          "scope": "search"
+        },
+        "_metric_dims": {
+          "type": "list",
+          "default": "",
+          "scope": "search"
+        },
+        "force_realtime_schedule": {
+          "type": "bool",
+          "default": "0",
+          "scope": "search"
+        }
+      }
+    },
+    "summary_metric_index": {
+      "label": "Log to metrics index",
+      "custom": false,
+      "verified": "live",
+      "params": {
+        "_name": {
+          "type": "string",
+          "default": "summary",
+          "scope": "search"
+        },
+        "inline": {
+          "type": "bool",
+          "default": "1",
+          "scope": "search"
+        }
+      }
+    },
+    "populate_lookup": {
+      "label": "Populate a lookup table",
+      "custom": false,
+      "verified": "live",
+      "params": {
+        "dest": {
+          "type": "string",
+          "default": "",
+          "required": true,
+          "scope": "search"
+        }
+      }
+    },
+    "rss": {
+      "label": "Add to RSS",
+      "custom": false,
+      "verified": "live",
+      "params": {}
+    },
+    "outputtelemetry": {
+      "label": "Output results to telemetry endpoint",
+      "custom": true,
+      "verified": "live",
+      "params": {
+        "input": {
+          "type": "string",
+          "default": "",
+          "required": true,
+          "scope": "search"
+        },
+        "component": {
+          "type": "string",
+          "default": "",
+          "required": true,
+          "scope": "search"
+        },
+        "type": {
+          "type": "string",
+          "default": "event",
+          "allowed": [
+            "event",
+            "aggregate"
+          ],
+          "scope": "search"
+        },
+        "anonymous": {
+          "type": "bool",
+          "default": "1",
+          "scope": "search"
+        },
+        "license": {
+          "type": "bool",
+          "default": "0",
+          "scope": "search"
+        },
+        "support": {
+          "type": "bool",
+          "default": "1",
+          "scope": "search"
+        },
+        "optinrequired": {
+          "type": "int",
+          "default": "1",
+          "scope": "search"
+        }
+      }
+    },
+    "ssg_mobile_alert": {
+      "label": "Send to Splunk Mobile",
+      "custom": true,
+      "verified": "live",
+      "params": {
+        "alert_description": {
+          "type": "string",
+          "default": "$description$",
+          "scope": "search"
+        },
+        "alert_severity": {
+          "type": "int",
+          "default": "0",
+          "allowed": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "scope": "search"
+        },
+        "recipient_users": {
+          "type": "json",
+          "default": "{}",
+          "scope": "search"
+        },
+        "notification_type": {
+          "type": "string",
+          "default": "\"\"",
+          "scope": "search"
+        },
+        "alert_id": {
+          "type": "string",
+          "default": "$id$",
+          "scope": "search"
+        },
+        "alert_time": {
+          "type": "string",
+          "default": "$trigger_time$",
+          "scope": "search"
+        },
+        "app_name": {
+          "type": "string",
+          "default": "$app$",
+          "scope": "search"
+        },
+        "owner": {
+          "type": "string",
+          "default": "$owner$",
+          "scope": "search"
+        },
+        "results_link": {
+          "type": "string",
+          "default": "$results_link$",
+          "scope": "search"
+        },
+        "previous_subscribers": {
+          "type": "json",
+          "default": "{}",
+          "scope": "search"
+        }
+      }
+    },
+    "studio_snapshot": {
+      "label": "Dashboard Studio Snapshot",
+      "custom": true,
+      "since": "10.6",
+      "verified": "live",
+      "params": {}
+    },
+    "script": {
+      "label": "Run a script (deprecated)",
+      "custom": false,
+      "deprecated": true,
+      "verified": "live",
+      "params": {
+        "filename": {
+          "type": "string",
+          "default": "",
+          "required": true,
+          "scope": "search"
+        }
+      }
+    },
+    "notable": {
+      "label": "Notable / finding",
+      "custom": true,
+      "enterprise_security": true,
+      "verified": "documentation",
+      "params": {
+        "rule_title": {
+          "type": "string",
+          "default": "",
+          "scope": "search"
+        },
+        "rule_description": {
+          "type": "string",
+          "default": "",
+          "scope": "search"
+        },
+        "security_domain": {
+          "type": "string",
+          "default": "threat",
+          "allowed": [
+            "access",
+            "endpoint",
+            "network",
+            "threat",
+            "identity",
+            "audit"
+          ],
+          "scope": "search"
+        },
+        "severity": {
+          "type": "string",
+          "default": "high",
+          "allowed": [
+            "informational",
+            "low",
+            "medium",
+            "high",
+            "critical",
+            "unknown"
+          ],
+          "scope": "search"
+        },
+        "default_owner": {
+          "type": "string",
+          "default": "",
+          "scope": "search"
+        },
+        "default_status": {
+          "type": "status",
+          "default": "",
+          "allowed": [
+            "unassigned",
+            "new",
+            "in progress",
+            "pending",
+            "resolved",
+            "closed"
+          ],
+          "scope": "search"
+        },
+        "nes_fields": {
+          "type": "list",
+          "default": "",
+          "scope": "search"
+        },
+        "drilldown_searches": {
+          "type": "drilldowns",
+          "default": "",
+          "scope": "search",
+          "since_es": "8.3"
+        },
+        "drilldown_name": {
+          "type": "string",
+          "default": "",
+          "scope": "search"
+        },
+        "drilldown_search": {
+          "type": "string",
+          "default": "",
+          "scope": "search"
+        },
+        "drilldown_earliest_offset": {
+          "type": "string",
+          "default": "",
+          "scope": "search"
+        },
+        "drilldown_latest_offset": {
+          "type": "string",
+          "default": "",
+          "scope": "search"
+        },
+        "investigation_profiles": {
+          "type": "profiles",
+          "default": "",
+          "scope": "search"
+        },
+        "extract_artifacts": {
+          "type": "artifacts",
+          "default": "",
+          "scope": "search"
+        },
+        "next_steps": {
+          "type": "text",
+          "default": "",
+          "scope": "search"
+        },
+        "recommended_actions": {
+          "type": "list",
+          "default": "",
+          "scope": "search"
+        }
+      }
+    },
+    "risk": {
+      "label": "Risk analysis",
+      "custom": true,
+      "enterprise_security": true,
+      "verified": "documentation",
+      "params": {
+        "_risk_message": {
+          "type": "string",
+          "default": "",
+          "scope": "search"
+        },
+        "_risk": {
+          "type": "risk",
+          "default": "",
+          "scope": "search"
+        },
+        "_risk_score": {
+          "type": "int",
+          "default": "0",
+          "scope": "search"
+        },
+        "verbose": {
+          "type": "bool",
+          "default": "0",
+          "scope": "search"
+        }
+      }
+    }
+  },
+  "saved_search_defaults": {
+    "is_scheduled": "0",
+    "cron_schedule": "",
+    "dispatch.earliest_time": "",
+    "dispatch.latest_time": "",
+    "schedule_window": "0",
+    "schedule_priority": "default",
+    "allow_skew": "0",
+    "realtime_schedule": "1",
+    "dispatchAs": "owner",
+    "alert_type": "always",
+    "alert_comparator": "",
+    "alert_threshold": "",
+    "alert_condition": "",
+    "alert.digest_mode": "1",
+    "alert.expires": "24h",
+    "alert.suppress": "0",
+    "alert.suppress.period": "",
+    "alert.suppress.fields": "",
+    "alert.suppress.group_name": "",
+    "alert.track": "0",
+    "alert.severity": "3",
+    "actions": ""
+  },
+  "correlation_search_defaults": {
+    "action.correlationsearch.enabled": "0",
+    "action.correlationsearch.label": "",
+    "action.correlationsearch.detection_type": "",
+    "action.correlationsearch.metadata": "",
+    "action.correlationsearch.annotations": ""
+  }
+}

@@ -1,6 +1,6 @@
 ---
 spec: platform-splunk
-version: "1.7"
+version: "1.9"
 schema_id: platform::splunk::1.0
 status: normative
 supersedes: null
@@ -12,19 +12,17 @@ supersedes: null
 
 `configurations.splunk` is a Splunk saved search. The detection text is SPL. Query validation is supported. Enterprise Security notable events, risk, and correlation search are optional blocks on top of the saved search.
 
-The current block is the v3 layout. A `splunk::2.x` rule that still uses the flat keys is accepted and normalised onto this layout before validation. Both `opentide validate` and deploy use that normalisation.
+This is the first revision of the block, and the one a block with no `schema` uses. It stays normative and supported beside [`platform::splunk::2.0`](splunk-2.0.md), which deploys the block as written; a block chooses with its `schema` ([versioning](../versioning.md#platform-block-revisions)). The flat keys of the older `splunk::2.x` layout are not read ([Legacy keys](#legacy-splunk2x-keys)).
 
 Shared fields are defined in [platforms](index.md#shared-platform-block).
 
 ## Requirements
 
-- Static validation MUST require a non-blank `query`, or a non-blank legacy `search` which is copied into `query`.
+- Static validation MUST require a non-blank `query`.
 - `scheduling`, `trigger`, `actions`, and `correlation_search` MAY be omitted and still validate.
-- Legacy flat keys (`search`, `cron_schedule`, `throttling`, `threshold`, `notable`, `risk`, `email`, and `scheduling.frequency` / `scheduling.lookback` / `scheduling.cron` / `scheduling.custom_time`) MUST be accepted and moved as defined in [Legacy splunk::2.x keys](#legacy-splunk2x-keys).
-- A `query` or `scheduling.schedule` set on the v3 layout MUST win over `search` and `cron_schedule`.
-- `search` and `cron_schedule` MUST be retained after normalisation so the object round-trips.
-- Unknown keys that are not in the legacy set MUST fail static validation.
-- The Splunk loader drops unknown keys inside `scheduling` other than `type`, `expires`, `schedule`, and `timerange`. An unknown key at the block root still fails load.
+- The flat keys of the `splunk::2.x` layout MUST fail static validation as unknown keys ([Legacy keys](#legacy-splunk2x-keys)).
+- `schema` MUST be absent or `platform::splunk::1.0`. Any other identifier, `splunk::2.0` and `splunk::3.0` included, MUST fail static validation.
+- Unknown keys MUST fail static validation, inside `scheduling` as anywhere else.
 - Deploy of a block whose `scheduling.schedule` is set, or whose `scheduling.type` is set to anything other than real time, MUST mark the saved search scheduled. A schedule with no `type` MUST still be scheduled.
 - `scheduling.type: Real Time` (any case) MUST deploy a real-time search and MUST NOT require a cron schedule.
 
@@ -34,14 +32,12 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `query` | string | yes | — | SPL. Multiline. Legacy `search` fills this when `query` is empty. |
+| `query` | string | yes | — | SPL. Multiline. |
 | `scheduling` | [SplunkScheduling](#scheduling-splunkscheduling) | optional | null | Cron or frequency, and the search time range. |
 | `trigger` | [SplunkTrigger](#trigger-splunktrigger) | optional | null | Alert threshold, severity, and throttling. |
 | `actions` | [SplunkActions](#actions-splunkactions) | optional | null | Notable, risk, and email actions. |
-| `correlation_search` | boolean | optional | null | Force the Enterprise Security correlation-search action on or off. `null` follows the tenant. |
-| `advanced` | map[string, any] | optional | null | Extra `savedsearches.conf` keys, stringified at deploy. Hidden from templates. Generated schema marks the field deprecated in favour of the nested blocks. A [modifier](../modifiers.md) writes a key that no field sets here: `advanced."alert.expires"`. |
-| `search` | string | optional | null | Legacy v2 search string. Hidden from templates. Kept after it is copied to `query`. |
-| `cron_schedule` | string | optional | null | Legacy v2 cron. Hidden from templates. Kept after it is copied into `scheduling.schedule.cron`. |
+| `correlation_search` | boolean | optional | null | Force the Enterprise Security correlation-search action on or off. `null` follows the tenant's `enterprise_security`. |
+| `advanced` | map[string, any] | optional | null | Extra `savedsearches.conf` keys, stringified at deploy. Hidden from templates and completion, not deprecated. A [modifier](../modifiers.md) writes a key that no field sets here: `advanced."alert.expires"`. |
 
 ### `scheduling` (SplunkScheduling)
 
@@ -58,7 +54,7 @@ Provide `cron`, or `frequency`. `frequency` is converted to cron using the tenan
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `frequency` | string | optional | `Nm`, `Nh`, or `Nd` (`5m`, `1h`, `1d`). Expected ranges are 1–59 minutes, 1–23 hours, 1–30 days. Values outside the range still convert, with a warning. |
+| `frequency` | string | optional | `Nm`, `Nh`, or `Nd` (`5m`, `1h`, `1d`). Expected ranges are 1–59 minutes, 1–23 hours, 1–30 days. A whole number of 1 or more outside the range still converts, with no warning. |
 | `cron` | string | optional | Cron expression. Wins over `frequency` when both are set. |
 | `custom_time` | string | optional | Anchor for `frequency` when the tenant mode is `custom`. Format `HHhmm` (`09h15`). Required at deploy for that mode. |
 
@@ -84,15 +80,15 @@ Provide `cron`, or `frequency`. `frequency` is converted to cron using the tenan
 
 `response.alert_severity` maps to Splunk as:
 
-| Tide severity | Splunk `alert.severity` |
-|---------------|-------------------------|
-| `Informational` | 2 |
-| `Low` | 3 |
-| `Medium` | 4 |
-| `High` | 5 |
-| `Critical` | 6 |
+| Tide severity | Splunk `alert.severity` | Splunk Web shows |
+|---------------|-------------------------|------------------|
+| `Informational` | 2 | Low |
+| `Low` | 3 | Medium |
+| `Medium` | 4 | High |
+| `High` | 5 | Critical |
+| `Critical` | 6 | no name of its own |
 
-An unmapped value is sent as `3`.
+An unmapped value is sent as `3`. Splunk Web names `1` to `5` Info, Low, Medium, High and Critical ([RFC 0030](../../rfcs/0030-splunk-2.0-saved-searches.md#research) V12), so each severity shows one level higher than the rule's. This revision keeps the mapping, because a change would alter every deployed rule. A rule that needs Splunk's own level sets `trigger.severity`.
 
 #### `trigger.throttling` (SplunkThrottling)
 
@@ -105,6 +101,8 @@ An unmapped value is sent as `3`.
 ### `actions` (SplunkActions)
 
 Notable and risk are sent only when the tenant has Enterprise Security enabled. Email is always eligible.
+
+An action of the tenant's `actions_enabled` is triggered when any setting deploy sends has a key that *contains* `action.<name>`. An `advanced` key of another action whose name starts the same, such as `action.risk_custom.param.x`, therefore also triggers `risk`.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
@@ -152,31 +150,42 @@ Risk and threat objects are sent together as `action.risk.param._risk`.
 | Value | Deploy |
 |-------|--------|
 | `true` / `false` | That value. |
-| omitted | The tenant's `correlation_searches` flag, which defaults to true. |
+| omitted | The tenant's `enterprise_security`, which defaults to false. The setup key `correlation_searches` is not read. |
 
 When enabled, deploy sets `action.correlationsearch.enabled` and a label of `<rule name> - Rule`. Resolved ATT&CK techniques are written to `action.correlationsearch.annotations.mitre_attack`.
 
 ### Legacy `splunk::2.x` keys
 
-Normalisation runs before field validation. It is idempotent.
+The flat keys of the layout before this block are unknown keys, and the bare identifiers `splunk::2.0` and `splunk::3.0` are not accepted. Nothing moves them: rewrite the rule by hand.
 
-| Legacy key | Moved to |
-|------------|----------|
-| `search` | `query`, only when `query` is missing or blank |
-| `cron_schedule` | `scheduling.schedule.cron`, only when that schedule has neither `cron` nor `frequency` |
-| `scheduling.frequency`, `scheduling.cron`, `scheduling.custom_time` | `scheduling.schedule.*` |
+| Legacy key | Write instead |
+|------------|---------------|
+| `search` | `query` |
+| `cron_schedule` | `scheduling.schedule.cron` |
+| `scheduling.frequency`, `scheduling.cron`, `scheduling.custom_time` | the same key under `scheduling.schedule` |
 | `scheduling.lookback` | `scheduling.timerange.lookback` |
 | `throttling` | `trigger.throttling` |
 | `threshold` | `trigger.threshold` |
-| top-level `notable` | `actions.notable` |
-| top-level `risk` | `actions.risk` |
-| top-level `email` | `actions.email` |
+| top-level `notable`, `risk`, `email` | `actions.notable`, `actions.risk`, `actions.email` |
 
-A flat key is not moved when the nested destination is already present. `search` and `cron_schedule` stay on the object.
+`splunk::2.0` is not `platform::splunk::2.0`: only the full identifier selects the [second revision](splunk-2.0.md).
+
+### Exclusions
+
+The entry, the file, the dates and the codes are in [exclusions](../exclusions.md). This section is what the platform adds.
+
+- **Mode:** inline.
+- **Target:** SPL, after `query`: one `| search NOT ((E1) OR (E2))`, before the macros of [Search macros](#search-macros) resolve on the tenant.
+- **Operators:** all five. `cidr` takes IPv4 networks; an IPv6 one is `exclusion_operator_unsupported`. A value with `*` or a backtick is too: `search` reads `*` as a wildcard with no escape, and a backtick as a macro call.
+- **Case:** `search` compares field values without case, and field names with it. It accepts a network as a value (`ip="192.0.2.0/24"`). Source: Splunk Search Reference 10.0, `search`, and Splunk Search Manual, "Use fields to search".
+- **Missing fields:** `NOT field=value` keeps an event that lacks the field, as the same page says.
+- **`raw`:** stages of `search`, `where` or `regex` (`| where NOT cidrmatch("2001:db8::/32", src_ip)`).
+- **Fields:** a field of the search's result. After `stats`, only its columns are left.
+- **Goldens:** [splunk.yaml](../../fixtures/exclusions/compiled/splunk.yaml).
 
 ### Deploy
 
-The saved-search description is the Tide rule `description`. `response.responders` is sent as `alert.managedBy`.
+The saved search is named after the rule `name`, with ` - Rule` appended when the [correlation search](#correlation_search) is on. The block's own `name` ([shared block](index.md#shared-platform-block)) is not read. The description is the Tide rule `description`, then a last line `opentide rule <uuid>`. `alert.managedBy` is always sent, empty unless `advanced` sets it: `response.responders` is not sent.
 
 | Block status strategy | Splunk result |
 |-----------------------|---------------|
@@ -201,7 +210,7 @@ Tenant modifiers in `splunk.toml` edit the block before it is compiled, as on ev
 
 ### Pull-request staging
 
-A pull or merge request deploys to a staging tenant like any run. Splunk needs no lookup and no adoption: the address of the rule is derived from the rule, the saved-search name (the rule `name`, or the block's own `name`), which deploy already sends in every request path (`servicesNS/nobody/<app>/saved/searches/<name>`, the name URL-encoded) and in the create's `name`. A rerun, or a second open change that deploys the same rule to the tenant, therefore addresses the same remote rule and never creates a second one. Deploy MUST NOT list the tenant's rules to find a rule it created earlier. The [deploy decisions](../deployment-state.md#deploy-decisions) that need a marker lookup (adoption, row 3b) do not apply: there is no binding that can go stale.
+A pull or merge request deploys to a staging tenant like any run. Splunk needs no lookup and no adoption: the address of the rule is derived from the rule, the saved-search name (made from the rule `name`, [Deploy](#deploy)), which deploy already sends in every request path (`servicesNS/nobody/<app>/saved/searches/<name>`, the name URL-encoded) and in the create's `name`. A rerun, or a second open change that deploys the same rule to the tenant, therefore addresses the same remote rule and never creates a second one. Deploy MUST NOT list the tenant's rules to find a rule it created earlier. The [deploy decisions](../deployment-state.md#deploy-decisions) that need a marker lookup (adoption, row 3b) do not apply: there is no binding that can go stale.
 
 **The inflight id record.** A pull or merge request run that created or updated the rule on a tenant records the derived address, the saved-search name, as deploy sent it, in `.opentide/inflight/deployment/<uuid>.json` under `platforms.splunk.<tenant>`, and under `changes.splunk.<tenant>` the change that holds it ([inflight id record](../deployment-state.md#inflight-id-record)). It does so, so that `opentide deploy retire-staging` can remove the staging copy of a change that closed, under this rule: on a tenant that only a `PREVIEW` run reaches, the address is always recorded, because the record is that tenant's state; on a tenant that accepts `RELEASE`, it is recorded only when production does not deploy that address there (a new rule, or a renamed address until the change merges). A run with no change metadata, and a dry run, write no record. The platform keeps no shard binding, so the record is never read to find the rule: it is read only by retire.
 
@@ -216,7 +225,7 @@ A rename in the pull request makes a new name, and what the run does with the ol
 2. Splunk's [own not-found answer](#deploy) (HTTP 404 with `Could not find object id=<name>`): nothing is sent and the saved search counts as deleted. Any other `404` is the route's, and any other failed read fails the binding.
 3. A `200` must be that saved search: a JSON object whose `entry` holds exactly one item, named the recorded name exactly, with a `content` object (a `description` absent from it is no description, and fails the ownership check below). Any other `200`, or one that does not read, is `staging_retire_failed` (error, exit 1): nothing is deleted and the binding is kept. A `200` that is that saved search goes to the ownership check. When it passes, `DELETE /servicesNS/nobody/<app>/saved/searches/<name>`: a `200` is deleted, and a `DELETE` answered with the same not-found message counts as deleted. Any other answer is `staging_retire_failed` (error, exit 1) and keeps the binding, with the closed change in its list, so the next run retries it.
 
-**Ownership before delete (mandatory).** A saved search of the recorded name is deleted only when opentide is proven to have written it. Deploy writes the rule description with a last line `opentide rule <uuid>`, the lower-case `metadata.uuid`, after a blank line, on every create and update ([drift read-back](#drift-read-back), and the rename cleanup that finds a search by it). Retire MUST read the saved search and delete it only when the last non-empty line of its `description`, trimmed, equals `opentide rule ` and the record's `object_uuid`, exactly, in lower case, with no case folding. A same-named saved search that fails the check (no description, another last line, another uuid) is never deleted: it is a search someone else made under that name, and retire leaves it, removes this record's binding, and logs `staging_retired` as left, with a message that the object was not proven opentide's, naming the tenant, the app, and the name. The name alone is not proof, and the search text is not compared, because the closed change's text is not on the default branch retire runs from. This is the strongest check the spec supports, and it is the same marker the removal path and the drift read-back already use.
+**Ownership before delete (mandatory).** A saved search of the recorded name is deleted only when opentide is proven to have written it. Deploy writes the rule description with a last line `opentide rule <uuid>`, the lower-case `metadata.uuid`, after a blank line, on every create and update ([drift read-back](#drift-read-back), and the rename cleanup that finds a search by it). Retire MUST read the saved search and delete it only when the last non-empty line of its `description`, trimmed, equals `opentide rule ` and the record's `object_uuid`, exactly, in lower case, with no case folding. A same-named saved search that fails the check (no description, another last line, another uuid) is never deleted: it is a search someone else made under that name, and retire leaves it, removes this record's binding, and logs `staging_retired` as left, with a message that the object was not proven opentide's, naming the tenant, the app, and the name. The name alone is not proof, and the search text is not compared, because the closed change's text is not on the default branch retire runs from. This is the strongest check the spec supports, and it is the same marker the removal path and the drift read-back already use. A saved search a 2.0 block wrote has no such line and carries the uuid in `action.opentide.param.rule_id`. The closed change's revision is not known to retire, so for every recorded name the check is [splunk-2.0's](splunk-2.0.md#pull-request-staging): the parameter when it is there, else this line.
 
 **Not verified.** That the `DELETE` uses the update's path (the spec records the create and update paths; the delete path is the same resource) and answers `200`; the read's `output_mode`; that Splunk returns the `description` untrimmed so the last line matches (the fixtures carry the marker as deploy writes it, `\n\nopentide rule <uuid>`); a saved search held in an app other than the tenant's `setup.app`, which retire does not look in. No live Splunk tenant has been run through a retire.
 
@@ -247,7 +256,8 @@ The fixtures of this read-back are synthetic, corrected from one recorded answer
 
 - [platforms](index.md) — shared fields
 - [rule-1.0.md](../objects/rule-1.0.md) — parent object
-- [configuration.md](../configuration.md) — tenant `correlation_searches`, `frequency_scheduling`, `actions_enabled`
+- [splunk-2.0.md](splunk-2.0.md): the second revision of the block
+- [configuration.md](../configuration.md) — tenant `enterprise_security`, `frequency_scheduling`, `actions_enabled`
 - [modifiers.md](../modifiers.md) — tenant `[[modifiers]]`, which edit this block per tenant
 - [validation.md](../validation.md) — SPL query validation
 - [splunk-macros-1.0.md](splunk-macros-1.0.md) — the organisation's search macros, `[[macros]]` of `splunk.toml`
@@ -256,14 +266,12 @@ The fixtures of this read-back are synthetic, corrected from one recorded answer
 
 | Field | Default |
 |-------|---------|
-| `correlation_search` | tenant `correlation_searches`, else true |
+| `correlation_search` | tenant `enterprise_security`, else false |
 | `trigger.severity` | mapped from `response.alert_severity` |
 | `frequency` cron minute and hour | tenant `frequency_scheduling` (`random` when unset on a tenant block) |
 | `lookback` earliest | tenant skew (`allow_skew`) and `schedule_offset` |
 
 ## Examples
-
-v3:
 
 ```yaml
 configurations:
@@ -293,21 +301,7 @@ configurations:
         security_domain: threat
 ```
 
-Legacy v2, still valid:
-
-```yaml
-configurations:
-  splunk:
-    schema: splunk::2.0
-    search: index=main | head 1
-    cron_schedule: "0 * * * *"
-    threshold: 0
-    throttling:
-      fields: [host]
-      duration: 1h
-```
-
-Fixtures: [fixtures/platforms/splunk.yaml](../../fixtures/platforms/splunk.yaml), [fixtures/platforms/splunk-legacy.yaml](../../fixtures/platforms/splunk-legacy.yaml).
+Fixtures: [fixtures/platforms/splunk.yaml](../../fixtures/platforms/splunk.yaml); refused, the legacy layout: [fixtures/invalid/rule-splunk-legacy.yaml](../../fixtures/invalid/rule-splunk-legacy.yaml).
 
 ## History
 
@@ -321,3 +315,5 @@ Fixtures: [fixtures/platforms/splunk.yaml](../../fixtures/platforms/splunk.yaml)
 | 1.5 | 2026-12-17 | [Search macros](#search-macros): a pointer to [splunk-macros-1.0](splunk-macros-1.0.md) (draft, [RFC 0033](../../rfcs/0033-splunk-search-macros.md)): `platforms/splunk.toml` holds the organisation's `[[macros]]`; a rule's calls are resolved per tenant and checked expanded; macros deploy before the saved searches and retire after them. The block and `schema_id` are unchanged. |
 | 1.6 | 2026-12-21 | Pull-request staging: no lookup, the saved-search name is the address; a pull or merge request run records it in the inflight id record, and `retire-staging` deletes a closed change's saved search (`DELETE` of `saved/searches/<name>`, not-found counted as deleted) only after reading it and finding the last description line `opentide rule <uuid>`; a same-named search that fails the check is left and logged as `staging_retired` left. ([RFC 0041](../../rfcs/0041-pull-request-staging.md), [opentide#4228](https://github.com/opentidehq/opentide/issues/4228)). The record is kept for a `PREVIEW`-only tenant's address always, and for a tenant that accepts `RELEASE` only for an address production does not deploy there; retire deletes a binding with no open and no merged holder whether or not the default branch holds the rule, after the ownership check and never when a shard or another record binds it. Schema id unchanged. Retire never deletes an address the fetched default-branch tip would deploy on a tenant that accepts `RELEASE`; a failed ownership check, a shard or other record binding the address, or that guard leaves the rule, removes the binding, and logs `staging_retired` as left (`staging_retire_failed` stays for a refused delete or an unreadable answer); limitation: unmerged content on a both-strategies tenant is overwritten at the rule's next production deploy. |
 | 1.7 | 2026-12-23 | Erratum, [retiring a closed pull request](#pull-request-staging) ([opentidehq/opentide#4434](https://github.com/opentidehq/opentide/issues/4434)): a `200` read must be that saved search (one `entry` item named the recorded name, with a `content` object); any other `200`, or one that does not read, is `staging_retire_failed` with the binding kept. |
+| 1.8 | 2026-12-23 | Errata: the text now says what opentide does, and no behaviour changes ([RFC 0030](../../rfcs/0030-splunk-2.0-saved-searches.md#appendix-a-splunk-10-spec-and-code-divergences) Appendix A). The flat `splunk::2.x` keys and the bare identifiers are refused, not normalised; an unknown key inside `scheduling` is refused; `correlation_search` unset follows `enterprise_security`; `alert.managedBy` is sent empty; the block's `name` is not read; `advanced` is not deprecated; an out-of-range `frequency` converts silently; how an action is triggered; the severity Splunk Web shows. Retiring a closed change also reads the identity key of [2.0](splunk-2.0.md). `schema_id` unchanged. |
+| 1.9 | 2026-12-23 | [Exclusions](#exclusions): inline, one `search NOT (…)` stage ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |

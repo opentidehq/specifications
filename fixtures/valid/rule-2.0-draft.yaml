@@ -1,0 +1,19 @@
+# A draft: it has no platform block, and deploys nowhere.
+name: Shadow copies deleted before encryption
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000203
+  schema: rule::2.0
+  version: 1
+  created: "2026-12-23"
+  modified: "2026-12-23"
+  tlp: clear
+  author: Detection Engineering
+rule:
+  description: |
+    A process deletes every volume shadow copy.
+  requirements:
+    - 00000000-0000-4000-8002-000000000001
+  fidelity:
+    blind_spots:
+      - name: Deletion through WMI
+        kind: evasion

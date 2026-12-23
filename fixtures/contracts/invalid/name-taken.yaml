@@ -1,0 +1,11 @@
+# `f(e)` and `f(x)` are one name; `user` is the root of a field, `window` a standard name.
+rule:
+  contract:
+    context:
+      window: Set<String>
+    spec:
+      failed(e): e.event.outcome == "failure"
+      failed(x): x.event.outcome == "unknown"
+      user(e): e.user.name
+    ensures:
+      - exact(failed)

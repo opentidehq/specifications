@@ -1,6 +1,6 @@
 ---
 spec: platform-google-secops
-version: "1.9"
+version: "1.10"
 schema_id: platform::google_secops::1.0
 status: normative
 supersedes: null
@@ -183,6 +183,19 @@ rule <rule name> {
 Each section present in the block is written in this order, as its label indented two spaces and its content indented four, with one blank line before it. A text section is its YARA-L text with line endings normalised to `\n`, leading and trailing blank lines removed, and each non-blank line indented by four spaces; blank lines stay empty. `match` and `options` are rendered from their YAML ([YaraLMatch](../languages/yara-l-1.0.md#yaralmatch), [YaraLOptions](../languages/yara-l-1.0.md#yaraloptions)). The text ends with `}` and one newline. Nothing else is added.
 
 Line `n` of a section text (after its leading blank lines) is line `L + n` of the assembled text, where `L` is the line of that section's label, and its column is four more. The engine and the live validator use this to put a finding on its line in the YAML.
+
+### Exclusions
+
+The entry, the file, the dates and the codes are in [exclusions](../exclusions.md). This section is what the platform adds.
+
+- **Mode:** inline.
+- **Target:** YARA-L: one line `not (E)` per entry, in composition order, after the last line of `events`. Lines are joined by `and`.
+- **Operators:** all five: `= "v" nocase`, `strings.contains`, `strings.starts_with` and `strings.ends_with` over `strings.to_lower`, and `net.ip_in_range_cidr`. An enum field takes no `nocase` (`yaral_nocase_on_enum`): the entry is `exclusion_query`.
+- **Fields:** a UDM field with an event variable of `events` (`$e.principal.hostname`), else `exclusion_field`. The conditions of one entry use one event variable: an entry over two is a statement about a pair of events, not a match to remove.
+- **Repeated fields:** a repeated field needs `any` before it (`any $e.principal.ip`), written in `field`. Without it a rule evaluates each value of the event on its own, and the event would stay for its other values ([repeated fields](https://docs.cloud.google.com/chronicle/docs/yara-l/repeated-fields)).
+- **Missing fields:** a missing field is the empty string or zero, which no string or network condition matches. `is: 0` and `is: false` would match one, so they are `exclusion_operator_unsupported`.
+- **`raw`:** an expression that is removed (`$e.principal.hostname in %scanners`).
+- **Goldens:** [google_secops.yaml](../../fixtures/exclusions/compiled/google_secops.yaml).
 
 ### Tenant setup
 
@@ -484,3 +497,4 @@ Fixtures:
 | 1.7 | 2026-12-21 | Pull-request staging ([RFC 0041](../../rfcs/0041-pull-request-staging.md), [opentidehq/opentide#4228](https://github.com/opentidehq/opentide/issues/4228)): a rule with no binding is looked up by its `opentide_uuid` meta in an unfiltered `rules.list` (`view=FULL`, `pageSize=1000`, one listing per tenant per run) and adopted, never created twice (`google_secops_rule_adopted`, `google_secops_rule_duplicated`, `google_secops_rule_lookup_failed`); the ban on finding a rule by listing is replaced by this exact-marker lookup. A pull or merge request run records the id in the inflight id record, and `opentide deploy retire-staging` removes the closed change and deletes with `DELETE rules/<id>` (not archive) when the list empties. Matching is exact case on the meta value, excluding ids bound to another rule uuid; the listing ends on an absent `nextPageToken`; a binding answering `404` is re-looked-up in every run. Second and third review rounds: `retire-staging` never writes a shard and deletes a binding whose list empties (no open or merged change holds it) after an ownership check (no shard, and no OTHER record's binding or `displaced`/`duplicates` entry, binds the id, and the rule read back carries this rule's marker; not found counts as deleted) and, on a tenant that accepts `RELEASE`, a release guard (it never deletes a rule the fetched default-branch tip holds that targets this platform and tenant); a binding that fails either check is removed and the rule left, logged `staging_retired` as left, and `staging_retire_failed` is only for a refused delete or an unreadable answer; a binding that still lists a merged change is kept; `staging_cleanup` deletes `displaced` and `duplicates` entries the same way (for `displaced` the marker requirement is skipped, the shard having proved ownership); lookups exclude ids listed in any record's `displaced` or `duplicates`. No request body changes. Unverified: `rules.list` `filter`, the `FULL` page size, archived rules in the list, delete of an enabled rule. Schema id unchanged. |
 | 1.8 | 2026-12-22 | Retiring the staging copy: a `displaced` entry's refused delete is `staging_retire_failed` with the entry kept, and is neither disabled nor archived; disable-and-archive follows only a marker check that passed (opentidehq/opentide#4403). With deployment-state 1.29. |
 | 1.9 | 2026-12-23 | A recorded rule gone is Google's own not-found only (`404` with `NOT_FOUND` in the error envelope), as `DELETION` already read it; any other `404` fails the rule and keeps the binding. A `DISABLEMENT` that finds the rule gone looks the marker up even when the text did not compile, and a `404` to the `update deployment` after a create is a failure ([opentide#4345](https://github.com/opentidehq/opentide/issues/4345)). Schema id unchanged. |
+| 1.10 | 2026-12-23 | [Exclusions](#exclusions): inline, `not` lines at the end of `events` ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |

@@ -2,6 +2,256 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## exclusions 1.0
+
+- New spec [specs/exclusions.md](specs/exclusions.md) from accepted [RFC 0025](rfcs/0025-exclusions-on-every-platform.md): one entry shape with five case-insensitive operators, in the rule's platform block or in `.opentide/configurations/exclusions.toml` (`exclusions.policy::1.0`), compiled per platform, with an end that deploy enforces and a nightly hygiene job that redeploys for it. What was applied is recorded in `.opentide/states/exclusions/<uuid>.json` (`exclusions.state::1.0`, [schema](schemas/exclusions.state.1.0.schema.json)). There is no exclusion object: the `specs/objects/exclusion-1.0.md` of [specifications#120](https://github.com/opentidehq/specifications/issues/120) is not added.
+- **Breaking for Sentinel and Defender rules that set `exclusions`.** The form `query`, `reason`, `tenant`, `let` is no longer read: it is `exclusion_invalid`, and `opentide migrate --exclusions-owner <team> --exclusions-expire-in <n>d` rewrites it. An entry has a `name` and an `owner`, and an `expires` when it is scoped to tenants.
+- Fixtures under [fixtures/exclusions/](fixtures/exclusions/), checked in CI by `scripts/exclusion_fixtures.py`: compiled goldens for the fourteen platforms, a case per code, records.
+
+## platform-sentinel 1.8
+
+- **Breaking.** `exclusions[]` takes the shared entry; the old form is `exclusion_invalid` ([exclusions 1.0](specs/exclusions.md), [specs/platforms/sentinel-1.0.md](specs/platforms/sentinel-1.0.md)).
+
+## platform-microsoft-defender 1.12
+
+- **Breaking.** `exclusions[]` takes the shared entry; the old form is `exclusion_invalid` ([exclusions 1.0](specs/exclusions.md), [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md)).
+
+## platform-defender-for-endpoint 1.5
+
+- `exclusions[]` no longer refers to Sentinel. No behaviour ([exclusions 1.0](specs/exclusions.md), [specs/platforms/defender-for-endpoint-1.0.md](specs/platforms/defender-for-endpoint-1.0.md)).
+
+## platform-splunk 1.9
+
+- **Exclusions** section: inline, one `search NOT (…)` stage ([exclusions 1.0](specs/exclusions.md), [specs/platforms/splunk-1.0.md](specs/platforms/splunk-1.0.md)).
+
+## platform-splunk 2.1
+
+- **Exclusions** section in [splunk-2.0](specs/platforms/splunk-2.0.md#exclusions): inline, the same `search NOT (…)` stage as 1.0, and the one exception to "the block alone decides". `schema_id` unchanged ([exclusions 1.0](specs/exclusions.md), [RFC 0030](rfcs/0030-splunk-2.0-saved-searches.md)).
+
+## rule 2.0
+
+- `exclusions` is a field of the [platform block envelope](specs/objects/rule-2.0.md#platform-block), so `rule.detection.<platform>.exclusions` is accepted. Amended before any release registers it ([exclusions 1.0](specs/exclusions.md)).
+
+## platform-sentinel-one 1.9
+
+- **Exclusions** section: inline, a negated group in every query ([exclusions 1.0](specs/exclusions.md), [specs/platforms/sentinel-one-1.0.md](specs/platforms/sentinel-one-1.0.md)).
+
+## platform-crowdstrike 1.7
+
+- **Exclusions** section: inline, one negated group after the filter ([exclusions 1.0](specs/exclusions.md), [specs/platforms/crowdstrike-1.0.md](specs/platforms/crowdstrike-1.0.md)).
+
+## platform-carbon-black-cloud 1.11
+
+- **Exclusions** section: inline for numbers and booleans; string operators and `cidr` unsupported until verified ([exclusions 1.0](specs/exclusions.md), [specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md)).
+
+## platform-harfanglab 1.29
+
+- **Exclusions** section: inline in the Sigma document; a YARA file takes none ([exclusions 1.0](specs/exclusions.md), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md)).
+
+## platform-elastic 1.10
+
+- **Exclusions** section: inline: one negated filter of the rule, or ES|QL; not Kibana exception items ([exclusions 1.0](specs/exclusions.md), [specs/platforms/elastic-1.0.md](specs/platforms/elastic-1.0.md)).
+
+## platform-graylog 1.10
+
+- **Exclusions** section: inline, a negated group with case-insensitive regular expressions ([exclusions 1.0](specs/exclusions.md), [specs/platforms/graylog-1.0.md](specs/platforms/graylog-1.0.md)).
+
+## platform-exabeam 1.5
+
+- **Exclusions** section: inline, a negated group in every sequence ([exclusions 1.0](specs/exclusions.md), [specs/platforms/exabeam-1.0.md](specs/platforms/exabeam-1.0.md)).
+
+## platform-google-secops 1.10
+
+- **Exclusions** section: inline, `not` lines at the end of `events` ([exclusions 1.0](specs/exclusions.md), [specs/platforms/google-secops-1.0.md](specs/platforms/google-secops-1.0.md)).
+
+## platform-datadog 1.7
+
+- **Exclusions** section: inline, a negated group in every query; string values with letters are refused ([exclusions 1.0](specs/exclusions.md), [specs/platforms/datadog-1.0.md](specs/platforms/datadog-1.0.md)).
+
+## platform-sysdig 1.27
+
+- **Exclusions** section: native: Falco exceptions of the rule, for numbers, booleans and networks; string operators unsupported until verified ([exclusions 1.0](specs/exclusions.md), [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md)).
+
+## platform-bitdefender 1.9
+
+- **Exclusions** section: unsupported ([exclusions 1.0](specs/exclusions.md), [specs/platforms/bitdefender-1.0.md](specs/platforms/bitdefender-1.0.md)).
+
+## platforms 1.33
+
+- `exclusions` in the shared block, the **Exclusions** column in the matrix ([exclusions 1.0](specs/exclusions.md), [specs/platforms/index.md](specs/platforms/index.md)).
+
+## configuration 1.9
+
+- `exclusions.toml` joins the overridable files; the hygiene job's options ([exclusions 1.0](specs/exclusions.md), [specs/configuration.md](specs/configuration.md)).
+
+## workspace 1.21
+
+- The exclusions hygiene job; `.opentide/states/exclusions/` ([exclusions 1.0](specs/exclusions.md), [specs/workspace.md](specs/workspace.md)).
+
+## modifiers 1.3
+
+- A modifier cannot edit `exclusions` ([exclusions 1.0](specs/exclusions.md), [specs/modifiers.md](specs/modifiers.md)).
+
+## deployment 1.19
+
+- Exclusions: the run's date, selection by change, failure, output, the re-arm ([exclusions 1.0](specs/exclusions.md), [specs/deployment.md](specs/deployment.md)).
+
+## deployment-state 1.37
+
+- The applied-exclusions state, `exclusion_state_unreadable` ([exclusions 1.0](specs/exclusions.md), [specs/deployment-state.md](specs/deployment-state.md)).
+
+## drift 1.22
+
+- The expectation compiles exclusions on the run's date; the note `exclusion_expired` ([exclusions 1.0](specs/exclusions.md), [specs/drift.md](specs/drift.md)).
+
+## validation 1.53
+
+- The sixteen `exclusion_*` codes; `--strict` never fails on a date ([exclusions 1.0](specs/exclusions.md), [specs/validation.md](specs/validation.md)).
+
+## sharing 1.5
+
+- Exclusions scoped to tenants are removed from a shared rule; `exclusions.toml` is never exported ([exclusions 1.0](specs/exclusions.md), [specs/sharing.md](specs/sharing.md)).
+
+## platform-carbon-black-cloud 1.10
+
+- Erratum, pull-request staging (opentidehq/opentide#4566): tenants of one organization (equal console `url` and `org_key`) share retire's org-wide search, so the `RELEASE`-tenant guard is read across them: retire never deletes an IOC id the tip deploys on any `RELEASE` tenant of the organization, and leaves it before any read. This closes a retire that deleted production's report and the permanent two-holder failure. New error `carbon_black_tenant_watchlist_shared` (validation and deploy): a block resolving to one watchlist on two tenants of one organization. A watchlist of only dangling ids, and one unreadable report in the organization, are stated to fail every retire there until fixed ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md#tenants-of-one-organization)).
+
+## objective 2.0
+
+- **A draft again** ([specifications#312](https://github.com/opentidehq/specifications/issues/312)): more changes to the objective model are wanted in the same major revision. No release registers it, so no file is affected. The rename to `requirements`, the UUIDs, `reuse` and coverage stay, and `rule::2.0` relies only on those. `objective::1.1` is the newest revision to write.
+- **Breaking, new revision:** `objective::2.0` ([specs/objects/objective-2.0.md](specs/objects/objective-2.0.md), decided with accepted [RFC 0040](rfcs/0040-query-contracts.md), [specifications#307](https://github.com/opentidehq/specifications/issues/307)). `objective.signals` is `objective.requirements`: an entry is something to build, and a signal is the alert it raises. `severity` and `entities` move under a requirement's `signal`, and `data.requirements` is `data.description`. UUIDs, `reuse`, `parent`, composition and coverage are unchanged, entries of every revision reuse each other, and `objective::1.x` stays normative. No opentide release registers it yet.
+- Fixtures: valid, invalid and `migration/objective-2.0/`, checked by `scripts/test_objective_2_0.py`, which also migrates the workspaces of `cross-object/signal-reuse/`.
+
+## rule 2.0
+
+- **Breaking, before any release registers it:** `rule.signals` is `rule.requirements`, `rule_signal_duplicate` is `rule_requirement_duplicate`, and `signal_covered_by_objective` is `requirement_covered_by_objective` ([specs/objects/rule-2.0.md](specs/objects/rule-2.0.md#what-the-rule-implements)). `cross-object/rule-2.0-signals/` is `cross-object/rule-2.0-requirements/`.
+
+## validation 1.52
+
+- The [requirement binding codes](specs/validation.md#requirement-bindings-objective20) of `objective::2.0`.
+
+## metaschema-keywords 1.7
+
+- The `requirement` model vocabulary that `reuse` binds on `objective::2.0`.
+
+## contracts 1.0
+
+- New: the contract language, in which a rule states what its queries must detect ([RFC 0040](rfcs/0040-query-contracts.md), accepted, [specs/contracts.md](specs/contracts.md), [specifications#302](https://github.com/opentidehq/specifications/issues/302)): the shape of `rule.contract`, values and formulas in Verus's syntax, the standard library, what an obligation means, assertions and labels inside a query, context, summaries and assumptions, verdicts, and proof hints. Fixtures in `fixtures/contracts/`, read by `scripts/contract_syntax.py`. No released schema accepts `rule.contract`: it comes with `rule::2.1`, after the semantics and the checker ([specifications#303](https://github.com/opentidehq/specifications/issues/303), [#304](https://github.com/opentidehq/specifications/issues/304), [#305](https://github.com/opentidehq/specifications/issues/305)).
+
+## platform-splunk 2.0
+
+- A second revision of the Splunk block, `platform::splunk::2.0`, beside 1.0 ([specs/platforms/splunk-2.0.md](specs/platforms/splunk-2.0.md), [RFC 0030](rfcs/0030-splunk-2.0-saved-searches.md), accepted, [specifications#151](https://github.com/opentidehq/specifications/issues/151)). 1.0 stays normative, and a block without `schema` is still 1.0: no existing block, tenant or modifier changes meaning.
+- Each field sets one saved-search setting as written, an owned setting the block leaves out is sent at Splunk's default, and no tenant setting changes a value. The rule's UUID, in `action.opentide.param.rule_id`, finds its saved search.
+- A catalog of Splunk's alert actions, extended per workspace with `[actions.<name>]` in `splunk.toml`, and `splunk_*` codes for what Splunk accepts silently.
+- Enterprise Security's event-based detections. The finding-based type is reserved and refused, because no source confirms its settings.
+- Fixtures `fixtures/platforms/splunk-2.0*`, with request goldens that `scripts/splunk_saved_search.py` derives and `scripts/test_platform_splunk.py` checks.
+
+## platform-splunk 1.8
+
+- Errata, the text now says what opentide does ([specs/platforms/splunk-1.0.md](specs/platforms/splunk-1.0.md)): the flat `splunk::2.x` keys and the bare identifiers are refused; `correlation_search` unset follows `enterprise_security`; `alert.managedBy` is sent empty; the block's `name` is not read. `fixtures/platforms/splunk-legacy.yaml` is now `fixtures/invalid/rule-splunk-legacy.yaml`.
+
+## versioning 1.4
+
+- [Platform block revisions](specs/versioning.md#platform-block-revisions): two live revisions of one platform block, chosen by the block's `schema`.
+
+## modifiers 1.2
+
+- `conditions.schema`: the block revision a modifier holds for, the platform's default when absent ([specs/modifiers.md](specs/modifiers.md#guard-conditions)).
+
+## configuration 1.8
+
+- `[actions.<name>]` and the tenant's `setup.version` in `platforms/splunk.toml` ([specs/configuration.md](specs/configuration.md#splunk)).
+
+## validation 1.51
+
+- The Splunk 2.0 codes and advisories; an advisory may be `info` ([specs/validation.md](specs/validation.md#splunk-20-blocks)).
+
+## platforms 1.32
+
+- Splunk's rows name both revisions ([specs/platforms/index.md](specs/platforms/index.md)).
+
+## deployment 1.18
+
+- Retiring a deleted rule with a 2.0 Splunk block ([specs/deployment.md](specs/deployment.md#retiring-deleted-rules)).
+
+## drift 1.21
+
+- The read-back of a 2.0 Splunk block ([specs/drift.md](specs/drift.md)).
+
+## backtest 1.14
+
+- The fields of a 2.0 Splunk block ([specs/backtest.md](specs/backtest.md)).
+
+## rule 1.0, rule 1.1
+
+- `configurations.splunk` takes `platform::splunk::2.0` ([specs/objects/rule-1.1.md](specs/objects/rule-1.1.md)).
+
+## rule 2.0
+
+- **Breaking, new revision:** `rule::2.0` ([specs/objects/rule-2.0.md](specs/objects/rule-2.0.md), [RFC 0012](rfcs/0012-rule-document-shape.md) accepted, [#24](https://github.com/opentidehq/specifications/issues/24)). A rule's content is in one `rule` block: `description`, `signals` (several objectives and signals), `mitre_attack`, `fidelity`, `analysis`, and `detection.<platform>` for the platform blocks, each with its own `status` and `alert_severity`. `configurations` and `platforms` are refused (`rule_legacy_key`). Platform block schemas are unchanged. No opentide release registers it yet.
+- `rule::1.0` and `rule::1.1` are unchanged, stay normative and are not deprecated.
+- Pins: `["rule::2.0"]` in `schemas/pins/rule.toml`. opentide's `cargo xtask vocab sync --check` fails until its bundled pins are synced.
+- Fixtures: valid, invalid, `cross-object/rule-2.0-signals/`, `migration/rule-2.0/` and `rendering/`, checked by `scripts/test_rfc_0012.py`.
+
+## versioning 1.3
+
+- A revision is fixed by the first release that registers it, and may be amended in place before; version-neutral readers; findings, edits and promotion use the paths of the file's own revision; superseded is not deprecated ([specs/versioning.md](specs/versioning.md), [RFC 0012](rfcs/0012-rule-document-shape.md)).
+
+## platforms 1.31
+
+- [Where a rule revision puts each field](specs/platforms/index.md#where-a-rule-revision-puts-each-field): the 1.x paths the specs name, and what each is on `rule::2.0`. Schema ids unchanged.
+
+## validation 1.50
+
+- The [`rule::2.0` codes](specs/validation.md#rule-document-shape-rule20) and their fixtures.
+
+## metadata 1.4, metaschema-keywords 1.6, modifiers 1.1, sharing 1.4
+
+- `rule::2.0` documents: the `uuid` rule and `metadata.reviewed` ([specs/metadata.md](specs/metadata.md)); a `*` segment in pin paths ([specs/metaschema-keywords.md](specs/metaschema-keywords.md)); `alert_severity` is protected from modifiers ([specs/modifiers.md](specs/modifiers.md)); `rule_statuses` reads the enabled blocks only ([specs/sharing.md](specs/sharing.md)), and the MISP connector takes one relation per entry of `rule.signals` ([specs/sharing/misp-1.0.md](specs/sharing/misp-1.0.md)).
+
+## release 1.0 (draft)
+
+- New draft spec [release](specs/release.md) ([RFC 0039](rfcs/0039-environments-and-reconciled-releases.md), draft): ordered `[[environments]]` (`on = "pull_request"` or `"default_branch"`) replace `[[statuses]]`, strategies and `[promotion]`; each tenant belongs to one `environment`; a `rule::1.2` block carries `release` (the last environment it reaches, default the last) and `active` in place of `status`; `opentide deploy --environment <name>` reconciles the environment's desired state with per-tenant deployment records (`deployment.state::2.0`, a digest of what was sent, for every platform), so deletion is absence and `--strategy`, `--all`, `--prune`, the deprecated flags and promotion go. `[legacy_statuses]` keeps `rule::1.0`/`1.1` readable; `opentide migrate release` converts a workspace. Breaking on acceptance; nothing normative changes now.
+
+## deployment 1.17
+
+- Summary and Relationships point to the draft [release](specs/release.md) spec of [RFC 0039](rfcs/0039-environments-and-reconciled-releases.md). No change to the requirements.
+
+## validation 1.49
+
+- A `system: sentinel_one` hunt is checked offline, under the `search` profile of [s1ql-1.4](specs/languages/s1ql-1.0.md) ([opentidehq/opentide#4106](https://github.com/opentidehq/opentide/issues/4106)), and its 12 pipeline codes join [language diagnostics](specs/validation.md#language-diagnostics). All are errors: a hunt that passed because nothing checked it can now fail the `queries` check. No constraint code is added.
+
+## s1ql 1.4
+
+- The `search` profile, [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) ([opentidehq/opentide#4106](https://github.com/opentidehq/opentide/issues/4106), the follow-up of [RFC 0035](rfcs/0035-sentinelone-s1ql-language.md#follow-up)): a SentinelOne hunt is the filter of a rule, which may be empty, and `| command` stages (PowerQuery). The spec adds the grammar of the pipeline, a catalogue of the commands, a kind for each function (scalar, aggregate, window, array), and where each existing code applies in a hunt.
+- 12 codes, errors under `search` only (39 stable `s1ql_*` diagnostics): `s1ql_unknown_command`, `s1ql_sort_direction`, `s1ql_columns_star`, `s1ql_command_position`, `s1ql_duplicate_let`, `s1ql_ambiguous_hyphen`, `s1ql_named_subquery`, `s1ql_first_last_without_sort`, `s1ql_nolimit_subquery`, `s1ql_dot_quote`, `s1ql_presence_in_expression` and `s1ql_subquery_position`. Each is a form SentinelOne's linter or a live case shows refused; a form its references are silent about is accepted.
+- The oracle compares the pipeline rules of `pq_lint.py`, and reads SentinelOne's 130 live cases: 26 of the 37 a tenant refused are errors, and 11, which depend on a stage's columns or a tenant's tables, or have no linter rule, are listed exceptions.
+- Replaced: "a hunt is not S1QL and MUST NOT be checked with this language". The `rule` profile does not change. Additive, so the file keeps its name and the schema id stays null. The link to the live cases is corrected.
+
+## platform-sentinel-one 1.8
+
+- [Query validation](specs/platforms/sentinel-one-1.0.md#query-validation): a `system: sentinel_one` hunt is checked offline under the `search` profile, never under `rule`. The block does not change.
+
+## platforms 1.30
+
+- The SentinelOne note of the capability matrix says a hunt is checked offline ([specs/platforms/index.md](specs/platforms/index.md)).
+
+## rule 1.0 and rule 1.1
+
+- History row, `schema_id` unchanged: a `searches[]` entry with `system: sentinel_one` is checked offline, as [S1QL](specs/languages/s1ql-1.0.md) under the `search` profile.
+
+## validation 1.48
+
+- The S1QL OCSF value hint `s1ql_ocsf_value` joins [language diagnostics](specs/validation.md#language-diagnostics) ([s1ql-1.3](specs/languages/s1ql-1.0.md), [opentidehq/opentide#4191](https://github.com/opentidehq/opentide/issues/4191)). It is a hint: it never fails a run. No constraint code is added.
+
+## s1ql 1.3
+
+- An OCSF value hint, [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) ([opentidehq/opentide#4191](https://github.com/opentidehq/opentide/issues/4191), part of [opentidehq/opentide#4128](https://github.com/opentidehq/opentide/issues/4128)): `s1ql_ocsf_value` (27 stable `s1ql_*` diagnostics), a hint for a literal compared by `=`, `==`, `!=`, `in` or `in:anycase` with an OCSF id attribute (`severity_id`, `class_uid`, `actor.user.type_id`) that no event class's enum holds. A quoted number is the number; the caption of one number has that number suggested (`severity_id = 'High'` suggests `4`). The uids of an extension the OCSF catalogue does not hold (SentinelOne's alerts, `class_uid = 99602001`) and the name attributes (`class_name`, `severity`) are not checked. The OCSF catalogue holds the enums. Additive, so the file keeps its name and the schema id stays null.
+
+## deployment-state 1.36
+
+- Erratum: a recorded rule that the vendor answers not found counts as gone only when the tenant's listing does not hold its id. A listing that still holds it fails the rule (`<platform>_rule_lookup_failed`) and keeps the binding, on every platform that adopts, instead of creating or adopting a second rule beside it ([opentide#4507](https://github.com/opentidehq/opentide/issues/4507), [specs/deployment-state.md](specs/deployment-state.md#adoption)).
+
 ## mir 1.0
 
 - New: the detection MIR, one small language that every detection query lowers to ([RFC 0045](rfcs/0045-detection-mir.md), [specs/mir.md](specs/mir.md)): values and traces, three-valued predicates, 22 plan nodes, the alert level, open values and boxes for what is not known, and provenance, lineage and position as three readings every consumer shares. Schema [`mir.1.0.schema.json`](schemas/mir.1.0.schema.json), fixtures in `fixtures/mir/`, and a reference evaluator, `scripts/mir_reference.py`. No rule file changes.
@@ -45,6 +295,10 @@ Per-spec change history. Breaking changes require a new spec file version and an
 ## platform-microsoft-defender 1.11
 
 - Erratum (opentidehq/opentide#4435, #4436): a `404` is the rule missing only when its body is JSON whose `error.message` contains the rule id and not `/<id>`, case-insensitively; a route `404` echoing the path, or an HTML or non-JSON body, never is. The `DISABLEMENT` read and `PATCH` use the same test, and any other `404` there fails with the new `microsoft_defender_route_not_found` ([specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md)).
+
+## language-sigma 1.7
+
+- [`sigma_modifier_combination`](specs/languages/sigma-1.0.md) names every modifier that takes a string, with a number, a boolean, or a null: `cidr: 10`, `contains: null` ([opentidehq/opentide#4529](https://github.com/opentidehq/opentide/issues/4529)). The value modifiers table already said so. No code is added.
 
 ## vocabulary-format 1.2, vocabulary-catalog 1.1, metaschema-keywords 1.5, versioning 1.2 (RFC 0009)
 

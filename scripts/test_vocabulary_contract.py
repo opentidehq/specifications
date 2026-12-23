@@ -330,7 +330,14 @@ class IndexTests(TreeCase):
         scoped = {f for fields in bindings.values() for f, b in fields.items() if b["scoped"]}
         self.assertEqual(
             scoped,
-            {"threat.actors.name", "threat.chaining", "threat.surface", "objective.signals.entities"},
+            {
+                "threat.actors.name",
+                "threat.chaining",
+                "threat.surface",
+                "objective.signals.entities",
+                "objective.requirements.signal.entities",
+                "rule.analysis.steps.searches.parameters.*",
+            },
         )
 
     def test_a_missing_or_stale_index_fails(self) -> None:

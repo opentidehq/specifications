@@ -1,6 +1,6 @@
 ---
 spec: platform-graylog
-version: "1.9"
+version: "1.10"
 schema_id: platform::graylog::1.0
 status: normative
 supersedes: null
@@ -230,6 +230,18 @@ then
   set_field("command_line_lc", lowercase(to_string($message.CommandLine)));
 end
 ```
+
+### Exclusions
+
+The entry, the file, the dates and the codes are in [exclusions](../exclusions.md). This section is what the platform adds.
+
+- **Mode:** inline.
+- **Target:** Graylog search syntax, around `query`: `(<query>) AND NOT ((E1) OR (E2))`.
+- **Operators:** `is`, `contains`, `starts_with`, `ends_with`. A string field is a keyword compared with case and the syntax has no flag ([Query dialect](#query-dialect)), so a value compiles to a regular expression with both cases of each letter (`source:/[sS][vV][cC]_.*/`). Refused with `exclusion_operator_unsupported`: `cidr`; the analysed fields `message` and `full_message`; an expression longer than 1,000 characters, the default limit of the search back end ([regexp query](https://www.elastic.co/docs/reference/query-languages/query-dsl/query-dsl-regexp-query)); a letter whose other case is not one letter.
+- **`cidr` (unverified):** Graylog's documentation states no network syntax, and community answers tie it to a custom `ip` mapping. Probe: `source_ip:"10.20.0.0/24"` on a default index set.
+- **Missing fields:** a message without the field does not match the term, so `NOT` keeps it.
+- **`raw`:** an expression that is removed (`source_ip:[10.20.0.0 TO 10.20.0.255]`).
+- **Goldens:** [graylog.yaml](../../fixtures/exclusions/compiled/graylog.yaml).
 
 ### Versions
 
@@ -583,3 +595,4 @@ Fixtures:
 | 1.7 | 2026-12-21 | Pull-request staging ([RFC 0041](../../rfcs/0041-pull-request-staging.md), [opentide#4228](https://github.com/opentidehq/opentide/issues/4228)): a rule with no binding is looked up by its marker before a create, in every run: the `opentide.<uuid>` tag on 7.2 and later, a new last description paragraph `opentide: <uuid>` before 7.2 (the 6.3, 7.0, and 7.1 create goldens change, four files; the 7.2 goldens do not). One cached listing of `GET /api/events/definitions/paginated` per tenant per run, exact client-side re-check. New codes `graylog_rule_adopted`, `graylog_rule_duplicated`, `graylog_rule_lookup_failed`. `graylog_create_unconfirmed` is kept and settled by the next run's lookup. Review round: the marker tag is first in the 7.2 tags (so the 64-tag cut cannot drop it; the three 7.2 goldens change); 7.2 and later accept the tag or the description line; the listing is unfiltered, matches are exact with the written case, and a candidate bound to another rule is excluded; paging ends on `total`, a shortfall is `graylog_rule_lookup_failed`; retire never writes a shard; a binding whose definition is not found is looked up in every run. The inflight id record and `opentide deploy retire-staging` delete. Replaces "deploy never lists, never rediscovers". Second and third review rounds: `retire-staging` never writes a shard and deletes a binding whose list empties (no open or merged change holds it) after an ownership check (no shard, and no OTHER record's binding or `displaced`/`duplicates` entry, binds the id, and the rule read back carries this rule's marker; not found counts as deleted) and, on a tenant that accepts `RELEASE`, a release guard (it never deletes a rule the fetched default-branch tip holds that targets this platform and tenant); a binding that fails either check is removed and the rule left, logged `staging_retired` as left, and `staging_retire_failed` is only for a refused delete or an unreadable answer; a binding that still lists a merged change is kept; `staging_cleanup` deletes `displaced` and `duplicates` entries the same way (for `displaced` the marker requirement is skipped, the shard having proved ownership); lookups exclude ids listed in any record's `displaced` or `duplicates`. Schema id unchanged. |
 | 1.8 | 2026-12-23 | Erratum, the lookup's listing ([opentide#4417](https://github.com/opentidehq/opentide/issues/4417)): the definitions are read from `elements` and the count from `pagination.total`, never the top-level `total` (`0` on 6.3.5); the listing is whole when the distinct definitions reach the largest total a page gave; an answer without `count` is no longer a failed lookup, since the definitions themselves are counted. A `401` to the listing stops the tenant, as before. What is verified on 6.3.5 and 7.2.2 is said, and what a token of fewer permissions is answered is under "Not verified". Schema id unchanged. |
 | 1.9 | 2026-12-23 | A token that may not read every definition ([opentide#4472](https://github.com/opentidehq/opentide/issues/4472)): Graylog leaves the definitions it may not read out of the listing and its total, so a rule could be created twice. Before the listing, deploy reads an id no definition has, and only Graylog's own `404` lets the lookup go on; any other answer is `graylog_rule_lookup_failed`. `doctor --live` makes the same read in place of the listing. `eventdefinitions:read` must be held on every definition. Schema id unchanged. |
+| 1.10 | 2026-12-23 | [Exclusions](#exclusions): inline, a negated group with case-insensitive regular expressions ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |

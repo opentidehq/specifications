@@ -1,0 +1,27 @@
+# Notes in a query's comments, and a hint for the loop at a label.
+rule:
+  fidelity:
+    false_positives:
+      - name: build agents
+        when: |
+          !present(e.user.name) || e.user.name.starts_with("svc-build")
+  contract:
+    spec:
+      failed(e): e is Authentication && e.event.outcome == "failure"
+      burst: window(failed).by(source.ip).within(10m).filter(|w| w.count() >= 20)
+    ensures:
+      - exact(burst)
+    proof:
+      by:
+        exact(burst): |
+          assert(forall|w| burst(w) ==> w.span() <= 10m);
+      invariants:
+        counted: s.fails == s.rows.len()
+  detection:
+    microsoft_defender:
+      query: |
+        DeviceLogonEvents
+        | where ActionType == "LogonFailed"
+        | where AccountName !startswith "svc-build"   // @tuning: build agents
+        | summarize fails = count() by RemoteIP, bin(Timestamp, 10m)   // @label: counted
+        | where fails >= 20   // @assert: rows.all(|r| r.fails >= 20)

@@ -1,0 +1,25 @@
+name: Security log cleared
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000225
+  schema: rule::2.0
+  version: 1
+  created: "2026-12-23"
+  modified: "2026-12-23"
+  tlp: clear
+  author: Detection Engineering
+rule:
+  description: The Windows security log was cleared.
+  fidelity:
+    false_positives:
+      - name: Log rotation
+  analysis:
+    steps:
+      - question: Who cleared it?
+      - question: Who cleared it?
+        guide: Read the account of the event.
+        verdicts: {}
+      - question: Was it planned?
+        guide: Look for a change ticket.
+        verdicts:
+          benign: A ticket names the host.
+        false_positive: Planned change

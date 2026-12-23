@@ -1,0 +1,15 @@
+# A waiver with no end, an assumption with no source, and a key that does not exist.
+rule:
+  contract:
+    assume:
+      - of: flagged
+        holds: result
+        reason: The model is usually right.
+    ensures: exact(shell)
+    accept:
+      - obligation: alert provenance
+        platform: sentinel
+        verdict: bounded
+        reason: No fold for the node yet.
+        owner: detection-engineering
+    tests: []

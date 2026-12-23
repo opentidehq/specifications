@@ -1,0 +1,88 @@
+name: LSASS memory read by an unsigned process
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000201
+  schema: rule::2.0
+  version: 3
+  created: "2026-01-12"
+  modified: "2026-11-20"
+  reviewed: "2026-11-20"
+  tlp: amber
+  contributors: [Detection Engineering]
+references:
+  public:
+    1: https://attack.mitre.org/techniques/T1003/001/
+rule:
+  description: |
+    An unsigned process opens a handle to lsass.exe with VM_READ access.
+  requirements:
+    - 00000000-0000-4000-8099-000000000001
+  mitre_attack: [T1003.001]
+  fidelity:
+    false_positives:
+      - name: Backup and endpoint agents
+        description: Backup software and some EDR agents read LSASS memory on a schedule.
+        frequency: common
+        identify: The process is signed by the vendor and runs from its install directory.
+        tuning: Excluded per tenant by signer.
+    blind_spots:
+      - name: Access through a signed vulnerable driver
+        description: A kernel driver reads LSASS memory without opening a process handle.
+        kind: evasion
+        mitigations: [Execution Prevention]
+  analysis:
+    responders: soc-l2
+    playbook: https://playbooks.example.org/credential-theft
+    summary: |
+      A process read LSASS memory. Most alerts are backup or EDR agents: rule those out first.
+    steps:
+      - question: Is the reading process a known agent?
+        guide: Check who signed the process and where it runs from.
+        searches:
+          - name: Signer and path of the reader
+            platform: microsoft_defender
+            parameters:
+              device: Host::Hostname
+              process: Host::Process
+            window: { before: PT1H, after: PT15M }
+            query: |
+              DeviceProcessEvents
+              | where DeviceName == {{device}} and FileName == {{process}}
+              | project Timestamp, FolderPath, ProcessVersionInfoCompanyName, InitiatingProcessFileName
+        verdicts:
+          benign: Signed by a backup or EDR vendor, running from its install directory.
+          malicious: Unsigned, or running from a user-writable path.
+        false_positive: Backup and endpoint agents
+      - question: Did the same binary run on other hosts?
+        searches:
+          - name: Same binary elsewhere
+            platform: microsoft_defender
+            parameters:
+              sha256: Host::File Hash
+            window: { before: P7D }
+            query: |
+              DeviceProcessEvents
+              | where SHA256 == {{sha256}}
+              | summarize count() by DeviceName
+        verdicts:
+          suspicious: Other hosts ran it in the last week.
+  detection:
+    sentinel:
+      enabled: true
+      status: STAGING
+      alert_severity: High
+      query: |
+        DeviceEvents
+        | where ActionType == "OpenProcessApiCall"
+        | where FileName =~ "lsass.exe"
+      scheduling:
+        frequency: PT1H
+        lookback: PT2H
+      alert:
+        title: LSASS memory read
+        suppression: false
+    splunk:
+      enabled: true
+      status: DEVELOPMENT
+      alert_severity: Medium
+      query: |
+        index=edr EventCode=10 TargetImage="*lsass.exe"
