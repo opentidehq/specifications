@@ -32,7 +32,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Vocabulary catalog | 1.1 | — | normative | [specs/vocabularies/catalog.md](specs/vocabularies/catalog.md) |
 | Deployment lifecycle | 1.18 | — | normative | [specs/deployment.md](specs/deployment.md) |
 | Release management (RFC 0039) | 1.0 | `deployment.state::2.0` | draft | [specs/release.md](specs/release.md) |
-| Deployment state | 1.36 | `deployment.state::1.0` | normative | [specs/deployment-state.md](specs/deployment-state.md) |
+| Deployment state | 1.38 | `deployment.state::1.0` | normative | [specs/deployment-state.md](specs/deployment-state.md) |
 | Drift detection | 1.21 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |
 | Backtesting and alert budgets | 1.14 | `backtest.policy::1.0` | normative | [specs/backtest.md](specs/backtest.md) |
 | Detection MIR | 1.0 | `mir::1.0` | normative | [specs/mir.md](specs/mir.md) |
@@ -50,7 +50,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | CrowdStrike platform | 1.6 | `platform::crowdstrike::1.0` | normative | [specs/platforms/crowdstrike-1.0.md](specs/platforms/crowdstrike-1.0.md) |
 | HarfangLab platform | 1.28 | `platform::harfanglab::1.0` | normative | [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md) |
 | Elastic Security platform | 1.9 | `platform::elastic::1.0` | normative | [specs/platforms/elastic-1.0.md](specs/platforms/elastic-1.0.md) |
-| Sysdig Secure platform | 1.26 | `platform::sysdig::1.1` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |
+| Sysdig Secure platform | 1.28 | `platform::sysdig::1.1` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |
 | Sysdig Falco definitions | 1.3 | `sysdig.falco::1.0` | normative | [specs/platforms/sysdig-falco-1.0.md](specs/platforms/sysdig-falco-1.0.md) |
 | Sysdig Secure platform (replaced) | 1.4 | `platform::sysdig::1.0` | deprecated | [specs/platforms/sysdig-1.0.md](specs/platforms/sysdig-1.0.md) |
 | Bitdefender GravityZone platform | 1.8 | `platform::bitdefender::1.0` | normative | [specs/platforms/bitdefender-1.0.md](specs/platforms/bitdefender-1.0.md) |
