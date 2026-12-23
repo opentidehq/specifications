@@ -2,13 +2,24 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
-## platform-harfanglab 1.34, language-sigma 1.13
+## platform-harfanglab 1.35, language-sigma 1.13
 
-- The [Sigma catalogue](specs/platforms/harfanglab-1.0.md#sigma-catalogue) is what a HarfangLab 6.3.25 tenant's compiler accepts, recorded on 2026-12-23 by dry-run compiles of 898 candidate names (opentidehq/opentide#4197 to #4200): 93 (product, category) pairs, 11,127 field entries, and 15 [field families](specs/platforms/harfanglab-1.0.md#field-families) whose members are listed.
-- Added: the 11 ETW Threat Intelligence categories (#4197); the categories HarfangLab's documentation does not list but its stock rules or its API's list of log sources name, marked *undocumented* (#4200); the fields of every category, the 7 that 1.12 added with none among them.
+- The [Sigma catalogue](specs/platforms/harfanglab-1.0.md#sigma-catalogue) is what a HarfangLab 6.3.25 tenant's compiler accepts, recorded on 2026-12-23 by dry-run compiles of 898 candidate names (opentidehq/opentide#4197 to #4200): 93 (product, category) pairs, 11,127 field entries, and 16 [field families](specs/platforms/harfanglab-1.0.md#field-families) whose members are listed.
+- Added: the 11 ETW Threat Intelligence categories (#4197); the categories HarfangLab's documentation does not list but its stock rules or its API's list of log sources name, marked *undocumented* (#4200); the fields of every category, the 7 that 1.12 added with none among them. `eventlog` takes [the eventlog family](specs/platforms/harfanglab-1.0.md#the-eventlog-family).
 - The 5 families by prefix (`Process`, `ProcessParent`, `ProcessGrandparent`, `Session`, `Agent`) become `agent`, `session`, and a process family per product, on the categories the tenant gives them; eight Windows categories take no process family, and a name that only starts like a member is no longer a field (#4198).
-- Removed: the seven `eventlog` fields the tenant refuses, `Computer`, `Keywords`, `Level`, `Message`, `Opcode`, `Provider`, `Task` (#4199).
 - An unknown field or category stays a warning; [sigma-1.0](specs/languages/sigma-1.0.md) 1.13 updates its counts.
+
+## platform-harfanglab 1.32
+
+- [Services](specs/platforms/harfanglab-1.0.md#services) and [event data fields](specs/platforms/harfanglab-1.0.md#event-data-fields) from a HarfangLab 6.3.25 tenant ([opentidehq/opentide#4205](https://github.com/opentidehq/opentide/issues/4205)): the eight services of `product: windows` (`application`, `security`, `system`, `powershell`, `powershell-classic`, `defender`, `terminalservices-remoteconnectionmanager`, `terminalservices-localsessionmanager`); `windefend`, which the tenant refuses, is gone. A service outside the list is an error (`sigma_unknown_logsource`), and `auditd` and `sysmon`, which the tenant's API lists and the documentation does not, a warning. A service with no category has the `eventlog` family (86 recorded fields and `EventID`; the seven the tenant refuses leave the `eventlog` row), and another field is an error (`sigma_unknown_field`). `event_data.*` and `user_data.*` are fields under a service or `eventlog` only, and an error elsewhere.
+
+## language-sigma 1.11
+
+- The `harfanglab` dialect follows platform-harfanglab 1.32: errors for a service, and for a field under a service alone, that the tenant refuses, and for an `event_data.` or `user_data.` field outside a service and `eventlog` ([opentidehq/opentide#4205](https://github.com/opentidehq/opentide/issues/4205)).
+
+## deployment 1.22, platform-splunk 1.11 and 2.3
+
+- Erratum (opentidehq/opentide#4594): when a deploy verifies its own delete, another copy of the rule that the run left on purpose and reported is not `lingering` ([specs/deployment.md](specs/deployment.md#deploy-verification)). A pull request run that kept production's Splunk saved search, or another open change's, waited out the 30 s window and warned `deploy_unverified`.
 
 ## deployment-state 1.41
 

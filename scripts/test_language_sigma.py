@@ -37,8 +37,8 @@ CODES = {
     "sigma_comparison_decimal": "error (`harfanglab` only)",
     "sigma_aggregation": "error; warning under `harfanglab` for an aggregation other than `count()`",
     "sigma_modifier_unsupported": "error (`harfanglab` only)",
-    "sigma_unknown_logsource": "hint / warning",
-    "sigma_unknown_field": "hint / warning",
+    "sigma_unknown_logsource": "hint / warning; error under `harfanglab` for a service the tenant refuses",
+    "sigma_unknown_field": "hint / warning; error under `harfanglab` for a field the tenant refuses",
     "sigma_unused_identifier": "warning",
     "sigma_all_of_them": "hint",
     "sigma_unknown_attribute": "hint",
@@ -261,7 +261,10 @@ class HarfangLabCatalogueTests(unittest.TestCase):
     def _families(self) -> dict[str, list[str]]:
         section = _section(_read(HARFANGLAB), "#### Field families", "#### Windows")
         rows = re.findall(r"^\| `(\w+)` \| [^|]+ \| (.+) \|$", section, flags=re.MULTILINE)
-        return {name: re.findall(r"`(\w+)`", members) for name, members in rows}
+        families = {name: re.findall(r"`(\w+)`", members) for name, members in rows}
+        # The eventlog family's members are listed in their own section.
+        families["eventlog"] = self._eventlog_family()
+        return families
 
     def _catalogue(self) -> dict[tuple[str, str], list[str]]:
         """Each pair's fields: its row's, then its families' members it does not list."""
@@ -289,7 +292,7 @@ class HarfangLabCatalogueTests(unittest.TestCase):
         self.assertEqual(len(pairs), 93)
         self.assertEqual(sum(len(v) for v in pairs.values()), 11127)
         self.assertEqual(len({f for v in pairs.values() for f in v}), 899)
-        self.assertEqual(len(self._families()), 15)
+        self.assertEqual(len(self._families()), 16)
         for key, fields in pairs.items():
             with self.subTest(pair=key):
                 # Every category has fields, and the agent family's.
@@ -308,10 +311,10 @@ class HarfangLabCatalogueTests(unittest.TestCase):
 
     def test_the_spec_names_the_counts(self) -> None:
         text = _read(HARFANGLAB)
-        self.assertIn("93 pairs, 11,127 field entries, and 15 [field families](#field-families)", text)
-        self.assertIn("3 products, 93 (product, category) pairs, 11,127 field entries, and 15 field families.", text)
+        self.assertIn("93 pairs, 11,127 field entries, and 16 [field families](#field-families)", text)
+        self.assertIn("3 products, 93 (product, category) pairs, 11,127 field entries, and 16 field families.", text)
         spec = _read(SPEC)
-        self.assertIn("93 (product, category) pairs, 11,127 field entries across them, 15 field families with listed members, and 22 modifiers", spec)
+        self.assertIn("93 (product, category) pairs, 11,127 field entries across them, 16 field families with listed members, and 22 modifiers", spec)
 
     def test_modifiers(self) -> None:
         text = _read(HARFANGLAB)
@@ -334,25 +337,40 @@ class HarfangLabCatalogueTests(unittest.TestCase):
             text = _read(path)
             product = re.search(r"product: (\w+)", text).group(1)  # type: ignore[union-attr]
             category = re.search(r"category: (\w+)", text)
-            service = re.search(r"service: (\w+)", text)
+            service = re.search(r"service: ([\w-]+)", text)
             fields = re.findall(r"^        ([\w.]+)(?:\|[\w|]+)?:", text, flags=re.MULTILINE)
             with self.subTest(path=path.name):
                 if service:
                     self.assertIn(service.group(1), self._services())
+                # language-sigma 1.11: a service with no category has the `eventlog` family.
                 if category is None:
-                    # language-sigma 1.4: a service with no category has no pair, so no field is checked.
                     self.assertIsNotNone(service)
-                    continue
-                self.assertIn((product, category.group(1)), pairs)
+                    known = self._eventlog_family()
+                else:
+                    self.assertIn((product, category.group(1)), pairs)
+                    known = pairs[(product, category.group(1))]
                 for field in fields:
                     if field.startswith(("event_data.", "user_data.")):
                         continue
-                    self.assertIn(field, pairs[(product, category.group(1))])
+                    self.assertIn(field, known)
+
+    def _eventlog_family(self) -> list[str]:
+        section = _section(_read(HARFANGLAB), "#### The eventlog family", "#### Event data fields")
+        (line,) = re.findall(r"^`\w+`(?:, `\w+`)*\.$", section, flags=re.MULTILINE)
+        return re.findall(r"`(\w+)`", line)
+
+    def test_the_eventlog_family_is_the_recorded_one(self) -> None:
+        family = self._eventlog_family()
+        self.assertEqual(len(family), 87)
+        self.assertTrue({"EventID", "LogName", "TargetUserName", "LogonType", "Channel"} <= set(family))
+        refused = {"Computer", "Keywords", "Level", "Message", "Opcode", "Provider", "Task"}
+        self.assertFalse(refused & set(family))
+        self.assertFalse(refused & set(self._catalogue()[("windows", "eventlog")]))
 
     def _services(self) -> set[str]:
-        section = _section(_read(HARFANGLAB), "#### Services", "#### Event data fields")
-        (line,) = re.findall(r"^`\w+`(?:, `\w+`)*\.$", section, flags=re.MULTILINE)
-        return set(re.findall(r"`(\w+)`", line))
+        section = _section(_read(HARFANGLAB), "#### Services", "#### The eventlog family")
+        (line,) = re.findall(r"^`[\w-]+`(?:, `[\w-]+`)*\.$", section, flags=re.MULTILINE)
+        return set(re.findall(r"`([\w-]+)`", line))
 
     def test_the_dialect_takes_a_service(self) -> None:
         """language-sigma 1.4 (RFC 0043): a service with or without a category, the services warning, the event log prefixes."""
@@ -360,19 +378,26 @@ class HarfangLabCatalogueTests(unittest.TestCase):
         self.assertNotIn("A `product` and a `category` are required", text)
         self.assertIn("A `product` is required, with a `category`, a `service`, or both", text)
         self.assertIn("neither a `category` nor a `service`", text)
-        self.assertIn("never for a field name that starts with `event_data.` or `user_data.`", text)
-        self.assertEqual(self._services(), {"security", "system", "powershell", "windefend"})
+        self.assertIn("is never reported under a `service` or `eventlog`, and is an error elsewhere", text)
+        # harfanglab-1.0 1.32 (opentide#4205): the eight a HarfangLab 6.3.25 tenant accepts.
+        self.assertEqual(
+            self._services(),
+            {
+                "application", "security", "system", "powershell", "powershell-classic", "defender",
+                "terminalservices-remoteconnectionmanager", "terminalservices-localsessionmanager",
+            },
+        )
         self.assertTrue((ROOT / "fixtures/languages/sigma/valid/service-event-data.harfanglab.sigma").is_file())
 
 
 class IndexTests(unittest.TestCase):
     def test_spec_index_llms_site_and_rfcs(self) -> None:
         self.assertIn("| Sigma language | 1.13 | — | normative | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |", _read(ROOT / "SPECS.md"))
-        self.assertIn("| HarfangLab platform | 1.34 |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| HarfangLab platform | 1.35 |", _read(ROOT / "SPECS.md"))
         self.assertIn("specs/languages/sigma-1.0.md", _read(ROOT / "llms.txt"))
         self.assertIn("specs/languages/sigma-1.0", json.loads(_read(ROOT / "site" / "meta.json"))["pages"])
         self.assertIn("| [0036](0036-sigma-language.md) | Sigma language and its HarfangLab dialect | accepted |", _read(ROOT / "rfcs" / "README.md"))
-        self.assertIn('version: "1.34"', _read(HARFANGLAB))
+        self.assertIn('version: "1.35"', _read(HARFANGLAB))
         self.assertIn("| 1.10 | 2026-12-19 |", _read(HARFANGLAB))
         self.assertNotIn("Sigma: not checked.", _read(HARFANGLAB))
 
