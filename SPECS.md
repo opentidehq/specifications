@@ -28,7 +28,8 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Visibility | 1.3 | `visibility::1.0` | normative | [specs/visibility.md](specs/visibility.md) |
 | Vocabulary format | 1.2 | — | normative | [specs/vocabularies/format.md](specs/vocabularies/format.md) |
 | Vocabulary catalog | 1.1 | — | normative | [specs/vocabularies/catalog.md](specs/vocabularies/catalog.md) |
-| Deployment lifecycle | 1.16 | — | normative | [specs/deployment.md](specs/deployment.md) |
+| Deployment lifecycle | 1.17 | — | normative | [specs/deployment.md](specs/deployment.md) |
+| Release management (RFC 0039) | 1.0 | `deployment.state::2.0` | draft | [specs/release.md](specs/release.md) |
 | Deployment state | 1.36 | `deployment.state::1.0` | normative | [specs/deployment-state.md](specs/deployment-state.md) |
 | Drift detection | 1.20 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |
 | Backtesting and alert budgets | 1.13 | `backtest.policy::1.0` | normative | [specs/backtest.md](specs/backtest.md) |
