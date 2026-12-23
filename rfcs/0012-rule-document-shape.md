@@ -8,7 +8,7 @@
 - **Revised:** 2026-12-23, revision 7: read again against fourteen platforms and RFCs 0026 to 0043, and every open question decided
 - **Accepted:** 2026-12-23
 - **Issue:** [opentidehq/specifications#24](https://github.com/opentidehq/specifications/issues/24)
-- **Specs:** [rule-2.0](../specs/objects/rule-2.0.md) (new), [versioning](../specs/versioning.md) 1.3, [platforms](../specs/platforms/index.md) 1.30, [validation](../specs/validation.md) 1.48
+- **Specs:** [rule-2.0](../specs/objects/rule-2.0.md) (new), [versioning](../specs/versioning.md) 1.3, [platforms](../specs/platforms/index.md) 1.30, [validation](../specs/validation.md) 1.49
 - **Implementation:** not started; no opentide release registers `rule::2.0`
 
 ## Summary
