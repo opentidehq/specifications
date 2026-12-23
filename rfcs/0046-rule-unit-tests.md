@@ -197,6 +197,10 @@ on a tenant confirms it:
 Graylog was tried: on 7.2.2, with a stream and an index set of the test's own, all five test messages also
 reached an existing stream whose routing rule matched them, and stayed there after the clean-up. For the
 other five we found no place that test logs could go without its rules reading them.
+HarfangLab was also checked on a 6.3.25 tenant and in its 6.3 documentation: a rule can be compiled
+without storing it (`dry_run`, Sigma only), but no way was found to run it on supplied logs. A compile
+check says that a rule is accepted, not that it matches, so it belongs to `validate query --live` and not
+to a test.
 
 A platform moves between these groups by an amendment of its platform spec.
 
