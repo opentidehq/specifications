@@ -2,6 +2,27 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-crowdstrike 1.6
+
+- `query` is CQL, checked offline (22 `cql_*` codes, a correlation rule profile and a search profile). A Next-Gen SIEM query job is the reference; `--live` stays `supported: false`. The API gives a rule no repository or view, and `search-all` is the position taken, unverified. Custom IOA rules are outside `rule::1.0` and `rule::1.1` ([specs/platforms/crowdstrike-1.0.md](specs/platforms/crowdstrike-1.0.md), [specifications#69](https://github.com/opentidehq/specifications/issues/69)).
+- `response.procedure.searches[]` names the hunt languages of `crowdstrike` (CQL) and `carbon_black_cloud` (Lucene, a process search) in `rule::1.0` and `rule::1.1`, and the search fixtures hold a hunt of each. Clarification, no field change ([specs/objects/rule-1.1.md](specs/objects/rule-1.1.md)).
+
+## platform-carbon-black-cloud 1.9
+
+- The rule query and a hunt are one language, Lucene as a process search, in the engine's Carbon Black dialect, with its codes and checks ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md), [specifications#70](https://github.com/opentidehq/specifications/issues/70)).
+
+## platforms 1.29
+
+- CrowdStrike's detection language is CQL, checked offline; `--live` is unchanged ([specs/platforms/index.md](specs/platforms/index.md)).
+
+## validation 1.46
+
+- CrowdStrike CQL and Carbon Black Cloud Lucene are named among the languages checked offline, for rules and hunts ([specs/validation.md](specs/validation.md#query-validation)).
+
+## visibility 1.3
+
+- No Carbon Black dataset and no column types: the vendor defines the whole process search schema. `columns` on it already failed; a fixture now holds it ([specs/visibility.md](specs/visibility.md#column-types)).
+
 ## Governance: tags
 
 - **`main` is tagged `spec-YYYY.MM.DD.N`** (#46): CI tags each push that passes the checks and changes `specs/`, `vocabularies/`, `schemas/`, `fixtures/` or `conformance.md`. A tag names a state an implementation can pin, not a version, and never moves ([GOVERNANCE.md](GOVERNANCE.md#tags)).
