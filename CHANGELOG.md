@@ -2,6 +2,14 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-harfanglab 1.33
+
+- [Services](specs/platforms/harfanglab-1.0.md#services) and [event data fields](specs/platforms/harfanglab-1.0.md#event-data-fields) from a HarfangLab 6.3.25 tenant ([opentidehq/opentide#4205](https://github.com/opentidehq/opentide/issues/4205)): the eight services of `product: windows` (`application`, `security`, `system`, `powershell`, `powershell-classic`, `defender`, `terminalservices-remoteconnectionmanager`, `terminalservices-localsessionmanager`); `windefend`, which the tenant refuses, is gone. A service outside the list is an error (`sigma_unknown_logsource`), and `auditd` and `sysmon`, which the tenant's API lists and the documentation does not, a warning. A service with no category has the fields of `eventlog`, and another field is an error (`sigma_unknown_field`). `event_data.*` and `user_data.*` are fields under a service or `eventlog` only, and an error elsewhere.
+
+## language-sigma 1.11
+
+- The `harfanglab` dialect follows platform-harfanglab 1.33: errors for a service, and for a field under a service alone, that the tenant refuses, and for an `event_data.` or `user_data.` field outside a service and `eventlog` ([opentidehq/opentide#4205](https://github.com/opentidehq/opentide/issues/4205)).
+
 ## platform-sysdig 1.30
 
 - Erratum (opentidehq/opentide#4535): in a run that cannot persist state, a rule of the change renamed again while disabled leaves its policies also when a marked rule of the third name is adopted in its place ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement)). It was left in them, running, until the change closed.
