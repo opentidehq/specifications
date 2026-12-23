@@ -1,6 +1,6 @@
 ---
 spec: platform-harfanglab
-version: "1.30"
+version: "1.32"
 schema_id: platform::harfanglab::1.0
 status: normative
 supersedes: null
@@ -43,7 +43,7 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `maturity` | string | optional | `Experimental` | Rule maturity. Mapped to HarfangLab `hl_status`. |
-| `confidence` | string | optional | `Moderate` | Analyst confidence. Mapped to `rule_confidence_override`, sent only when the block sets it. |
+| `confidence` | string | optional | `Moderate` | Analyst confidence. Mapped to `rule_confidence_override`, sent as `null` when the block does not set it. |
 | `action` | string | optional | `Alert` | What the agent does on a match. Mapped to `global_state`, `block_on_agent`, and `quarantine_on_agent`. |
 | `tags` | list[string] | optional | null | Sigma tags, and the YARA `tags` meta line of the decomposed form. |
 | `sigma` | [HarfangLabSigma](#sigma-harfanglabsigma) | optional | null | Behavioural rule. Not with `yara`. |
@@ -76,7 +76,7 @@ Both kinds send `global_state` and the two agent flags. `DISABLEMENT` forces, fo
 | `Strong` | `strong` |
 | any other | `moderate` |
 
-`rule_confidence_override` is sent only when the block sets `confidence`, and `rule_level_override` only when the rule sets `response.alert_severity` (mapped as the level table below maps it). An unset field sends no override, so the tenant scores the rule by its own text: the Sigma document's `level`, a YARA file's meta. A deploy MUST NOT send the `Moderate` or medium default as an override. A field the author removes is not sent, so the override an earlier deploy set stays on an existing tenant rule; clearing it is [opentidehq/opentide#4297](https://github.com/opentidehq/opentide/issues/4297).
+`rule_confidence_override` carries the block's `confidence`, and `rule_level_override` the rule's `response.alert_severity` (mapped as the level table below maps it). A field the rule does not set sends its override as `null`, which clears any override on the tenant rule, so the tenant scores the rule by its own text: the Sigma document's `level`, a YARA file's meta. A body sends both members on every write, the `PUT` and the `POST` alike. A deploy MUST NOT send the `Moderate` or medium default as an override, and MUST NOT send an empty string (`""`). On a HarfangLab 6.3.25 tenant, for a Sigma rule and a YARA file alike, a `PUT` that left both members out kept the old overrides; a `PUT` with both `null` cleared them, `rule_level_overridden` became `false`, and the rule's own level applied; a `PUT` with both `""` stored `""`, kept `rule_level_overridden` `true`, and left the effective level empty ([opentidehq/opentide#4297](https://github.com/opentidehq/opentide/issues/4297)). Unverified: a create (`POST`) with a `null` override; the recording covers updates.
 
 Sigma `level` and the YARA score come from `response.alert_severity`, not from these three fields:
 
@@ -471,8 +471,8 @@ The body of a create (`POST`) and an update (`PUT`) is the same:
 | `enabled` | ✓ | — | `false` under `DISABLEMENT`, else `true` |
 | `global_state`, `block_on_agent`, `quarantine_on_agent` | ✓ | ✓ | The [action table](#action-maturity-and-confidence), or disabled |
 | `hl_status` | ✓ | ✓ | The [maturity table](#action-maturity-and-confidence) |
-| `rule_confidence_override` | when set | when set | The block's `confidence` |
-| `rule_level_override` | when set | when set | The rule's `response.alert_severity` |
+| `rule_confidence_override` | ✓ | ✓ | The block's `confidence`, else `null` |
+| `rule_level_override` | ✓ | ✓ | The rule's `response.alert_severity`, else `null` |
 
 A body MUST NOT carry `overwrite`. On a HarfangLab 6.3.25 tenant, a create with `overwrite: true` stored the rule `stable` and ignored the requested level, confidence, and action (a new YARA file came out enabled with block and quarantine on), and answered a Sigma rule with an unknown field `200` without creating it; without `overwrite`, the valid requests were stored as asked and that Sigma rule was refused with HTTP 400 and the compiler's message ([opentidehq/opentide#4192](https://github.com/opentidehq/opentide/issues/4192)). A create ignores `enabled: false`, so `global_state: disabled` is what disables a new rule.
 
@@ -556,7 +556,7 @@ How [drift](../drift.md) reads a rule back. It only reads.
   | YARA | the same without `enabled` |
 
 - **`content`.** Compared without the newlines that end it, on both sides, so a tenant that strips a final newline is not drift: that stripping was observed live on a HarfangLab 6.3.25 tenant ([opentide#4208](https://github.com/opentidehq/opentide/issues/4208)). A newline here is U+000A and nothing else: a CRLF is not normalised, so a carriage return left at the end, or inside the text, is a difference, as is any other change, a trailing space included.
-- **Null and missing.** A null member and a missing one are the same. The two override members, `rule_confidence_override` and `rule_level_override`, which the body leaves out when the rule sets none, are never a difference when the body leaves them out, whatever the tenant holds. Any other member the body leaves out or sends null MUST be missing or null on the tenant. A member the body sends and the tenant does not hold is a difference. A value that is not null, a boolean, a text, or a whole number is a difference.
+- **Null and missing.** A null member and a missing one are the same. A member the body leaves out or sends null MUST be missing or null on the tenant. The two override members, `rule_confidence_override` and `rule_level_override`, are no exception: the body sends `null` for one the rule does not set, a deploy clears it, so an override held on the tenant is a difference ([opentidehq/opentide#4297](https://github.com/opentidehq/opentide/issues/4297)). A member the body sends and the tenant does not hold is a difference. A value that is not null, a boolean, a text, or a whole number is a difference.
 - **Not found (Sigma).** A `404` with a JSON `detail` is `missing`. A route `404` answers the same way, so a wrong route reads every Sigma rule `missing`. That is never in sync for a rule that deploys, or for a Sigma rule under `DISABLEMENT`, which a disable of an absent rule creates. Any other `404` is `not_reached`.
 - **Unverified.** The read member names; that the final newline is stripped from a YARA `content` as well (the live observation names no kind); that a `YaraFile` holds `block_on_agent` and `quarantine_on_agent` as written and does not let `enabled` change. The `YaraFile` members are documentation-derived and unconfirmed ([#4209](https://github.com/opentidehq/opentide/issues/4209)). Also unverified: the members HarfangLab writes (`id`, `creation_date`, `last_update`, `hits`, `rule_level`), and the form of `source_id`. For the YARA lookup: that the create answer carries the file's `id`, and where; how the list pages (the Django REST framework form, `count`, `next`, `results`, is assumed) and whether it returns `content` and `source_id` for each file (an answer without them makes every lookup incomplete); what a `PUT` to a recorded id does with a body `id` that differs.
 
@@ -594,9 +594,9 @@ The fixtures of this read-back are synthetic: no recorded HarfangLab answer exis
 | Field | Default |
 |-------|---------|
 | `maturity` | `Experimental` |
-| `confidence` | `Moderate` (no `rule_confidence_override` is sent) |
+| `confidence` | `Moderate` (`rule_confidence_override` is sent `null`) |
 | `action` | `Alert` |
-| Sigma level / YARA score | from `response.alert_severity`, else medium / 50 (no `rule_level_override` is sent) |
+| Sigma level / YARA score | from `response.alert_severity`, else medium / 50 (`rule_level_override` is sent `null`) |
 | Sigma and YARA source id | the deprecated `source_id` setup key, else the deploy fails |
 | Rule id | Sigma: `metadata.uuid`. YARA: the id the tenant gives the file |
 
@@ -767,3 +767,4 @@ Fixtures: [fixtures/platforms/harfanglab-sigma.yaml](../../fixtures/platforms/ha
 | 1.28 | 2026-12-23 | Erratum, [retiring a closed pull request](#pull-request-staging) ([opentidehq/opentide#4445](https://github.com/opentidehq/opentide/issues/4445)): the release guard for YARA files applies at a uuid address too. A `YaraFile/<uuid>/` that answers `200` with the marker, on a `RELEASE` tenant where the tip deploys the rule as YARA, is production's file: left, never deleted, and the entry removed from the record, as in 1.27. A uuid-valued entry whose complete listing holds two or more files carrying the rule's marker is `staging_retire_failed` with the entry kept, since at most one is production's. |
 | 1.29 | 2026-12-23 | [Exclusions](#exclusions): inline in the Sigma document; a YARA file takes none ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |
 | 1.30 | 2026-12-23 | [The assembled document](#the-assembled-document) says what deploy does with a date in a selection's `value`: it is written as a quoted string, so it is not the `sigma_attribute_type` of [sigma-1.0](../languages/sigma-1.0.md) 1.8. No behaviour changes. |
+| 1.32 | 2026-12-23 | [Action, maturity, and confidence](#action-maturity-and-confidence): an override the rule does not set is sent `null`, which clears it on the tenant, and never `""`; both members are in every body. Recorded on a HarfangLab 6.3.25 tenant for both kinds: left out keeps the old override, `null` clears it, `""` is stored as an empty override ([opentidehq/opentide#4297](https://github.com/opentidehq/opentide/issues/4297)). [Drift read-back](#drift-read-back): the overrides are compared like every other member, so an override held where the body sends `null` is a difference. Schema id unchanged. |

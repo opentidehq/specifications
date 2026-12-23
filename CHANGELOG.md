@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-harfanglab 1.32
+
+- An override the rule does not set is sent `null`, which clears it on the tenant, never `""` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#action-maturity-and-confidence), [opentidehq/opentide#4297](https://github.com/opentidehq/opentide/issues/4297)); drift compares both overrides like any other member.
+
 ## platform-sysdig 1.30
 
 - Erratum (opentidehq/opentide#4535): in a run that cannot persist state, a rule of the change renamed again while disabled leaves its policies also when a marked rule of the third name is adopted in its place ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement)). It was left in them, running, until the change closed.
