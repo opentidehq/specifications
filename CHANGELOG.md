@@ -6,8 +6,13 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Erratum (opentidehq/opentide#4534, #4535): in a run that cannot persist state, while the record binding carries `replaces` equal to the shard's id, a block renamed back to the shard rule's name takes the shard's rule again, and a block renamed again to a third name creates or adopts the new rule and joins it; either then retires the change's own rule, so it is no longer left in its policies with nothing naming it. A failed retire is `sysdig_deploy_partial` (on a rename again the former rule goes to the record's `duplicates`). When another open change also holds that binding, the rule is left and the new warning `sysdig_rule_shared` is reported ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement)).
 
+## platform-carbon-black-cloud 1.10
+
+- Erratum, pull-request staging (opentidehq/opentide#4566): tenants of one organization (equal console `url` and `org_key`) share retire's org-wide search, so the `RELEASE`-tenant guard is read across them: retire never deletes an IOC id the tip deploys on any `RELEASE` tenant of the organization, and leaves it before any read. This closes a retire that deleted production's report and the permanent two-holder failure. New error `carbon_black_tenant_watchlist_shared` (validation and deploy): a block resolving to one watchlist on two tenants of one organization. A watchlist of only dangling ids, and one unreadable report in the organization, are stated to fail every retire there until fixed ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md#tenants-of-one-organization)).
+
 ## objective 2.0
 
+- **A draft again** ([specifications#312](https://github.com/opentidehq/specifications/issues/312)): more changes to the objective model are wanted in the same major revision. No release registers it, so no file is affected. The rename to `requirements`, the UUIDs, `reuse` and coverage stay, and `rule::2.0` relies only on those. `objective::1.1` is the newest revision to write.
 - **Breaking, new revision:** `objective::2.0` ([specs/objects/objective-2.0.md](specs/objects/objective-2.0.md), decided with accepted [RFC 0040](rfcs/0040-query-contracts.md), [specifications#307](https://github.com/opentidehq/specifications/issues/307)). `objective.signals` is `objective.requirements`: an entry is something to build, and a signal is the alert it raises. `severity` and `entities` move under a requirement's `signal`, and `data.requirements` is `data.description`. UUIDs, `reuse`, `parent`, composition and coverage are unchanged, entries of every revision reuse each other, and `objective::1.x` stays normative. No opentide release registers it yet.
 - Fixtures: valid, invalid and `migration/objective-2.0/`, checked by `scripts/test_objective_2_0.py`, which also migrates the workspaces of `cross-object/signal-reuse/`.
 
@@ -15,9 +20,13 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - **Breaking, before any release registers it:** `rule.signals` is `rule.requirements`, `rule_signal_duplicate` is `rule_requirement_duplicate`, and `signal_covered_by_objective` is `requirement_covered_by_objective` ([specs/objects/rule-2.0.md](specs/objects/rule-2.0.md#what-the-rule-implements)). `cross-object/rule-2.0-signals/` is `cross-object/rule-2.0-requirements/`.
 
-## validation 1.52, metaschema-keywords 1.7
+## validation 1.52
 
-- The [requirement binding codes](specs/validation.md#requirement-bindings-objective20) of `objective::2.0`, and the `requirement` model vocabulary its `reuse` binds.
+- The [requirement binding codes](specs/validation.md#requirement-bindings-objective20) of `objective::2.0`.
+
+## metaschema-keywords 1.7
+
+- The `requirement` model vocabulary that `reuse` binds on `objective::2.0`.
 
 ## contracts 1.0
 

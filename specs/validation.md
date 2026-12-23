@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.51"
+version: "1.52"
 schema_id: null
 status: normative
 supersedes: null
@@ -107,7 +107,7 @@ Bindings resolve against the full workspace index in every scope, and their code
 
 ### Requirement bindings (`objective::2.0`)
 
-[`objective::2.0`](objects/objective-2.0.md) has the checks of [signal bindings](#signal-bindings) under its own names. The conditions, the check, the step, the order and the one-code rule are the same, on `objective.requirements` in the place of `objective.signals`. `binding_requires_1_1` cannot occur.
+[`objective::2.0`](objects/objective-2.0.md) is a draft, and these codes may still change with it. It has the checks of [signal bindings](#signal-bindings) under its own names. The conditions, the check, the step, the order and the one-code rule are the same, on `objective.requirements` in the place of `objective.signals`. `binding_requires_1_1` cannot occur.
 
 | Code | On `objective::1.1` | Path |
 |------|---------------------|------|
