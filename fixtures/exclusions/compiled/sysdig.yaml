@@ -1,0 +1,269 @@
+platform: sysdig
+base:
+- &id001
+  name: known_shells
+  fields:
+  - proc.pname
+  comps:
+  - '='
+  values:
+  - - cron
+cases:
+- name: is
+  exclusions:
+  - name: build-agent
+    match:
+    - field: container.name
+      is: BUILD-01
+  refused: exclusion_operator_unsupported
+- name: is-list
+  exclusions:
+  - name: build-agents
+    match:
+    - field: container.name
+      is:
+      - BUILD-01
+      - build-02
+  refused: exclusion_operator_unsupported
+- name: is-number
+  exclusions:
+  - name: tls-port
+    match:
+    - field: fd.sport
+      is: 443
+  compiled:
+  - name: known_shells
+    fields:
+    - proc.pname
+    comps:
+    - '='
+    values:
+    - - cron
+  - name: opentide_tls_port
+    fields:
+    - fd.sport
+    comps:
+    - '='
+    values:
+    - - '443'
+- name: is-number-list
+  exclusions:
+  - name: tls-ports
+    match:
+    - field: fd.sport
+      is:
+      - 443
+      - 8443
+  compiled:
+  - *id001
+  - name: opentide_tls_ports
+    fields:
+    - fd.sport
+    comps:
+    - '='
+    values:
+    - - '443'
+    - - '8443'
+- name: contains
+  exclusions:
+  - name: qualys-agent
+    match:
+    - field: proc.cmdline
+      contains: Qualys
+  refused: exclusion_operator_unsupported
+- name: starts-with
+  exclusions:
+  - name: service-accounts
+    match:
+    - field: container.name
+      starts_with: svc_
+  refused: exclusion_operator_unsupported
+- name: ends-with
+  exclusions:
+  - name: lab-hosts
+    match:
+    - field: container.name
+      ends_with: .lab.example
+  refused: exclusion_operator_unsupported
+- name: cidr
+  exclusions:
+  - name: scanner-range
+    match:
+    - field: fd.snet
+      cidr: 10.20.0.0/24
+  compiled:
+  - name: known_shells
+    fields:
+    - proc.pname
+    comps:
+    - '='
+    values:
+    - - cron
+  - name: opentide_scanner_range
+    fields:
+    - fd.snet
+    comps:
+    - '='
+    values:
+    - - 10.20.0.0/24
+- name: cidr-list
+  exclusions:
+  - name: scanner-ranges
+    match:
+    - field: fd.snet
+      cidr:
+      - 10.20.0.0/24
+      - 192.0.2.16/28
+  compiled:
+  - name: known_shells
+    fields:
+    - proc.pname
+    comps:
+    - '='
+    values:
+    - - cron
+  - name: opentide_scanner_ranges
+    fields:
+    - fd.snet
+    comps:
+    - '='
+    values:
+    - - 10.20.0.0/24
+    - - 192.0.2.16/28
+- name: cidr-ipv6
+  exclusions:
+  - name: scanner-v6
+    match:
+    - field: fd.snet
+      cidr: 2001:db8::/32
+  compiled:
+  - name: known_shells
+    fields:
+    - proc.pname
+    comps:
+    - '='
+    values:
+    - - cron
+  - name: opentide_scanner_v6
+    fields:
+    - fd.snet
+    comps:
+    - '='
+    values:
+    - - 2001:db8::/32
+- name: number-and-network
+  exclusions:
+  - name: scanner-ports
+    match:
+    - field: fd.snet
+      cidr: 10.20.0.0/24
+    - field: fd.sport
+      is:
+      - 443
+      - 8443
+  compiled:
+  - *id001
+  - name: opentide_scanner_ports
+    fields:
+    - fd.snet
+    - fd.sport
+    comps:
+    - '='
+    - '='
+    values:
+    - - 10.20.0.0/24
+      - '443'
+    - - 10.20.0.0/24
+      - '8443'
+- name: two-numeric-exclusions
+  exclusions:
+  - name: build-users
+    match:
+    - field: user.uid
+      is: 2001
+  - name: scanner-range
+    match:
+    - field: fd.snet
+      cidr: 10.20.0.0/24
+  compiled:
+  - *id001
+  - name: opentide_build_users
+    fields:
+    - user.uid
+    comps:
+    - '='
+    values:
+    - - '2001'
+  - name: opentide_scanner_range
+    fields:
+    - fd.snet
+    comps:
+    - '='
+    values:
+    - - 10.20.0.0/24
+- name: three-conditions
+  exclusions:
+  - name: build-agents-encoded-ps
+    match:
+    - field: container.name
+      is:
+      - BUILD-01
+      - build-02
+    - field: proc.cmdline
+      contains: -EncodedCommand
+    - field: fd.sport
+      is: 443
+  refused: exclusion_operator_unsupported
+- name: two-exclusions
+  exclusions:
+  - name: build-agent
+    match:
+    - field: container.name
+      is: BUILD-01
+  - name: qualys-agent
+    match:
+    - field: proc.cmdline
+      contains: Qualys
+    - field: container.name
+      starts_with: scan-
+  refused: exclusion_operator_unsupported
+- name: escaping
+  exclusions:
+  - name: odd-path
+    match:
+    - field: proc.cmdline
+      is: C:\Tools\"scan" (x64)/a+b.exe
+  refused: exclusion_operator_unsupported
+- name: literal-wildcards
+  exclusions:
+  - name: stars
+    match:
+    - field: proc.cmdline
+      contains: 50%*?
+  refused: exclusion_operator_unsupported
+- name: field-not-a-name
+  exclusions:
+  - name: injected
+    match:
+    - field: container.name) or (1==1
+      is: x
+  refused: exclusion_field
+- name: number-contains
+  exclusions:
+  - name: x
+    match:
+    - field: fd.sport
+      contains: '44'
+  refused: exclusion_operator_unsupported
+- name: cidr-on-an-address
+  exclusions:
+  - name: x
+    match:
+    - field: fd.sip
+      cidr: 10.0.0.0/8
+  refused: exclusion_operator_unsupported
+- name: raw
+  exclusions:
+  - name: r
+    raw: proc.name = x
+  refused: exclusion_operator_unsupported

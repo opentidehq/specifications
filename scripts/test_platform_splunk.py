@@ -117,7 +117,7 @@ class Fixtures(unittest.TestCase):
 
     def test_the_complete_fixture_has_every_key(self) -> None:
         block = splunk.load_rule("complete")["configurations"]["splunk"]
-        self.assertEqual(splunk.BLOCK_KEYS - set(block), {"realtime"}, "realtime excludes schedule")
+        self.assertEqual(splunk.BLOCK_KEYS - set(block), {"realtime", "exclusions"}, "realtime excludes schedule; exclusions have fixtures of their own")
 
     def test_each_invalid_rule_names_the_code_the_checker_expects(self) -> None:
         paths = sorted(INVALID.glob("rule-splunk-*.yaml"))

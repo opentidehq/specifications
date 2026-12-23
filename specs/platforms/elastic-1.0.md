@@ -1,6 +1,6 @@
 ---
 spec: platform-elastic
-version: "1.9"
+version: "1.10"
 schema_id: platform::elastic::1.0
 status: normative
 supersedes: null
@@ -331,6 +331,19 @@ Kibana adds `ecs` to each entry on create. It is `true` only when both the name 
 | `list_id` | string | yes | Exception list `list_id`. |
 | `namespace_type` | string | yes | `single` (one space) or `agnostic` (every space). |
 | `type` | string | yes | `detection` or `rule_default`. |
+
+### Exclusions
+
+The entry, the file, the dates and the codes are in [exclusions](../exclusions.md). This section is what the platform adds.
+
+- **Mode:** inline; `machine_learning` rules are unsupported (`exclusion_unsupported`): they take no query and no filter.
+- **Target:** one entry added after the block's `filters` in the body, with `meta.negate: true` and `meta.alias: "opentide exclusions"`, whose query is a `bool` `should` of the entries. An `esql` rule takes no `filters` (`esql_source`), so there the filter is ES|QL after the query: `| WHERE NOT COALESCE((E1) OR (E2), false)`.
+- **Operators:** all five. Strings are `term` or `wildcard` with `case_insensitive: true`; `cidr` is a `term` on an `ip` field, which takes a network ([ip field type](https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/ip)). The field is a `keyword`, `wildcard`, `ip`, number or boolean field; on analysed `text` the compared value is a token, so a field the catalogue knows as `text` is `exclusion_operator_unsupported`.
+- **Why not exception items:** Kibana compiles an exception entry to `match_phrase`, or to `wildcard` with no `case_insensitive` ([build_exception_filter.ts](https://github.com/elastic/kibana/blob/main/x-pack/solutions/security/plugins/lists/server/services/exception_lists/build_exception_filter.ts)), so on a keyword field it compares with case and cannot carry this contract. It would also be a second object to own beside the rule. The cost is that an analyst does not see the entry in the rule's Exceptions tab, but as a filter, and that no vendor expiry applies. The block's [`exceptions`](#exceptions-elasticexceptions) are unchanged.
+- **Missing fields:** a document without the field does not match the `term`, so the negation keeps it. In ES|QL the comparison is null, and `COALESCE` keeps the row; a multivalued field is null too ([multivalued fields](https://www.elastic.co/docs/reference/query-languages/esql/esql-multivalued-fields)), so it is not excluded.
+- **EQL:** the filter applies to each event before the sequence is matched.
+- **`raw`:** `| WHERE …` stages on `esql` rules; elsewhere `exclusion_operator_unsupported`, since `filters` is a structure.
+- **Goldens:** [elastic.yaml](../../fixtures/exclusions/compiled/elastic.yaml).
 
 ### `overrides` (ElasticOverrides)
 
@@ -775,3 +788,4 @@ RFC 0007 has a complete rule for every rule type, and the compiled body of its E
 | 1.7 | 2026-12-18 | From the nightly platform tier against real Kibana 8.19.25 and 9.5.6: Kibana's rule preview does not catch a Lucene syntax error, so the spec no longer says it does; live validation asks Elasticsearch to parse each Lucene query with `_validate/query?explain=true` ([Lucene syntax](#lucene-syntax), [opentide#4042](https://github.com/opentidehq/opentide/pull/4042), opentide#4011), and a deploy does not. Drift: Kibana's `threat_indicator_path` default (`threat.indicator`) and a machine learning job answered as a list of one are in sync ([opentide#4038](https://github.com/opentidehq/opentide/pull/4038), opentide#4010, #4012). Corrections to what Kibana does, as the product now does it: no new key and no request golden changes. Schema id unchanged. |
 | 1.8 | 2026-12-21 | Pull-request staging: no lookup, the `rule_id` is `metadata.uuid`; a pull or merge request run records it in the inflight id record, and `retire-staging` deletes a closed change's rule (`DELETE ?rule_id=<uuid>`, Kibana's not-found counted as deleted) only when the rule read back carries the tag `opentide` and is not prebuilt; otherwise it is kept and reported (`staging_retire_failed`). ([RFC 0041](../../rfcs/0041-pull-request-staging.md), [opentide#4228](https://github.com/opentidehq/opentide/issues/4228)). The record is kept for a `PREVIEW`-only tenant's address always, and for a tenant that accepts `RELEASE` only for an address production does not deploy there; retire deletes a binding with no open and no merged holder whether or not the default branch holds the rule, after the ownership check and never when a shard or another record binds it. Schema id unchanged. Retire never deletes an address the fetched default-branch tip would deploy on a tenant that accepts `RELEASE`; a failed ownership check, a shard or other record binding the address, or that guard leaves the rule, removes the binding, and logs `staging_retired` as left (`staging_retire_failed` stays for a refused delete or an unreadable answer); limitation: unmerged content on a both-strategies tenant is overwritten at the rule's next production deploy. |
 | 1.9 | 2026-12-23 | Erratum, [retiring a closed pull request](#pull-request-staging) ([opentidehq/opentide#4434](https://github.com/opentidehq/opentide/issues/4434)): a `200` read must be that rule (`rule_id` equal to the recorded id, `tags` an array); any other `200`, or one that does not read, is `staging_retire_failed` with the binding kept. |
+| 1.10 | 2026-12-23 | [Exclusions](#exclusions): inline: one negated filter of the rule, or ES\|QL; not Kibana exception items ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |

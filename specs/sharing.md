@@ -1,6 +1,6 @@
 ---
 spec: sharing
-version: "1.4"
+version: "1.5"
 schema_id: null
 status: normative
 supersedes: null
@@ -26,6 +26,7 @@ Sharing publishes Tide objects (threat, objective, rule) to external intelligenc
 - Scope filters and target selection that match nothing MUST fail with `scope_no_match`. A `--changed` run whose diff is empty, and a `--changed` run with no enabled block, MUST exit 0 instead.
 - Secrets MUST NOT appear in logs, reports, preview payloads, or share state. API keys, authorization header values, and values substituted from `${ENV_VAR}` MUST be replaced with a fixed redaction marker. URLs and organisation UUIDs are not credentials and MUST be emitted unredacted.
 - `opentide setup` and `opentide setup ci` MUST offer a sharing stage. The stage defaults off. When selected, it MUST run only on a push to the default branch, and its command MUST be `opentide share push --changed`. The generated pipeline MUST NOT run `opentide share` on a pull request or a merge request.
+- A shared rule MUST NOT carry a rule [exclusion](exclusions.md) that sets `tenants`: it is removed from every platform block before the object is rendered, hashed or compared. A rule exclusion without `tenants` is part of the detection and is shared, without its `ticket`. `exclusions.toml` is configuration and MUST NOT be read by sharing, nor its entries exported.
 - Connectors without `pull` MUST NOT advertise import.
 
 ## Definition
@@ -270,6 +271,7 @@ Bundled `sharing.toml` ships with no enabled block. A block MUST set `max_tlp`. 
 | Version | Date | Notes |
 |---------|------|-------|
 | 1.4 | 2026-12-23 | `rule_statuses` on [`rule::2.0`](objects/rule-2.0.md): the enabled blocks of `rule.detection`, with no root `status` to fall back to ([RFC 0012](../rfcs/0012-rule-document-shape.md), [specifications#24](https://github.com/opentidehq/specifications/issues/24)). |
+| 1.5 | 2026-12-23 | Rule exclusions scoped to tenants are removed from a shared rule; `exclusions.toml` is never exported ([exclusions](exclusions.md) 1.0, [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md)). |
 | 1.3 | 2026-10-20 | Names the production deploy by its run strategy; opentide 0.17.0 removed `--plan`. |
 | 1.2 | 2026-10-19 | `rule_statuses` matches the statuses of a rule's enabled platform blocks, which deploy uses and promotion rewrites, and falls back to the root `status` only when no enabled block has one ([opentide#583](https://github.com/opentidehq/opentide/issues/583)). |
 | 1.1 | 2026-10-16 | `.opentide/states/` holds sharing's cache and deployment's committed shards ([RFC 0010](../rfcs/0010-deployment-external-ids.md)). A future subsystem states whether its state is a cache or a record and whether it is committed. The directory is never ignored whole. Ledger fields are unchanged. |

@@ -14,6 +14,7 @@ PLATFORMS = ROOT / "specs" / "platforms"
 
 CATALOGUE = {
     "external_id_in_rule": "error",
+    "exclusion_state_unreadable": "warning",
     "external_id_missing": "warning",
     "external_id_shape": "error",
     "external_id_conflict": "error",

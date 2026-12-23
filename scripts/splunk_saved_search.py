@@ -15,6 +15,7 @@ fields are not computed.
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import re
 import sys
@@ -24,6 +25,8 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+
+from exclusion_fixtures import applicable, compile_platform
 
 ROOT = Path(__file__).resolve().parents[1]
 PLATFORMS = ROOT / "fixtures" / "platforms"
@@ -39,7 +42,7 @@ ES_NAME_MAX = 99
 # correlation search, and the pseudo-action that is not an entry of `actions`.
 RESERVED_ACTIONS = ("opentide", "correlationsearch", "triggered_alerts")
 
-SHARED_KEYS = {"schema", "enabled", "name", "status", "flags", "tenants", "contributors"}
+SHARED_KEYS = {"schema", "enabled", "name", "status", "flags", "tenants", "contributors", "exclusions"}
 BLOCK_KEYS = SHARED_KEYS | {
     "description", "query", "run_as", "schedule", "realtime", "trigger", "actions", "enterprise_security", "advanced",
 }
@@ -187,14 +190,19 @@ def saved_search_name(rule: dict[str, Any]) -> str:
     return name
 
 
-def compile_rule(rule: dict[str, Any], tenant: dict[str, Any], config: dict[str, Any]) -> tuple[str, dict[str, str]]:
+def compile_rule(
+    rule: dict[str, Any], tenant: dict[str, Any], config: dict[str, Any], today: dt.date | None = None
+) -> tuple[str, dict[str, str]]:
     """The saved-search name and the settings a 2.0 rule sends to one tenant (create adds `name`)."""
     block = rule["configurations"]["splunk"]
     assert is_v2(block)
     setup = tenant["setup"]
     known = actions_catalog(config)
+    # The rule's own exclusions; exclusions.toml is not read here.
+    today = today or dt.datetime.now(dt.timezone.utc).date()
+    entries = applicable(rule, "splunk", tenant["name"], today, [])
     form = {
-        "search": block["query"].strip(),
+        "search": compile_platform("splunk", block["query"].strip(), entries),
         "description": (block.get("description") or rule.get("description") or "").strip(),
         IDENTITY: rule["metadata"]["uuid"].lower(),
         "disabled": "1" if block["status"] in DISABLED_STATUSES else "0",

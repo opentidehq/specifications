@@ -1,6 +1,6 @@
 ---
 spec: drift
-version: "1.21"
+version: "1.22"
 schema_id: drift.policy::1.0
 status: normative
 supersedes: null
@@ -161,6 +161,8 @@ A dry run cannot know some values without a tenant: `<send-time:…>` (computed 
 - **Other kinds.** The same dry run gives the other kinds' expectations: the Falco entries it would write per tenant, the policies it would join, and the policy labels of `sysdig.toml`. Their remote ids come from the state file and the binding.
 - **Scope.** `--strategy` limits the expectations to the tenants that accept that strategy, as `deploy` does. `--platform`, `--tenant` and `--kind` narrow further.
 
+**Exclusions.** The expected body holds the [exclusions](exclusions.md) that apply on the run's date, read once at its start. An exclusion that expired since the last deploy is therefore drift, with the note `exclusion_expired`. A difference in a field an exclusion compiles into (the query, `filters`, the Sigma condition, `events`, Falco `exceptions`) is `not_expressible` toward the repository while any exclusion applies: the held text is a compiled one, and writing it back would put the exclusion into the rule. It is fixed toward the tenant.
+
 ### States
 
 | State | Meaning | Drift |
@@ -253,7 +255,7 @@ The `--json` envelope's `data`:
 | `state` | One of the [states](#states) other than `in_sync`. |
 | `differences` | The fields that differ. Empty for `missing`, `lingering`, `not_deployed`, `unreadable`, `not_reached` and `unsupported`. |
 | `inflight` | `null`, or the shard's `number`, `url` and `written_at` for an `inflight` finding, and beside the differences of a `drifted` finding that matched neither. |
-| `notes` | Codes that qualify the finding: `stale_inflight`, `no_field_identified`, `ci_cannot_create`, `sysdig_policy_unrecorded` (information, [Object kinds](#object-kinds)), `harfanglab_rule_leftover` ([harfanglab-1.0](platforms/harfanglab-1.0.md#drift-read-back)). |
+| `notes` | Codes that qualify the finding: `stale_inflight`, `no_field_identified`, `ci_cannot_create`, `sysdig_policy_unrecorded` (information, [Object kinds](#object-kinds)), `exclusion_expired` ([The expectation](#the-expectation)), `harfanglab_rule_leftover` ([harfanglab-1.0](platforms/harfanglab-1.0.md#drift-read-back)). |
 | `reason` | For `unreadable` and `not_reached`: the error's class and HTTP status with a fixed message (`refused (HTTP 403)`), `rule not compiled (<code>)`, or a HarfangLab lookup's code. Otherwise `null`. |
 
 Each difference carries:
@@ -573,6 +575,7 @@ Three Sysdig layouts differ from the table. The `sysdig` rule fixtures hold `{"r
 | `ci_cannot_create` | finding note | A `not_deployed` rule on a tenant no CI run can create on. |
 | `sysdig_policy_unrecorded` | finding note | A membership a person added by hand. |
 | `harfanglab_rule_leftover` | finding note | A HarfangLab YARA rule whose uuid also names a live Sigma rule of the tenant's Sigma source: a change of kind left it ([harfanglab-1.0](platforms/harfanglab-1.0.md#a-rule-of-the-other-kind-left-on-the-tenant)). |
+| `exclusion_expired` | finding note | A rule that is `drifted` and whose record holds an [exclusion](exclusions.md#the-record) that no longer applies on this date: the tenant may still run it. The hygiene job, or a fix toward the tenant, removes it. |
 | `conflict` | fix `result` | An object's differences resolve to both directions; nothing is fixed. |
 | `not_attempted` | fix `result` | A fix that did not start: a deploy, because the write-back was not applied or the deploy would send another object the run did not settle; or a write-back the validate gate refused. |
 | `not_expressible` | fix `result` | A held value the repository cannot hold, or a field two findings would write differently; makes the run `drift_unresolved`. |
@@ -590,6 +593,7 @@ Three Sysdig layouts differ from the table. The `sysdig` rule fixtures hold `{"r
 - [platforms/sysdig-1.1.md](platforms/sysdig-1.1.md), [platforms/sysdig-falco-1.0.md](platforms/sysdig-falco-1.0.md) — the Sysdig kinds
 - [objects/rule-1.0.md](objects/rule-1.0.md), [objects/rule-1.1.md](objects/rule-1.1.md) — what a write-back edits
 - [validation.md](validation.md) — `opentide validate`, the gate of a write-back
+- [exclusions.md](exclusions.md): what the expectation compiles in, and the record behind `exclusion_expired`
 
 ## Defaults & overrides
 
@@ -638,3 +642,4 @@ opentide drift fix --to tenant --platform sysdig --yes
 | 1.19 | 2026-12-22 | The finding note `harfanglab_rule_leftover`: a HarfangLab YARA rule whose uuid also names a live Sigma rule of the tenant's source ([opentidehq/opentide#4224](https://github.com/opentidehq/opentide/issues/4224), [harfanglab-1.0](platforms/harfanglab-1.0.md#drift-read-back) 1.20). |
 | 1.20 | 2026-12-22 | A rule to disable or delete with no binding is skipped, except on a platform whose spec defines a lookup without a binding: a HarfangLab YARA file is looked up by its marker, no candidate being `in_sync`, and a tenant with no YARA source is still skipped. With no binding, the remote id is the lookup's candidate when found, `null` otherwise ([harfanglab-1.0](platforms/harfanglab-1.0.md#drift-read-back)). |
 | 1.21 | 2026-12-23 | Splunk: the read-back of a `platform::splunk::2.0` block ([splunk-2.0](platforms/splunk-2.0.md#drift-read-back), [RFC 0030](../rfcs/0030-splunk-2.0-saved-searches.md)). No parity fixtures yet. |
+| 1.22 | 2026-12-23 | The expectation compiles the exclusions of the run's date; the finding note `exclusion_expired`; a difference in a field an exclusion compiles into is `not_expressible` toward the repository ([exclusions](exclusions.md) 1.0, [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md)). |

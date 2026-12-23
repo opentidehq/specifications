@@ -1,6 +1,6 @@
 ---
 spec: platform-splunk
-version: "2.0"
+version: "2.1"
 schema_id: platform::splunk::2.0
 status: normative
 supersedes: null
@@ -24,7 +24,7 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 - Each field MUST set exactly the settings the [block tables](#block) name. Two fields MUST NOT write one setting, and `advanced` MUST NOT repeat a setting a field owns.
 - Deploy MUST send a value as Splunk's own text of it: text as written, booleans as `1` and `0`, lists joined with commas, structured parameters as compact JSON or Splunk's code. It MUST NOT convert a unit, add an offset, round, or change case. `query`, `name` and `description` lose leading and trailing blanks only.
 - Deploy MUST send every [owned setting](#owned-settings) on every create and update. One the block leaves out is sent at Splunk's default, so a field removed from a rule is reset on the tenant.
-- No tenant setting, clock, random draw or other rule field MAY change a value. The only values deploy computes are the [derived values](#derived-values).
+- No tenant setting, clock, random draw or other rule field MAY change a value. The only values deploy computes are the [derived values](#derived-values). The one exception to both sentences is the [exclusion stage](#exclusions) of `search`.
 - The tenant's `enterprise_security` MUST decide what validates, and whether the five correlation-search settings are part of the owned settings. It MUST NOT change a value the block writes.
 - Per-tenant differences are [modifiers](../modifiers.md), which edit the block before it is compiled.
 - An action, or an action parameter, that no layer of the [action catalog](#action-catalog) holds MUST be an error. Splunk stores both without one.
@@ -157,7 +157,7 @@ On a tenant with `enterprise_security = true`, a block with no `enterprise_secur
 
 ### Derived values
 
-Everything deploy computes. Nothing else is.
+Everything deploy computes. Nothing else is, but the [exclusion stage](#exclusions) of `search`.
 
 | Value | From | Rule |
 |-------|------|------|
@@ -428,6 +428,21 @@ version = "10.6"
 
 One tenant takes rules of both revisions. The token is a Splunk authentication token, sent as `Authorization: Splunk <token>`. Its role needs write access to the app, `schedule_search`, `edit_search_schedule_priority` and `edit_search_schedule_window`, and read access to `saved/searches` across apps; Enterprise Security content also needs `edit_correlationsearches`. This list is from documentation: the live runs used an administrator.
 
+### Exclusions
+
+The entry, the file, the dates and the codes are in [exclusions](../exclusions.md). This section is what the platform adds. `exclusions` is a field of the [shared platform block](index.md#shared-platform-block), so it has no row in the [block tables](#block).
+
+- **Mode:** inline.
+- **Target:** SPL, the `search` setting: `query`, then one `| search NOT ((E1) OR (E2))`, before the macros of [splunk-1.0](splunk-1.0.md#search-macros) resolve on the tenant. The compiled text is that of 1.0.
+- **The exception.** The stage depends on the tenant, the run's date and `exclusions.toml`, not on the block alone. It is the one exception to the requirement that nothing outside the block changes a value, and it changes `search` only: `trigger`, `actions` and every other setting are sent as written. With no applicable entry, `search` is `query` alone.
+- **Operators:** all five. `cidr` takes IPv4 networks; an IPv6 one is `exclusion_operator_unsupported`. A value with `*` or a backtick is too: `search` reads `*` as a wildcard with no escape, and a backtick as a macro call.
+- **Case:** `search` compares field values without case, and field names with it. It accepts a network as a value (`ip="192.0.2.0/24"`). Source: Splunk Search Reference 10.0, `search`, and Splunk Search Manual, "Use fields to search".
+- **Missing fields:** `NOT field=value` keeps an event that lacks the field, as the same page says.
+- **`raw`:** stages of `search`, `where` or `regex` (`| where NOT cidrmatch("2001:db8::/32", src_ip)`).
+- **Fields:** a field of the search's result. After `stats`, only its columns are left.
+- **Plan and dry run.** The request of each tenant shows its compiled `search`, and its row lists the entries ([applying at deploy](../exclusions.md#applying-at-deploy)).
+- **Goldens:** [splunk.yaml](../../fixtures/exclusions/compiled/splunk.yaml).
+
 ### Request
 
 One request per write. A create sends `name` and every setting; an update sends the same body without `name`.
@@ -460,7 +475,7 @@ A failed or unreadable answer to any of these is `splunk_rule_lookup_failed` (er
 | `INERT` | nothing | nothing | nothing |
 
 - **A failed write.** A `400` fails the rule on that tenant with Splunk's message. Retries are the connector's standard ones (`429`, `5xx`, no answer). A create that is retried after no answer may meet its own first attempt: a `409` is followed by a new lookup, not a second create.
-- **Modifiers** edit the block first. **[Exclusions](../../rfcs/0025-exclusions-on-every-platform.md)** are a draft: this revision compiles none, and `search` is the block's `query` alone. The spec that accepts them states what is added to `search`, as a named exception to the requirement that nothing outside the block changes a value.
+- **Modifiers** edit the block first. **[Exclusions](#exclusions)** compile after them, into `search`.
 - **Macros.** `query` is sent as written; its macro calls are resolved, checked and deployed first, as for 1.0 ([splunk-1.0](splunk-1.0.md#search-macros)).
 - **Plan and dry run.** The dry run shows, per tenant, the one request the rule sends, after modifiers, with every owned setting. It calls no tenant, so it shows the create form. `--json` holds it as `payloads.splunk[].api_request`.
 - **Verification.** Each write is read back with the [drift read-back](#drift-read-back) and the platform's 30 s window ([deployment](../deployment.md#deploy-verification)).
@@ -521,6 +536,7 @@ The schedule is `schedule.cron` with the window `earliest` to `latest`, or strea
 
 - [splunk-1.0.md](splunk-1.0.md): the first revision, and the parts both share
 - [splunk-macros-1.0.md](splunk-macros-1.0.md): the organisation's search macros
+- [exclusions.md](../exclusions.md): what `search` leaves out, per tenant, until a date
 - [platforms](index.md): shared fields, and which revision a block without `schema` uses
 - [versioning.md](../versioning.md#platform-block-revisions): two live revisions of one block
 - [configuration.md](../configuration.md): `platforms/splunk.toml`, `[actions.<name>]`
@@ -567,3 +583,4 @@ configurations:
 | Version | Date | Notes |
 |---------|------|-------|
 | 2.0 | 2026-12-23 | Initial spec of `platform::splunk::2.0` ([RFC 0030](../../rfcs/0030-splunk-2.0-saved-searches.md), [specifications#151](https://github.com/opentidehq/specifications/issues/151)), beside 1.0, which stays normative. Finding-based detections are reserved. |
+| 2.1 | 2026-12-23 | [Exclusions](#exclusions): inline, one `search NOT (…)` stage after `query`, the one value the block alone does not decide ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). `schema_id` unchanged. |

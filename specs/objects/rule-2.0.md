@@ -255,6 +255,7 @@ A block is the **envelope**, which this revision defines and every platform shar
 | `name` | string | no | `""` | Rule name on this platform. Empty: the rule's `name`. |
 | `schema` | string | no | null | The payload's schema, e.g. `platform::sentinel::1.0`. Omitted: the platform's default one ([versioning](../versioning.md#platform-block-revisions)). |
 | `flags` | list[string] | no | null | Labels a [modifier](../modifiers.md)'s `conditions.flags` matches |
+| `exclusions` | list[[entry](../exclusions.md#the-entry)] | no | null | Matches that are expected, on every tenant or on some, until a date ([exclusions](../exclusions.md)) |
 
 **Deployment fields.** `enabled`, `status` and `tenants` say whether and where the block is deployed. Their meaning is [deployment](../deployment.md)'s, not this spec's, and nothing else in the rule reads them but the derived severity, sharing and documentation. A change to that model replaces fields of this group in place and moves no other key.
 
@@ -511,5 +512,6 @@ The rule's severity is `High`. The Sentinel rule and the Splunk search alert at 
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 2.0 | 2026-12-23 | Amended before any release registers it: `exclusions` is a field of the [platform block](#platform-block) envelope, as on every block of `rule::1.x` ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |
 | 2.0 | 2026-12-23 | Amended before any release registers it: `rule.signals` is `rule.requirements`, `rule_signal_duplicate` is `rule_requirement_duplicate`, and `signal_covered_by_objective` is `requirement_covered_by_objective`, with [`objective::2.0`](objective-2.0.md) (accepted [RFC 0040](../../rfcs/0040-query-contracts.md), [specifications#307](https://github.com/opentidehq/specifications/issues/307)). No meaning changes. |
 | 2.0 | 2026-12-23 | Initial spec from accepted [RFC 0012](../../rfcs/0012-rule-document-shape.md) ([specifications#24](https://github.com/opentidehq/specifications/issues/24)). Breaking: the content moves into `rule`, platform blocks into `rule.detection`; `configurations` and `platforms` are refused. No opentide release registers it yet. |

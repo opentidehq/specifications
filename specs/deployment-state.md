@@ -1,6 +1,6 @@
 ---
 spec: deployment-state
-version: "1.36"
+version: "1.37"
 schema_id: deployment.state::1.0
 status: normative
 supersedes: null
@@ -192,6 +192,17 @@ The organisation's Splunk search macros ([splunk-macros-1.0](platforms/splunk-ma
 | `entries[].updated` | string | no | The stanza's `updated` as deploy last read it back; absent on an adopted macro until deploy writes it |
 
 An (app, name, arity) appears once: it is the identity deploy addresses the stanza by, so a rename, a change of argument count or a move to another app is a new identity, and no replacement is recorded ([splunk-macros-1.0](platforms/splunk-macros-1.0.md#lifecycle)). Other keys, a duplicate identity, unsorted entries, an `owner` other than `nobody`, a `sharing` other than `app` or `global`, or a `tenant` that differs from the stem fail `deployment_state_shape`. Writers use the canonical form, delete a file whose last entry is removed, and change only the entries the run addressed. Otherwise the files are deployment state as the Sysdig Falco state files are: [Writes](#writes), [the run cannot persist state](#the-run-cannot-persist-state) (a pull-request run adopts a macro by its identity and records it in `.opentide/inflight/splunk-macros/<tenant>.json`, [Name-keyed state in pull requests](#name-keyed-state-in-pull-requests)), [Git policy](#git-policy), and [Continuous integration](#continuous-integration) apply to `.opentide/states/splunk-macros/` as to `.opentide/states/deployment/`, and the production write-back stages and replays it too. The JSON Schema [schemas/splunk.macros.state.1.0.schema.json](../schemas/splunk.macros.state.1.0.schema.json) is a checker artefact; fixtures are under [fixtures/deployment/splunk-macros/](../fixtures/deployment/splunk-macros/).
+
+### Applied exclusions state
+
+`.opentide/states/exclusions/<uuid>.json` (`exclusions.state::1.0`, [schema](../schemas/exclusions.state.1.0.schema.json)) records, per platform and tenant, the exclusions the last recorded deploy of a rule applied. Its shape and meaning are in [exclusions](exclusions.md#the-record). It is not part of the shard: a shard exists only for a platform whose vendor assigns the rule id, and holding one means the rule is on the tenant.
+
+It follows the shard's [canonical form](#canonical-form), its durable writes, its [Git policy](#git-policy), and the production job's overlay, staging, replay and recovery ([Continuous integration](#continuous-integration) requirements 2 to 6), with these differences:
+
+- a file that does not read, or whose name is not its `object_uuid`, never refuses a deploy: the run warns `exclusion_state_unreadable`, and the next write for that rule replaces it. The hygiene job fails on it (exit 2), because it cannot tell what is applied;
+- an ignored directory does not refuse a deploy either: `deployment_state_ignored`, as a warning;
+- on a replay, this run's list for a (platform, tenant) replaces the tip's, with no conflict: the later deploy is what the tenant holds;
+- the staging job never writes or commits it, and a retired or pruned rule's list is removed.
 
 ### Drift
 
@@ -559,6 +570,7 @@ A migration is complete when the default branch contains, in one commit, every r
 | Path | Policy |
 |------|--------|
 | `.opentide/states/deployment/` | MUST be committed. MUST NOT be gitignored. |
+| `.opentide/states/exclusions/` | MUST be committed. MUST NOT be gitignored. |
 | `.opentide/states/sharing.jsonl` | SHOULD be gitignored. Regenerable cache. |
 | `.opentide/states/` | MUST NOT be gitignored as a whole. |
 | `.opentide/inflight/` | MUST be committed: the inflight id records and the name-keyed records are published there ([CI requirement 9](#continuous-integration)). When Git ignores it, the staging job's publish fails with `inflight_record_ignored` (error), never silently. |
@@ -603,6 +615,7 @@ The complete catalogue. `yaml_parse` and `invalid_uuid` are the existing generic
 | Code | Level | Raised by | Meaning and required behaviour |
 |------|-------|-----------|--------------------------------|
 | `external_id_in_rule` | error | validate, deploy | A legacy key at the root of any platform block. The rule is refused on every path before any client is built or HTTP call made. |
+| `exclusion_state_unreadable` | warning; error in the hygiene job | deploy, `exclusions hygiene` | A file of the [applied exclusions state](#applied-exclusions-state) does not read, or its name is not its `object_uuid`. The deploy goes on and replaces it. |
 | `external_id_missing` | warning | deploy | `DELETION` or `DISABLEMENT` with no binding for the tenant, or `DISABLEMENT` of a binding whose remote rule is gone with no marker match ([row 3b](#deploy-decisions): the stale binding is removed). No HTTP beyond the lookup on a platform that adopts. Sets `DEPLOYMENT_WARNING_RAISED`; does not fail the run. The message states that nothing is known to exist on that tenant and that a remote copy, if any, must be removed by hand. |
 | `external_id_shape` | error | migrate-state | Invalid tenant or id shape on a legacy key. That rule and its shard are untouched. |
 | `external_id_conflict` | error | migrate-state | The same tenant bound twice, or bound to a different id than the shard holds. That rule is untouched. |
@@ -772,3 +785,4 @@ Fixtures: [fixtures/deployment/valid/](../fixtures/deployment/valid/) and [fixtu
 | 1.2 | 2026-10-20 | A run that cannot persist state is defined by its run strategies, not a deployment plan: any CI run but a `RELEASE` run on a push. opentide 0.17.0 removed deployment plans; the generated jobs keep the same behaviour. |
 | 1.1 | 2026-10-16 | CI requirement 1: no GitHub Actions `concurrency` group on the production job, which would cancel a pending diff-scoped deploy ([specifications#43](https://github.com/opentidehq/specifications/issues/43)). |
 | 1.0 | 2026-10-16 | Initial normative deployment-state contract from accepted [RFC 0010](../rfcs/0010-deployment-external-ids.md). |
+| 1.37 | 2026-12-23 | [Applied exclusions state](#applied-exclusions-state): `.opentide/states/exclusions/<uuid>.json`, written and replayed with the shards but never refusing a deploy; `exclusion_state_unreadable` ([exclusions](exclusions.md) 1.0, [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md)). |
