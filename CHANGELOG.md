@@ -2,6 +2,11 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-harfanglab 1.35, language-sigma 1.11
+
+- What a HarfangLab 6.3.25 tenant was recorded refusing (opentidehq/opentide#4196, [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#modifiers)): `exists`, `cased`, `windash`, `wide`, `utf16`, and `expand`, which HarfangLab's documentation lists, are refused as unknown, so each is the error `sigma_modifier_unsupported`. The `harfanglab` dialect accepts 16 modifiers, not 22.
+- `version` alone is the error `sigma_modifier_combination` ([specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md#diagnostics)), with the invalid fixture `sigma_modifier_combination.harfanglab.sigma`; `gte|version` is accepted, and the other misuses of `version` stay warnings.
+
 ## platform-harfanglab 1.31
 
 - Erratum (opentidehq/opentide#4595): a YARA create's id is `status[0].id`, and an update's, or a rule's read back, the top-level `id` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-files)). A HarfangLab 6.3.25 create answers no top-level `id`, so a first deploy read none and failed the rule with the file on the tenant.
