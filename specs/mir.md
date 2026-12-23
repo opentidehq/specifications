@@ -489,12 +489,13 @@ pub open spec fn eval_term(m: Module, x: Term, e: Env, run: Run, at: Scope) -> R
 pub open spec fn eval_pred(m: Module, p: Predicate, e: Env, run: Run, at: Scope) -> Result<Truth, Stop>;
 pub open spec fn runs(m: Module, t: Trace, e: Env) -> Seq<Run>;                           // a run holds the events it sees
 pub open spec fn rows(m: Module, p: Plan, e: Env, run: Run) -> Multiset<Tuple>;           // a row, and the events behind it
-pub open spec fn meaning(m: Module, t: Trace, e: Env) -> Multiset<Alert>;                 // an alert holds its run and its rows
+pub open spec fn meaning(m: Module, t: Trace, e: Env) -> Multiset<Alert>;                 // an alert holds its run's time, not its run
 
 pub open spec fn position(m: Module, at: At)    -> ISet<Seq<Role>>;                       // one for each way from `main`
-// These two are named, and not defined yet: see below.
-pub open spec fn lineage(m: Module, column: Name) -> ISet<Source>;
-pub open spec fn reads(m: Module) -> ISet<Source>;                                        // everything the alerts depend on
+// These three are named, and not defined yet: see below. `None` when a box reads more than its arguments.
+pub open spec fn lineage(m: Module, column: Name) -> Option<ISet<Source>>;
+pub open spec fn decides(m: Module) -> Option<ISet<Source>>;                              // what the number and times of the alerts, and their rows, depend on
+pub open spec fn reads(m: Module) -> Option<ISet<Source>>;                                // `decides`, and the lineage of every value an alert shows
 
 pub open spec fn read_json(text: Text) -> Option<Json>;                                   // RFC 8259
 pub open spec fn module_of(j: Json) -> Option<Module>;                                    // the schema, with every default filled in
@@ -509,7 +510,9 @@ pub open spec fn json_text(j: Json) -> Text;
 - The arithmetic of `real` is IEEE 754's, as named functions without a definition. No theorem depends on what they give.
 - `admits` MUST be proved to hold for some `Env`, for every well-formed module. A `holds` that no value meets says nothing. Otherwise "for every admitted environment" could be true of nothing.
 
-`lineage` and `reads` have no definition yet. Until they do, no function MAY claim M6, and a spec that rests on them (RFCs 0046, 0047 and 0052) states what it needs of them as a requirement, not as something proved.
+An **alert** of `meaning` is what a consumer sees: the time of its run, its rows without the module's own columns, the identities of the events behind each, and its payload. It does not hold the run, which has every event it saw, so two alerts are equal when they show the same. A run that an event starts goes by that event and not by a number, so an event that nothing reads changes no other run.
+
+`lineage`, `decides` and `reads` have no definition yet. A `Source` will say at least which source, which of its events (where a `filter` directly above it says so) and which column. Until they do, no function MAY claim M6, and a spec that rests on them (RFCs 0046, 0047 and 0052) states what it needs of them as a requirement, not as something proved.
 
 ### What is proved
 
@@ -522,7 +525,7 @@ Each row is a theorem that a function of `opentide-mir` MUST carry as its contra
 | M3 | `check` | Accepts a module exactly when it is `well_formed` |
 | M4 | `canonical_text` | Is the `json_text` of `canonical` of the module's JSON; `canonical` of a canonical form is itself; two texts are equal exactly when the two canonical forms are; and `module_of` gives the same `Module` for a module's JSON and its canonical form, so both have the same `meaning`, for every trace and environment |
 | M5 | `provenance` | The events it allows behind a node's rows contain those that `rows` puts there |
-| M6 | `lineage`, `reads` | Give what the definitions of the same name give. And the definitions are right: two traces that agree on `reads(m)` have the same `meaning`; two that also agree on the lineage of a column give it the same values |
+| M6 | `lineage`, `decides`, `reads` | Give what the definitions of the same name give. And the definitions are right, for every admitted `Env`: two traces that agree on `reads(m)` have the same `meaning`; leaving out the events that `reads(m)` does not speak of leaves it the same; and two that agree on `decides(m)` and on the lineage of a column have the same alerts with the same values in that column, whatever the others hold |
 | M7 | `position` | Gives every position, or says that there are too many. And the definition is right: a filter with a position that is empty, when its predicate is replaced by `false`, leaves `main` without rows |
 | M8 | `missing_in_place` | Says that a row stays, or goes, only if it does for every outcome of the other tests; and says "depends" only if two outcomes differ |
 | M9 | `evaluate` | An answer it gives is the `meaning` for every admitted `Env` that extends the one given. Otherwise it names what it lacks: the open value, box, reference, function or budget. With all of them given it answers |
