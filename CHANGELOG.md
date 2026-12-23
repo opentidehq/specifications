@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-harfanglab 1.36
+
+- An override the rule does not set is sent `null`, which clears it on the tenant, never `""` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#action-maturity-and-confidence), [opentidehq/opentide#4297](https://github.com/opentidehq/opentide/issues/4297)); drift compares both overrides like any other member.
+
 ## platform-sysdig 1.31, deployment-state 1.43
 
 - Erratum (opentidehq/opentide#4603): a run that cannot persist state never deletes the rule that the shard's Sysdig binding still `replaces`, nor takes it out of its policies in a rename back or in a disable under another name, also when the inflight id record binds it ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement)). With production's rename unfinished, a pull request that deployed the old name and then the new one deleted the old rule. The production run retires it.

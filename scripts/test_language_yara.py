@@ -129,9 +129,14 @@ class HarfangLabSpecTests(unittest.TestCase):
         bodies = text.split("#### Request bodies", 1)[1].split("#### The write's answer", 1)[0]
         # opentide#4192: a create with `overwrite` ignored the requested settings.
         self.assertIn("A body MUST NOT carry `overwrite`.", bodies)
-        # opentide#4195: a YARA file sends the agent flags; opentide#4210: overrides only when set.
+        # opentide#4195: a YARA file sends the agent flags; opentide#4297: an unset override is
+        # sent `null`, which clears it, never `""`.
         self.assertIn("| `global_state`, `block_on_agent`, `quarantine_on_agent` | ✓ | ✓ |", bodies)
-        self.assertIn("| `rule_confidence_override` | when set | when set |", bodies)
+        self.assertIn("| `rule_confidence_override` | ✓ | ✓ | The block's `confidence`, else `null` |", bodies)
+        self.assertIn("| `rule_level_override` | ✓ | ✓ | The rule's `response.alert_severity`, else `null` |", bodies)
+        self.assertIn("MUST NOT send an empty string", text)
+        drift = text.split("### Drift read-back", 1)[1].split("#### Write-back", 1)[0]
+        self.assertNotIn("never a difference when the body leaves them out", drift)
         self.assertIn("| `enabled` | ✓ | — |", bodies)
         self.assertIn("for a Sigma rule and a YARA file alike, `global_state: disabled` and both flags `false`", text)
         self.assertNotIn("does not consult the status strategy", text)
@@ -142,7 +147,7 @@ class HarfangLabSpecTests(unittest.TestCase):
 
     def test_version_and_constraints(self) -> None:
         text = _read(HARFANGLAB)
-        self.assertIn('version: "1.35"', text)
+        self.assertIn('version: "1.36"', text)
         deploy = text.split("### Deploy\n", 1)[1].split("\n#### Request bodies", 1)[0]
         # A Sigma rule is written at its uuid (a PUT answered 404 is a POST); a YARA file is adopted (opentide#4194).
         self.assertIn("a `PUT` the tenant answers 404 is followed by a `POST` to `<endpoint>`", deploy)
