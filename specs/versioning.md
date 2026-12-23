@@ -1,6 +1,6 @@
 ---
 spec: versioning
-version: "1.1"
+version: "1.2"
 schema_id: null
 status: normative
 supersedes: null
@@ -29,6 +29,7 @@ A workspace may contain more than one shape of the same object at once (`rule::1
 - A migration, when the implementation provides one, MUST move forward only. It MUST set `metadata.schema` to the target revision and MUST NOT change `metadata.version`.
 - Each registered revision MUST have its own JSON Schema and its own template. A filename that includes a revision (`rule.1.0.schema.json`) MUST contain that revision only.
 - When a family has more than one registered revision, editor validation MUST choose the schema from `metadata.schema`. Mapping a whole object folder to one schema file is not enough.
+- A vocabulary file is deprecated in place, with a sunset, and MUST NOT be deleted before it or while a schema revision pins it. A new schema revision MUST NOT pin a deprecated vocabulary ([vocabularies/format.md](vocabularies/format.md#deprecated-vocabularies)).
 - Authors adopt a new revision one object at a time. Shipping a revision MUST NOT require every file in the repository to change in one step.
 
 ## Definition
@@ -88,5 +89,6 @@ A workspace that holds both valid rules validates each against its own identifie
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.2 | 2026-12-23 | File-level deprecation of a vocabulary, with a sunset ([RFC 0009](../rfcs/0009-machine-readable-vocabulary-contract.md)). |
 | 1.1 | 2026-10-19 | Every feature follows `metadata.schema`, not only validation. Missing schema is an error. Migration is explicit and does not change `metadata.version` ([specifications#27](https://github.com/opentidehq/specifications/pull/27)). |
 | 1.0 | 2026-06-25 | Initial spec bootstrapped from opentide `SCHEMA_REVISION.md` |

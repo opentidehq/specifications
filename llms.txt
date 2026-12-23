@@ -68,6 +68,7 @@
 ## Data
 
 - vocabularies/*.vocab.toml: Canonical vocabulary TOML (33 files)
+- vocabularies/index.json: Generated index: scoping, stages, contracts and counts per vocabulary, contract and scoping per pinned field
 - schemas/vocabulary.schema.json: Vocabulary file JSON Schema
 - schemas/inflight.shard.1.0.schema.json: Inflight preview shard envelope JSON Schema
 - schemas/sysdig.falco.inflight.1.0.schema.json: Sysdig Falco definitions inflight record JSON Schema

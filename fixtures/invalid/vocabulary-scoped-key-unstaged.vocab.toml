@@ -1,0 +1,22 @@
+# The second key has no stage, so it has no authored value.
+name = "Scoped with an unstaged key"
+field = "vocabulary-scoped-key-unstaged"
+key = "name"
+scoped = true
+
+[[stages]]
+id = "Host"
+name = "Host entities"
+
+[[stages]]
+id = "Cloud"
+name = "Cloud entities"
+
+[[keys]]
+name = "Process"
+version = "1.0"
+"tide.vocab.stages" = "Host"
+
+[[keys]]
+name = "Account"
+version = "1.0"

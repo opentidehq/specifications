@@ -48,6 +48,7 @@ Contributors: issue and PR templates, the RFC template, and CI live in the [spec
 - No repository-wide version (there is no "specifications v1.0"). A [tag](#tags) names a state of `main`, not a version.
 - Each spec file carries its own `version` in frontmatter.
 - Object schema revisions use `metadata.schema` (e.g. `rule::1.0`) and map to `specs/objects/rule-1.0.md`.
+- A vocabulary file is marked `deprecated` with a sunset at least 180 days later, and is not deleted before that date or while a schema revision pins it ([Vocabulary format](specs/vocabularies/format.md#deprecated-vocabularies)).
 - Object instance content uses semver in `metadata.version`; git is the authoritative history.
 
 See [Versioning](specs/versioning.md) for the full contract, including how multiple revisions coexist.
