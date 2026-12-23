@@ -1,6 +1,6 @@
 ---
 spec: platforms
-version: "1.32"
+version: "1.33"
 schema_id: null
 status: normative
 supersedes: null
@@ -60,24 +60,26 @@ These specs describe the blocks as the engine accepts them today, including ever
 
 ### Platform capability matrix
 
-| Identifier | Display name | Deploy | Query validate | Drift | Detection language | Schema spec | Backtest |
-|------------|--------------|--------|----------------|-------|--------------------|-------------|----------|
-| `sentinel` | Microsoft Sentinel | yes* | yes | no | KQL | [sentinel-1.0](sentinel-1.0.md) | replayed |
-| `microsoft_defender` | Microsoft Defender | yes* | yes | no | KQL | [microsoft-defender-1.0](microsoft-defender-1.0.md) | replayed |
-| `splunk` | Splunk | yes | yes | no | SPL | [splunk-1.0](splunk-1.0.md), [splunk-2.0](splunk-2.0.md) | replayed |
-| `sentinel_one` | SentinelOne | yes* | yes° | no | S1QL 2.0 ([s1ql-1.0](../languages/s1ql-1.0.md)) | [sentinel-one-1.0](sentinel-one-1.0.md) | estimated |
-| `carbon_black_cloud` | VMware Carbon Black Cloud | yes | yes | no | Lucene (process search) | [carbon-black-cloud-1.0](carbon-black-cloud-1.0.md) | estimated |
-| `crowdstrike` | CrowdStrike Falcon | yes* | **no**⁂ | no | CQL (CrowdStrike Query Language) | [crowdstrike-1.0](crowdstrike-1.0.md) | replayed |
-| `harfanglab` | HarfangLab | yes* | **no**§ | no | Sigma or YARA | [harfanglab-1.0](harfanglab-1.0.md) | unsupported |
-| `elastic` | Elastic Security | yes* | yes† | no | KQL, Lucene, EQL, or ES\|QL, chosen by the block's `type` and `language` | [elastic-1.0](elastic-1.0.md) | native |
-| `sysdig` | Sysdig Secure | yes* | **no**‡ | no | Falco condition | [sysdig-1.1](sysdig-1.1.md) | unsupported |
-| `bitdefender` | Bitdefender GravityZone | yes* | **no**¶ | no | GravityZone criteria or YARA | [bitdefender-1.0](bitdefender-1.0.md) | unsupported |
-| `graylog` | Graylog | yes* | yes‖ | no | Graylog search syntax, with an aggregation condition | [graylog-1.0](graylog-1.0.md) | replayed |
-| `exabeam` | Exabeam New-Scale SIEM | yes* | yes‖‖ | no | Exabeam Query Language | [exabeam-1.0](exabeam-1.0.md) | replayed |
-| `google_secops` | Google Security Operations (SIEM) | yes* | yes†† | no | YARA-L 2.0 | [google-secops-1.0](google-secops-1.0.md) | native |
-| `datadog` | Datadog Cloud SIEM | yes* | yes‖‖‖ | no | Datadog search syntax | [datadog-1.0](datadog-1.0.md) | estimated (native with `native_jobs`) |
+| Identifier | Display name | Deploy | Query validate | Drift | Detection language | Schema spec | Backtest | Exclusions |
+|------------|--------------|--------|----------------|-------|--------------------|-------------|----------|------------|
+| `sentinel` | Microsoft Sentinel | yes* | yes | no | KQL | [sentinel-1.0](sentinel-1.0.md) | replayed | inline |
+| `microsoft_defender` | Microsoft Defender | yes* | yes | no | KQL | [microsoft-defender-1.0](microsoft-defender-1.0.md) | replayed | inline |
+| `splunk` | Splunk | yes | yes | no | SPL | [splunk-1.0](splunk-1.0.md), [splunk-2.0](splunk-2.0.md) | replayed | inline |
+| `sentinel_one` | SentinelOne | yes* | yes° | no | S1QL 2.0 ([s1ql-1.0](../languages/s1ql-1.0.md)) | [sentinel-one-1.0](sentinel-one-1.0.md) | estimated | inline |
+| `carbon_black_cloud` | VMware Carbon Black Cloud | yes | yes | no | Lucene (process search) | [carbon-black-cloud-1.0](carbon-black-cloud-1.0.md) | estimated | inline |
+| `crowdstrike` | CrowdStrike Falcon | yes* | **no**⁂ | no | CQL (CrowdStrike Query Language) | [crowdstrike-1.0](crowdstrike-1.0.md) | replayed | inline |
+| `harfanglab` | HarfangLab | yes* | **no**§ | no | Sigma or YARA | [harfanglab-1.0](harfanglab-1.0.md) | unsupported | inline (Sigma), unsupported (YARA) |
+| `elastic` | Elastic Security | yes* | yes† | no | KQL, Lucene, EQL, or ES\|QL, chosen by the block's `type` and `language` | [elastic-1.0](elastic-1.0.md) | native | inline |
+| `sysdig` | Sysdig Secure | yes* | **no**‡ | no | Falco condition | [sysdig-1.1](sysdig-1.1.md) | unsupported | native |
+| `bitdefender` | Bitdefender GravityZone | yes* | **no**¶ | no | GravityZone criteria or YARA | [bitdefender-1.0](bitdefender-1.0.md) | unsupported | unsupported |
+| `graylog` | Graylog | yes* | yes‖ | no | Graylog search syntax, with an aggregation condition | [graylog-1.0](graylog-1.0.md) | replayed | inline |
+| `exabeam` | Exabeam New-Scale SIEM | yes* | yes‖‖ | no | Exabeam Query Language | [exabeam-1.0](exabeam-1.0.md) | replayed | inline |
+| `google_secops` | Google Security Operations (SIEM) | yes* | yes†† | no | YARA-L 2.0 | [google-secops-1.0](google-secops-1.0.md) | native | inline |
+| `datadog` | Datadog Cloud SIEM | yes* | yes‖‖‖ | no | Datadog search syntax | [datadog-1.0](datadog-1.0.md) | estimated (native with `native_jobs`) | inline |
 
 **Backtest** names the fidelity each platform delivers ([backtest](../backtest.md#platforms)): every backtester, its recorded vendor answers and its semantics fixtures have landed. `native` for Elastic and Google SecOps, `replayed` for Sentinel, Microsoft Defender, Splunk, CrowdStrike, Graylog and Exabeam, `estimated` for SentinelOne, Carbon Black Cloud and Datadog (`native` for a tenant with `native_jobs`). HarfangLab, Sysdig and Bitdefender are `unsupported`: they have no backtester, and their rules are reported `unsupported`, never with a count.
+
+**Exclusions** names how a platform realises an [exclusion](../exclusions.md#modes-per-platform): `inline` in the query or the rule's filters, `native` in the vendor's per-rule exception, or `unsupported`. The operators are in each platform spec.
 
 **Drift** is `no` for every platform: no read-back is qualified yet. The read-backs of Microsoft Defender, Splunk, Elastic, Exabeam, CrowdStrike, HarfangLab, Graylog, Carbon Black Cloud, Google SecOps, Sysdig (its four kinds), SentinelOne, Sentinel, Datadog and Bitdefender are stated in their platform specs under Drift read-back and implemented but not qualified, because no tenant answer has been recorded: their fixtures are synthetic. The open deploy defects ([drift](../drift.md#deploy-defects)) are CrowdStrike's `start`/`end` (opentide#3580), Splunk's removed settings (opentide#3610) and Carbon Black Cloud's shared reports (opentide#3619). `yes` means [drift](../drift.md#platforms) reads rules of the platform back and compares them with the platform's [unchanged check](../drift.md#the-unchanged-check), whether or not its deploy reads before writing, with parity fixtures in `fixtures/drift/<platform>/` and its read-back stated in its platform spec, and the platform's known deploy defects are fixed. A platform without a read-back and parity fixtures reports its rules `unsupported`, never `in_sync`; one that has them is compared even while an open deploy defect keeps its capability `no`, and the defect's field is reported `drifted`.
 
@@ -146,6 +148,7 @@ Every block includes these fields. Platform specs do not repeat them except wher
 | `status` | `status` | string | required | none | Deployment status for this block, on every platform. It MUST be a status name from [deployment.md](../deployment.md): the deploy planner selects on it. A block without it is invalid. `DISABLEMENT` disables an existing rule; `DELETION` removes it. Other strategies deploy it enabled. |
 | `flags` | `flags` | list[string] | optional | null | Free-form flags. A [modifier](../modifiers.md)'s `conditions.flags` matches on them, on every platform. |
 | `tenants` | `tenants` | list[string] | optional | null | Tenant names this block targets. Empty or omitted means every tenant the run reaches. |
+| `exclusions` | `exclusions` | list[[entry](../exclusions.md#the-entry)] | optional | null | Matches that are expected, on every tenant or on some, until a date ([exclusions](../exclusions.md)). A platform or a kind of rule that takes none reports `exclusion_unsupported`. |
 | `contributors` | `contributors` | list[string] | optional | null | People credited on the platform rule. CrowdStrike joins them into the rule comment. |
 
 These fields are those of a `rule::1.x` document. On `rule::2.0` the envelope is defined in [rule-2.0](../objects/rule-2.0.md#platform-block): it adds the required `alert_severity`, has no `contributors`, and refuses a legacy `schema`.
@@ -337,3 +340,4 @@ Vocabulary files are not platform configuration. See [configuration.md](../confi
 | 1.30 | 2026-12-23 | The SentinelOne note: a `system: sentinel_one` hunt is checked offline, under the `search` profile of [s1ql-1.0](../languages/s1ql-1.0.md) 1.4 ([opentidehq/opentide#4106](https://github.com/opentidehq/opentide/issues/4106)). No capability of the matrix changes. |
 | 1.31 | 2026-12-23 | [Where a rule revision puts each field](#where-a-rule-revision-puts-each-field): the `rule::1.x` paths the specs name, and what each is on [`rule::2.0`](../objects/rule-2.0.md). Payloads and every `schema_id` are unchanged ([RFC 0012](../../rfcs/0012-rule-document-shape.md), [specifications#24](https://github.com/opentidehq/specifications/issues/24)). |
 | 1.32 | 2026-12-23 | Splunk has two live revisions: [splunk-2.0](splunk-2.0.md) beside 1.0, which a block with no `schema` still uses ([RFC 0030](../../rfcs/0030-splunk-2.0-saved-searches.md)). `[actions.<name>]` joins the top-level keys of `splunk.toml`. Errata for Splunk: a legacy identifier, the legacy `search`, and unknown keys inside `scheduling` are refused. |
+| 1.33 | 2026-12-23 | `exclusions` joins the [shared platform block](#shared-platform-block), and the matrix gains the **Exclusions** column ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |

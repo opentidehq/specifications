@@ -1,6 +1,6 @@
 ---
 spec: modifiers
-version: "1.2"
+version: "1.3"
 schema_id: null
 status: normative
 supersedes: null
@@ -22,7 +22,7 @@ This spec replaces the 1.2.0 `modifications` table and its in-band markers ([RFC
 - Every other fault in a modifier MUST be reported as `modifier_invalid`. A deploy, its dry run, and `validate query --live` MUST refuse to run while a modifier the run reads has a fault.
 - A value MUST be written as given. No string is an operator: the text `x::long` is that text, and `NONE` is the word NONE.
 - An edit's path MUST resolve to a field of the platform block's model. Exception: a plugin platform with no model, whose paths are checked only for shape. The guard and the operations' rules still apply to it.
-- A modifier MUST NOT edit `status`, `enabled`, `flags`, `tenants`, or `schema`, nor `alert_severity` of a [`rule::2.0`](objects/rule-2.0.md#platform-block) block: a severity per tenant is an edit of the payload's own severity field.
+- A modifier MUST NOT edit `status`, `enabled`, `flags`, `tenants`, `schema`, or `exclusions`, nor `alert_severity` of a [`rule::2.0`](objects/rule-2.0.md#platform-block) block: a severity per tenant is an edit of the payload's own severity field. What a rule does not alert on is decided in the rule or in `exclusions.toml` ([exclusions](exclusions.md)), where it has an owner and an end.
 - A modifier's paths are those of the platform's payload, which every rule revision shares, so one modifier applies to rules of every revision. A `rule::2.0` block has no `contributors`: an edit of it is `modifier_invalid_block` for such a rule.
 - `validate` MUST check each rule's block as each tenant receives it, after that tenant's modifiers, and report what the block's model refuses there as `modifier_invalid_block`.
 
@@ -135,7 +135,7 @@ Deploy is not required to repeat this check.
 
 - [configuration.md](configuration.md): `platforms/*.toml`, the file that holds `[[modifiers]]` and `[[tenants]]`
 - [deployment.md](deployment.md): the statuses `conditions.status` names
-- [platforms/index.md](platforms/index.md): the shared block fields, including the protected `status`, `enabled`, `flags`, `tenants` and `schema`
+- [platforms/index.md](platforms/index.md): the shared block fields, including the protected `status`, `enabled`, `flags`, `tenants`, `schema` and `exclusions`
 - [platforms/splunk-1.0.md](platforms/splunk-1.0.md): `advanced` and `actions.allowed`, the paths that replaced Splunk's own overlay
 - [versioning.md](versioning.md#platform-block-revisions): the block revisions `conditions.schema` names
 - [validation.md](validation.md): severities, and `validate`'s scope
@@ -208,5 +208,6 @@ status = "PRODUCTION"                    # protected field
 | Version | Date | Notes |
 |---------|------|-------|
 | 1.2 | 2026-12-23 | `conditions.schema`: a modifier holds for one revision of a platform block, the default one when it names none, so existing files are unchanged. `default` may stand beside it ([RFC 0030](../rfcs/0030-splunk-2.0-saved-searches.md)). |
+| 1.3 | 2026-12-23 | A modifier cannot edit `exclusions` ([exclusions](exclusions.md) 1.0, [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md)). An edit of it, possible before on Sentinel and Defender, is `modifier_invalid`. |
 | 1.1 | 2026-12-23 | `alert_severity` of a [`rule::2.0`](objects/rule-2.0.md) block is protected; one modifier applies to rules of every revision ([RFC 0012](../rfcs/0012-rule-document-shape.md), [specifications#24](https://github.com/opentidehq/specifications/issues/24)). |
 | 1.0 | 2026-12-10 | Initial spec ([RFC 0026](../rfcs/0026-typed-tenant-modifiers.md)), written after the implementation: [opentide#2677](https://github.com/opentidehq/opentide/pull/2677), merged 2026-12-09. |

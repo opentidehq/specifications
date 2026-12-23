@@ -1,6 +1,6 @@
 ---
 spec: deployment
-version: "1.18"
+version: "1.19"
 schema_id: null
 status: normative
 supersedes: null
@@ -203,6 +203,16 @@ A deploy MAY be narrowed to chosen objects with `--uuid` and `--file` for rules.
 
 A narrowed deploy MUST apply everything a deploy applies (preflight, the write check, `max_changed_rules`, the order of definitions around rules, the lookup by marker before a create, and the refusal to create in a run that cannot keep its id on a platform that does not adopt) and MUST NOT delete a definition. The flag or interface that selects a definition entry is not specified here.
 
+### Exclusions
+
+Deploy compiles into each rule the [exclusions](exclusions.md) that apply to its tenant on the run's date, after the tenant's [modifiers](modifiers.md). It MUST read the date once, in UTC, at the start of the run.
+
+- **Selection.** A run that selects rules by change MUST also select, on the tenants concerned, each rule whose applicable exclusions changed because `exclusions.toml` did ([exclusions](exclusions.md#applying-at-deploy)). They count toward `max_changed_rules`.
+- **Failure.** An applicable exclusion that cannot be compiled fails the rule on that tenant before any HTTP call. It is never left out.
+- **Output.** The plan, the dry run and `--json` rows carry `exclusions: [{name, source, mode, status, expires, reason, owner}]` per rule and tenant.
+- **Record.** A run that persists state records what it applied ([exclusions](exclusions.md#the-record)).
+- **Re-arm.** `opentide exclusions hygiene --rearm` is a narrowed deploy of the (rule, tenant) pairs whose record is out of date, in the `RELEASE` strategy, without promotion. It makes no create: a rule with no binding on a platform that assigns ids, or that the tenant no longer holds, is left and reported.
+
 ### `[promotion]`
 
 | Field | Type | Default | Description |
@@ -276,3 +286,4 @@ Default rule status in fixtures: `STAGING` — see [fixtures/valid/rule-1.0.yaml
 | 1.16 | 2026-12-22 | HarfangLab YARA files keep their tenant-assigned id in deployment state: retired by that id, or, with no binding, by the marker lookup ([harfanglab-1.0](platforms/harfanglab-1.0.md#yara-files) 1.18, [RFC 0042](../rfcs/0042-harfanglab-sources-and-yara-ids.md)); a Sigma rule is retired by its uuid. |
 | 1.17 | 2026-12-23 | Summary and Relationships: point to the draft [release](release.md) spec of [RFC 0039](../rfcs/0039-environments-and-reconciled-releases.md), which proposes replacing statuses, strategies and promotion. No change to the requirements. |
 | 1.18 | 2026-12-23 | Retiring a deleted rule with a `platform::splunk::2.0` block finds its saved searches by UUID ([splunk-2.0](platforms/splunk-2.0.md), [RFC 0030](../rfcs/0030-splunk-2.0-saved-searches.md)). |
+| 1.19 | 2026-12-23 | [Exclusions](#exclusions): compiled per tenant on the run's date, selected when `exclusions.toml` changes, shown in the plan, recorded; the hygiene job's re-arm is a narrowed deploy ([exclusions](exclusions.md) 1.0, [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md)). |

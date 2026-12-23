@@ -1,6 +1,6 @@
 ---
 spec: platform-defender-for-endpoint
-version: "1.4"
+version: "1.5"
 schema_id: platform::defender_for_endpoint::1.0
 status: deprecated
 supersedes: null
@@ -121,7 +121,7 @@ Each value is a column. Deploy lowercases the first character. Omitted keys are 
 
 ### `exclusions[]` (DefenderExclusion)
 
-Same shape and tenant matching as Sentinel exclusions. See [sentinel-1.0.md](sentinel-1.0.md#exclusions-sentinelexclusion).
+The shape Sentinel exclusions had before [sentinel-1.0](sentinel-1.0.md#exclusions) 1.8: an entry with no `tenant`, or with `tenant` equal to the target, was applied. This platform does not exist in opentide 1.0 and takes no exclusion of [exclusions](../exclusions.md).
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
@@ -198,3 +198,4 @@ The fixture was removed with the platform.
 | 1.2 | 2026-11-23 | `alert.techniques` is sent as `mitreTechniques` when set, and the rule's objective's Enterprise ATT&CK techniques otherwise (an empty list counts as unset); deploy used to send an empty list (opentide#1801, opentide#1810). Schema id unchanged. |
 | 1.3 | 2026-11-24 | `alert.category` is removed: Microsoft Graph deprecated the custom detection alert template's `category` (use the MITRE tactics) and removed it on 2026-10-01. Static validation rejects the key as unknown, deploy no longer sends it, and `generate extract` no longer writes it. No deprecation period (opentide#1704, opentide#1850). Schema id unchanged. |
 | 1.4 | 2026-11-25 | **Removed.** opentide 1.0 does not have this platform; the spec is kept as a record and defines no behaviour ([RFC 0021](../../rfcs/0021-defender-graph-beta-detection-rules.md)). Schema id unchanged. |
+| 1.5 | 2026-12-23 | `exclusions[]` no longer refers to Sentinel, whose exclusions changed form. No behaviour: the platform is removed. |

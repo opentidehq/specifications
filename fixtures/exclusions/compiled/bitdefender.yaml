@@ -1,0 +1,10 @@
+platform: bitdefender
+base: ''
+cases:
+- name: any
+  exclusions:
+  - name: x
+    match:
+    - field: process.name
+      is: a
+  refused: exclusion_unsupported
