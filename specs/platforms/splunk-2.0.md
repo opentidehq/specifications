@@ -1,6 +1,6 @@
 ---
 spec: platform-splunk
-version: "2.1"
+version: "2.2"
 schema_id: platform::splunk::2.0
 status: normative
 supersedes: null
@@ -500,7 +500,7 @@ A pull or merge request deploys to a staging tenant like any run ([deployment st
 
 **The inflight id record.** A pull or merge request run that created or updated the rule records the saved-search name under `platforms.splunk.<tenant>` of `.opentide/inflight/deployment/<uuid>.json`, and its change under `changes.splunk.<tenant>`, under the rules of [splunk-1.0](splunk-1.0.md#pull-request-staging): always on a tenant only `PREVIEW` reaches; on a tenant that accepts `RELEASE`, only for a name production does not deploy there. The record's format does not change, and does not say which revision wrote it.
 
-On a tenant that accepts `RELEASE`, a pull-request run MUST NOT delete a saved search under a name production deploys there: a `DELETION` sends nothing, and a rename leaves the old name, both reported as `deployment_state_shard_kept`. On a tenant only `PREVIEW` reaches, the run deletes it.
+On a tenant that accepts `RELEASE`, a pull-request run MUST NOT delete a saved search: a `DELETION` sends nothing, and a rename's cleanup deletes none of the saved searches [the lookup](#finding-the-saved-search) found under other names, all reported as `deployment_state_shard_kept` ([opentidehq/opentide#4587](https://github.com/opentidehq/opentide/issues/4587)). On a tenant only `PREVIEW` reaches, the cleanup deletes only the name the record binding holds for this change alone; any other is left with `splunk_renamed_search_kept`, and a binding another open change also holds is not renamed. Both follow [splunk-1.0](splunk-1.0.md#pull-request-staging), including the move of this change's earlier recorded name to the record's `duplicates`.
 
 **Retiring a closed change.** `opentide deploy retire-staging` follows the steps of [splunk-1.0](splunk-1.0.md#pull-request-staging): the read by recorded name, the not-found answer, the shape a `200` must have, the `DELETE`, and the guard for tenants that accept `RELEASE`. Only the ownership check differs, because the closed change's block, and so its revision, is not on the default branch. For a recorded name of either revision, the saved search is proven opentide's when:
 
@@ -584,3 +584,4 @@ configurations:
 |---------|------|-------|
 | 2.0 | 2026-12-23 | Initial spec of `platform::splunk::2.0` ([RFC 0030](../../rfcs/0030-splunk-2.0-saved-searches.md), [specifications#151](https://github.com/opentidehq/specifications/issues/151)), beside 1.0, which stays normative. Finding-based detections are reserved. |
 | 2.1 | 2026-12-23 | [Exclusions](#exclusions): inline, one `search NOT (…)` stage after `query`, the one value the block alone does not decide ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). `schema_id` unchanged. |
+| 2.2 | 2026-12-23 | Erratum, [pull-request staging](#pull-request-staging) ([opentidehq/opentide#4587](https://github.com/opentidehq/opentide/issues/4587)): a pull-request run's rename cleanup deletes nothing on a tenant that accepts `RELEASE`, and on a `PREVIEW`-only tenant only the name the record binding holds for this change alone, as in splunk-1.0 1.10. |
