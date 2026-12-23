@@ -2,9 +2,140 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
-## deployment-state 1.38, sysdig-falco 1.4, splunk-macros 1.3
+## deployment-state 1.40, sysdig-falco 1.4, splunk-macros 1.3
 
-- Erratum (opentidehq/opentide#4569): a name-keyed entry (Falco definition or Splunk macro) whose key reached the default branch without its change merging is handed to production by `retire-staging` instead of forgotten: the record entry is kept with its closed changes, and production takes an entry whose changes are all closed when its own file defines the key for that tenant, updates it, and writes it into the state file. Before, every production deploy failed `*_name_taken` on it until someone intervened ([specs/deployment-state.md](specs/deployment-state.md#name-keyed-state-in-pull-requests)).
+- Erratum (opentidehq/opentide#4569, #4584): a name-keyed entry (Falco definition or Splunk macro) whose key reached the default branch without its change merging is handed to production by `retire-staging` instead of forgotten: the record entry is kept with its closed changes, and production takes an entry whose changes are all closed when its own file defines the key for that tenant, updates it, and writes it into the state file. A deploy reads the records only for keys its file defines, so `*_name_taken` on an all-closed entry now describes only the planning view (`validate`, drift). Before, every production deploy failed `*_name_taken` on it until someone intervened ([specs/deployment-state.md](specs/deployment-state.md#name-keyed-state-in-pull-requests)).
+
+## language-sigma 1.9, platform-harfanglab 1.30
+
+- Two invalid fixtures for the exceptions 1.8 named: a search identifier with no value, and an IPv6 zone id in `cidr` ([specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md#the-pysigma-oracle)).
+- [The assembled document](specs/platforms/harfanglab-1.0.md#the-assembled-document) says that a date in a selection's `value` is written as a quoted string. No behaviour changes.
+
+## deployment 1.20
+
+- Erratum (opentidehq/opentide#4582): a run that cannot persist state deletes nothing production may own on a tenant that accepts `RELEASE`: no `--prune` delete by any address (shard id, derived address, HarfangLab YARA file found by marker), and no `DELETION` of a derived address or of an unbound rule found by marker. Each is `skipped` with `deployment_state_shard_kept` and left to the production run; the change's own record binding by a vendor id is still deleted ([specs/deployment.md](specs/deployment.md#in-a-run-that-cannot-persist-state)).
+
+## platform-carbon-black-cloud 1.12
+
+- Erratum (opentidehq/opentide#4566): for the org-wide `RELEASE`-tenant guard, a configured tenant whose `url` or `org_key` cannot be resolved in the run (an unset environment variable or secret, as for the production tenant in a staging job) counts as of the same organization, so retire leaves rather than deletes ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md#tenants-of-one-organization)).
+
+## language-sigma 1.8
+
+- Values pySigma cannot load or compare are the error `sigma_attribute_type` ([opentidehq/opentide#4529](https://github.com/opentidehq/opentide/issues/4529), [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md#diagnostics)): in a search, an unquoted date, a number past the largest float, `!!binary` data; anywhere in the document, a value that is a date the calendar does not have or a radix without digits, a tag YAML does not know or that does not fit. An IPv6 zone id in `cidr`, a null or a mixed list as a search identifier's value, a merge key in a search, and what the engine does not report yet are named [pySigma exceptions](specs/languages/sigma-1.0.md#the-pysigma-oracle).
+
+## platform-sysdig 1.28, deployment-state 1.38
+
+- Erratum (opentidehq/opentide#4534): in a run that cannot persist state, a block renamed back to the shard rule's name takes the shard's rule again and retires the change's own rule (the record binding with `replaces`), so it is no longer left in its policies with nothing naming it; a failed retire is `sysdig_deploy_partial` with the binding kept. When another open change also holds that binding, the rule is left, only this change leaves the list, and the new warning `sysdig_rule_shared` is reported ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement)).
+
+## exclusions 1.0
+
+- New spec [specs/exclusions.md](specs/exclusions.md) from accepted [RFC 0025](rfcs/0025-exclusions-on-every-platform.md): one entry shape with five case-insensitive operators, in the rule's platform block or in `.opentide/configurations/exclusions.toml` (`exclusions.policy::1.0`), compiled per platform, with an end that deploy enforces and a nightly hygiene job that redeploys for it. What was applied is recorded in `.opentide/states/exclusions/<uuid>.json` (`exclusions.state::1.0`, [schema](schemas/exclusions.state.1.0.schema.json)). There is no exclusion object: the `specs/objects/exclusion-1.0.md` of [specifications#120](https://github.com/opentidehq/specifications/issues/120) is not added.
+- **Breaking for Sentinel and Defender rules that set `exclusions`.** The form `query`, `reason`, `tenant`, `let` is no longer read: it is `exclusion_invalid`, and `opentide migrate --exclusions-owner <team> --exclusions-expire-in <n>d` rewrites it. An entry has a `name` and an `owner`, and an `expires` when it is scoped to tenants.
+- Fixtures under [fixtures/exclusions/](fixtures/exclusions/), checked in CI by `scripts/exclusion_fixtures.py`: compiled goldens for the fourteen platforms, a case per code, records.
+
+## platform-sentinel 1.8
+
+- **Breaking.** `exclusions[]` takes the shared entry; the old form is `exclusion_invalid` ([exclusions 1.0](specs/exclusions.md), [specs/platforms/sentinel-1.0.md](specs/platforms/sentinel-1.0.md)).
+
+## platform-microsoft-defender 1.12
+
+- **Breaking.** `exclusions[]` takes the shared entry; the old form is `exclusion_invalid` ([exclusions 1.0](specs/exclusions.md), [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md)).
+
+## platform-defender-for-endpoint 1.5
+
+- `exclusions[]` no longer refers to Sentinel. No behaviour ([exclusions 1.0](specs/exclusions.md), [specs/platforms/defender-for-endpoint-1.0.md](specs/platforms/defender-for-endpoint-1.0.md)).
+
+## platform-splunk 1.9
+
+- **Exclusions** section: inline, one `search NOT (…)` stage ([exclusions 1.0](specs/exclusions.md), [specs/platforms/splunk-1.0.md](specs/platforms/splunk-1.0.md)).
+
+## platform-splunk 2.1
+
+- **Exclusions** section in [splunk-2.0](specs/platforms/splunk-2.0.md#exclusions): inline, the same `search NOT (…)` stage as 1.0, and the one exception to "the block alone decides". `schema_id` unchanged ([exclusions 1.0](specs/exclusions.md), [RFC 0030](rfcs/0030-splunk-2.0-saved-searches.md)).
+
+## rule 2.0
+
+- `exclusions` is a field of the [platform block envelope](specs/objects/rule-2.0.md#platform-block), so `rule.detection.<platform>.exclusions` is accepted. Amended before any release registers it ([exclusions 1.0](specs/exclusions.md)).
+
+## platform-sentinel-one 1.9
+
+- **Exclusions** section: inline, a negated group in every query ([exclusions 1.0](specs/exclusions.md), [specs/platforms/sentinel-one-1.0.md](specs/platforms/sentinel-one-1.0.md)).
+
+## platform-crowdstrike 1.7
+
+- **Exclusions** section: inline, one negated group after the filter ([exclusions 1.0](specs/exclusions.md), [specs/platforms/crowdstrike-1.0.md](specs/platforms/crowdstrike-1.0.md)).
+
+## platform-carbon-black-cloud 1.11
+
+- **Exclusions** section: inline for numbers and booleans; string operators and `cidr` unsupported until verified ([exclusions 1.0](specs/exclusions.md), [specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md)).
+
+## platform-harfanglab 1.29
+
+- **Exclusions** section: inline in the Sigma document; a YARA file takes none ([exclusions 1.0](specs/exclusions.md), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md)).
+
+## platform-elastic 1.10
+
+- **Exclusions** section: inline: one negated filter of the rule, or ES|QL; not Kibana exception items ([exclusions 1.0](specs/exclusions.md), [specs/platforms/elastic-1.0.md](specs/platforms/elastic-1.0.md)).
+
+## platform-graylog 1.10
+
+- **Exclusions** section: inline, a negated group with case-insensitive regular expressions ([exclusions 1.0](specs/exclusions.md), [specs/platforms/graylog-1.0.md](specs/platforms/graylog-1.0.md)).
+
+## platform-exabeam 1.5
+
+- **Exclusions** section: inline, a negated group in every sequence ([exclusions 1.0](specs/exclusions.md), [specs/platforms/exabeam-1.0.md](specs/platforms/exabeam-1.0.md)).
+
+## platform-google-secops 1.10
+
+- **Exclusions** section: inline, `not` lines at the end of `events` ([exclusions 1.0](specs/exclusions.md), [specs/platforms/google-secops-1.0.md](specs/platforms/google-secops-1.0.md)).
+
+## platform-datadog 1.7
+
+- **Exclusions** section: inline, a negated group in every query; string values with letters are refused ([exclusions 1.0](specs/exclusions.md), [specs/platforms/datadog-1.0.md](specs/platforms/datadog-1.0.md)).
+
+## platform-sysdig 1.27
+
+- **Exclusions** section: native: Falco exceptions of the rule, for numbers, booleans and networks; string operators unsupported until verified ([exclusions 1.0](specs/exclusions.md), [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md)).
+
+## platform-bitdefender 1.9
+
+- **Exclusions** section: unsupported ([exclusions 1.0](specs/exclusions.md), [specs/platforms/bitdefender-1.0.md](specs/platforms/bitdefender-1.0.md)).
+
+## platforms 1.33
+
+- `exclusions` in the shared block, the **Exclusions** column in the matrix ([exclusions 1.0](specs/exclusions.md), [specs/platforms/index.md](specs/platforms/index.md)).
+
+## configuration 1.9
+
+- `exclusions.toml` joins the overridable files; the hygiene job's options ([exclusions 1.0](specs/exclusions.md), [specs/configuration.md](specs/configuration.md)).
+
+## workspace 1.21
+
+- The exclusions hygiene job; `.opentide/states/exclusions/` ([exclusions 1.0](specs/exclusions.md), [specs/workspace.md](specs/workspace.md)).
+
+## modifiers 1.3
+
+- A modifier cannot edit `exclusions` ([exclusions 1.0](specs/exclusions.md), [specs/modifiers.md](specs/modifiers.md)).
+
+## deployment 1.19
+
+- Exclusions: the run's date, selection by change, failure, output, the re-arm ([exclusions 1.0](specs/exclusions.md), [specs/deployment.md](specs/deployment.md)).
+
+## deployment-state 1.37
+
+- The applied-exclusions state, `exclusion_state_unreadable` ([exclusions 1.0](specs/exclusions.md), [specs/deployment-state.md](specs/deployment-state.md)).
+
+## drift 1.22
+
+- The expectation compiles exclusions on the run's date; the note `exclusion_expired` ([exclusions 1.0](specs/exclusions.md), [specs/drift.md](specs/drift.md)).
+
+## validation 1.53
+
+- The sixteen `exclusion_*` codes; `--strict` never fails on a date ([exclusions 1.0](specs/exclusions.md), [specs/validation.md](specs/validation.md)).
+
+## sharing 1.5
+
+- Exclusions scoped to tenants are removed from a shared rule; `exclusions.toml` is never exported ([exclusions 1.0](specs/exclusions.md), [specs/sharing.md](specs/sharing.md)).
 
 ## platform-carbon-black-cloud 1.10
 

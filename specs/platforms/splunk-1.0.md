@@ -1,6 +1,6 @@
 ---
 spec: platform-splunk
-version: "1.8"
+version: "1.9"
 schema_id: platform::splunk::1.0
 status: normative
 supersedes: null
@@ -170,6 +170,19 @@ The flat keys of the layout before this block are unknown keys, and the bare ide
 
 `splunk::2.0` is not `platform::splunk::2.0`: only the full identifier selects the [second revision](splunk-2.0.md).
 
+### Exclusions
+
+The entry, the file, the dates and the codes are in [exclusions](../exclusions.md). This section is what the platform adds.
+
+- **Mode:** inline.
+- **Target:** SPL, after `query`: one `| search NOT ((E1) OR (E2))`, before the macros of [Search macros](#search-macros) resolve on the tenant.
+- **Operators:** all five. `cidr` takes IPv4 networks; an IPv6 one is `exclusion_operator_unsupported`. A value with `*` or a backtick is too: `search` reads `*` as a wildcard with no escape, and a backtick as a macro call.
+- **Case:** `search` compares field values without case, and field names with it. It accepts a network as a value (`ip="192.0.2.0/24"`). Source: Splunk Search Reference 10.0, `search`, and Splunk Search Manual, "Use fields to search".
+- **Missing fields:** `NOT field=value` keeps an event that lacks the field, as the same page says.
+- **`raw`:** stages of `search`, `where` or `regex` (`| where NOT cidrmatch("2001:db8::/32", src_ip)`).
+- **Fields:** a field of the search's result. After `stats`, only its columns are left.
+- **Goldens:** [splunk.yaml](../../fixtures/exclusions/compiled/splunk.yaml).
+
 ### Deploy
 
 The saved search is named after the rule `name`, with ` - Rule` appended when the [correlation search](#correlation_search) is on. The block's own `name` ([shared block](index.md#shared-platform-block)) is not read. The description is the Tide rule `description`, then a last line `opentide rule <uuid>`. `alert.managedBy` is always sent, empty unless `advanced` sets it: `response.responders` is not sent.
@@ -303,3 +316,4 @@ Fixtures: [fixtures/platforms/splunk.yaml](../../fixtures/platforms/splunk.yaml)
 | 1.6 | 2026-12-21 | Pull-request staging: no lookup, the saved-search name is the address; a pull or merge request run records it in the inflight id record, and `retire-staging` deletes a closed change's saved search (`DELETE` of `saved/searches/<name>`, not-found counted as deleted) only after reading it and finding the last description line `opentide rule <uuid>`; a same-named search that fails the check is left and logged as `staging_retired` left. ([RFC 0041](../../rfcs/0041-pull-request-staging.md), [opentide#4228](https://github.com/opentidehq/opentide/issues/4228)). The record is kept for a `PREVIEW`-only tenant's address always, and for a tenant that accepts `RELEASE` only for an address production does not deploy there; retire deletes a binding with no open and no merged holder whether or not the default branch holds the rule, after the ownership check and never when a shard or another record binds it. Schema id unchanged. Retire never deletes an address the fetched default-branch tip would deploy on a tenant that accepts `RELEASE`; a failed ownership check, a shard or other record binding the address, or that guard leaves the rule, removes the binding, and logs `staging_retired` as left (`staging_retire_failed` stays for a refused delete or an unreadable answer); limitation: unmerged content on a both-strategies tenant is overwritten at the rule's next production deploy. |
 | 1.7 | 2026-12-23 | Erratum, [retiring a closed pull request](#pull-request-staging) ([opentidehq/opentide#4434](https://github.com/opentidehq/opentide/issues/4434)): a `200` read must be that saved search (one `entry` item named the recorded name, with a `content` object); any other `200`, or one that does not read, is `staging_retire_failed` with the binding kept. |
 | 1.8 | 2026-12-23 | Errata: the text now says what opentide does, and no behaviour changes ([RFC 0030](../../rfcs/0030-splunk-2.0-saved-searches.md#appendix-a-splunk-10-spec-and-code-divergences) Appendix A). The flat `splunk::2.x` keys and the bare identifiers are refused, not normalised; an unknown key inside `scheduling` is refused; `correlation_search` unset follows `enterprise_security`; `alert.managedBy` is sent empty; the block's `name` is not read; `advanced` is not deprecated; an out-of-range `frequency` converts silently; how an action is triggered; the severity Splunk Web shows. Retiring a closed change also reads the identity key of [2.0](splunk-2.0.md). `schema_id` unchanged. |
+| 1.9 | 2026-12-23 | [Exclusions](#exclusions): inline, one `search NOT (…)` stage ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |
