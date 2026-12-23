@@ -2,6 +2,22 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## language-sigma 1.6
+
+- [RFC 0036](rfcs/0036-sigma-language.md) is accepted, and [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) is normative. The [pySigma exceptions](specs/languages/sigma-1.0.md#the-pysigma-oracle) name every difference found beside pySigma 2.5.0, and an error now has four stated meanings. Spelled out as errors, since pySigma refuses them: a `cidr` network with host bits set (`10.0.0.1/8`), `.inf` and `.nan` as a field value, a `logsource` with no `category`, `product`, or `service`, a `related` entry without `id` or `type`, and a filter `condition` that is a list. No code is added.
+
+## platform-harfanglab 1.26
+
+- The three YARA questions of [specifications#68](https://github.com/opentidehq/specifications/issues/68) have [one table](specs/platforms/harfanglab-1.0.md#yara-profile), beside the Sigma ones: HarfangLab's agents run YARA 4.5, 4.3, or 4.2 ([opentidehq/opentide#4214](https://github.com/opentidehq/opentide/issues/4214)); eight confirmed modules ([opentidehq/opentide#4221](https://github.com/opentidehq/opentide/issues/4221)); `strings` is left out, never empty. `harfanglab_yara_context` takes `process`, `thread`, and `file.pdf` ([opentidehq/opentide#4211](https://github.com/opentidehq/opentide/issues/4211)). Schema id unchanged.
+
+## language-yara 1.7
+
+- [specs/languages/yara-1.0.md](specs/languages/yara-1.0.md#engine-versions): under the `harfanglab` profile, the new warning `yara_engine_version` for what YARA added after 4.2; `dotnet`, `string`, and `macho` confirmed; `pe.is_signed` and nine members of `pe.signatures[i]` are `yara_unknown_module_member` ([opentidehq/opentide#4213](https://github.com/opentidehq/opentide/issues/4213)); `filepath` is defined ([opentidehq/opentide#4212](https://github.com/opentidehq/opentide/issues/4212)). opentide's `development` already does all of it.
+
+## validation 1.47
+
+- `yara_engine_version` joins the YARA warnings of [language diagnostics](specs/validation.md#language-diagnostics), and the `harfanglab_yara_context` advisory lists `process`, `thread`, and `file.pdf`.
+
 ## platform-crowdstrike 1.6
 
 - `query` is CQL, checked offline (22 `cql_*` codes, a correlation rule profile and a search profile). A Next-Gen SIEM query job is the reference; `--live` stays `supported: false`. The API gives a rule no repository or view, and `search-all` is the position taken, unverified. Custom IOA rules are outside `rule::1.0` and `rule::1.1` ([specs/platforms/crowdstrike-1.0.md](specs/platforms/crowdstrike-1.0.md), [specifications#69](https://github.com/opentidehq/specifications/issues/69)).
