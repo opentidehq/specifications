@@ -4,7 +4,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## language-s1ql 1.5
 
-- Erratum: the grammar's `compare` takes a list of items, as the engine reads it, where it said one call; SentinelOne documents one and is not known to refuse more ([specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md#definition)).
+- Erratum: the grammar's `compare` takes a list of items, as the engine reads it, where it said one call. SentinelOne's reference allows one `timeshift` a query; a second is not reported, since no refusal is measured ([specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md#definition)).
 
 ## deployment 1.21, platform-splunk 1.10 and 2.2
 
