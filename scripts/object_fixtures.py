@@ -1052,23 +1052,30 @@ def _validate_harfanglab_sigma(sigma: dict[str, Any], rule_name: Any, base: str)
 
 
 HARFANGLAB_YARA_OS = ("Windows", "MacOS", "Linux")
-"""The `meta.os` values of a decomposed HarfangLab YARA block (harfanglab-1.0 1.21)."""
+"""The `meta.os` systems of a decomposed HarfangLab YARA block (harfanglab-1.0 1.21)."""
+
+
+def harfanglab_yara_systems(os_value: Any) -> list[str]:
+    """The systems a `meta.os` names, in order: each string value, alone or in a list, split at
+    its commas, as the tenant reads a comma-joined meta `os` (harfanglab-1.0 1.33)."""
+    values = os_value if isinstance(os_value, list) else [os_value]
+    return [system for value in values if isinstance(value, str) for system in value.split(",")]
 
 
 def _validate_harfanglab_yara_meta(meta: dict[str, Any], base: str) -> list[CheckError]:
-    """`harfanglab_yara_os` (harfanglab-1.0 1.21) and `harfanglab_yara_score` (1.14)."""
+    """`harfanglab_yara_os` (harfanglab-1.0 1.21, 1.33) and `harfanglab_yara_score` (1.14)."""
     errors: list[CheckError] = []
     os_value = meta.get("os")
-    if isinstance(os_value, list) and (not os_value or len(set(map(str, os_value))) != len(os_value)):
+    systems = harfanglab_yara_systems(os_value)
+    if (isinstance(os_value, list) and not os_value) or len(set(systems)) != len(systems):
         errors.append(CheckError("harfanglab_yara_os", "meta.os is empty or names an OS twice", f"{base}.yara.meta.os"))
-    values = os_value if isinstance(os_value, list) else [os_value] if isinstance(os_value, str) else []
-    for value in values:
-        if isinstance(value, str) and value not in HARFANGLAB_YARA_OS:
-            hint = ": write several systems as a list" if "," in value else ""
+    for system in systems:
+        if system not in HARFANGLAB_YARA_OS:
+            hint = ": join systems with commas and no blanks" if system != system.strip() else ""
             errors.append(
                 CheckError(
                     "harfanglab_yara_os",
-                    f"meta.os {value!r} is not Windows, MacOS, or Linux{hint}",
+                    f"meta.os {system!r} is not Windows, MacOS, or Linux{hint}",
                     f"{base}.yara.meta.os",
                 )
             )

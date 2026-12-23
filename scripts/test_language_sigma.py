@@ -31,7 +31,7 @@ CODES = {
     "sigma_unknown_identifier": "error",
     "sigma_pattern_matches_none": "error",
     "sigma_unknown_modifier": "error",
-    "sigma_modifier_combination": "error; warning for a bare encoding, `all` on one value, and under `harfanglab` a misused `version`",
+    "sigma_modifier_combination": "error; warning for a bare encoding, `all` on one value, and under `harfanglab` a misused `version` other than `version` alone",
     "sigma_invalid_regex": "error; warning for constructs outside the appendix",
     "sigma_invalid_cidr": "error",
     "sigma_comparison_decimal": "error (`harfanglab` only)",
@@ -87,6 +87,8 @@ MODIFIERS_21 = [
     "all", "base64", "base64offset", "cased", "cidr", "contains", "endswith", "exists", "expand", "fieldref",
     "gt", "gte", "lt", "lte", "re", "startswith", "utf16", "utf16le", "utf16be", "wide", "windash",
 ]
+# The documented modifiers a HarfangLab 6.3.25 tenant refuses as unknown (opentide#4196).
+REFUSED_6 = ["exists", "cased", "windash", "wide", "utf16", "expand"]
 
 
 def _read(path: Path) -> str:
@@ -252,7 +254,7 @@ class OracleExceptionTests(unittest.TestCase):
         # The RFC counts the files at acceptance (1.6); today's are pinned, so that none is lost unseen.
         self.assertIn("11 valid and 27 invalid conformance files at acceptance", rfc)
         self.assertEqual(len(_fixtures("valid")), 11)
-        self.assertEqual(len(_fixtures("invalid")), 29)
+        self.assertEqual(len(_fixtures("invalid")), 30)
 
 
 class HarfangLabCatalogueTests(unittest.TestCase):
@@ -314,15 +316,21 @@ class HarfangLabCatalogueTests(unittest.TestCase):
         self.assertIn("93 pairs, 11,127 field entries, and 16 [field families](#field-families)", text)
         self.assertIn("3 products, 93 (product, category) pairs, 11,127 field entries, and 16 field families.", text)
         spec = _read(SPEC)
-        self.assertIn("93 (product, category) pairs, 11,127 field entries across them, 16 field families with listed members, and 22 modifiers", spec)
+        self.assertIn("93 (product, category) pairs, 11,127 field entries across them, 16 field families with listed members, and 16 modifiers", spec)
 
     def test_modifiers(self) -> None:
         text = _read(HARFANGLAB)
         section = _section(text, "#### Modifiers", "### Sigma catalogue")
         listed = re.findall(r"`(\w+)`", section.split("\n\n")[2])
         self.assertEqual(listed, MODIFIERS_21)
-        # HarfangLab's own 22nd modifier, outside the specification's table.
-        self.assertIn("a 22nd, its own `version`", section)
+        # HarfangLab's own modifier, outside the specification's table.
+        self.assertIn("HarfangLab 6.3 adds its own `version`", section)
+        # The documented modifiers a 6.3.25 tenant refuses (opentide#4196), and the dialect's count.
+        refused = re.findall(r"`(\w+)`", section.split("A 6.3.25 tenant refuses six of the documented modifiers as unknown, with HTTP 400: ", 1)[1].split(" (", 1)[0])
+        self.assertEqual(sorted(refused), sorted(REFUSED_6))
+        self.assertTrue(set(REFUSED_6) < set(MODIFIERS_21))
+        self.assertIn("and `version`: 16 modifiers.", section)
+        self.assertEqual(len(MODIFIERS_21) - len(REFUSED_6) + 1, 16)
         outside = {"neq", "i", "m", "s", "minute", "hour", "day", "week", "month", "year"}
         for name in outside:
             self.assertIn(f"`{name}`", section)
