@@ -2,6 +2,14 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-harfanglab 1.34, language-sigma 1.13
+
+- The [Sigma catalogue](specs/platforms/harfanglab-1.0.md#sigma-catalogue) is what a HarfangLab 6.3.25 tenant's compiler accepts, recorded on 2026-12-23 by dry-run compiles of 898 candidate names (opentidehq/opentide#4197 to #4200): 93 (product, category) pairs, 11,127 field entries, and 15 [field families](specs/platforms/harfanglab-1.0.md#field-families) whose members are listed.
+- Added: the 11 ETW Threat Intelligence categories (#4197); the categories HarfangLab's documentation does not list but its stock rules or its API's list of log sources name, marked *undocumented* (#4200); the fields of every category, the 7 that 1.12 added with none among them.
+- The 5 families by prefix (`Process`, `ProcessParent`, `ProcessGrandparent`, `Session`, `Agent`) become `agent`, `session`, and a process family per product, on the categories the tenant gives them; eight Windows categories take no process family, and a name that only starts like a member is no longer a field (#4198).
+- Removed: the seven `eventlog` fields the tenant refuses, `Computer`, `Keywords`, `Level`, `Message`, `Opcode`, `Provider`, `Task` (#4199).
+- An unknown field or category stays a warning; [sigma-1.0](specs/languages/sigma-1.0.md) 1.13 updates its counts.
+
 ## deployment-state 1.41
 
 - Erratum (opentidehq/opentide#4590): the fold puts a merged Sysdig binding in the place of the shard's only when the pushed workspace deploys the rule under the binding's name and kind ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)). A change that took its rename back and merged for its other changes had moved production's id to the dropped rename's rule, and a later pull request run could then delete the rule production runs. The copy goes to `duplicates`, and `staging_cleanup` deletes it. New warning `sysdig_production_name_unread`, when the fold cannot tell.
