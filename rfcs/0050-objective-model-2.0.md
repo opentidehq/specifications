@@ -505,13 +505,12 @@ Not to be proved, and why:
 
 ## Unresolved questions
 
-1. **Entities.** The 20 kinds, the roles and the one map in each block are recommended here and not decided.
-   They add two of the four changes to rule 2.0. Position: as written.
-2. **Without entities.** If the answer is no, sections 1 to 7 still hold with `signal.entities::1.0`, and
-   `by` names those words. Position: decide question 1 first.
-3. **A rule that lists a whole objective.** It could claim nothing until it lists approaches. Position: keep
+The 20 entity kinds with their roles, mapped once in each platform block, were open in the first draft. The
+maintainer has agreed to them, so they are no longer listed.
+
+1. **A rule that lists a whole objective.** It could claim nothing until it lists approaches. Position: keep
    the claim and the finding, because all eight public rules are written this way.
-4. **More relations as links.** RFC 0049 decides the list of relations. Position: only one that says two
+2. **More relations as links.** RFC 0049 decides the list of relations. Position: only one that says two
    threats occur in the same attack may count in section 4.
 
 ## References

@@ -48,15 +48,45 @@ of them list their log sources in prose.
 └── splunk.toml
 ```
 
-- `assets.toml` MUST hold only `[[assets]]`, `detectors.toml` only `[[detectors]]`, and every other file
-  only `[[datasets]]`. The name of such a file MUST be a platform identifier (`visibility_platform_unknown`).
-  It replaces the key `system`.
-- Each file is optional. A layer's array replaces the array of the layer below it, as everywhere in
-  [configuration](../specs/configuration.md).
+| File | Holds only | What you say there |
+|------|------------|--------------------|
+| `assets.toml` | `[[assets]]`, unchanged from 1.0 | What you protect: domain controllers, a web shop, AWS accounts |
+| `detectors.toml` | `[[detectors]]` | Which products raise alerts of their own, and which of their plans you do not have |
+| `<platform>.toml` | `[[datasets]]` | What a rule on this platform can query, and what is in it |
+
+**Files**
+
+- The name of a platform's file MUST be its identifier, as in `platforms/<id>.toml`. It replaces the key
+  `system`. No platform may be called `assets` or `detectors`.
+- opentide MUST read the `.toml` files that lie directly in the folder. One with another name, or in a
+  subfolder, is `visibility_platform_unknown`. Files that do not end in `.toml` are ignored.
+- A key at the top of a file other than its one array is `unknown_key`.
+- Every file is optional, and one without entries counts as absent. A platform without a file is checked as
+  if nothing were declared.
+- The layers of [configuration](../specs/configuration.md) merge file by file: the workspace's
+  `sentinel.toml` replaces the array of the `sentinel.toml` below it, and leaves `splunk.toml` alone.
+- Entries refer to each other by name, across files. The order of files and of entries MUST NOT matter.
+- Each kind of file has a JSON schema of its own, so that an editor offers only the keys that belong there.
+
+**Where an entry goes**
+
+| You want to say | Where |
+|-----------------|-------|
+| Servers send Sysmon to Sentinel | `sentinel.toml`: `records` of the table it arrives in |
+| We run CrowdStrike on the workstations | `detectors.toml`: one entry. Its tables need none |
+| CrowdStrike's events also go to Elastic | `elastic.toml`: a dataset for their index pattern |
+| We do not pay for GuardDuty's Runtime Monitoring | `detectors.toml`: `records` of GuardDuty |
+| Both Sentinel and Splunk hold the firewall's log | One dataset in each of the two files |
+| Only the production tenant has a table | `<platform>.toml`: `tenants` of the dataset |
+| Our own table, and which column holds the user | `<platform>.toml`: a dataset with `description`, `kind` and `columns` |
+
+**Who writes**
+
+- People and their agents write these files. The quick fix appends an entry, `opentide migrate` writes the
+  folder once, and RFC 0047 proposes changes in a pull request.
 - What a tenant says about its datasets is not configuration. It is in
   `.opentide/catalogs/<platform>/<tenant>/datasets.json`, which RFC 0047 defines. This RFC calls it the
-  **snapshot**.
-- `[[assets]]` is unchanged.
+  **snapshot**. `opentide sync` MUST NOT write in the folder.
 
 ### 2. `[[datasets]]`
 
@@ -197,15 +227,43 @@ records = { "Card testing" = true, "Account takeover" = true }
 | Equal records | Records of different logs that say the same, and the fields that one of them lacks. A process start is `Windows Security::4688`, `Sysmon::1`, `DeviceProcessEvents` and `CrowdStrike::ProcessRollup2` |
 | Products | Tables, kinds of records, plans, and alert names |
 
-- Of a vendor's alerts, opentide MUST ship only the name, the id, the plan and a link. It MUST NOT ship the
-  vendor's description.
+- For each alert opentide ships the name, the id, the plan, a link, and a description of one sentence where
+  the vendor publishes one:
+
+| The vendor | opentide ships |
+|------------|----------------|
+| Publishes a description, under a licence that allows copying | The sentence that says what the alert detects, with the licence and the source |
+| Publishes a description, and its terms do not allow copying | One sentence in opentide's own words, written from what the alert detects and not by rewording the vendor's text |
+| Publishes no description | None. opentide MUST NOT make one up from the name |
+
+- Each description MUST say whose it is, the vendor's or opentide's. Hover, completion and the MCP server
+  show that and the link.
+- Text under a share-alike licence MUST stay in a data file of its own, under that licence.
+- `opentide sync` MAY store the description that comes with an alert in the customer's own tenant. It then
+  comes before the shipped one.
 - A list that is not the vendor's own, or is known to be incomplete, MUST be marked so. A name that is not
   in a list MUST NOT be reported as wrong.
 - Where a vendor publishes no list, `opentide sync` MAY read it from the tenant.
 
-Lists for more than 30 products were read for this RFC, among them GuardDuty (211 names), Defender for Cloud
-(255) and Defender for Identity (217). For Defender for Endpoint, 621 names were collected from Microsoft's
-blog and documentation, about half of what exists. CrowdStrike and SentinelOne publish none.
+Lists for more than 30 products were read for this RFC. These come first, because their names or ids arrive
+in a log, or because they are open source:
+
+| Products | Alerts | Vendor's text | Our words | None |
+|----------|-------:|--------------:|----------:|-----:|
+| GuardDuty, Macie | 222 | 222, CC BY-SA 4.0 | | |
+| Entra ID Protection, Defender for Cloud, Defender for Identity, Defender for Cloud Apps, Sentinel anomalies and Fusion, Microsoft 365 alert policies | 664 | 413, CC BY 4.0 | 251 | |
+| Google Security Command Center, Google Workspace | 256 | 226, CC BY 4.0 | | 30 |
+| Falco, Sublime Security | 1,551 | 1,551, Apache-2.0 and MIT | | |
+| Vectra, Okta, Slack, Salesforce | 221 | | 221 | |
+| Auth0, Box Shield | 13 | | | 13 |
+| **Together** | **2,927** | **2,412** | **472** | **43** |
+
+- Microsoft's 251 are newer than the last public, openly licensed copy of their page. Most are the new
+  names of Defender for Identity (154), and the 48 alert policies have no such copy at all.
+- For Defender for Endpoint, 621 names were collected from Microsoft's blog and documentation, about half of
+  what exists. The blog gives no description for an alert, so these have none.
+- CrowdStrike and SentinelOne publish no list. Cortex XDR and Elastic Defend publish one that opentide may
+  not pass on ([question 2](#unresolved-questions)).
 
 ### 8. The four answers
 
@@ -249,7 +307,8 @@ as if nothing were declared. The tables of a declared detector count as declared
 | Code | Level | When |
 |------|-------|------|
 | `visibility_two_layouts` | error | `visibility.toml` exists beside the folder |
-| `visibility_platform_unknown` | error | A file of the folder is named after no platform |
+| `visibility_platform_unknown` | error | A `.toml` file is named after no platform, or lies in a subfolder |
+| `unknown_key` | error | A key that its file or entry does not take, `[[datasets]]` in `detectors.toml` included |
 | `visibility_dataset_duplicate` | error | A name is used twice in one file |
 | `visibility_asset_unknown` | error | `assets`, or a list in `records`, names an asset that is not declared |
 | `visibility_record_name` | error | A record name has an empty part or more than three |
@@ -414,6 +473,8 @@ Not to be proved, and why:
 - `specs/visibility.md`: `visibility::2.0`, sections 1 to 10. The text of 1.0 stays for `visibility.toml`.
 - `specs/configuration.md` and `specs/workspace.md`: the folder, and three schema files, one for each kind
   of file.
+- opentide's `NOTICE`: each list of alerts, with its licence. AWS's descriptions get a data file and a
+  licence file of their own.
 - `specs/validation.md`: the codes of section 9. `lints/`: a catalogue entry and a page for each lint, and
   `schedule_gap` reads the folder.
 - `specs/objects/objective-1.0.md` and `objective-1.1.md`: `data.logsources` names a dataset.
@@ -427,6 +488,10 @@ Not to be proved, and why:
 - opentide has to keep lists of logs, kinds and alerts up to date. A list that is behind gives "cannot say"
   or a missing completion, never a wrong "no".
 - Every workspace rewrites one file.
+- The vendors' descriptions add 330 KB of text, 80 KB compressed. 472 sentences have to be written by hand,
+  and kept up to date.
+- Vectra's, Okta's, Slack's, Salesforce's and some of Microsoft's lists are not openly licensed. opentide
+  ships facts from them: names, ids and links. That is our reading of the terms and not legal advice.
 - The right answer needs `records`, and nobody has to write it. A dataset that opentide does not know and
   that says nothing leaves its approaches at "cannot say".
 - The checks on kinds wait for each language's lowering.
@@ -450,19 +515,18 @@ Not to be proved, and why:
 
 ## Unresolved questions
 
-1. **The form.** A folder, datasets with `records` and `kind`, and an EDR as one entry are recommended here
-   and not decided. Position: as written.
-2. **Alert names.** Falco's, Sublime's and Google's lists are openly licensed. Microsoft's, Vectra's and some
-   others are not. Position: ship names, ids and links of every vendor list whose terms do not forbid it.
-   The safer choice is to ship only the open ones, and to let a command fetch the rest. This is our reading
-   and not legal advice.
-3. **Cortex XDR and Elastic Defend.** Both lists are complete. The first site's terms forbid passing it on,
+The folder, the form of its files, and the use of vendors' descriptions were open in the first draft. The
+maintainer has agreed to them, so they are no longer listed.
+
+1. **The 472 sentences of our own.** Position: a list ships as soon as its names are right, and a missing
+   sentence does not hold it back.
+2. **Cortex XDR and Elastic Defend.** Both lists are complete. The first site's terms forbid passing it on,
    and the second is under the Elastic licence. Position: ship neither until the vendor agrees.
-4. **Names from MITRE's evaluations.** 37 alert names of Defender for Endpoint come only from there.
+3. **Names from MITRE's evaluations.** 37 alert names of Defender for Endpoint come only from there.
    Position: leave them out until MITRE's terms for that site have been read.
-5. **Reading alert names from a tenant.** For CrowdStrike and SentinelOne this is known from the vendors'
+4. **Reading alert names from a tenant.** For CrowdStrike and SentinelOne this is known from the vendors'
    public examples and has not been tried. Position: try it before the spec promises it.
-6. **`entity` before RFC 0050.** It needs the entity kinds of that RFC. Position: if this RFC is accepted
+5. **`entity` before RFC 0050.** It needs the entity kinds of that RFC. Position: if this RFC is accepted
    first, `entity` comes with 0050.
 
 ## References
@@ -470,6 +534,7 @@ Not to be proved, and why:
 - Issue: [specifications#335](https://github.com/opentidehq/specifications/issues/335)
 - [Azure-Sentinel](https://github.com/Azure/Azure-Sentinel): Microsoft's public rules, read on 23 December 2026
 - Microsoft: [Windows security event sets](https://learn.microsoft.com/en-us/azure/sentinel/windows-security-event-id-reference), [ingestion delay](https://learn.microsoft.com/en-us/azure/sentinel/ingestion-delay)
-- AWS: [GuardDuty finding types](https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_finding-types-active.html)
+- AWS: [GuardDuty finding types](https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_finding-types-active.html), [licence of its documentation](https://aws.amazon.com/terms/)
+- Microsoft Learn: [terms of use](https://learn.microsoft.com/en-us/legal/termsofuse). Openly licensed copies: [entra-docs](https://github.com/MicrosoftDocs/entra-docs), [azure-docs](https://github.com/MicrosoftDocs/azure-docs), [ATADocs](https://github.com/MicrosoftDocs/ATADocs), [CloudAppSecurityDocs](https://github.com/MicrosoftDocs/CloudAppSecurityDocs)
 - [ECS](https://www.elastic.co/docs/reference/ecs), [ASIM](https://learn.microsoft.com/en-us/azure/sentinel/normalization), [CIM](https://help.splunk.com/en/splunk-enterprise-security-8/common-information-model), [OCSF](https://schema.ocsf.io/)
 - [Verus](https://github.com/verus-lang/verus)
