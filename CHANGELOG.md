@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-carbon-black-cloud 1.11
+
+- Erratum (opentidehq/opentide#4566): for the org-wide `RELEASE`-tenant guard, a configured tenant whose `url` or `org_key` cannot be resolved in the run (an unset environment variable or secret, as for the production tenant in a staging job) counts as of the same organization, so retire leaves rather than deletes ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md#tenants-of-one-organization)).
+
 ## platform-carbon-black-cloud 1.10
 
 - Erratum, pull-request staging (opentidehq/opentide#4566): tenants of one organization (equal console `url` and `org_key`) share retire's org-wide search, so the `RELEASE`-tenant guard is read across them: retire never deletes an IOC id the tip deploys on any `RELEASE` tenant of the organization, and leaves it before any read. This closes a retire that deleted production's report and the permanent two-holder failure. New error `carbon_black_tenant_watchlist_shared` (validation and deploy): a block resolving to one watchlist on two tenants of one organization. A watchlist of only dangling ids, and one unreadable report in the organization, are stated to fail every retire there until fixed ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md#tenants-of-one-organization)).
