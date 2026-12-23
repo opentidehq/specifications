@@ -1,0 +1,14 @@
+# A complete contract over one event and its child processes.
+rule:
+  contract:
+    spec:
+      proxied(p): p is Process && p.process.name.to_lowercase() == "atbroker.exe"
+        && p.process.args.flag("start")
+        && p.children.any(|c| !win::assistive.contains(c.process.name.to_lowercase()))
+    ensures:
+      - exact(proxied)
+  detection:
+    carbon_black_cloud:
+      query: |
+        process_name:atbroker.exe cmdline:/start and -childproc_name:narrator.exe
+          and -childproc_name:magnify.exe and -childproc_name:atbroker.exe

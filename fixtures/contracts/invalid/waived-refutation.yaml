@@ -1,0 +1,12 @@
+# A refuted obligation is a bug in the rule or in the contract, never a waiver.
+rule:
+  contract:
+    ensures:
+      - alerts.all(|a| a.severity == "high")
+    accept:
+      - obligation: alerts.all(|a| a.severity == "high")
+        platform: sentinel
+        verdict: refuted
+        reason: Known.
+        owner: detection-engineering
+        expires: "2027-03-01"

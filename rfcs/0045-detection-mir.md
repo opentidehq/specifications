@@ -8,7 +8,7 @@
 - **Accepted:** 2026-12-23
 - **Spec:** [`specs/mir.md`](../specs/mir.md) 1.0 (new, `mir::1.0`), with [`schemas/mir.1.0.schema.json`](../schemas/mir.1.0.schema.json), `fixtures/mir/` and `scripts/mir_reference.py`. Where this RFC and the spec differ, the spec wins.
 - **Issue:** [opentidehq/specifications#297](https://github.com/opentidehq/specifications/issues/297)
-- **Related:** [RFC 0040](0040-query-contracts.md) (query contracts, draft: it proves rules over this MIR), RFC 0044 (evasion lints, an open draft: [#293](https://github.com/opentidehq/specifications/pull/293)), [RFC 0023](0023-backtesting-and-alert-budgets.md) (the alert model)
+- **Related:** [RFC 0040](0040-query-contracts.md) (query contracts: it proves rules over this MIR), RFC 0044 (evasion lints, an open draft: [#293](https://github.com/opentidehq/specifications/pull/293)), [RFC 0023](0023-backtesting-and-alert-budgets.md) (the alert model)
 
 ## Summary
 
@@ -115,7 +115,7 @@ Profiles ship with the lowering that uses them. The spec does not list them, so 
 | `fixtures/mir/invalid/` | new: 19 modules a reader must refuse, each with the reason |
 | `scripts/mir_reference.py` | new: checks a module and runs it on a log. It is the spec made executable, not an engine |
 | `scripts/test_mir_fixtures.py` | new: runs every fixture, whatever rows the engine picks among ties, and holds the schema and the text together |
-| `rfcs/0040-query-contracts.md` | still a draft: its own description of the MIR gives way to this spec |
+| `rfcs/0040-query-contracts.md` | its own description of the MIR gives way to this spec |
 
 No object, platform, vocabulary or validation code changes.
 

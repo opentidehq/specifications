@@ -1,0 +1,12 @@
+# An intent defined by its implementation proves nothing, and neither does an assumption about alerts.
+rule:
+  contract:
+    spec:
+      listed(e): query.value("process.args").contains(e.process.name)
+    assume:
+      - of: flagged(w)
+        holds: alerts.len() > 0 ==> result
+        source: judged
+        reason: The model is usually right.
+    ensures:
+      - exact(listed)

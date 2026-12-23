@@ -1,0 +1,22 @@
+# A waiver, a hint and an invariant that refer to nothing.
+rule:
+  contract:
+    spec:
+      shell(e): e.process.name == "cmd.exe"
+    ensures:
+      - exact(shell)
+    accept:
+      - obligation: catches(shell)
+        platform: splunk
+        verdict: bounded
+        reason: No fold for the node yet.
+        owner: detection-engineering
+        expires: "2027-03-01"
+    proof:
+      by:
+        only(shell): assert(true);
+      invariants:
+        counted: s.fails >= 0
+  detection:
+    sentinel:
+      query: SecurityEvent

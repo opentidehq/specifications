@@ -1,0 +1,17 @@
+# Two events in order, and the false positive both queries exclude.
+rule:
+  fidelity:
+    false_positives:
+      - name: Purple team replays
+        when: e.host.name.to_lowercase().starts_with("lab-ws")
+  contract:
+    spec:
+      planted(e): e is Registry
+        && (e.event.type.contains("creation") || e.event.type.contains("change"))
+        && e.registry.key.to_lowercase().ends_with(r"classes\ms-settings\shell\open\command")
+      launched(e): e is Process && e.event.type.contains("start")
+        && e.process.name.to_lowercase() == "fodhelper.exe"
+      bypass: sequence(planted, launched).by(host.name, user.name).within(1h)
+    ensures:
+      - exact(bypass)
+      - carries(bypass, |a, o| a.registry.data.strings == o.planted.registry.data.strings)

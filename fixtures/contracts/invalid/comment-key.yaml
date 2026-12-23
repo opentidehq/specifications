@@ -1,0 +1,10 @@
+# A misspelt assertion must not turn into plain text.
+rule:
+  contract:
+    ensures:
+      - alerts.all(|a| a.entities(Host).len() == 1)
+  detection:
+    sentinel:
+      query: |
+        SecurityEvent
+        | where EventID == 1102   // @asert: rows.all(|r| r.EventID == 1102)

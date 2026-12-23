@@ -1,0 +1,7 @@
+# ` #` starts a YAML comment, so the formula ends in the middle of its string.
+rule:
+  contract:
+    spec:
+      ticket(e): e.process.args.contains("closes #12")
+    ensures:
+      - exact(ticket)

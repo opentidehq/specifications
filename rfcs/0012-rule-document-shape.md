@@ -199,7 +199,7 @@ Each question revision 6 left open, and each fault found while reading it again.
 | # | Question | Decision | Reason |
 |---|---|---|---|
 | 1 | The name of the parent block | `fidelity` | It says both halves: firing on benign activity and staying silent on malicious. `limitations` reads as an apology for the rule, and `assessment` is too near `analysis`. |
-| 2 | A `fidelity.validation` list of tests | Not in 2.0 | A list that a person writes and nothing checks goes stale. Backtests (RFC 0023) and query contracts ([RFC 0040](0040-query-contracts.md), draft) are the checked form. Adding a key later is additive. |
+| 2 | A `fidelity.validation` list of tests | Not in 2.0 | A list that a person writes and nothing checks goes stale. Backtests (RFC 0023) and query contracts ([RFC 0040](0040-query-contracts.md)) are the checked form. Adding a key later is additive. |
 | 3 | Steps that branch | No | An ordered list with decisive verdicts covers how alerts are triaged. A graph needs cycle checks and a renderer, and belongs to a playbook tool. |
 | 4 | The place of the playbook link | `rule.analysis.playbook` | It is the hand-off once an alert is confirmed. The keys of `references.internal` are the author's own, so a migration into `references.internal.playbook` could overwrite one, and no tool could rely on it. |
 | 5 | Splunk drilldowns from searches | MAY, and the block's own `drilldown` wins | How `$field$` tokens are quoted in a drilldown is not verified on a tenant, and a wrong quoting would break the parameter rule. |
@@ -221,7 +221,7 @@ The issue names the pins `rule.severity`, `rule.techniques` and `rule.response.*
 
 ## How this meets RFC 0039 and RFC 0040
 
-Two drafts change rules too. `rule::2.0` is specified so that neither needs a second structural break.
+Two other RFCs change rules too. `rule::2.0` is specified so that neither needs a second structural break.
 
 ### RFC 0039: environments and releases
 
@@ -243,11 +243,11 @@ So opentide MUST NOT register `rule::2.0` in a release until RFC 0039 is accepte
 
 ### RFC 0040: query contracts
 
-[RFC 0040](0040-query-contracts.md) (draft) adds `rule.contract`, a `contract` on each block, and `when` on the entries of `fidelity`, in a `rule::2.1`. All are optional, so a `rule::2.1` file is a `rule::2.0` file with another `metadata.schema`. Three things here make that hold:
+[RFC 0040](0040-query-contracts.md) (accepted) adds `rule.contract`, a `contract` on each block, and `when` on the entries of `fidelity`, in a `rule::2.1`. All are optional, so a `rule::2.1` file is a `rule::2.0` file with another `metadata.schema`. Three things here make that hold:
 
 - `contract` is reserved under `rule` and in every block.
-- Entries of `fidelity` have a unique `name`, which a contract refers to, and `blind_spots` already has the `platforms` that RFC 0040 would add.
-- The block's severity is `alert_severity`. The examples of RFC 0040 write `severity: High` on a block and need that word changed when it is next revised.
+- Entries of `fidelity` have a unique `name`, which a contract refers to, and `blind_spots` already has the `platforms` that a contract reads.
+- The block's severity is `alert_severity`.
 
 RFC 0040 mentions renaming `signals` to `requirements` on rules and objectives. `rule::2.0` keeps `signals`, the word the objective has. A rename would be cheap only before the registration.
 
