@@ -465,7 +465,9 @@ Not to be proved, and why:
 - `specs/objects/objective-2.0.md`: sections 1 to 7 and 10 to 12, `status: normative`.
 - `specs/objects/rule-2.0.md`: sections 8 and 9. `specs/contracts.md` and RFC 0040: the word.
 - `specs/platforms/`: how `sentinel`, `microsoft_defender`, `splunk`, `graylog` and `elastic` send the map.
-- `specs/validation.md`: the codes of section 11. `lints/`: a catalogue entry and a page for each lint.
+- `specs/validation.md`: the codes of section 11.
+- `lints/`: a catalogue entry and a page for each lint. `specs/linting.md` and `scripts/lint_reference.py`: the
+  check `objectives`.
 - `vocabularies/`: `signal.entities::2.0`, with the identifiers of each kind. `schemas/pins/`: both `2.0`
   tables. `detection.composition` is no longer pinned.
 - `specs/sharing/misp-1.0.md`: the word, and what replaces the composition text.
