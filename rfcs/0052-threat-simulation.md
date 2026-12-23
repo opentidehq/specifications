@@ -16,9 +16,10 @@ A procedure of a threat MAY carry the commands that reproduce it. `opentide simu
 machine over SSH, runs those commands, cleans up, and waits until the logs have arrived. It then runs the
 query of every rule that claims to detect the procedure, and says which rules would have raised an alert.
 
-It works from CI, every night, on the default branch. A policy says how often each procedure must be
-tested, and opentide picks the night's battery. A pull request never starts a simulation. No alert is
-raised: opentide generates a standing exclusion for the test machines.
+It works from CI, on the default branch, on a schedule that the user sets there. A policy says how old a
+result may be and how long a night may take. opentide picks what is due and attacks different machines at
+the same time. A pull request never starts a simulation. No alert is raised: opentide generates a standing
+exclusion for the test machines.
 
 Four decisions are proved in Verus: when a command may be sent, what the generated exclusions cover, when a
 result may say "Caught" or "Missed", and what a night leaves out ([section 10](#10-what-must-be-proved)).
@@ -98,12 +99,17 @@ wait = "30m"
 
 [policy]
 every = "7d"
-budget = "2h"
+budget = "3h"
 
 [[overrides]]
 name = "worst-first"
 conditions = { severity = ["Highly significant incident"] }
 every = "1d"
+
+[[overrides]]
+name = "needs-a-reset"
+conditions = { cleanup = "reset" }
+every = "30d"
 
 [[machines]]
 name = "win-lab-01"
@@ -134,7 +140,7 @@ reset = "./lab/restore-snapshot.sh win-lab-01"
 |-----------------------|---------|-------------|
 | `owner` | required | The owner written into the generated exclusions |
 | `timeout` | `2m` | The longest time for one command |
-| `wait` | `30m` | The longest wait for logs, once a battery |
+| `wait` | `30m` | The longest wait for logs, once a run |
 
 `opentide simulate identify` fills `seen_as`. It signs in to each machine, asks for its names and
 addresses, leaves a [marker](#5-when-the-query-runs), finds the marker in each dataset and reads what that
@@ -156,38 +162,149 @@ named the firewall as the host, and the machine only as an address.
 - The shell is started with the command as its input. PowerShell's encoded commands MUST NOT be used,
   because many rules look for them.
 
-### 4. The policy
+### 4. The night
 
-The nightly run takes every procedure that an enabled rule claims, that has a `cleanup`, and that a machine
-fits.
+CI starts the run on the schedule that the user sets there. The policy decides what that run tests. opentide
+works out how, and that part is not configurable.
 
-- `every` is a promise: no result is older than this. `[[overrides]]` change it for some procedures, by
-  `severity`, `threats`, `surface` or `cleanup`. They resolve as in
-  [backtest.toml](../specs/backtest.md#which-budget-applies): the last match wins.
-- `budget` limits the attack time of one night on each machine. Machines are attacked side by side.
-- Without `[policy]`, `every` is `7d` and `budget` is `2h`.
-- The order is: what changed since its last result, then what a night left out, then the oldest result.
-  Changed means the commands, or the compiled query of a rule that claims the procedure.
-- What does not fit MUST be named in the report, with the reason, and it stays due. When the promise is
-  broken, the report MUST list each procedure that is overdue.
-- A procedure MUST NOT start when the time that is left on its machine is shorter than its last measured
-  duration, or, for a first run, than the sum of its timeouts.
+#### What is tested
 
-**One battery, one wait.** All attacks of a night run first, then opentide waits once and runs all queries.
+A procedure is **eligible** when an enabled rule claims it, it has a `cleanup`, and a machine fits it. It is
+**due** when its last result is as old as its `every`, or when it changed: its commands, or the compiled
+query of a rule that claims it.
 
-**Attacks stay apart.** Two units that the same rule claims MUST NOT run on one machine within that rule's
-lookback of each other in one battery. A rule that looks back for days may still read an earlier night;
-[section 6](#6-which-matches-count) deals with that.
+There is one hard limit, and it is time. `budget` is the longest that a run may take, from its start to its
+report. There is no limit on the number of procedures, because a number says nothing about how long a night is.
 
-**No attack into dead logs.** When the visibility check (RFC 0047) reports every dataset that a procedure
-needs as `silent`, the procedure is not run, its result is "No logs", and it stays due. On `cannot_say` it
-runs, because an attack is a good way to find out.
+- opentide first sets aside `wait`, and the time that queries took in the last run. What is left is for
+  attacks.
+- Due procedures are ranked by how overdue they are: the age of the last result divided by `every`. One that
+  should run daily and is 2 days old (2.0) goes before one that should run weekly and is 8 days old (1.1). One
+  that changed counts as at least 2.0. One that was never tested starts at 2.0 and rises from there.
+- opentide plans in that order. Each unit takes the earliest free time on any machine that fits. A unit that
+  must wait for its place does not hold up the ones behind it.
+- What finds no place MUST be named in the report with the reason, and stays due. Being overdue raises its
+  rank every night, so a unit that fits the budget by itself does not wait for ever.
+- The length of a unit is its last measured time. For a first run it is the sum of its timeouts, at most a
+  tenth of the attack time.
 
-**The record.** `.opentide/states/simulations/<threat uuid>.json` holds, per procedure, the date of the last
-run, the digest of its commands and of the compiled queries, and the result per rule and tenant. It holds no
-output, address or machine name. It is written by the nightly job through the
+`every = "1d"` therefore means everything every night, as far as the budget goes. `every = "7d"`, the default,
+means that each result is at most a week old. When that cannot be kept, the report lists what is overdue.
+
+#### What runs at the same time
+
+- **Different machines attack at the same time.** One CI job holds all the connections. It mostly waits, so
+  one runner is enough.
+- **One machine runs one unit at a time.** Two attacks at once could not be told apart, and one cleanup could
+  undo the other attack.
+- **Machines that fit the same procedures are a pool.** Whichever is free first takes the next unit. A second
+  machine of a kind shortens the night, with no change to the policy.
+- **A unit that needs two machines**, because of a step with `on` or `{{target.host}}`, holds both.
+- **Units that one rule claims stay apart**, so that the rule cannot join two attacks into one alert. For a
+  rule that judges each event alone, one minute is enough. For a rule that groups or correlates events, it is
+  the rule's lookback. That applies to one machine, or to all of them when the rule does not group by a host
+  or address. opentide reads this from the rule's lowered query (RFC 0045), and assumes grouping by something
+  else where a language does not lower yet.
+- **All attacks first, then one wait, then all queries.** Each rule is queried once for all of its windows,
+  within the limits that `opentide backtest` already keeps for each platform.
+
+The plan is made before the first attack. When the night goes differently, a unit starts only while the same
+conditions still hold for the times as they were. A machine that fails drops out, and its units go to another
+one that fits, or stay due. [Section 6](#6-which-matches-count) judges by the real times, never by the plan.
+
+#### Where it runs, and what each test leaves
+
+| Where | What happens there |
+|-------|--------------------|
+| The CI job | Picks and plans, holds the SSH connections, waits, sends the queries, writes the report and the record |
+| The test machine | Runs the commands of one unit at a time. It holds no key, no query and no opentide software |
+| The platform | Receives the logs as always and answers read-only queries |
+
+Every unit gets a **folder of its own** on each machine it uses, `opentide/<run id>/` in the home of the SSH
+user. It is not in the system's temporary folder, because many rules look at programs that start from there.
+
+- Each command starts in that folder, so a relative path in a command stays inside it.
+- Before the first command, opentide writes the unit's cleanup into the folder. When the job is killed in the
+  middle, the next run finds the folder and cleans up before it does anything else.
+- After a successful cleanup or reset the folder is deleted. A folder that remains is a debt of the machine
+  ([section 10.1](#101-the-gate-gaters)).
+- `opentide/lock/` is created in one step at the start and names the run. While it exists no other run uses the
+  machine, whether from CI or from a person's computer. One that is older than the budget of its run is taken
+  over, and the machine is treated as owing a cleanup.
+- A machine with `shell: none` has no folder. Its debts are kept in the record only.
+
+**A folder isolates files, and nothing else.** Services, registry keys, accounts and processes are the
+machine's. That is why `cleanup` is required, and why `reset` exists. opentide does not start a container or a
+virtual machine for each test: endpoint agents and audit logs belong to a real, enrolled machine. A team that
+wants a fresh machine sets `reset`.
+
+#### Before the first attack
+
+opentide MUST check each machine: it answers, the host key matches, the lock is free, no debt is left, its
+clock is read, and its range exclusion is deployed. It then makes the quiet run
+([section 6](#6-which-matches-count)), which does everything a unit does except attack, the folder included.
+
+When the visibility check (RFC 0047) reports every dataset that a procedure needs as `silent`, the procedure is
+not run, its result is "No logs", and it stays due. On `cannot_say` it runs, because an attack is a good way
+to find out.
+
+#### What the policy exposes
+
+| Key | Default | Question it answers |
+|-----|---------|---------------------|
+| `every` | `7d` | How old may a result be? |
+| `budget` | `3h` | How long may a run take? The hard limit |
+| `parallel` | every machine | How many machines may be attacked at once, for a lab whose link, licence or platform quota needs it |
+| `reset` | `when-needed` | `nightly` also resets every machine that has a `reset` before the first attack |
+| `[[overrides]]` | none | Which procedures need another `every`, or `"never"`? |
+
+An override is chosen by `severity`, `threats`, `procedures`, `surface` or `cleanup`, and resolves as in
+[backtest.toml](../specs/backtest.md#which-budget-applies): the last match wins. A procedure set to `never` is
+listed in the report as switched off.
+
+Everything else is built in, because a wrong choice would make results wrong and not only slower: the ranking,
+one unit at a time, the distance between units, the folder, the lock, the quiet run, the cleanup and the single
+wait.
+
+#### An example: 100 threats, 400 procedures
+
+We ran this way of planning on made-up workspaces of 100 threats with four procedures each, all of them claimed
+by a rule. With the default `budget`, about 2 hours are left for attacks.
+
+| Windows, Linux, cloud machines | Tested in the first night | All 400 tested after |
+|--------------------------------|--------------------------:|---------------------:|
+| 1, 1, 1 | 154 | 7 nights |
+| 2, 1, 1 | 209 | 5 nights |
+| 4, 2, 1 | 350 | 4 nights |
+| 8, 4, 2 | 381 | 4 nights |
+
+So three machines keep the default promise of a week, just. One procedure at a time, each with its own wait of
+30 minutes, would take more than 200 hours. More machines help until the last few procedures are left. Those
+are claimed by one rule that groups over a day or more, and have to run on different nights.
+
+These numbers show how the plan behaves, not how long a real night takes. How long commands take, which share
+of rules group (a quarter here) and how far they look back are guesses. With half of the rules grouping, the
+first night tests 142 to 354. `opentide simulate --plan` answers this for a real workspace, without
+contacting a machine.
+
+#### The limits of CI
+
+| CI | A job's time limit | What `opentide setup ci --simulate` does |
+|----|--------------------|------------------------------------------|
+| GitHub | 6 hours on GitHub's runners | Sets the job's limit to `budget` plus 30 minutes, and refuses more than 6 hours for GitHub's runners |
+| GitLab | 60 minutes unless set otherwise. A job that prints nothing for an hour is dropped | Sets the job's limit, and prints progress |
+| Azure Pipelines | 60 minutes on Microsoft's agents for a private project, unless capacity is paid for | Sets the job's limit, and warns |
+
+The extra 30 minutes are for cleaning up. When the time is up, no unit starts, running units are cleaned up,
+and attacks that were not judged yet have no result and stay due.
+
+#### The record
+
+`.opentide/states/simulations/<threat uuid>.json` holds, per procedure, the date and length of the last run,
+the digest of its commands and of the compiled queries, and the result per rule and tenant. It holds no
+output, address or machine name. The nightly job writes it through the
 [production write-back](../specs/workspace.md#production-deployment-state), as the applied-exclusions record
-is. Without it the policy could not know what is due.
+is. Without it opentide could not know what is due.
 
 ### 5. When the query runs
 
@@ -227,7 +344,8 @@ A query reads all of a tenant's data. A match counts only when both hold:
      rule did **not** match the machine in the quiet run, and when no other attack that the rule claims, of
      this night or an earlier one, lies in the window.
 
-The **quiet run** happens once in a battery: opentide signs in to each machine and does nothing else. In one
+The **quiet run** happens once in a night, before the first attack: opentide signs in to each machine and
+does everything a unit does, except attack. In one
 recorded attack, three rules matched the attacked machine, and all three had matched it in the quarter of an
 hour before as well.
 
@@ -347,6 +465,7 @@ test machine to read each command without running it.
 
 ```bash
 opentide simulate                          # what the policy picks
+opentide simulate --plan [--nights 14]     # what would run when, on which machine; contacts none
 opentide simulate --threat <uuid>          # also --procedure, --objective, --rule
 opentide simulate --dry-run [--remote]     # prints every command and runs none of the procedure
 opentide simulate identify [<machine>]
@@ -367,7 +486,7 @@ procedures that the merge changed, and those that a changed rule claims.
 - The cleanup MUST be tried after a failure and after a timeout. When it fails, the machine is reset. When
   that fails too, or there is no `reset`, the machine MUST NOT be used for another unit until a person has
   released it with `opentide simulate release <machine>`.
-- One run at a time on each machine.
+- One run at a time on each machine, held by the lock of [section 4](#4-the-night).
 - The report keeps only the first lines of a command's output, and prints text that comes from a machine or
   a log as escaped code.
 - Between runs, the job MUST list what the rules match on test machines outside the minutes of a run, since
@@ -389,8 +508,8 @@ contract below. Everything that connects, sends or queries calls these functions
 itself.
 
 We wrote the contracts out in Verus with small implementations, on a model where texts are numbers. Verus
-0.2026.11.29 proves all of it. We then broke the implementations in fifteen ways, one at a time, such as
-ignoring a missing cleanup or counting a late log, and Verus refused all fifteen. The model is in
+0.2026.11.29 proves all of it. We then broke the implementations in eighteen ways, one at a time, such as
+ignoring a missing cleanup or counting a late log, and Verus refused all eighteen. The model is in
 [specifications#334](https://github.com/opentidehq/specifications/issues/334). It shows that the contracts
 can be met, not that shipped code meets them.
 
@@ -434,7 +553,8 @@ fn record(&mut self, e: Event)
 The theorem on top: in every history in which each `Sent` passed `may_send`, of any length, every command
 sent belongs to a procedure with a cleanup, and none to a pull request. The function that writes to the SSH
 connection MUST take a permit that only `may_send` can create, so that no second path exists. The debts are
-part of the record of section 4, so that they outlive the run.
+the folders that remain on the machine (section 4), so that they outlive the run even when the job is killed.
+`Sent` is recorded before the command goes out, and the folder is written before that.
 
 #### 10.2 The range (`range.rs`)
 
@@ -508,26 +628,51 @@ fn verdict(f: &Facts) -> (v: Verdict)
 `quiet` is `None` when there was no quiet run, and then a tie by machine proves nothing. The equivalences
 matter in both directions: a function that always answered "Unclear" would never lie, and would be useless.
 
-#### 10.4 The battery (`battery.rs`)
+#### 10.4 The night's plan (`night.rs`)
 
-> **A night keeps to its budget, keeps attacks apart, and names everything it leaves out.**
+> **A night keeps to its budget, keeps apart what one rule could join, and names everything it leaves out. What
+> ranks first and fits always runs.**
 
 ```rust
-fn battery(d: &Vec<Due>, budget: u64) -> (r: (Vec<Slot>, Vec<usize>))   // planned, left out
-    requires budget <= u32::MAX,                                        // seconds
+pub struct Claim { rule, gap: u32, wide: bool }      // `wide`: the rule groups by something other than the machine
+pub struct Due   { places: Vec<Vec<MachineId>>,      // the sets of machines it can run on
+                   cost: u32, claims: Vec<Claim> }
+pub struct Slot  { due: usize, place: usize, start: u64 }
+
+/// `b` starts once `a` has ended, and once no rule that claims both can join them.
+pub open spec fn before(d: Seq<Due>, a: Slot, b: Slot) -> bool {
+    let near = share(machines(d, a), machines(d, b));
+    &&& near ==> b.start >= end(d, a)
+    &&& forall|x: int, y: int|
+        0 <= x < claims(d, a).len() && 0 <= y < claims(d, b).len()
+        && claims(d, a)[x].rule == claims(d, b)[y].rule && (near || claims(d, a)[x].wide)
+        ==> b.start >= end(d, a) + claims(d, a)[x].gap
+}
+pub open spec fn apart(d: Seq<Due>, a: Slot, b: Slot) -> bool { before(d, a, b) || before(d, b, a) }
+
+pub open spec fn sound(d: Seq<Due>, slots: Seq<Slot>, budget: u64) -> bool {
+    &&& forall|s: int| 0 <= s < slots.len() ==> exists_at(d, slots[s]) && end(d, slots[s]) <= budget
+    &&& forall|a: int, b: int| 0 <= a < b < slots.len() ==>
+            slots[a].due < slots[b].due && apart(d, slots[a], slots[b])
+}
+
+fn night(d: &Vec<Due>, budget: u64) -> (r: (Vec<Slot>, Vec<usize>))   // planned, left out
+    requires budget <= u32::MAX,                                      // seconds, for attacks alone
     ensures
         sound(d@, r.0@, budget),
         forall|i: int| 0 <= i < d.len() ==> (planned(r.0@, i) <==> !listed(r.1@, i)),
         forall|i: int| 0 <= i < d.len() && listed(r.1@, i) ==> no_room(d@, r.0@, budget, i);
 
-// d: the due units in the policy's order, each on the machine it was matched to
-// sound: every slot ends inside the budget; on one machine, a later slot starts after the earlier one
-//   ended, and after the lookback of every rule that claims both
-// no_room: with only the units that rank before it in place, no start inside the budget is left for it
+// no_room: with only units that rank before it in place, there is no place and no start inside the budget
+//   at which it would be apart from them
 ```
 
-`no_room` keeps the function from leaving everything for tomorrow, and from letting a lower rank push out a
-higher one.
+`d` is in the policy's order. `gap` and `wide` come from the lowered query, `cost` from the record. `no_room`
+keeps the function from leaving everything for tomorrow, and from letting a lower rank push out a higher one.
+It follows, and is proved, that the unit which ranks first always runs when it has a place and fits the budget.
+`parallel` is met by offering at most that many machines.
+
+The same `apart` decides during the night whether a unit may start at the real time.
 
 #### What is not proved
 
@@ -576,6 +721,13 @@ and `--record`.
 - **A gateway in the lab.** `connect` does the same with what cloud providers already offer.
 - **A fixed list of simulations for each night.** Somebody would have to maintain it, and nothing would say
   what it leaves out.
+- **A limit on the number of procedures.** One may take five seconds and another five minutes with a reset.
+  The CI job is limited in time, so the policy is too.
+- **One CI job for each machine or procedure.** Each would wait for its own logs, and none would know what the
+  others attack, so attacks could mix. One job can hold many connections.
+- **Several units at once on one machine.** Faster, but a match could not be tied to one of them.
+- **A fresh container or virtual machine for each test.** It has no enrolled endpoint agent, and starting one
+  takes longer than most attacks.
 - **Atomic Red Team as the format.** Its tests are ordered by ATT&CK technique and check no rule. A command
   can still be copied from there, with a `tests` relation to the source.
 - **PowerShell Remoting, AWS and Azure Run Command, a signed-in desktop.** Possible later. A shell over SSH
@@ -584,15 +736,15 @@ and `--record`.
 
 ## Unresolved questions
 
-1. **The policy.** Whether section 4 is what a team wants from "run on policy": a promise of how often, and a
-   battery that opentide picks. Position: yes. The other way is a fixed list for each night.
+1. **The defaults of the policy.** `every = "7d"` and `budget = "3h"`. Position: keep them. In the example of
+   section 4 the smallest lab then just tests everything within a week, and the job fits GitHub's runners.
 2. **The record.** Whether the nightly job may commit its record, or must open a pull request as RFC 0047
    lets a team choose. Position: commit. The record holds no judgement that needs a review.
 3. **Windows and cloud logs.** What they call a machine, how late they arrive, and whether markers keep their
    order there. Position: the lab trial decides, and section 5 changes with it.
 4. **Kinds in `seen_as`.** Whether telling a host from an account by its form is enough. Position: yes, with
    an explicit table by kind if the trial finds a name that is read wrongly.
-5. **The limits** `2m`, `30m`, `7d` and `2h`. Position: first guesses, to be set after the trial.
+5. **The limits** `2m` and `30m`. Position: first guesses, to be set after the trial.
 6. **The parsers.** Both are young, at version 0.2, and were read but not compiled. `pwsh-parser` asks for
    Rust 1.97, and opentide promises 1.95. Position: try both before the editor support is built. Nothing else
    depends on them.
@@ -604,4 +756,5 @@ and `--record`.
 - Microsoft: [scheduled rules and ingestion delay](https://learn.microsoft.com/en-us/azure/sentinel/ingestion-delay), [Azure Bastion native client](https://learn.microsoft.com/en-us/azure/bastion/native-client)
 - AWS: [SSH through Session Manager](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-getting-started-enable-ssh-connections.html). Google: [TCP forwarding with IAP](https://cloud.google.com/iap/docs/using-tcp-forwarding)
 - OpenBSD: [`ssh_config`, `ProxyCommand`](https://man.openbsd.org/ssh_config#ProxyCommand)
+- Limits of CI jobs: [GitHub](https://docs.github.com/en/actions/reference/actions-limits), [GitLab](https://docs.gitlab.com/ci/pipelines/settings/), [Azure Pipelines](https://learn.microsoft.com/en-us/azure/devops/pipelines/process/phases)
 - Prior art: [Threatest](https://github.com/DataDog/threatest), [Atomic Red Team](https://github.com/redcanaryco/atomic-red-team), [Stratus Red Team](https://github.com/DataDog/stratus-red-team), [Splunk Attack Range](https://github.com/splunk/attack_range)
