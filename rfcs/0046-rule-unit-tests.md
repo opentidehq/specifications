@@ -86,7 +86,7 @@ rule:
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `name` | string | yes | — | What the logs show. Unique in the block. |
-| `logs` | map[dataset, list[row]] | yes | — | Each dataset named as in `visibility.toml`, with its rows. A dataset the query reads and the test does not name is empty. |
+| `logs` | map[dataset, list[row]] | yes | — | Each dataset or table named as the query reads it, with its rows. It is one the workspace's visibility configuration declares, or one opentide ships, such as `DeviceProcessEvents`. A dataset the query reads and the test does not name is empty. |
 | `alerts` | integer ≥ 0 | yes | — | The alerts one run of the rule MUST raise when it sees all of the logs. `0` means silence. |
 | `contains` | map[column, value] | no | null | Values that one of the alerts MUST carry. Not allowed with `alerts: 0`. |
 | `starts` | datetime (UTC) | no | a fixed time | When the test begins, for a rule that depends on the hour or the weekday. |
