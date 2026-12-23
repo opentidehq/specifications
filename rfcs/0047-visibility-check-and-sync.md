@@ -8,7 +8,7 @@
 - **Spec:** on acceptance: `specs/visibility-check.md` (new), and the files of [section 11](#11-affected-files-on-acceptance)
 - **Issue:** [specifications#329](https://github.com/opentidehq/specifications/issues/329)
 - **Updated:** 2026-12-24
-- **Depends on:** RFC 0051, the next revision of the visibility configuration, in preparation ([section 1](#1-what-this-rfc-takes-from-rfc-0051)). This RFC cannot be accepted before it.
+- **Depends on:** RFC 0051, the next revision of the visibility configuration (draft, [#340](https://github.com/opentidehq/specifications/pull/340); [section 1](#1-what-this-rfc-takes-from-rfc-0051)). This RFC cannot be accepted before it.
 - **Builds on:** [RFC 0013](0013-visibility-logsource-is-a-dataset.md) (a log source is a dataset), [RFC 0045](0045-detection-mir.md) (the detection MIR)
 - **Related:** [RFC 0024](0024-drift-detection.md) (drift), [RFC 0028](0028-sysdig-live-tenant-corrections.md) and [RFC 0033](0033-splunk-search-macros.md) (tenant snapshots)
 
@@ -44,7 +44,7 @@ repository is right. Here the platform is.
 
 ### 1. What this RFC takes from RFC 0051
 
-RFC 0051 revises the visibility configuration and is in preparation. This RFC uses these parts of it and adds
+RFC 0051 revises the visibility configuration. This RFC uses these parts of it and adds
 no key to the files people write:
 
 | Part | Meaning |
@@ -62,7 +62,7 @@ If RFC 0051 changes one of them, this RFC changes with it.
   columns.
 - The reads of a rule MUST come from its lowered query. Where a language does not lower yet, the check
   uses the datasets the query names and reports the rule's kinds and columns as `not_checked`.
-- A dataset, kind or column that `records` sets to `false` MUST NOT be a finding here. The rule that reads
+- A dataset, kind or column for which RFC 0051's answer is `no` MUST NOT be a finding here. The rule that reads
   it is reported by `opentide validate`, which needs no tenant.
 - The check MUST send only read requests, with the credentials `opentide query` uses.
 
@@ -155,6 +155,8 @@ The other limits start as follows. They come from the one live test and need tun
   that the file changes rarely. The check applies the limits of section 4 to the rounded value.
 - The file MUST NOT hold volumes, times of last records, machine names or any other value from a log. Those
   that help belong in the report.
+- Two `kind` columns give one name, their values joined by a space. A value that contains `::` cannot be
+  named (RFC 0051): `sync` MUST leave it out and say so.
 - A `kind` column with more than 1,000 values does not tell kinds apart, and may hold personal data.
   `sync` MUST then write no `kinds` for the dataset, and say so.
 - The rules of existing snapshots apply: the same tenant gives the same bytes, a failed read changes
@@ -162,6 +164,9 @@ The other limits start as follows. They come from the one live test and need tun
 - The file is meant to be committed. `validate`, `lint`, the language server and unit tests MAY read it
   offline. A finding that rests on it MUST name it as the source, and a check that needs it and does not
   find it MUST say that it was skipped.
+- What `validate` and `lint` report because of the snapshot MUST NOT be an error or a warning. It has RFC
+  0048's level `advisory`, or `info`. The file changes at night, and a changed tenant must not block
+  somebody's pull request, the job's own included.
 
 `opentide visibility` MUST work without a committed snapshot, and on kinds the snapshot does not hold yet:
 it then learns the usual pause and delay from the tenant in the same run, leaving out the last day. A team
@@ -274,7 +279,7 @@ opentide visibility --format markdown --output opentide-reports/visibility.md
 ```
 
 - `results` holds everything that is not `healthy`; `summary` counts all of it.
-- `source` is `written` (the visibility files), `snapshot`, `shipped` or `measured` (learned in this run).
+- `source` is `written` (the visibility files), `snapshot`, `standard`, `shipped` or `measured` (learned in this run).
 - `not_checked` has a `reason`: `no_event_search`, `no_arrival_time`, `language_not_lowered`, `query_not_lowered`,
   `costs_extra`, `not_reached` or `refused`. The last two make the run `visibility_incomplete`.
 
