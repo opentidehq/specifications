@@ -9,8 +9,9 @@ Per-spec change history. Breaking changes require a new spec file version and an
   - A run that deleted a rule the shard of a `PREVIEW`-only tenant still binds keeps `replaces` in the record while the shard binds it, so a renamed tuning is not created again. The same for a tuning found gone.
   - The fold never displaces a rule production took back, and `staging_cleanup` keeps one that production is about to take back in the list.
   - A rename again of a rule another open change also lists is not made, with the warning `sysdig_rule_shared`: that rule is the other change's staging copy too. Nor is one that would take the place of another open change's older record binding.
+  - A run that goes by the shard's rule takes its change off a record binding production has moved on from, so that the change's merge does not displace production's rule; and an entry production took back stays listed while such a binding is there, for the fold.
   - A rule that a binding the fold removes from the record was replacing is listed under `duplicates`, when nothing else names it.
-  - On a tenant whose shard binds another rule, `staging_cleanup` leaves a closed change's own rule to production only when the default-branch tip deploys that rule's name and kind, and then moves it to `duplicates` (a tuning also where the shard binds nothing); it deletes any other. It used to leave and forget both.
+  - On a tenant whose shard binds another rule, `staging_cleanup` leaves a closed change's own rule to production only when the default-branch tip deploys that rule's name and kind, and then moves it to `duplicates` (also where the shard binds nothing, whatever the tip's name); it deletes any other. It used to leave and forget both.
   - Written out where the text did not say it: a replacement looks its new name up first, in every run; a block that keeps the record binding's own name and kind is no rename back; a rule the shard's binding still `replaces` is never retired.
 
 ## language-sigma 1.9, platform-harfanglab 1.30
