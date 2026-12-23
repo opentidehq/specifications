@@ -446,7 +446,8 @@ bundle.
   catalogue entry or an organisation has `2026-01-01T00:00:00.000Z`.
 - **Everything carries its file's marking.** Each object and each relationship that comes from a file has
   that file's TLP marking, and its `created_by_ref` when the file names an organisation. An organisation is an
-  `identity` with `metadata.organisation.uuid`; when files give it two names, the first in path order wins.
+  `identity` with `metadata.organisation.uuid`; when files of the
+  bundle give it two names, the first in path order wins.
 - **Definitions are in the bundle:** the TLP markings and extension definitions it uses, with their authors.
 - **No ATT&CK id on a threat.** An `external_references` entry of `mitre-attack` MUST NOT be written on an
   opentide object. OpenCTI treats two attack patterns with one ATT&CK id as the same, and would put our text
