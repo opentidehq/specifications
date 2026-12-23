@@ -67,14 +67,15 @@ procedures:
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `steps[].command` | string, or map[surface, string] | no | What reproduces the step, in a harmless form. Left out when the step happens by itself or cannot be reproduced. What the attacker really ran belongs in `action`. |
-| `steps[].on` | string | no | The label of another machine. The step runs there. For a step without a `command`, its traces appear there. |
+| `steps[].machine` | string | no | The label of another machine. The step runs there. For a step without a `command`, its traces appear there. |
 | `cleanup` | string, map[surface, string], `reset` or `none` | to run | Undoes the procedure. `reset` restores the whole machine. `none` says that nothing is left behind. |
 | `setup` | string or map[surface, string] | no | What must exist before the attack. It is not part of the attack. |
 | `shell` | `powershell`, `cmd`, `bash`, `zsh`, `sh` or `none` | no | The language of all commands of the procedure. Default: PowerShell on Windows, Bash on Linux, Zsh on macOS. `none` sends each line as it is, for a network device. |
 
 - A procedure without `cleanup` MUST NOT run. Its commands are documentation.
+- The field is `machine` and not `on`, because a YAML 1.1 parser reads the key `on` as `true`.
 - Whatever is shared, by STIX, MISP or an attached YAML file, keeps `command` as text and MUST NOT hold
-  `setup`, `cleanup` or `on` (RFC 0049). A threat that is imported therefore cannot run until somebody writes
+  `setup`, `cleanup` or `machine` (RFC 0049). A threat that is imported therefore cannot run until somebody writes
   a cleanup for it.
 - In a threat of kind `technique` or `tool`, each procedure runs and cleans up by itself. In a `malware` or
   `campaign`, all procedures are one **unit**: they run in file order on one machine and clean up in
@@ -82,7 +83,7 @@ procedures:
   that has no `cleanup` is left out and named. The others run.
 
 A unit runs on one **main machine**. A procedure **touches** the main machine, one machine for each label in
-its `on`, and the machine of `{{target.host}}`.
+its `machine` fields, and the machine of `{{target.host}}`.
 
 - A label means the first machine in file order that has it, is not the main machine and shares a tenant with
   it. When there is none, the result is "Did not run".
@@ -238,7 +239,7 @@ means that each result is at most a week old. When that cannot be kept, the repo
   undo the other attack.
 - **Machines that fit the same procedures are a pool.** Whichever is free first takes the next unit. A second
   machine of a kind shortens the night, with no change to the policy. Between equals, file order decides.
-- **A unit that needs two machines**, because of a step with `on` or `{{target.host}}`, holds both.
+- **A unit that needs two machines**, because of a step with `machine` or `{{target.host}}`, holds both.
 - **Units that one rule claims stay apart** by a `gap`, so that the rule cannot join two attacks into one
   alert. Attacks of earlier nights count too, from the record.
 - **All attacks first, then one wait, then all queries.** Each rule is queried once for all of its windows,
