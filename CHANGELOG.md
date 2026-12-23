@@ -2,6 +2,22 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-elastic 1.9
+
+- Erratum, retiring a closed pull request ([specs/platforms/elastic-1.0.md](specs/platforms/elastic-1.0.md)): a `200` read must be that rule (`rule_id` equal to the recorded id, `tags` an array); any other answer, or one that does not read, is `staging_retire_failed` with the binding kept.
+
+## platform-carbon-black-cloud 1.7
+
+- Erratum, retiring a closed pull request ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md)): a watchlist listing and each report must read as their shapes (a report's `id` the one requested, `iocs_v2` an array of objects with an `id`), and two or more reports holding the recorded IOC fail too; any other answer, or one that does not read, is `staging_retire_failed` with the binding kept.
+
+## platform-splunk 1.7
+
+- Erratum, retiring a closed pull request ([specs/platforms/splunk-1.0.md](specs/platforms/splunk-1.0.md)): a `200` read must be that saved search (one `entry` item named the recorded name, with a `content` object); any other answer, or one that does not read, is `staging_retire_failed` with the binding kept.
+
+## platform-sentinel 1.7
+
+- Erratum, retiring a closed pull request ([specs/platforms/sentinel-1.0.md](specs/platforms/sentinel-1.0.md)): a `2xx` read must be that rule (a JSON object with a string `kind`, and a `name` equal to the recorded id when answered); any other answer, or one that does not read, is `staging_retire_failed` with the binding kept.
+
 ## platform-harfanglab 1.24
 
 - Erratum, retiring a closed pull request for YARA files: exact recorded id, never trimmed; a `200` that is not that file is `staging_retire_failed`, entry kept; the marker is required (a signature without one is left; `displaced` skips it); the release guard keeps a YARA file the tip deploys to the tenant, and a YARA `duplicates` entry while no shard binds the rule there; a stored YARA id folds into the shard, never `duplicates` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md)).
