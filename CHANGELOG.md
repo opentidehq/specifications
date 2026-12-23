@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-sysdig 1.27, deployment-state 1.37
+
+- Erratum (opentidehq/opentide#4534): in a run that cannot persist state, a block renamed back to the shard rule's name takes the shard's rule again and retires the change's own rule (the record binding with `replaces`), so it is no longer left in its policies with nothing naming it; a failed retire is `sysdig_deploy_partial` with the binding kept. When another open change also holds that binding, the rule is left, only this change leaves the list, and the new warning `sysdig_rule_shared` is reported ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement)).
+
 ## objective 2.0
 
 - **Breaking, new revision:** `objective::2.0` ([specs/objects/objective-2.0.md](specs/objects/objective-2.0.md), decided with accepted [RFC 0040](rfcs/0040-query-contracts.md), [specifications#307](https://github.com/opentidehq/specifications/issues/307)). `objective.signals` is `objective.requirements`: an entry is something to build, and a signal is the alert it raises. `severity` and `entities` move under a requirement's `signal`, and `data.requirements` is `data.description`. UUIDs, `reuse`, `parent`, composition and coverage are unchanged, entries of every revision reuse each other, and `objective::1.x` stays normative. No opentide release registers it yet.
