@@ -73,6 +73,42 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - `rule::2.0` documents: the `uuid` rule and `metadata.reviewed` ([specs/metadata.md](specs/metadata.md)); a `*` segment in pin paths ([specs/metaschema-keywords.md](specs/metaschema-keywords.md)); `alert_severity` is protected from modifiers ([specs/modifiers.md](specs/modifiers.md)); `rule_statuses` reads the enabled blocks only ([specs/sharing.md](specs/sharing.md)), and the MISP connector takes one relation per entry of `rule.signals` ([specs/sharing/misp-1.0.md](specs/sharing/misp-1.0.md)).
 
+## platform-graylog 1.9
+
+- A token that may not read every event definition: before the lookup's listing, deploy reads an id no definition has, and only Graylog's own `404` lets it go on (`graylog_rule_lookup_failed` otherwise); `opentide doctor --live` makes the same read in place of the listing. `eventdefinitions:read` must be held on every definition ([specs/platforms/graylog-1.0.md](specs/platforms/graylog-1.0.md)).
+
+## platform-google-secops 1.9
+
+- A recorded rule gone: only Google's own not-found (a `404` with `NOT_FOUND` in the error envelope) to `get`, `get deployment`, `update text`, `update scope` or `update deployment` means the rule is gone; any other `404` (a proxy's page) fails the rule and keeps the binding, never a second create. Under `DISABLEMENT` a rule found gone is looked up by its marker even when its text did not compile ([opentide#4345](https://github.com/opentidehq/opentide/issues/4345), [specs/platforms/google-secops-1.0.md](specs/platforms/google-secops-1.0.md)).
+
+## platform-sentinel-one 1.7
+
+- Pull-request staging: a rule sits in the narrowest scope it holds an id of (`groupId`, else `siteId`, else `accountId`), so a rule in a group is never adopted, nor deleted by `retire-staging`, for a site- or account-scoped tenant ([opentide#4375](https://github.com/opentidehq/opentide/issues/4375), [specs/platforms/sentinel-one-1.0.md](specs/platforms/sentinel-one-1.0.md)).
+
+## platform-bitdefender 1.8
+
+- Pull-request staging: an adopted rule of another kind than the block is refused by the listed `subtype` before anything is written, and a failed request to an adopted rule keeps the adopted id and `bitdefender_rule_adopted` ([opentide#4323](https://github.com/opentidehq/opentide/issues/4323), [specs/platforms/bitdefender-1.0.md](specs/platforms/bitdefender-1.0.md)).
+
+## platform-sysdig 1.26, deployment-state 1.35
+
+- Erratum (opentidehq/opentide#4341): in a run that cannot persist state, a `DISABLEMENT` whose shard binding row 3c keeps and whose rule was renamed is not replaced by a create: after the name check the run sends no write, records nothing, leaves the shard's rule in its policies, and warns `deployment_state_shard_kept`. A marked rule of the new name, or the record's own rule, is adopted or updated and disabled; a rule of this change renamed again while disabled leaves its policies under its held name ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement), [specs/deployment-state.md](specs/deployment-state.md#deploy-decisions)).
+
+## platform-harfanglab 1.27
+
+- Erratum, retiring a closed pull request (opentidehq/opentide#4423): a uuid-valued entry whose listing finds a marked file, on a `RELEASE` tenant where the tip deploys the rule as YARA, is left as production's copy and removed from the record with nothing deleted; any other marked file still fails `staging_retire_failed` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md)).
+
+## deployment-state 1.34
+
+- Erratum (opentidehq/opentide#4383, #4474): `--json` `data.inflight_fold_failed` lists an inflight id record as `{object_uuid, code, message}` and a name-keyed record (Sysdig Falco or Splunk macros `<tenant>.json`) as `{record, code, message}`, `record` its workspace-relative path with `/` separators ([specs/deployment-state.md](specs/deployment-state.md#a-record-that-cannot-be-folded)).
+
+## deployment-state 1.33, platform-sysdig-falco 1.3, platform-splunk-macros 1.2
+
+- Erratum (opentidehq/opentide#4383), worded the same in all three: production treats an entry a name-keyed record names as the workspace's for a change not known to be closed (open, merged, or one the forge was not asked about); an entry whose listed changes the forge reports all closed is `retire-staging`'s, and production fails `*_name_taken` on it. The Sysdig Falco and Splunk macro binding checks are unchanged.
+
+## platform-microsoft-defender 1.11
+
+- Erratum (opentidehq/opentide#4435, #4436): a `404` is the rule missing only when its body is JSON whose `error.message` contains the rule id and not `/<id>`, case-insensitively; a route `404` echoing the path, or an HTML or non-JSON body, never is. The `DISABLEMENT` read and `PATCH` use the same test, and any other `404` there fails with the new `microsoft_defender_route_not_found` ([specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md)).
+
 ## vocabulary-format 1.2, vocabulary-catalog 1.1, metaschema-keywords 1.5, versioning 1.2 (RFC 0009)
 
 Additive: no key, contract or pin changes. [RFC 0009](rfcs/0009-machine-readable-vocabulary-contract.md) is accepted ([#39](https://github.com/opentidehq/specifications/issues/39)).
