@@ -5,7 +5,7 @@
 - **Author:** opentide maintainers
 - **Status:** draft
 - **Created:** 2026-12-24
-- **Related:** [RFC 0040](0040-query-contracts.md) (section 12: lints that need no contract), [RFC 0044](0044-evasion-lints.md) (evasion lints), [RFC 0045](0045-detection-mir.md) (the MIR), RFC 0046 (rule tests), RFC 0047 (log health), RFC 0051 (visibility)
+- **Related:** [RFC 0040](0040-query-contracts.md) (section 12: lints that need no contract), [RFC 0044](0044-evasion-lints.md) (evasion lints), [RFC 0045](0045-detection-mir.md) (the MIR), [RFC 0046](0046-rule-unit-tests.md) (rule tests), [RFC 0047](0047-visibility-check-and-sync.md) (log health), [RFC 0051](0051-visibility-2.0.md) (visibility)
 
 ## Summary
 
@@ -61,7 +61,7 @@ Four decisions carry the design:
 
 ### 3. First, the noise
 
-`kql_unknown_table` and `kql_table_not_declared` are judged once per workspace: one finding per table, with the rules that read it and one fix, to declare it. Each rule that reads the table keeps its own settings, and the finding takes the highest level among them. An unknown table is `info` while the workspace has no `visibility.toml`, since opentide cannot know a custom table or a parser from a solution. With one, it is a `warning`. RFC 0051 ([#340](https://github.com/opentidehq/specifications/pull/340), draft) turns that file into a folder. Once it is accepted, "no `visibility.toml`" means that neither the file nor the folder exists.
+`kql_unknown_table` and `kql_table_not_declared` are judged once per workspace: one finding per table, with the rules that read it and one fix, to declare it. Each rule that reads the table keeps its own settings, and the finding takes the highest level among them. An unknown table is `info` while the workspace has no `visibility.toml`, since opentide cannot know a custom table or a parser from a solution. With one, it is a `warning`. [RFC 0051](0051-visibility-2.0.md) (draft) turns that file into a folder. Once it is accepted, "no `visibility.toml`" means that neither the file nor the folder exists.
 
 ### 4. The lints
 
@@ -132,7 +132,7 @@ Settings decide what blocks a release, and a lint's message is acted on by agent
 
 | Crate | Holds |
 |---|---|
-| `opentide-schema`, module `configuration` | `match_path`, `applies` and `merge_overrides`. One proved copy, used by `lint.toml`, `backtest.toml` and RFC 0052's `simulation.toml`. Backtest's own copy goes |
+| `opentide-schema`, module `configuration` | `match_path`, `applies` and `merge_overrides`. One proved copy, used by `lint.toml`, `backtest.toml` and [RFC 0052](0052-threat-simulation.md)'s `simulation.toml`. Backtest's own copy goes |
 | `opentide-lint` (new, shared with [RFC 0044](0044-evasion-lints.md)) | The level, `fails`, `split`, the schedule and every lint on the MIR. It uses `opentide-check` for a proof's verdict |
 | `opentide-core` | Its proved `*` pattern, extended with `?` for one character. There is no second matcher |
 
