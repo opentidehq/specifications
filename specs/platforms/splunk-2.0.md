@@ -519,7 +519,7 @@ As for 1.0. Offline, the SPL engine checks `query` with its macros expanded, and
 
 How [drift](../drift.md) reads a rule back. It only reads.
 
-- **Endpoint.** [The lookup](#finding-the-saved-search), then the settings of the saved search under the block's name. A rule expected absent is `lingering` when the lookup finds any, but, when a deploy verifies its own delete, for a saved search that run left and reported (`deployment_state_shard_kept`, `splunk_renamed_search_kept`).
+- **Endpoint.** [The lookup](#finding-the-saved-search), then the settings of the saved search under the block's name. A rule expected absent is `lingering` when the lookup finds any. When a deploy verifies its own delete, a saved search that run left and reported (`deployment_state_shard_kept`, `splunk_renamed_search_kept`) is not counted ([deployment](../deployment.md#deploy-verification) 1.22).
 - **Verdict.** Every setting the dry run sends equals the held one. Since every owned setting is sent, there is no table of omitted settings, and no `alert_actions` read.
 - **Comparison.** As text, booleans as `1` and `0`, an absent setting as empty. `actions` is a set. Of `action.correlationsearch.metadata`, only the two keys deploy sends are compared, because Enterprise Security adds its own (documented, not seen live). A text setting sent as one of the words Splunk stores as a boolean (`yes`, `True`) equals its `1` or `0`, as in [splunk-1.0](splunk-1.0.md#drift-read-back).
 - **Left to the tenant.** Settings opentide never sends, an `advanced` key or a tenant-scope parameter the block no longer writes, and the parameters of an action no longer in `actions`, which stay stored and do nothing.
