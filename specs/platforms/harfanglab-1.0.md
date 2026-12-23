@@ -1,6 +1,6 @@
 ---
 spec: platform-harfanglab
-version: "1.31"
+version: "1.32"
 schema_id: platform::harfanglab::1.0
 status: normative
 supersedes: null
@@ -97,7 +97,7 @@ Deploy builds a Sigma YAML document. The title is the Tide rule `name`, the id i
 |-------|------|----------|-------------|
 | `logsource.category` | string | yes, unless `service` is set | Sigma logsource category (`process_creation`). |
 | `logsource.product` | string | yes | Sigma logsource product (`windows`). |
-| `logsource.service` | string | optional | Sigma logsource service: a Windows event log channel (`security`, `system`). Not empty (`harfanglab_sigma_empty`). Checked against the [services](#services) list, a warning when outside it. |
+| `logsource.service` | string | optional | Sigma logsource service: a Windows event log channel of `product: windows` (`security`, `system`). Not empty (`harfanglab_sigma_empty`). Checked against the [services](#services) list: outside it, an error, since the tenant refuses it. |
 | `selections` | list[Selection] | yes | Named selections. |
 | `condition` | string | yes | Sigma condition expression (`selection`, `selection1 and selection2`). |
 | `false_positives` | list[string] | optional | Sigma false-positive notes. |
@@ -122,7 +122,7 @@ What the tenant refuses is an **error** when opentide can tell it for certain. A
 |-----------------|--------|
 | The Sigma version `condition` follows | **Sigma specification 2.1.0** (2025-08-02, public domain): the [condition grammar](../languages/sigma-1.0.md#condition-grammar) with `or`, `and`, `not`, `1 of`, `all of`, `them`, and parentheses. Sigma 1 aggregation (`selection \| count() > 5`, `near`) was removed in 2.0. The tenant refuses `count()`, so it is the error `sigma_aggregation`; whether HarfangLab accepts the other aggregations is not published, so they are its warning. |
 | The modifiers, and whether the list is closed | The [22 modifiers](#modifiers) below. The list is closed: a modifier the Sigma specification has and the list lacks is the error `sigma_modifier_unsupported`, since the tenant refuses the rule; a word in neither is the error `sigma_unknown_modifier`. |
-| The `logsource` pairs and the fields per category | Not free. A `product` (`windows`, `linux`, `macos`) is required, with a `category`, a [`service`](#services), or both; a category belongs to a product, and each (product, category) pair has its own fields: 64 pairs, 745 field entries, and 5 field families, in the [catalogue](#sigma-catalogue). A value outside it is a warning (`sigma_unknown_logsource`, `sigma_unknown_field`). |
+| The `logsource` pairs and the fields per category | Not free. A `product` (`windows`, `linux`, `macos`) is required, with a `category`, a [`service`](#services), or both; a category belongs to a product, and each (product, category) pair has its own fields: 64 pairs, 738 field entries, and 5 field families, with the [`eventlog` family](#the-eventlog-family), in the [catalogue](#sigma-catalogue). A value outside it is a warning (`sigma_unknown_logsource`, `sigma_unknown_field`), except what the tenant refuses: a [service](#services) outside the list, a field a service does not have, and an [event log member](#event-data-fields) outside a service and `eventlog`, which are errors. |
 | Whether a selection is one AND map | **A map, or a list of maps.** A map's fields must all match. A list of maps (an OR of groups) is written with `group` on the entries of one `name`: 755 of the 2,521 Sigma rules HarfangLab ships use one ([RFC 0043](../../rfcs/0043-harfanglab-rule-block-corrections.md)). There are no keyword selections. |
 
 #### The assembled document
@@ -180,15 +180,27 @@ There are 3 products.
 
 #### Services
 
-HarfangLab's 6.3 documentation lists eight Windows event log services for `logsource.service`, and a HarfangLab 6.3.25 tenant accepts them. Four of them, security, system, PowerShell, and Defender, are named in the evidence; the spellings below are the Sigma taxonomy's for those services, chosen by opentide, not transcribed from HarfangLab. **Unverified:** that HarfangLab spells PowerShell `powershell` and Defender `windefend`. A `service` outside this list is the warning `sigma_unknown_logsource`, never an error, until the other four are transcribed ([RFC 0043](../../rfcs/0043-harfanglab-rule-block-corrections.md), unresolved question 1):
+The eight Windows event log services of HarfangLab's 6.3 documentation, all of `product: windows`, spelled as a HarfangLab 6.3.25 tenant accepts them (recorded on 2026-12-23, [opentide#4205](https://github.com/opentidehq/opentide/issues/4205#issuecomment-8001521533)):
 
-`security`, `system`, `powershell`, `windefend`.
+`application`, `security`, `system`, `powershell`, `powershell-classic`, `defender`, `terminalservices-remoteconnectionmanager`, `terminalservices-localsessionmanager`.
 
-With a `service` and no `category`, no (product, category) pair applies, and fields are not checked against the catalogue.
+- **Another service is an error,** `sigma_unknown_logsource` at the service: the tenant refuses it ("Does not match any known logsource"). `windefend`, the Sigma taxonomy's spelling for Defender, is one; `defender` is HarfangLab's.
+- **Two services are a warning:** `auditd` (on `linux`) and a `sysmon` with no product. The tenant's API lists them; HarfangLab's documentation does not, and whether a rule on them deploys is unverified.
+- **A listed service under another product than `windows`** is a warning: whether the tenant takes it there is unverified.
+- **A service needs no `category`;** the tenant accepts a service with one or without one. A `product` with neither is refused (the block's schema refuses it, and the dialect warns).
+- **Fields.** With a listed `service` and no `category`, the rule's fields are the [`eventlog` family](#the-eventlog-family), the five [field families](#event-data-fields), and the [event log members](#event-data-fields). The tenant refuses any other field, so it is the error `sigma_unknown_field`. With a `category` too, the category's fields apply, and a field outside them is the usual warning.
+
+#### The eventlog family
+
+The fields of a Windows event log record: what a HarfangLab 6.3.25 tenant's compiler accepts for the eight [services](#services) and for `eventlog`, which take the same fields (recorded on 2026-12-23, [opentide#4197](https://github.com/opentidehq/opentide/issues/4197#issuecomment-8002834391): 86 names, the five field families aside), and `EventID`, a field of `eventlog` the tenant accepts ([opentide#4199](https://github.com/opentidehq/opentide/issues/4199#issuecomment-8002836897)). The tenant refuses seven names the catalogue used to list on `eventlog`: `Computer`, `Keywords`, `Level`, `Message`, `Opcode`, `Provider`, `Task`; they are not members. The recording tried 898 candidate names, so a field outside them could still exist. The 87 members:
+
+`Accesses`, `AccessMask`, `AccountExpires`, `AccountName`, `AllowedToDelegateTo`, `AttributeLDAPDisplayName`, `AuditPolicyChanges`, `AuthenticationPackageName`, `CallingProcessName`, `Channel`, `ComputerAccountChange`, `ComputerName`, `DestinationAddress`, `DestinationPort`, `DisplayName`, `DnsHostName`, `event_data`, `EventDataBinary`, `EventDataParam1`, `EventDataParam2`, `EventID`, `FailureCode`, `GroupName`, `GroupSid`, `HiveName`, `HomeDirectory`, `HomePath`, `ImpersonationLevel`, `IpAddress`, `LDAPDisplayName`, `LogName`, `LogonHours`, `LogonProcessName`, `LogonType`, `MemberSid`, `NewTargetUserName`, `NewUacValue`, `ObjectClass`, `ObjectName`, `ObjectType`, `ObjectValueName`, `OldTargetUserName`, `OldUacValue`, `OperationType`, `PasswordLastSet`, `Path`, `PrimaryGroupId`, `PrivilegeList`, `ProfilePath`, `Properties`, `RelativeTargetName`, `SamAccountName`, `ScriptPath`, `ServiceFileName`, `ServiceName`, `ServicePrincipalNames`, `ShareName`, `SidHistory`, `Source`, `SourceAddress`, `SourceNetworkAddress`, `SourcePort`, `Status`, `SubjectDomainName`, `SubjectLogonId`, `SubjectUserName`, `SubjectUserSid`, `TargetDomainName`, `TargetOutboundUserName`, `TargetSid`, `TargetUserName`, `TargetUserSid`, `TaskName`, `TicketEncryptionType`, `TicketOptions`, `updatelist`, `updateRevisionNumber`, `updateTitle`, `user_data`, `UserAccountControl`, `UserName`, `UserParameters`, `UserPrincipalName`, `UserWorkstations`, `Value`, `Workstation`, `WorkstationName`.
+
+A service with no `category` has this family. The `eventlog` row lists two of its members; the category takes the whole family once opentide's catalogue attaches it ([opentide#4197](https://github.com/opentidehq/opentide/issues/4197)).
 
 #### Event data fields
 
-A field that starts with `event_data.` or `user_data.` (`event_data.TargetUserName`) is a Windows event log member, accepted under every pair and with every service, and never `sigma_unknown_field`.
+A field that starts with `event_data.` or `user_data.` (`event_data.TargetUserName`) is a Windows event log member. It is a field of a rule with a `service` (with or without a category) and of the category `eventlog`, which takes the same fields as the services, and it is never `sigma_unknown_field` there. Anywhere else the tenant refuses it (recorded on `linux` and on the windows category `process_creation`), so it is the error `sigma_unknown_field`. Only the prefix with its dot counts: `event_dataTargetUserName` is an ordinary field.
 
 Five **field families** add the fields HarfangLab sends with every event of a category that has fields of its own: a name valid for such a category is one its row lists, or one that starts with a family's prefix: `Process` (the process the event comes from), `ProcessParent`, `ProcessGrandparent`, `Session` (its logon session), and `Agent` (the agent that reported it), as in `ProcessParentImage` or `AgentVersion`. The families' members are not listed: HarfangLab 6.3 documents them, and their transcription is pending. A category with no fields of its own (the rows below that say so) is not checked at all.
 
@@ -231,7 +243,7 @@ Five **field families** add the fields HarfangLab sends with every event of a ca
 | `amsi_scan` | `AppName`, `ContentName`, `TextPayload` |
 | `service` | `ServiceName`, `IsRemote`, `Image`, `ServiceStartType`, `ServiceStartTypeStr`, `ServiceCommandLine`, `ServiceType`, `ServiceTypeStr`, `ServiceAccount`, `ControlCode`, `ControlCodeStr`, `SourceUserID`, `SourceUserName`, `SourceDomainName`, `OperationType` |
 | `scheduled_task` | `TaskName`, `TaskPath`, `Image`, `SourceUserName`, `SourceUserId`, `SourceDomainName`, `IsRemote`, `TaskContent`, `SourceLogonId`, `ClientProcessId`, `RpcCallLocality`, `SpawnedProcessPid`, `ProcessPriority`, `OperationType`, `FirstActionCommandLine`, `NumberOfTriggers`, `NumberOfActions`, `TaskCommands`, `PrincipalUserId`, `LogonType`, `RunLevel`, `PrincipalGroupId`, `TaskEnabled`, `TaskHidden`, `ExecutionTimeLimit`, `TaskPriority` |
-| `eventlog` | `LogName`, `EventID`, `Provider`, `Message`, `Computer`, `Level`, `Task`, `Opcode`, `Keywords` |
+| `eventlog` | `LogName`, `EventID` |
 | `win32k_getasynckeystate` | `ProcessId`, `Image`, `MsSinceLastKeyEvent`, `BackgroundCallCount` |
 | `win32k_registerrawinputdevices` | `ProcessId`, `Image`, `UsagePage`, `UsagePageStr`, `ReturnValue`, `UsageId`, `UsageIdStr`, `WindowsCount`, `VisibleWindowsCount`, `StartModuleName`, `Flags`, `FlagsStr`, `ThreadInfoFlags`, `StartAddressProtection` |
 | `win32k_setwindowshookex` | `ProcessId`, `Image`, `HookLibrary`, `HookFunction`, `ReturnValue`, `FilterType`, `FilterTypeStr` |
@@ -770,3 +782,4 @@ Fixtures: [fixtures/platforms/harfanglab-sigma.yaml](../../fixtures/platforms/ha
 | 1.29 | 2026-12-23 | [Exclusions](#exclusions): inline in the Sigma document; a YARA file takes none ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |
 | 1.30 | 2026-12-23 | [The assembled document](#the-assembled-document) says what deploy does with a date in a selection's `value`: it is written as a quoted string, so it is not the `sigma_attribute_type` of [sigma-1.0](../languages/sigma-1.0.md) 1.8. No behaviour changes. |
 | 1.31 | 2026-12-23 | Erratum, [YARA files](#yara-files) "Id" ([opentidehq/opentide#4595](https://github.com/opentidehq/opentide/issues/4595)): a create's id is `status[0].id`, the entry that decides the write; an update's, and a rule's read back, is the top-level `id`. 1.18 said "the `id` the create answer gives", which an implementation read at the top level, where a HarfangLab 6.3.25 create has none, so every first deploy of a YARA rule failed with the file on the tenant. [The write's answer](#the-writes-answer) records the answer forms seen on that tenant: a refusal is HTTP `400`, `{"content": …}` or `{"<member>": […]}`, and its message is the rule's reason. Schema id unchanged. |
+| 1.32 | 2026-12-23 | [Services](#services) and [event data fields](#event-data-fields) from a HarfangLab 6.3.25 tenant ([opentide#4205](https://github.com/opentidehq/opentide/issues/4205)): the eight services of the 6.3 documentation, all of `product: windows` (`application`, `security`, `system`, `powershell`, `powershell-classic`, `defender`, `terminalservices-remoteconnectionmanager`, `terminalservices-localsessionmanager`), where 1.14 listed four in the taxonomy's spelling; `windefend`, which the tenant refuses, is gone. A service outside the list is the error `sigma_unknown_logsource`, and `auditd` and `sysmon`, which the tenant's API lists and the documentation does not, its warning. A service with no category has the [`eventlog` family](#the-eventlog-family) (86 recorded fields and `EventID`; the seven the tenant refuses on `eventlog` leave its row), and another field is the error `sigma_unknown_field`. `event_data.` and `user_data.` members are fields under a service or `eventlog` only, and the error `sigma_unknown_field` elsewhere. Schema id unchanged. |
