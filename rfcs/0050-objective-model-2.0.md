@@ -359,6 +359,11 @@ No release registers `rule::2.0`, so the accepted spec is amended in place:
 
 - `search_placeholder_unmapped` (warning) replaces the three `search_parameter_*` codes: no block of the rule
   maps that identifier. `search_placeholder_position` stays.
+- A block may one day hold several named queries, each with a map of its own. No platform of today has one,
+  and opentide mesh plans it. A placeholder then puts the query's name in front:
+  `{{vpn::Source::IP.address}}`. The name can be left out when only one query maps the identifier, or when
+  the block requires the entity to be the same in all of them. Otherwise it is `search_placeholder_unmapped`.
+  No query may be called `Source`, `Target` or like a kind of entity.
 - The rule for inserting a value stays, and matters more: the value now comes from an alert, so an attacker
   may have chosen it.
 - RFC 0040 and `specs/contracts.md` change only in the word. No query and no proof goes into an objective.
