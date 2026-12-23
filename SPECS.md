@@ -35,6 +35,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Drift detection | 1.21 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |
 | Backtesting and alert budgets | 1.14 | `backtest.policy::1.0` | normative | [specs/backtest.md](specs/backtest.md) |
 | Detection MIR | 1.0 | `mir::1.0` | normative | [specs/mir.md](specs/mir.md) |
+| Query contracts | 1.0 | — | normative | [specs/contracts.md](specs/contracts.md) |
 | Metaschema keywords | 1.6 | — | normative | [specs/metaschema-keywords.md](specs/metaschema-keywords.md) |
 | Platforms | 1.32 | — | normative | [specs/platforms/index.md](specs/platforms/index.md) |
 | Sentinel platform | 1.7 | `platform::sentinel::1.0` | normative | [specs/platforms/sentinel-1.0.md](specs/platforms/sentinel-1.0.md) |

@@ -1,0 +1,8 @@
+# YAML joins a plain value's lines, so `//` would hide the second condition.
+rule:
+  contract:
+    spec:
+      shell(e): e is Process   // any process
+        && e.process.name == "cmd.exe"
+    ensures:
+      - exact(shell)

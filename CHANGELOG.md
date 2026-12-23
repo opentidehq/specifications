@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## contracts 1.0
+
+- New: the contract language, in which a rule states what its queries must detect ([RFC 0040](rfcs/0040-query-contracts.md), accepted, [specs/contracts.md](specs/contracts.md), [specifications#302](https://github.com/opentidehq/specifications/issues/302)): the shape of `rule.contract`, values and formulas in Verus's syntax, the standard library, what an obligation means, assertions and labels inside a query, context, summaries and assumptions, verdicts, and proof hints. Fixtures in `fixtures/contracts/`, read by `scripts/contract_syntax.py`. No released schema accepts `rule.contract`: it comes with `rule::2.1`, after the semantics and the checker ([specifications#303](https://github.com/opentidehq/specifications/issues/303), [#304](https://github.com/opentidehq/specifications/issues/304), [#305](https://github.com/opentidehq/specifications/issues/305)).
+
 ## platform-splunk 2.0
 
 - A second revision of the Splunk block, `platform::splunk::2.0`, beside 1.0 ([specs/platforms/splunk-2.0.md](specs/platforms/splunk-2.0.md), [RFC 0030](rfcs/0030-splunk-2.0-saved-searches.md), accepted, [specifications#151](https://github.com/opentidehq/specifications/issues/151)). 1.0 stays normative, and a block without `schema` is still 1.0: no existing block, tenant or modifier changes meaning.

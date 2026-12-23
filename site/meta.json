@@ -19,6 +19,7 @@
     "specs/release",
     "specs/backtest",
     "specs/mir",
+    "specs/contracts",
     "specs/validation",
     "specs/visibility",
     "specs/metaschema-keywords",
