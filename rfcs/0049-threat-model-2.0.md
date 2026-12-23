@@ -629,6 +629,11 @@ needs procedures, and a procedure alone gives nobody coverage.
 
 - **Procedures as files of their own.** Each would repeat the technique, the platform and the sources, as
   the nine scheduled task threats do now, and nobody would see the nine ways together.
+- **Keeping `criticality`.** It is defined as how urgently to build detections, and an objective's
+  `priority` says that. In the library it mostly repeats `severity`.
+- **An actor without a source as an error or a plain warning.** Either would stop 144 library threats in
+  every generated pipeline, because those run `--strict`. The finding `relation_evidence_missing` shows the
+  gap, and a team that wants the rule makes it an error.
 - **Free relation names.** Two people would name one link differently, and no tool could follow either.
   `related-to` with a description covers the rest.
 - **ATT&CK data components on steps.** They are categories, and too coarse to say whether a rule can match.
@@ -644,21 +649,13 @@ needs procedures, and a procedure alone gives nobody coverage.
 
 ## Unresolved questions
 
-The first three are choices for the maintainer. The text above takes the position given here.
-
-1. **Do procedures belong in the threat's file?** Position: yes, for the reason under Alternatives.
-2. **May `criticality` go?** It is defined as how urgently to build detections, and an objective's
-   `priority` says that. Position: yes.
-3. **May an actor without a source block?** An error, or a warning under `--strict`, would stop 144 library
-   threats in every generated pipeline. Position: it is shown as a warning and never blocks, and a team can
-   make it an error.
-4. **`advisory`.** The level comes with RFC 0048. If that is not accepted first, this RFC adds it.
-5. **Commands on steps.** RFC 0052 proposes `command`, `on`, `setup`, `cleanup` and `shell`. If it is not
+1. **`advisory`.** The level comes with RFC 0048. If that is not accepted first, this RFC adds it.
+2. **Commands on steps.** RFC 0052 proposes `command`, `on`, `setup`, `cleanup` and `shell`. If it is not
    accepted, these five fields leave this RFC too, and `command` stays text.
-6. **Log names.** `log` waits for RFC 0051. Without it a trace keeps `detail` alone.
-7. **OpenCTI and TAXII as targets.** Both could become connectors in `sharing.toml` on top of this export.
+3. **Log names.** `log` waits for RFC 0051. Without it a trace keeps `detail` alone.
+4. **OpenCTI and TAXII as targets.** Both could become connectors in `sharing.toml` on top of this export.
    Position: after an import into a running OpenCTI has been tried.
-8. **The names** `share export`, `--form` and `assessment`.
+5. **The names** `share export`, `--form` and `assessment`.
 
 ## References
 
