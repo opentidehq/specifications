@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## deployment-state 1.34
+
+- Erratum (opentidehq/opentide#4383, #4474): `--json` `data.inflight_fold_failed` lists an inflight id record as `{object_uuid, code, message}` and a name-keyed record (Sysdig Falco or Splunk macros `<tenant>.json`) as `{record, code, message}`, `record` its workspace-relative path with `/` separators ([specs/deployment-state.md](specs/deployment-state.md#a-record-that-cannot-be-folded)).
+
 ## deployment-state 1.33, platform-sysdig-falco 1.3, platform-splunk-macros 1.2
 
 - Erratum (opentidehq/opentide#4383), worded the same in all three: production treats an entry a name-keyed record names as the workspace's for a change not known to be closed (open, merged, or one the forge was not asked about); an entry whose listed changes the forge reports all closed is `retire-staging`'s, and production fails `*_name_taken` on it. The Sysdig Falco and Splunk macro binding checks are unchanged.
