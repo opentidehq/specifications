@@ -9,7 +9,8 @@ Per-spec change history. Breaking changes require a new spec file version and an
   - A run that deleted a rule the shard of a `PREVIEW`-only tenant still binds keeps `replaces` in the record while the shard binds it, so a renamed tuning is not created again. The same for a tuning found gone.
   - The fold never displaces a rule production took back, and `staging_cleanup` keeps one that production is about to take back in the list.
   - A rename again of a rule another open change also lists is not made, with the warning `sysdig_rule_shared`: that rule is the other change's staging copy too.
-  - A rule that a binding moved to `duplicates` was replacing is listed too, when nothing else names it.
+  - A rule that a binding the fold removes from the record was replacing is listed under `duplicates`, when nothing else names it.
+  - On a tenant whose shard binds another rule, `staging_cleanup` leaves a closed change's own rule to production only when the default-branch tip deploys that rule's name and kind; it deletes any other, which it used to leave and forget.
 
 ## platform-carbon-black-cloud 1.12
 
