@@ -2,6 +2,14 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## deployment-state 1.32
+
+- `.opentide/inflight/` stays its own root and does not move under `.opentide/states/` ([specifications#31](https://github.com/opentidehq/specifications/issues/31)): pull and merge request jobs commit the first and never the second ([specs/deployment-state.md](specs/deployment-state.md#git-policy)). No path changes.
+
+## workspace 1.20
+
+- `.opentide/inflight/` is described with both its uses, the preview shards and the inflight id records ([specs/workspace.md](specs/workspace.md)).
+
 ## language-sigma 1.6
 
 - [RFC 0036](rfcs/0036-sigma-language.md) is accepted, and [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) is normative. The [pySigma exceptions](specs/languages/sigma-1.0.md#the-pysigma-oracle) name every difference found beside pySigma 2.5.0, and an error now has four stated meanings. Spelled out as errors, since pySigma refuses them: a `cidr` network with host bits set (`10.0.0.1/8`), `.inf` and `.nan` as a field value, a `logsource` with no `category`, `product`, or `service`, a `related` entry without `id` or `type`, and a filter `condition` that is a list. No code is added.
