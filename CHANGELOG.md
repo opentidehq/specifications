@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-harfanglab 1.32
+
+- Erratum (opentidehq/opentide#4598): `retire-staging` sends a recorded YARA id as one percent-encoded path segment, and refuses only a blank value, `.` and `..` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#pull-request-staging)). HarfangLab builds the id from the file's name, so 1.24's refusal of whitespace kept every staging copy of a rule whose name has a space.
+
 ## platform-harfanglab 1.31
 
 - Erratum (opentidehq/opentide#4595): a YARA create's id is `status[0].id`, and an update's, or a rule's read back, the top-level `id` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-files)). A HarfangLab 6.3.25 create answers no top-level `id`, so a first deploy read none and failed the rule with the file on the tenant.
