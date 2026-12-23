@@ -150,10 +150,22 @@ def read(value: Any) -> Any:
     return [read(v) for v in value] if isinstance(value, list) else value
 
 
+def plain(value: Any) -> Any:
+    """A constant's JSON as it stands: only a trace and an environment type their values."""
+    if isinstance(value, dict):
+        return {k: plain(v) for k, v in value.items()}
+    return MISSING if value is None else [plain(v) for v in value] if isinstance(value, list) else value
+
+
+def fitting(value: Any) -> Any:
+    """A result, or ``MISSING`` for a whole number, time or duration that does not fit 64 bits."""
+    return MISSING if isinstance(value, int) and not -(2**63) <= value < 2**63 else value
+
+
 def typed(value: Any, kind: str | None) -> Any:
     """A constant of a type JSON does not have."""
     if kind is None:
-        return read(value)
+        return plain(value)
     out = {"time": instant, "duration": duration, "ip": ipaddress.ip_address, "real": float}[kind](value)
     if out is MISSING:
         raise BadModule(f"not a {kind}: {value!r}")
@@ -176,8 +188,9 @@ def number(value: Any) -> Any:
     """A value read as a number, or ``MISSING``."""
     if isinstance(value, (int, float)) and not isinstance(value, (bool, Time, Duration)):
         return value
-    if isinstance(value, str) and re.fullmatch(r"\s*[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?\s*", value):
-        return int(value) if re.fullmatch(r"\s*[+-]?[0-9]+\s*", value) else float(value)
+    if isinstance(value, str) and re.fullmatch(r"[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?", value):
+        whole = re.fullmatch(r"[+-]?[0-9]+", value) and fitting(int(value)) is not MISSING
+        return int(value) if whole else float(value)
     return MISSING
 
 
@@ -533,9 +546,9 @@ class Run:
         if name not in ANY_VALUE and any(isinstance(a, list) for a in args) and not (name == "cast" and term["to"] == "list"):
             if term.get("lists") != "each" or any(isinstance(a, list) for a in args[1:]):
                 return MISSING
-            values = [self.function(name, term, [v, *args[1:]], scope) for v in args[0]]
+            values = [fitting(self.function(name, term, [v, *args[1:]], scope)) for v in args[0]]
             return [x for v in values for x in (v if isinstance(v, list) else [v]) if x is not MISSING]
-        return self.function(name, term, args, scope)
+        return fitting(self.function(name, term, args, scope))
 
     def failed(self, term: dict) -> Any:
         """A conversion that failed."""
@@ -1086,7 +1099,7 @@ class Run:
             return (min if kind == "min" else max)(values, key=key)
         clock = type(values[0]) if isinstance(values[0], (Time, Duration)) else None
         if kind == "sum":
-            return clock(sum(values)) if clock else sum(values)
+            return MISSING if clock is Time else fitting(clock(sum(values)) if clock else sum(values))
         if kind == "avg":
             return clock(sum(values) // len(values)) if clock else sum(values) / len(values)
         if kind == "percentile":
@@ -1439,11 +1452,14 @@ class Sequence:
                     if not others or not self.before(others[-1], e) or not self.near(others[0], e):
                         continue
                 grown = {**found, i: e}
-                if not self.fits(i, e, found) or not self.repeats(i, found, e) or not self.allowed(grown):
+                if not self.fits(i, e, found) or not self.repeats(i, found, e):
+                    continue
+                complete = at == len(self.wanted) - 1
+                if not self.allowed(grown) and not complete:
                     continue
                 waiting.pop((e["key"], at - 1), None)
-                if at == len(self.wanted) - 1:
-                    out.append(grown)
+                if complete:
+                    out += [grown] if self.allowed(grown) else []
                 else:
                     waiting[e["key"], at] = grown
         return out

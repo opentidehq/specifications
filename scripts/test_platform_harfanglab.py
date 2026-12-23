@@ -279,8 +279,12 @@ class SpecTests(unittest.TestCase):
     def test_unconfirmed_facts_are_marked(self) -> None:
         text = _read(SPEC)
         self.assertIn("**Unverified:** the unit HarfangLab counts in", text)
-        self.assertIn("**Unverified:** that HarfangLab spells PowerShell `powershell` and Defender `windefend`", text)
-        self.assertIn("**Unverified:** that HarfangLab reads a comma-joined `os` as several systems", text)
+        # 1.32 (opentide#4205): the tenant settles the services' spellings, so they are no longer unverified.
+        self.assertNotIn("**Unverified:** that HarfangLab spells PowerShell", text)
+        self.assertIn("spelled as a HarfangLab 6.3.25 tenant accepts them", text)
+        self.assertNotIn("**Unverified:** that HarfangLab reads a comma-joined `os` as several systems", text)
+        self.assertIn("A HarfangLab 6.3.25 tenant reads a comma-joined meta `os` as several systems", text)
+        self.assertIn("**Confirmed** on a HarfangLab 6.3.25 tenant: the final newline is stripped from `content` for a Sigma rule and a YARA file alike", text)
         self.assertNotIn("four confirmed", text)
 
     def test_drift_keeps_a_promotion(self) -> None:

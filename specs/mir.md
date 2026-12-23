@@ -40,7 +40,7 @@ Reading:
 
 | Type | Values |
 |---|---|
-| `bool`, `int`, `real` | `int` is a 64-bit signed integer, written without a fraction or exponent; `real` an IEEE 754 double |
+| `bool`, `int`, `real` | `int` is a 64-bit signed integer, written without a fraction or exponent; `real` an IEEE 754 double. A result that is a whole number, time or duration and does not fit 64 bits is `missing` |
 | `string` | a sequence of Unicode code points; `""` is a value |
 | `time`, `duration` | nanoseconds since the epoch, in UTC; nanoseconds |
 | `ip` | an IPv4 or IPv6 address |
@@ -51,7 +51,7 @@ Reading:
 - There is one `missing`. No supported language tells an absent field from a null one in a test. A language that reads an absent field as a value of its type (KQL's strings as `""`, YARA-L's fields as `""`, `0` or `false`) has that written in a `map` directly above the source: `coalesce(field, "")`.
 - **A list of one value is that value** in every test, key and scalar function. Search engines store one value and a list of one alike.
 - Durations are written `"15m"`, `"1h30m"`, `"7d"` (`ns`, `us`, `ms`, `s`, `m`, `h`, `d`, `w`); times in RFC 3339.
-- **As text**, a `bool` is `true` or `false`; an `int` its decimal digits; a `real` its shortest decimal form that reads back, without a trailing `.0`; a time RFC 3339 in UTC without trailing zeros; an address its canonical form; a map its JSON. A list of several has no text: `to_json` prints one. A language that prints them otherwise calls `format_time` or `format_number`.
+- **As text**, a `bool` is `true` or `false`; an `int` its decimal digits; a `real` its shortest decimal form that reads back, without a trailing `.0`; a time RFC 3339 in UTC without trailing zeros; a duration its units from `d` down, each once and none of 0 (`1h30m`, `-1s500ms`; `0s` for none); an address its canonical form; a map its JSON. A list of several has no text: `to_json` prints one. A language that prints them otherwise calls `format_time` or `format_number`.
 
 ### Traces, rows and environments
 
@@ -202,7 +202,7 @@ The source is what the language's own grammar names (KQL's and ES|QL's table or 
 |---|---|---|
 | `group` | `input`; `keys`: `[name, term]`; `aggs`; [key options](#keys-order-and-frames); `max_groups` **L**, `past`: `whole`, `partial`; `on_empty`: `row`, `none` | one row per combination of keys: the keys and the [aggregates](#aggregates). With no keys, all rows are one group, and `on_empty` (required then) says whether no input still gives a row. Past `max_groups` the engine picks the groups that stay, and with `partial` these may lack rows |
 | `window` | `input`; `partition`: terms; key options; `order`; `frame`; `reset`: `{"before": p, "after": p}`; `aggs` | every input row, with aggregates over its [frame](#keys-order-and-frames) |
-| `session` | `input`; `partition`; key options; `order`; `time`: a term; `starts`, `ends`: predicates; `max_gap`, `max_span`, `max_rows` **L**; `edge`: `stays`, `splits`; `as`; `first`: a name | every input row with the number of its session, and in `first` the `time` of the session's first row. Rows are read in `order`. A row opens a new session when `starts` is true of it, when `ends` was true of the row before, when the session holds `max_rows`, or when its distance in `time` from the previous row or the session's first passes `max_gap` or `max_span`. `edge` says what a distance equal to the limit does |
+| `session` | `input`; `partition`; key options; `order`; `time`: a term; `starts`, `ends`: predicates; `max_gap`, `max_span`, `max_rows` **L**; `edge`: `stays`, `splits`; `as`; `first`: a name | every input row with the number of its session, counted from 1 through all partitions so that no two sessions share one, and in `first` the `time` of the session's first row. Rows are read in `order`. A row opens a new session when `starts` is true of it, when `ends` was true of the row before, when the session holds `max_rows`, or when its distance in `time` from the previous row or the session's first passes `max_gap` or `max_span`. `edge` says what a distance equal to the limit does |
 | `scan` | `input`; `partition`; key options; `order`; `state`: `[name, term]`; `steps`: `[{"when": p, "set": […]}]`; `emit`: predicate | for each partition, rows in `order` update a state that starts at `state`. The first step whose `when` is true sets the state; its terms and predicates read the row and the state before it. Each row for which `emit` is true of the row and the new state is output with both |
 | `fill` | `input`; `keys`: names; `axis`: name; `from`, `to`: terms; `step` **L**; `set`: `[name, term]`; `on_empty`: `row`, `none` | the input, and one row for every point `from + k·step` below `to` that a combination of `keys` in the input has no row for, holding `set`. Rows off the grid stay as they are. With no `keys` there is one combination, and `on_empty` (required then) says whether an empty input still has it. No event stands behind an added row |
 | `keep` | `input`; `n` **L**; `per`: terms; key options; `order`; `ties`: `pick` (default), `all`; `past`: `cut` (default), `fail`, `off` | the first n rows of each `per` group in `order`: `take`, `top`, `dedup`, and every row limit an engine adds. With an empty `order` the engine picks. Past n, the rest are cut; the run gives no rows; or the platform turns the rule off |
@@ -245,7 +245,7 @@ A **frame** says which rows of the partition a `window` aggregate reads:
 
 | Key | Values |
 |---|---|
-| `steps` | a list of `{"name", "input": plan, "by": [terms], "where": predicate, "times": n, "within": L, "edge", "forbid": true, "ties"}`. A step the query does not name is named by its place: `1`, `2`. `where` reads the step's row, and with `"of"` the other steps before it (a forbidden step: all others). `times` (1 by default) stands for that many steps alike; other rows may lie between them, and `within` with its `edge` limits the time from the first to the last of them. A forbidden step may have its own `ties` |
+| `steps` | a list of `{"name", "input": plan, "by": [terms], "where": predicate, "times": n, "within": L, "edge", "forbid": true, "ties"}`. A step the query does not name is named by its place: `1`, `2`. `where` reads the step's row, and with `"of"` the other steps before it (a forbidden step: all others). `times` (1 by default) stands for that many steps alike, which take their rows in `order` also when `in_order` is false; other rows may lie between them, and `within` with its `edge` limits the time from the first to the last of them. A forbidden step may have its own `ties` |
 | `order`, `in_order` | an [order](#keys-order-and-frames) whose first term is a time; and `false` when the steps may come in any order (`true` by default) |
 | `reuse` | `false` (default): every step has a row of its own; `true`: one row may fill several steps, and is in order with itself (Sigma's `temporal`) |
 | `ties` | `apart`: tied rows are never in order; `together`: they are in every order; `pick`: the engine breaks each tie once |
@@ -261,7 +261,7 @@ An **occurrence** gives a row to every step that is not forbidden, a different o
 
 - `every`: all occurrences;
 - `one`: per key, one that the engine picks if there is any;
-- `pending`: what a state machine finds that reads rows once, in order. It needs `in_order` and no `reuse`, and counts only the steps that are not forbidden. Each key has at most one unfinished occurrence waiting at each step. For each row, for the steps from the last to the first, a row that matches step i and has an occurrence waiting at step i − 1 that it can extend moves it to step i, replacing the one waiting there; a row that matches the first step then starts a new one. A row may so extend one occurrence and start another. An occurrence that fills its last step is complete and no longer waiting; it is output unless a forbidden step or `until` rules it out.
+- `pending`: what a state machine finds that reads rows once, in order. It needs `in_order` and no `reuse`, and counts only the steps that are not forbidden. Each key has at most one unfinished occurrence waiting at each step. For each row, for the steps from the last to the first, a row that matches step i and has an occurrence waiting at step i − 1 that it can extend moves it to step i, replacing the one waiting there; a row that matches the first step then starts a new one. A row may so extend one occurrence and start another. An occurrence that fills its last step is complete and no longer waiting, also when a forbidden step or `until` rules it out; it is output unless one does.
 
 The output row has each step's columns as `name.column`, lists in order when `times` is above 1, and `first` and `last`, the times of its first and last row. A step's own `$x` is `$name.x`, so `$login.id` is the identity of the event behind `login`.
 
@@ -273,7 +273,7 @@ The output row has each step's columns as `name.column`, lists in order when `ti
 |---|---|---|
 | `count` | how many rows; with `of`, how many values | 0 |
 | `distinct` | how many different values. A count of events is `distinct` of `$id` | 0 |
-| `sum`, `avg`, `min`, `max` | as named | `empty`: `"missing"` (default), or a constant |
+| `sum`, `avg`, `min`, `max` | as named | `empty`: `"missing"` (default), or a constant. They add exactly and round once, so the order of the rows changes nothing. A sum of times is `missing` |
 | `stdev`, `variance` | `over`: `sample` or `population`; `one`: what a sample of one value gives, `"missing"` (default) or 0 | `missing` |
 | `percentile` | `p`, and `method`: `nearest`, `linear` | `missing` |
 | `first`, `last` | `of` at the first or last row in `order`. Aggregates of one node with the same `order` and `where` read the same row | `missing` |
@@ -300,10 +300,10 @@ A table the tenant can list (a lookup, a watchlist) is a `reference`, not a box.
 | `why` | `closed`: known, and not computable; `unresolved`: no definition found; `unsupported`: this implementation does not lower it; `dynamic`: the text is built at run time | required |
 | `reads` | `args`, `group`, `table`, `outside` | `outside` |
 | `same_answer` | `always`, `run`, `never`: whether equal inputs give equal answers | `never` |
-| `on_failure` | `missing`, `drop`, `fail` | any of them |
+| `on_failure` | `missing`; `drop`, which drops the row the call is evaluated for; `fail`, which fails the run | any of them |
 | `rows` | for a plan: `each` input row gives one row, `some` of them do, `any` table | `any` |
 | `sets` | the columns it adds or changes | any column |
-| `holds` | a predicate on the answer, `{"param": "answer"}`, that is always true | nothing |
+| `holds` | a predicate on the answer, `{"param": "answer"}`, that is always true. It reads the answer, constants and functions of them, and no row, run, plan, box or open value | nothing |
 
 ### Functions
 
@@ -321,7 +321,7 @@ A function gives `missing` when an argument is `missing`, and a function of one 
 | `capture` (text) | `pattern`, `dialect`, `flags`, `case`; `group`: a number or name, or `"named"` for a map of all named groups; `no_match`: `missing` (default), `empty`; `all`: true for a list of every match, at most `max` **L** | no match is `missing`, or with `empty` an empty text, for `all` an empty list |
 | `split`, `join` (list, separator), `reverse` | | `reverse` turns the characters round |
 | `truncate` | `max` **L**; `unit`; `past`: `cut`, `missing` | the text an engine reads when it stops at a length |
-| `cast` | `to`: a type; `on_fail`: `missing` (default), `error`; `unit`; `fraction`: `cut` (default), `floor`, `round`, `missing` | `error` fails the run. `unit` is REQUIRED between a number and a time or duration: how much one is. `fraction` says what an `int` does with one. A text is a number when it is an optional sign, digits with an optional point, and an optional exponent, and nothing else. A `real` becomes a time through its shortest decimal form, times `unit`, to the nearest nanosecond |
+| `cast` | `to`: a type; `on_fail`: `missing` (default), `error`; `unit`; `fraction`: `cut` (default), `floor`, `round`, `missing` | `error` fails the run. `unit` is REQUIRED between a number and a time or duration: how much one is. `fraction` says what an `int` does with one. A text is a number when it is an optional sign, digits with an optional point, and an optional exponent, and nothing else: no white space around it. One of digits alone that does not fit an `int` is a `real`. A `real` becomes a time through its shortest decimal form, times `unit`, to the nearest nanosecond |
 | `add`, `subtract`, `multiply` | | numbers. A time minus a time is a duration; a time plus or minus a duration a time; a duration times a number a duration |
 | `divide`, `modulo` | `result`: `real`, `truncate`, `floor` | dividing by zero is `missing`. A duration by a duration is a number, by a number a duration |
 | `abs`, `floor`, `ceil`, `sqrt`, `log`, `exp`, `pow`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2` (y, x) | `base` of `log`, which is e by default | `missing` where it is undefined; angles in radians |
@@ -428,7 +428,7 @@ A language's **profile** is its lowering written down: one row per operator, fun
 
 ### JSON form
 
-A module is one JSON object. [`mir.1.0.schema.json`](../schemas/mir.1.0.schema.json) says which keys each node takes and which it requires:
+A module is one JSON object, in which no object names a key twice and every whole number fits an `int`. [`mir.1.0.schema.json`](../schemas/mir.1.0.schema.json) says which keys each node takes and which it requires:
 
 ```json
 {
@@ -454,7 +454,7 @@ A module is one JSON object. [`mir.1.0.schema.json`](../schemas/mir.1.0.schema.j
 - The **canonical form** leaves out `at`, `via`, `written`, `reason`, and every key that holds the default this spec names. Keys that are names (of plans, of tokenizers, the `names` of a join) and what a constant holds (`const`, `example`, the `empty` of an aggregate) are kept whatever they are. It is serialised by RFC 8785, except that a number keeps its type and its value, which RFC 8785's doubles would not: an `int` is written in all its digits, and a `real` always with a fraction or an exponent (`1.0`). Two modules are the same when their canonical forms are.
 - A printed form for people is not normative.
 
-A trace is `{"now": time, "events": [{"id", "source", "time", "arrived", "fields"}]}`; `arrived` is `time` when left out. An alert that an `alerts` node reads is an event with the source `alerts:` and the rule's name. An environment is one JSON object, every key optional:
+A trace is `{"now": time, "events": [{"id", "source", "time", "arrived", "fields"}]}`; `arrived` is `time` when left out. In a trace and an environment, `{"type": "time", "value": …}` is a value of a type JSON does not have, with the types of a constant; in a module such an object is a map like any other. An alert that an `alerts` node reads is an event with the source `alerts:` and the rule's name. An environment is one JSON object, every key optional:
 
 | Key | Holds |
 |---|---|
@@ -477,29 +477,35 @@ The meaning of a module is written once, as Verus `spec` functions in the crate 
 /// Every rule of this spec for a module that is not in its types: what the schema requires, and what `check` adds.
 pub open spec fn well_formed(m: Module) -> bool;
 
-/// The answers `e` gives are allowed: a candidate for each open value, answers within each box's signature, and for
-/// each engine pick one order of the rows that are tied.
-pub open spec fn admits(m: Module, t: Trace, e: Env) -> bool;
+/// The answers `e` gives are within each box's signature. An open value always takes a candidate, and an engine pick is
+/// always one order of the rows that are tied, whatever `e` holds.
+pub open spec fn admits(m: Module, e: Env) -> bool;
 /// `e` gives every answer that `given`, an environment file, gives.
 pub open spec fn extends(e: Env, given: PartialEnv) -> bool;
 
-pub open spec fn eval_term(m: Module, x: Term, at: Scope) -> Value;
-pub open spec fn eval_pred(m: Module, p: Predicate, at: Scope) -> Truth;               // True, False, Unknown
-pub open spec fn rows(m: Module, p: Plan, t: Trace, e: Env, run: Run) -> Multiset<Tuple>; // a row, and the events behind it
-pub open spec fn runs(m: Module, t: Trace) -> Seq<Run>;
+/// `Err` when it drops the row, fails the run or turns the rule off.
+pub open spec fn eval_term(m: Module, x: Term, e: Env, run: Run, at: Scope) -> Result<Value, Stop>;
+pub open spec fn eval_pred(m: Module, p: Predicate, e: Env, run: Run, at: Scope) -> Result<Truth, Stop>;
+pub open spec fn runs(m: Module, t: Trace, e: Env) -> Seq<Run>;                           // a run holds the events it sees
+pub open spec fn rows(m: Module, p: Plan, e: Env, run: Run) -> Multiset<Tuple>;           // a row, and the events behind it
 pub open spec fn meaning(m: Module, t: Trace, e: Env) -> Multiset<Alert>;                 // an alert holds its run and its rows
 
-pub open spec fn position(m: Module, at: Place) -> ISet<Seq<Role>>;                       // one for each way from `main`
+pub open spec fn position(m: Module, at: At)    -> ISet<Seq<Role>>;                       // one for each way from `main`
 pub open spec fn lineage(m: Module, column: Name) -> ISet<Source>;
 pub open spec fn reads(m: Module) -> ISet<Source>;                                        // everything the alerts depend on
-pub open spec fn canonical(m: Module) -> Module;
-pub open spec fn json(m: Module) -> Json;
+
+pub open spec fn read_json(text: Text) -> Option<Json>;                                   // RFC 8259
+pub open spec fn module_of(j: Json) -> Option<Module>;                                    // the schema, with every default filled in
+pub open spec fn canonical(j: Json) -> Json;
+pub open spec fn json_text(j: Json) -> Text;
 ```
 
+- A `Module` holds what has a meaning: no `at`, `via`, `written` or `reason`, and no key left out. So two modules with one canonical form are one `Module`, and that the canonical form keeps the meaning is a theorem about `module_of`.
+- A function whose kernel nobody has defined yet (a regex dialect, a time zone, a hash) is a named function without a definition. `evaluate` MUST refuse it by name, so no answer rests on one.
 - An `Env` is total: it answers every reference table, box, open value and pick, so `meaning` always has a value. What an environment file leaves out is a `PartialEnv`, and a claim made with one MUST hold for every `Env` that `admits` allows and that `extends` it.
 - Each `spec` function MUST quote the sentences of this spec that it writes down. Where the two differ, this text wins, and the function has a bug.
 - The arithmetic of `real` is IEEE 754's, as named functions without a definition. No theorem depends on what they give.
-- `admits` MUST be proved to hold for some `Env`, for every well-formed module and trace. Otherwise "for every admitted environment" could be true of nothing.
+- `admits` MUST be proved to hold for some `Env`, for every well-formed module. A `holds` that no value meets says nothing. Otherwise "for every admitted environment" could be true of nothing.
 
 ### What is proved
 
@@ -508,9 +514,9 @@ Each row is a theorem that a function of `opentide-mir` MUST carry as its contra
 | # | Function | Guarantee |
 |---|---|---|
 | M1 | `read` | Gives a module exactly when the text is the JSON form of a well-formed one that nests no deeper than the stated limit, and then that module. Otherwise it gives at least one problem, each with a place in the text |
-| M2 | `write` | What it writes is the module's JSON form, and `read` gives the same module back |
+| M2 | `write` | What it writes is the module's JSON form, as `json_text` writes it, and `read` gives the same module back |
 | M3 | `check` | Accepts a module exactly when it is `well_formed` |
-| M4 | `canonical_text` | Is the text of `canonical(m)`; `canonical` of a canonical module is itself; two texts are equal exactly when the two canonical modules are; and a module and its canonical form have the same `meaning`, for every trace and environment |
+| M4 | `canonical_text` | Is the `json_text` of `canonical` of the module's JSON; `canonical` of a canonical form is itself; two texts are equal exactly when the two canonical forms are; and `module_of` gives the same `Module` for a module's JSON and its canonical form, so both have the same `meaning`, for every trace and environment |
 | M5 | `provenance` | The events it allows behind a node's rows contain those that `rows` puts there |
 | M6 | `lineage`, `reads` | Give what the definitions of the same name give. And the definitions are right: two traces that agree on `reads(m)` have the same `meaning`; two that also agree on the lineage of a column give it the same values |
 | M7 | `position` | Gives every position, or says that there are too many. And the definition is right: a filter with a position that is empty, when its predicate is replaced by `false`, leaves `main` without rows |
@@ -522,20 +528,21 @@ Each row is a theorem that a function of `opentide-mir` MUST carry as its contra
 ```rust
 fn read(text: &str) -> (r: Result<Module, Vec<Problem>>)
     ensures
-        r matches Ok(m) ==> well_formed(m@) && json_text(text@) == Some(json(m@)) && depth(text@) <= DEEPEST,
-        r matches Err(ps) ==> ps@.len() > 0 && !(depth(text@) <= DEEPEST
-            && exists|m: Module| #[trigger] well_formed(m) && json_text(text@) == Some(json(m)));
+        r matches Ok(m) ==> read_json(text@) == Some(m.json()) && module_of(m.json()) == Some(m@) && well_formed(m@)
+            && depth(m.json()) <= DEEPEST,
+        r matches Err(ps) ==> ps@.len() > 0 && !(read_json(text@) matches Some(j) && depth(j) <= DEEPEST
+            && module_of(j) matches Some(m) && well_formed(m));
 
 fn evaluate(m: &Module, t: &Trace, given: &Environment) -> (r: Result<Vec<Alert>, Lacks>)
     requires well_formed(m@), well_formed_trace(t@),
     ensures
-        r matches Ok(alerts) ==> forall|e: Env| admits(m@, t@, e) && extends(e, given@) ==>
+        r matches Ok(alerts) ==> forall|e: Env| admits(m@, e) && extends(e, given@) ==>
             #[trigger] meaning(m@, t@, e) == alerts@.to_multiset(),
         r matches Err(lacks) ==> asked(m@, t@, given@, lacks@);
 
-proof fn position_is_strict(m: Module, at: Place, t: Trace, e: Env, run: Run)
-    requires well_formed(m), position(m, at).contains(Seq::empty()), admits(never(m, at), t, e),
-    ensures rows(never(m, at), main(m), t, e, run).len() == 0;   // `never`: the filter's predicate is `false`
+proof fn position_is_strict(m: Module, at: At, e: Env, run: Run)
+    requires well_formed(m), position(m, at).contains(Seq::empty()), admits(never(m, at), e),
+    ensures rows(never(m, at), main(m), e, run).len() == 0;   // `never`: the filter's predicate is `false`
 ```
 
 ### In full
@@ -655,4 +662,4 @@ Every fixture of [fixtures/mir/valid/](../fixtures/mir/valid/) is a module, a tr
 | Version | Date | Notes |
 |---------|------|-------|
 | 1.0 | 2026-12-23 | Initial normative spec from accepted [RFC 0045](../rfcs/0045-detection-mir.md): values, traces and environments; limits, open values and boxes; terms, three-valued predicates, 22 plan nodes, aggregates and functions; the alert level; provenance, lineage and position; lowering and profiles; the JSON and canonical forms. |
-| 1.0 | 2026-12-23 | [Verification](#verification): opentide's implementation is proved in full in Verus, against one formal definition of a module's meaning; what is proved, the rules, and what is trusted. Errata found while writing it: an empty position is the only one that promises anything, and the input of a `group` without keys that gives a row from no input, or of a box that may, is `optional`; the canonical form keeps names, constants, and the type and value of every number. No module changes. |
+| 1.0 | 2026-12-23 | [Verification](#verification): opentide's implementation is proved in full in Verus, against one formal definition of a module's meaning; what is proved, the rules, and what is trusted. Errata found while writing it: what the text left open now says so (numbers past 64 bits, white space in a number, a duration's text, sums of times, session numbers, steps alike, a `pending` occurrence that is ruled out, what `holds` reads, typed values); an empty position is the only one that promises anything, and the input of a `group` without keys that gives a row from no input, or of a box that may, is `optional`; the canonical form keeps names, constants, and the type and value of every number. No module changes. |

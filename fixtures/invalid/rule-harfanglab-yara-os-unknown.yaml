@@ -1,6 +1,6 @@
-# harfanglab_yara_os: a meta.os string that joins two systems with a comma.
+# harfanglab_yara_os: a comma-joined meta.os that joins a system HarfangLab does not know.
 # Expected constraint code: harfanglab_yara_os.
-name: HarfangLab YARA rule with a comma-joined OS
+name: HarfangLab YARA rule with an unknown OS
 metadata:
   uuid: 00000000-0000-4000-8003-000000000441
   schema: rule::1.0
@@ -9,7 +9,7 @@ metadata:
   modified: "2026-12-22"
   tlp: clear
 description: |
-  A HarfangLab YARA rule whose OS is one comma-joined string, not a list.
+  A HarfangLab YARA rule whose comma-joined OS joins Windows and Plan9, which is not a system.
 status: STAGING
 configurations:
   harfanglab:
@@ -19,7 +19,7 @@ configurations:
       meta:
         context:
           - file
-        os: Windows,Linux
+        os: Windows,Plan9
       strings: |
         $a = "cmd.exe" ascii
       condition: |

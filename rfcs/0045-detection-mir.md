@@ -112,7 +112,7 @@ Profiles ship with the lowering that uses them. The spec does not list them, so 
 |---|---|
 | `specs/mir.md` | new, normative |
 | `schemas/mir.1.0.schema.json` | new: the structure of a module, a trace and an environment |
-| `fixtures/mir/valid/` | new: 121 modules, each with a log and the rows or alerts it gives |
+| `fixtures/mir/valid/` | new: 126 modules, each with a log and the rows or alerts it gives |
 | `fixtures/mir/invalid/` | new: 19 modules a reader must refuse, each with the reason |
 | `scripts/mir_reference.py` | new: checks a module and runs it on a log. It is the spec made executable, not an engine |
 | `scripts/test_mir_fixtures.py` | new: runs every fixture, whatever rows the engine picks among ties, and holds the schema and the text together |
@@ -184,9 +184,15 @@ and a filter to the right of a `left` join can still be required by a later one.
 found that RFC 8785 writes `1` and `1.0`, and 2^53 and 2^53 + 1, as one number, and that a plan named `at` was dropped.
 No fixture had caught any of these.
 
-**Not tried yet:** the full `meaning`, the JSON reader, and lineage. The first is the largest piece, some thirty nodes and
-aggregates and 65 functions, and it is where a wrong definition is most likely. The fixtures and the reference
-script are what test it.
+**What writing the definition found.** The whole definition is written since, from the text of a module to its alerts,
+and Verus accepts it: every plan node, aggregate and function, the alert level, the JSON grammar, the schema and the
+canonical form. It proves that the definition is total, not that it is right. It had to answer what the text left open:
+a number past 64 bits, white space around a number, the text of a duration, the sum of times, the number of a session
+in a second partition, and an occurrence that is complete and ruled out. The spec now answers them, and the reference
+script had four of them wrong.
+
+**Not done yet:** lineage, the theorems about the definition itself, and running it. The fixtures and the reference
+script are what test it, once an evaluator is proved equal to it.
 
 **Order.** The definition; then M1 to M8, which make the crate useful to lints; then the evaluator (M9); then one
 language at a time (M10, then M11 with RFC 0040). Each step merges only when its theorems are proved.
