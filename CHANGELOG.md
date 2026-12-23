@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## language-sigma 1.10
+
+- A value's text is the one YAML loads, and the checks of a value read that text ([opentidehq/opentide#4529](https://github.com/opentidehq/opentide/issues/4529), [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md#lexical-structure-and-the-yaml-subset)): `cidr: |-` with a network under it is valid, and `cidr: |`, which keeps the line break after it, is `sigma_invalid_cidr`. More differences from pySigma are listed. No code or rule changes.
+
 ## language-sigma 1.9, platform-harfanglab 1.30
 
 - Two invalid fixtures for the exceptions 1.8 named: a search identifier with no value, and an IPv6 zone id in `cidr` ([specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md#the-pysigma-oracle)).
