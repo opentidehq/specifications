@@ -6,7 +6,8 @@
 - **Status:** draft
 - **Created:** 2026-12-20
 - **Updated:** 2026-12-23
-- **Spec:** `specs/contracts.md` (new: the proof language, Appendix A), `specs/semantics.md` (new: the formal semantics and the certificate formats), `specs/model.md` (new: the Tide event model and binding catalogs), `specs/mir.md` (new, informative), `specs/semantics/<language>-1.0.md` (new: semantics profiles), `specs/objects/rule-2.1.md` (new), `specs/exclusions.md`, `specs/validation.md`
+- **Spec:** `specs/contracts.md` (new: the proof language, Appendix A), `specs/semantics.md` (new: the formal semantics and the certificate formats), `specs/model.md` (new: the Tide event model and binding catalogs), `specs/semantics/<language>-1.0.md` (new: semantics profiles), `specs/objects/rule-2.1.md` (new), `specs/exclusions.md`, `specs/validation.md`
+- **Builds on:** [RFC 0045](0045-detection-mir.md) and [`specs/mir.md`](../specs/mir.md), the MIR every query and contract lowers to
 - **Related:** RFC 0012 (`rule::2.0`, which this builds on), RFC 0013 (visibility), RFC 0023 (the alert model), RFC 0025 (exclusions), RFC 0033 (Splunk macros), RFC 0036 (Sigma), RFC 0039 (environments and promotion, an open draft: [#224](https://github.com/opentidehq/specifications/pull/224))
 
 ## Summary
@@ -240,8 +241,7 @@ The proposal is six decisions:
 | `specs/contracts.md` | New. The proof language: Appendix A is its normative text. |
 | `specs/semantics.md` | New. The formal semantics (traces, the MIR, the language, the alert model) as the Verus `spec` functions of `opentide-semantics`, and the certificate formats of section 10. |
 | `specs/model.md` | New. The Tide event model (ECS's names and categories, roles, the `tide.*` fields ECS lacks), the binding catalogs, and how `signal.entities` values map to fields. |
-| `specs/semantics/<language>-1.0.md` | New, one per language: what each operator and function means, its value outside its domain, its nondeterminism, and the test-framework case that confirms it. KQL, EQL and Sigma first. |
-| `specs/mir.md` | New, informative: the four levels, the nodes and reading rules of Appendix B, and provenance. |
+| `specs/semantics/<language>-1.0.md` | New, one per language, the MIR's [profiles](../specs/mir.md#profiles) with a formal meaning: what each operator and function means, its value outside its domain, its nondeterminism, and the test-framework case that confirms it. KQL, EQL and Sigma first. |
 | `specs/objects/rule-2.1.md` | New, after RFC 0012's `rule-2.0.md`: `rule.contract`, `detection.<platform>.contract`, `when` on `rule.fidelity.false_positives[]` and `rule.fidelity.blind_spots[]`, and `platforms` on `blind_spots[]`. |
 | `specs/exclusions.md` (RFC 0025) | A rule's exclusion entry MAY name a `false_positive`; on a rule with a contract it MUST (section 14). |
 | `specs/validation.md` | The `contracts` check and its codes, and the lints of section 12. |
@@ -801,27 +801,28 @@ in a library (Appendix A.8):
 | `contract` | a function or macro with a contract of its own | modular: its body is proved once against its contract, and call sites use the contract |
 
 **The MIR.** Every query and every contract lowers to one mid-level representation before anything
-is decided. KQL, EQL, SPL, Sigma and a contract say the same kinds of things under different hidden
-rules: whether `==` ignores case, what a missing field does, how a window is cut, what a join does
-with ties. Lowering turns each hidden rule into an explicit field of a node, so two lowered programs
-can be compared mechanically, and one prover serves every language. The four levels nest:
+is decided: the [detection MIR](../specs/mir.md), a spec of its own since RFC 0045. KQL, EQL, SPL,
+Sigma and a contract say the same kinds of things under different hidden rules: whether `==` ignores
+case, what a missing field does, how a window is cut, what a join does with ties. In the MIR each
+hidden rule is a written value of a node, so two lowered programs can be compared mechanically, and
+one prover serves every language. It has terms (values computed from a row), three-valued predicates,
+plan nodes (how rows flow) and an alert level (when rows become alerts).
 
-| Level | What it is | Nodes |
-|---|---|---|
-| **Term** | a value computed from one event | `Field`, `Const`, `Call(function, args)`, each function tagged with its decision class (rational function, transducer, linear arithmetic, bounded, nonlinear, closed box); `List(k)` for multivalues; `Scalar(plan)` for a one-row sub-plan |
-| **Predicate** | a yes-or-no test on one event | Boolean combinations of `Present`; `Str{op, fold, values, quantifier}` with `op` one of `Eq`, `Prefix`, `Suffix`, `Contains`, `Term`, `Glob`, `Regex{dialect, anchored}`; intervals over numbers, IPs and times; `Enum`; `Cmp`; `Opaque`. Two-valued: each language's nulls are settled in its lowering |
-| **Plan** | how rows flow | `Source`, `MapFilterProject`, `FlatMap`, `Reduce{keys, aggregates, window}`, `InlineReduce`, `Window{order, partition, frame, reset}`, `Session`, `Apply`, `Automaton`, `Fill{bins, value}`, `Join{kind, equivalences, within, multiplicity}`, `SemiJoin`, `AntiJoin`, `Sequence{steps, keys, within, order, until}`, `Absence`, `Lineage`, `Path{link, min, max}`, `Union`, `Let`, `Relation`, `Limit`, `TopK`, `Dedup`, `Opaque`. Each node records its missing-key policy, tie order and window edges, whether it is nondeterministic, and which folds pass through it (section 10) |
-| **Alert** | when rows become alerts | the backtest's `AlertModel` and `Schedule`: runs, look-back, the clock each run selects on, trigger, alert unit, deduplication, suppression, caps, grouping |
+This RFC adds what a prover needs on top, and changes nothing in the MIR: a **decision class** for
+every function (rational function, transducer, linear arithmetic, bounded, nonlinear, closed box), and
+for every node the folds that pass through it (section 10, Appendix B.3). Four things the MIR states
+are what the proofs lean on: every event has two clocks, when it happened and when it arrived; every
+column has a lineage, so `max(a)` and `max(b)` are known to come from two events; missing is a value
+of terms, and a test on it is `true`, `false` or `unknown`; and an open value stands for every
+candidate, so a verdict holds for all of them or is `depends`.
 
-Five rules govern how nodes are read (Appendix B.2): every event has two clocks, when it happened
-and when it arrived; every aggregate value records the event it came from; missing, null and
-multivalue are explicit in terms, with each function's rule from its language's profile; common
-idioms rewrite into the node they emulate by proved lemmas (bucket-and-expand into a band join); and
-the runs, suppression and late events of the alert level are defined as a stream.
+Common idioms are rewritten into the node they emulate by proved lemmas, each with its side condition:
+bucket-and-expand into a join with a time bound, `json_object` then `spath` into the value. The runs,
+suppression and late events of the alert level are defined as a stream, in DBSP's calculus.
 
-**Lowering is total.** Every node of a query becomes MIR. A node no profile can model becomes
-`Opaque`, with its span, its reason and its signature (section 10), and the verdict says where it
-mattered.
+**Lowering is total.** Every node of a query becomes MIR. A node no profile can model becomes a
+[box](../specs/mir.md#boxes), with its span, its reason and its signature (section 10), and the verdict
+says where it mattered.
 
 **Limits are part of the meaning.** Engines cut work short, and an attacker can make them: `spath` with
 no path reads the first 5,000 bytes of an event, `map` runs 10 searches, a regex stops after a number
@@ -835,8 +836,8 @@ out (`e.event.original.len() <= 5000`), which an agent fixes in the query or sta
 source span and macro it came from. A census test in each language crate fails when an operator or
 function of its catalog has no class in its semantics profile. Classified this way, every one of the
 1,616 commands, operators, functions and options in opentide's SPL, KQL, ES|QL and EQL catalogs
-lowers, and weighted by what 5,453 real rules use, 90.2% lowers exactly and 0.15% is opaque
-(Evidence; Appendix B.1 lists the nodes this takes).
+lowers, and weighted by what 5,453 real rules use, 90.2% lowers exactly and 0.15% is a closed box
+(Evidence).
 
 **A contract lowers by the same definition it is checked by.** A contract never goes through rustc
 or Verus. Its meaning is `holds(formula, trace)`, and the verified evaluator interprets it on
@@ -852,7 +853,7 @@ concrete traces. For proofs, `opentide-proof` lowers it in five steps, each prov
 5. emit one plan per behaviour and, per obligation, a relation between that plan and the block's
    alert plan.
 
-No decision procedure sees a language. Appendix B.3 shows Azure-Sentinel's Fodhelper query and the
+No decision procedure sees a language. Appendix B.2 shows Azure-Sentinel's Fodhelper query and the
 catching half of `exact(bypass)` side by side in the MIR.
 
 **Long queries stay tractable.** Only nodes upstream of firing are decided (slicing). When an
@@ -888,7 +889,7 @@ Folds apply in that order until only **cases** are left, and each case is decide
 **Folds compose.** Each starts from any failing trace and hands on a failing trace, so it does not
 matter what the others did, and a rule that counts events with no later success, per account, over a
 suppressed schedule needs no argument of its own. Every MIR node states which folds pass through it and
-on what condition, with one lemma per node and fold (Appendix B.4). The chain for a rule is read off its
+on what condition, with one lemma per node and fold (Appendix B.3). The chain for a rule is read off its
 plan.
 
 Sorted by the hardest construct in each, 891 of Sentinel's 922 multi-event rules (97%), 265 of the 273
@@ -974,7 +975,7 @@ An **estimate** is a box whose profile row gives what its vendor guarantees, and
 | nothing | ES\|QL's `COUNT_DISTINCT`, which below its threshold is only "expected to be close to accurate"; Elastic's `cardinality`; CrowdStrike's `count(distinct=true)` | any number: `depends`, until the query counts exactly (`MV_COUNT(VALUES(x))`) or the contract assumes it |
 
 An error in percent is not a guarantee. It is a standard deviation over random values, and an attacker
-who picks the values can hold the count down. Appendix B.5 lists what each language leaves closed,
+who picks the values can hold the count down. Appendix B.4 lists what each language leaves closed,
 estimated or cut, and Appendix C.8 works four public rules through these methods.
 
 Ancestry folds like any join, over the axioms of a process forest. Where a sub-plan is too large, its
@@ -2510,7 +2511,7 @@ contract:
   and the language server offers to remove it, so a file keeps only the hints its proofs need.
 - **The certificate includes the hint's.** The obligation's certificate cites each hint as a fact,
   and the checker checks the hint's certificate first; the verdict's trust is the lowest of them.
-- **What `s` holds.** At a `Window`, `Session` or `Automaton` node, `s` is one key's state when a
+- **What `s` holds.** At a `window`, `session` or `scan` node, `s` is one key's state when a
   row arrives: each accumulator by its output column (`s.fails`), and `s.rows`, the key's rows since
   the node last reset, before the arriving one, with `len()`, indexing, `filter`, `any` and `all`.
 - **Not in `proof`:** triggers (they steer an SMT solver, which this engine does not use),
@@ -2545,60 +2546,26 @@ Appendix C.6 works an example.
 | Field names | ECS, which OpenTelemetry is merging into its semantic conventions | the Tide event model, bound to each platform's columns |
 | The meaning of every formula | MFOTL with aggregation (MonPoly, VeriMon), stated as Verus `spec` functions in `opentide-semantics` | first-order logic over a finite timed trace |
 
-## Appendix B: the MIR in detail
+## Appendix B: proofs over the MIR
 
-Informative; `specs/mir.md` carries it.
+Informative. The nodes themselves are defined in [`specs/mir.md`](../specs/mir.md).
 
-### B.1 Nodes for full coverage
+### B.1 Shapes that look closed and are not
 
-The four levels of section 9 lower every entry of opentide's catalogs with these additions:
-
-| Addition | For |
-|---|---|
-| `Run{start, end, now, tz}` terms | `now()`, `ago()`, `relative_time`, `ingestion_time()`, SPL time zones |
-| an alert payload on the alert level | entities, custom details, dynamic titles and severities, YARA-L `outcome`, risk scores, Defender actions |
-| a `Map` sort with paths, bounded | KQL `dynamic`, `parse_json`, `bag_unpack`; SPL `spath`; CQL `kvParse` |
-| multivalue modes on atoms: any, all, null, plan-dependent | ES\|QL's null on multivalue input against pushed-down filters that match any value |
-| estimates: `Estimate{exact_up_to, band, side}`, any number outside what the vendor guarantees | `dcount`, `COUNT_DISTINCT` (HyperLogLog++), percentiles (t-digest), counts past a group limit |
-| limits with an origin and an outcome: cut, skipped, missing or failed | text cut-offs (`spath`'s 5,000 bytes, fields Azure Monitor truncates), regex step limits; ES\|QL's default `LIMIT` 1,000, `max_signals`, SPL subsearch caps (10,000 rows, 60 s), CQL `groupBy`'s 20,000 groups, Sentinel's 150 alerts per run |
-| join kinds and relation match modes | KQL's nine joins and `innerunique`; lookups by CIDR, glob, regex and prefix; `OUTPUTNEW` |
-| `Fill{bins, value}`: rows with no event behind them | KQL `make-series`, SPL `timechart`. A silent source is a row that holds 0, which an ordinary grouped count never outputs |
-| `Path{link, min, max}`: a chain unrolled to joins, each event used once | KQL `graph-match` over a bounded number of hops, `chain`, lateral movement |
-| order and ties | `dedup`, `sort` collations, EQL's pending-sequence overwrite |
-| typed coercion on comparisons | SPL compares untyped values by context |
-| sources with a plan prefix | CIM data models (constraint searches), knowledge objects (aliases, calculated fields, eventtypes, tags), ASIM parsers |
-| a field's mapping on `Field` | Elastic `keyword` against analysed `text` and `match_only_text` |
-| `Bytes` terms | YARA |
-| `AlertsOf(rule)` sources | YARA-L composite detections, Datadog signal rules, Splunk risk incident rules |
-| a `Sink` node | `outputlookup`, `collect`, `sendalert` |
-
-Four shapes look opaque and are not. Each lowers to a node the folds already pass through:
+Each of these lowers to a node the folds already pass through:
 
 | Shape | Lowers to |
 |---|---|
-| SPL `map`, `foreach` over rows | `Apply`, a join that runs its inner plan once per outer row, when every `$token$` stands where a value goes. Unnesting then turns it into a keyed `Join`. Its cap (10 searches by default) is a limit whose rows the engine picks, and a value that holds a quote is a case of its own |
-| columns named by the data: `chart by`, `xyseries`, `spath` with no path, `bag_unpack`, `pivot` | one `Map` column from name to value. A later `$name` reads the map, and a name no row has is missing |
-| KQL `fork`, `facet`, ES\|QL `FORK` | `Union` with a tag for the branch |
-| unbounded graph operators | `Path` with no maximum: proved by a set of nodes that holds the start and that no link leaves, refuted by one path |
+| SPL `map`, `foreach` over rows | `apply`, which runs its inner plan once per outer row, when every `$token$` stands where a value goes. Unnesting then turns it into a keyed `join`. Its cap (10 searches by default) is a limit whose rows the engine picks, and a value that holds a quote is a case of its own |
+| columns named by the data: `chart by`, `xyseries`, `spath` with no path, `bag_unpack`, `pivot` | one map column from name to value. A later `$name` reads the map, and a name no row has is missing |
+| KQL `fork`, `facet`, ES\|QL `FORK` | `union` with a `tag` for the branch |
+| unbounded graph operators | `path` with no maximum: proved by a set of nodes that holds the start and that no link leaves, refuted by one path |
+| `make-series`, `timechart` | `group` and `fill`. A silent source is a row that holds 0 and has no event behind it, which an ordinary grouped count never gives |
 
 What stays a closed box is a call that leaves the query (a model, a plugin, a script, an HTTP request)
 and search text built from data where a value names an index, a field or a command.
 
-### B.2 How nodes are read
-
-The node set is enough for the longest public rules, the 246-line Splunk and 144-line ES|QL rules
-of the Evidence, which lower with no opaque node. These five rules for reading the nodes are what they
-need:
-
-| Rule | Why | Prior art |
-|---|---|---|
-| **Two clocks per event**: when it happened (`timestamp`) and when it arrived (`event.ingested`, Splunk's `_indextime`). The alert level says which clock a run selects on; `requires`, or the delay the tenant declares, bounds the gap per event instead of fixing one constant delay | Splunk selects on `_time`, so an event that arrives after the run covering it is seen only if a later run still covers it. Kibana's timestamp override selects on arrival while the query buckets on `@timestamp`, so one bucket can be split between runs. The report gives the largest delay a schedule tolerates: 14m42s and 30m for the two rules | Dataflow and Beam's watermarks and allowed lateness; Feldera's `LATENESS` column annotation, defined in DBSP |
-| **Where-provenance on aggregates**: every output value of a `Reduce` records the input event it came from, beside the row's why-provenance | `max(argument_error)` and `max(decoder_evidence)` can come from two different log lines, so the alert's two conditions hold on no single event; per-row provenance cannot show it. `carries` and alert provenance read it too | Buneman, Khanna and Tan, "Why and where" (ICDT 2001); provenance semirings |
-| **Absence as a value of terms**: `Missing`, `Null` and multivalue are explicit at the term level, and each function's rule for them comes from the language profile. Predicates stay two-valued, settled by those rules rather than case by case | In ES\|QL, `!=` on a missing value is null and `WHERE` drops the row, so the rule's user-agent exclusion also removes every failure with no user agent. SPL's `case` with no match is null, and `coalesce` reads past it | SQL's three-valued logic; Elastic's ES\|QL null reference |
-| **Proved idiom rewrites**: the e-graph's rules gain lemmas that turn an idiom into the node it emulates, each with its side condition: bucket-and-expand into a band `Join`, `json_object` then `spath` into the value, a number and its `tostring` as one group key | Splunk's rule joins requests to JVM lines in time by putting each request in four 15 s buckets (`mvappend`, `mvexpand`, `eventstats`). As a band join, the time search treats it like any join; the side condition, that four buckets cover the band, is linear arithmetic with remainders | rewrite-based optimisers (Cascades); egg's conditional rewrites |
-| **Runs as a stream**: the alert level's runs, repeats, suppression and late events defined in DBSP's calculus, streams of Z-sets (multisets with signed weights), so "what run n reads that run n−1 did not" is an operator the checker can state rather than prose | the ES\|QL rule reads each bucket in up to four runs; suppression keys and the arrival bound need one definition | DBSP (Budiu and others, VLDB 2023), the model under Feldera; a design reference only |
-
-### B.3 A query and a contract, lowered
+### B.2 A query and a contract, lowered
 
 Azure-Sentinel's public Fodhelper query (section 4), as `opentide prove --mir` would print it (the
 layout is proposed):
@@ -2606,30 +2573,30 @@ layout is proposed):
 ```text
 alert   Schedule { every: 2h, look_back: 2h }   Trigger { rows > 0 }
         Unit: one alert per run  Suppression: off  Grouping: SingleAlert
-└─ plan   Map { HostName, HostNameDomain, AccountName, AccountNTDomain }
+└─ plan   map { HostName, HostNameDomain, AccountName, AccountNTDomain }
           // no effect on firing; lineage: AccountName comes from the
           // left (4657) row's TargetAccount, which 4657 never sets
-   └─ Join { kind: InnerUnique, order: none, within: none,
+   └─ join { kind: inner, left: keep 1 per key, no order,
              on: [ TimeKey == TimeKey, Computer == Computer ],
              missing key: "" joins "" (Kusto strings are never null) }
-             // InnerUnique keeps one left row per key: nondeterministic,
+             // innerunique keeps one left row per key, the engine's pick:
              // no effect on firing
-      ├─ Filter(reg)  └─ Source(SecurityEvent)
-      └─ Filter(proc) └─ Source(SecurityEvent)
+      ├─ filter(reg)  └─ source(SecurityEvent)
+      └─ filter(proc) └─ source(SecurityEvent)
 
-pred    reg  = Str(EventID, Eq, exact, "4657")
-             ∧ Str(RegistryKey, Term, simple fold,
+pred    reg  = eq(EventID, exact, "4657")
+             ∧ word(RegistryKey, simple fold,
                    "Software\Classes\ms-settings\shell\open\command")
-        proc = Str(EventID, Eq, exact, "4688")
-             ∧ Str(Process, Eq, simple fold, "fodhelper.exe")
-             ∧ Str(ParentProcessName, Suffix, simple fold, any of
+        proc = eq(EventID, exact, "4688")
+             ∧ eq(Process, simple fold, "fodhelper.exe")
+             ∧ suffix(ParentProcessName, simple fold, any of
                    ["cmd.exe", "powershell.exe", "powershell_ise.exe"])
-        // a missing field makes every Str atom false
+        // a missing field makes every one of these tests false
 
-term    RegistryKey = Capture(ObjectName,
+term    RegistryKey = capture(ObjectName,
                         re"\A\\REGISTRY\\(.*?)\\(.*)\z", group 2)
                       // class: prioritised transducer
-        TimeKey     = Bin(TimeGenerated, 3600s)
+        TimeKey     = bin($time, 3600s)
                       // class: linear arithmetic
 ```
 
@@ -2642,22 +2609,22 @@ obligation  forall o: occurrence of bypass, owed(o), !excluded(o)
                     && a has an event in [o.first, o.last]
             // owed: the six allowances; excluded: "Purple team replays"
 
-plan    Sequence { by: [ host.name, user.name ], missing key: drop,
-                   ties: not owed, maxspan: 3600s inclusive, without: none }
-        ├─ step 1: Filter(handler_written) └─ Source(registry)
-        └─ step 2: Filter(fodhelper)       └─ Source(process)
+plan    sequence { by: [ host.name, user.name ], missing key: drop,
+                   ties: not owed, within: 3600s, edge: stays }
+        ├─ step 1: filter(handler_written) └─ source(registry)
+        └─ step 2: filter(fodhelper)       └─ source(process)
 
 pred    handler_written
-          = Enum(event.type, any of [creation, change])
-          ∧ Str(lower(registry.key), Suffix, exact,
+          = eq(event.type, any of [creation, change])
+          ∧ suffix(lower(registry.key), exact,
                 "classes\ms-settings\shell\open\command")
         fodhelper
-          = Enum(event.type, any of [start])
-          ∧ Str(lower(process.name), Eq, exact, "fodhelper.exe")
+          = eq(event.type, start)
+          ∧ eq(lower(process.name), exact, "fodhelper.exe")
 
 term    (the Sentinel binding catalog, for SecurityEvent)
-        Source(registry)  = SecurityEvent where EventID == 4657
-        Source(process)   = SecurityEvent where EventID == 4688
+        source(registry)  = SecurityEvent where EventID == 4657
+        source(process)   = SecurityEvent where EventID == 4688
         event.type        = 4657: %%1904 creation, %%1905 change,
                                   %%1906 deletion;  4688: start
         registry.key      = StripPrefix(ObjectName,
@@ -2673,7 +2640,7 @@ term    (the Sentinel binding catalog, for SecurityEvent)
         // a full path; 4657 and 4688 always carry a subject
 ```
 
-The prover compares the two level by level. At the term level, `RegistryKey` and `registry.key` are
+The prover compares the two part by part. At the term level, `RegistryKey` and `registry.key` are
 both functions of `ObjectName`, and `Process` and `process.name` name one value, so each test is
 pulled back to a regular language over a column. At the predicate level, automata compare the step
 filters and find three gaps: `has "Software\Classes\…"` misses the `<SID>_Classes` hive, the parent
@@ -2689,7 +2656,7 @@ A 4688 event names a target account only when the new process runs under a diffe
 creator's; otherwise the field is `-`. The binding states that once, so a query that reads
 `TargetUserName` alone is refuted by a trace whose `TargetUserName` is `-`.
 
-### B.4 The five folds
+### B.3 The five folds
 
 Each fold proves one lemma per MIR node it passes through. For the first three, whose result is again a
 trace:
@@ -2712,17 +2679,17 @@ precondition that asks for an event ("every process has a recorded parent") keep
 
 | Node | Folds that pass | On condition |
 |---|---|---|
-| `Source`, filters, projections, parsing, `FlatMap`, `Union`, `Let` | all | none |
-| inner `Join`, `Sequence`, `Lineage`, `Path` | keys, events | keys: every step or side is equal on the contract's key |
-| anti and outer `Join`, `Absence`, `without`, `not_then`, "at most n", `arg_max`, `TopK` of n rows, `innerunique` | keys, events | the graph of witnesses has no cycle; a top-n row keeps the n rows ranked above it |
-| `Reduce` and `InlineReduce` with counts, `dcount`, sums; `Fill` | keys, counts | the plan fixes the time regions, or the covering lemma applies |
+| `source`, `reference`, `values`, `filter`, `map`, `expand`, `hop`, `union`, `ref` | all | none |
+| inner and semi `join`, `sequence`, `path` | keys, events | keys: every step or side is equal on the contract's key |
+| anti and outer `join`, a forbidden step, `until`, "at most n", `first` and `last` in an `order`, `keep` of n ordered rows, `innerunique` | keys, events | the graph of witnesses has no cycle; a top-n row keeps the n rows ranked above it |
+| `group`, and `window` over `all`, with counts, distinct counts, sums; `fill` | keys, counts | the plan fixes the time regions, or the covering lemma applies |
 | `avg`, `stdev`, `var`, z-scores, `gaps` | keys, counts | through moments |
 | `percentile`, `median` | keys, counts | compared with a fixed number or a multiple of one row's value, a percentile is a count (below); used in more arithmetic, over groups of any size, it stays bounded |
-| `Window` over the last n rows or the last d | keys, counts | as `Reduce`: its state would be the whole window, so it never folds as history |
-| `streamstats` since a reset, `transaction`, `Session`, `scan`, `Automaton` | keys, history | partitioned by the contract's key; an invariant within the atoms and linear arithmetic, or from a hint |
-| `Schedule`, trigger, suppression, caps | runs | suppression groups by the contract's key |
-| `Opaque` | all | through its upper and lower plans, which hold no box. A box whose value is computed with or grouped on, and not only tested, stays bounded |
-| `Limit` with no order | none | the answer is `depends` or `bounded` where it matters |
+| `window` over the last n rows or the last d | keys, counts | as `group`: its state would be the whole window, so it never folds as history |
+| `window` with a `reset`, `session`, `scan`, `sequence` with `pick: pending` | keys, history | partitioned by the contract's key; an invariant within the atoms and linear arithmetic, or from a hint |
+| the alert level: schedule, trigger, suppression, caps | runs | suppression groups by the contract's key |
+| `box` | all | through its upper and lower plans, which hold no box. A box whose value is computed with or grouped on, and not only tested, stays bounded |
+| `keep` with no order | none | the answer is `depends` or `bounded` where it matters |
 
 **How many events are kept.** Take a trace on which an obligation fails. Keep the events the failure
 is about: the missed occurrence, or one smallest alert. Then keep, for each thing that would undo the
@@ -2770,7 +2737,7 @@ the other values and their own mean:
 `x ≥ m + k·s`, with x among the n values, cannot alert on a real outlier until `(n − 1)² ≥ k² · n`:
 three rows at k = 1, six at 2, eleven at 3 and eighteen at 4.
 
-### B.5 What each language leaves closed, estimated or cut
+### B.4 What each language leaves closed, estimated or cut
 
 The rows of the semantics profiles that matter most, from the vendors' own documentation. "Read as" is
 what the proof may use; everything else is any answer. None is confirmed on a tenant yet, so each is
@@ -3014,7 +2981,7 @@ rule:
 splunk  catches(flood)   refuted   certified   1,004 events, counted and not enumerated
   0m, 5m, 10m, 15m   one write each         host=h1 user=u1 source.ip=10.0.0.9
   20m                1,000 writes           no alert: mean 200.8, deviation 446.8, threshold 1541.1
-lint    baseline_includes_row   with 5 to 10 slots no count of writes can alert (B.4, moments)
+lint    baseline_includes_row   with 5 to 10 slots no count of writes can alert (B.3, moments)
 ```
 
 The rule is blind exactly when a host starts to have a history. The slot under test is one of the

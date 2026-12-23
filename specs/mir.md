@@ -1,0 +1,562 @@
+---
+spec: mir
+version: "1.0"
+schema_id: mir::1.0
+status: normative
+supersedes: null
+---
+
+# The detection MIR
+
+## Summary
+
+The **MIR** (mid-level intermediate representation) is one small language that every detection query lowers to: KQL, SPL, ES|QL, EQL, Kibana KQL, Lucene, CQL, S1QL and PowerQuery, YARA-L, Datadog, Exabeam, Falco and Sigma. Query languages say the same things under different hidden rules: whether `==` ignores case, what a missing field does to a `not`, which row `dedup` keeps, how many rows a subsearch returns. Lowering turns each hidden rule into a written value of a node, so that a tool can read, compare or run any query without knowing its language.
+
+A MIR **module** is a set of named **plans** (how rows flow) made of **predicates** (three-valued tests on a row) and **terms** (values computed from a row), and an **alert** level (when rows become alerts). This spec defines the nodes, what each means, how a query lowers, three readings every consumer needs (provenance, lineage and position), and the JSON form, whose structure is [`mir.1.0.schema.json`](../schemas/mir.1.0.schema.json).
+
+The MIR says what a query means. It does not say whether the query is right, how to run it fast, or how to prove anything about it: linters, provers and simulators are built on it and defined elsewhere.
+
+## Requirements
+
+Lowering:
+
+- Lowering MUST be total: every query that parses gives a module. What cannot be given a meaning MUST become a [box](#boxes) with its span and reason, and MUST NOT be dropped, approximated or replaced by a nearby node.
+- Every value the query's text does not state (letter case, missing-field outcome, row order, limit, window edge) MUST be written in the module as the language's [profile](#profiles) gives it. Where the profile leaves it open, or it depends on something outside the query, it MUST be an [open value](#open-values), never a guess.
+- A limit, window or bin the engine adds MUST be in the module, marked `default` or `engine`.
+- `and`, `or` and `not` MUST keep the shape the query wrote, and literals the value it wrote. A lowering MUST NOT simplify, reorder or merge conditions.
+- Every node, test and call MUST carry the span it came from, and the expansions it went through.
+- One implementation MUST give the same module, byte for byte, for the same query text, profile and context. Two implementations MUST give modules that mean the same.
+
+Reading:
+
+- A consumer MUST treat an open value as every candidate it lists. A linter MUST NOT report a finding that holds for only some of them, unless the report says so. A tool that runs a module for one choice of them MUST say which.
+- A consumer MUST treat a box as any answer its signature allows. An evaluator that has no answer for a box MUST say so and MUST NOT make one up.
+- A consumer that meets a node, key, option or version it does not know MUST reject the module. It MUST NOT skip the part it does not know.
+- An evaluator MUST give the results of [Meaning](#meaning), on every fixture of `fixtures/mir/`.
+
+## Definition
+
+### Values
+
+| Type | Values |
+|---|---|
+| `bool`, `int`, `real` | `int` is a 64-bit signed integer, written without a fraction or exponent; `real` an IEEE 754 double |
+| `string` | a sequence of Unicode code points; `""` is a value |
+| `time`, `duration` | nanoseconds since the epoch, in UTC; nanoseconds |
+| `ip` | an IPv4 or IPv6 address |
+| `list` | a sequence of values, also a field with several values |
+| `map` | names to values: JSON objects and property bags |
+| `missing` | no value: an absent field, a null, a failed conversion |
+
+- There is one `missing`. No supported language tells an absent field from a null one in a test. A language that reads an absent field as a value of its type (KQL's strings as `""`, YARA-L's fields as `""`, `0` or `false`) has that written in a `map` directly above the source: `coalesce(field, "")`.
+- **A list of one value is that value** in every test, key and scalar function. Search engines store one value and a list of one alike.
+- Durations are written `"15m"`, `"1h30m"`, `"7d"` (`ns`, `us`, `ms`, `s`, `m`, `h`, `d`, `w`); times in RFC 3339.
+- **As text**, a `bool` is `true` or `false`; an `int` its decimal digits; a `real` its shortest decimal form that reads back, without a trailing `.0`; a time RFC 3339 in UTC without trailing zeros; an address its canonical form; a map its JSON. A list of several has no text: `to_json` prints one. A language that prints them otherwise calls `format_time` or `format_number`.
+
+### Traces, rows and environments
+
+An **event** has an identity, a source, a time it happened, a time it became searchable, and fields. Its fields hold what the engine's own reads return, after its index or parser has done its work: Elasticsearch drops repeated values of a `keyword` field, and an address is in its canonical form. What storing does to a value is not part of a module. A **trace** is a finite set of events. A **row** maps column names to values; a column that a row lacks reads as `missing`. A **table** is a multiset of rows: a table has no order, and every node whose result depends on order states it.
+
+A row of a source has the event's fields, and four columns of the module's own:
+
+| Column | Value |
+|---|---|
+| `$time` | when the event happened (`TimeGenerated`, `_time`, `@timestamp`) |
+| `$arrived` | when it became searchable (`ingestion_time()`, `_indextime`) |
+| `$id` | the event's identity: equal for two rows exactly when they are the same event (`_id`, `metadata.id`) |
+| `$source` | the name of the source it is read from (KQL's `Type`, `_index`) |
+
+A query's own name for one of them, which its profile lists, is read as that column. Where the query puts it in its output (a projection, a rename, a key), a `map` or the key gives it the query's name again: `table _time` sets `_time` from `$time`.
+
+**Names.** A name that starts with one `$` is the module's own: these four, and any column a lowering needs and the query does not name. It is never part of a result, so two results that differ only in such columns are the same. A field whose own name starts with `$` is written with two (`$$ref`). A sigil of the language is not part of the name (YARA-L's `$host` is `host`), a prefix that tells two fields apart is (Datadog's `@host`, an attribute, and `host`, a tag). A column a query computes keeps the name the query gives it, also when that is `_time`.
+
+**Dots** are part of a name. When a row has no column `a.b.c`, the name reads into a map: the longest existing column that is a prefix of it, then key by key, and into each map of a list, which gives the list of what they have there. Two columns `a.b` and `a` may both exist.
+
+An **environment** fixes what neither the query nor the trace does: the contents of each reference table, one candidate for each open value, the answers of each box, and the engine's pick wherever a node leaves one. A module's result is therefore a set, one result per environment. A module with no open value, box or pick has exactly one. [JSON form](#json-form) gives the file a trace and an environment are written in.
+
+### Limits
+
+A **limit** is a number or duration a node takes: a count of rows, a window, a length. In JSON it is the bare value when the query's text states it, and otherwise says who set it:
+
+| Form | Means |
+|---|---|
+| `5` | the query states it |
+| `{"value": 5, "from": "rule"}` | a key of the rule's platform block states it |
+| `{"value": 5, "from": "default"}` | the engine's default: the author could have stated another |
+| `{"value": 5, "from": "engine"}` | the engine's fixed behaviour: no text can change it |
+
+The keys that take a limit are marked **L** below. Three more things carry `from` beside their keys, for the same reason: a `const` a rule key supplies (`{"const": 250, "from": "rule"}`), and a `filter` or a test the query does not write. Every other key is written bare.
+
+Only the limits the profile names are written. A limit no node can state (memory, bytes read, open transactions) is a `bound` of the module: `{"name", "max" L, "reason", "at"}`. The module means what the engine does as long as no bound is passed, and a consumer MUST say so when it reports on a module that has one.
+
+### Open values
+
+`{"open": [a, b], "id": "…", "reason": "…"}` stands for one of its candidates, where the query, its context and the vendor's documentation do not say which. It MAY stand wherever a term, a predicate, a limit, an order or an option does; it MUST NOT stand for a node, a name or an `op`. The order of the candidates says nothing about which is likelier. Where a vendor's documentation and its source code or its engine disagree, the value is open until it is measured.
+
+Open values with the same `id` share one answer: if one is its second candidate, all are, so their lists have the same length. `"open": "any"` has no known candidates, and every value the key takes is one. When the vendor shows a value only as an example, that is `any` with the value under `example`: an evaluator MAY run with it when it says so, and it proves nothing about the rest.
+
+An `id` is the name of the profile's row, `<language>:<row>`, with `:<field>` behind it where the answer differs by field.
+
+Example: whether Kibana KQL's `process.name: cmd.exe` matches the whole value or a word of it depends on the field's index mapping. The predicate is open between an `eq` test and a `word` test, with the `id` `mapping:process.name`, and so is a group key that the same mapping would lowercase.
+
+### Terms
+
+A term is an object with exactly one of these keys:
+
+| Term | JSON | Value |
+|---|---|---|
+| column | `{"field": "x"}`, with `"of": "a"` inside a join, sequence or path | the row's value ([Names](#traces-rows-and-environments)) |
+| constant | `{"const": v}`, with `"type"` for `time`, `duration`, `ip` and `real` | v; `null` is `missing` |
+| call | `{"call": f, "args": […], …options}` | [Functions](#functions) |
+| choice | `{"choose": [[p, t], …], "else": t}` | the first t whose p is true; without `else`, `missing` |
+| test as a value | `{"bool": p}` | `true`, `false`, or `missing` when p is unknown |
+| one-row plan | `{"scalar": plan, "column": c, "params": […]}` | c of the plan's row; `missing` when it has none; the engine's pick when it has several. `params` as in [`apply`](#plans), so a lookup of one row by key is a `scalar` |
+| run | `{"run": "now"}`, `"start"`, `"end"` | the run's time, and the ends of the window it reads ([The alert level](#the-alert-level)) |
+| parameter | `{"param": "x"}` | a value `apply` or `scalar` passes in |
+| element | `{"element": "x"}` | the element a list function, `some` or `every` is looking at |
+| the whole row | `{"row": "values"}` | a list of every value in the row's columns, those inside maps and lists included, and those of `$` columns not. It is what a search that names no field tests (KQL's `search "x"` and `* has "x"`, a Sigma keyword, Lucene's default field), over the columns the profile says it reads |
+| box, open | `{"box": …}`, `{"open": …}` | [Boxes](#boxes), [Open values](#open-values) |
+
+### Predicates
+
+A predicate is `true`, `false` or `unknown`. A filter keeps a row when its predicate is `true`.
+
+| Predicate | JSON | Value |
+|---|---|---|
+| all, any | `{"all": […]}`, `{"any": […]}` | Kleene's tables: `all` is false if one is false, else unknown if one is unknown, else true; `any` is the mirror |
+| not | `{"not": p}` | swaps true and false; unknown stays unknown |
+| settle | `{"settle": p}` | false when p is unknown, else p |
+| literal | `{"lit": true}`, `false`, `"unknown"` | itself |
+| present | `{"present": t}` | false when t is `missing`, else true; never unknown. `""` is present. `[]` is not, unless `"empty_list": true` |
+| truth | `{"truth": t}` | a boolean term's value; `missing` is unknown |
+| some, every | `{"some": t, "as": "x", "where": p}` | Kleene's `any` or `all` of p over the elements of a list. `missing` is unknown |
+| test | `{"test": t, "op": …, "values": […], …}` | below |
+
+`all` of nothing is true and `any` of nothing is false. Three values are needed because `not` is written outside the test it negates. ES|QL drops a row with no `user` for `user != "x"` and for `not user == "x"`; SPL's `search` drops it for the first and keeps it for the second. A grammar whose connectives are two-valued writes every `not` as `{"not": {"settle": p}}`, whatever p is: SPL's `search NOT user=x` is one. A language may have several grammars that differ in this (SPL's `search` and `where`), and its profile answers for each.
+
+A **test** compares one value with others:
+
+| Key | Values | Meaning |
+|---|---|---|
+| `test` | a term | the value tested |
+| `op` | below | how it is compared |
+| `values` | terms | what it is compared with; constants or any other term. With none, `any` is false and `all` true, also for a `missing` tested value |
+| `match` | `any` (default), `all` | how many of `values` must match |
+| `case` | `exact`, `ascii`, `simple`, `full` | letter case: as written; A–Z only; Unicode simple or full case folding. Required on `prefix`, `suffix`, `contains`, `glob`, `regex` and `word`; on other operators `exact` by default |
+| `as` | `number`, `string`, `bool`, `time`, `ip`, `auto` | converts both sides first, as [`cast`](#functions) does. Without it, values of different types never match |
+| `elements` | `any`, `all`, `single`, `whole` | a tested list of several values: some element matches; every element does; the list counts as `missing`; it is compared as one value. `any` by default. A list among `values` stands for its elements, except that it too is `missing` under `single` and one value under `whole` |
+| `negated` | `false` (default), `true` | the operator is written negated (`!=`, `!has`, `not in`): the result is swapped, after `match` and `elements` |
+| `missing` | `true`, `false`, `"unknown"` | the whole test's value, `negated` included, when the comparison is undecided. Required |
+| `both_missing` | as `missing` | only where it differs: both sides are `missing` (KQL's `null == null`) |
+
+A comparison is **undecided** when a side is `missing`, an empty list or does not convert, or when an order is asked between types that have none. Undecided comparisons combine as unknown under `match` and `elements`, so one that cannot change the result does not matter.
+
+| Written on a field with values `[a, b]` | `elements`, `negated` | Is |
+|---|---|---|
+| "no value is a" | `any`, `true` | false |
+| "some value is not a" (SPL's `field!=a`) | `all`, `true` | true |
+
+| `op` | True when |
+|---|---|
+| `eq`, `lt`, `le`, `gt`, `ge` | the values compare so: numbers by value (`int` with `real` exactly), times and durations by length, strings by code point after `case`, `false` before `true`. `auto` (SPL) compares as numbers when both sides read as numbers, else as text. Values of different types are unequal, and have no order |
+| `prefix`, `suffix`, `contains` | the text starts with, ends with or contains the value |
+| `glob` | the whole text matches the pattern: `*` any run, `?` one character, `\` escapes. `wildcards` is `"*?"` (default), `"*"` when only `*` is one, or `"%_"` for SQL's `like` |
+| `regex` | the value is a pattern of `dialect` (`re2`, `pcre`, `java`, `lucene`, `rust`, `oniguruma`), with `flags` (`s`, `m`, `x`; never `i`, which is `case`) and `span`: `whole` when it must match the whole text, `part` when anywhere |
+| `word` | `part` of the value occurs in the text, both cut into words by `tokenizer` |
+| `cidr` | the address is in the network; an address without a prefix length is a network of one |
+
+A `word` test has two keys of its own:
+
+- `tokenizer` says what a word is: `letters_digits` (a run of Unicode letters and digits), `ascii` (of `A-Z a-z 0-9`), `letters_digits_underscore`, `not_space`, `uax29` (Unicode's word boundaries), or one the module defines under `tokenizers`, as a `pcre` pattern of one word without backreferences: `{"exabeam": "[A-Za-z0-9_-]+"}`. Its successive matches are the words; what lies between them separates.
+- `part`: `whole`: the value occurs as written, separators included, no word of the text crosses either of its ends, and the text is cut there into the same words as the value alone (KQL's `has "#EXT"`). `prefix`, `suffix`: no word crosses its start, or its end. `phrase`: the value's words stand in a row, whatever separates them. `all_words`: they all occur, in any order.
+
+### Plans
+
+Every plan node takes tables and gives a table. **L** marks a [limit](#limits).
+
+**Where rows come from**
+
+| Node | Keys | Table |
+|---|---|---|
+| `source` | `name`: a name or a list; `clock`: `time` (default) or `arrived`; `window`: `run` (default), `all`, or `{"from": t, "to": t}` | one row per event of the named sources whose clock is in the window, from included, to excluded. An event that several names match gives one row. A window other than `run` replaces the rule's (SPL's `earliest=`); a time condition that narrows it is a `filter` |
+| `reference` | `name`, `columns` | the reference table in the environment: a lookup, watchlist, list, asset or entity table. One whose rows hold for a time has that interval in two columns, and the join tests it |
+| `alerts` | `rule`, `clock`, `window` | the alerts a named rule raised, as events. A rule that names another only for its logic lowers that logic |
+| `values` | `columns`, `rows` | the rows written |
+| `ref` | `plan` | a named plan of the module |
+
+The source is what the language's own grammar names (KQL's and ES|QL's table or index, SPL's data model) or what the rule's block does (a stream, dataset, repository). A language with neither reads `"events"`, and what narrows it is a `filter`: SPL's `index=`, `sourcetype=`, `eventtype=` and `tag=` are tests of those fields. A macro's or a saved search's name is never a source. The name is written as in the query: SPL's `datamodel=Authentication.Authentication` is that whole name, and its fields keep their `Authentication.` prefix. In a name, `*` is any run of characters, and one that starts with `-` leaves out the sources it matches; an event's `$source` is always its own full name. A source with no events, or no table, is empty.
+
+**Row by row**
+
+| Node | Keys | Table |
+|---|---|---|
+| `filter` | `input`, `where`; `from` when the query does not write it | the rows whose predicate is true |
+| `map` | `input`, `set`: `[name, term]` pairs; `keep`: a list of names, or `drop`: a list of names | each row with the new columns. Every term reads the input row, so a chain that reads its own results is several maps. `keep` lists the only input columns that stay, `drop` those that go; set columns always stay |
+| `expand` | `input`; `columns`: `[column, as]` pairs; `index`: a name; `missing`, `empty`: `drop` or `keep`; `maps`: `one` (default) or `entries` | one row per element of a list column; a value that is no list is one element. Several columns are read in step, the shorter ones padded with `missing` (KQL's `mv-expand a, b`); `index` holds the element's position, from 0. `missing` and `empty` say what happens when every column is missing, or the longest list is empty (`keep`: one row, each `as` missing). With `entries`, a map gives one row per key, each a map of one key |
+| `hop` | `input`, `time`: term; `size` **L**, `step` **L**, `origin`: term, the epoch by default; `as`: two names | one row per window `[start, start + size)`, start on the grid `origin + k·step`, that holds the row's time. `partial`: `keep` (default), or `drop` for a language that does not judge a window that reaches past what the run reads. Only for windows that can overlap: a tumbling window is a `bin` key |
+| `union` | `inputs`; `tag`: a name | every row of every input; the tag column holds the input's number, from 0 |
+
+**Across rows**
+
+| Node | Keys | Table |
+|---|---|---|
+| `group` | `input`; `keys`: `[name, term]`; `aggs`; [key options](#keys-order-and-frames); `max_groups` **L**, `past`: `whole`, `partial`; `on_empty`: `row`, `none` | one row per combination of keys: the keys and the [aggregates](#aggregates). With no keys, all rows are one group, and `on_empty` (required then) says whether no input still gives a row. Past `max_groups` the engine picks the groups that stay, and with `partial` these may lack rows |
+| `window` | `input`; `partition`: terms; key options; `order`; `frame`; `reset`: `{"before": p, "after": p}`; `aggs` | every input row, with aggregates over its [frame](#keys-order-and-frames) |
+| `session` | `input`; `partition`; key options; `order`; `time`: a term; `starts`, `ends`: predicates; `max_gap`, `max_span`, `max_rows` **L**; `edge`: `stays`, `splits`; `as`; `first`: a name | every input row with the number of its session, and in `first` the `time` of the session's first row. Rows are read in `order`. A row opens a new session when `starts` is true of it, when `ends` was true of the row before, when the session holds `max_rows`, or when its distance in `time` from the previous row or the session's first passes `max_gap` or `max_span`. `edge` says what a distance equal to the limit does |
+| `scan` | `input`; `partition`; key options; `order`; `state`: `[name, term]`; `steps`: `[{"when": p, "set": […]}]`; `emit`: predicate | for each partition, rows in `order` update a state that starts at `state`. The first step whose `when` is true sets the state; its terms and predicates read the row and the state before it. Each row for which `emit` is true of the row and the new state is output with both |
+| `fill` | `input`; `keys`: names; `axis`: name; `from`, `to`: terms; `step` **L**; `set`: `[name, term]`; `on_empty`: `row`, `none` | the input, and one row for every point `from + k·step` below `to` that a combination of `keys` in the input has no row for, holding `set`. Rows off the grid stay as they are. With no `keys` there is one combination, and `on_empty` (required then) says whether an empty input still has it. No event stands behind an added row |
+| `keep` | `input`; `n` **L**; `per`: terms; key options; `order`; `ties`: `pick` (default), `all`; `past`: `cut` (default), `fail`, `off` | the first n rows of each `per` group in `order`: `take`, `top`, `dedup`, and every row limit an engine adds. With an empty `order` the engine picks. Past n, the rest are cut; the run gives no rows; or the platform turns the rule off |
+
+**Several inputs**
+
+| Node | Keys | Table |
+|---|---|---|
+| `join` | `kind`: `inner`, `left`, `right`, `full`, `semi`, `anti`; `left`, `right`; `on`: `[left term, right term]` pairs; key options; `where`; `names`: right column to new name; `clash`: `left`, `right`, `fill` | pairs of rows equal on every `on` pair for which `where` is true (it reads the sides with `"of": "left"` and `"of": "right"`). `left`, `right` and `full` add the unmatched rows of their side. `semi` and `anti` give the left rows with and without a match. When a column is on both sides after `names`, which may name the module's own columns too, `clash` says whose value stays: the left's by default; `fill` is the left's unless it is missing |
+| `sequence` | [Sequences](#sequences) | one row per occurrence |
+| `path` | `link`: plan; `from`, `to`: terms over a link row; `min`, `max` **L**; `time`: term; `start`, `end`: predicates; `as`: names for `first`, `last`, `hops` | one row per chain of min to max link rows in which each row's `to` equals the next row's `from`, no row is used twice and, where `time` is given, it does not decrease. `start` is a test on the first row, `end` on the last. `"max": null` has no limit. The columns of the end rows are `first.column` and `last.column`, and their own `$x` are `$first.x` and `$last.x`. Process ancestry is a path over process starts |
+| `apply` | `input`; `params`: `[name, term]`; `plan`; `kind`: `inner`, `left`; `max` **L**, `past`: `cut`, `fail` | for each input row, the inner plan's rows with that row's parameters, joined to the row; a column on both sides is the inner plan's. `max` limits how many input rows run. A lookup that gives every match as a list (SPL's) is an `apply`, `kind: left`, of a `group` without keys over the filtered `reference` |
+| `box` | `box`: its name; `inputs`; `args`; signature | [Boxes](#boxes) |
+| `write` | `input`, `target` | the input unchanged; the rows are also sent elsewhere |
+
+#### Keys, order and frames
+
+**Keys** are the terms that put rows together: a group's `keys`, a join's `on`, `partition`, `per` and a sequence's `by`. They compare exactly and by type. A language that ignores their letter case has `lower` in the term, and one whose values have no types a `cast` to `string`, there and in `set` and `distinct`. Each of these nodes has two key options, and `missing_key` is required where there is a key:
+
+| Option | Values |
+|---|---|
+| `missing_key` | `same`: missing is a value like any other, equal to itself; `drop`: a row with a missing key is not in the result, nor read; `alone`: it matches no other row and stays (a `keep` lets it through uncounted, a `window` leaves its aggregates missing, a `join` treats it as unmatched) |
+| `list_key` | what a key of several values does. `whole` (default): it is one value; `missing`: it counts as missing; `each`, on `group`, `join` and `sequence` only: the row is in the group of each different element, and matches when one element is shared; a sequence has one occurrence per shared element |
+
+An **order** is a list of `{"by": term, "dir": "asc" or "desc", "missing": "first" or "last"}`. Rows equal on all of it are **tied**, and a node that must tell them apart lets the engine pick one order of them, the same throughout the node. A query that sorts and then cuts, numbers or scans has its sort written in the node that uses it; a sort nothing reads is left out. An engine's own running order is written the same way, from what gave it: the order of the source, then the `index` of each `expand` since, and after a `group` what the profile says of its output, open if it says nothing. SPL's `dedup host` straight after a source keeps the newest event, so its `keep` is ordered by `$time`, `desc`; after an `mvexpand` also by its `index`.
+
+A **frame** says which rows of the partition a `window` aggregate reads:
+
+| Frame | Rows |
+|---|---|
+| `"all"` | the whole partition (`eventstats`, `INLINE STATS`) |
+| `{"rows": [a, b]}` | from the row at distance a to the row at distance b, counted from this one: `[-4, 0]` is the last five; `null` has no limit |
+| `{"span": [a, b], "of": term, "edges": "[]"}` | rows whose term is from a to b away from this row's: `["-10m", "0s"]`; `edges` is `[]`, `[)`, `(]` or `()`. Tied rows are in it whatever their order. With `rows` as well, a row must be in both: SPL's `streamstats time_window=10s` is `["-10s", "0s"]` and `[null, 0]` |
+
+`reset` starts the partition again before a row for which `before` is true, and after one for which `after` is.
+
+#### Sequences
+
+`sequence` finds rows in an order:
+
+| Key | Values |
+|---|---|
+| `steps` | a list of `{"name", "input": plan, "by": [terms], "where": predicate, "times": n, "within": L, "edge", "forbid": true, "ties"}`. A step the query does not name is named by its place: `1`, `2`. `where` reads the step's row, and with `"of"` the other steps before it (a forbidden step: all others). `times` (1 by default) stands for that many steps alike; other rows may lie between them, and `within` with its `edge` limits the time from the first to the last of them. A forbidden step may have its own `ties` |
+| `order`, `in_order` | an [order](#keys-order-and-frames) whose first term is a time; and `false` when the steps may come in any order (`true` by default) |
+| `reuse` | `false` (default): every step has a row of its own; `true`: one row may fill several steps, and is in order with itself (Sigma's `temporal`) |
+| `ties` | `apart`: tied rows are never in order; `together`: they are in every order; `pick`: the engine breaks each tie once |
+| `within` **L**, `edge` | the longest time from the first row to the last, or `null`; and `stays` when a time equal to it still counts, else `splits` |
+| `until` | `{"input", "by", "edges"}`. No such row with the same key may fall between the first row and the last; `edges` (`[]`, `[)`, `(]`, `()`) says whether the first's own place and the last's count as between |
+| `settled` | with a forbidden last step. `false`: none has followed in what the run reads. `true`: and `within` has passed since the first row at the end of the run's window |
+| `pick` | which occurrences are output |
+| key options | of `by` |
+
+An **occurrence** gives a row to every step that is not forbidden, a different one to each unless `reuse` is true, so that `by` keys are equal, every `where` is true, the order holds and the time from first to last is within `within`. A forbidden step has no row with the same key, for which its `where` is true, between the rows of the steps around it; as the first step, none before the first row and within `within` of the last; as the last step, none after the last row and within `within` of the first. Two rows are the same row when the same events stand behind them.
+
+`pick` is one of:
+
+- `every`: all occurrences;
+- `one`: per key, one that the engine picks if there is any;
+- `pending`: what a state machine finds that reads rows once, in order. It needs `in_order` and no `reuse`, and counts only the steps that are not forbidden. Each key has at most one unfinished occurrence waiting at each step. For each row, for the steps from the last to the first, a row that matches step i and has an occurrence waiting at step i − 1 that it can extend moves it to step i, replacing the one waiting there; a row that matches the first step then starts a new one. A row may so extend one occurrence and start another. An occurrence that fills its last step is complete and no longer waiting; it is output unless a forbidden step or `until` rules it out.
+
+The output row has each step's columns as `name.column`, lists in order when `times` is above 1, and `first` and `last`, the times of its first and last row. A step's own `$x` is `$name.x`, so `$login.id` is the identity of the event behind `login`.
+
+#### Aggregates
+
+`{"name": …, "agg": …, "of": term, "where": predicate, …}`, with `where` limiting the rows it reads. Rows where `of` is `missing` are skipped, except by `first`, `last`, `lag` and `lead` with `"skip_missing": false`. A list counts as one value unless `"elements": "each"`.
+
+| `agg` | Value | With no value to read |
+|---|---|---|
+| `count` | how many rows; with `of`, how many values | 0 |
+| `distinct` | how many different values. A count of events is `distinct` of `$id` | 0 |
+| `sum`, `avg`, `min`, `max` | as named | `empty`: `"missing"` (default), or a constant |
+| `stdev`, `variance` | `over`: `sample` or `population`; `one`: what a sample of one value gives, `"missing"` (default) or 0 | `missing` |
+| `percentile` | `p`, and `method`: `nearest`, `linear` | `missing` |
+| `first`, `last` | `of` at the first or last row in `order`. Aggregates of one node with the same `order` and `where` read the same row | `missing` |
+| `any` | a value the engine picks | `missing` |
+| `list`, `set` | the values, all or without repeats; `max` **L**; `order`, in which `{"element": "value"}` is the value itself, or else the engine's | `empty`: `"list"` (default) or `"missing"` |
+| `row_number`, `rank`, `lag`, `lead` | in a `window` only, in its `order`; `lag` and `lead` with `offset` | `missing` |
+
+An aggregate the engine estimates has `"estimate"`, what its vendor says of it: `{"exact_up_to": n}`, `{"close_up_to": n}` when it is close up to n and nothing says how close, `{"rank_within": percent}`, `{"side": "low"}` or `"high"` when it can only be too low, or too high, `{"typical": percent}` for an error that is usual and not guaranteed, or `{}`. The value is any that a guarantee allows, and any at all without one. An evaluator gives the exact value, and says that it is an estimate.
+
+### Boxes
+
+A **box** is a part whose answer nobody can compute from the query: a model, a script, a request to a service, a call with no definition, or something the lowering does not support. Its signature says what is known of its answer. A key left out means the worst case, and a lowering MUST leave out what no profile row vouches for.
+
+A box is the smallest call that cannot be computed, and what surrounds it is lowered as usual. Its `box` is the vendor's name for the call, and `args` are terms in the vendor's order, `[name, term]` where the call names them. A column the call reads is a `field`, also when the vendor's grammar takes its bare name (`iplocation src`); one it only names is a `const`. Arguments the query leaves out are left out. `{"row": true}` is the whole row. It stands where the call stands:
+
+- a function is a term; one with several results gives a map with the vendor's names for them;
+- a test, or a rule another rule names and nobody defines, is `{"truth": box}`, the rule's with `{"row": true}`, in a filter over the source;
+- a pipeline stage, a macro or a saved search is a plan, also when it seems to add only a column. With `rows: each` or `some` it answers row by row: a row keeps its columns and its events and gains `sets`, and `some` may leave rows out.
+
+A table the tenant can list (a lookup, a watchlist) is a `reference`, not a box. A database inside the engine (IP geolocation) is a box that `reads` `outside`.
+
+| Key | Values | Left out |
+|---|---|---|
+| `why` | `closed`: known, and not computable; `unresolved`: no definition found; `unsupported`: this implementation does not lower it; `dynamic`: the text is built at run time | required |
+| `reads` | `args`, `group`, `table`, `outside` | `outside` |
+| `same_answer` | `always`, `run`, `never`: whether equal inputs give equal answers | `never` |
+| `on_failure` | `missing`, `drop`, `fail` | any of them |
+| `rows` | for a plan: `each` input row gives one row, `some` of them do, `any` table | `any` |
+| `sets` | the columns it adds or changes | any column |
+| `holds` | a predicate on the answer, `{"param": "answer"}`, that is always true | nothing |
+
+### Functions
+
+A call names a function of this table and gives its options. A vendor's function that differs from a core function in an option, or on any input, MUST NOT lower to it. It lowers to an expression of core functions that is equal, which its profile gives, or to a box. So a module never names a function its reader does not know.
+
+A function gives `missing` when an argument is `missing`, and a function of one value gives `missing` for a list of several, or with `"lists": "each"` one flat list of its values for each element, unless the table says otherwise. `coalesce`, `least`, `greatest` and the functions of lists and maps (`list`, `size`, `index_of`, `slice`, `type_of`, `list_*`, `entries`, `get`, `to_json`, `join`) read a list as it is; `least` and `greatest` give `missing` for one.
+
+| Function | Options | Value |
+|---|---|---|
+| `lower`, `upper` | `case`: `ascii`, `simple`, `full` | |
+| `length`, `substring` (text, start, count) | `unit`: `byte`, `utf16`, `char`; start from 0 | `substring` cuts at the ends |
+| `concat` | `missing`: `"spread"` (default), or the text a missing argument prints | |
+| `trim` | `chars`; `side`: `both`, `start`, `end` | |
+| `replace` (text, what, new) | `dialect` and `flags` when `what` is a regex; `case`; `first`: true for one | with a `dialect`, `$1` and `${name}` in `new` are groups and `$$` is a dollar sign, whatever the vendor writes |
+| `capture` (text) | `pattern`, `dialect`, `flags`, `case`; `group`: a number or name, or `"named"` for a map of all named groups; `no_match`: `missing` (default), `empty`; `all`: true for a list of every match, at most `max` **L** | no match is `missing`, or with `empty` an empty text, for `all` an empty list |
+| `split`, `join` (list, separator), `reverse` | | `reverse` turns the characters round |
+| `truncate` | `max` **L**; `unit`; `past`: `cut`, `missing` | the text an engine reads when it stops at a length |
+| `cast` | `to`: a type; `on_fail`: `missing` (default), `error`; `unit`; `fraction`: `cut` (default), `floor`, `round`, `missing` | `error` fails the run. `unit` is REQUIRED between a number and a time or duration: how much one is. `fraction` says what an `int` does with one. A text is a number when it is an optional sign, digits with an optional point, and an optional exponent, and nothing else. A `real` becomes a time through its shortest decimal form, times `unit`, to the nearest nanosecond |
+| `add`, `subtract`, `multiply` | | numbers. A time minus a time is a duration; a time plus or minus a duration a time; a duration times a number a duration |
+| `divide`, `modulo` | `result`: `real`, `truncate`, `floor` | dividing by zero is `missing`. A duration by a duration is a number, by a number a duration |
+| `abs`, `floor`, `ceil`, `sqrt`, `log`, `exp`, `pow`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2` (y, x) | `base` of `log`, which is e by default | `missing` where it is undefined; angles in radians |
+| `bit_and`, `bit_or`, `bit_xor` | | of two whole numbers, in 64-bit two's complement; else `missing` |
+| `round` | `digits`; `half`: `away`, `even`, `up` | |
+| `least`, `greatest` | | of the arguments that are not `missing` |
+| `coalesce` | `empty`: true when `""` is skipped too | the first value that is not `missing` |
+| `bin` (value) | `width` **L**; `origin`: a term of the same type; 0 or the epoch by default | the greatest `origin + k·width` that is at most the value |
+| `date_diff` (from, to) | `unit`: `second`, `minute`, `hour`, `day`, `week`, `month`, `year`; `count`: `elapsed`, `boundaries`; `zone` | an `int`: whole units passed, or unit boundaries crossed |
+| `date_part` | `part`: `year`, `month`, `day`, `hour`, `minute`, `second`, `weekday` (1 is Monday), `yearday`; `zone` | |
+| `format_time`, `parse_time` | `format` in strftime's letters, with `%3f`, `%6f` and `%9f` for the fraction; `zone`; `on_fail` | |
+| `format_number` | `base`: 2, 8, 10, 16; `width`: padded with zeros; `decimals`; `separator` of thousands; `case`; `negative`: `sign`, `complement_32`, `complement_64` | |
+| `parse_json`, `to_json` | `on_fail` | |
+| `get` (map or list, key) | | `missing` when there is none. A number is a list's index, from 0, negative from the end; a text on a list gives that key of each element |
+| `list`, `size`, `list_distinct`, `list_sort`, `list_sum`, `list_concat`, `list_zip`, `entries` | | take lists. `list` keeps `missing` out, and so does `list_concat`, one list of the elements of all its arguments; `list_zip` is the list of the first elements, the second elements and so on, as long as the shortest; `list_sort` is ascending, numbers before texts, so its ends are the least and the greatest; `entries` gives a map's keys as maps of one key |
+| `type_of` | | the name of the value's [type](#values) |
+| `index_of` (list or text, value), `slice` (list, start, count) | | from 0; `missing` when the value is not there. A negative start counts from the end, and `slice` cuts at the ends |
+| `list_map`, `list_filter` (list) | `as`, and `do`: a term, or `where`: a predicate | |
+| `url_decode`, `base64_decode`, `hex_decode` | `on_fail`; `charset`; for `url_decode`, `plus`: `keep`, `space`, and `on_fail` may be `keep` | `plus` is REQUIRED: what a `+` becomes. `keep` gives a text with a broken escape back unchanged |
+| `hash` | `algorithm`: `md5`, `sha1`, `sha256`, `sha512` | of the text's UTF-8 bytes, in lower-case hexadecimal |
+
+### The alert level
+
+`alert` says when the plan `main` runs and what its rows raise. `main` is the query as the platform sends it to its engine: a limit the engine applies to rows is a `keep` in it, and a limit the platform applies to alerts is `cap`. How the parts act from run to run is [the alert model](backtest.md#the-alert-model) of the backtest.
+
+| Key | Values |
+|---|---|
+| `schedule` | `{"every" L, "lookback" L, "delay" L, "snap" L, "edges", "reruns": [L]}`, or `{"stream": true, "lookback" L, "delay" L, "edges"}`: a run at each event's arrival |
+| `active` | `[{"days", "from", "to", "zone"}]`: the hours outside which no run alerts |
+| `unit` | `run`, `row`, `event`, or `group` with `group_by`: terms |
+| `trigger` | `{"op", "count" L}` on the number of the run's rows, or the group's; `op` is `gt`, `ge`, `lt`, `le`, `eq` or `ne` |
+| `cap` | `{"n" L, "order", "past"}`: at most n alerts per run. Past it, the others are lost (`drop`), wait for a later run (`fold`), or are raised as one more alert, which holds the rest (`rest`) or the whole result (`all`, Sentinel's) and is not counted in n. With `per` **L** it is n in each such period, counted from the epoch, and not per run |
+| `dedup` | `{"by": "events" or terms, "for": duration or null}`: an alert with the same events, or values, as an earlier one, of this run or another, is not raised again; or `{"open_for", "at_most", "by"}`: matches join an open alert until `open_for` passes without one, or `at_most` since it opened |
+| `consumes` | `{"per": terms}`: once an alert is raised for a key, later runs do not read that key's rows up to the alert's last event (Elastic's threshold rules) |
+| `suppression` | `{"for" L, "by": terms, "missing_key", "what": "alert" or "notification"}` |
+| `guardrails` | a list of `{"n" L, "per" L, "of"}`: more alerts than this, or more rows of the plan `of`, turn the rule off |
+| `payload` | `[name, term]` pairs over an alert's rows, each giving their different values: entities, titles, severities, custom details. Their names come from the profile, and entities of one kind are numbered in the rule's order (`Account.1.FullName`). A field the platform cannot reach from those rows (one that was not grouped by) reads `missing` |
+
+A run at time t has `now` = t, `end` = t − `delay` and `start` = `end` − `lookback`, each cut down to a multiple of `snap`. It reads rows whose `clock` is between them, of events that had arrived by t; `edges` says whether the ends belong to it, `[)` by default. Each of `reruns` is a second run with the same `start` and `end`, that much later, which sees what has arrived since (Google SecOps).
+
+A `stream` rule runs at the arrival of each event, with t that instant and `edges` `[]` by default, and raises only rows that have the new event behind them. Without `lookback` its `start` is `missing` and it reads all that came before. A threshold over a sliding window (Datadog's) is a `group` over the rows of such a run, with the window as `lookback`.
+
+The parts act in this order: `consumes`, `unit` and `trigger`, `dedup`, `suppression`, `cap`, `guardrails`. A setting that both stops the query and limits its alerts (Elastic's `max_signals`) is written in both places, in `main` with the number the platform sends its engine, which may be another (`max_signals + 1`). A default that a stated limit replaces is not written. Alerts a platform adds beside the rule's own (Elastic's building blocks) are not part of a module. Where a vendor does not say whether its `now()` is t or the end of the window, the term is open between them. A query with no rule around it has `"alert": null`, reads all that has arrived, and `start` is `missing`.
+
+### Meaning
+
+A module means a function from a trace and an environment to alerts:
+
+1. Each run fixes `now`, `start` and `end`, and sees the events that had arrived.
+2. A plan node's table is computed from its inputs' tables as [Plans](#plans) says, and `ref` is the table of the plan it names. A plan listed in `once` is evaluated once per run, and every `ref` reads that table; in any other plan, engine picks and boxes may differ between two `ref`s.
+3. The alert level turns the tables of `main`, run by run, into alerts.
+
+When any part fails the run (`past: fail`, `on_fail: error`), the run gives no rows.
+
+### Three readings
+
+Every consumer needs three facts that follow from a module. They are defined here so that all consumers agree, and are computed, never stored.
+
+**Provenance** is the events behind a row. A `source` row has its event. `filter`, `map`, `expand`, `hop`, `union`, `keep`, `session` and `write` keep their input row's. A `group` row has those of all rows in the group. A `window` row has its own; its aggregates have those of its frame. A `scan` row has its own and those of the rows that set its state. A `join`, `sequence`, `path` or `apply` row has those of the rows it combines, and a `semi` or `anti` row only its left row's. `values`, `reference` and `fill` rows have none, and a box's row any of its inputs'.
+
+**Lineage** is where a column came from: a set of source columns, and the calls and spans on the way. It follows `map` terms, aggregates, renames and both sides of a join, through `ref` and `apply`. The value of `first`, `last`, `min`, `max`, `any`, `lag` and `lead` comes from one row, and of the others from all.
+
+**Position** is what a filter, or a step, means for an alert. It is the list of what the part stands under on the way from `main`, outermost first:
+
+| Stands under | The part's rows | Where |
+|---|---|---|
+| `branch` | are one of several ways to an alert | an input of a `union` with others; both sides of a `full` join |
+| `optional` | add to an alert that is raised without them | the right of a `left` join, the left of a `right` one, `apply` with `kind: left`, an aggregate's `where`, a `scalar`, a `fill`'s input |
+| `forbidden` | stop an alert | the right of an `anti` join, a forbidden step, `until` |
+
+Every alert has a row that passed a filter exactly when its position is empty. Every other node adds nothing: a filter below a `group` or on a sequence's step is as strict as one above it. A plan that several `ref`s name has one position for each.
+
+A test's **missing outcome in place** is what happens to the row when the tested value is missing: put the test's `missing` in the filter's predicate and evaluate the conjunct of the outermost `all` that holds it. `true` keeps the row; `false` or `unknown` drops it; when it depends on other tests, it is neither.
+
+### Lowering
+
+Lowering takes the query's text, its language's profile, and a **context**: the rule's platform block, the definitions of macros, functions, saved searches and parsers, and what is known of the sources' columns (types, index mappings). A column whose type is not known, where the type changes the result, gives an open value.
+
+Macros, functions, saved searches and parsers are expanded first, and the expansion is kept in `via`. A text in another language (`KQL("…")`, a regex, a Grok pattern) is read by that language's rules. A name with no definition is a box, `why: unresolved`. Only when the rule lacks a part its type needs is `main` itself such a box, over the source.
+
+Six rules settle what a query's text leaves to the reader:
+
+- A chain of one connective is one flat `all` or `any`, whatever its parentheses. A list the query writes with one operator (`in (a, b)`, `field:(a or b)`) is one test with several `values`.
+- A condition that joins inputs (YARA-L's `events`, a `where` over a cross join) is taken apart: what reads one input is a `filter` below the join, in the order written; an equality between two is `on`; the rest is `where`. That an input exists (`$e` in a YARA-L condition) is what an inner join already says.
+- A stage that tests nothing (`search *`) is a filter on `{"lit": true}`. A leading `(?i)` in a pattern is its `case`.
+- A subscript with a text (`x["k"]`) is a `get`; on a list of key and value pairs (UDM labels) a `list_filter` on the key.
+- A language that reads an absent field as a value of its type has one `map` for all columns the query reads, directly above the source, or above the `expand`s that stand for its list fields; and one again above a node that makes values missing (an outer join, `lag`). What it reads for an absent list that is not expanded is the profile's to say.
+- The vendor's published schema of its own tables is part of the profile. Any other field's type or mapping is known only when the context has it, and what the lowering used of the context is listed in `context`.
+
+#### Profiles
+
+A language's **profile** is its lowering written down: one row per operator, function and option, with its source, and whether it is `documented`, `measured` on the vendor's engine, or `open`. It names the limits a module carries and the `id`s of its open values. A profile MUST answer, for each:
+
+1. **Letter case** of every string operator, and of keys.
+2. **Missing**: what each test (written plain and negated), function, aggregate and key does with it, and whether the connectives are two-valued, for each grammar the language has.
+3. **Lists**: what each test, function and key does with several values, and whether several reads of one list field see the same element. If they do, an `expand` stands below the tests.
+4. **Conversion**: whether values have types, what is compared when a literal's type and the column's differ, and what a failed conversion gives.
+5. **Order**: what rows are ordered by where it matters, and who breaks ties.
+6. **Limits**: rows, groups, bytes, steps and time, and what happens past each.
+7. **Time**: which clock a run selects on, what `now()` is, bin origin, window edges and grid, time zone.
+8. **Empty input**: which aggregates still give a row.
+9. **Words**: how the engine cuts text for word tests.
+10. **Fields** whose index mapping changes their value or how they match, the names of the four own columns, and the published tables' schemas.
+
+### JSON form
+
+A module is one JSON object. [`mir.1.0.schema.json`](../schemas/mir.1.0.schema.json) says which keys each node takes and which it requires:
+
+```json
+{
+  "mir": "1.0",
+  "language": "kql",
+  "profile": "kql/1",
+  "plans": {
+    "main": {
+      "node": "filter",
+      "input": { "node": "source", "name": "SecurityEvent" },
+      "where": {
+        "test": { "field": "Account" }, "op": "word", "tokenizer": "letters_digits", "part": "whole",
+        "values": [{ "const": "admin" }], "case": "simple", "negated": true, "missing": true
+      }
+    }
+  },
+  "alert": null
+}
+```
+
+- `once`: names of plans evaluated once. `tokenizers`: names to patterns of one word. `context`: what the lowering read besides the query, as names. `bounds`: [limits no node can state](#limits). Plans MUST NOT refer to themselves, directly or not.
+- `"at": [start, end]` on any node, predicate or term is its span, in bytes of the query's text. `"via"` lists the expansions around it, outermost first: `{"name", "at", "definition"}`. `"written"` MAY hold the operator as written.
+- The **canonical form** leaves out `at`, `via`, `written`, `reason`, and every key that holds the default this spec names, and is serialised by RFC 8785. Two modules are the same when their canonical forms are.
+- A printed form for people is not normative.
+
+A trace is `{"now": time, "events": [{"id", "source", "time", "arrived", "fields"}]}`; `arrived` is `time` when left out. An alert that an `alerts` node reads is an event with the source `alerts:` and the rule's name. An environment is one JSON object, every key optional:
+
+| Key | Holds |
+|---|---|
+| `references` | the rows of each `reference`, by name |
+| `boxes` | the answers of each box, by name: `{"cases": [{"args": […], "gives": v}], "else": v}`. A plan box with `rows: each` or `some` answers with a map of its `sets`, or `null` for a row it leaves out. Without a case or an `else`, there is no answer |
+| `open` | the answer of each open value, by `id`: the number of a candidate from 0, or `{"value": v}` for `any` |
+| `pick` | whom the engine picks among tied or unordered rows: `first`, `last`, or a number that seeds a shuffle |
+
+The schema gives both under `$defs`. [`scripts/mir_reference.py`](../scripts/mir_reference.py) checks a module against this spec and runs it on such files. It is written to be read beside this text, and where the two differ, the text wins and the script has a bug.
+
+## Relationships
+
+- [RFC 0045](../rfcs/0045-detection-mir.md): the accepted proposal, its alternatives and its evidence
+- [backtest.md](backtest.md#the-alert-model): how schedules, triggers, deduplication, suppression and caps act from run to run
+- [platforms/index.md](platforms/index.md): the rule block each platform's schedule, trigger and entities are lowered from
+- [languages/](languages/): the grammar of each query language that has a spec here
+- [validation.md](validation.md): the checks that run before a query is lowered
+- [RFC 0040](../rfcs/0040-query-contracts.md) (draft): contracts proved over this MIR
+
+## Defaults & overrides
+
+A key left out of a module has the value this table gives, and the canonical form leaves out a key that holds it. No configuration changes a default: a language's profile writes the other value in the module.
+
+| Key | Default |
+|---|---|
+| `clock`, `window` of a `source` | `time`, `run` |
+| `match`, `elements`, `negated`, `wildcards`, `case` of a test | `any`, `any`, `false`, `*?`, and `exact` where `case` is not required |
+| `maps` of an `expand`, `partial` of a `hop` | `one`, `keep` |
+| `list_key` | `whole` |
+| `ties`, `past` of a `keep` | `pick`, `cut` |
+| `clash` of a `join` | `left` |
+| `order` of a `cap` | none: the engine picks |
+| `in_order`, `reuse`, `times` of a `sequence` | `true`, `false`, 1 |
+| `empty`, `one`, `skip_missing` of an aggregate | `"missing"` (`list` and `set`: `"list"`), `"missing"`, `true` |
+| `trigger` of an alert | `{"op": "gt", "count": 0}` |
+| `edges` of a schedule | `[)`; of a `stream`, `[]` |
+| `reads`, `same_answer`, `on_failure`, `rows`, `sets`, `holds` of a box | the worst case: `outside`, `never`, any, `any`, any column, nothing |
+
+## Examples
+
+The same idea in two languages, *failed logons by someone who is not an admin account*, gives two modules that differ where the languages do. KQL's `SecurityEvent | where Account !has "admin"` is the module of [JSON form](#json-form): the word test cuts at everything but letters and digits, ignores case, and keeps a row with no `Account`, because KQL reads an absent string as `""`.
+
+SPL's `index=win NOT Account="*admin*" | stats count by Account | where count > 10`, in a rule that runs every hour, is:
+
+```json
+{
+  "mir": "1.0",
+  "language": "spl",
+  "profile": "spl/1",
+  "plans": {
+    "main": {
+      "node": "filter",
+      "input": {
+        "node": "group",
+        "input": {
+          "node": "filter",
+          "input": { "node": "source", "name": "events" },
+          "where": {
+            "all": [
+              {
+                "test": { "field": "index" },
+                "op": "eq",
+                "values": [{"const": "win"}],
+                "case": "simple",
+                "missing": false
+              },
+              {
+                "not": {
+                  "settle": {
+                    "test": { "field": "Account" },
+                    "op": "glob",
+                    "values": [{"const": "*admin*"}],
+                    "wildcards": "*",
+                    "case": "simple",
+                    "missing": false
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "keys": [["Account", {"field": "Account"}]],
+        "missing_key": "drop",
+        "list_key": "each",
+        "aggs": [{"name": "count", "agg": "count"}]
+      },
+      "where": { "test": {"field": "count"}, "op": "gt", "values": [{"const": 10}], "as": "auto", "missing": "unknown" }
+    }
+  },
+  "alert": {
+    "schedule": { "every": {"value": "1h", "from": "rule"}, "lookback": {"value": "1h", "from": "rule"} },
+    "unit": "row"
+  }
+}
+```
+
+`NOT` is two-valued, so a row with no `Account` passes the filter; `stats` then drops it, because its key is missing. Both facts are in the module, and neither is in the query's text.
+
+Every fixture of [fixtures/mir/valid/](../fixtures/mir/valid/) is a module, a trace and the rows or alerts it gives, one per rule of this text; those of [fixtures/mir/invalid/](../fixtures/mir/invalid/) say what a reader must reject.
+
+## History
+
+| Version | Date | Notes |
+|---------|------|-------|
+| 1.0 | 2026-12-23 | Initial normative spec from accepted [RFC 0045](../rfcs/0045-detection-mir.md): values, traces and environments; limits, open values and boxes; terms, three-valued predicates, 22 plan nodes, aggregates and functions; the alert level; provenance, lineage and position; lowering and profiles; the JSON and canonical forms. |
