@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## deployment-state 1.36
+
+- Erratum: a recorded rule that the vendor answers not found counts as gone only when the tenant's listing does not hold its id. A listing that still holds it fails the rule (`<platform>_rule_lookup_failed`) and keeps the binding, on every platform that adopts, instead of creating or adopting a second rule beside it ([opentide#4507](https://github.com/opentidehq/opentide/issues/4507), [specs/deployment-state.md](specs/deployment-state.md#adoption)).
+
 ## platform-graylog 1.9
 
 - A token that may not read every event definition: before the lookup's listing, deploy reads an id no definition has, and only Graylog's own `404` lets it go on (`graylog_rule_lookup_failed` otherwise); `opentide doctor --live` makes the same read in place of the listing. `eventdefinitions:read` must be held on every definition ([specs/platforms/graylog-1.0.md](specs/platforms/graylog-1.0.md)).
