@@ -6,6 +6,14 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Erratum (opentidehq/opentide#4569, #4584): a name-keyed entry (Falco definition or Splunk macro) whose key reached the default branch without its change merging is handed to production by `retire-staging` instead of forgotten: the record entry is kept with its closed changes, and production takes an entry whose changes are all closed when its own file defines the key for that tenant, updates it, and writes it into the state file. A deploy reads the records only for keys its file defines, so `*_name_taken` on an all-closed entry now describes only the planning view (`validate`, drift). Before, every production deploy failed `*_name_taken` on it until someone intervened ([specs/deployment-state.md](specs/deployment-state.md#name-keyed-state-in-pull-requests)).
 
+## deployment 1.21, platform-splunk 1.10 and 2.2
+
+- Erratum (opentidehq/opentide#4587): a pull or merge request run's Splunk rename cleanup no longer deletes production's earlier-name saved search on a tenant that accepts `RELEASE` (left, `deployment_state_shard_kept`; a name the change recorded earlier goes to the record's `duplicates` for `staging_cleanup`), nor another open change's copy on a `PREVIEW`-only tenant: there it deletes only the old name the record binding holds for this change alone, and leaves any other with the new warning `splunk_renamed_search_kept` ([specs/platforms/splunk-1.0.md](specs/platforms/splunk-1.0.md#pull-request-staging)).
+
+## language-sigma 1.10
+
+- A value's text is the one YAML loads, and the checks of a value read that text ([opentidehq/opentide#4529](https://github.com/opentidehq/opentide/issues/4529), [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md#lexical-structure-and-the-yaml-subset)): `cidr: |-` with a network under it is valid, and `cidr: |`, which keeps the line break after it, is `sigma_invalid_cidr`. More differences from pySigma are listed. No code or rule changes.
+
 ## language-sigma 1.9, platform-harfanglab 1.30
 
 - Two invalid fixtures for the exceptions 1.8 named: a search identifier with no value, and an IPv6 zone id in `cidr` ([specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md#the-pysigma-oracle)).
