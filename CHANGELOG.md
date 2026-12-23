@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-sysdig 1.28, deployment-state 1.38
+
+- Erratum (opentidehq/opentide#4534): in a run that cannot persist state, a block renamed back to the shard rule's name takes the shard's rule again and retires the change's own rule (the record binding with `replaces`), so it is no longer left in its policies with nothing naming it; a failed retire is `sysdig_deploy_partial` with the binding kept. When another open change also holds that binding, the rule is left, only this change leaves the list, and the new warning `sysdig_rule_shared` is reported ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement)).
+
 ## exclusions 1.0
 
 - New spec [specs/exclusions.md](specs/exclusions.md) from accepted [RFC 0025](rfcs/0025-exclusions-on-every-platform.md): one entry shape with five case-insensitive operators, in the rule's platform block or in `.opentide/configurations/exclusions.toml` (`exclusions.policy::1.0`), compiled per platform, with an end that deploy enforces and a nightly hygiene job that redeploys for it. What was applied is recorded in `.opentide/states/exclusions/<uuid>.json` (`exclusions.state::1.0`, [schema](schemas/exclusions.state.1.0.schema.json)). There is no exclusion object: the `specs/objects/exclusion-1.0.md` of [specifications#120](https://github.com/opentidehq/specifications/issues/120) is not added.
