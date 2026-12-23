@@ -1,0 +1,137 @@
+{
+  "rule": "harfanglab-sigma.yaml",
+  "tenant": "tenant.toml",
+  "cases": [
+    {
+      "name": "a file of the tenant's yara source",
+      "listing": {
+        "complete": true,
+        "items": [
+          {
+            "id": "f1",
+            "content": "rule a {\n  meta:\n    id = \"00000000-0000-4000-8003-000000000017\"\n  condition:\n    false\n}\n",
+            "source_id": "66666666-7777-4888-9999-aaaaaaaaaaaa"
+          }
+        ]
+      },
+      "findings": [
+        {
+          "code": "harfanglab_rule_leftover",
+          "severity": "warning",
+          "id": "f1"
+        }
+      ]
+    },
+    {
+      "name": "a file of another source",
+      "listing": {
+        "complete": true,
+        "items": [
+          {
+            "id": "f1",
+            "content": "rule a {\n  meta:\n    id = \"00000000-0000-4000-8003-000000000017\"\n  condition:\n    false\n}\n",
+            "source_id": "99999999-9999-4999-8999-999999999999"
+          }
+        ]
+      },
+      "findings": [
+        {
+          "code": "harfanglab_rule_leftover",
+          "severity": "information",
+          "id": "f1"
+        }
+      ]
+    },
+    {
+      "name": "a file with a null source",
+      "listing": {
+        "complete": true,
+        "items": [
+          {
+            "id": "f1",
+            "content": "rule a {\n  meta:\n    id = \"00000000-0000-4000-8003-000000000017\"\n  condition:\n    false\n}\n",
+            "source_id": null
+          }
+        ]
+      },
+      "findings": [
+        {
+          "code": "harfanglab_rule_leftover",
+          "severity": "information",
+          "id": "f1"
+        }
+      ]
+    },
+    {
+      "name": "two files, one each side",
+      "listing": {
+        "complete": true,
+        "items": [
+          {
+            "id": "f1",
+            "content": "rule a {\n  meta:\n    id = \"00000000-0000-4000-8003-000000000017\"\n  condition:\n    false\n}\n",
+            "source_id": "66666666-7777-4888-9999-aaaaaaaaaaaa"
+          },
+          {
+            "id": "f2",
+            "content": "rule a {\n  meta:\n    id = \"00000000-0000-4000-8003-000000000017\"\n  condition:\n    false\n}\n",
+            "source_id": "99999999-9999-4999-8999-999999999999"
+          }
+        ]
+      },
+      "findings": [
+        {
+          "code": "harfanglab_rule_leftover",
+          "severity": "warning",
+          "id": "f1"
+        },
+        {
+          "code": "harfanglab_rule_leftover",
+          "severity": "information",
+          "id": "f2"
+        }
+      ]
+    },
+    {
+      "name": "the uuid outside the meta id",
+      "listing": {
+        "complete": true,
+        "items": [
+          {
+            "id": "f1",
+            "content": "// id = \"00000000-0000-4000-8003-000000000017\"\nrule a {\n  meta:\n    ref = \"00000000-0000-4000-8003-000000000017\"\n  condition:\n    false\n}\n",
+            "source_id": "66666666-7777-4888-9999-aaaaaaaaaaaa"
+          }
+        ]
+      },
+      "findings": []
+    },
+    {
+      "name": "no file of this uuid",
+      "listing": {
+        "complete": true,
+        "items": []
+      },
+      "findings": []
+    },
+    {
+      "name": "an incomplete listing",
+      "listing": {
+        "complete": false,
+        "items": [
+          {
+            "id": "f1",
+            "content": "rule a {\n  meta:\n    id = \"00000000-0000-4000-8003-000000000017\"\n  condition:\n    false\n}\n",
+            "source_id": "66666666-7777-4888-9999-aaaaaaaaaaaa"
+          }
+        ]
+      },
+      "findings": []
+    },
+    {
+      "name": "no listing in the run",
+      "listing": null,
+      "findings": []
+    }
+  ]
+}

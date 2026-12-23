@@ -80,7 +80,7 @@ This document is the **exemplar spec** — all object specs follow the same sect
 | `query` | string | yes | Query text |
 | `language` | string | no | Query language, for a `system` with more than one. Omitted with `system: elastic`: unknown. |
 
-`language` names the query language when `system` alone does not. With `system: elastic` it MUST be one of the names [elastic-1.0](../platforms/elastic-1.0.md) uses: `kuery` (KQL), `lucene`, `eql`, or `esql` (ES\|QL). `language` MUST NOT be set with any other `system`, because the system alone names the language: `sentinel` and `microsoft_defender` are KQL, `splunk` is SPL, `exabeam` is the Exabeam Query Language ([exabeam-1.0](../languages/exabeam-1.0.md), profile `search`), `google_secops` is a [YARA-L search](../languages/yara-l-1.0.md#text-forms), `datadog` is the Datadog search syntax ([datadog-1.0](../languages/datadog-1.0.md), profile `search`), and no other system has a language in this revision. With `system: elastic`, an omitted `language` (or an empty one, YAML `null`) means the language is unknown and the query is not analysed, as before the field existed.
+`language` names the query language when `system` alone does not. With `system: elastic` it MUST be one of the names [elastic-1.0](../platforms/elastic-1.0.md) uses: `kuery` (KQL), `lucene`, `eql`, or `esql` (ES\|QL). `language` MUST NOT be set with any other `system`, because the system alone names the language: `sentinel` and `microsoft_defender` are KQL, `splunk` is SPL, `exabeam` is the Exabeam Query Language ([exabeam-1.0](../languages/exabeam-1.0.md), profile `search`), `google_secops` is a [YARA-L search](../languages/yara-l-1.0.md#text-forms), `datadog` is the Datadog search syntax ([datadog-1.0](../languages/datadog-1.0.md), profile `search`), `sentinel_one` is PowerQuery (an S1QL 2.0 initial filter and `| command` stages, [sentinel-one-1.0](../platforms/sentinel-one-1.0.md#query-validation); not the rule language [s1ql-1.0](../languages/s1ql-1.0.md), and not checked offline in opentide 1.5.0), `crowdstrike` is the CrowdStrike Query Language ([crowdstrike-1.0](../platforms/crowdstrike-1.0.md#query-language), profile `search`), `carbon_black_cloud` is Lucene as a process search in the Carbon Black dialect ([carbon-black-cloud-1.0](../platforms/carbon-black-cloud-1.0.md#query-language)), and no other system has a language in this revision. With `system: elastic`, an omitted `language` (or an empty one, YAML `null`) means the language is unknown and the query is not analysed, as before the field existed.
 
 ### Platform block (PlatformConfigBase)
 
@@ -182,7 +182,7 @@ configurations:
 | [fixtures/cross-object/rule-references-objective.yaml](../../fixtures/cross-object/rule-references-objective.yaml) | `detection_model` → objective UUID |
 | [fixtures/cross-object/rule-references-signal.yaml](../../fixtures/cross-object/rule-references-signal.yaml) | `detection_model` → signal UUID |
 | [fixtures/valid/rule-elastic-1.0.yaml](../../fixtures/valid/rule-elastic-1.0.yaml) | Elastic Security custom query block with every shared key set |
-| [fixtures/valid/rule-1.0-search-language.yaml](../../fixtures/valid/rule-1.0-search-language.yaml) | Elastic ES\|QL and KQL hunts with `searches[].language`, and a Splunk hunt without it |
+| [fixtures/valid/rule-1.0-search-language.yaml](../../fixtures/valid/rule-1.0-search-language.yaml) | Elastic ES\|QL and KQL hunts with `searches[].language`, and Splunk, CrowdStrike and Carbon Black Cloud hunts without it |
 
 ### Invalid fixtures
 
@@ -190,8 +190,11 @@ configurations:
 |---------|-----------|
 | [fixtures/invalid/rule-missing-metadata.yaml](../../fixtures/invalid/rule-missing-metadata.yaml) | Missing required `metadata` |
 | [fixtures/invalid/rule-unknown-schema.yaml](../../fixtures/invalid/rule-unknown-schema.yaml) | Unregistered `metadata.schema` |
-| [fixtures/invalid/rule-bad-uuid.yaml](../../fixtures/invalid/rule-bad-uuid.yaml) | Non-UUIDv4 `metadata.uuid` |
-| [fixtures/invalid/rule-search-language.yaml](../../fixtures/invalid/rule-search-language.yaml) | `searches[].language` outside the Elastic names, and set on a `sentinel` search (`rule::1.0`) |
+| [fixtures/invalid/rule-bad-uuid.yaml](../../fixtures/invalid/rule-bad-uuid.yaml) | `metadata.uuid` that is not a UUID (a rule takes any version from 1 to 8, [metadata](../metadata.md)) |
+| [fixtures/invalid/rule-nil-uuid.yaml](../../fixtures/invalid/rule-nil-uuid.yaml) | The nil UUID as `metadata.uuid` |
+| [fixtures/invalid/rule-max-uuid.yaml](../../fixtures/invalid/rule-max-uuid.yaml) | The max UUID as `metadata.uuid` |
+| [fixtures/invalid/rule-v9-uuid.yaml](../../fixtures/invalid/rule-v9-uuid.yaml) | A version 9 UUID as `metadata.uuid` |
+| [fixtures/invalid/rule-search-language.yaml](../../fixtures/invalid/rule-search-language.yaml) | `searches[].language` outside the Elastic names, and set on `sentinel`, `crowdstrike` and `carbon_black_cloud` searches (`rule::1.0`) |
 | [fixtures/invalid/rule-1.0-reviewed.yaml](../../fixtures/invalid/rule-1.0-reviewed.yaml) | `metadata.reviewed` on `rule::1.0` |
 | [fixtures/invalid/rule-elastic-esql-index.yaml](../../fixtures/invalid/rule-elastic-esql-index.yaml) | Elastic `esql` block with `index`, `language`, and threshold-style suppression (`esql_source`, `language`, `suppression_shape`) |
 
@@ -199,6 +202,9 @@ configurations:
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.0 | 2026-12-23 | A `searches[]` entry with `system: crowdstrike` is CQL ([crowdstrike-1.0](../platforms/crowdstrike-1.0.md#query-language) 1.6, [specifications#69](https://github.com/opentidehq/specifications/issues/69)), and one with `system: carbon_black_cloud` is Lucene, a process search ([carbon-black-cloud-1.0](../platforms/carbon-black-cloud-1.0.md#query-language) 1.9, [specifications#70](https://github.com/opentidehq/specifications/issues/70)), as opentide checks and runs them. Clarification, no field change: `schema_id` stays `rule::1.0`. |
+| 1.0 | 2026-12-22 | `metadata.uuid` is a UUID of any version from 1 to 8, never nil or max ([metadata](../metadata.md) 1.3, [opentidehq/opentide#4225](https://github.com/opentidehq/opentide/issues/4225)). Relaxes a requirement, no field change: `schema_id` stays `rule::1.0`. |
+| 1.0 | 2026-12-19 | A `searches[]` entry with `system: sentinel_one` is PowerQuery, the language of `opentide query --platform sentinel_one`; the rule queries of the SentinelOne block are [S1QL 2.0](../languages/s1ql-1.0.md) ([RFC 0035](../../rfcs/0035-sentinelone-s1ql-language.md), [specifications#67](https://github.com/opentidehq/specifications/issues/67)). Clarification, no field change: the frontmatter `version` is the schema revision and does not change, and `schema_id` stays `rule::1.0`. |
 | 1.0 | 2026-12-18 | Correction, no new contract: a platform block's `status` is required on every platform, as opentide has made it since [opentide#493](https://github.com/opentidehq/opentide/pull/493) and [RFC 0007](../../rfcs/0007-elastic-security-platform.md) §8 says; the configurations block row said optional ([specifications#50](https://github.com/opentidehq/specifications/issues/50)). `schema_id` stays `rule::1.0`. |
 | 1.0 | 2026-12-13 | `objective::1.1` is normative ([RFC 0011](../../rfcs/0011-signal-reuse.md) accepted). No field change. |
 | 1.0 | 2026-12-13 | A write-back by drift fix is an edit: `metadata.modified` and `metadata.version` change as any edit's do ([drift](../drift.md#toward-the-repository), [RFC 0024](../../rfcs/0024-drift-detection.md)). The frontmatter `version` is the schema revision and does not change; `schema_id` stays `rule::1.0`. |

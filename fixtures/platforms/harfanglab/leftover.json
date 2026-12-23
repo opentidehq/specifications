@@ -1,0 +1,43 @@
+{
+  "rule": "harfanglab-yara.yaml",
+  "tenant": "tenant.toml",
+  "read": "GET https://manager.example/api/data/threat_intelligence/SigmaRule/00000000-0000-4000-8003-000000000018/",
+  "cases": [
+    {
+      "name": "the tenant's own sigma rule",
+      "status": 200,
+      "body": {"id": "00000000-0000-4000-8003-000000000018", "name": "HarfangLab YARA platform block", "source_id": "11111111-2222-4333-8444-555555555555"},
+      "finding": {"code": "harfanglab_rule_leftover", "severity": "warning"}
+    },
+    {
+      "name": "a sigma rule of another source",
+      "status": 200,
+      "body": {"id": "00000000-0000-4000-8003-000000000018", "name": "HarfangLab YARA platform block", "source_id": "99999999-9999-4999-8999-999999999999"},
+      "finding": {"code": "harfanglab_rule_leftover", "severity": "information"}
+    },
+    {
+      "name": "a sigma rule with no source",
+      "status": 200,
+      "body": {"id": "00000000-0000-4000-8003-000000000018", "name": "HarfangLab YARA platform block"},
+      "finding": {"code": "harfanglab_rule_leftover", "severity": "information"}
+    },
+    {
+      "name": "no sigma rule",
+      "status": 404,
+      "body": {"detail": "No SigmaRule matches the given query."},
+      "finding": null
+    },
+    {
+      "name": "a route 404 page",
+      "status": 404,
+      "body": "<html>Not Found</html>",
+      "finding": null
+    },
+    {
+      "name": "a server error",
+      "status": 500,
+      "body": "<html>Server Error</html>",
+      "finding": null
+    }
+  ]
+}

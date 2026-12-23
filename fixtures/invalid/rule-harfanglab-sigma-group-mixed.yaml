@@ -1,0 +1,35 @@
+# harfanglab_sigma_group_mixed: one selection name with a grouped entry and an
+# ungrouped one, which is neither one map nor a list of maps.
+# Expected constraint code: harfanglab_sigma_group_mixed.
+name: HarfangLab selection with mixed groups
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000434
+  schema: rule::1.0
+  version: 1
+  created: "2026-12-22"
+  modified: "2026-12-22"
+  tlp: clear
+description: |
+  A HarfangLab Sigma selection that mixes grouped and ungrouped entries.
+status: STAGING
+configurations:
+  harfanglab:
+    schema: platform::harfanglab::1.0
+    status: STAGING
+    sigma:
+      logsource:
+        category: process_creation
+        product: windows
+      selections:
+        - name: selection
+          field: Image
+          value: cmd.exe
+          modifiers:
+            - endswith
+        - name: selection
+          group: shell
+          field: Image
+          value: powershell.exe
+          modifiers:
+            - endswith
+      condition: selection

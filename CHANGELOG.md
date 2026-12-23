@@ -6,9 +6,473 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - New draft spec [release](specs/release.md) ([RFC 0039](rfcs/0039-environments-and-reconciled-releases.md), draft): ordered `[[environments]]` (`on = "pull_request"` or `"default_branch"`) replace `[[statuses]]`, strategies and `[promotion]`; each tenant belongs to one `environment`; a `rule::1.2` block carries `release` (the last environment it reaches, default the last) and `active` in place of `status`; `opentide deploy --environment <name>` reconciles the environment's desired state with per-tenant deployment records (`deployment.state::2.0`, a digest of what was sent, for every platform), so deletion is absence and `--strategy`, `--all`, `--prune`, the deprecated flags and promotion go. `[legacy_statuses]` keeps `rule::1.0`/`1.1` readable; `opentide migrate release` converts a workspace. Breaking on acceptance; nothing normative changes now.
 
-## deployment 1.15
+## deployment 1.17
 
 - Summary and Relationships point to the draft [release](specs/release.md) spec of [RFC 0039](rfcs/0039-environments-and-reconciled-releases.md). No change to the requirements.
+
+## validation 1.48
+
+- The S1QL OCSF value hint `s1ql_ocsf_value` joins [language diagnostics](specs/validation.md#language-diagnostics) ([s1ql-1.3](specs/languages/s1ql-1.0.md), [opentidehq/opentide#4191](https://github.com/opentidehq/opentide/issues/4191)). It is a hint: it never fails a run. No constraint code is added.
+
+## s1ql 1.3
+
+- An OCSF value hint, [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) ([opentidehq/opentide#4191](https://github.com/opentidehq/opentide/issues/4191), part of [opentidehq/opentide#4128](https://github.com/opentidehq/opentide/issues/4128)): `s1ql_ocsf_value` (27 stable `s1ql_*` diagnostics), a hint for a literal compared by `=`, `==`, `!=`, `in` or `in:anycase` with an OCSF id attribute (`severity_id`, `class_uid`, `actor.user.type_id`) that no event class's enum holds. A quoted number is the number; the caption of one number has that number suggested (`severity_id = 'High'` suggests `4`). The uids of an extension the OCSF catalogue does not hold (SentinelOne's alerts, `class_uid = 99602001`) and the name attributes (`class_name`, `severity`) are not checked. The OCSF catalogue holds the enums. Additive, so the file keeps its name and the schema id stays null.
+
+## deployment-state 1.36
+
+- Erratum: a recorded rule that the vendor answers not found counts as gone only when the tenant's listing does not hold its id. A listing that still holds it fails the rule (`<platform>_rule_lookup_failed`) and keeps the binding, on every platform that adopts, instead of creating or adopting a second rule beside it ([opentide#4507](https://github.com/opentidehq/opentide/issues/4507), [specs/deployment-state.md](specs/deployment-state.md#adoption)).
+
+## mir 1.0
+
+- New: the detection MIR, one small language that every detection query lowers to ([RFC 0045](rfcs/0045-detection-mir.md), [specs/mir.md](specs/mir.md)): values and traces, three-valued predicates, 22 plan nodes, the alert level, open values and boxes for what is not known, and provenance, lineage and position as three readings every consumer shares. Schema [`mir.1.0.schema.json`](schemas/mir.1.0.schema.json), fixtures in `fixtures/mir/`, and a reference evaluator, `scripts/mir_reference.py`. No rule file changes.
+
+## platform-harfanglab 1.28
+
+- Erratum, retiring a closed pull request (opentidehq/opentide#4445): the YARA release guard applies at a uuid address, so a marked `YaraFile/<uuid>/` that the tip deploys as YARA on a `RELEASE` tenant is left as production's, never deleted; a uuid-valued entry whose listing holds two or more marked files is `staging_retire_failed` with the entry kept ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md)).
+
+## platform-graylog 1.9
+
+- A token that may not read every event definition: before the lookup's listing, deploy reads an id no definition has, and only Graylog's own `404` lets it go on (`graylog_rule_lookup_failed` otherwise); `opentide doctor --live` makes the same read in place of the listing. `eventdefinitions:read` must be held on every definition ([specs/platforms/graylog-1.0.md](specs/platforms/graylog-1.0.md)).
+
+## platform-google-secops 1.9
+
+- A recorded rule gone: only Google's own not-found (a `404` with `NOT_FOUND` in the error envelope) to `get`, `get deployment`, `update text`, `update scope` or `update deployment` means the rule is gone; any other `404` (a proxy's page) fails the rule and keeps the binding, never a second create. Under `DISABLEMENT` a rule found gone is looked up by its marker even when its text did not compile ([opentide#4345](https://github.com/opentidehq/opentide/issues/4345), [specs/platforms/google-secops-1.0.md](specs/platforms/google-secops-1.0.md)).
+
+## platform-sentinel-one 1.7
+
+- Pull-request staging: a rule sits in the narrowest scope it holds an id of (`groupId`, else `siteId`, else `accountId`), so a rule in a group is never adopted, nor deleted by `retire-staging`, for a site- or account-scoped tenant ([opentide#4375](https://github.com/opentidehq/opentide/issues/4375), [specs/platforms/sentinel-one-1.0.md](specs/platforms/sentinel-one-1.0.md)).
+
+## platform-bitdefender 1.8
+
+- Pull-request staging: an adopted rule of another kind than the block is refused by the listed `subtype` before anything is written, and a failed request to an adopted rule keeps the adopted id and `bitdefender_rule_adopted` ([opentide#4323](https://github.com/opentidehq/opentide/issues/4323), [specs/platforms/bitdefender-1.0.md](specs/platforms/bitdefender-1.0.md)).
+
+## platform-sysdig 1.26, deployment-state 1.35
+
+- Erratum (opentidehq/opentide#4341): in a run that cannot persist state, a `DISABLEMENT` whose shard binding row 3c keeps and whose rule was renamed is not replaced by a create: after the name check the run sends no write, records nothing, leaves the shard's rule in its policies, and warns `deployment_state_shard_kept`. A marked rule of the new name, or the record's own rule, is adopted or updated and disabled; a rule of this change renamed again while disabled leaves its policies under its held name ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement), [specs/deployment-state.md](specs/deployment-state.md#deploy-decisions)).
+
+## platform-harfanglab 1.27
+
+- Erratum, retiring a closed pull request (opentidehq/opentide#4423): a uuid-valued entry whose listing finds a marked file, on a `RELEASE` tenant where the tip deploys the rule as YARA, is left as production's copy and removed from the record with nothing deleted; any other marked file still fails `staging_retire_failed` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md)).
+
+## deployment-state 1.34
+
+- Erratum (opentidehq/opentide#4383, #4474): `--json` `data.inflight_fold_failed` lists an inflight id record as `{object_uuid, code, message}` and a name-keyed record (Sysdig Falco or Splunk macros `<tenant>.json`) as `{record, code, message}`, `record` its workspace-relative path with `/` separators ([specs/deployment-state.md](specs/deployment-state.md#a-record-that-cannot-be-folded)).
+
+## deployment-state 1.33, platform-sysdig-falco 1.3, platform-splunk-macros 1.2
+
+- Erratum (opentidehq/opentide#4383), worded the same in all three: production treats an entry a name-keyed record names as the workspace's for a change not known to be closed (open, merged, or one the forge was not asked about); an entry whose listed changes the forge reports all closed is `retire-staging`'s, and production fails `*_name_taken` on it. The Sysdig Falco and Splunk macro binding checks are unchanged.
+
+## platform-microsoft-defender 1.11
+
+- Erratum (opentidehq/opentide#4435, #4436): a `404` is the rule missing only when its body is JSON whose `error.message` contains the rule id and not `/<id>`, case-insensitively; a route `404` echoing the path, or an HTML or non-JSON body, never is. The `DISABLEMENT` read and `PATCH` use the same test, and any other `404` there fails with the new `microsoft_defender_route_not_found` ([specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md)).
+
+## vocabulary-format 1.2, vocabulary-catalog 1.1, metaschema-keywords 1.5, versioning 1.2 (RFC 0009)
+
+Additive: no key, contract or pin changes. [RFC 0009](rfcs/0009-machine-readable-vocabulary-contract.md) is accepted ([#39](https://github.com/opentidehq/specifications/issues/39)).
+
+- **Scoping is declared.** `actors`, `chaining_relations`, `signal.entities` and `surface` set a top-level `scoped = true`: their authored values are `<stage>::<key>`. A consumer reads that key and no longer infers it from `[[stages]]` ([specs/vocabularies/format.md](specs/vocabularies/format.md#scoped-vocabularies), [specs/metaschema-keywords.md](specs/metaschema-keywords.md#where-scoping-comes-from)).
+- **`vocabularies/index.json`**, generated by `scripts/vocabulary_index.py`: each vocabulary's scoping, stages, contracts and counts, and under `bindings` each pinned field's contract and scoping for every object schema revision. A change to a vocabulary or a pin regenerates it.
+- **Deprecation in place.** A vocabulary may carry a `deprecated` table (`since`, `sunset`, `reason`, `replacement`). It is not deleted before its sunset, at least 180 days later, or while a schema revision pins it.
+- `scripts/validate.py` also fails when the catalogue disagrees with `vocabularies/`, when the index is stale, when a scoped vocabulary has a key without a declared stage, and when a vocabulary that is not deprecated has no keys.
+
+## deployment-state 1.32
+
+- `.opentide/inflight/` stays its own root and does not move under `.opentide/states/` ([specifications#31](https://github.com/opentidehq/specifications/issues/31)): pull and merge request jobs commit the first and never the second ([specs/deployment-state.md](specs/deployment-state.md#git-policy)). No path changes.
+
+## workspace 1.20
+
+- `.opentide/inflight/` is described with both its uses, the preview shards and the inflight id records ([specs/workspace.md](specs/workspace.md)).
+
+## language-sigma 1.6
+
+- [RFC 0036](rfcs/0036-sigma-language.md) is accepted, and [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) is normative. The [pySigma exceptions](specs/languages/sigma-1.0.md#the-pysigma-oracle) name every difference found beside pySigma 2.5.0, and an error now has four stated meanings. Spelled out as errors, since pySigma refuses them: a `cidr` network with host bits set (`10.0.0.1/8`), `.inf` and `.nan` as a field value, a `logsource` with no `category`, `product`, or `service`, a `related` entry without `id` or `type`, and a filter `condition` that is a list. No code is added.
+
+## platform-harfanglab 1.26
+
+- The three YARA questions of [specifications#68](https://github.com/opentidehq/specifications/issues/68) have [one table](specs/platforms/harfanglab-1.0.md#yara-profile), beside the Sigma ones: HarfangLab's agents run YARA 4.5, 4.3, or 4.2 ([opentidehq/opentide#4214](https://github.com/opentidehq/opentide/issues/4214)); eight confirmed modules ([opentidehq/opentide#4221](https://github.com/opentidehq/opentide/issues/4221)); `strings` is left out, never empty. `harfanglab_yara_context` takes `process`, `thread`, and `file.pdf` ([opentidehq/opentide#4211](https://github.com/opentidehq/opentide/issues/4211)). Schema id unchanged.
+
+## language-yara 1.7
+
+- [specs/languages/yara-1.0.md](specs/languages/yara-1.0.md#engine-versions): under the `harfanglab` profile, the new warning `yara_engine_version` for what YARA added after 4.2; `dotnet`, `string`, and `macho` confirmed; `pe.is_signed` and nine members of `pe.signatures[i]` are `yara_unknown_module_member` ([opentidehq/opentide#4213](https://github.com/opentidehq/opentide/issues/4213)); `filepath` is defined ([opentidehq/opentide#4212](https://github.com/opentidehq/opentide/issues/4212)). opentide's `development` already does all of it.
+
+## validation 1.47
+
+- `yara_engine_version` joins the YARA warnings of [language diagnostics](specs/validation.md#language-diagnostics), and the `harfanglab_yara_context` advisory lists `process`, `thread`, and `file.pdf`.
+
+## platform-crowdstrike 1.6
+
+- `query` is CQL, checked offline (22 `cql_*` codes, a correlation rule profile and a search profile). A Next-Gen SIEM query job is the reference; `--live` stays `supported: false`. The API gives a rule no repository or view, and `search-all` is the position taken, unverified. Custom IOA rules are outside `rule::1.0` and `rule::1.1` ([specs/platforms/crowdstrike-1.0.md](specs/platforms/crowdstrike-1.0.md), [specifications#69](https://github.com/opentidehq/specifications/issues/69)).
+- `response.procedure.searches[]` names the hunt languages of `crowdstrike` (CQL) and `carbon_black_cloud` (Lucene, a process search) in `rule::1.0` and `rule::1.1`, and the search fixtures hold a hunt of each. Clarification, no field change ([specs/objects/rule-1.1.md](specs/objects/rule-1.1.md)).
+
+## platform-carbon-black-cloud 1.9
+
+- The rule query and a hunt are one language, Lucene as a process search, in the engine's Carbon Black dialect, with its codes and checks ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md), [specifications#70](https://github.com/opentidehq/specifications/issues/70)).
+
+## platforms 1.29
+
+- CrowdStrike's detection language is CQL, checked offline; `--live` is unchanged ([specs/platforms/index.md](specs/platforms/index.md)).
+
+## validation 1.46
+
+- CrowdStrike CQL and Carbon Black Cloud Lucene are named among the languages checked offline, for rules and hunts ([specs/validation.md](specs/validation.md#query-validation)).
+
+## visibility 1.3
+
+- No Carbon Black dataset and no column types: the vendor defines the whole process search schema. `columns` on it already failed; a fixture now holds it ([specs/visibility.md](specs/visibility.md#column-types)).
+
+## Governance: tags
+
+- **`main` is tagged `spec-YYYY.MM.DD.N`** (#46): CI tags each push that passes the checks and changes `specs/`, `vocabularies/`, `schemas/`, `fixtures/` or `conformance.md`. A tag names a state an implementation can pin, not a version, and never moves ([GOVERNANCE.md](GOVERNANCE.md#tags)).
+
+## platform-harfanglab 1.25
+
+- Erratum, retiring a closed pull request (opentidehq/opentide#4423): a uuid-valued entry answered not found under both kinds is deleted only when the complete YARA listing holds no file with the rule's marker (none needed on a tenant with no YARA source); an unreadable listing is `staging_retire_failed`. The release guard protects a copy only when the tip's `harfanglab` block has the copy's kind ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md)).
+
+## deployment-state 1.31
+
+- Erratum: Graylog's listing is read until the distinct definitions reach the largest `pagination.total`, not the top-level `total` ([specs/deployment-state.md](specs/deployment-state.md)).
+
+## platform-graylog 1.8
+
+- Erratum, the lookup's listing: definitions are read from `elements` and counted by `pagination.total`, never the top-level `total`, which Graylog 6.3.5 answers as `0`; the listing is whole when the distinct definitions read reach the largest total a page gave; an answer without `count` no longer fails the lookup ([specs/platforms/graylog-1.0.md](specs/platforms/graylog-1.0.md)).
+
+## workspace 1.19
+
+- Erratum, CI metadata sources ([specs/workspace.md](specs/workspace.md)): `change.platform` is the forge that hosts the repository. An Azure Pipelines run that builds a GitHub repository names GitHub's pull request (`platform` `github`, `SYSTEM_PULLREQUEST_PULLREQUESTNUMBER`, its `github.com` URL), never GitHub's internal id; the variables of the Azure Repos URL are listed (opentidehq/opentide#4355).
+
+## platform-sysdig 1.25
+
+- Erratum, Retire one rule step 1 (opentidehq/opentide#4420): "already gone" applies only where no read answered the rule (the pending `replaces` rule); after a `2xx` read of the id, a lookup that lacks it is `sysdig_rule_lookup_failed` (`staging_retire_failed` in retire-staging), nothing written, binding or entry kept ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md)).
+
+## platform-sysdig 1.24
+
+- Erratum, Retire one rule step 1: a lookup whose valid list does not hold the id being retired finds the rule already gone (retired, nothing written, no policy left); the lookup needs each rule's `id` and reads `name` and `details.append` where present, never `tags`. Replacement steps 4 and 5 cite the renumbered steps ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md)).
+
+## platform-microsoft-defender 1.10
+
+- Erratum, retiring a closed pull request: a `404` to the `DELETE` counts as deleted only when its body contains the recorded id; any other `404` is `staging_retire_failed` with the binding kept. Deploy-side: the `DELETION` row reads a `404` as already gone only when its body contains the rule id; any other `404` fails the rule ([specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md)).
+
+## platform-carbon-black-cloud 1.8
+
+- Erratum, retiring a closed pull request: the recorded IOC is looked for across every watchlist the listing returns, not only `setup.watchlist`; feed-subscribed watchlists are skipped, a listed report holds nothing only on Carbon Black Cloud's own not-found for it (a JSON `404` naming the report id), any other `404` is a failed read, every listed report answering `404` fails anyway, and the IOC is gone only when every listed report was read ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md)).
+
+## platform-elastic 1.9
+
+- Erratum, retiring a closed pull request ([specs/platforms/elastic-1.0.md](specs/platforms/elastic-1.0.md)): a `200` read must be that rule (`rule_id` equal to the recorded id, `tags` an array); any other answer, or one that does not read, is `staging_retire_failed` with the binding kept.
+
+## platform-carbon-black-cloud 1.7
+
+- Erratum, retiring a closed pull request ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md)): a watchlist listing and each report must read as their shapes (a report's `id` the one requested, `iocs_v2` an array of objects with an `id`), and two or more reports holding the recorded IOC fail too; any other answer, or one that does not read, is `staging_retire_failed` with the binding kept.
+
+## platform-splunk 1.7
+
+- Erratum, retiring a closed pull request ([specs/platforms/splunk-1.0.md](specs/platforms/splunk-1.0.md)): a `200` read must be that saved search (one `entry` item named the recorded name, with a `content` object); any other answer, or one that does not read, is `staging_retire_failed` with the binding kept.
+
+## platform-sentinel 1.7
+
+- Erratum, retiring a closed pull request ([specs/platforms/sentinel-1.0.md](specs/platforms/sentinel-1.0.md)): a `2xx` read must be that rule (a JSON object with a string `kind`, and a `name` equal to the recorded id when answered); any other answer, or one that does not read, is `staging_retire_failed` with the binding kept.
+
+## platform-harfanglab 1.24
+
+- Erratum, retiring a closed pull request for YARA files: exact recorded id, never trimmed; a `200` that is not that file is `staging_retire_failed`, entry kept; the marker is required (a signature without one is left; `displaced` skips it); the release guard keeps a YARA file the tip deploys to the tenant, and a YARA `duplicates` entry while no shard binds the rule there; a stored YARA id folds into the shard, never `duplicates` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md)).
+
+## platform-sysdig 1.23
+
+- Erratum, Retire one rule and the inflight-record retire: another non-tuning rule of the name with a different id, custom or Sysdig's own, fails the retire before any policy is left (`sysdig_rule_name_taken`; `staging_retire_failed` in retire-staging), entry kept, nothing written. Retire-staging's rule read must carry a non-empty `name`, a `details` object and a `tags` array, and a read `404` counts as deleted only when the rule-name lookup answers a list without the id; a lookup that lists it or fails is `staging_retire_failed` ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md)).
+
+## platform-exabeam 1.4
+
+- Erratum, retiring a closed pull request: a rule read answered `404`, and a `DELETE` answered `404`, count as deleted only when the unfiltered rule list is a `2xx` list of rules with ids that lacks the bound id; otherwise `staging_retire_failed`, binding kept ([specs/platforms/exabeam-1.0.md](specs/platforms/exabeam-1.0.md)).
+
+## platform-sysdig 1.22
+
+- Clarification: a tuning bound only by an inflight id record names its tuning only in a run that reads that record (the staging run of a change it lists); a run that does not read records treats it as a name holder (`sysdig_rule_name_taken`, no second tuning, no double append); a shard binding counts in every run ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md)).
+
+## deployment-state 1.30
+
+- Erratum, `opentide deploy retire-staging`: `change_open` (error, exit 1, nothing read or sent) when the `--change-states` file answers `open` for a change named with `--closed-unmerged`; a `merged` answer for such a change is `change_merged` ([specs/deployment-state.md](specs/deployment-state.md#closed-without-merging)).
+
+## drift 1.20
+
+- [The expectation](specs/drift.md#the-expectation): a rule to disable or delete with no binding is skipped, except where the platform's spec defines a lookup without a binding. A HarfangLab YARA file is looked up by its marker ([harfanglab-1.0](specs/platforms/harfanglab-1.0.md#drift-read-back)): no candidate is `in_sync`, and a tenant with no YARA source is still skipped. With no binding, the remote id is the lookup's candidate when found, `null` otherwise.
+
+## platform-harfanglab 1.23
+
+- [A rule of the other kind left on the tenant](specs/platforms/harfanglab-1.0.md#a-rule-of-the-other-kind-left-on-the-tenant) ([opentidehq/opentide#4369](https://github.com/opentidehq/opentide/issues/4369)): after a Sigma write, deploy looks in the run's complete YARA listing for files with the rule's marker; one in the tenant's YARA source is the warning `harfanglab_rule_leftover`, one in another source an information note. With no complete listing in the run there is no check, and the check never makes a listing. Fixture `fixtures/platforms/harfanglab/leftover-yara.json`.
+
+## platform-harfanglab 1.22
+
+- [Tenant setup](specs/platforms/harfanglab-1.0.md#tenant-setup): validation reports, as the error `missing_field`, a tenant that sets no source key ([opentidehq/opentide#4258](https://github.com/opentidehq/opentide/pull/4258)), and a tenant with no source of a kind (neither the kind's key nor `source_id`) that a rule of the workspace deploys, `DELETION` and `INERT` aside, once per tenant and kind, naming the key and the rules ([opentidehq/opentide#4371](https://github.com/opentidehq/opentide/issues/4371)). A pull request's checks now fail what the deploy's compile (`compile_missing_field`) would. Schema id unchanged.
+
+## validation 1.45
+
+- [Platform setup](specs/validation.md#platform-setup): setup errors a platform spec requires, reported by the `configuration` check, which may read every rule of the workspace and set `VALIDATION_ERROR_RAISED`; the first is HarfangLab's `missing_field` for a tenant's sources ([harfanglab-1.0](specs/platforms/harfanglab-1.0.md#tenant-setup) 1.22). No new code.
+
+## platform-harfanglab 1.21
+
+- `harfanglab_yara_os` covers every `meta.os` value of a decomposed YARA block ([opentidehq/opentide#4372](https://github.com/opentidehq/opentide/issues/4372)), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#constraints): a value that is not `Windows`, `MacOS`, or `Linux` (case-sensitive), alone or in a list, is refused. A comma-joined string such as `'Windows,Linux'` is refused with a message that says to write a list. Before, such values deployed as written and left `file` in `context` unrewritten. Schema id unchanged.
+
+## validation 1.44
+
+- `fixtures/invalid/rule-harfanglab-yara-os-unknown.yaml` (`harfanglab_yara_os`, `os: Windows,Linux`), and the fixture checker refuses a `meta.os` value outside the three systems ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#constraints) 1.21). No code is added.
+
+## platform-harfanglab 1.20
+
+- A rule of the other kind left on the tenant ([opentidehq/opentide#4224](https://github.com/opentidehq/opentide/issues/4224)), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#a-rule-of-the-other-kind-left-on-the-tenant): a change of kind leaves the old rule live, so after a YARA write deploy reads `SigmaRule/{uuid}/` once. The tenant's own Sigma rule is the warning `harfanglab_rule_leftover`, a rule of another source an information note, any other answer nothing. The read never fails the rule, deletes, or changes state; a dry run does not read. Drift adds the finding note `harfanglab_rule_leftover` ([specs/drift.md](specs/drift.md)). A YARA file left by a Sigma rule is not specified yet.
+- The advisory `harfanglab_rule_name_duplicate` ([specs/validation.md](specs/validation.md#platform-advisories)): two rules whose HarfangLab blocks are of the same kind share a `name`, compared exactly; computed over the workspace index, reported on the later rule. Fixtures `fixtures/platforms/harfanglab/leftover.json` and `fixtures/cross-object/harfanglab-name-duplicate/`. Schema ids unchanged.
+
+## validation 1.43
+
+- The advisory `harfanglab_rule_name_duplicate` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#advisories) 1.20), the first platform advisory computed over the workspace index ([opentidehq/opentide#4224](https://github.com/opentidehq/opentide/issues/4224)).
+
+## drift 1.19
+
+- The finding note `harfanglab_rule_leftover`: a HarfangLab YARA rule whose uuid also names a live Sigma rule of the tenant's Sigma source ([opentidehq/opentide#4224](https://github.com/opentidehq/opentide/issues/4224)).
+
+## platform-harfanglab 1.19
+
+- [The write's answer](specs/platforms/harfanglab-1.0.md#the-writes-answer): any top-level `status` member decides, so `{"id": "x", "status": null}` fails the rule: a choice, unconfirmed on a tenant. The entry quoted as the reason is masked and cut to 2,000 characters ([opentidehq/opentide#4296](https://github.com/opentidehq/opentide/pull/4296)).
+
+## platform-harfanglab 1.18
+
+- YARA files are adopted by their marker ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-files), [RFC 0042](rfcs/0042-harfanglab-sources-and-yara-ids.md), draft; [opentidehq/opentide#4194](https://github.com/opentidehq/opentide/issues/4194)): the tenant's id is kept in deployment state, `DISABLEMENT` updates and never creates, and `retire-staging` deletes by that id. A tenant with no YARA source sends no `DELETE`; a rule that changes from `yara` to `sigma` leaves its old file, removed by hand.
+
+## platform-sysdig 1.21
+
+- A rename row 3c keeps is recorded in the inflight id record as the new rule with `replaces` naming the shard's rule; a run that cannot persist state reads it over the shard's, so a rerun recreates neither the rule nor a tuning; the fold moves it into the shard without displacing and production finishes the replacement; on abandon the new rule is retired and a `replaces` the shard binds is skipped ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md), with deployment-state 1.25).
+
+## sysdig-falco 1.2
+
+- Inflight record: an `id` appears under at most one (kind, name, append) entry; one id bound twice fails `deployment_state_shape` ([specs/platforms/sysdig-falco-1.0.md](specs/platforms/sysdig-falco-1.0.md)).
+
+## platform-google-secops 1.8
+
+- Retiring the staging copy: a `displaced` entry's refused delete is `staging_retire_failed` with the entry kept, and is neither disabled nor archived; disable-and-archive follows only a marker check that passed ([opentidehq/opentide#4403](https://github.com/opentidehq/opentide/pull/4403); [specs/platforms/google-secops-1.0.md](specs/platforms/google-secops-1.0.md)).
+
+## deployment-state 1.29
+
+- Erratum, `opentide deploy retire-staging` ([opentidehq/opentide#4404](https://github.com/opentidehq/opentide/pull/4404)): the input is "closed without merging" (`--closed-unmerged <number>`, replacing `--change`, or `closed` in `--change-states`), and a merged change is never retired as closed; errors `staging_tip_unread`, `change_forge_unknown`, `change_merged` (exit 1, nothing deleted); an Exit semantics row for retire-staging, where a run that leaves every entry for want of an ownership check exits 0 ([specs/deployment-state.md](specs/deployment-state.md#closed-without-merging)).
+
+## deployment-state 1.28
+
+- Erratum: `derived_address_production_unread` (warning, the production `RELEASE` push's fold): when the workspace being pushed cannot be routed (a status that maps to no strategy, or a modifier error), every merged derived binding is dropped as production's, reported once with the reason; its staging copy may be left on the tenant and production is never touched ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)).
+
+## deployment-state 1.27
+
+- Erratum, `opentide deploy retire-staging`: a platform whose connector cannot yet make the ownership check has its rule left and its record entry kept (a failed check removes the binding); `staging_retired` is logged as left with reason `ownership check not available`, exit 0; a later retire, once the platform has the check, deletes it ([specs/deployment-state.md](specs/deployment-state.md#the-ownership-check)).
+
+## deployment-state 1.26
+
+- Erratum, derived addresses on a tenant that accepts `RELEASE` (from the review of [opentidehq/opentide#4362](https://github.com/opentidehq/opentide/pull/4362)): the tip index is the union of the addresses under the pull request's and the tip's configuration; an unreadable tip, or a tip rule that cannot be routed, records no derived address on such a tenant and reports `derived_address_tip_unread` (warning) once; a pull-request run unbinds an address production now deploys; the fold's tip check uses the strategies the push deploys; `retire-staging` re-checks the tip before deleting any derived address ([specs/deployment-state.md](specs/deployment-state.md#inflight-id-record)).
+
+## deployment-state 1.25
+
+- The fold's contract, as implemented in [opentidehq/opentide#4314](https://github.com/opentidehq/opentide/issues/4314) (erratum to [RFC 0041](rfcs/0041-pull-request-staging.md)): the `opentide deploy --change-states FILE` forge-answer file (`{forge: {number: merged|open|closed}}`, duplicate keys refused, unnamed changes fall back to the version check and never displace, only `merged` displaces; an invalid file is `change_states_invalid`, exit 1, before anything is folded or sent); the save order on a displacement (the record, holding the displaced id, before the shard); `inflight_fold_failed` (record left as it was, its rule refused on every tenant, exit 1 even with nothing to deploy); log records `inflight_folded`, `inflight_displaced`, `inflight_duplicate`; a pull-request run that binds a different derived address (a Splunk rename, a `correlation_search` flip) moves the former one to the record's `duplicates`, which the JSON Schema now takes for the six platforms that keep no id; "an address production does not deploy there" is decided against every rule at the default-branch tip, the `RELEASE`-tenant guard covers derived-address `duplicates`, a rebound derived binding keeps only this run's change, and the fold drops a derived binding only when the tip deploys it; a Sysdig rename row 3c keeps is recorded with `replaces` naming the shard's id, read over the shard by a run that cannot persist state, and moved into the shard by the fold without displacing (a version-merged one goes to `duplicates` without `replaces`); the change-states file has a JSON Schema ([specs/deployment-state.md](specs/deployment-state.md#forge-answers---change-states)).
+
+## deployment-state 1.24
+
+- `harfanglab` is state-backed for YARA files and adopts them by marker ([specs/deployment-state.md](specs/deployment-state.md#adoption)).
+
+## drift 1.18
+
+- HarfangLab reads a YARA file by its binding or its marker ([specs/drift.md](specs/drift.md)).
+
+## deployment 1.16
+
+- HarfangLab YARA files are retired by their id, or by the marker lookup ([specs/deployment.md](specs/deployment.md#retiring-deleted-rules)).
+
+## platforms 1.28
+
+- HarfangLab's identity: Sigma by `metadata.uuid`, a YARA file by the id the tenant assigns ([specs/platforms/index.md](specs/platforms/index.md)).
+
+## language-sigma 1.5, platform-harfanglab 1.17
+
+- Under the Sigma `harfanglab` dialect, a misused `version` is a warning form of `sigma_modifier_combination` ([opentidehq/opentide#4303](https://github.com/opentidehq/opentide/issues/4303)), [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#modifiers): `version` with no `lt`, `lte`, `gt`, or `gte`, or beside a modifier other than `lt`, `lte`, `gt`, or `gte`; and, beside `version` and a comparison, any value that is not a string of digits separated by dots, with the hint to quote the version: a number (YAML reads `3.10` as the float `3.1`, and a deploy would send `3.1`), a boolean, a null, a date, or another string. Warnings until HarfangLab documents what its tenant refuses; whether a version may carry a suffix (`3.2.1-rc1`) is unverified, and it warns. New fixture `fixtures/languages/sigma/invalid/sigma_modifier_combination.harfanglab.warning.sigma`, a warning pySigma refuses (it has no `version`). Schema ids unchanged.
+
+## platform-harfanglab 1.16
+
+- **Breaking:** a rule of a kind with no source (no `sigma_source_id` or `yara_source_id`, and no deprecated `source_id`) fails `compile_missing_field`; it was sent with `source_id: null`. A `DELETION` never fails it ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#tenant-setup), [RFC 0042](rfcs/0042-harfanglab-sources-and-yara-ids.md), draft).
+- Source ids per kind: `sigma_source_id` and `yara_source_id`; `source_id` is deprecated ([opentidehq/opentide#4207](https://github.com/opentidehq/opentide/issues/4207)).
+- Drift compares each kind's own members and `content` without its final newlines ([#4208](https://github.com/opentidehq/opentide/issues/4208), [#4209](https://github.com/opentidehq/opentide/issues/4209)).
+
+## drift 1.17
+
+- HarfangLab's members are compared per kind and `content` without its final newlines ([specs/drift.md](specs/drift.md)).
+- A rule that does not compile is `unreadable` (`rule not compiled (<code>)`) and the other rules are compared ([opentidehq/opentide#4223](https://github.com/opentidehq/opentide/issues/4223)).
+
+## validation 1.42
+
+- The advisory `harfanglab_source_id_deprecated` (warning) joins [platform advisories](specs/validation.md#platform-advisories). No constraint code is added.
+
+## platform-harfanglab 1.15
+
+- [Doctor](specs/platforms/harfanglab-1.0.md#doctor): what `opentide doctor --live` checks on a HarfangLab tenant, never writing ([opentidehq/opentide#4217](https://github.com/opentidehq/opentide/issues/4217)). `connectivity` reads one Sigma rule. `tenant_setup` reads one YARA file first, a refusal being the warning `harfanglab_yara_unreadable`, then sends `OPTIONS` to each endpoint, Sigma rules first: an answer without a `POST` action, or with another status than `5xx` or `401`, is the warning `harfanglab_write_unconfirmed`; `5xx` or `401` fails the check. Additive; schema id unchanged.
+
+## platform-harfanglab 1.14
+
+- HarfangLab 6.3 rule block corrections ([RFC 0043](rfcs/0043-harfanglab-rule-block-corrections.md), draft; epic [opentidehq/opentide#4227](https://github.com/opentidehq/opentide/issues/4227)), from a HarfangLab 6.3.25 tenant, its 6.3 documentation, and the 2,521 Sigma rules and 794 YARA files HarfangLab ships. Sigma: OR groups, an optional `group` on the entries of one selection name, which become a list of maps in first-seen group order; grouped and ungrouped entries under one name are `harfanglab_sigma_group_mixed`; deploy refuses `sigma_duplicate_key` instead of sending the rule with one entry lost ([#4204](https://github.com/opentidehq/opentide/issues/4204)). `logsource.service`, with `category` optional beside it; four services named by the evidence listed in the Sigma taxonomy's spelling (`security`, `system`, `powershell`, `windefend`; the spellings unverified), any other a `sigma_unknown_logsource` warning; `event_data.` and `user_data.` fields accepted ([#4205](https://github.com/opentidehq/opentide/issues/4205)). An empty `group` or `service` is `harfanglab_sigma_empty`. A Sigma rule `name` of at most 100 characters (`harfanglab_sigma_name`; the tenant answers a longer one with an HTTP 500 page, [#4219](https://github.com/opentidehq/opentide/issues/4219); the unit, Unicode scalar values, unverified). A selection `value` takes `null` and lists of strings, numbers, and `null`; a decimal in a comparison is [language-sigma](specs/languages/sigma-1.0.md)'s `sigma_comparison_decimal` ([#4220](https://github.com/opentidehq/opentide/issues/4220)); a text correction removes booleans from a list's items, which the opentide model never took. YARA, decomposed form: `meta.os` one OS or a list without duplicates (`harfanglab_yara_os`), the `file` context rewritten per OS in order and meta `os` joined with commas (how HarfangLab reads it unverified); `meta.score` also an integer from 0 to 100 (`harfanglab_yara_score`); `strings` optional ([#4222](https://github.com/opentidehq/opentide/issues/4222)). Advisory `harfanglab_block_not_stable`: a blocking `action` without `maturity: Stable` only alerts; drift does not report a rule HarfangLab promoted from testing to stable ([#4215](https://github.com/opentidehq/opentide/issues/4215)). New fixtures: `fixtures/platforms/harfanglab-sigma-groups.yaml`, `harfanglab-yara-multi-os.yaml`, five invalid fixtures, the request goldens and tenant under `fixtures/platforms/harfanglab/` (checked by `scripts/test_platform_harfanglab.py`), and two drift cases. The fixture checker applies the five new codes. Schema id unchanged.
+
+## language-sigma 1.4
+
+- The `harfanglab` dialect takes a `service` ([RFC 0043](rfcs/0043-harfanglab-rule-block-corrections.md), [opentidehq/opentide#4205](https://github.com/opentidehq/opentide/issues/4205)): a `product` with a `category`, a `service`, or both; a `service` outside the platform's list is `sigma_unknown_logsource`; a field under `event_data.` or `user_data.` is never `sigma_unknown_field`. Valid fixture `fixtures/languages/sigma/valid/service-event-data.harfanglab.sigma`.
+
+## validation 1.41
+
+- HarfangLab constraint codes `harfanglab_sigma_name`, `harfanglab_sigma_group_mixed`, `harfanglab_sigma_empty`, `harfanglab_yara_os`, `harfanglab_yara_score`, their invalid fixtures, and the advisory `harfanglab_block_not_stable` ([RFC 0043](rfcs/0043-harfanglab-rule-block-corrections.md)).
+
+## platforms 1.27
+
+- The `harfanglab` row names `harfanglab_sigma_name` ([RFC 0043](rfcs/0043-harfanglab-rule-block-corrections.md)).
+
+## platform-harfanglab 1.13
+
+- From the review of 1.13: a YARA body carries `id` on the `PUT` and the `POST`, a Sigma body never; the drift read-back agrees that a disabled YARA file is never created (opentidehq/opentide#4194 implements it); a write-back's `metadata.modified` bump is expected in the round trip; `date` and `modified` hold a datetime's day.
+- Write-back, [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#write-back): reverse mappings of `global_state` (to `action`, with the agent flags that follow it; `disabled` and a flag alone are not expressible), `hl_status` (`maturity`), `rule_confidence_override` (`confidence`) and `rule_level_override` (`response.alert_severity`); a setting the `content` carries (a Sigma document's maturity and level, a decomposed YARA meta's confidence and `score`) is refused (`derived_field`); with reverse fixtures ([opentidehq/opentide#4243](https://github.com/opentidehq/opentide/issues/4243)).
+- Request bodies, [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#request-bodies), aligned with what a HarfangLab 6.3.25 tenant does ([epic opentidehq/opentide#4227](https://github.com/opentidehq/opentide/issues/4227)): no `overwrite` in any body ([#4192](https://github.com/opentidehq/opentide/issues/4192)); a YARA file sends `block_on_agent` and `quarantine_on_agent`, and `DISABLEMENT` sends `global_state: disabled` with both flags off for both kinds, never creating a YARA file (the flags' effect is documentation-derived, unconfirmed) ([#4195](https://github.com/opentidehq/opentide/issues/4195)); `rule_confidence_override` and `rule_level_override` only when the author sets `confidence` or `response.alert_severity`, so removing one leaves the tenant's earlier override ([#4210](https://github.com/opentidehq/opentide/issues/4210), clearing it is [#4297](https://github.com/opentidehq/opentide/issues/4297)); the Sigma document carries `references`, `date`, and `modified` ([#4218](https://github.com/opentidehq/opentide/issues/4218)).
+- The write's answer, [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#the-writes-answer): a create or update is deployed only at HTTP 200 or 201 with an answer whose first `status` entry is `true`, or that echoes the rule back with its `id`; a `false` entry or no entry fails the rule and the exit code ([#4193](https://github.com/opentidehq/opentide/issues/4193)). Schema id unchanged.
+
+## metadata 1.3
+
+- A rule's `metadata.uuid` is a UUID of any version from 1 to 8 written `8-4-4-4-12`, never the nil or the max UUID ([opentidehq/opentide#4225](https://github.com/opentidehq/opentide/issues/4225)). A rule may keep the id it was imported with: HarfangLab ships Sigma rules with version 1 UUIDs. Every other object's `metadata.uuid`, and a signal's `uuid` and `reuse`, stay UUIDv4. Relaxes a requirement; nothing valid before becomes invalid. Schema ids unchanged; `rule-1.0` and `rule-1.1` record it in their history.
+
+## validation 1.40
+
+- `uuid-format` takes a rule's `metadata.uuid` of any version from 1 to 8, never nil or max ([metadata](specs/metadata.md) 1.3, [opentidehq/opentide#4225](https://github.com/opentidehq/opentide/issues/4225)). Fixtures: `valid/rule-1.1-imported-uuid.yaml`, `invalid/rule-nil-uuid.yaml`, `invalid/rule-max-uuid.yaml`, `invalid/rule-v9-uuid.yaml`, `invalid/objective-v1-uuid.yaml` (an objective keeps the UUIDv4 rule).
+
+## validation 1.39
+
+- [Language diagnostics](specs/validation.md#language-diagnostics): under the Sigma `harfanglab` dialect, `sigma_modifier_unsupported` and a `count()` aggregation (`sigma_aggregation`) are errors ([language-sigma 1.3](specs/languages/sigma-1.0.md), [opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196)). No constraint code is added.
+
+## platform-harfanglab 1.12
+
+- [Sigma language and dialect](specs/platforms/harfanglab-1.0.md#sigma-language-and-dialect): a modifier outside the [list](specs/platforms/harfanglab-1.0.md#modifiers) and a `count()` aggregation are errors, the list gains HarfangLab's own `version` (22), as language-sigma 1.3 below says. The [catalogue](specs/platforms/harfanglab-1.0.md#sigma-catalogue) follows HarfangLab 6.3 as far as it is known ([opentidehq/opentide#4198](https://github.com/opentidehq/opentide/issues/4198)): 64 pairs (9 new categories with no fields transcribed yet, among them `windows` `filesystem_event`, undocumented but used by HarfangLab's stock rules), 745 field entries (`Protection`, `ServiceName`, `SignatureDetails` on Windows and `Stdin`, `Stdout` on Linux `process_creation`), and 5 field families by prefix (`Process`, `ProcessParent`, `ProcessGrandparent`, `Session`, `Agent`). Schema id unchanged.
+
+## language-sigma 1.3
+
+- Under the Sigma language's `harfanglab` dialect, what HarfangLab's tenant refuses is an error ([opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196)), [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#modifiers), and [language diagnostics](specs/validation.md#language-diagnostics):
+  - `sigma_modifier_unsupported`, a modifier of the Sigma specification outside HarfangLab's list (`neq`, `i`, `m`, `s`, `minute` to `year`), is an error, not a warning. A tenant refusal was observed for `re|i` ([opentidehq/opentide#4203](https://github.com/opentidehq/opentide/issues/4203)); the other nine are refused because the list is closed, not observed one by one.
+  - `count()` after a condition is the error `sigma_aggregation`; the other Sigma 1 aggregations stay its warning. `count` is the word after the pipe as YAML reads it. New fixture `fixtures/languages/sigma/invalid/sigma_aggregation.harfanglab.warning.sigma` (`max`); `sigma_aggregation.harfanglab.sigma` (`count()`) is now an error.
+  - HarfangLab's own modifier `version` joins the dialect's list, which is 22 ([opentidehq/opentide#4201](https://github.com/opentidehq/opentide/issues/4201)): `AgentVersion|gte|version: 3.2` is clean: a comparison beside `version` takes a version string or a number, not only a number, and a decimal beside it is not `sigma_comparison_decimal`. Under `standard` it stays `sigma_unknown_modifier`.
+- The pySigma exceptions follow: `sigma_modifier_unsupported.harfanglab.sigma` is an error pySigma loads, and `sigma_aggregation.harfanglab.warning.sigma` a warning pySigma refuses.
+- Validation now refuses HarfangLab Sigma blocks it passed; the language spec is a draft, so the file keeps its name and the schema ids are unchanged.
+
+## language-sigma 1.2
+
+- Two valid fixtures of the `harfanglab` dialect ([specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md), from the review of 1.1, [opentidehq/opentide#4227](https://github.com/opentidehq/opentide/issues/4227)): `fixtures/languages/sigma/valid/upper-case-keywords.harfanglab.sigma`, upper-case `AND` and `OR` between operands, clean under `harfanglab` (pySigma refuses it, so the fixtures paragraph names it as the one valid fixture pySigma does not load); and `fixtures/languages/sigma/valid/comparison-integer.harfanglab.sigma`, an integer with `gt` and `lte`, which is never `sigma_comparison_decimal`. No code, rule or schema id changes.
+
+## validation 1.38
+
+- The Sigma code `sigma_comparison_decimal` joins [language diagnostics](specs/validation.md#language-diagnostics) ([language-sigma 1.1](specs/languages/sigma-1.0.md), [opentidehq/opentide#4220](https://github.com/opentidehq/opentide/issues/4220)): an error under the `harfanglab` dialect. No constraint code is added.
+
+## language-sigma 1.1
+
+- The `harfanglab` dialect follows HarfangLab 6.3.25's engine, as live tests against a tenant found ([opentidehq/opentide#4227](https://github.com/opentidehq/opentide/issues/4227)), [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md):
+  - a `re` value is read as Rust `regex` syntax, not RE2: `(?x)`, `(?i-u)`, `\u2800`, `a{1,1001}` are taken, `\Q…\E` and `\101` refused ([opentidehq/opentide#4202](https://github.com/opentidehq/opentide/issues/4202));
+  - the inline-flag warning of `sigma_invalid_regex` is the `standard` dialect's alone: the tenant takes `(?i)` and refuses `re|i` ([opentidehq/opentide#4203](https://github.com/opentidehq/opentide/issues/4203));
+  - an upper-case `AND` or `OR` between two operands is a keyword; the `standard` dialect reports it as `sigma_parse_error`, as before ([opentidehq/opentide#4206](https://github.com/opentidehq/opentide/issues/4206));
+  - a new code, `sigma_comparison_decimal` (18 stable `sigma_*` diagnostics): a decimal with `lt`, `lte`, `gt`, or `gte` is an error under `harfanglab`; an integer is not reported ([opentidehq/opentide#4220](https://github.com/opentidehq/opentide/issues/4220)). Fixture `fixtures/languages/sigma/invalid/sigma_comparison_decimal.harfanglab.sigma`.
+- Additive and draft, so the file keeps its name and the schema id stays null.
+
+## deployment-state 1.23
+
+- Erratum, [inflight id record](specs/deployment-state.md#inflight-id-record): a record holding only `displaced` or `duplicates` entries is valid (`platforms` and `changes` stay required but may be empty objects), which a fold leaves after moving the record's last binding into the shard; a record holding none of the three is deleted. `schemas/inflight.deployment.1.0.schema.json` now requires a non-empty `platforms`, `displaced`, or `duplicates` and still refuses empty `displaced`/`duplicates` maps and per-platform maps. New fixtures: a displaced-only valid record and `invalid/all-empty.json`. Schema id unchanged (`inflight.deployment::1.0`): no released opentide uses it yet. Found in the review of [opentidehq/opentide#4270](https://github.com/opentidehq/opentide/issues/4270).
+
+## deployment-state 1.22
+
+- Erratum, deploy decisions row 3b ([specs/deployment-state.md](specs/deployment-state.md#deploy-decisions)): a binding whose remote rule is gone and whose marker lookup finds no match is removed. `DELETION` counts as deleted; `DISABLEMENT` warns `external_id_missing`. A run that persists state removes it from the shard; a run that cannot removes a record binding and, under row 3c, leaves a shard binding on a tenant that accepts `RELEASE` untouched. 1.21 could be read as keeping the stale binding forever.
+
+## deployment-state 1.21
+
+- Pull-request staging on every platform ([RFC 0041](rfcs/0041-pull-request-staging.md), draft; [specifications#234](https://github.com/opentidehq/specifications/issues/234); [opentidehq/opentide#4228](https://github.com/opentidehq/opentide/issues/4228), [#4229](https://github.com/opentidehq/opentide/issues/4229)). New requirement: every platform deploys to a staging tenant from a pull or merge request (create, update, disable, delete). [Adoption](specs/deployment-state.md#adoption): a rule with no binding is looked up on the tenant by its opentide marker before a create, in every run; one match is adopted (`<platform>_rule_adopted`), several fail (`<platform>_rule_duplicated`), a failed lookup fails and never falls through to a create (`<platform>_rule_lookup_failed`). Deploy decisions rows 3b, 4, 4a, 7, 7b; `deployment_state_unpersisted` (row 6) remains only for a platform that does not adopt (a deployer plugin). [Inflight id record](specs/deployment-state.md#inflight-id-record) `.opentide/inflight/deployment/<uuid>.json` (`inflight.deployment::1.0`): the shard format plus the changes holding each binding, published by the staging job (CI requirement 9), read after the shard, folded into the shard by the production job, and used by `opentide deploy retire-staging` (`staging_cleanup`, CI requirement 10) to delete a closed, unmerged change's staging copy; the six platforms without vendor ids are recorded by their derived address for that cleanup. Name-keyed records for Sysdig Falco definitions and Splunk macros. New JSON Schema `schemas/inflight.deployment.1.0.schema.json`; fixtures `fixtures/inflight/deployment/`, checked by `scripts/inflight_deployment_fixtures.py`. Shards unchanged; schema id unchanged. Review round: retire never folds; fold covers every record; a different shard id is displaced into the record's `duplicates`, which `staging_cleanup` deletes; second review round: the shard is the state of the tenants production deploys and the record the state of the tenants only `PREVIEW` reaches, so change items carry `merged: true` (set by the fold), only a binding a merged change held on a tenant that accepts `RELEASE` is folded, a `PREVIEW`-only tenant's bindings stay in the record, change lists are never empty, retire deletes every binding no open or merged change holds after an ownership check (whatever the default branch holds), the scheduled `staging_cleanup` sweeps every record, and lookups exclude ids under `duplicates`; production reads the name-keyed records for ownership; row 3c only on tenants that accept `RELEASE`; third review round: retire never deletes what the default-branch tip deploys on a tenant that accepts `RELEASE`, a failed ownership check leaves the rule (`staging_retired`, left), the record gains `displaced` (shard bindings the fold displaced, retired without the marker requirement), a version-merged binding never displaces without the forge, production writes name-keyed entries it bound into the state file, and `staging_cleanup` holds the staging lock; row 3b in every run; row 3c: a run that cannot persist state never deletes, unbinds or replaces a shard binding (`deployment_state_shard_kept`); one exact match rule (case as written, last description line, candidates bound to another rule excluded); listings end on the API's end marker; [Concurrency](specs/deployment-state.md#concurrency) and [Forks](specs/deployment-state.md#forks-and-the-jobs-write-access) (`staging_record_unpublished`, `pull_request_target` forbidden); `.opentide/inflight/` MUST be committed (`inflight_record_ignored`). Name-keyed records get schema ids `sysdig.falco.inflight::1.0` and `splunk.macros.inflight::1.0`, JSON Schemas, fixtures, and `scripts/inflight_name_keyed_fixtures.py`.
+
+## workspace 1.18, deployment 1.15, drift 1.16
+
+- [workspace](specs/workspace.md#inflight-id-records): inflight id records beside the shards; `deploy_staging` publishes them; new `staging_cleanup` job. [deployment](specs/deployment.md): creates look up by marker first; staging tenants take creates on every platform. [drift](specs/drift.md): on a `PREVIEW`-only tenant a record binding counts after the shard; `ci_cannot_create` only for a platform that does not adopt ([RFC 0041](rfcs/0041-pull-request-staging.md)).
+
+## Pull-request staging in the platform specs
+
+- A "Pull-request staging" section (marker, listing call and cost, adoption codes, record, delete call on close, what was not verified) in [sentinel-one-1.0](specs/platforms/sentinel-one-1.0.md#pull-request-staging) 1.6 (new marker: description line `opentide: <uuid>`, a full cursor listing of 100 per page; `description__contains` only once verified), [crowdstrike-1.0](specs/platforms/crowdstrike-1.0.md#pull-request-staging) 1.5 (new marker: description line; the ids query and entities read), [bitdefender-1.0](specs/platforms/bitdefender-1.0.md#pull-request-staging) 1.7 (the existing `opentide:<uuid>` tag), [google-secops-1.0](specs/platforms/google-secops-1.0.md#pull-request-staging) 1.7 (the existing `opentide_uuid` meta entry), [datadog-1.0](specs/platforms/datadog-1.0.md#pull-request-staging) 1.6 (tag `opentide_uuid:<uuid>`, the create-confirmed listing), [exabeam-1.0](specs/platforms/exabeam-1.0.md#pull-request-staging) 1.3 (description line), [graylog-1.0](specs/platforms/graylog-1.0.md#pull-request-staging) 1.7 (tag on 7.2; new description paragraph on 6.3 to 7.1, which changes those create goldens), [sysdig-1.1](specs/platforms/sysdig-1.1.md#pull-request-staging) 1.20 (new marker: tag `opentide_uuid:<uuid>`, listed by name; the create and update goldens gain it; a tuning is never adopted), [sysdig-falco-1.0](specs/platforms/sysdig-falco-1.0.md#pull-request-staging) 1.1 and [splunk-macros-1.0](specs/platforms/splunk-macros-1.0.md#pull-request-staging) 1.1 (by key, only entries the state or inflight record already owns) ([RFC 0041](rfcs/0041-pull-request-staging.md)). The rules that deploy never lists or rediscovers are replaced by the exact lookup by marker. A listing that reaches its page cap fails the lookup; server-side filters are optional and only where verified. Falco definitions and Splunk macros state the fork limitation: a rerun without a published record is `*_name_taken` on its own entry. Review round: listings end on the API's end marker or total; Graylog puts its tag first (the 7.2 goldens change), drops `query=tags:opentide`, and accepts the description marker on 7.2; Google SecOps lists archived rules and retire deletes; Exabeam states its unpaged-listing risk; Sysdig's rename in a pull request leaves the shard's rule.
+
+## platform-sentinel 1.6
+
+- Pull-request staging ([RFC 0041](rfcs/0041-pull-request-staging.md), [opentidehq/opentide#4228](https://github.com/opentidehq/opentide/issues/4228)): a new "Pull-request staging" section. The address is derived from the rule, so there is no lookup; a pull or merge request run records it in the inflight id record, and `opentide deploy retire-staging` deletes a closed change's staging copy, only after an ownership check (the id equals the rule uuid and the rule is `Scheduled` or `NRT`; weak, stated). Schema id unchanged.
+
+## platform-microsoft-defender 1.9
+
+- Pull-request staging ([RFC 0041](rfcs/0041-pull-request-staging.md), [opentidehq/opentide#4228](https://github.com/opentidehq/opentide/issues/4228)): a new "Pull-request staging" section. The address is derived from the rule, so there is no lookup; a pull or merge request run records it in the inflight id record, and `opentide deploy retire-staging` deletes a closed change's staging copy, only after an ownership check (the id is `opentide-` and the rule uuid). Schema id unchanged.
+
+## platform-splunk 1.6
+
+- Pull-request staging ([RFC 0041](rfcs/0041-pull-request-staging.md), [opentidehq/opentide#4228](https://github.com/opentidehq/opentide/issues/4228)): a new "Pull-request staging" section. The address is derived from the rule, so there is no lookup; a pull or merge request run records it in the inflight id record, and `opentide deploy retire-staging` deletes a closed change's staging copy, only after an ownership check (the saved search's last description line is `opentide rule <uuid>`; a same-named search without it is never deleted). Schema id unchanged.
+
+## platform-harfanglab 1.11
+
+- Pull-request staging ([RFC 0041](rfcs/0041-pull-request-staging.md), [opentidehq/opentide#4228](https://github.com/opentidehq/opentide/issues/4228)): a new "Pull-request staging" section. The address is derived from the rule, so there is no lookup; a pull or merge request run records it in the inflight id record, and `opentide deploy retire-staging` deletes a closed change's staging copy, only after an ownership check (the rule's source is the tenant's `source_id`). Schema id unchanged.
+
+## platform-carbon-black-cloud 1.6
+
+- Pull-request staging ([RFC 0041](rfcs/0041-pull-request-staging.md), [opentidehq/opentide#4228](https://github.com/opentidehq/opentide/issues/4228)): a new "Pull-request staging" section. The address is derived from the rule, so there is no lookup; a pull or merge request run records it in the inflight id record, and `opentide deploy retire-staging` deletes a closed change's staging copy, only after an ownership check (the report holds exactly the rule's one IOC). Schema id unchanged.
+
+## platform-elastic 1.8
+
+- Pull-request staging ([RFC 0041](rfcs/0041-pull-request-staging.md), [opentidehq/opentide#4228](https://github.com/opentidehq/opentide/issues/4228)): a new "Pull-request staging" section. The address is derived from the rule, so there is no lookup; a pull or merge request run records it in the inflight id record, and `opentide deploy retire-staging` deletes a closed change's staging copy, only after an ownership check (the `rule_id`, a whole `opentide` tag, and not a prebuilt rule). Schema id unchanged.
+
+## validation 1.37
+
+- The S1QL OCSF hint `s1ql_ocsf_field` joins [language diagnostics](specs/validation.md#language-diagnostics) ([s1ql-1.2](specs/languages/s1ql-1.0.md), [opentidehq/opentide#4141](https://github.com/opentidehq/opentide/issues/4141)). It is a hint: it never fails a run. No constraint code is added.
+
+## s1ql 1.2
+
+- An OCSF path hint, [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) ([opentidehq/opentide#4141](https://github.com/opentidehq/opentide/issues/4141), part of [opentidehq/opentide#4128](https://github.com/opentidehq/opentide/issues/4128)): `s1ql_ocsf_field` (26 stable `s1ql_*` diagnostics), a hint for a field path of two or more segments whose first segment begins no catalogued name, that the Open Cybersecurity Schema Framework does not resolve, and in which one edit to the first unknown segment (two for names of 16 characters or longer) gives a path it resolves, which is suggested (`actor.usr.name` suggests `actor.user.name`). SentinelOne's data lake stores OCSF attributes at the event's root next to its own and third-party fields, so only a near miss is reported; a path OCSF resolves is never `s1ql_field_near_miss`. A new catalogue, the OCSF 1.10 schema (Apache-2.0): the core and the platform extensions (Linux, Windows, macOS); a vendor's extension is not read. Additive, so the file keeps its name and the schema id stays null.
+
+## validation 1.36
+
+- The S1QL near-miss hint `s1ql_field_near_miss` joins [language diagnostics](specs/validation.md#language-diagnostics) ([s1ql-1.1](specs/languages/s1ql-1.0.md), [opentidehq/opentide#4133](https://github.com/opentidehq/opentide/issues/4133)). It is a hint: it never fails a run. No constraint code is added.
+
+## s1ql 1.1
+
+- A near-miss field hint, [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) ([opentidehq/opentide#4133](https://github.com/opentidehq/opentide/issues/4133), part of [opentidehq/opentide#4128](https://github.com/opentidehq/opentide/issues/4128)): the one exception to "an unknown field MUST NOT be a diagnostic" is `s1ql_field_near_miss` (25 stable `s1ql_*` diagnostics), a hint for a field that is not catalogued and is one edit (two for names of 16 characters or longer) from a catalogued field, with the catalogued name suggested; when the name's first segment begins a catalogued name, only the names under that segment are compared (`osSrc.process.pid` is not a near miss of `src.process.pid`). It is never an error or a warning; an unknown field that is not a near miss still gets no finding. Additive, so the file keeps its name and the schema id stays null.
+
+## language-sigma 1.0
+
+- New language spec (draft), [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) ([RFC 0036](rfcs/0036-sigma-language.md), draft; [opentidehq/opentide#1561](https://github.com/opentidehq/opentide/issues/1561)): the Sigma language (id `sigma`, `.sigma` files), with the detection rules, correlation rules, and filters of Sigma specification 2.1.0, the YAML subset, the condition grammar and its precedence, the `standard` and `harfanglab` dialects, 17 stable `sigma_*` diagnostics (10 errors, four with a warning form; `sigma_aggregation`, an error under `standard` and a warning under `harfanglab`; 2 warnings; 2 codes that are hints under `standard` and warnings under `harfanglab`; 2 hints), highlighting on the existing HighlightSpec captures, and the attribute, modifier, taxonomy, and HarfangLab catalogues. pySigma 2.x is the conformance oracle: it loads a rule exactly when the engine reports no error. Conformance files under `fixtures/languages/sigma/`, checked by `scripts/test_language_sigma.py`.
+
+## platform-harfanglab 1.10
+
+- Sigma is checked offline under [sigma-1.0](specs/languages/sigma-1.0.md)'s `harfanglab` dialect ([RFC 0036](rfcs/0036-sigma-language.md), draft), answering the Sigma questions of [specifications#68](https://github.com/opentidehq/specifications/issues/68): Sigma specification 2.1.0; HarfangLab's [21 modifiers](specs/platforms/harfanglab-1.0.md#modifiers), with a specification modifier outside the list a warning; the 55 (product, category) pairs and their fields in the [catalogue](specs/platforms/harfanglab-1.0.md#sigma-catalogue); a selection is one AND map, entries with the same `name` merge, and a repeated field with the same modifiers is `sigma_duplicate_key`.
+- [The assembled document](specs/platforms/harfanglab-1.0.md#the-assembled-document) and [where each diagnostic is reported](specs/platforms/harfanglab-1.0.md#where-a-diagnostic-is-reported) on the block's fields. The "Sigma: not checked" row of the validation table is replaced. The YARA questions of #68 are unchanged. Schema id unchanged.
+
+## platforms 1.26
+
+- HarfangLab Sigma is checked offline against the Sigma language under its `harfanglab` dialect; the footnote, the `--live` note, and the static-validation bar no longer say Sigma is not checked. `can_validate` stays `false`.
+
+## validation 1.35
+
+- The Sigma language's diagnostics join [language diagnostics](specs/validation.md#language-diagnostics) ([sigma-1.0](specs/languages/sigma-1.0.md)); a HarfangLab `sigma` block is checked offline under the `harfanglab` dialect. No constraint code is added.
+
+## s1ql 1.0
+
+- New language spec, [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) ([RFC 0035](rfcs/0035-sentinelone-s1ql-language.md), [specifications#67](https://github.com/opentidehq/specifications/issues/67)), recording what opentide 1.5.0 implements ([opentide#1562](https://github.com/opentidehq/opentide/issues/1562)): S1QL 2.0, the language of a SentinelOne STAR rule body (language id `s1ql`, `.s1ql` files); one `rule` profile; the grammar (implicit AND, word operators with `:matchcase` and `:anycase`, list operands, `any()` and `all()`, `$"regex"`, triple-quoted and raw strings, `[*]`); 24 stable `s1ql_*` diagnostics, each with SentinelOne's evidence (a rule of `pq_lint.py`, a live regression case, or a reference section); highlighting on the existing HighlightSpec captures; catalogues that never make a finding for an unknown field; and `pq_lint.py` at SentinelOne's commit `f2bad1ab5a88` (AGPL-3.0, fetched at run time, never shipped) as the oracle.
+
+## sentinel-one 1.5
+
+- The rule queries (`condition.single_event.query`, `condition.correlation.sub_queries[].query`) are [S1QL 2.0](specs/languages/s1ql-1.0.md), as the STAR body deployed with `queryLang: "2.0"`. S1QL 1.0 is not allowed and there is no `query_lang` field. A new [Query validation](specs/platforms/sentinel-one-1.0.md#query-validation) section names STAR rule creation as the authority and the `--live` PowerQuery run as an approximation, with what the run misses (shortcut fields and pipes, which STAR refuses; the correlation limits). A `system: sentinel_one` hunt is PowerQuery. The two examples and the fixtures (`fixtures/platforms/sentinel-one.yaml`, the two `rule-with-rule-id` fixtures, the two drift `reverse/` queries) move from S1QL 1.0 (`EventType = "Process Creation" AND TgtProcName Contains "cmd.exe"`) to 2.0 (`event.type = 'Process Creation' AND tgt.process.name contains 'cmd.exe'`) ([RFC 0035](rfcs/0035-sentinelone-s1ql-language.md), [specifications#67](https://github.com/opentidehq/specifications/issues/67)). Schema id unchanged.
+
+## validation 1.34
+
+- SentinelOne rule queries are checked offline against S1QL 2.0 (`s1ql_*` diagnostics, `.s1ql` files); the offline list and the `--live` row say so. A `system: sentinel_one` hunt is PowerQuery and is not checked offline in opentide 1.5.0, and MUST NOT be reported as checked ([RFC 0035](rfcs/0035-sentinelone-s1ql-language.md)).
+
+## rule 1.1
+
+- History row, `schema_id` unchanged: a `searches[]` entry with `system: sentinel_one` is PowerQuery, the language of `opentide query --platform sentinel_one`, not checked offline in opentide 1.5.0 ([RFC 0035](rfcs/0035-sentinelone-s1ql-language.md)).
+
+## rule 1.0
+
+- History row, `schema_id` unchanged: the same clarification.
+
+## platforms 1.25
+
+- The SentinelOne row's detection language is S1QL 2.0, with a note that the `--live` PowerQuery run approximates STAR rule creation and that the analysis engine checks rule queries offline.
 
 ## validation 1.33
 
@@ -24,7 +488,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## threat 1.1
 
-- **Chaining relations are scoped: `<stage>::<relation>`, canonical `sequence::precedes`.** The project owner settled it ([opentide#4073](https://github.com/opentidehq/opentide/issues/4073), [specifications#219](https://github.com/opentidehq/specifications/pull/219)): `prefix::verb` is the one model of a staged vocabulary, as [format](specs/vocabularies/format.md#staged-vocabularies) says. [RFC 0009](rfcs/0009-machine-readable-vocabulary-contract.md) is amended: `chaining_relations` sets `scoped = true` with `actors`, `signal.entities` and `surface`, and no longer leaves `threat.chaining` bare. Because relation names are unique across stages, an implementation MAY also accept the bare relation as a shorthand; the scoped form is the canonical and suggested one.
+- **Chaining relations are scoped: `<stage>::<relation>`, canonical `sequence::precedes`.** The project owner settled it ([opentide#4073](https://github.com/opentidehq/opentide/issues/4073), [specifications#219](https://github.com/opentidehq/specifications/pull/219)): `prefix::verb` is the one model of a staged vocabulary, as [format](specs/vocabularies/format.md#scoped-vocabularies) says. [RFC 0009](rfcs/0009-machine-readable-vocabulary-contract.md) is amended: `chaining_relations` sets `scoped = true` with `actors`, `signal.entities` and `surface`, and no longer leaves `threat.chaining` bare. Because relation names are unique across stages, an implementation MAY also accept the bare relation as a shorthand; the scoped form is the canonical and suggested one.
 - **`preceeds` was a misspelling; the relation is `precedes`.** `vocabularies/chaining_relations.vocab.toml`: `precedes` is a new key at `version = "2.0"` and `preceeds` gets `removed = "2.0"` ([RFC 0003](rfcs/0003-per-key-vocabulary-versioning.md): a rename is a major contract). `chaining_relations::1.0` is unchanged; `chaining_relations::2.0` has `precedes` and not `preceeds`. "occuring" is "occurring" in the descriptions.
 - **[threat-1.1](specs/objects/threat-1.1.md) is a new schema revision** (`threat::1.1`): the same object as `threat::1.0` with `threat.chaining` pinned to `chaining_relations::2.0` in `schemas/pins/threat.toml`; every other pin is equal. A published revision's pin never moves, so `threat::1.0` keeps `chaining_relations::1.0` and stays normative. Implementations SHOULD keep accepting `preceeds` and `sequence::preceeds` on `threat::1.0` with a deprecation warning that names `sequence::precedes`, so workspaces written against 1.0 keep validating; on `threat::1.1` they are reported with that replacement.
 - `scripts/object_fixtures.py` checks `threat.chaining` against the contract the schema pins (`chaining_relation_unknown`); new fixtures `valid/threat-1.1.yaml`, `valid/threat-chaining-bare.yaml`, `valid/threat-chaining-preceeds-1.0.yaml`, `invalid/threat-chaining-preceeds-1.1.yaml`, `invalid/threat-chaining-wrong-stage.yaml`.
@@ -425,6 +889,7 @@ Clarifications found by the implementation review of opentide#3687 (the simulato
 ## validation 1.28
 
 - Validation checks `backtest.toml` and reports the `backtest_*` codes.
+
 ## drift 1.6
 
 - Read-back conformance fixtures for every platform with a read-back are in `fixtures/drift/<platform>/` (synthetic, copied from opentide at a named commit, with the three Sysdig kinds).

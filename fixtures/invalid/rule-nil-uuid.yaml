@@ -1,0 +1,11 @@
+name: Rule With Nil UUID
+
+metadata:
+  uuid: "00000000-0000-0000-0000-000000000000"
+  schema: rule::1.0
+  version: 1
+  created: "2026-01-01"
+  modified: "2026-01-02"
+  tlp: clear
+
+description: metadata.uuid is never the nil UUID.

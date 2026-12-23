@@ -41,6 +41,7 @@ EXPECTED_INVALID = {
     "column-missing-type.toml": "missing_field",
     "column-unknown-key.toml": "unknown_key",
     "columns-not-a-table.toml": "columns_not_a_table",
+    "columns-carbon-black-cloud.toml": "columns_unsupported_system",
     "columns-unsupported-system.toml": "columns_unsupported_system",
     "unknown-asset.toml": "asset_unknown",
     "unknown-top-level.toml": "unknown_key",

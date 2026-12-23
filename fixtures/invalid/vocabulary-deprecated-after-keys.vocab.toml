@@ -1,0 +1,13 @@
+# [deprecated] after [[keys]]: a reader that takes the keys item by item does not see it.
+name = "Deprecated after the keys"
+field = "vocabulary-deprecated-after-keys"
+key = "name"
+
+[[keys]]
+name = "Low"
+version = "1.0"
+
+[deprecated]
+since = "2026-10-13"
+sunset = "2027-04-13"
+reason = "Replaced."

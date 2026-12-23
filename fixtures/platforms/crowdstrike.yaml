@@ -7,7 +7,7 @@ metadata:
   modified: "2026-01-02"
   tlp: clear
 description: |
-  CrowdStrike correlation rule. Query syntax is not validated.
+  CrowdStrike correlation rule. The query is CQL, checked offline.
 status: STAGING
 severity: High
 response:
@@ -18,7 +18,7 @@ configurations:
     schema: platform::crowdstrike::1.0
     status: STAGING
     query: |
-      event_simpleName=ProcessRollup2 FileName=cmd.exe
+      #event_simpleName=ProcessRollup2 FileName=cmd.exe
     details:
       trigger: summary
       outcome: detection

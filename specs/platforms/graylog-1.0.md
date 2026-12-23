@@ -1,6 +1,6 @@
 ---
 spec: platform-graylog
-version: "1.6"
+version: "1.9"
 schema_id: platform::graylog::1.0
 status: normative
 supersedes: null
@@ -36,7 +36,7 @@ Deploy:
 - Graylog is state-backed. Deploy MUST follow the [deploy decisions](../deployment-state.md#deploy-decisions) of deployment state and store the event definition id under `platforms.graylog.<tenant>`, lower-case, matching `^[0-9a-f]{24}$`.
 - Deploy MUST read the server version (`GET /api/`, the API root, which Graylog answers without a permission) once per tenant per run, before any write, and MUST build every request body for that version ([Versions](#versions)). A body MUST NOT carry a property the version does not define: Graylog 6.3 accepts an unknown property on create and silently drops it.
 - Deploy MUST NOT send `id` on create. Graylog echoes a client id and stores nothing.
-- Deploy MUST NOT find a definition by listing (`GET /api/events/definitions/paginated`), by title, or by tag.
+- Deploy MUST find a definition only by its [opentide marker](#pull-request-staging), and only for a rule with no binding. It MUST NOT find one by title, by title similarity, or by any other tag or text.
 - Deploy MUST NOT create a definition unless the returned id can be kept (`deployment_state_ignored`, `deployment_state_unpersisted`).
 - Before every create and every update other than a `DISABLEMENT`, deploy MUST send the query to `POST /api/search/validate` and MUST NOT save a definition whose query Graylog reports as `ERROR`. Graylog stores an unparseable query without complaint. A `DISABLEMENT` skips the check: an unscheduled definition never runs its query, and a rule MUST stay disableable after Graylog starts refusing it.
 - Every `PUT` MUST carry `?schedule=true` or `?schedule=false`. Without it, Graylog re-enables a disabled definition.
@@ -254,7 +254,7 @@ A server below 6.3.12, 7.0.16, or 7.1.12 is affected by the access-token revocat
 | Graylog field | Derivation |
 |---------------|------------|
 | `title` | The shared `name`, else the opentide rule `name` |
-| `description` | The opentide `description`, whitespace runs collapsed to one space, trimmed. Before 7.2, when the rule has ATT&CK ids, `\n\nATT&CK: ` and the ids joined by `, ` follow ([ATT&CK](#attck)). |
+| `description` | The opentide `description`, whitespace runs collapsed to one space, trimmed. Before 7.2, when the rule has ATT&CK ids, `\n\nATT&CK: ` and the ids joined by `, ` follow ([ATT&CK](#attck)). Before 7.2, `\n\nopentide: ` and the rule's lowercase `metadata.uuid` always follow last, the [marker](#pull-request-staging) of a version that has no tags. |
 
 ### Priority
 
@@ -273,12 +273,12 @@ A server below 6.3.12, 7.0.16, or 7.1.12 is affected by the access-token revocat
 
 On Graylog 7.2 and later, deploy sends the union, in this order and without duplicates:
 
-1. the block `tags`;
-2. `opentide`;
-3. `opentide.<metadata.uuid>`;
+1. the marker `opentide.<metadata.uuid>`;
+2. the block `tags`;
+3. `opentide`;
 4. the tenant `tags`.
 
-Each tag is lower-cased. Any character outside `[a-z0-9_.-]` is replaced by `-`, and the tag is cut at 128 characters. A tag that is empty after that is dropped. At most 64 tags are sent, in that order. The `opentide.<uuid>` tag is for analysts and audits; deploy never uses it to find a definition.
+Each tag is lower-cased. Any character outside `[a-z0-9_.-]` is replaced by `-`, and the tag is cut at 128 characters. A tag that is empty after that is dropped. At most 64 tags are sent, in that order. The marker is first so that the cut at 64 can never drop it. The `opentide.<uuid>` tag is the [marker](#pull-request-staging) deploy finds a rule's definition by when the rule has no binding, and it is for analysts and audits.
 
 ### ATT&CK
 
@@ -327,9 +327,9 @@ soc-slack = "65f0c0ffee0123456789abcf"
 | `tags` | string or list[string] | no | `[]` | Tags added to every definition on this tenant (7.2+) |
 | `ssl` | bool | yes | — | Shared tenant setup (TLS verification) |
 
-A tenant with an unknown setup key, a literal `token`, or an id that is not 24 hex fails configuration load. The token's user needs `eventdefinitions:create`, `eventdefinitions:read`, `eventdefinitions:edit`, and `eventdefinitions:delete`, and `streams:read` on every stream a definition names. Nothing else is needed: neither the version read nor the pre-write reads below ask for `system:read`, and a token without it deploys. `eventnotifications:read` is optional: with it deploy refuses a notification id Graylog does not hold, and without it deploy warns `graylog_notification_unchecked` for each rule that names a notification and goes on.
+A tenant with an unknown setup key, a literal `token`, or an id that is not 24 hex fails configuration load. The token's user needs `eventdefinitions:create`, `eventdefinitions:read`, `eventdefinitions:edit`, and `eventdefinitions:delete`, and `streams:read` on every stream a definition names. `eventdefinitions:read` MUST be held on every definition, not only on those the user made or was given. Nothing else is needed: neither the version read nor the pre-write reads below ask for `system:read`, and a token without it deploys. `eventnotifications:read` is optional: with it deploy refuses a notification id Graylog does not hold, and without it deploy warns `graylog_notification_unchecked` for each rule that names a notification and goes on.
 
-**Tenant check.** `opentide doctor --live` reads one event definition, `GET /api/events/definitions/paginated?page=1&per_page=1` (`eventdefinitions:read`, which every deploying token has). It does not use the API root: Graylog does not authenticate a request to it, so the root answers a wrong token as well. `401` (a wrong token) and `403` (a token without the permission) fail the check (`authentication_failed`). The paginated list is a doctor probe only: deploy never finds a definition by listing.
+**Tenant check.** `opentide doctor --live` reads an event definition that no tenant has, `GET /api/events/definitions/000000000000000000000000`, and passes only on Graylog's own `404` (`Event definition <000000000000000000000000> doesn't exist`), which shows a token that reads every definition ([the permission read](#pull-request-staging)). `401` (a wrong token) and `403` (a token that may not read every definition) fail the check (`authentication_failed`); any other answer, a `2xx` or another `404` included, is `tenant_refused`. It does not use the API root: Graylog does not authenticate a request to it, so the root answers a wrong token as well. It does not use the definitions listing: that answers `200` to a token that may read none. A token used only for queries or backtests fails the check too. Deploy lists the paginated definitions only for the [lookup of a rule with no binding](#pull-request-staging).
 
 ### Deploy
 
@@ -379,21 +379,21 @@ POST /api/search/validate
 **Before every update and every `DISABLEMENT`** (both are a `PUT`), deploy reads the definition, `GET /api/events/definitions/{id}`, and checks its `_scope` ([opentide#4051](https://github.com/opentidehq/opentide/pull/4051)):
 
 - A `_scope` other than `DEFAULT` is refused with `graylog_definition_immutable`, and nothing is sent. A definition with no `_scope` is the default's. Graylog 6.3 would accept the update, and 7.x refuses it, so the read keeps the two the same.
-- Graylog's own `404` `Event definition <id> doesn't exist` is a definition Graylog no longer holds: deploy creates it again, as for a `PUT` that answers 404 (`graylog_definition_recreated`; under `DISABLEMENT`, nothing is created, as below). Any other failed read fails the rule, with nothing written.
+- Graylog's own `404` `Event definition <id> doesn't exist` is a definition Graylog no longer holds: deploy looks it up by its marker, then adopts the one found or creates it again, as for a `PUT` that answers 404 (`graylog_definition_recreated`; under `DISABLEMENT`, nothing is created, as below). Any other failed read fails the rule, with nothing written.
 
 | Block status strategy | Binding in deployment state | Graylog calls |
 |-----------------------|-----------------------------|---------------|
-| `PREVIEW`, `RELEASE`, `UNIVERSAL` | none | `POST /api/events/definitions?schedule=true` with the create body for the version. The returned `id` is recorded at once. |
+| `PREVIEW`, `RELEASE`, `UNIVERSAL` | none | The [lookup by marker](#pull-request-staging): none found, `POST /api/events/definitions?schedule=true` with the create body for the version, and the returned `id` is recorded at once; one found, the definition is adopted and handled as the row below. |
 | `PREVIEW`, `RELEASE`, `UNIVERSAL` | present | `GET /api/events/definitions/{id}` (the scope read), then `PUT /api/events/definitions/{id}?schedule=true` with the whole definition and its `id` |
 | `DISABLEMENT` | present | `GET /api/events/definitions/{id}` (the scope read), then `PUT /api/events/definitions/{id}?schedule=false`, as above |
 | `DELETION` | present | `GET /api/events/definitions/{id}` first: Graylog answers 204 to the `DELETE` of an id it does not have, so only the read tells a definition gone from one deleted. Held (2xx): `DELETE /api/events/definitions/{id}`, and any 2xx removes the binding. A `404` whose JSON `message` is `Event definition <id> doesn't exist` (compared without regard to case): no `DELETE`, the binding is removed, and the rule is `skipped`, already gone ([deployment](../deployment.md)). Any other failed read (another `404`, such as a route's that quotes the id; those words under another status; a `403`; a `5xx`) fails the rule, sends no `DELETE`, and keeps the binding. |
-| `DISABLEMENT`, `DELETION` | none | `external_id_missing` (warning), no call |
+| `DISABLEMENT`, `DELETION` | none | The [lookup by marker](#pull-request-staging): one found, handled as the rows above, the id recorded; none found, `external_id_missing` (warning) and no write |
 
 Deploy never reads `state` from a create response: it may say `DISABLED` while the definition is scheduled.
 
 | Situation | Behaviour |
 |-----------|-----------|
-| A `PUT` answers 404 | Create the definition again and replace the binding, with `graylog_definition_recreated` (warning). Under `DISABLEMENT`, create nothing, remove the binding, and warn `graylog_definition_missing`. |
+| A `PUT` answers 404 | Look the definition up by its [marker](#pull-request-staging), in every run. Create it again when none is found, or adopt the one found, and replace the binding, with `graylog_definition_recreated` (warning). Under `DISABLEMENT`, create nothing, remove the binding, and warn `graylog_definition_missing`. |
 | A `_scope` other than `DEFAULT` on the read before an update or a `DISABLEMENT` | `graylog_definition_immutable`, before anything is sent |
 | "Immutable entity cannot be modified", "Entity scope cannot be modified." (Graylog 7.x answers it as HTTP 500) or "Non-deletable entity cannot be deleted" | `graylog_definition_immutable`. Deploy never changes a scope. |
 | A `DELETE` refused because another definition depends on this one | `graylog_definition_in_use`, naming the dependants |
@@ -402,12 +402,75 @@ Deploy never reads `state` from a create response: it may say `DISABLED` while t
 | A notification read before a create or an update answers `403`, a `404` that is not that message, or a `5xx` | `graylog_notification_unchecked` (warning), naming the id and the status: the deploy goes on, and Graylog does not check the id |
 | 401 | `graylog_tenant_unauthorized`: the tenant stops |
 | 403 | `graylog_forbidden`: the rule fails, most often for want of `streams:read` |
+| The lookup by marker finds exactly one definition | `graylog_rule_adopted` (log record at WARNING). No `deployment_warning` is raised. |
+| The lookup finds several | `graylog_rule_duplicated` (error): the rule fails, every id is named, nothing is written |
+| The lookup fails | `graylog_rule_lookup_failed` (error): the rule fails, nothing is written, and no create follows |
 | A stream or notification alias the tenant does not define | `graylog_alias_unknown`, before any call for that rule |
-| A create gets no answer (timeout, connection reset) | `graylog_create_unconfirmed`. Not retried: titles are not unique, so a retry may create a second definition. The failure names the title (and, on 7.2, the `opentide.<uuid>` tag). |
+| A create gets no answer (timeout, connection reset) | `graylog_create_unconfirmed`. Not retried in the run: titles are not unique, so a retry may create a second definition. The failure names the title and the marker, and says that a rerun adopts the definition if Graylog kept it ([Pull-request staging](#pull-request-staging)). |
 | `GET /api/` reports a version below 6.3, or no version | `graylog_version_unsupported`: the tenant stops |
 | Any request other than a create gets no answer | `graylog_tenant_unreachable`: the tenant stops |
 | A create answers 2xx without an `id` | `graylog_create_unconfirmed`, as above |
 | Any other non-2xx answer | `graylog_request_failed`, with the status and Graylog's message: the rule fails |
+
+### Pull-request staging
+
+A rule with no binding for the tenant is looked up on the tenant by its **marker** before anything is written, in every run: local, production, and pull or merge request ([deployment-state.md](../deployment-state.md#deploy-decisions)). The lookup is made only when there is no binding in the deployment shard, or, in a run that cannot persist state, in the inflight id record. A pull or merge request run therefore never creates a second copy of a definition it created earlier.
+
+**The marker.** The rule's lowercase canonical `metadata.uuid`, in the field the version has:
+
+| Server version | Field | Value | Request body |
+|----------------|-------|-------|--------------|
+| 7.2.x and later | the tag | `opentide.<metadata.uuid>`, the [tag deploy already sends](#tags), first in the list | unchanged |
+| 6.3.x, 7.0.x, 7.1.x | the last paragraph of `description` | `opentide: <metadata.uuid>` after `\n\n` | the create bodies of these versions change, and every later update of a definition on them sends it |
+
+Graylog before 7.2 has no tags (Graylog drops them, V2 of [RFC 0017](../../rfcs/0017-graylog-platform.md)), so the description is the only field a version below 7.2 holds that deploy controls. The request goldens of those versions (6.3, 7.0, 7.1) carry the line, and the goldens of 7.2 do not change. A definition that a version below 7.2 holds without the line (created before this version of the spec) is found only through its binding. An update of it adds the line.
+
+**Either marker on 7.2 and later.** A definition written on 6.3 to 7.1 holds the description line, and it keeps that line when Graylog is upgraded to 7.2. Deploy on 7.2 and later therefore accepts either marker for a rule: the tag `opentide.<uuid>`, or the last paragraph of the description, `opentide: <uuid>`. An update on 7.2 and later sends the tag, and leaves the description as the opentide `description` field says (the line is not written again), so the first update of an upgraded definition gives it the tag. One definition that holds both is one candidate. When the tag is on one definition and the description line is on another, they are two candidates, and the lookup is `graylog_rule_duplicated`: neither is preferred.
+
+**The listing.**
+
+| Item | Value |
+|------|-------|
+| Method and path | `GET /api/events/definitions/paginated` |
+| Filter | none, on every version. `query=tags:opentide` (V18 of [RFC 0017](../../rfcs/0017-graylog-platform.md)) would hide a definition that holds only the description marker, which is every definition written before an upgrade to 7.2. The listing is one cached read per run, so the filter would save pages, not requests, and the unfiltered listing is the simplest rule that cannot miss a candidate |
+| Answer | the page's definitions are the list `elements`, and the tenant's number of definitions is `pagination.total`. The `total` at the top of the answer MUST NOT be read: Graylog 6.3.5 answers `0` there whatever the tenant holds (7.2.2 repeats `pagination.total`). `event_definitions` is the list of another call, `GET /api/events/definitions` |
+| Paging | `page` from 1, `per_page=100`. Deploy stops on Graylog's own paging metadata: when the distinct definitions read so far (by `id`) reach the largest `pagination.total` a page gave; an entry without an `id` counts as read and is never a candidate. A definition created or deleted between two pages moves the others across pages, so a definition read twice, or a total that fell, does not stand in for one never read. A short page is not the end: a page that leaves the count read below that total while holding fewer than `per_page` definitions, or none, is a shortfall, `graylog_rule_lookup_failed` |
+| Cap | 50 pages (5,000 definitions). When the 50th page is read and the count read is still below that total, the lookup is `graylog_rule_lookup_failed`: deploy never reads a partial list as a complete one, or as "none found" |
+| Requests per tenant | one permission read (below), then one listing per run: made lazily, on the first rule that needs a lookup on that tenant, and cached for the run (every marker on the tenant is read from it). That is the number of pages of the whole tenant: one for a tenant of up to 100 definitions. A run in which every rule has a binding makes none |
+| Match | made by the client, exact, and with the case deploy writes (the lowercase uuid; no case folding). 7.2 and later: a whole entry of the definition's `tags` equals `opentide.<uuid>` after trimming, or the last non-empty paragraph of its `description`, trimmed, equals `opentide: <uuid>`. Before 7.2: the description line only. A title, a tag that merely contains the marker, a line that is not the last, or a marker that differs in any character, the case of the uuid included, is not a match ([deployment-state.md](../deployment-state.md#adoption)) |
+| Exclusion | a candidate whose id is already bound to another rule uuid in a deployment shard or an inflight record, on this platform and tenant, or listed in any record's `displaced` or `duplicates`, is not a candidate |
+
+**The permission read.** The listing answers `200` and leaves out, of `elements` and of `pagination.total` alike, every definition the token's user may not read, so a marked definition could be missing from it without a sign. Before the listing, deploy MUST read `GET /api/events/definitions/000000000000000000000000`, an id no definition has. Graylog checks the permission before it looks the id up, so only its own `404` (`Event definition <000000000000000000000000> doesn't exist`) shows that the user holds `eventdefinitions:read` on every definition. Any other answer, a `403`, another `404`, or a `2xx`, is `graylog_rule_lookup_failed`: nothing is listed and nothing is written. A `401` stops the tenant (`graylog_tenant_unauthorized`).
+
+| Token's user | Listing | `pagination.total` | The permission read |
+|---|---|---|---|
+| reads no definition, whether or not it may create | `200`, empty | `0` | `403` |
+| reads only some | `200`, those | their number | `403` |
+| reads all | `200`, all | the tenant's number | `404`, Graylog's own |
+
+A page is read with the same retries as every other read. A definition created or deleted during the run is not in the cached listing.
+
+**Outcomes**, per rule and tenant:
+
+| Lookup | Result | Code | Level |
+|--------|--------|------|-------|
+| none found | create as above, record the id | none | none |
+| exactly one | adopt: the definition's `id` is the binding, recorded as a create's. The scope read follows, then the update, disable, or delete the strategy asks ([Deploy](#deploy)); a `_scope` other than `DEFAULT` is `graylog_definition_immutable` | `graylog_rule_adopted` (platform, tenant, id, rule uuid) | log record at WARNING: it does not raise `DEPLOYMENT_WARNING_RAISED` and does not change the exit code |
+| several (on 7.2 and later, the tag and the description marker count together) | the rule fails, every id is named, nothing is written | `graylog_rule_duplicated` | error |
+| the lookup fails: a permission read that does not answer Graylog's own `404`, a non-2xx answer to the listing after the retries (a `401` stops the tenant instead, `graylog_tenant_unauthorized`), an answer that is not a page of definitions (no `elements` list, or no number in `pagination.total`), fewer distinct definitions read than the largest `pagination.total` when a page comes back short or empty, or the 50-page cap reached with more to read | the rule fails, nothing is written, and the deploy never falls through to a create | `graylog_rule_lookup_failed` | error |
+| none found, `DISABLEMENT` or `DELETION` | no write | `external_id_missing` | warning |
+
+Dry run never calls Graylog. The plan shows `create or adopt` for a rule with no binding (`--json` action `adopt`), and the deploy outcome resolves it to `created` or `adopted`.
+
+**An unconfirmed create.** `graylog_create_unconfirmed` is kept as it is: the failed rule is not retried in the run, and the cached listing cannot settle it, since it was read before the create and a second read could not tell a definition that Graylog is still writing from one it never kept. The listing settles it on the next run: the rerun finds the definition by its marker and adopts it, or finds none and creates. The failure says so and no longer asks the operator to delete the definition or record its id by hand.
+
+**The inflight id record.** A pull or merge request run records the id it created or adopted in `.opentide/inflight/deployment/<uuid>.json` under `platforms.graylog.<tenant>`, the 24-hex string of the deployment shard, with the change that holds it in `changes` ([deployment-state.md](../deployment-state.md#deploy-decisions)). `opentide deploy retire-staging` removes the closed change (closed unmerged, or merged into a non-default base) from every list that names it ([deployment-state.md](../deployment-state.md#deploy-decisions)); it never writes a shard. A binding whose list is then empty (no open or merged change holds it) is deleted on the tenant after the ownership check and the release guard below, and then removed. The ownership check comes first: no shard, and no OTHER record's binding or `displaced`/`duplicates` entry, binds the id, and the definition, read with `GET /api/events/definitions/{id}`, carries this rule's marker (the `opentide.<uuid>` tag on 7.2 and later, or the last description paragraph `opentide: <uuid>`); a definition the read does not find counts as deleted. Then, on a 2xx read that passes the check, `DELETE /api/events/definitions/{id}`. The release guard: on a tenant that accepts `RELEASE`, retire never deletes a rule that the fetched default-branch tip holds and that targets this platform and tenant (read from the tip, never the pull request's merge ref), because production owns it. A binding that fails the ownership check or the release guard is removed from this record, the rule is left on the tenant, and `staging_retired` is logged as left; this is not `staging_retire_failed`, which is only for a delete the vendor refused or an answer that cannot be read. Unmerged content left on a tenant that accepts both strategies is overwritten at that rule's next production deploy, as on any such tenant today. A binding that still lists a merged change is kept. The scheduled run is a sweep over every record: it also retires a PREVIEW-only tenant's binding that no open or merged change holds or whose rule the tip no longer targets at that platform or tenant, and it covers a stacked pull request merged into another base, which the GitHub `closed` trigger does not fire for. A `404` with Graylog's `Event definition <id> doesn't exist` message counts as done and sends no `DELETE`. Any other failed read keeps the record entry (`staging_retire_failed`). `staging_cleanup` also deletes the definitions of the record's `displaced` and `duplicates` entries for this tenant, whatever any change's state, by the same read, ownership check, and delete; for a `displaced` entry the shard proved ownership, so the marker requirement is skipped. The release guard applies to the rule a `changes` list holds, not to `displaced` or `duplicates` entries, which production no longer deploys.
+
+**A definition that is not found, in every run.** A binding whose definition answers Graylog's own `404` `Event definition <id> doesn't exist` is treated as no binding, in a pull or merge request run and in every other: the rule is looked up by its marker, then adopted (the stale id replaced) or created, as `graylog_definition_recreated` says. In a run that persists state, the shard's id is replaced.
+
+**Verified on 6.3.5 and 7.2.2** ([opentide#4447](https://github.com/opentidehq/opentide/pull/4447)): the answer's members as the listing table reads them, that each definition is listed with its `description` and, on 7.2.2, its `tags`, that a description's last paragraph is kept as sent on 6.3.5, and that a deploy whose state was lost adopts its rules, each by its own version's marker (the description line on 6.3.5, the tag on 7.2.2). Recorded on the same two versions ([opentide#4494](https://github.com/opentidehq/opentide/pull/4494)), and seen on 6.3.0, 7.0.16, 7.1.13, and 7.2.3: what the three tokens of the permission read's table are answered.
+
+**Not verified.** The recorded runs of Graylog 7.2.2 show that `query=tags:opentide` returns exact matches (V18 of [RFC 0017](../../rfcs/0017-graylog-platform.md)). Not verified against a tenant or vendor documentation: that `query=tags:opentide.<uuid>` filters by one marker (no filter is used), the largest `per_page` Graylog accepts, that Graylog's search on `description` could replace the unfiltered listing before 7.2, and the whole lookup on 7.0 and 7.1 (only the answers above were seen there). The 50-page cap is opentide's, not Graylog's.
 
 ### Query validation
 
@@ -436,7 +499,7 @@ The fixtures named `recorded_*`, and the cases built from them, are recorded fro
 ## Relationships
 
 - [platforms](index.md): shared fields, capability matrix, external ids
-- [deployment-state.md](../deployment-state.md): the event definition id
+- [deployment-state.md](../deployment-state.md): the event definition id, the lookup by marker, and the inflight id record
 - [deployment.md](../deployment.md): status strategies
 - [rule-1.0.md](../objects/rule-1.0.md): `response.alert_severity`, `techniques`, `detection_model`, `description`
 - [elastic-1.0.md](elastic-1.0.md): durations, the ATT&CK technique set and tactic table
@@ -517,3 +580,6 @@ Fixtures:
 | 1.4 | 2026-12-16 | `DELETION` reads the definition first (`GET`), as Graylog answers 204 to the `DELETE` of an id it does not have: its own `404` `Event definition <id> doesn't exist` sends no `DELETE`, removes the binding and is `skipped`, already gone; any other failed read fails the rule and keeps the binding ([opentide#3849](https://github.com/opentidehq/opentide/issues/3849)). The not-found signal, of drift and deploy, is that exact message under a `404`, no longer any message that contains the id. Unverified: the `404` text, from the source and not a recording. Schema id unchanged. |
 | 1.5 | 2026-12-18 | From the nightly platform tier against real Graylog 6.3 and 7.2 (opentide#4016 to #4021): the version is read from `GET /api/`, not `GET /api/system`, so the documented least privilege deploys, and `doctor --live` probes with one event-definition read ([opentide#4044](https://github.com/opentidehq/opentide/pull/4044)); deploy reads each notification before a create or an update and refuses one Graylog does not hold as `graylog_definition_invalid` ([#4048](https://github.com/opentidehq/opentide/pull/4048)); deploy reads the definition's `_scope` before an update or a `DISABLEMENT` and refuses a non-default scope as `graylog_definition_immutable`, the 7.x HTTP 500 mapping to the same code ([#4051](https://github.com/opentidehq/opentide/pull/4051)); drift compares `config.streams` and `config.stream_categories` as sets and treats `avg`'s `whole_number: false` and `percentage`'s `strategy: COUNT` as defaults ([#4040](https://github.com/opentidehq/opentide/pull/4040)). Corrections to what Graylog does, as the product now does it: no new key, no new block shape, request goldens unchanged (the added requests are reads). Schema id unchanged. |
 | 1.6 | 2026-12-18 | Deploy no longer skips the notification check silently ([opentide#4019](https://github.com/opentidehq/opentide/issues/4019)): a notification it cannot read (`403` for want of `eventnotifications:read`, a route's `404`, a `5xx`) is the warning `graylog_notification_unchecked`, once per rule, naming each id and the HTTP status, and the deploy goes on, as before. The check stays optional so that the least-privilege token deploys. No key, block shape or request golden changes. Schema id unchanged. |
+| 1.7 | 2026-12-21 | Pull-request staging ([RFC 0041](../../rfcs/0041-pull-request-staging.md), [opentide#4228](https://github.com/opentidehq/opentide/issues/4228)): a rule with no binding is looked up by its marker before a create, in every run: the `opentide.<uuid>` tag on 7.2 and later, a new last description paragraph `opentide: <uuid>` before 7.2 (the 6.3, 7.0, and 7.1 create goldens change, four files; the 7.2 goldens do not). One cached listing of `GET /api/events/definitions/paginated` per tenant per run, exact client-side re-check. New codes `graylog_rule_adopted`, `graylog_rule_duplicated`, `graylog_rule_lookup_failed`. `graylog_create_unconfirmed` is kept and settled by the next run's lookup. Review round: the marker tag is first in the 7.2 tags (so the 64-tag cut cannot drop it; the three 7.2 goldens change); 7.2 and later accept the tag or the description line; the listing is unfiltered, matches are exact with the written case, and a candidate bound to another rule is excluded; paging ends on `total`, a shortfall is `graylog_rule_lookup_failed`; retire never writes a shard; a binding whose definition is not found is looked up in every run. The inflight id record and `opentide deploy retire-staging` delete. Replaces "deploy never lists, never rediscovers". Second and third review rounds: `retire-staging` never writes a shard and deletes a binding whose list empties (no open or merged change holds it) after an ownership check (no shard, and no OTHER record's binding or `displaced`/`duplicates` entry, binds the id, and the rule read back carries this rule's marker; not found counts as deleted) and, on a tenant that accepts `RELEASE`, a release guard (it never deletes a rule the fetched default-branch tip holds that targets this platform and tenant); a binding that fails either check is removed and the rule left, logged `staging_retired` as left, and `staging_retire_failed` is only for a refused delete or an unreadable answer; a binding that still lists a merged change is kept; `staging_cleanup` deletes `displaced` and `duplicates` entries the same way (for `displaced` the marker requirement is skipped, the shard having proved ownership); lookups exclude ids listed in any record's `displaced` or `duplicates`. Schema id unchanged. |
+| 1.8 | 2026-12-23 | Erratum, the lookup's listing ([opentide#4417](https://github.com/opentidehq/opentide/issues/4417)): the definitions are read from `elements` and the count from `pagination.total`, never the top-level `total` (`0` on 6.3.5); the listing is whole when the distinct definitions reach the largest total a page gave; an answer without `count` is no longer a failed lookup, since the definitions themselves are counted. A `401` to the listing stops the tenant, as before. What is verified on 6.3.5 and 7.2.2 is said, and what a token of fewer permissions is answered is under "Not verified". Schema id unchanged. |
+| 1.9 | 2026-12-23 | A token that may not read every definition ([opentide#4472](https://github.com/opentidehq/opentide/issues/4472)): Graylog leaves the definitions it may not read out of the listing and its total, so a rule could be created twice. Before the listing, deploy reads an id no definition has, and only Graylog's own `404` lets the lookup go on; any other answer is `graylog_rule_lookup_failed`. `doctor --live` makes the same read in place of the listing. `eventdefinitions:read` must be held on every definition. Schema id unchanged. |

@@ -157,6 +157,9 @@ class SpecContentTests(unittest.TestCase):
                 "sysdig_rule_recreated",
                 "sysdig_rule_missing",
                 "sysdig_create_unconfirmed",
+                "sysdig_rule_adopted",
+                "sysdig_rule_duplicated",
+                "sysdig_rule_lookup_failed",
                 "sysdig_rule_invalid",
                 "sysdig_tenant_unauthorized",
                 "sysdig_tenant_unreachable",
@@ -190,7 +193,7 @@ class ListingTests(unittest.TestCase):
 
     def test_spec_index_and_llms(self) -> None:
         specs = _read(ROOT / "SPECS.md")
-        self.assertIn("| 1.19 | `platform::sysdig::1.1` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |", specs)
+        self.assertIn("| 1.26 | `platform::sysdig::1.1` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |", specs)
         self.assertIn("| 1.4 | `platform::sysdig::1.0` | deprecated | [specs/platforms/sysdig-1.0.md](specs/platforms/sysdig-1.0.md) |", specs)
         self.assertIn("specs/platforms/sysdig-1.1.md (schema_id: platform::sysdig::1.1)", _read(ROOT / "llms.txt"))
         readme = _read(ROOT / "rfcs" / "README.md")
@@ -423,9 +426,17 @@ class GoldenTests(unittest.TestCase):
         details = body["details"]
         self.assertEqual(body["name"], block["name"])
         self.assertEqual(body["description"], " ".join(rule["description"].split()))
-        # Block tags, technique, tactic, maturity for a PREVIEW strategy (STAGING), tenant tags.
+        # Block tags, technique, tactic, maturity for a PREVIEW strategy (STAGING), tenant tags, marker.
         self.assertEqual(
-            body["tags"], [*block["tags"], "T1059.004", "mitre_execution", "maturity_incubating", *self.tenant["tags"]]
+            body["tags"],
+            [
+                *block["tags"],
+                "T1059.004",
+                "mitre_execution",
+                "maturity_incubating",
+                *self.tenant["tags"],
+                f"opentide_uuid:{rule['metadata']['uuid']}",
+            ],
         )
         self.assertEqual(details["ruleType"], "FALCO")
         self.assertIs(details["append"], False)
@@ -491,7 +502,9 @@ class GoldenTests(unittest.TestCase):
         self.assertEqual(set(block), {"enabled", "schema", "status", "condition"})
         body = self._golden("rule-sysdig-minimal-1.1.create.api.json")["body"]
         self.assertEqual(body["name"], rule["name"])
-        self.assertEqual(body["tags"], ["maturity_stable", *self.tenant["tags"]])
+        self.assertEqual(
+            body["tags"], ["maturity_stable", *self.tenant["tags"], f"opentide_uuid:{rule['metadata']['uuid']}"]
+        )
         details = body["details"]
         self.assertEqual(details["priority"], PRIORITY[rule["response"]["alert_severity"]][1])
         self.assertEqual(details["source"], "syscall")

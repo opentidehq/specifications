@@ -72,12 +72,15 @@ class Vocab:
     field: str
     key_mode: str
     keys: list[VocabKey] = field(default_factory=list)
+    scoped: bool = False  # the file's own `scoped`, never read off the shape of its stages
 
     def identities(self) -> set[str]:
         return {item.identity for item in self.keys}
 
     def scoped_identities(self) -> set[str]:
         scoped: set[str] = set()
+        if not self.scoped:
+            return scoped
         for item in self.keys:
             if not item.stages:
                 continue
@@ -96,6 +99,7 @@ class Vocab:
         return Vocab(
             field=self.field,
             key_mode=self.key_mode,
+            scoped=self.scoped,
             keys=[
                 item
                 for item in self.keys
@@ -142,7 +146,7 @@ def load_vocabularies(vocab_dir: Path) -> dict[str, Vocab]:
         doc = tomllib.loads(path.read_text(encoding="utf-8"))
         field_name = str(doc.get("field") or "")
         key_mode = str(doc.get("key") or "name")
-        vocab = Vocab(field=field_name, key_mode=key_mode)
+        vocab = Vocab(field=field_name, key_mode=key_mode, scoped=doc.get("scoped") is True)
         for entry in doc.get("keys") or []:
             identity = entry.get("id") if key_mode == "id" else entry.get("name")
             if identity is None:
@@ -169,7 +173,7 @@ def _require_non_empty_string(value: Any, *, code: str, path: str, errors: list[
 
 
 def _require_uuid_v4(value: Any, *, path: str, errors: list[CheckError]) -> None:
-    if not isinstance(value, str) or not UUID_V4.match(value):
+    if not isinstance(value, str) or not UUID_V4.fullmatch(value):
         errors.append(CheckError("invalid_uuid", "must be a UUIDv4 string", path))
         return
     try:
@@ -179,6 +183,23 @@ def _require_uuid_v4(value: Any, *, path: str, errors: list[CheckError]) -> None
         return
     if parsed.version != 4:
         errors.append(CheckError("invalid_uuid", "must be UUID version 4", path))
+
+
+UUID_HYPHENATED = re.compile(
+    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+)
+
+
+def _require_rule_uuid(value: Any, *, path: str, errors: list[CheckError]) -> None:
+    """A rule's metadata.uuid: a UUID of a version from 1 to 8 written 8-4-4-4-12 (metadata 1.3)."""
+    if not isinstance(value, str) or not UUID_HYPHENATED.fullmatch(value):
+        errors.append(CheckError("invalid_uuid", "must be a UUID string", path))
+        return
+    # The version field as written, the 13th hexadecimal digit: `uuid.UUID.version` is None for
+    # a UUID of another variant (the nil and the max UUID among them), and on a rule the variant
+    # is not checked. `fullmatch`, since `$` also matches before a trailing newline.
+    if not 1 <= int(value[14], 16) <= 8:
+        errors.append(CheckError("invalid_uuid", "must be a UUID of a version from 1 to 8", path))
 
 
 def _require_vocab_name(
@@ -379,7 +400,10 @@ def _validate_metadata(metadata: Any, errors: list[CheckError]) -> str | None:
                 "metadata.schema",
             )
         )
-    _require_uuid_v4(metadata.get("uuid"), path="metadata.uuid", errors=errors)
+    if isinstance(schema, str) and schema.startswith("rule::"):
+        _require_rule_uuid(metadata.get("uuid"), path="metadata.uuid", errors=errors)
+    else:
+        _require_uuid_v4(metadata.get("uuid"), path="metadata.uuid", errors=errors)
     if "version" not in metadata:
         errors.append(CheckError("missing_field", "metadata.version is required", "metadata.version"))
     for key in ("created", "modified"):
@@ -932,19 +956,93 @@ def validate_yara_signature(signature: Any, path: str) -> list[CheckError]:
     return errors
 
 
-def validate_harfanglab_block(block: dict[str, Any]) -> list[CheckError]:
+HARFANGLAB_SIGMA_NAME_MAX = 100
+HARFANGLAB_OS = ("Windows", "MacOS", "Linux")
+
+
+def _validate_harfanglab_sigma(sigma: dict[str, Any], rule_name: Any, base: str) -> list[CheckError]:
+    """`harfanglab_sigma_name`, `harfanglab_sigma_group_mixed` and `harfanglab_sigma_empty` (harfanglab-1.0 1.14)."""
+    errors: list[CheckError] = []
+    if isinstance(rule_name, str) and len(rule_name) > HARFANGLAB_SIGMA_NAME_MAX:
+        errors.append(
+            CheckError(
+                "harfanglab_sigma_name",
+                f"the Sigma rule name has {len(rule_name)} characters, more than {HARFANGLAB_SIGMA_NAME_MAX}",
+                "name",
+            )
+        )
+    logsource = sigma.get("logsource")
+    if isinstance(logsource, dict) and logsource.get("service") == "":
+        errors.append(CheckError("harfanglab_sigma_empty", "logsource.service is empty", f"{base}.sigma.logsource.service"))
+    selections = sigma.get("selections")
+    if not isinstance(selections, list):
+        return errors
+    grouped: dict[str, bool] = {}
+    for index, entry in enumerate(selections):
+        if not isinstance(entry, dict) or not isinstance(entry.get("name"), str):
+            continue
+        has_group = "group" in entry
+        if entry.get("group") == "":
+            errors.append(
+                CheckError("harfanglab_sigma_empty", f"selection {entry['name']!r} has an empty group", f"{base}.sigma.selections.{index}.group")
+            )
+        first = grouped.setdefault(entry["name"], has_group)
+        if first != has_group:
+            errors.append(
+                CheckError(
+                    "harfanglab_sigma_group_mixed",
+                    f"selection {entry['name']!r} mixes entries with and without group",
+                    f"{base}.sigma.selections.{index}.group",
+                )
+            )
+    return errors
+
+
+HARFANGLAB_YARA_OS = ("Windows", "MacOS", "Linux")
+"""The `meta.os` values of a decomposed HarfangLab YARA block (harfanglab-1.0 1.21)."""
+
+
+def _validate_harfanglab_yara_meta(meta: dict[str, Any], base: str) -> list[CheckError]:
+    """`harfanglab_yara_os` (harfanglab-1.0 1.21) and `harfanglab_yara_score` (1.14)."""
+    errors: list[CheckError] = []
+    os_value = meta.get("os")
+    if isinstance(os_value, list) and (not os_value or len(set(map(str, os_value))) != len(os_value)):
+        errors.append(CheckError("harfanglab_yara_os", "meta.os is empty or names an OS twice", f"{base}.yara.meta.os"))
+    values = os_value if isinstance(os_value, list) else [os_value] if isinstance(os_value, str) else []
+    for value in values:
+        if isinstance(value, str) and value not in HARFANGLAB_YARA_OS:
+            hint = ": write several systems as a list" if "," in value else ""
+            errors.append(
+                CheckError(
+                    "harfanglab_yara_os",
+                    f"meta.os {value!r} is not Windows, MacOS, or Linux{hint}",
+                    f"{base}.yara.meta.os",
+                )
+            )
+    score = meta.get("score")
+    if isinstance(score, int) and not isinstance(score, bool) and not 0 <= score <= 100:
+        errors.append(CheckError("harfanglab_yara_score", f"meta.score {score} is not from 0 to 100", f"{base}.yara.meta.score"))
+    return errors
+
+
+def validate_harfanglab_block(block: dict[str, Any], rule_name: Any = None) -> list[CheckError]:
     """The platform::harfanglab::1.0 constraint codes that need no YARA parser.
 
     specs/platforms/harfanglab-1.0.md#constraints. `harfanglab_yara_import` and
     `harfanglab_yara_rule_name` need the module catalogue and are left to opentide.
+    `harfanglab_sigma_name` needs the rule's `name`, passed as *rule_name*.
     """
     base = "configurations.harfanglab"
     errors: list[CheckError] = []
     sigma, yara_block = block.get("sigma"), block.get("yara")
     if sigma is not None and yara_block is not None:
         errors.append(CheckError("harfanglab_rule_kind", "a block carries sigma or yara, not both", base))
+    if isinstance(sigma, dict):
+        errors.extend(_validate_harfanglab_sigma(sigma, rule_name, base))
     if not isinstance(yara_block, dict):
         return errors
+    if isinstance(yara_block.get("meta"), dict):
+        errors.extend(_validate_harfanglab_yara_meta(yara_block["meta"], base))
     decomposed = [key for key in ("meta", "strings", "condition", "imports") if key in yara_block]
     if "signature" in yara_block:
         if decomposed:
@@ -2849,7 +2947,7 @@ def validate_rule(doc: dict[str, Any], vocabs: dict[str, Vocab]) -> list[CheckEr
     if isinstance(configurations, dict) and isinstance(configurations.get("sysdig"), dict):
         errors.extend(validate_sysdig_block(configurations["sysdig"]))
     if isinstance(configurations, dict) and isinstance(configurations.get("harfanglab"), dict):
-        errors.extend(validate_harfanglab_block(configurations["harfanglab"]))
+        errors.extend(validate_harfanglab_block(configurations["harfanglab"], doc.get("name")))
     if isinstance(configurations, dict) and isinstance(configurations.get("bitdefender"), dict):
         errors.extend(validate_bitdefender_block(configurations["bitdefender"]))
     if isinstance(configurations, dict) and isinstance(configurations.get("graylog"), dict):
@@ -2920,6 +3018,10 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "threat-chaining-preceeds-1.1.yaml": "chaining_relation_unknown",
     "threat-chaining-wrong-stage.yaml": "chaining_relation_unknown",
     "rule-bad-uuid.yaml": "invalid_uuid",
+    "rule-nil-uuid.yaml": "invalid_uuid",
+    "rule-max-uuid.yaml": "invalid_uuid",
+    "rule-v9-uuid.yaml": "invalid_uuid",
+    "objective-v1-uuid.yaml": "invalid_uuid",
     "rule-unknown-schema.yaml": "unknown_schema",
     "rule-missing-metadata.yaml": "missing_metadata",
     "rule-reviewed-bad-date.yaml": "invalid_reviewed",
@@ -2941,6 +3043,12 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "rule-sysdig-source-observation.yaml": "sysdig_source_managed_only",
     "rule-harfanglab-sigma-and-yara.yaml": "harfanglab_rule_kind",
     "rule-harfanglab-yara-both-forms.yaml": "harfanglab_yara_form",
+    "rule-harfanglab-sigma-name-length.yaml": "harfanglab_sigma_name",
+    "rule-harfanglab-sigma-group-empty.yaml": "harfanglab_sigma_empty",
+    "rule-harfanglab-sigma-group-mixed.yaml": "harfanglab_sigma_group_mixed",
+    "rule-harfanglab-yara-os-duplicate.yaml": "harfanglab_yara_os",
+    "rule-harfanglab-yara-os-unknown.yaml": "harfanglab_yara_os",
+    "rule-harfanglab-yara-score-range.yaml": "harfanglab_yara_score",
     "rule-harfanglab-yara-include.yaml": "yara_include",
     "rule-yara-signature-alias.yaml": "yara_signature_alias",
     "rule-yara-unknown-module.yaml": "yara_unknown_module",

@@ -10,7 +10,8 @@
     "mitre_execution",
     "T1059.004",
     "shell",
-    "container"
+    "container",
+    "opentide_uuid:00000000-0000-4000-8003-000000000140"
   ],
   "version": 3,
   "createdOn": 1796000000000,

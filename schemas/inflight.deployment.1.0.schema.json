@@ -1,0 +1,834 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opentide.dev/schemas/inflight.deployment.1.0.schema.json",
+  "title": "opentide inflight id record",
+  "description": "The bindings pull or merge request runs created or adopted for one rule, per platform and tenant, stored at .opentide/inflight/deployment/<uuid>.json (specs/deployment-state.md#inflight-id-record). The deployment shard format, with the same per-platform binding shapes, plus the derived-address platforms and a changes map naming the pull or merge requests that hold each binding. The filename stem must equal object_uuid, and platforms and changes must hold the same platform and tenant keys; JSON Schema cannot check either, so readers check them.",
+  "type": "object",
+  "required": [
+    "schema",
+    "object_uuid",
+    "platforms",
+    "changes"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "inflight.deployment::1.0"
+    },
+    "object_uuid": {
+      "type": "string",
+      "description": "metadata.uuid of the rule, lowercase canonical.",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "platforms": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sentinel_one": {
+          "$ref": "#/$defs/decimalTenants"
+        },
+        "crowdstrike": {
+          "$ref": "#/$defs/verbatimTenants"
+        },
+        "sysdig": {
+          "$ref": "#/$defs/sysdigTenants"
+        },
+        "bitdefender": {
+          "$ref": "#/$defs/objectIdTenants"
+        },
+        "google_secops": {
+          "$ref": "#/$defs/secopsRuleTenants"
+        },
+        "graylog": {
+          "$ref": "#/$defs/objectIdTenants"
+        },
+        "exabeam": {
+          "$ref": "#/$defs/uuidTenants"
+        },
+        "datadog": {
+          "$ref": "#/$defs/verbatimTenants"
+        },
+        "sentinel": {
+          "$ref": "#/$defs/derivedTenants"
+        },
+        "microsoft_defender": {
+          "$ref": "#/$defs/derivedTenants"
+        },
+        "splunk": {
+          "$ref": "#/$defs/derivedTenants"
+        },
+        "harfanglab": {
+          "$ref": "#/$defs/derivedTenants"
+        },
+        "carbon_black_cloud": {
+          "$ref": "#/$defs/derivedTenants"
+        },
+        "elastic": {
+          "$ref": "#/$defs/derivedTenants"
+        }
+      },
+      "description": "Platform to tenant to binding. May be empty when the record holds only displaced or duplicates entries (after a fold moved its last binding into the shard)."
+    },
+    "changes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sentinel_one": {
+          "$ref": "#/$defs/changeTenants"
+        },
+        "crowdstrike": {
+          "$ref": "#/$defs/changeTenants"
+        },
+        "sysdig": {
+          "$ref": "#/$defs/changeTenants"
+        },
+        "bitdefender": {
+          "$ref": "#/$defs/changeTenants"
+        },
+        "google_secops": {
+          "$ref": "#/$defs/changeTenants"
+        },
+        "graylog": {
+          "$ref": "#/$defs/changeTenants"
+        },
+        "exabeam": {
+          "$ref": "#/$defs/changeTenants"
+        },
+        "datadog": {
+          "$ref": "#/$defs/changeTenants"
+        },
+        "sentinel": {
+          "$ref": "#/$defs/changeTenants"
+        },
+        "microsoft_defender": {
+          "$ref": "#/$defs/changeTenants"
+        },
+        "splunk": {
+          "$ref": "#/$defs/changeTenants"
+        },
+        "harfanglab": {
+          "$ref": "#/$defs/changeTenants"
+        },
+        "carbon_black_cloud": {
+          "$ref": "#/$defs/changeTenants"
+        },
+        "elastic": {
+          "$ref": "#/$defs/changeTenants"
+        }
+      },
+      "description": "The same platform and tenant keys as platforms; empty when platforms is."
+    },
+    "displaced": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "description": "Shard bindings the fold displaced (the record's merged binding replaced them); staging_cleanup deletes them, without the marker requirement, since the shard proved ownership. Absent when empty.",
+      "properties": {
+        "sentinel_one": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]*)$"
+            },
+            "description": "Bindings the fold displaced from the shard, sorted by id; deleted by staging_cleanup."
+          }
+        },
+        "crowdstrike": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "description": "Bindings the fold displaced from the shard, sorted by id; deleted by staging_cleanup."
+          }
+        },
+        "sysdig": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "policies"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/decimalId"
+                },
+                "name": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "policies": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "replaces": {
+                  "$ref": "#/$defs/decimalId"
+                },
+                "replaces_name": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "replaces_tuning": {
+                  "const": true
+                },
+                "tuning": {
+                  "const": true
+                }
+              },
+              "dependentRequired": {
+                "replaces": [
+                  "replaces_name"
+                ],
+                "replaces_name": [
+                  "replaces"
+                ],
+                "replaces_tuning": [
+                  "replaces"
+                ]
+              },
+              "if": {
+                "required": [
+                  "tuning"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "policies": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            },
+            "description": "Bindings the fold displaced from the shard, sorted by id; deleted by staging_cleanup."
+          }
+        },
+        "bitdefender": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "description": "Bindings the fold displaced from the shard, sorted by id; deleted by staging_cleanup."
+          }
+        },
+        "google_secops": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^ru_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "description": "Bindings the fold displaced from the shard, sorted by id; deleted by staging_cleanup."
+          }
+        },
+        "graylog": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "description": "Bindings the fold displaced from the shard, sorted by id; deleted by staging_cleanup."
+          }
+        },
+        "exabeam": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "description": "Bindings the fold displaced from the shard, sorted by id; deleted by staging_cleanup."
+          }
+        },
+        "datadog": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "description": "Bindings the fold displaced from the shard, sorted by id; deleted by staging_cleanup."
+          }
+        }
+      }
+    },
+    "duplicates": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "description": "Ids the record replay found in conflict (two record ids for one platform and tenant), and ids the no-forge fold would not let displace a shard binding; staging_cleanup deletes them after the full ownership check. Absent when empty.",
+      "properties": {
+        "sentinel_one": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]*)$"
+            },
+            "description": "Bindings in conflict, sorted by id; deleted by staging_cleanup after the ownership check."
+          }
+        },
+        "crowdstrike": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "description": "Bindings in conflict, sorted by id; deleted by staging_cleanup after the ownership check."
+          }
+        },
+        "sysdig": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "policies"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/decimalId"
+                },
+                "name": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "policies": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "replaces": {
+                  "$ref": "#/$defs/decimalId"
+                },
+                "replaces_name": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "replaces_tuning": {
+                  "const": true
+                },
+                "tuning": {
+                  "const": true
+                }
+              },
+              "dependentRequired": {
+                "replaces": [
+                  "replaces_name"
+                ],
+                "replaces_name": [
+                  "replaces"
+                ],
+                "replaces_tuning": [
+                  "replaces"
+                ]
+              },
+              "if": {
+                "required": [
+                  "tuning"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "policies": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            },
+            "description": "Bindings in conflict, sorted by id; deleted by staging_cleanup after the ownership check."
+          }
+        },
+        "bitdefender": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "description": "Bindings in conflict, sorted by id; deleted by staging_cleanup after the ownership check."
+          }
+        },
+        "google_secops": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^ru_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "description": "Bindings in conflict, sorted by id; deleted by staging_cleanup after the ownership check."
+          }
+        },
+        "graylog": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "description": "Bindings in conflict, sorted by id; deleted by staging_cleanup after the ownership check."
+          }
+        },
+        "exabeam": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "description": "Bindings in conflict, sorted by id; deleted by staging_cleanup after the ownership check."
+          }
+        },
+        "datadog": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "description": "Bindings in conflict, sorted by id; deleted by staging_cleanup after the ownership check."
+          }
+        },
+        "sentinel": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "description": "The rule's former derived addresses on that tenant (for harfanglab, Sigma rule ids) that a pull-request run replaced, sorted, distinct, never the binding; deleted by staging_cleanup after the platform's ownership check."
+          }
+        },
+        "microsoft_defender": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "description": "The rule's former derived addresses on that tenant (for harfanglab, Sigma rule ids) that a pull-request run replaced, sorted, distinct, never the binding; deleted by staging_cleanup after the platform's ownership check."
+          }
+        },
+        "splunk": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "description": "The rule's former derived addresses on that tenant (for harfanglab, Sigma rule ids) that a pull-request run replaced, sorted, distinct, never the binding; deleted by staging_cleanup after the platform's ownership check."
+          }
+        },
+        "harfanglab": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "description": "The rule's former derived addresses on that tenant (for harfanglab, Sigma rule ids) that a pull-request run replaced, sorted, distinct, never the binding; deleted by staging_cleanup after the platform's ownership check."
+          }
+        },
+        "carbon_black_cloud": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "description": "The rule's former derived addresses on that tenant (for harfanglab, Sigma rule ids) that a pull-request run replaced, sorted, distinct, never the binding; deleted by staging_cleanup after the platform's ownership check."
+          }
+        },
+        "elastic": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "description": "The rule's former derived addresses on that tenant (for harfanglab, Sigma rule ids) that a pull-request run replaced, sorted, distinct, never the binding; deleted by staging_cleanup after the platform's ownership check."
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "tenantName": {
+      "type": "string",
+      "description": "Configured tenant name with surrounding whitespace removed: non-empty, no leading or trailing whitespace.",
+      "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+    },
+    "decimalTenants": {
+      "type": "object",
+      "description": "Tenant name to canonical decimal integer id (no sign, no leading zero), as a string.",
+      "propertyNames": {
+        "$ref": "#/$defs/tenantName"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^(?:0|[1-9][0-9]*)$"
+      }
+    },
+    "sysdigTenants": {
+      "type": "object",
+      "description": "Tenant name to a Sysdig binding (specs/platforms/sysdig-1.1.md#deployment-state): an object with the rule id, its deployed name, the policy ids deploy recorded, whether it is a tuning, and the id of a rule a replacement is retiring. A bare rule id string is not a binding.",
+      "propertyNames": {
+        "$ref": "#/$defs/tenantName"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "policies"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/decimalId"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "policies": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "replaces": {
+            "$ref": "#/$defs/decimalId"
+          },
+          "replaces_name": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "replaces_tuning": {
+            "const": true
+          },
+          "tuning": {
+            "const": true
+          }
+        },
+        "dependentRequired": {
+          "replaces": [
+            "replaces_name"
+          ],
+          "replaces_name": [
+            "replaces"
+          ],
+          "replaces_tuning": [
+            "replaces"
+          ]
+        },
+        "if": {
+          "required": [
+            "tuning"
+          ]
+        },
+        "then": {
+          "properties": {
+            "policies": {
+              "maxItems": 0
+            }
+          }
+        }
+      }
+    },
+    "decimalId": {
+      "type": "string",
+      "description": "Canonical decimal integer (no sign, no leading zero), as a string.",
+      "pattern": "^(?:0|[1-9][0-9]*)$"
+    },
+    "objectIdTenants": {
+      "type": "object",
+      "description": "Tenant name to a 24 lower-case hex digit id (a GravityZone custom rule id or a Graylog event definition id), as a string.",
+      "propertyNames": {
+        "$ref": "#/$defs/tenantName"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{24}$"
+      }
+    },
+    "secopsRuleTenants": {
+      "type": "object",
+      "description": "Tenant name to a Google SecOps rule id: ru_ followed by a lower-case canonical UUID, as a string.",
+      "propertyNames": {
+        "$ref": "#/$defs/tenantName"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^ru_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+    },
+    "uuidTenants": {
+      "type": "object",
+      "description": "Tenant name to a lower-case canonical UUID (an Exabeam correlation rule id), as a string.",
+      "propertyNames": {
+        "$ref": "#/$defs/tenantName"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+    },
+    "verbatimTenants": {
+      "type": "object",
+      "description": "Tenant name to the create-response id, verbatim, as a string with at least one non-whitespace character.",
+      "propertyNames": {
+        "$ref": "#/$defs/tenantName"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "derivedTenants": {
+      "type": "object",
+      "description": "Tenant name to the address deploy derives for a platform that keeps no vendor id (the Sentinel analytics rule id, the Microsoft Defender detection-rule id, the Splunk saved-search name, the HarfangLab rule id, the Carbon Black Cloud IOC id, the Elastic rule_id), as a non-blank string. Recorded only for a rule the default branch does not hold, so that retire-staging can delete its staging copy.",
+      "propertyNames": {
+        "$ref": "#/$defs/tenantName"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "change": {
+      "type": "object",
+      "description": "A pull or merge request that holds the binding: it created or adopted the remote rule, or a later run of it used the recorded binding. merged is true once it merged into the default branch (set by the production fold).",
+      "required": [
+        "platform",
+        "number",
+        "url",
+        "version",
+        "recorded_at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "platform": {
+          "type": "string",
+          "enum": [
+            "github",
+            "gitlab",
+            "azure"
+          ],
+          "description": "The CI platform, as the inflight shard's change.platform."
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The pull or merge request number (GitHub, Azure) or IID (GitLab)."
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "metadata.version of the rule this change last deployed to the tenant."
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When this change last deployed to the tenant."
+        },
+        "merged": {
+          "type": "boolean",
+          "const": true,
+          "description": "Present, and true, once the change merged into the default branch; set by the production fold. Absent while the change is open."
+        }
+      }
+    },
+    "changeTenants": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/tenantName"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/change"
+        },
+        "description": "Sorted by platform, then number; one entry per change, open or merged into the default branch. Never empty: a binding no change holds is deleted by retire-staging.",
+        "minItems": 1
+      }
+    }
+  },
+  "anyOf": [
+    {
+      "properties": {
+        "platforms": {
+          "minProperties": 1
+        }
+      }
+    },
+    {
+      "required": [
+        "displaced"
+      ]
+    },
+    {
+      "required": [
+        "duplicates"
+      ]
+    }
+  ]
+}

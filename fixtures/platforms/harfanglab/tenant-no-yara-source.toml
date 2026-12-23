@@ -1,0 +1,7 @@
+# compile_missing_field: a YARA rule on this tenant has no yara_source_id and no source_id
+[[tenants]]
+name = "hl-eu"
+[tenants.setup]
+url = "https://harfanglab.example.com"
+api_token = "$HARFANGLAB_API_TOKEN"
+sigma_source_id = "sigma-source-1"

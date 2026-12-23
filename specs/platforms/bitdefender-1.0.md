@@ -1,6 +1,6 @@
 ---
 spec: platform-bitdefender
-version: "1.6"
+version: "1.8"
 schema_id: platform::bitdefender::1.0
 status: normative
 supersedes: null
@@ -37,7 +37,7 @@ Static validation (`opentide validate`) and registry load:
 Deploy:
 
 - Bitdefender is state-backed. Deploy MUST follow the [deploy decisions](../deployment-state.md#deploy-decisions) of deployment state and store the GravityZone rule id under `platforms.bitdefender.<tenant>`, lower-case, matching `^[0-9a-f]{24}$`.
-- Deploy MUST NOT find a rule by listing (`getCustomRulesList`), by name, or by tag. It MUST NOT call `getCustomRulesList` on the deploy path. [Drift](../drift.md)'s read-back is not a deploy and lists ([Drift read-back](#drift-read-back)).
+- Deploy MUST find a rule it holds no binding for only by its [marker](#pull-request-staging), the `opentide:<metadata.uuid>` tag, in the tenant's `getCustomRulesList` listing, and only when there is no binding. It MUST NOT find a rule by name, by description, or by any similarity of titles. A rule with a binding is addressed by its id and is never looked up.
 - Deploy MUST NOT call `createCustomRule` unless the returned id can be kept (`deployment_state_ignored`, `deployment_state_unpersisted`). It MUST send `returnRuleId: true`, and MUST fail the rule with `bitdefender_create_no_id` when the answer is not a 24-hex id.
 - Every `updateCustomRule` MUST send the whole payload: `ruleId`, `type`, `name`, `description`, `tags`, the full `settings` with every action type the kind allows, and `targets`. GravityZone keeps the stored value of any optional parameter it is not sent.
 - Deploy MUST NOT create, update, or delete an exclusion rule (`type: 2`). Every call carries `type: 1`.
@@ -217,7 +217,7 @@ Deploy sends the union, in this order and without duplicates:
 3. `opentide`, then `opentide:<metadata.uuid>`.
 4. The tenant `tags`.
 
-Each tag is normalised. A tag shorter than 2 characters is dropped, and a tag longer than 128 is cut. The `opentide:<uuid>` tag is for analysts and audits; deploy never uses it to find a rule.
+Each tag is normalised. A tag shorter than 2 characters is dropped, and a tag longer than 128 is cut. The `opentide:<uuid>` tag is for analysts and audits, and it is the marker deploy uses to [adopt](#pull-request-staging) a rule it holds no binding for. The tag is always the lower-case canonical uuid, which normalisation leaves unchanged.
 
 ### Tenant setup
 
@@ -285,16 +285,49 @@ Each request is a JSON-RPC 2.0 `POST` to `<url>/v1.0/jsonrpc/incidents` with `Co
 
 | Situation | Behaviour |
 |-----------|-----------|
-| `updateCustomRule` answers `-32002` (resource not found) | Create the rule again and replace the binding, with the `bitdefender_rule_recreated` warning. Under `DISABLEMENT`, create nothing, remove the binding, and warn `bitdefender_rule_missing`. |
+| `updateCustomRule` answers `-32002` (resource not found) | Treat the binding as absent: look the rule up by its marker ([Pull-request staging](#pull-request-staging)), adopt it or create it again, and replace the binding, with the `bitdefender_rule_recreated` warning on a create. Under `DISABLEMENT`, create nothing, remove the binding, and warn `bitdefender_rule_missing`. |
 | `deleteCustomRule` answers `-32002` | Success. The binding is removed. |
-| A create is refused because the name exists in the company | `bitdefender_name_conflict`. Deploy MUST NOT adopt the existing rule. |
-| A create gets no answer (timeout, connection reset) | Retry it once. A name conflict on that retry is `bitdefender_create_unconfirmed`: the first create may have succeeded, and the operator resolves it in the console. |
+| A create is refused because the name exists in the company | Read the [marker listing](#pull-request-staging). One rule carries the marker: adopt it (`bitdefender_rule_adopted`). None does: `bitdefender_name_conflict`, and deploy MUST NOT adopt the rule by its name. |
+| A create gets no answer (timeout, connection reset) | Retry it once. A name conflict on that retry reads a fresh marker listing. One rule carries the marker: the first create succeeded, and the rule is adopted (`bitdefender_rule_adopted`). None does: `bitdefender_create_unconfirmed`, and the operator resolves it in the console. |
+| The marker listing finds exactly one rule | `bitdefender_rule_adopted` (log record at WARNING, deploy outcome `adopted`) |
+| The marker listing finds several rules | `bitdefender_rule_duplicated` (error), naming every id |
+| The marker listing fails | `bitdefender_rule_lookup_failed` (error). Nothing is written. |
 | A create answers anything but a 24-hex id | `bitdefender_create_no_id`. The failure names the rule `name`. |
 | An update is refused for a type mismatch | `bitdefender_kind_changed`. GravityZone cannot turn a YARA rule into a Basic rule; changing the kind means `DELETION`, then a new deploy. |
 | `-32001`, HTTP 401, or HTTP 403 | `bitdefender_tenant_unauthorized`: the tenant stops. |
 | `-32003` or HTTP 429 | Wait for `Retry-After`, then resend the same request. A rate-limited request was not executed. |
 | An alias in `targets` that the tenant does not define | `bitdefender_target_unknown`, before any call for that rule |
 | Any other `error` | The rule fails with its code and `error.data.details`. |
+
+### Pull-request staging
+
+Deploy adopts a rule that already exists on the tenant when it holds no binding for it, so a pull or merge request run, which cannot write the deployment shard, never creates a second copy on a rerun ([RFC 0041](../../rfcs/0041-pull-request-staging.md), [deployment state](../deployment-state.md#deploy-decisions)).
+
+**Marker.** The tag `opentide:<metadata.uuid>`, the lower-case canonical uuid, in the `tags` member of the rule. It is the [tag](#tags) deploy already sends on every `createCustomRule` and `updateCustomRule`, in its existing form. The request body does not change, and no golden changes. The marker is not a new tag form (`opentide_uuid:` is not used on this platform), and it is not the name: a GravityZone name is derived and not unique per rule uuid.
+
+**Listing.** `getCustomRulesList` on `POST <url>/v1.0/jsonrpc/incidents`, params `{type: 1, page, perPage: 100}`, the call [drift](#drift-read-back) uses.
+
+- *Filter.* The method has no tag or name filter, so the match is made client-side. A rule matches when its `tags` list holds an element equal to `opentide:<uuid>`, the whole element compared after trimming, exact case, with no case folding ([deployment-state.md](../deployment-state.md#adoption)). A substring match MUST NOT count. A candidate whose id is already bound to another rule uuid in a shard or an inflight record on this platform and tenant, or listed in any record's `displaced` or `duplicates`, is not a candidate.
+- *Paging.* Every page up to `pagesCount`, 100 rules per page (the method's maximum); the listing ends on `pagesCount`, never on a short page alone, and fewer pages answered than `pagesCount` is `bitdefender_rule_lookup_failed`. A listing past 500 pages, with more to read, is `bitdefender_rule_lookup_failed`.
+- *Cost.* One listing per tenant per run, made on the first rule that needs a lookup on that tenant and cached for the run, so a run costs `pagesCount` requests per tenant, and none when every rule has a binding. The cache is the one drift reads, and a run that both deploys and reads drift reads it once. A listing made after an unconfirmed create or a name conflict on a create is read again and replaces the cache. Listing requests are not counted against the 5 per minute create and delete limit.
+
+**Outcomes.** Per rule and tenant, when there is no binding in the deployment shard or, in a run that cannot persist state, in the inflight id record:
+
+| Rule marked | Result | Code | Level |
+|-------------|--------|------|-------|
+| none | `createCustomRule`, and the returned id is recorded | | |
+| exactly one | Adopt it. `PREVIEW`, `RELEASE`, `UNIVERSAL`: `updateCustomRule` with the whole payload. `DISABLEMENT`: the update with `settings.status: 0`. `DELETION`: `deleteCustomRule`. The id is recorded as a create's is. | `bitdefender_rule_adopted` (tenant, id, rule uuid) | log record at WARNING; sets no warning flag and no exit code |
+| several | The rule fails. Nothing is written. The failure names every id. | `bitdefender_rule_duplicated` | error |
+| the listing fails (an error member, non-2xx after retries, an answer without `items` and `pagesCount`, more than 500 pages) | The rule fails. Nothing is written, and deploy MUST NOT fall through to a create. | `bitdefender_rule_lookup_failed` | error |
+| none, under `DISABLEMENT` or `DELETION` | no call | `external_id_missing` | warning |
+
+A refused key (`-32001`, HTTP 401 or 403) on the listing stops the tenant with `bitdefender_tenant_unauthorized`, as on any call. An adopted rule of another kind than the block fails with `bitdefender_kind_changed`: deploy compares the listed item's `subtype` with the block's before writing, and MUST NOT send `updateCustomRule` when they differ. An item whose `subtype` is absent, or is neither `0` nor `1`, does not fail the listing: the update is sent, and GravityZone's type-mismatch refusal gives the same code. A deletion compares no kind. When a request to an adopted rule fails for any reason but `-32002`, a kind refusal included, the adopted id is still recorded (except under `DELETION`) and `bitdefender_rule_adopted` is still raised, whether the rule was found before a create or on a name conflict. A recorded binding whose update answers `-32002`, in every run and not only a pull-request run, is treated as no binding: the marker is looked up first, then the rule is adopted or created, replacing the stale id (in a run that persists state the shard id is replaced; the `bitdefender_rule_recreated` warning of [Deploy](#deploy) applies to the create).
+
+**Name conflicts.** A create refused for its name, and an unconfirmed create, read the same listing. A name conflict is settled by the marker: one marked rule is adopted, and none is still `bitdefender_name_conflict` or `bitdefender_create_unconfirmed`. A rule that has the name and not the marker is never adopted.
+
+**Inflight id record.** A pull or merge request run records the adopted or created id as `platforms.bitdefender.<tenant>`, 24 lower-case hex digits, matching `^[0-9a-f]{24}$`, in `.opentide/inflight/deployment/<uuid>.json` with the `changes` entry of the request ([deployment state](../deployment-state.md#the-inflight-id-record)). `opentide deploy retire-staging` removes the closed change (closed unmerged, or merged into a non-default base) from every list that names it, and never writes a shard. A binding whose list becomes empty (no open or merged change holds it) is deleted on the tenant after the ownership check and the release guard below, and then removed. The ownership check comes first: no shard, and no OTHER record's binding or `displaced`/`duplicates` entry, binds the id, and deploy reads the rule from the tenant's `getCustomRulesList` listing and deletes it only when its `tags` hold this rule's marker; a rule the read does not find counts as deleted. The delete calls `deleteCustomRule` (`ruleId`, `type: 1`) on the staging tenant; `-32002` counts as done, and the binding is removed once the delete succeeds. The release guard: on a tenant that accepts `RELEASE`, retire never deletes a rule that the fetched default-branch tip holds and that targets this platform and tenant (read from the tip, never the pull request's merge ref), because production owns it. A binding that fails the ownership check or the release guard is removed from this record, the rule is left on the tenant, and `staging_retired` is logged as left; this is not `staging_retire_failed`, which is only for a delete the vendor refused or an answer that cannot be read. Unmerged content left on a tenant that accepts both strategies is overwritten at that rule's next production deploy, as on any such tenant today. A binding that still lists a merged change is kept. The scheduled run is a sweep over every record: it also retires a PREVIEW-only tenant's binding that no open or merged change holds or whose rule the tip no longer targets at that platform or tenant, and it covers a stacked pull request merged into another base, which the GitHub `closed` trigger does not fire for. Retire never writes a shard. `staging_cleanup` deletes the record's `displaced` and `duplicates` entries on the tenant with the same `deleteCustomRule` call and the same ownership check; for a `displaced` entry the shard proved ownership, so the marker requirement is skipped. The release guard applies to the rule a `changes` list holds, not to `displaced` or `duplicates` entries, which production no longer deploys.
+
+**Not verified.** No GravityZone tenant was available. Unverified: that `getCustomRulesList` returns `tags` as sent, with `opentide:<uuid>` unchanged and not reordered or dropped; the envelope (`result.items`, `result.pagesCount`); that 100 is accepted for `perPage`; that the listing covers every rule of the company, partner child companies included; and the refusal a duplicate name gets. An answer that does not match reads as `bitdefender_rule_lookup_failed` and never as no rule. The fixtures are synthetic.
 
 ### Query validation
 
@@ -307,7 +340,7 @@ Each request is a JSON-RPC 2.0 `POST` to `<url>/v1.0/jsonrpc/incidents` with `Co
 
 ### Drift read-back
 
-How [drift](../drift.md) reads a rule back. It only reads, and it is the one place a rule is found by listing: [Deploy](#deploy) never lists.
+How [drift](../drift.md) reads a rule back. It only reads, and it is the listing [pull-request staging](#pull-request-staging) shares: both read the same per-tenant listing.
 
 - **Endpoint.** JSON-RPC 2.0 `POST <url>/v1.0/jsonrpc/incidents`, method `getCustomRulesList`, params `{type: 1, page, perPage: 100}`, every page up to `pagesCount`. Without `type: 1` the list is the exclusions. One listing is read per tenant per run, kept on the connector and cleared at the start of each run; a rule is found in it by the id deployment state records.
 - **Not found.** The API has no id filter, so there is no per-rule signal. An id absent from a complete listing (every page answered) is `missing`. A listing that fails on any page is `unreadable`, or `not_reached` for a refused key or a `-32002`, never `missing`.
@@ -408,3 +441,5 @@ Fixtures:
 | 1.4 | 2026-11-10 | `targets` (block and tenant default): when present, exactly one of `endpoint_tags` and `companies`, a non-empty list with no blank alias (`bitdefender_targets_shape`). A tenant `targets` that breaks it fails configuration load and never resolves to the whole company. Clarifies "at most one", which every implementation already read as exactly one. Schema id unchanged. |
 | 1.5 | 2026-11-16 | YARA profile: `yara_x_syntax: refused` replaces dialect `libyara4`, so YARA-X-only syntax is `yara_x_only_syntax`; the YARA language is YARA-X 1.x ([yara-1.0](../languages/yara-1.0.md) 1.6, [RFC 0020](../../rfcs/0020-yara-x-reference-language.md)). Schema id unchanged. |
 | 1.6 | 2026-12-13 | Drift read-back: the listing endpoint (`getCustomRulesList` with `type: 1`, every page, one listing per tenant per run), the not-found rule (absent from a complete listing is `missing`; a failed listing is `unreadable` or `not_reached`, never `missing`), the answer's members, `bitdefender::unchanged` as the verdict, and the disablement and deletion expectations ([drift](../drift.md) 1.4). Unverified: the list envelope, `-32002` on a list read, `targets` read as `companies`, tag order, the `automaticActions` setting names, whether `filters: []` is echoed. Fixtures synthetic. Schema id unchanged. |
+| 1.7 | 2026-12-21 | Pull-request staging: deploy adopts a rule it holds no binding for by the `opentide:<uuid>` tag it already sends, read from the `getCustomRulesList` listing drift uses (client-side exact match, one listing per tenant per run), with `bitdefender_rule_adopted`, `bitdefender_rule_duplicated`, and `bitdefender_rule_lookup_failed`; a name conflict and an unconfirmed create are settled by the marker; the inflight id record and `retire-staging`, which removes the closed change and deletes when the list empties. Matching is exact case on the whole tag, excluding ids bound to another rule uuid; the listing ends on `pagesCount`; a `-32002` binding is re-looked-up in every run. Replaces the rule that deploy never lists or finds a rule by tag. Second and third review rounds: `retire-staging` never writes a shard and deletes a binding whose list empties (no open or merged change holds it) after an ownership check (no shard, and no OTHER record's binding or `displaced`/`duplicates` entry, binds the id, and the rule read back carries this rule's marker; not found counts as deleted) and, on a tenant that accepts `RELEASE`, a release guard (it never deletes a rule the fetched default-branch tip holds that targets this platform and tenant); a binding that fails either check is removed and the rule left, logged `staging_retired` as left, and `staging_retire_failed` is only for a refused delete or an unreadable answer; a binding that still lists a merged change is kept; `staging_cleanup` deletes `displaced` and `duplicates` entries the same way (for `displaced` the marker requirement is skipped, the shard having proved ownership); lookups exclude ids listed in any record's `displaced` or `duplicates`. Request bodies and goldens unchanged ([RFC 0041](../../rfcs/0041-pull-request-staging.md), opentidehq/opentide#4228). Schema id unchanged. |
+| 1.8 | 2026-12-23 | [Pull-request staging](#pull-request-staging): an adopted rule of another kind is refused by the listed `subtype` before anything is written; an unreadable `subtype` leaves it to GravityZone's refusal. A failed request to an adopted rule keeps the adopted id and `bitdefender_rule_adopted`, on a name conflict too ([opentide#4323](https://github.com/opentidehq/opentide/issues/4323)). Schema id unchanged. |

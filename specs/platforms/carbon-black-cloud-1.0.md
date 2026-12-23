@@ -1,6 +1,6 @@
 ---
 spec: platform-carbon-black-cloud
-version: "1.5"
+version: "1.9"
 schema_id: platform::carbon_black_cloud::1.0
 status: normative
 supersedes: null
@@ -10,13 +10,14 @@ supersedes: null
 
 ## Summary
 
-`configurations.carbon_black_cloud` is a Carbon Black Cloud Enterprise EDR watchlist report. The detection text is a Lucene query stored as an IOC. Query validation is supported. Each rule is its own report: the report's title is the Tide rule's `name`, and it holds exactly one IOC, whose id is the rule's `metadata.uuid` and whose value is the query. Reports are never shared between rules. The report is matched by title inside a watchlist that must already exist on the console.
+`configurations.carbon_black_cloud` is a Carbon Black Cloud Enterprise EDR watchlist report. The detection text is a Lucene process search stored as an IOC ([Query language](#query-language)). Query validation is supported, offline and with `--live`. Each rule is its own report: the report's title is the Tide rule's `name`, and it holds exactly one IOC, whose id is the rule's `metadata.uuid` and whose value is the query. Reports are never shared between rules. The report is matched by title inside a watchlist that must already exist on the console.
 
 Shared fields are defined in [platforms](index.md#shared-platform-block).
 
 ## Requirements
 
 - Static validation MUST require a non-blank `query`.
+- `query`, and a `response.procedure.searches[]` query with `system: carbon_black_cloud`, MUST be Lucene as Carbon Black Cloud's process search reads it ([Query language](#query-language)). A syntax error fails static validation.
 - `organizations`, `watchlist`, and `tags` MAY be omitted and still validate.
 - The block has no `report` key (removed in 1.4). A block that sets one MUST fail validation with `carbon_black_report_removed`, an error at `configurations.carbon_black_cloud.report` whose message says the key was removed and that the report's title is the rule's `name`; a generic unknown-key error MUST NOT be reported for it as well. Migration removes the key (`opentide migrate carbon-black-report`).
 - Validation MUST fail with `carbon_black_report_collision`, an error at `configurations.carbon_black_cloud` of each rule involved, when two rules would deploy to one report: their trimmed `name`s are equal and their watchlists (the block's, else the tenant's) are equal on a tenant both blocks reach. Every block with a non-blank `query` counts, whatever its status, because a retirement finds its report by the same title.
@@ -35,7 +36,7 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `query` | string | yes | — | Lucene query. Multiline in YAML. Deploy joins lines with spaces. |
+| `query` | string | yes | — | Lucene process search ([Query language](#query-language)). Multiline in YAML. Deploy joins lines with spaces. |
 | `organizations` | list[string] | optional | null | Accepted. The current deployer targets the tenant the run selects and does not filter on this list. |
 | `watchlist` | string | optional | null | Watchlist name. Deploy uses the tenant watchlist when omitted. The watchlist must already exist. |
 | `tags` | list[string] | optional | null | Extra report tags, appended after the tags opentide always writes. |
@@ -53,6 +54,40 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 | `carbon_black_report_collision` | the block |
 
 Paths are under `configurations.carbon_black_cloud`. Fixture: [fixtures/invalid/rule-carbon-black-report.yaml](../../fixtures/invalid/rule-carbon-black-report.yaml).
+
+### Query language
+
+One language serves the rule and the hunt: Lucene, over Carbon Black Cloud's process search fields. CrowdStrike and Exabeam have a rule profile and a search profile; Carbon Black Cloud has one, because its vendor runs both the same way. A query IOC is "equivalent to running searches on the Investigate page", and takes any search field documented as searchable ([Watchlist API](https://developer.carbonblack.com/reference/carbon-black-cloud/cb-threathunter/latest/watchlist-api/), 2026-12-23). The Processes Search API is documented as the place to try a query "before adding that query to a Watchlist" ([Processes Search API](https://developer.carbonblack.com/reference/carbon-black-cloud/platform/latest/platform-search-api-processes/), 2026-12-23).
+
+| Text | Checked as |
+|------|------------|
+| `configurations.carbon_black_cloud.query` | Lucene, Carbon Black dialect |
+| a `searches[]` query with `system: carbon_black_cloud` ([rule-1.1](../objects/rule-1.1.md)) | the same |
+| a `.lucene` file with `--platform carbon_black_cloud` | the same. Without the platform, a `.lucene` file is read in Elastic's dialect |
+| what `opentide query --platform carbon_black_cloud` runs | a process search job (`POST /api/investigate/v2/orgs/{org_key}/processes/search_jobs`) |
+
+The analysis engine checks these texts with its Lucene grammar (language id `lucene`) in a Carbon Black dialect that the platform selects. Line breaks count as spaces, as deploy sends them. The fields are Carbon Black Cloud's [search fields](https://developer.carbonblack.com/reference/carbon-black-cloud/platform/latest/platform-search-fields/) (`process_name`, `process_cmdline`, `netconn_domain`), never ECS.
+
+The engine's `lucene_*` codes apply: `lucene_parse_error` (error) for a query that does not parse, `lucene_lowercase_operator` (warning) for `and`, `or` or `not` in lower case. The dialect changes or adds these. All are warnings, so none fails validation.
+
+| Code | When |
+|------|------|
+| `lucene_bare_term` | A term with no field follows a field's value (`process_name:cmd.exe foo`). Carbon Black searches it in its default fields and requires it. In Elastic's and Graylog's dialects this is a hint. |
+| `lucene_elasticsearch_only` | Elasticsearch syntax that Carbon Black reads literally: `_exists_:field`, a one-sided range `field:>10`, an escaped wildcard in a field name. |
+| `cbc_unknown_field` | A field name within two edits of a process search field (`process_nmae`), with that field as the suggestion. A name far from every known field MUST NOT be reported, since the engine's list may lack it. |
+
+#### Query validation
+
+| Check | Carbon Black Cloud |
+|-------|--------------------|
+| `opentide validate` (offline) | yes: the block's `query`, and each `system: carbon_black_cloud` hunt |
+| `opentide validate query` (offline) | yes: the block's `query`, and `.lucene` files |
+| `opentide validate query --live` | yes, the block's `query` only: `POST /api/investigate/v2/orgs/{org_key}/processes/search_validation`, which parses the query and runs no search. `valid: true` passes; any other `valid` fails the query |
+| `opentide query` | yes: a process search, language `lucene` |
+
+`search_validation` is the reference for whether a query is valid. Its `valid: true` can also mean that nothing was checked: Carbon Black documents the answer `"valid": true` with the message "Unable to validate no data available" for an organization with no data.
+
+A workspace declares no fields for this platform: [visibility](../visibility.md#column-types) has no column types for `carbon_black_cloud`, because the vendor defines the whole process search schema.
 
 ### Report tags and severity
 
@@ -97,6 +132,24 @@ Through 1.3 a block's `report` could name a report other rules used too, so one 
 
 Each such change is reported as an unraised warning naming the report: `report_ioc_removed` when the report keeps other IOCs, `report_auto_deleted` when it was deleted. This happens after the rule's own report is written, so the rule is never without a report that alerts. A report titled with another rule's `name` that holds this rule's IOC is that other rule's report: its own deploy also removes the foreign IOC, and either deploy leaves the same result.
 
+### Pull-request staging
+
+A pull or merge request deploys to a staging tenant like any run. Carbon Black Cloud needs no lookup and no adoption: the address of the rule is derived from the rule, the IOC id, the lower-case `metadata.uuid`, held by the rule's own report, which deploy already writes as the only IOC of the report and replaces on every deploy, so the IOC is the rule's address ([Deploy](#deploy)). A rerun, or a second open change that deploys the same rule to the tenant, therefore addresses the same remote rule and never creates a second one. Deploy MUST NOT list the tenant's rules to find a rule it created earlier. The [deploy decisions](../deployment-state.md#deploy-decisions) that need a marker lookup (adoption, row 3b) do not apply: there is no binding that can go stale.
+
+**The inflight id record.** A pull or merge request run that created or updated the rule on a tenant records the derived address, the IOC id (the lower-case `metadata.uuid`), in `.opentide/inflight/deployment/<uuid>.json` under `platforms.carbon_black_cloud.<tenant>`, and under `changes.carbon_black_cloud.<tenant>` the change that holds it ([inflight id record](../deployment-state.md#inflight-id-record)). It does so, so that `opentide deploy retire-staging` can remove the staging copy of a change that closed, under this rule: on a tenant that only a `PREVIEW` run reaches, the address is always recorded, because the record is that tenant's state; on a tenant that accepts `RELEASE`, it is recorded only when production does not deploy that address there (a new rule, or a renamed address until the change merges). A run with no change metadata, and a dry run, write no record. The platform keeps no shard binding, so the record is never read to find the rule: it is read only by retire.
+
+Carbon Black Cloud keeps its own report id, which the record does not hold. Retire finds the report by the recorded IOC id across every watchlist of the org, not only the tenant's `setup.watchlist`: a block may name its own `watchlist`, and the closed change's block is not on the default branch retire runs from, so retire cannot know which watchlist the copy was written to. This is a read of the watchlists' reports (as every deploy already makes of one watchlist), not a lookup by a marker to create or adopt.
+
+**Retiring a closed pull request.** `retire-staging` removes the closed (unmerged) change from every list that names it. When no open change and no merged change holds the binding, the rule is deleted on the tenant, whether or not the default branch holds it, after the ownership check below, and never when a shard, or another record's binding or `displaced` or `duplicates` entry, binds the address; the binding is then removed. On a tenant that accepts `RELEASE`, retire also never deletes an address the fetched default-branch tip would deploy there (a rule on the tip that targets this platform and tenant with the same address). A failed ownership check leaves, it never fails: when a shard or another record binds the address, when the platform's own check below fails, or when the tip would deploy the address, retire leaves the rule, removes this record's binding, and logs `staging_retired` as left. `staging_retire_failed` is only for a delete the vendor refused or an answer retire cannot read. Limitation: unmerged content left on a tenant that deploys by both strategies is overwritten at that rule's next production deploy, as on any both-strategies tenant today. A binding that still lists a merged change is kept ([deployment state](../deployment-state.md#closed-without-merging)); on a tenant that accepts `RELEASE` the production fold removes it, because production deploys that address. A binding still held by another open or merged change deletes nothing. Retire never writes a shard. The scheduled run is a sweep over every record: it also retires a `PREVIEW`-only tenant's binding whose rule the default branch tip no longer holds, or no longer targets at that platform or tenant, and that no open change lists. For a binding that qualifies, per tenant:
+
+1. `GET /threathunter/watchlistmgr/v3/orgs/{org_key}/watchlists`, then `GET .../reports/{id}` for each distinct report id in the `report_ids` of **every** watchlist the listing returns (a report listed by two watchlists is read once and is one report). A watchlist with a `classifier` (one subscribed to a feed) holds no report a deploy writes and is skipped. A listed report answered with Carbon Black Cloud's own not-found for that report, a `404` whose body is JSON and names the report id requested, no longer exists and holds nothing. Any other `404` (a route's, or one whose body does not read so) is a failed read. When every listed report answers `404`, retire fails anyway (`staging_retire_failed`, the binding kept): that pattern is a misrouted base URL, not a tenant whose reports all vanished. A report is the rule's when its `iocs_v2` holds an entry whose `id` is the recorded IOC id, exactly. A listing that is not `{results: [...]}` with each watchlist's `name`, and a `report_ids` array for each watchlist without a `classifier`, or a report answer that is not a JSON object whose `id` is the report id requested and whose `iocs_v2` is an array of objects each with an `id`, is `staging_retire_failed` (error, exit 1), nothing is deleted, and the binding is kept: a report that cannot be read could be the rule's. Two or more reports holding the IOC are `staging_retire_failed` too, naming every report id, since deploy writes one report per rule.
+2. No report holds that IOC, every report listed by every watchlist having been read: nothing is sent and the report counts as deleted. When any read failed, absence is not proven, and the binding is `staging_retire_failed` and kept.
+3. A report that passes the ownership check is deleted with `DELETE /threathunter/watchlistmgr/v3/orgs/{org_key}/reports/{id}`, the delete a `DELETION` and a failed create already make ([Deploy](#deploy)), `{id}` the report's id. A `2xx` is deleted; a `404` counts as deleted only when it is the not-found for that report, as step 1 reads it. Any other answer is `staging_retire_failed` (error, exit 1) and keeps the binding, with the closed change in its list, so the next run retries ([deployment state](../deployment-state.md#closed-without-merging)).
+
+**Ownership before delete.** The IOC id is a bare uuid that deploy writes, and the report is the rule's own, so a report is proven opentide's only when it holds exactly one IOC and that IOC's id is the record's `object_uuid` (deploy replaces `iocs_v2` with the rule's IOC alone, and no report is shared between rules). A report that holds that IOC among others is never deleted: retire does not edit it, leaves the report, removes this record's binding, and logs `staging_retired` as left, with a message that the object was not proven opentide's. The title is not part of the check, because the rule `name` of the closed change is not on the default branch.
+
+**Not verified.** That deleting a report also removes its id from the watchlist's `report_ids`, or leaves a dangling id the next read answers with a `404` (`unreadable` in drift); that the delete path is the `.../reports/{id}` of the spec under the watchlist manager base shown above; that a feed-subscribed watchlist answers a `classifier` and no report opentide writes. Retire reads one report per distinct id across the org's watchlists, against the same rate limit as deploy: a cost retire accepts, since the IOC id is unique (the rule's uuid) and a missed copy would be forgotten and orphaned. [Deployment](../deployment.md#retiring-deleted-rules) keeps its own row for `--prune`, which this section does not change. No live console has been run through a retire.
+
 ### Drift read-back
 
 How [drift](../drift.md) reads a rule back. It only reads.
@@ -108,7 +161,7 @@ How [drift](../drift.md) reads a rule back. It only reads.
 - **Disablement.** The disable deletes, so a rule expected disabled is in sync only when absent.
 - **One IOC.** The rule's report holding any IOC besides the rule's own is `drifted`, with an `added` difference at `iocs_v2.<that IOC's id>`; the deploy replaces `iocs_v2`. The report is compared with its IOCs keyed by id, so their order is never a difference.
 - **The rule's IOC in another report.** A report reached by another title is not the rule's, and is not part of the rule's verdict: the deploy removes the rule's IOC from it ([Reports shared before 1.4](#reports-shared-before-14)).
-- **Unverified.** The shapes beyond the deploy code; the members a real tenant adds; the report `404` body; `429`; the number forms of `severity` and `timestamp`.
+- **Unverified.** The shapes beyond the deploy code; the members a real tenant adds; the report `404` body (retire reads it as naming the report id; one that does not is a failed read, which is the safe failure); `429`; the number forms of `severity` and `timestamp`.
 
 The fixtures of this read-back are synthetic: no recorded Carbon Black Cloud answer exists, and the read-back is implemented but not qualified (the platform's `drift` capability stays `no`).
 
@@ -117,7 +170,7 @@ The fixtures of this read-back are synthetic: no recorded Carbon Black Cloud ans
 - [platforms](index.md) — shared fields, external ids
 - [deployment-state.md](../deployment-state.md) — `external_id_unused` in migration; Carbon Black Cloud has no shard entry
 - [rule-1.0.md](../objects/rule-1.0.md) — `response.alert_severity`, `detection_model`
-- [validation.md](../validation.md) — Lucene query validation
+- [validation.md](../validation.md) — Lucene query validation, offline and `--live`
 - [configuration.md](../configuration.md) — tenant `watchlist`
 
 ## Defaults & overrides
@@ -144,7 +197,7 @@ configurations:
       - execution
 ```
 
-Fixture: [fixtures/platforms/carbon-black-cloud.yaml](../../fixtures/platforms/carbon-black-cloud.yaml).
+Fixture: [fixtures/platforms/carbon-black-cloud.yaml](../../fixtures/platforms/carbon-black-cloud.yaml). A hunt with `system: carbon_black_cloud`: [fixtures/valid/rule-1.1-search-language.yaml](../../fixtures/valid/rule-1.1-search-language.yaml).
 
 ## History
 
@@ -156,3 +209,7 @@ Fixture: [fixtures/platforms/carbon-black-cloud.yaml](../../fixtures/platforms/c
 | 1.3 | 2026-12-13 | Drift read-back: the watchlist, report and IOC reads, the compiler's deploy body as the expectation, the not-found signal (none per rule), the shapes, and the disablement expectation (a disable deletes). Rules sharing a report are an open deploy defect ([drift](../drift.md) 1.4). Unverified: shapes beyond the deploy code, members a real tenant adds, the report `404` body, `429`, number forms. Fixtures synthetic. Schema id unchanged. |
 | 1.4 | 2026-12-16 | One rule, one report ([RFC 0032](../../rfcs/0032-carbon-black-one-rule-one-report.md), [opentide#3619](https://github.com/opentidehq/opentide/issues/3619)): `report` is removed, and a block that sets it fails `carbon_black_report_removed`; migration removes the key. The report's title is the rule's `name`, and it holds exactly one IOC, the rule's: an update replaces `iocs_v2`, `tags`, and `severity` (no merged tags, no severity that only rises). Two rules that would deploy to one report fail `carbon_black_report_collision`. A deploy removes the rule's IOC from any other report of the watchlist and deletes a report it leaves empty. A report the watchlist refuses is deleted again, its id named when that fails ([opentide#3682](https://github.com/opentidehq/opentide/issues/3682)). Drift: a foreign IOC in the rule's report is `drifted`; the shared-report deploy defect is fixed ([drift](../drift.md) 1.12). Schema id unchanged, as in 1.1. |
 | 1.5 | 2026-12-18 | The first report tag is the block `status`, which every platform block requires ([specifications#50](https://github.com/opentidehq/specifications/issues/50)): the note on an omitted `status` becoming the tag `None` is removed, as no valid block omits it. Schema id unchanged. |
+| 1.6 | 2026-12-21 | Pull-request staging: no lookup, the IOC id is `metadata.uuid`; a pull or merge request run records it in the inflight id record, and `retire-staging` deletes the report that holds only that IOC (`DELETE .../reports/{id}`, none found counted as deleted); a report that holds other IOCs is kept and reported (`staging_retire_failed`). ([RFC 0041](../../rfcs/0041-pull-request-staging.md), [opentide#4228](https://github.com/opentidehq/opentide/issues/4228)). The record is kept for a `PREVIEW`-only tenant's address always, and for a tenant that accepts `RELEASE` only for an address production does not deploy there; retire deletes a binding with no open and no merged holder whether or not the default branch holds the rule, after the ownership check and never when a shard or another record binds it. Schema id unchanged. Retire never deletes an address the fetched default-branch tip would deploy on a tenant that accepts `RELEASE`; a failed ownership check, a shard or other record binding the address, or that guard leaves the rule, removes the binding, and logs `staging_retired` as left (`staging_retire_failed` stays for a refused delete or an unreadable answer); limitation: unmerged content on a both-strategies tenant is overwritten at the rule's next production deploy. |
+| 1.7 | 2026-12-23 | Erratum, [retiring a closed pull request](#pull-request-staging) ([opentidehq/opentide#4434](https://github.com/opentidehq/opentide/issues/4434)): a watchlist listing or report answer that does not read as its shape (a report's `id` the one requested, `iocs_v2` an array of objects with an `id`) is `staging_retire_failed` with the binding kept, and so are two or more reports holding the recorded IOC. |
+| 1.8 | 2026-12-23 | Erratum, [retiring a closed pull request](#pull-request-staging) ([opentidehq/opentide#4434](https://github.com/opentidehq/opentide/issues/4434)): retire looks for the recorded IOC across every watchlist the listing returns, not only `setup.watchlist`, since a block's own `watchlist` is not known from the default branch; a feed-subscribed watchlist (`classifier`) is skipped, a listed report answered with Carbon Black Cloud's own not-found for it (a JSON `404` naming the report id) holds nothing, any other `404` is a failed read, and every listed report answering `404` fails anyway, and the IOC counts as gone only when every listed report was read; two or more holders stay `staging_retire_failed`. |
+| 1.9 | 2026-12-23 | [Query language](#query-language): the rule query and a `system: carbon_black_cloud` hunt are one language, Lucene over process search fields, checked in the engine's Carbon Black dialect, whose codes (`lucene_bare_term`, `lucene_elasticsearch_only`, `cbc_unknown_field`) and checks are now stated, with `search_validation` as the reference ([specifications#70](https://github.com/opentidehq/specifications/issues/70)). Records what opentide does; no field change. Schema id unchanged. |

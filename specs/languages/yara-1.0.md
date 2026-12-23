@@ -1,6 +1,6 @@
 ---
 spec: language-yara
-version: "1.6"
+version: "1.7"
 schema_id: null
 status: normative
 supersedes: null
@@ -24,6 +24,8 @@ The contract is YARA as YARA-X 1.x compiles it. What YARA-X refuses is an error.
 - Static validation MUST report what YARA-X 1.x refuses to compile as an [error](#errors), and MUST report every [warning](#warnings) without failing the rule.
 - Static validation MUST apply the profile of the platform whose block holds the signature. A signature in two platform blocks is checked once under each profile.
 - Under a profile whose `yara_x_syntax` is `refused`, static validation MUST report [YARA-X-only syntax](#yara-x-only-syntax) as `yara_x_only_syntax`. Under `allowed`, and for a text checked with no profile, it MUST NOT.
+- Under a profile that names its agents' [engines](#engine-versions), static validation MUST report what YARA added after the oldest of them as the warning `yara_engine_version`, and the message MUST name the agents that do not load the rule.
+- Under a profile that names [members its agents lack](#engine-versions), using one MUST be `yara_unknown_module_member`. An external variable the profile names is a defined identifier under that profile only.
 - A profile MUST NOT emulate libyara: what YARA-X compiles and libyara refuses for a value or a limit (an identifier over 128 characters, `0% of them`, an unsigned literal above `i64::MAX` compared with a value) MUST NOT be an error under any profile. What YARA-X refuses stays an error under every profile.
 - Static validation MUST NOT report the retired code `yara_x_incompatible`.
 - YARA is checked offline: by `opentide validate`, and by `opentide validate query` without `--live` (a rule's signature, or a `.yar` or `.yara` file under `--platform`'s profile). No platform offers a YARA dry run, so `validate query --live` MUST report `supported: false` for a YARA platform and MUST NOT claim a tenant check.
@@ -124,11 +126,11 @@ Each profile names the modules confirmed on its agents. Importing a known module
 | `yara_duplicate_tag` | A rule tag repeated on one rule |
 | `yara_undefined_string` | A `$id`, `#id`, `@id`, `!id`, or `$prefix*` in a condition that matches no string of the rule; `$` outside `for … of`; `them` in a rule with no strings |
 | `yara_unreferenced_string` | A string never used in the condition, when the condition does not use `them`. A string whose identifier starts with `_` (`$_x`) is exempt |
-| `yara_undefined_identifier` | A bare identifier that is neither a rule defined earlier in the `signature`, a loop or `with` variable, nor a module; a call to something that is not a function; a module field called as a function (`pe.number_of_sections(0)`); a module function named without a call (`pe.imphash and true`); `entrypoint` |
-| `yara_rule_identifier_conflict` | A rule named like a YARA-X reserved word or built-in (`with` and the 64-bit and float readers among them), or like an imported module |
+| `yara_undefined_identifier` | A bare identifier that is neither a rule defined earlier in the `signature`, a loop or `with` variable, nor a module, nor an [external variable](#engine-versions) of the profile; a call to something that is not a function; a module field called as a function (`pe.number_of_sections(0)`); a module function named without a call (`pe.imphash and true`); `entrypoint` |
+| `yara_rule_identifier_conflict` | A rule named like a YARA-X reserved word or built-in (`with` and the 64-bit and float readers among them), like an imported module, or like an [external variable](#engine-versions) of the profile |
 | `yara_unknown_module` | `import` of a module outside the language's [modules](#modules) (`magic` and `vt` among them) |
 | `yara_module_not_imported` | A module field or function used without an `import` of the module before the rule |
-| `yara_unknown_module_member` | A field or function YARA-X's module does not have, or arguments no overload takes |
+| `yara_unknown_module_member` | A field or function YARA-X's module does not have, or arguments no overload takes; under a profile, a [member its agents lack](#engine-versions) |
 | `yara_type` | An operator or function applied to the wrong type (`filesize contains "a"`); a module member YARA-X types as boolean where a number is needed (an ordering, `!=`, arithmetic, an offset, an index, a range bound) |
 | `yara_regexp` | An invalid regular expression, as YARA-X reads it: an unknown escape, a `{` outside a repetition, a look-around group, a string's regexp that can match the empty string or that starts with an arbitrary prefix under `/s`, nesting past 250 levels |
 | `yara_hex_string` | An invalid hex string: odd nibbles, a `[0]` or `[0-0]` jump, a jump `[a-b]` with a > b, a bound past 2^32 − 1, unbalanced alternatives |
@@ -143,6 +145,7 @@ Each profile names the modules confirmed on its agents. Importing a known module
 | `yara_slow_pattern` | A string with no atom good enough to scan fast: a short or all-wildcard atom, a regexp with no fixed atom, a hex jump too wide to scan fast (libyara 4.5's slow-scanning heuristic, kept as a hint) |
 | `yara_entrypoint_deprecated` | `entrypoint`, beside the error `yara_undefined_identifier`: YARA-X has no `entrypoint` (use `pe.entry_point` or `elf.entry_point`) |
 | `yara_suspicious_expression` | An invariant or unsatisfiable condition, a non-boolean condition, or an integer compared with a boolean. A condition is non-boolean where YARA-X 1.x reports `non_bool_expr`: an integer, float, or string expression. A module member YARA-X types as boolean is boolean; `== 1` on one is YARA-X's `bool_int_comparison`. |
+| `yara_engine_version` | Under a profile that names its agents' engines, what YARA added after the oldest one ([engine versions](#engine-versions)) |
 | `yara_module_unconfirmed` | A known module outside the profile's confirmed set |
 | `yara_meta_missing` | A meta key the profile recommends is missing on a non-private rule |
 
@@ -164,15 +167,38 @@ Codes are stable. opentide's `docs/engine/YARA.md` maps each one to its source (
 | Characters | ASCII only | UTF-8 |
 | Size | at most 30,000 characters | no documented limit |
 | YARA rules per `signature` | one or more | one or more |
-| Confirmed modules | `pe`, `elf`, `math`, `hash`, `time` | `pe`, `elf`, `math`, `hash`, `time` |
+| Engines | libyara, version not documented | YARA 4.5, 4.3, and 4.2, by agent version ([engine versions](#engine-versions)) |
+| Confirmed modules | `pe`, `elf`, `math`, `hash`, `time` | `pe`, `elf`, `math`, `hash`, `time`, `dotnet`, `string`, `macho` |
+| Members the agents lack | none known | `pe.is_signed` and nine members of `pe.signatures[i]` ([engine versions](#engine-versions)) |
+| External variables | none known | `filepath`, a string |
 | Recommended meta | none | `context` on every non-private rule |
 | Profile codes | `bitdefender_yara_ascii`, `bitdefender_yara_size` (errors) | `harfanglab_yara_context` (warning) |
 
-`yara_x_syntax` is `allowed` or `refused`. Neither vendor documents its YARA engine, and Bitdefender's agent ships libyara by its open-source notices ([RFC 0015](../../rfcs/0015-yara-language.md#bitdefender-yara)), so both profiles start at `refused`. A profile moves to `allowed` in a revision of this spec and of its platform spec, once a live deploy confirms the platform takes YARA-X-only syntax.
+`yara_x_syntax` is `allowed` or `refused`. Both profiles are `refused`, because both platforms run libyara, which refuses that syntax: HarfangLab documents YARA 4.5, 4.3, and 4.2 for its agents, and YARA 4.x is libyara; Bitdefender's agent ships libyara by its open-source notices ([RFC 0015](../../rfcs/0015-yara-language.md#bitdefender-yara)). A profile moves to `allowed` in a revision of this spec and of its platform spec, once the vendor documents YARA-X or a live deploy confirms the platform takes YARA-X-only syntax on every agent it supports.
 
 The check is syntactic. A profile does not emulate libyara: a signature YARA-X compiles that libyara refuses for a value or a limit (an identifier over 128 characters, `0% of them`, an unsigned literal above `i64::MAX` in a comparison) passes under both profiles, and may still fail at a libyara tenant. The same literal in arithmetic, as an offset, or as a range bound is `yara_number_out_of_range` under every profile, as YARA-X refuses it.
 
-A platform spec states its profile codes. The confirmed module sets are a maintainer decision (2026-11-10): `crx`, `zip`, and every other module outside them get `yara_module_unconfirmed`.
+A platform spec states its profile codes. HarfangLab's confirmed modules are `pe`, `elf`, `math`, `hash`, and `time` (a maintainer decision, 2026-11-10) and the three more its 6.3.25 documentation lists, `dotnet`, `string`, and `macho` ([opentidehq/opentide#4221](https://github.com/opentidehq/opentide/issues/4221)). Bitdefender publishes no list, so its set stays the maintainer decision. Every other known module, `crx` and `zip` among them, gets `yara_module_unconfirmed`.
+
+#### Engine versions
+
+HarfangLab's agents run **YARA 4.5** on agent 3.7 or later, and **4.3 or 4.2** on older agents, by HarfangLab's 6.3.25 documentation ([opentidehq/opentide#4214](https://github.com/opentidehq/opentide/issues/4214)). That documentation ships with the product and is not public, so opentide's issues are the citable record of it. The language stays YARA-X 1.x under every profile; the engines decide what is a warning.
+
+What YARA added after 4.2, and so `yara_engine_version` under `harfanglab`:
+
+| Since | What |
+|-------|------|
+| YARA 4.3 | The not operator `~` in a hex string; a set of strings `at` an offset (`any of ($a*) at 0`); a `for … in` loop over text strings; the `string` module; `math.to_string`; `elf.telfhash`, `elf.import_md5`; `dotnet.classes`, `dotnet.number_of_classes`; `pe.import_rva`, `pe.delayed_import_rva`, `pe.delayed_import_details`, and the `rva` of `pe.import_details[i].functions[j]` |
+| YARA 4.4 | `pe.export_details[i].rva` |
+| YARA 4.5 | A `$_` string the condition does not use, which older versions refuse |
+
+It is a warning, since agents on a newer engine load the rule. The sources are YARA's `docs/writingrules.rst` of 4.2.0, 4.3.0, and 4.5.0, and what libyara's modules declare in v4.2.3, v4.3.0, v4.4.0, and v4.5.0. `string` is both confirmed and new in 4.3: importing it is `yara_engine_version`, not `yara_module_unconfirmed`.
+
+HarfangLab documents that its `pe` module lacks `pe.is_signed` and nine members of `pe.signatures[i]`: `verified`, `digest_alg`, `digest`, `file_digest`, `number_of_certificates`, `certificates`, `signer_info`, `number_of_countersignatures`, and `countersignatures` ([opentidehq/opentide#4213](https://github.com/opentidehq/opentide/issues/4213)). Using one is `yara_unknown_module_member`, an error, reported once at the first such member.
+
+HarfangLab's agents define one external variable that opentide knows of, `filepath`, the scanned file's path, a string. HarfangLab does not document it; 8 of the 794 YARA files it ships use it ([opentidehq/opentide#4212](https://github.com/opentidehq/opentide/issues/4212)). Another one it may define is `yara_undefined_identifier` until it is recorded here.
+
+**Unverified.** Which agents older than 3.7 run 4.3 and which run 4.2, so the warning is about the oldest; and whether the tenant refuses a module its documentation does not list (`console`, `lnk`), which stays a warning.
 
 ## Relationships
 
@@ -190,7 +216,8 @@ A platform spec states its profile codes. The confirmed module sets are a mainta
 |---------|---------|
 | Language | YARA-X 1.x |
 | `yara_x_syntax` | `refused`, per profile; a text checked with no profile takes YARA-X-only syntax |
-| Confirmed modules | `pe`, `elf`, `math`, `hash`, `time`, per profile |
+| Confirmed modules | per profile: `pe`, `elf`, `math`, `hash`, `time`; also `dotnet`, `string`, `macho` for `harfanglab` |
+| Engines | per profile; no engine check for a text checked with no profile, or under a profile that names no version |
 
 There are no overrides. A workspace cannot widen a profile.
 
@@ -260,3 +287,4 @@ Fixtures: [fixtures/platforms/harfanglab-yara-signature.yaml](../../fixtures/pla
 | 1.4 | 2026-11-10 | `opentide validate query` checks YARA offline (signatures, and `.yar`/`.yara` files under the platform's profile); `--live` stays `supported: false`. Matches [validation 1.9](../validation.md#query-validation). No code is added or removed. |
 | 1.5 | 2026-11-10 | `yara_rule_identifier_conflict` also covers a rule whose name matches a rule wildcard an earlier condition uses, which libyara 4.5.4 refuses ("matches previously used wildcard rule set"). No code is added or removed. |
 | 1.6 | 2026-11-16 | YARA-X 1.x is the reference language ([RFC 0020](../../rfcs/0020-yara-x-reference-language.md), [specifications#93](https://github.com/opentidehq/specifications/issues/93)), replacing libyara 4.5. What libyara compiled and YARA-X refuses is an error under the code of what is wrong; what YARA-X compiles and libyara refused for a value or a limit is valid, and identifiers have no length limit. YARA-X-only syntax is part of the language; each profile's `yara_x_syntax` (`refused` for both) replaces its `dialect`, and new error `yara_x_only_syntax` reports that syntax under a refusing profile. `yara_x_incompatible` is retired. A rule wildcard in `of` is `yara_parse_error`, so `yara_rule_identifier_conflict` no longer covers a rule whose name matches one (1.5). The modules are YARA-X's default set less `vt` (`crx` and `zip` added, `magic` removed), typed as YARA-X types them; a module boolean compared `== 1` warns, and ordered, `!=`, or in arithmetic is `yara_type`. |
+| 1.7 | 2026-12-23 | The `harfanglab` profile follows HarfangLab's 6.3.25 documentation, as opentide implements it, and answers the YARA questions of [specifications#68](https://github.com/opentidehq/specifications/issues/68) with it. [Engine versions](#engine-versions): agents run YARA 4.5, 4.3, or 4.2, and the new warning `yara_engine_version` reports what YARA added after 4.2 ([opentidehq/opentide#4214](https://github.com/opentidehq/opentide/issues/4214)). `dotnet`, `string`, and `macho` are confirmed modules ([opentidehq/opentide#4221](https://github.com/opentidehq/opentide/issues/4221)). `pe.is_signed` and nine members of `pe.signatures[i]` are `yara_unknown_module_member` ([opentidehq/opentide#4213](https://github.com/opentidehq/opentide/issues/4213)). `filepath` is a defined string ([opentidehq/opentide#4212](https://github.com/opentidehq/opentide/issues/4212)). `yara_x_syntax` stays `refused`, now because the documented engines are libyara. Under this profile a rule that uses one of those `pe` members fails, where 1.6 passed it. The `bitdefender` profile is unchanged. |

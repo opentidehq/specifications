@@ -1,0 +1,4 @@
+{
+  "method": "DELETE",
+  "url": "https://manager.example/api/data/threat_intelligence/YaraFile/yara-file-a1/"
+}

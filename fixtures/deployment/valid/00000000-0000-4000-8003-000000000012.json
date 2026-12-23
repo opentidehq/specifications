@@ -19,6 +19,9 @@
     "graylog": {
       "graylog-prod": "65f1c0de2a3b4c5d6e7f8091"
     },
+    "harfanglab": {
+      "hl-eu": "yara-file-a1"
+    },
     "sentinel_one": {
       "s1-prod": "4242"
     },

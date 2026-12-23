@@ -1,0 +1,14 @@
+# The replacement names no vocabulary.
+name = "Deprecated with an unknown replacement"
+field = "vocabulary-deprecated-unknown-replacement"
+key = "name"
+
+[deprecated]
+since = "2026-10-13"
+sunset = "2027-04-13"
+reason = "Replaced."
+replacement = "responders"
+
+[[keys]]
+name = "Low"
+version = "1.0"
