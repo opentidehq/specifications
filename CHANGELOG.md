@@ -2,6 +2,77 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-splunk 2.0
+
+- A second revision of the Splunk block, `platform::splunk::2.0`, beside 1.0 ([specs/platforms/splunk-2.0.md](specs/platforms/splunk-2.0.md), [RFC 0030](rfcs/0030-splunk-2.0-saved-searches.md), accepted, [specifications#151](https://github.com/opentidehq/specifications/issues/151)). 1.0 stays normative, and a block without `schema` is still 1.0: no existing block, tenant or modifier changes meaning.
+- Each field sets one saved-search setting as written, an owned setting the block leaves out is sent at Splunk's default, and no tenant setting changes a value. The rule's UUID, in `action.opentide.param.rule_id`, finds its saved search.
+- A catalog of Splunk's alert actions, extended per workspace with `[actions.<name>]` in `splunk.toml`, and `splunk_*` codes for what Splunk accepts silently.
+- Enterprise Security's event-based detections. The finding-based type is reserved and refused, because no source confirms its settings.
+- Fixtures `fixtures/platforms/splunk-2.0*`, with request goldens that `scripts/splunk_saved_search.py` derives and `scripts/test_platform_splunk.py` checks.
+
+## platform-splunk 1.8
+
+- Errata, the text now says what opentide does ([specs/platforms/splunk-1.0.md](specs/platforms/splunk-1.0.md)): the flat `splunk::2.x` keys and the bare identifiers are refused; `correlation_search` unset follows `enterprise_security`; `alert.managedBy` is sent empty; the block's `name` is not read. `fixtures/platforms/splunk-legacy.yaml` is now `fixtures/invalid/rule-splunk-legacy.yaml`.
+
+## versioning 1.4
+
+- [Platform block revisions](specs/versioning.md#platform-block-revisions): two live revisions of one platform block, chosen by the block's `schema`.
+
+## modifiers 1.2
+
+- `conditions.schema`: the block revision a modifier holds for, the platform's default when absent ([specs/modifiers.md](specs/modifiers.md#guard-conditions)).
+
+## configuration 1.8
+
+- `[actions.<name>]` and the tenant's `setup.version` in `platforms/splunk.toml` ([specs/configuration.md](specs/configuration.md#splunk)).
+
+## validation 1.51
+
+- The Splunk 2.0 codes and advisories; an advisory may be `info` ([specs/validation.md](specs/validation.md#splunk-20-blocks)).
+
+## platforms 1.32
+
+- Splunk's rows name both revisions ([specs/platforms/index.md](specs/platforms/index.md)).
+
+## deployment 1.18
+
+- Retiring a deleted rule with a 2.0 Splunk block ([specs/deployment.md](specs/deployment.md#retiring-deleted-rules)).
+
+## drift 1.21
+
+- The read-back of a 2.0 Splunk block ([specs/drift.md](specs/drift.md)).
+
+## backtest 1.14
+
+- The fields of a 2.0 Splunk block ([specs/backtest.md](specs/backtest.md)).
+
+## rule 1.0, rule 1.1
+
+- `configurations.splunk` takes `platform::splunk::2.0` ([specs/objects/rule-1.1.md](specs/objects/rule-1.1.md)).
+
+## rule 2.0
+
+- **Breaking, new revision:** `rule::2.0` ([specs/objects/rule-2.0.md](specs/objects/rule-2.0.md), [RFC 0012](rfcs/0012-rule-document-shape.md) accepted, [#24](https://github.com/opentidehq/specifications/issues/24)). A rule's content is in one `rule` block: `description`, `signals` (several objectives and signals), `mitre_attack`, `fidelity`, `analysis`, and `detection.<platform>` for the platform blocks, each with its own `status` and `alert_severity`. `configurations` and `platforms` are refused (`rule_legacy_key`). Platform block schemas are unchanged. No opentide release registers it yet.
+- `rule::1.0` and `rule::1.1` are unchanged, stay normative and are not deprecated.
+- Pins: `["rule::2.0"]` in `schemas/pins/rule.toml`. opentide's `cargo xtask vocab sync --check` fails until its bundled pins are synced.
+- Fixtures: valid, invalid, `cross-object/rule-2.0-signals/`, `migration/rule-2.0/` and `rendering/`, checked by `scripts/test_rfc_0012.py`.
+
+## versioning 1.3
+
+- A revision is fixed by the first release that registers it, and may be amended in place before; version-neutral readers; findings, edits and promotion use the paths of the file's own revision; superseded is not deprecated ([specs/versioning.md](specs/versioning.md), [RFC 0012](rfcs/0012-rule-document-shape.md)).
+
+## platforms 1.31
+
+- [Where a rule revision puts each field](specs/platforms/index.md#where-a-rule-revision-puts-each-field): the 1.x paths the specs name, and what each is on `rule::2.0`. Schema ids unchanged.
+
+## validation 1.50
+
+- The [`rule::2.0` codes](specs/validation.md#rule-document-shape-rule20) and their fixtures.
+
+## metadata 1.4, metaschema-keywords 1.6, modifiers 1.1, sharing 1.4
+
+- `rule::2.0` documents: the `uuid` rule and `metadata.reviewed` ([specs/metadata.md](specs/metadata.md)); a `*` segment in pin paths ([specs/metaschema-keywords.md](specs/metaschema-keywords.md)); `alert_severity` is protected from modifiers ([specs/modifiers.md](specs/modifiers.md)); `rule_statuses` reads the enabled blocks only ([specs/sharing.md](specs/sharing.md)), and the MISP connector takes one relation per entry of `rule.signals` ([specs/sharing/misp-1.0.md](specs/sharing/misp-1.0.md)).
+
 ## release 1.0 (draft)
 
 - New draft spec [release](specs/release.md) ([RFC 0039](rfcs/0039-environments-and-reconciled-releases.md), draft): ordered `[[environments]]` (`on = "pull_request"` or `"default_branch"`) replace `[[statuses]]`, strategies and `[promotion]`; each tenant belongs to one `environment`; a `rule::1.2` block carries `release` (the last environment it reaches, default the last) and `active` in place of `status`; `opentide deploy --environment <name>` reconciles the environment's desired state with per-tenant deployment records (`deployment.state::2.0`, a digest of what was sent, for every platform), so deletion is absence and `--strategy`, `--all`, `--prune`, the deprecated flags and promotion go. `[legacy_statuses]` keeps `rule::1.0`/`1.1` readable; `opentide migrate release` converts a workspace. Breaking on acceptance; nothing normative changes now.

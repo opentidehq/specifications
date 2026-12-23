@@ -1,0 +1,39 @@
+# The tenants and the workspace action the Splunk 2.0 goldens are made for
+# (specs/platforms/splunk-2.0.md#tenant-setup).
+[platform]
+enabled = true
+
+[[tenants]]
+name = "soc-es"
+description = "Production search head with Enterprise Security"
+strategies = ["RELEASE"]
+[tenants.setup]
+ssl = true
+url = "$SPLUNK_URL"
+port = 8089
+app = "SplunkEnterpriseSecuritySuite"
+token = "$SPLUNK_TOKEN"
+enterprise_security = true
+version = "10.6"
+
+[[tenants]]
+name = "core"
+description = "Search head without Enterprise Security"
+strategies = ["PREVIEW"]
+[tenants.setup]
+ssl = true
+url = "$SPLUNK_CORE_URL"
+port = 8089
+app = "search"
+token = "$SPLUNK_CORE_TOKEN"
+version = "9.4"
+
+[actions.soar_ticket]
+label = "Open SOAR ticket"
+custom = true
+tenants = ["soc-es"]
+
+[actions.soar_ticket.params]
+queue    = { type = "string", default = "tier1" }
+priority = { type = "string", allowed = ["low", "medium", "high"], required = true }
+assignee = { type = "string" }

@@ -26,12 +26,14 @@ UUID_V4 = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
 )
 REGISTERED_SCHEMAS = frozenset(
-    {"threat::1.0", "threat::1.1", "objective::1.0", "objective::1.1", "rule::1.0", "rule::1.1"}
+    {"threat::1.0", "threat::1.1", "objective::1.0", "objective::1.1", "rule::1.0", "rule::1.1", "rule::2.0"}
 )
 THREAT_SCHEMAS = frozenset({"threat::1.0", "threat::1.1"})
 # The chaining_relations contract each threat schema pins (schemas/pins/threat.toml).
 THREAT_CHAINING_CONTRACT = {"threat::1.0": (1, 0), "threat::1.1": (2, 0)}
-RULE_SCHEMAS = frozenset({"rule::1.0", "rule::1.1"})
+RULE_SCHEMAS = frozenset({"rule::1.0", "rule::1.1", "rule::2.0"})
+# The rule schemas that accept metadata.reviewed (specs/metadata.md).
+REVIEWED_SCHEMAS = frozenset({"rule::1.1", "rule::2.0"})
 OBJECTIVE_SCHEMAS = frozenset({"objective::1.0", "objective::1.1"})
 SIGNAL_DEFINITION_FIELDS = (
     "name",
@@ -372,7 +374,7 @@ def _validate_reviewed(metadata: Any, *, allowed: bool, errors: list[CheckError]
         errors.append(
             CheckError(
                 "reviewed_not_in_schema",
-                "metadata.reviewed is defined only on rule::1.1",
+                "metadata.reviewed is defined only on rule::1.1 and rule::2.0",
                 "metadata.reviewed",
             )
         )
@@ -2926,6 +2928,54 @@ def validate_microsoft_defender_block(block: dict[str, Any]) -> list[CheckError]
     return errors
 
 
+def validate_splunk_block(block: dict[str, Any], rule_name: Any = None) -> list[CheckError]:
+    """A Splunk block, under the revision its `schema` names (specs/versioning.md#platform-block-revisions).
+
+    No `schema` is 1.0. The checks of 2.0 are in splunk_saved_search.py; 1.0's are its root keys.
+    """
+    import splunk_saved_search as splunk  # local import: that module calls this one
+
+    if splunk.is_v2(block):
+        return splunk.validate_block(block, rule_name)
+    base = "configurations.splunk"
+    errors = []
+    if block.get("schema") not in (None, splunk.SCHEMA_1):
+        errors.append(CheckError("schema_validation", f"{block['schema']!r} is not a revision of the Splunk block", f"{base}.schema"))
+    keys = splunk.SHARED_KEYS | {"query", "scheduling", "trigger", "actions", "correlation_search", "advanced"}
+    for key in sorted(block.keys() - keys):
+        errors.append(CheckError("unknown_field", f"{key!r} is not a {splunk.SCHEMA_1} key", f"{base}.{key}"))
+    return errors
+
+
+def validate_platform_blocks(blocks: Any, rule_name: Any = None) -> list[CheckError]:
+    """The payload codes of the platform specs, for the blocks of one rule keyed by platform.
+
+    Paths start at `configurations.`, as `rule::1.x` has them; rule_2_0.py rewrites them.
+    """
+    if not isinstance(blocks, dict):
+        return []
+    named = {"harfanglab": validate_harfanglab_block, "exabeam": validate_exabeam_block, "splunk": validate_splunk_block}
+    checks = {
+        "elastic": validate_elastic_block,
+        "sysdig": validate_sysdig_block,
+        "bitdefender": validate_bitdefender_block,
+        "graylog": validate_graylog_block,
+        "google_secops": validate_google_secops_block,
+        "microsoft_defender": validate_microsoft_defender_block,
+        "carbon_black_cloud": validate_carbon_black_block,
+        "datadog": validate_datadog_block,
+    }
+    errors: list[CheckError] = []
+    for platform, block in blocks.items():
+        if not isinstance(block, dict):
+            continue
+        if platform in named:
+            errors.extend(named[platform](block, rule_name))
+        elif platform in checks:
+            errors.extend(checks[platform](block))
+    return errors
+
+
 def validate_rule(doc: dict[str, Any], vocabs: dict[str, Vocab]) -> list[CheckError]:
     errors: list[CheckError] = []
     _require_non_empty_string(doc.get("name"), code="missing_field", path="name", errors=errors)
@@ -2937,31 +2987,18 @@ def validate_rule(doc: dict[str, Any], vocabs: dict[str, Vocab]) -> list[CheckEr
         errors.append(CheckError("unknown_schema", f"rule fixture has schema {schema!r}", "metadata.schema"))
     tlp = (doc.get("metadata") or {}).get("tlp") if isinstance(doc.get("metadata"), dict) else None
     _require_vocab_name(tlp, vocabs.get("tlp"), path="metadata.tlp", errors=errors)
-    _validate_reviewed(doc.get("metadata"), allowed=schema == "rule::1.1", errors=errors)
+    _validate_reviewed(doc.get("metadata"), allowed=schema in REVIEWED_SCHEMAS, errors=errors)
+    if schema == "rule::2.0":
+        from rule_2_0 import validate_body
+
+        errors.extend(validate_body(doc, vocabs))
+        return errors
+    if "rule" in doc:
+        errors.append(CheckError("rule_body_requires_2_0", f"a rule block needs metadata.schema rule::2.0, not {schema}", "rule"))
     _require_non_empty_string(
         doc.get("description"), code="missing_field", path="description", errors=errors
     )
-    configurations = doc.get("configurations")
-    if isinstance(configurations, dict) and isinstance(configurations.get("elastic"), dict):
-        errors.extend(validate_elastic_block(configurations["elastic"]))
-    if isinstance(configurations, dict) and isinstance(configurations.get("sysdig"), dict):
-        errors.extend(validate_sysdig_block(configurations["sysdig"]))
-    if isinstance(configurations, dict) and isinstance(configurations.get("harfanglab"), dict):
-        errors.extend(validate_harfanglab_block(configurations["harfanglab"], doc.get("name")))
-    if isinstance(configurations, dict) and isinstance(configurations.get("bitdefender"), dict):
-        errors.extend(validate_bitdefender_block(configurations["bitdefender"]))
-    if isinstance(configurations, dict) and isinstance(configurations.get("graylog"), dict):
-        errors.extend(validate_graylog_block(configurations["graylog"]))
-    if isinstance(configurations, dict) and isinstance(configurations.get("google_secops"), dict):
-        errors.extend(validate_google_secops_block(configurations["google_secops"]))
-    if isinstance(configurations, dict) and isinstance(configurations.get("microsoft_defender"), dict):
-        errors.extend(validate_microsoft_defender_block(configurations["microsoft_defender"]))
-    if isinstance(configurations, dict) and isinstance(configurations.get("carbon_black_cloud"), dict):
-        errors.extend(validate_carbon_black_block(configurations["carbon_black_cloud"]))
-    if isinstance(configurations, dict) and isinstance(configurations.get("exabeam"), dict):
-        errors.extend(validate_exabeam_block(configurations["exabeam"], doc.get("name")))
-    if isinstance(configurations, dict) and isinstance(configurations.get("datadog"), dict):
-        errors.extend(validate_datadog_block(configurations["datadog"]))
+    errors.extend(validate_platform_blocks(doc.get("configurations"), doc.get("name")))
     errors.extend(validate_searches(doc))
     errors.extend(validate_exabeam_searches(doc))
     return errors
@@ -2993,9 +3030,16 @@ def validate_fixture_file(path: Path, vocabs: dict[str, Vocab]) -> list[CheckErr
     errors = validate_document(doc, vocabs)
     for dotted in aliased_paths(path.read_text(encoding="utf-8")):
         parts = dotted.split(".")
-        if len(parts) == 4 and parts[0] == "configurations" and parts[2:] == ["yara", "signature"]:
+        # rule::1.x holds the blocks in `configurations`, rule::2.0 in `rule.detection`.
+        if parts[0] == "configurations":
+            block = parts[1:]
+        elif parts[:2] == ["rule", "detection"]:
+            block = parts[2:]
+        else:
+            continue
+        if len(block) == 3 and block[1:] == ["yara", "signature"]:
             errors.append(CheckError("yara_signature_alias", "signature MUST be written in the block, not aliased", dotted))
-        if parts[:2] == ["configurations", "google_secops"] and len(parts) == 3 and parts[2] in YARAL_SECTION_KEYS:
+        if len(block) == 2 and block[0] == "google_secops" and block[1] in YARAL_SECTION_KEYS:
             errors.append(CheckError("yaral_section_alias", "a YARA-L section MUST be written in the block, not aliased", dotted))
     return errors
 
@@ -3096,4 +3140,39 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "rule-datadog-schedule-timezone.yaml": "datadog_schedule",
     "rule-datadog-calculated-field-unscheduled.yaml": "datadog_calculated_field",
     "rule-datadog-rules-not-signals.yaml": "datadog_rule_reference",
+    "rule-2.0-configurations.yaml": "rule_legacy_key",
+    "rule-2.0-platforms.yaml": "rule_legacy_key",
+    "rule-2.0-root-keys.yaml": "rule_legacy_key",
+    "rule-2.0-legacy-body.yaml": "rule_legacy_key",
+    "rule-2.0-missing-body.yaml": "missing_field",
+    "rule-1.1-rule-body.yaml": "rule_body_requires_2_0",
+    "rule-2.0-platform-unknown.yaml": "rule_platform_unknown",
+    "rule-2.0-platform-on-rule.yaml": "unknown_key",
+    "rule-2.0-block-no-status.yaml": "missing_field",
+    "rule-2.0-block-no-alert-severity.yaml": "missing_field",
+    "rule-2.0-block-contributors.yaml": "rule_legacy_key",
+    "rule-2.0-block-schema.yaml": "rule_block_schema",
+    "rule-2.0-contract.yaml": "unknown_key",
+    "rule-2.0-signals.yaml": "rule_signal_duplicate",
+    "rule-2.0-fidelity.yaml": "false_positive_duplicate",
+    "rule-2.0-analysis.yaml": "empty_analysis_step",
+    "rule-2.0-empty-analysis.yaml": "empty_analysis",
+    "rule-2.0-searches.yaml": "search_language",
+    "rule-2.0-search-query.yaml": "exabeam_parse_error",
+    "rule-splunk-2.0-bad-enum.yaml": "schema_validation",
+    "rule-splunk-2.0-unknown-key.yaml": "unknown_field",
+    "rule-splunk-2.0-action-unknown.yaml": "splunk_action_unknown",
+    "rule-splunk-2.0-param-unknown.yaml": "splunk_action_param_unknown",
+    "rule-splunk-2.0-param-missing.yaml": "splunk_action_param_missing",
+    "rule-splunk-2.0-param-invalid.yaml": "splunk_action_param_invalid",
+    "rule-splunk-2.0-detection-type.yaml": "splunk_detection_type_reserved",
+    "rule-splunk-2.0-es-name-long.yaml": "splunk_es_name_too_long",
+    "rule-splunk-2.0-cron.yaml": "splunk_cron_invalid",
+    "rule-splunk-2.0-time.yaml": "splunk_time_invalid",
+    "rule-splunk-2.0-schedule-conflict.yaml": "splunk_schedule_conflict",
+    "rule-splunk-2.0-trigger.yaml": "splunk_trigger_incomplete",
+    "rule-splunk-2.0-trigger-unused.yaml": "splunk_trigger_unused",
+    "rule-splunk-2.0-advanced-unknown.yaml": "splunk_advanced_key_unknown",
+    "rule-splunk-2.0-advanced-owned.yaml": "splunk_advanced_key_owned",
+    "rule-splunk-legacy.yaml": "unknown_field",
 }

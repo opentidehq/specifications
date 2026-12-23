@@ -621,6 +621,28 @@
         "scoped": false
       }
     },
+    "rule::2.0": {
+      "metadata.tlp": {
+        "contract": "tlp::1.0",
+        "scoped": false
+      },
+      "rule.analysis.steps.searches.parameters.*": {
+        "contract": "signal.entities::1.0",
+        "scoped": true
+      },
+      "rule.detection.*.alert_severity": {
+        "contract": "alert_severity::1.0",
+        "scoped": false
+      },
+      "rule.fidelity.blind_spots.mitigations": {
+        "contract": "mitigations::1.0",
+        "scoped": false
+      },
+      "rule.mitre_attack": {
+        "contract": "att&ck::1.2",
+        "scoped": false
+      }
+    },
     "threat::1.0": {
       "criticality": {
         "contract": "criticality::1.0",

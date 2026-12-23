@@ -1,0 +1,22 @@
+# Expected code: splunk_time_invalid
+# Splunk refuses `-5x` (V8).
+name: Splunk 2.0 time modifier Splunk cannot read
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000509
+  schema: rule::1.1
+  version: 1
+  created: "2026-12-23"
+  modified: "2026-12-23"
+  tlp: clear
+description: A Splunk 2.0 block that validation refuses.
+status: STAGING
+severity: Low
+configurations:
+  splunk:
+    schema: platform::splunk::2.0
+    enabled: true
+    status: STAGING
+    query: index=main sourcetype=WinEventLog EventCode=4688
+    schedule:
+      cron: "17 * * * *"
+      earliest: -5x

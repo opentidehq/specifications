@@ -1,0 +1,19 @@
+# `configurations` and `platforms` both hold Splunk.
+name: Certutil downloads a file
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000514
+  schema: rule::1.0
+  version: 1
+  created: "2026-01-12"
+  modified: "2026-01-12"
+  tlp: clear
+  author: Detection Engineering
+description: Certutil downloads a file.
+configurations:
+  splunk:
+    status: STAGING
+    query: index=edr certutil.exe
+platforms:
+  splunk:
+    status: PRODUCTION
+    query: index=edr certutil.exe urlcache

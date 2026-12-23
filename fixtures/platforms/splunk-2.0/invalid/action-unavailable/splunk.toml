@@ -1,0 +1,33 @@
+# Expected code: splunk_action_unavailable
+# The rule reaches `core`, which does not have `soar_ticket`.
+[platform]
+enabled = true
+
+[[tenants]]
+name = "soc-es"
+[tenants.setup]
+ssl = true
+url = "$SPLUNK_URL"
+port = 8089
+app = "SplunkEnterpriseSecuritySuite"
+token = "$SPLUNK_TOKEN"
+enterprise_security = true
+version = "10.6"
+
+[[tenants]]
+name = "core"
+[tenants.setup]
+ssl = true
+url = "$SPLUNK_CORE_URL"
+port = 8089
+app = "search"
+token = "$SPLUNK_CORE_TOKEN"
+version = "9.4"
+
+[actions.soar_ticket]
+label = "Open SOAR ticket"
+custom = true
+tenants = ["soc-es"]
+
+[actions.soar_ticket.params]
+queue = { type = "string", default = "tier1" }

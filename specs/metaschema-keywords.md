@@ -1,6 +1,6 @@
 ---
 spec: metaschema-keywords
-version: "1.5"
+version: "1.6"
 schema_id: null
 status: normative
 supersedes: null
@@ -65,7 +65,7 @@ No field uses `tide.vocab.stages`, and it has no form in the pin manifests. An R
 
 #### Schema pin resolution
 
-Each object schema revision (`metadata.schema`, e.g. `threat::1.0`) maintains a vocabulary pin table in `schemas/pins/{threat,objective,rule}.toml`. Keys are dot-paths to vocab-constrained fields; values are versioned contract identifiers (`field::M.m`).
+Each object schema revision (`metadata.schema`, e.g. `threat::1.0`) maintains a vocabulary pin table in `schemas/pins/{threat,objective,rule}.toml`. Keys are dot-paths to vocab-constrained fields; values are versioned contract identifiers (`field::M.m`). A list adds no segment to a path. A `*` segment stands for any one key of a map (`rule.detection.*.alert_severity`), so that a new platform, or a parameter an author names, needs no change of the table. A path matches the row with the same segments first, then one with `*`.
 
 During JSON Schema generation and validation for schema `S`:
 
@@ -167,6 +167,7 @@ Threat schema `threat::1.0` pins `threat.killchain` to `killchain::1.0` via [sch
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.6 | 2026-12-23 | A pin path may hold a `*` segment, any one key of a map, as `rule::2.0` pins do ([RFC 0012](../rfcs/0012-rule-document-shape.md), [specifications#24](https://github.com/opentidehq/specifications/issues/24)). |
 | 1.5 | 2026-12-23 | `tide.vocab.scoped` is derived from the bound vocabulary's `scoped`, never set by a field on its own or inferred from `stages` ([RFC 0009](../rfcs/0009-machine-readable-vocabulary-contract.md)). |
 | 1.4 | 2026-12-11 | `schemas/pins/falco.toml` is removed with the `falco::1.0` object family, withdrawn before any release ([RFC 0029](../rfcs/0029-falco-definitions.md) rewritten). |
 | 1.3 | 2026-12-11 | `schemas/pins/falco.toml`: the pin table of `falco::1.0` (draft, [RFC 0029](../rfcs/0029-falco-definitions.md)), `metadata.tlp` at `tlp::1.0`, as the other objects pin it. |

@@ -1,0 +1,17 @@
+# The `system` of the search is not a platform identifier.
+name: Certutil downloads a file
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000511
+  schema: rule::1.0
+  version: 1
+  created: "2026-01-12"
+  modified: "2026-01-12"
+  tlp: clear
+  author: Detection Engineering
+description: Certutil downloads a file.
+response:
+  procedure:
+    searches:
+      - purpose: Where else did it run?
+        system: the EDR console
+        query: certutil.exe

@@ -1,0 +1,19 @@
+# The least a rule with one block holds. The block is not enabled, and still sets its envelope.
+name: Security log cleared
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000202
+  schema: rule::2.0
+  version: 1
+  created: "2026-12-23"
+  modified: "2026-12-23"
+  tlp: clear
+  author: Detection Engineering
+rule:
+  description: The Windows security log was cleared.
+  detection:
+    sentinel:
+      status: DEVELOPMENT
+      alert_severity: Low
+      query: |
+        SecurityEvent
+        | where EventID == 1102

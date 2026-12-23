@@ -1,0 +1,14 @@
+name: Own techniques
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000302
+  schema: rule::2.0
+  version: 1
+  created: "2026-12-23"
+  modified: "2026-12-23"
+  tlp: clear
+  author: Detection Engineering
+rule:
+  description: Rule of the rule::2.0 signal fixtures.
+  signals:
+    - 00000000-0000-4000-8002-000000000302
+  mitre_attack: [T1021.006]
