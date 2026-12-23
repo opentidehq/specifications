@@ -10,7 +10,7 @@ supersedes: null
 
 ## Summary
 
-`visibility.toml` describes what a workspace can see: the assets that produce logs, the log sources that hold them, and the external detectors that already cover parts of the environment. Objective signals name log sources (`signals[].data.logsources`).
+`visibility.toml` describes what a workspace can see: the assets that produce logs, the log sources that hold them, and the external detectors that already cover parts of the environment. Objectives name log sources (`signals[].data.logsources`, or `requirements[].data.logsources` on `objective::2.0`).
 
 A log source's `name` **is its dataset**: the KQL table for Sentinel and Defender for Endpoint, the sourcetype for Splunk, the index pattern for Elastic. A log source may list the dataset's columns, keyed by column name, and the query checks treat them like the columns of a table they ship.
 
@@ -58,7 +58,7 @@ These requirements apply to every query check an implementation runs offline (`v
 
 ### Signal references
 
-- A signal's `data.logsources` entry MUST name a log source of the workspace: `<name>`, `<system>::<name>`, or `<system>::<tenant>::<name>`. A bare name that two systems declare refers to both.
+- A signal's `data.logsources` entry, or a requirement's on [`objective::2.0`](objects/objective-2.0.md), MUST name a log source of the workspace: `<name>`, `<system>::<name>`, or `<system>::<tenant>::<name>`. A bare name that two systems declare refers to both.
 
 ## Definition
 
@@ -117,7 +117,7 @@ A log source or detector that names an asset `[[assets]]` does not declare MUST 
 
 - [configuration.md](configuration.md): `visibility.toml` is a configuration file; package defaults and workspace overrides merge as described there. Arrays replace.
 - [workspace.md](workspace.md): `visibility.1.0.schema.json` is the generated schema for this file.
-- [objective-1.0.md](objects/objective-1.0.md), [objective-1.1.md](objects/objective-1.1.md): `signals[].data.logsources` names log sources.
+- [objective-1.0.md](objects/objective-1.0.md), [objective-1.1.md](objects/objective-1.1.md): `signals[].data.logsources` names log sources. [objective-2.0.md](objects/objective-2.0.md): `requirements[].data.logsources` does.
 - [platforms/index.md](platforms/index.md): platform identifiers for `system`.
 
 ## Defaults & overrides

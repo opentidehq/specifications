@@ -17,7 +17,7 @@ opentide validates detection content through a structured pipeline: ID uniquenes
 - `opentide validate` MUST run default checks: `id-uniqueness`, `uuid-format`, `schema`.
 - Schema validation MUST load each object via `metadata.schema` and validate against the registered Pydantic model.
 - Vocabulary validation MUST walk metaschema `tide.vocab` annotations for each object type.
-- UUID values MUST be UUID version 4, written `8-4-4-4-12`, except a rule's `metadata.uuid`, which MUST be a UUID of a version from 1 to 8 and never the nil or the max UUID ([metadata](metadata.md)). A signal's `uuid` and `reuse` stay UUIDv4.
+- UUID values MUST be UUID version 4, written `8-4-4-4-12`, except a rule's `metadata.uuid`, which MUST be a UUID of a version from 1 to 8 and never the nil or the max UUID ([metadata](metadata.md)). A signal's or requirement's `uuid` and `reuse` stay UUIDv4.
 - Object UUIDs MUST be unique across the workspace registry.
 - Cross-object references MUST resolve to existing objects when checked.
 - Threat `chaining` relationships MUST reference valid targets when checked.
@@ -34,7 +34,7 @@ opentide validates detection content through a structured pipeline: ID uniquenes
 
 | Check | Identifier | Default | Description |
 |-------|------------|---------|-------------|
-| ID uniqueness | `id-uniqueness` | yes | No UUID used twice among objects' `metadata.uuid` and objective signal definitions' `uuid`, compared without regard to ASCII case and never trimmed |
+| ID uniqueness | `id-uniqueness` | yes | No UUID used twice among objects' `metadata.uuid` and objective definitions' `uuid` (`signals` on `objective::1.x`, `requirements` on `objective::2.0`), compared without regard to ASCII case and never trimmed |
 | UUID format | `uuid-format` | yes | Every UUID must be a valid UUIDv4, except a rule's `metadata.uuid`: a UUID of version 1 to 8, not nil or max (`invalid_uuid`) |
 | Schema | `schema` | yes | Pydantic model validation + vocab + cross-ref |
 | CVE | `cve` | no | CVE reference integrity (optional flag) |
@@ -105,6 +105,22 @@ The `[actions.<name>]` tables of `platforms/splunk.toml` MUST be checked in eith
 
 Bindings resolve against the full workspace index in every scope, and their codes are reported on the binding objective. Every UUID comparison ignores case, ASCII letters only, and never trims: a UUID with blanks around it (a quoted scalar) names nothing. The same holds for every reference (`detection_model`, `objective.threats[]`, `threat.chaining[].vector`) and for `id-uniqueness`. Paths count list positions from 0; `--json` gives them as `field_path` arrays. [fixtures/cross-object/signal-reuse/](../fixtures/cross-object/signal-reuse/) holds two workspaces with the expected diagnostics.
 
+### Requirement bindings (`objective::2.0`)
+
+[`objective::2.0`](objects/objective-2.0.md) has the checks of [signal bindings](#signal-bindings) under its own names. The conditions, the check, the step, the order and the one-code rule are the same, on `objective.requirements` in the place of `objective.signals`. `binding_requires_1_1` cannot occur.
+
+| Code | On `objective::1.1` | Path |
+|------|---------------------|------|
+| `requirement_entry_mixed` | `signal_entry_mixed` | `objective.requirements[i]` |
+| `invalid_uuid` | the same | `objective.requirements[i].reuse`, `objective.requirements[i].uuid` |
+| `invalid_ref` | the same | `objective.requirements[i].reuse`, `objective.requirements[i].parent` |
+| `self_requirement` | `self_signal` | `objective.requirements[i].reuse` |
+| `duplicate_requirement` | `duplicate_signal` | `objective.requirements[i].reuse` |
+| `requirement_tlp` | `signal_tlp` | `objective.requirements[i].reuse` |
+| `duplicate_id` | the same | `objective.requirements[i].uuid`, `metadata.uuid` |
+
+One library holds the definitions of every revision, so a binding resolves whatever revision its owner is on. A code and a path follow the revision of the document they are reported on.
+
 ### Rule document shape (`rule::2.0`)
 
 [rule-2.0](objects/rule-2.0.md#validation-codes) defines these codes, with their exact conditions and paths. They are reported by the `schema` check. The last three rows need the workspace index or the configuration, and read the full index in every scope.
@@ -115,7 +131,7 @@ Bindings resolve against the full workspace index in every scope, and their code
 | `rule_body_requires_2_0` | error | a `rule` block on a `rule::1.x` document |
 | `rule_platform_unknown` | error | a name that is no platform, in `rule.detection`, a `platforms` list or a search |
 | `rule_block_schema` | error | a block's `schema` that is not a canonical identifier of its platform |
-| `invalid_uuid`, `rule_signal_duplicate` | error | an entry of `rule.signals` that is no UUID, or is listed twice |
+| `invalid_uuid`, `rule_requirement_duplicate` | error | an entry of `rule.requirements` that is no UUID, or is listed twice |
 | `false_positive_duplicate`, `blind_spot_duplicate` | error | a repeated `name` in `rule.fidelity` |
 | `empty_analysis`, `empty_analysis_step`, `empty_verdicts` | error | a part of `rule.analysis` that says nothing |
 | `analysis_question_duplicate`, `search_name_duplicate` | error | a repeated question, or a repeated name of a search |
@@ -125,8 +141,8 @@ Bindings resolve against the full workspace index in every scope, and their code
 | `search_parameter_name`, `search_parameter_undeclared`, `search_placeholder_position` | error | a parameter or a placeholder that cannot be replaced safely |
 | `search_parameter_unused` | warning | a parameter no placeholder uses |
 | `search_window` | error | a `window` that is not a time range |
-| `invalid_ref` | error | needs the workspace: an entry of `rule.signals` or `covered_by` that names nothing it may name |
-| `signal_covered_by_objective` | info | needs the workspace: a signal listed beside an objective that holds it |
+| `invalid_ref` | error | needs the workspace: an entry of `rule.requirements` or `covered_by` that names nothing it may name |
+| `requirement_covered_by_objective` | info | needs the workspace: a requirement listed beside an objective that holds it |
 | `search_platform_not_enabled` | warning | needs the configuration: a search on a platform the workspace has not enabled |
 
 A document has one shape: `rule_legacy_key` replaces the unknown-key error of the same key, and the content under a legacy key is not checked. The payload codes of the platform specs apply unchanged, at `rule.detection.<platform>` paths. In the release that registers `rule::2.0`, `rule_revision_superseded` (info, off in CI output) MAY tell that a `rule::1.x` file has a newer revision ([versioning](versioning.md#superseded-and-deprecated)). `rule::1.0` and `rule::1.1` get no deprecation warning.
@@ -294,7 +310,7 @@ This repository’s CI (`scripts/object_fixtures.py`) is **not** `opentide valid
 | [fixtures/invalid/rule-2.0-block-contributors.yaml](../fixtures/invalid/rule-2.0-block-contributors.yaml) | `rule_legacy_key` |
 | [fixtures/invalid/rule-2.0-block-schema.yaml](../fixtures/invalid/rule-2.0-block-schema.yaml) | `rule_block_schema` |
 | [fixtures/invalid/rule-2.0-contract.yaml](../fixtures/invalid/rule-2.0-contract.yaml) | `unknown_key` |
-| [fixtures/invalid/rule-2.0-signals.yaml](../fixtures/invalid/rule-2.0-signals.yaml) | `rule_signal_duplicate` |
+| [fixtures/invalid/rule-2.0-requirements.yaml](../fixtures/invalid/rule-2.0-requirements.yaml) | `rule_requirement_duplicate` |
 | [fixtures/invalid/rule-2.0-fidelity.yaml](../fixtures/invalid/rule-2.0-fidelity.yaml) | `false_positive_duplicate` |
 | [fixtures/invalid/rule-2.0-analysis.yaml](../fixtures/invalid/rule-2.0-analysis.yaml) | `empty_analysis_step` |
 | [fixtures/invalid/rule-2.0-empty-analysis.yaml](../fixtures/invalid/rule-2.0-empty-analysis.yaml) | `empty_analysis` |
@@ -303,6 +319,9 @@ This repository’s CI (`scripts/object_fixtures.py`) is **not** `opentide valid
 | [fixtures/invalid/objective-no-signals.yaml](../fixtures/invalid/objective-no-signals.yaml) | `empty_signals` |
 | [fixtures/invalid/objective-signal-entry-mixed.yaml](../fixtures/invalid/objective-signal-entry-mixed.yaml) | `signal_entry_mixed` |
 | [fixtures/invalid/objective-signal-bad-uuid.yaml](../fixtures/invalid/objective-signal-bad-uuid.yaml) | `invalid_uuid` |
+| [fixtures/invalid/objective-2.0-no-requirements.yaml](../fixtures/invalid/objective-2.0-no-requirements.yaml) | `empty_requirements` |
+| [fixtures/invalid/objective-2.0-legacy-keys.yaml](../fixtures/invalid/objective-2.0-legacy-keys.yaml) | `unknown_key` |
+| [fixtures/invalid/objective-2.0-requirement-entry-mixed.yaml](../fixtures/invalid/objective-2.0-requirement-entry-mixed.yaml) | `requirement_entry_mixed` |
 | [fixtures/invalid/objective-1.0-signal-binding.yaml](../fixtures/invalid/objective-1.0-signal-binding.yaml) | `binding_requires_1_1` |
 | [fixtures/invalid/rule-elastic-esql-index.yaml](../fixtures/invalid/rule-elastic-esql-index.yaml) | `esql_source` (also `language` and `suppression_shape`) |
 | [fixtures/invalid/rule-search-language.yaml](../fixtures/invalid/rule-search-language.yaml) | `search_language` |
@@ -496,6 +515,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.52 | 2026-12-23 | [Requirement bindings](#requirement-bindings-objective20): the codes of `objective::2.0`. The `rule::2.0` codes `rule_signal_duplicate` and `signal_covered_by_objective` are `rule_requirement_duplicate` and `requirement_covered_by_objective`; no release reported the old names ([objective-2.0](objects/objective-2.0.md), [specifications#307](https://github.com/opentidehq/specifications/issues/307)). |
 | 1.51 | 2026-12-23 | [Splunk 2.0 blocks](#splunk-20-blocks): the `splunk_*` constraint codes, configuration codes and advisories of [splunk-2.0](platforms/splunk-2.0.md) ([RFC 0030](../rfcs/0030-splunk-2.0-saved-searches.md)). An advisory may be `info`. The fixture checker takes `fixtures/platforms/splunk-2.0-*.yaml` and refuses `fixtures/invalid/rule-splunk-2.0-*.yaml` and `rule-splunk-legacy.yaml`. |
 | 1.50 | 2026-12-23 | [Rule document shape](#rule-document-shape-rule20): the codes of [`rule::2.0`](objects/rule-2.0.md), with their fixtures. The fixture checker applies those one document shows; `scripts/test_rfc_0012.py` holds a reference reading of the others ([RFC 0012](../rfcs/0012-rule-document-shape.md), [specifications#24](https://github.com/opentidehq/specifications/issues/24)). |
 | 1.49 | 2026-12-23 | A `system: sentinel_one` hunt is checked offline, under the `search` profile of [s1ql-1.0](languages/s1ql-1.0.md) 1.4 ([opentidehq/opentide#4106](https://github.com/opentidehq/opentide/issues/4106)): the 12 codes of a pipeline are listed in [language diagnostics](#language-diagnostics), all errors. A hunt that validated because it was not checked can now fail the `queries` check. No constraint code changes. |

@@ -12,7 +12,7 @@ metadata:
 rule:
   description: |
     An unsigned process opens a handle to lsass.exe.  # not a comment
-  signals:
+  requirements:
     - 00000000-0000-4000-8099-000000000001
   mitre_attack: [T1003.001]
   analysis:

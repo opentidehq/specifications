@@ -585,6 +585,36 @@
         "scoped": false
       }
     },
+    "objective::2.0": {
+      "metadata.tlp": {
+        "contract": "tlp::1.0",
+        "scoped": false
+      },
+      "objective.composition.strategy": {
+        "contract": "detection.composition::1.0",
+        "scoped": false
+      },
+      "objective.mitre_attack": {
+        "contract": "att&ck::1.2",
+        "scoped": false
+      },
+      "objective.requirements.methodology": {
+        "contract": "detection.methodology::1.0",
+        "scoped": false
+      },
+      "objective.requirements.signal.entities": {
+        "contract": "signal.entities::1.0",
+        "scoped": true
+      },
+      "objective.requirements.signal.severity": {
+        "contract": "alert_severity::1.0",
+        "scoped": false
+      },
+      "objective.type": {
+        "contract": "detection.types::1.0",
+        "scoped": false
+      }
+    },
     "rule::1.0": {
       "metadata.tlp": {
         "contract": "tlp::1.0",

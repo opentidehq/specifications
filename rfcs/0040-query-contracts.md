@@ -346,7 +346,7 @@ rule:
     A user writes a command under the ms-settings shell handler in their own
     registry hive, then starts fodhelper.exe. Fodhelper elevates itself and runs
     that command with high integrity, without a UAC prompt.
-  signals:
+  requirements:
     - 9d0b5e1c-2f47-4a8e-b6d3-71c0e4a2f958   # Privilege escalation: UAC bypass
   mitre_attack: [T1548.002]
   fidelity:
@@ -1526,8 +1526,9 @@ blocks agree, and an existing rule never fails validation for lacking one.
 
 ## Unresolved questions
 
-Two are decided with the acceptance. `signals` becomes `requirements` on objectives and rules, in a spec
-change of its own before `rule::2.0` is registered, so the word changes once. Which environments accept
+Two are decided with the acceptance. `signals` is `requirements` on objectives and rules:
+[`objective::2.0`](../specs/objects/objective-2.0.md) and an amendment of `rule::2.0` made before any
+release registers it, so the word changes once. Which environments accept
 `checked` trust or an `accept` is for RFC 0039 to say.
 
 None of the others blocks acceptance. Each is settled in the phase of section 19 that needs the answer,

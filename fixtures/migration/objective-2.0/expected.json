@@ -1,0 +1,6 @@
+{
+  "_comment": "Written by hand from specs/objects/objective-2.0.md.",
+  "needs_person": {
+    "uuid-not-v4.yaml": "objective.requirements[0].uuid"
+  }
+}

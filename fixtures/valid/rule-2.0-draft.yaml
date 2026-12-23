@@ -11,7 +11,7 @@ metadata:
 rule:
   description: |
     A process deletes every volume shadow copy.
-  signals:
+  requirements:
     - 00000000-0000-4000-8002-000000000001
   fidelity:
     blind_spots:

@@ -10,7 +10,7 @@ supersedes: null
 
 ## Summary
 
-A `rule::2.0` file has the shape of a threat or an objective: the identity at the root (`name`, `metadata`, `references`) and the content in one block named after the object, `rule`. The block says what the rule detects (`description`, `signals`, `mitre_attack`), when it is wrong (`fidelity`), how to judge one of its alerts (`analysis`), and how each platform runs it (`detection`, one block per platform).
+A `rule::2.0` file has the shape of a threat or an objective: the identity at the root (`name`, `metadata`, `references`) and the content in one block named after the object, `rule`. The block says what the rule detects (`description`, `requirements`, `mitre_attack`), when it is wrong (`fidelity`), how to judge one of its alerts (`analysis`), and how each platform runs it (`detection`, one block per platform).
 
 This is a breaking revision. [rule-1.0](rule-1.0.md) and [rule-1.1](rule-1.1.md) stay normative and are not deprecated: a rule moves by an explicit [migration](#migration). The payload of every platform block is unchanged; only its place and its [envelope](#platform-block) differ. The design and its reasons are in [RFC 0012](../../rfcs/0012-rule-document-shape.md).
 
@@ -33,11 +33,11 @@ This is a breaking revision. [rule-1.0](rule-1.0.md) and [rule-1.1](rule-1.1.md)
 ### Content
 
 - `rule.description` MUST be present and not blank.
-- Each entry of `rule.signals` MUST be the UUID of an objective, or of a signal defined under one, in the workspace (`invalid_uuid`, `invalid_ref`), listed once (`rule_signal_duplicate`).
+- Each entry of `rule.requirements` MUST be the UUID of an objective, or of a requirement defined under one, in the workspace (`invalid_uuid`, `invalid_ref`), listed once (`rule_requirement_duplicate`).
 - `rule.mitre_attack` entries MUST be technique ids of `att&ck` (pin `att&ck::1.2`).
 - The rule's [resolved techniques](#attck-techniques) MUST be its own list when that is not empty, and the inherited ones otherwise. The two MUST NOT be merged.
 - Each `fidelity.false_positives[].name` MUST be unique among the rule's false positives (`false_positive_duplicate`), and each `fidelity.blind_spots[].name` among its blind spots (`blind_spot_duplicate`). Other fields and other features refer to an entry by this name.
-- Each `fidelity.blind_spots[].covered_by` entry MUST be the UUID of another rule, or of a signal definition, in the workspace (`invalid_ref`).
+- Each `fidelity.blind_spots[].covered_by` entry MUST be the UUID of another rule, or of a requirement definition, in the workspace (`invalid_ref`).
 - `rule.analysis`, when present, MUST set at least one of its fields (`empty_analysis`).
 - An analysis step MUST have a `question`, unique in the rule (`analysis_question_duplicate`), and `guide` or at least one search (`empty_analysis_step`).
 - A step's `false_positive` MUST be the `name` of an entry of `fidelity.false_positives` (`unknown_false_positive`).
@@ -77,24 +77,26 @@ This is a breaking revision. [rule-1.0](rule-1.0.md) and [rule-1.1](rule-1.1.md)
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `description` | string | yes | — | What the rule detects and how. Markdown. |
-| `signals` | list[string] | no | `[]` | UUIDs of the objectives and signals the rule implements ([Signals](#signals)) |
+| `requirements` | list[string] | no | `[]` | UUIDs of the objectives and requirements the rule implements ([What the rule implements](#what-the-rule-implements)) |
 | `mitre_attack` | list[string] | no | `[]` | ATT&CK technique ids (`att&ck::1.2`) the rule detects ([ATT&CK techniques](#attck-techniques)) |
 | `fidelity` | RuleFidelity | no | null | Where the rule is wrong: false positives and blind spots |
 | `analysis` | RuleAnalysis | no | null | How to work out whether an alert is real |
 | `detection` | map[platform, block] | no | `{}` | One [platform block](#platform-block) per platform |
 
-### Signals
+### What the rule implements
 
-| `rule.signals` lists | Direct coverage |
+A **requirement** is an entry of an objective: `requirements[]` on [`objective::2.0`](objective-2.0.md), `signals[]` on `objective::1.x`. A rule names either in the same way, by UUID, so an objective's migration changes no rule. The alert a rule raises is its signal.
+
+| `rule.requirements` lists | Direct coverage |
 |---|---|
 | nothing | none: a draft, or a rule with no objective |
 | an objective | that objective, fully |
-| a signal | that signal, and its owning objective partially |
-| several entries | the union. An objective reached only through signals is partial, and reports name those signals. |
+| a requirement | that requirement, and its owning objective partially |
+| several entries | the union. An objective reached only through requirements is partial, and reports name those requirements. |
 
 - A UUID is compared without regard to ASCII case and never trimmed, as every reference is.
-- Let S be the union, over the entries, of `effective_signals` of a listed objective, or of the listed signal alone ([objective-1.1](objective-1.1.md)). The rule **indirectly** covers every objective that is not covered directly and whose effective signals include one in S, with the reasons, the via-signals and the stop at S that objective-1.1 defines. A listed signal's owner is covered directly.
-- A signal listed beside an objective whose effective signals hold it adds nothing: `signal_covered_by_objective` (info).
+- Let S be the union, over the entries, of `effective_requirements` of a listed objective, or of the listed requirement alone ([objective-2.0](objective-2.0.md)). The rule **indirectly** covers every objective that is not covered directly and whose effective requirements include one in S, with the reasons, the via-requirements and the stop at S that objective-2.0 defines. A listed requirement's owner is covered directly.
+- A requirement listed beside an objective whose effective requirements hold it adds nothing: `requirement_covered_by_objective` (info).
 - One entry gives exactly the coverage that `detection_model` with the same UUID gives on 1.x.
 
 ### ATT&CK techniques
@@ -103,7 +105,7 @@ The techniques of a rule on a platform are the first of these lists that is not 
 
 1. the block's own list, where the platform's payload has one (`sentinel.alert.techniques`);
 2. `rule.mitre_attack`;
-3. the techniques inherited through `rule.signals`: for each entry in order, those the objective reaches (its own `mitre_attack`, then its threats'), the objective of a signal being its owner. Each id is kept once, where it first appears.
+3. the techniques inherited through `rule.requirements`: for each entry in order, those the objective reaches (its own `mitre_attack`, then its threats'), the objective of a requirement being its owner. Each id is kept once, where it first appears.
 
 Sharing, coverage and documentation, which have no block, start at 2. **Resolved techniques** means 2 or 3. An explicit list wins whole, so a rule that detects one technique of a broad objective does not claim the others. Where a platform spec takes the union of the rule's `techniques` and the inherited ones, that union is the rule for 1.x documents; on this revision the platform takes the resolved techniques. Its filters (Enterprise only, ATT&CK v18) still apply after.
 
@@ -135,7 +137,7 @@ Elastic and HarfangLab have a `false_positives` list of their own. When the bloc
 | `description` | string | no | null | What the rule cannot see, or assumes. Markdown. |
 | `kind` | string | no | null | `evasion` (an adversary can avoid it), `visibility` (the data does not show it) or `assumption` (it holds only if something else does) |
 | `platforms` | list[string] | no | every platform | The platforms it exists on (`rule_platform_unknown`) |
-| `covered_by` | list[string] | no | `[]` | UUIDs of the rules or signals that detect what this rule misses |
+| `covered_by` | list[string] | no | `[]` | UUIDs of the rules or requirements that detect what this rule misses |
 | `mitigations` | list[string] | no | `[]` | ATT&CK mitigations that prevent it, by `name` (`mitigations::1.0`: `Execution Prevention`) |
 
 Each `covered_by` entry is a `compensates` relation from the entry to this rule. It never adds to this rule's coverage. A blind spot with neither `covered_by` nor `mitigations` is **open**, and a coverage report SHOULD list it.
@@ -287,10 +289,10 @@ Structural faults without a code here (a missing field, a wrong type, an unknown
 | `rule_body_requires_2_0` | error | `rule` on a `rule::1.x` document | `rule` |
 | `rule_platform_unknown` | error | a key of `rule.detection`, or an entry of `platforms` or a search's `platform`, names no platform | the key or value |
 | `rule_block_schema` | error | a block's `schema` is not a canonical identifier of its platform | `rule.detection.<platform>.schema` |
-| `invalid_uuid` | error | an entry of `signals` or `covered_by` is not a UUID | the entry |
-| `invalid_ref` | error | an entry of `signals` or `covered_by` does not resolve; `covered_by` names the rule itself | the entry |
-| `rule_signal_duplicate` | error | an earlier entry of `rule.signals` is the same UUID | the later entry |
-| `signal_covered_by_objective` | info | a listed signal is an effective signal of a listed objective | the signal's entry |
+| `invalid_uuid` | error | an entry of `requirements` or `covered_by` is not a UUID | the entry |
+| `invalid_ref` | error | an entry of `requirements` or `covered_by` does not resolve; `covered_by` names the rule itself | the entry |
+| `rule_requirement_duplicate` | error | an earlier entry of `rule.requirements` is the same UUID | the later entry |
+| `requirement_covered_by_objective` | info | a listed requirement is an effective requirement of a listed objective | the requirement's entry |
 | `false_positive_duplicate`, `blind_spot_duplicate` | error | an earlier entry of the list has the `name` | the later entry's `name` |
 | `empty_analysis` | error | `rule.analysis` sets none of its fields | `rule.analysis` |
 | `empty_analysis_step` | error | a step has neither `guide` nor a search | the step |
@@ -318,7 +320,7 @@ A `rule::2.0` document is **unreviewed** at instant `T` for a duration `W` when 
 | `rule::1.x` | `rule::2.0` |
 |---|---|
 | `description` | `rule.description` |
-| `detection_model` | an entry of `rule.signals` |
+| `detection_model` | an entry of `rule.requirements` |
 | `techniques` | `rule.mitre_attack` |
 | `severity` (root) | none: derived |
 | `status` (root) | none: each block's `status` |
@@ -359,7 +361,7 @@ A migration SHOULD keep comments, key order, quoting, line endings and block sca
 - [versioning.md](../versioning.md): how revisions coexist, and when this one is fixed
 - [rule-1.1.md](rule-1.1.md), [rule-1.0.md](rule-1.0.md): the previous shape, still valid and supported
 - [metadata.md](../metadata.md): identity, `metadata.reviewed`, `references`
-- [objective-1.1.md](objective-1.1.md), [objective-1.0.md](objective-1.0.md): what `rule.signals` names; effective signals and indirect coverage
+- [objective-2.0.md](objective-2.0.md): what `rule.requirements` names; effective requirements and indirect coverage. [objective-1.1.md](objective-1.1.md) and [objective-1.0.md](objective-1.0.md) call them signals
 - [platforms/index.md](../platforms/index.md): the payload specs, and the paths of each rule revision
 - [deployment.md](../deployment.md), [deployment-state.md](../deployment-state.md): statuses, promotion, pull-request staging, state keyed by `metadata.uuid`
 - [validation.md](../validation.md), [modifiers.md](../modifiers.md), [backtest.md](../backtest.md), [drift.md](../drift.md), [sharing.md](../sharing.md), [sharing/misp-1.0.md](../sharing/misp-1.0.md)
@@ -393,7 +395,7 @@ references:
 rule:
   description: |
     An unsigned process opens a handle to lsass.exe with VM_READ access.
-  signals:
+  requirements:
     - 00000000-0000-4000-8099-000000000001
   mitre_attack: [T1003.001]
   fidelity:
@@ -478,7 +480,7 @@ The rule's severity is `High`. The Sentinel rule and the Splunk search alert at 
 | [rule-2.0-draft.yaml](../../fixtures/valid/rule-2.0-draft.yaml) | A draft: no `detection` |
 | [rule-2.0-searches.yaml](../../fixtures/valid/rule-2.0-searches.yaml) | Searches on several platforms: Elastic with `language`, Exabeam with a parameter, Splunk with a window, one with no window |
 | [rule-2.0-payload-severity.yaml](../../fixtures/valid/rule-2.0-payload-severity.yaml) | `alert_severity` beside a payload's own `severity` (Bitdefender, Elastic, Exabeam, Google SecOps) |
-| [cross-object/rule-2.0-signals/](../../fixtures/cross-object/rule-2.0-signals/) | A workspace: signals of two objectives, coverage, inherited techniques, and the cross-file codes, with the expected results |
+| [cross-object/rule-2.0-requirements/](../../fixtures/cross-object/rule-2.0-requirements/) | A workspace: requirements of two objectives, coverage, inherited techniques, and the cross-file codes, with the expected results |
 | [migration/rule-2.0/](../../fixtures/migration/rule-2.0/) | A `rule::1.0` file and the `rule::2.0` file its migration writes, and files that need a person |
 | [rendering/](../../fixtures/rendering/) | The Markdown a platform is sent for the analysis of two of these rules |
 
@@ -498,7 +500,7 @@ The rule's severity is `High`. The Sentinel rule and the Splunk search alert at 
 | [rule-2.0-block-contributors.yaml](../../fixtures/invalid/rule-2.0-block-contributors.yaml) | `contributors` on a block (`rule_legacy_key`) |
 | [rule-2.0-block-schema.yaml](../../fixtures/invalid/rule-2.0-block-schema.yaml) | A legacy block `schema` (`rule_block_schema`) |
 | [rule-2.0-contract.yaml](../../fixtures/invalid/rule-2.0-contract.yaml) | The reserved key `contract` (`unknown_key`) |
-| [rule-2.0-signals.yaml](../../fixtures/invalid/rule-2.0-signals.yaml) | A UUID listed twice (`rule_signal_duplicate`) and an entry that is no UUID (`invalid_uuid`) |
+| [rule-2.0-requirements.yaml](../../fixtures/invalid/rule-2.0-requirements.yaml) | A UUID listed twice (`rule_requirement_duplicate`) and an entry that is no UUID (`invalid_uuid`) |
 | [rule-2.0-fidelity.yaml](../../fixtures/invalid/rule-2.0-fidelity.yaml) | A repeated false positive (`false_positive_duplicate`), a repeated blind spot, a `frequency` and a mitigation outside their lists |
 | [rule-2.0-analysis.yaml](../../fixtures/invalid/rule-2.0-analysis.yaml) | `empty_analysis_step`, `analysis_question_duplicate`, `empty_verdicts`, `unknown_false_positive` |
 | [rule-2.0-empty-analysis.yaml](../../fixtures/invalid/rule-2.0-empty-analysis.yaml) | An `analysis` that sets nothing (`empty_analysis`) |
@@ -509,4 +511,5 @@ The rule's severity is `High`. The Sentinel rule and the Splunk search alert at 
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 2.0 | 2026-12-23 | Amended before any release registers it: `rule.signals` is `rule.requirements`, `rule_signal_duplicate` is `rule_requirement_duplicate`, and `signal_covered_by_objective` is `requirement_covered_by_objective`, with [`objective::2.0`](objective-2.0.md) (accepted [RFC 0040](../../rfcs/0040-query-contracts.md), [specifications#307](https://github.com/opentidehq/specifications/issues/307)). No meaning changes. |
 | 2.0 | 2026-12-23 | Initial spec from accepted [RFC 0012](../../rfcs/0012-rule-document-shape.md) ([specifications#24](https://github.com/opentidehq/specifications/issues/24)). Breaking: the content moves into `rule`, platform blocks into `rule.detection`; `configurations` and `platforms` are refused. No opentide release registers it yet. |

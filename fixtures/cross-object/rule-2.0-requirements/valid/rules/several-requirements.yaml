@@ -1,4 +1,4 @@
-name: Several signals
+name: Several requirements
 metadata:
   uuid: 00000000-0000-4000-8003-000000000301
   schema: rule::2.0
@@ -8,7 +8,7 @@ metadata:
   tlp: clear
   author: Detection Engineering
 rule:
-  description: Rule of the rule::2.0 signal fixtures.
-  signals:
+  description: Rule of the rule::2.0 requirement fixtures.
+  requirements:
     - 00000000-0000-4000-8099-000000000301
     - 00000000-0000-4000-8002-000000000303

@@ -149,7 +149,7 @@ Configuration keywords reflect merged TOML at `opentide generate schemas` time. 
 
 ## Examples
 
-Rule metaschema binds `detection_model` to the objective model vocabulary. That vocabulary lists every objective UUID (`objective::1.0` and `objective::1.1`) and the UUID of every signal defined under an objective (named `{objective name}::{signal name}`, with `tide.object.parent` set to the objective), because a rule may implement an objective or one of its signals.
+Rule metaschema binds `detection_model` to the objective model vocabulary. That vocabulary lists every objective UUID (of any revision) and the UUID of every signal or requirement defined under an objective (named `{objective name}::{signal name}`, with `tide.object.parent` set to the objective), because a rule may implement an objective or one entry of it. The entries of `rule.requirements` on `rule::2.0` bind the same vocabulary.
 
 ```python
 "detection_model": {"tide.vocab": "objective"}
@@ -161,12 +161,15 @@ Rule metaschema binds `detection_model` to the objective model vocabulary. That 
 "reuse": {"tide.vocab": "signal"}
 ```
 
+On `objective::2.0`, `reuse` binds the `requirement` model vocabulary. It holds the same entries: the definitions of every revision.
+
 Threat schema `threat::1.0` pins `threat.killchain` to `killchain::1.0` via [schemas/pins/threat.toml](../schemas/pins/threat.toml). A later `threat::2.1` revision may pin `killchain::1.1` while other pins remain at `::1.0`.
 
 ## History
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.7 | 2026-12-23 | `requirement` model vocabulary for `objective::2.0` `reuse`, with the entries of `signal` ([objective-2.0](objects/objective-2.0.md), [specifications#307](https://github.com/opentidehq/specifications/issues/307)). |
 | 1.6 | 2026-12-23 | A pin path may hold a `*` segment, any one key of a map, as `rule::2.0` pins do ([RFC 0012](../rfcs/0012-rule-document-shape.md), [specifications#24](https://github.com/opentidehq/specifications/issues/24)). |
 | 1.5 | 2026-12-23 | `tide.vocab.scoped` is derived from the bound vocabulary's `scoped`, never set by a field on its own or inferred from `stages` ([RFC 0009](../rfcs/0009-machine-readable-vocabulary-contract.md)). |
 | 1.4 | 2026-12-11 | `schemas/pins/falco.toml` is removed with the `falco::1.0` object family, withdrawn before any release ([RFC 0029](../rfcs/0029-falco-definitions.md) rewritten). |

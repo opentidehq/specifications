@@ -162,7 +162,7 @@ A platform's payload is the same in every rule revision, and so is its schema id
 | `response.alert_severity` | `rule.detection.<platform>.alert_severity`. It is always set, so the default of a platform for a missing one is never used. |
 | the rule's `description` | `rule.description` |
 | the rule's `techniques`, alone or united with the inherited ones | the rule's [resolved techniques](../objects/rule-2.0.md#attck-techniques): its own list, or the inherited ones when it has none. Never the union. |
-| `detection_model` | each entry of `rule.signals` |
+| `detection_model` | each entry of `rule.requirements` |
 | `response.responders`, `response.playbook` | `rule.analysis.responders`, `rule.analysis.playbook` |
 | `response.procedure`, `response.procedure.analysis` | the [rendered analysis](../objects/rule-2.0.md#rendering-the-analysis) |
 | `response.procedure.searches[]`, its `system` | `rule.analysis.steps[].searches[]`, its `platform` |

@@ -17,7 +17,7 @@ A threat file keeps its content in a `threat` block, and an objective file in an
 
 A `rule::2.0` file is an identity (`name`, `metadata`, `references`) and one `rule` block:
 
-- **What it detects:** `description`, `signals`, `mitre_attack`.
+- **What it detects:** `description`, `requirements`, `mitre_attack`.
 - **When it is wrong:** `fidelity`, with false positives and blind spots as structured entries.
 - **How to judge its alerts:** `analysis`, ordered steps for a person or an agent, each with the searches that answer it and what each answer means.
 - **How it runs:** `detection`, one block per platform, each with its own `enabled`, `status` and `alert_severity`.
@@ -83,7 +83,7 @@ references:
 rule:
   description: |
     An unsigned process opens a handle to lsass.exe with VM_READ access.
-  signals:
+  requirements:
     - 00000000-0000-4000-8099-000000000001
   mitre_attack: [T1003.001]
   fidelity:
@@ -160,7 +160,7 @@ rule:
 | Part | Question it answers | `rule::2.0` | `rule::1.x` |
 |---|---|---|---|
 | Identity | Which object is this? | root: `name`, `metadata`, `references` | the same |
-| Intent | What does it detect, and why? | `rule.description`, `rule.signals`, `rule.mitre_attack` | root `description`, `techniques`, `detection_model` |
+| Intent | What does it detect, and why? | `rule.description`, `rule.requirements`, `rule.mitre_attack` | root `description`, `techniques`, `detection_model` |
 | Fidelity | When is it wrong, and what can it not see? | `rule.fidelity` | none |
 | Analysis | Is this alert real? | `rule.analysis` | `response`, `response.procedure` |
 | Implementation | How is it expressed on each platform? | the payload of `rule.detection.<platform>` | `configurations.<platform>` |
@@ -249,7 +249,7 @@ So opentide MUST NOT register `rule::2.0` in a release until RFC 0039 is accepte
 - Entries of `fidelity` have a unique `name`, which a contract refers to, and `blind_spots` already has the `platforms` that a contract reads.
 - The block's severity is `alert_severity`.
 
-RFC 0040 mentions renaming `signals` to `requirements` on rules and objectives. `rule::2.0` keeps `signals`, the word the objective has. A rename would be cheap only before the registration.
+This RFC proposed `rule.signals`, the word the objective had. RFC 0040 renamed it before any release registered the revision: the field is `rule.requirements`, `rule_signal_duplicate` is `rule_requirement_duplicate`, `signal_covered_by_objective` is `requirement_covered_by_objective`, and the entries belong to [`objective::2.0`](../specs/objects/objective-2.0.md) ([specifications#307](https://github.com/opentidehq/specifications/issues/307)). Some of the reasoning in this RFC still uses the first names.
 
 ## Pins and the companion change in opentide
 

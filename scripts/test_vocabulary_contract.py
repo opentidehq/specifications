@@ -335,6 +335,7 @@ class IndexTests(TreeCase):
                 "threat.chaining",
                 "threat.surface",
                 "objective.signals.entities",
+                "objective.requirements.signal.entities",
                 "rule.analysis.steps.searches.parameters.*",
             },
         )

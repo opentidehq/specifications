@@ -15,6 +15,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Threat object | 1.1 | `threat::1.1` | normative | [specs/objects/threat-1.1.md](specs/objects/threat-1.1.md) |
 | Objective object | 1.0 | `objective::1.0` | normative | [specs/objects/objective-1.0.md](specs/objects/objective-1.0.md) |
 | Objective object | 1.1 | `objective::1.1` | normative | [specs/objects/objective-1.1.md](specs/objects/objective-1.1.md) |
+| Objective object | 2.0 | `objective::2.0` | normative | [specs/objects/objective-2.0.md](specs/objects/objective-2.0.md) |
 | Rule object | 1.0 | `rule::1.0` | normative | [specs/objects/rule-1.0.md](specs/objects/rule-1.0.md) |
 | Rule object | 1.1 | `rule::1.1` | normative | [specs/objects/rule-1.1.md](specs/objects/rule-1.1.md) |
 | Rule object | 2.0 | `rule::2.0` | normative | [specs/objects/rule-2.0.md](specs/objects/rule-2.0.md) |
