@@ -437,7 +437,7 @@ def update_body(entry: dict[str, Any]) -> dict[str, str]:
 class SpecTests(unittest.TestCase):
     def test_frontmatter_and_sections(self) -> None:
         text = _read(SPEC)
-        for line in ("spec: splunk-macros", 'version: "1.3"', "schema_id: splunk.macros::1.0", "status: normative", "supersedes: null"):
+        for line in ("spec: splunk-macros", 'version: "1.4"', "schema_id: splunk.macros::1.0", "status: normative", "supersedes: null"):
             self.assertIn(line, text)
         self.assertEqual(re.findall(r"^## (.+)$", text, flags=re.MULTILINE), SECTIONS)
 

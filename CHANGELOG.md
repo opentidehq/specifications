@@ -5,10 +5,27 @@ Per-spec change history. Breaking changes require a new spec file version and an
 ## mir 1.0
 
 - New section [Verification](specs/mir.md#verification) ([RFC 0045](rfcs/0045-detection-mir.md#9-formal-verification), section 9): opentide's implementation of the MIR is proved in full in Verus, from its first commit. One formal definition of what a module means (`meaning`, `rows`, `eval_pred`, `eval_term`), which other specifications state their theorems with; eleven theorems; rules that leave no part of the crate out; and the complete list of what is trusted.
-- Errata, found by writing the theorems. **Position:** only an empty one promises anything; the input of a `group` without keys whose `on_empty` is `row`, and of a box that may answer with any table, is `optional`. **Canonical form:** names and constants are kept whatever they are called, an `int` is written in full and a `real` with a fraction or an exponent. No module changes.
+- Errata, found by writing the theorems. **Position:** only an empty one promises anything; the input of a `group` without keys whose `on_empty` is `row`, and of a box that may answer with any table, is `optional`. **Canonical form:** names and constants are kept whatever they are called, an `int` is written in full and a `real` with a fraction or an exponent, and `-0.0` keeps its sign, for otherwise it reads back as another value. No module changes.
 - Errata, found by the RFC review. **One `missing`:** a field that is null is a column the row does not have, in an event and in a reference table, and a `join` no longer tells the two apart: `clash` is the side whose value stays unless it is missing, so `fill`, which had become the same as `left`, is gone. **Failure:** a run that fails raises no alert, whatever its trigger, and a part that fails does so whatever the parts beside it give. **Alerts:** `meaning` gives what an alert shows, the time of its run and not the run, so that theorem M6 can hold; `decides`, new in it, is what the alerts depend on apart from the values they show. **Names:** what a term reads (a parameter, an element, another side) MUST be given where it stands, so a plan in `once` cannot read a parameter from outside. Four valid and three invalid fixtures hold them. A module that has `clash: fill` or reads a name nothing gives is no longer well formed.
 - Errata, found by writing the definition: what the text left open, and now says. White space around a number is not part of one; a whole number, time or duration past 64 bits is `missing`; a duration's text; a sum of times is `missing`; sessions are numbered through all partitions; steps alike take their rows in order; an occurrence of `pending` that is ruled out no longer waits; `holds` reads only the answer; `{"type", "value"}` types a value of a trace or an environment, and is a plain map in a module. The reference script followed four of these wrongly, and five fixtures hold them.
 - Which texts are times, addresses and networks is now stated: no leap second, at most nine digits of a second, no IPv6 zone, one canonical form for an address. A constant that is none is refused.
+
+## deployment-state 1.46, sysdig-falco 1.5, splunk-macros 1.4, platform-sysdig 1.33
+
+- Erratum ([opentidehq/opentide#4632](https://github.com/opentidehq/opentide/issues/4632)): on a tenant that is production's, a run that cannot persist state keeps a Falco definition or search macro that left its file, with `deployment_state_shard_kept`; the production run deletes it after the merge ([specs/deployment-state.md](specs/deployment-state.md#name-keyed-state-in-pull-requests)).
+- Erratum ([opentidehq/opentide#4633](https://github.com/opentidehq/opentide/issues/4633)): a Falco definition, a search macro and a Sysdig tuning carry no marker, so two tenants shown to reach one backend bind each other's: a pull request updates what production deployed, and production takes over what a merged pull request created ([specs/deployment-state.md](specs/deployment-state.md#tenants-of-one-backend)).
+
+## deployment-state 1.45, deployment 1.23, platform-carbon-black-cloud 1.13
+
+- Erratum ([opentidehq/opentide#4606](https://github.com/opentidehq/opentide/issues/4606)): two configured tenants of one backend, one for pull requests and one for production, share its rules, so every guard that keeps production's rule on a tenant that accepts `RELEASE` keeps it on the other tenant too ([specs/deployment-state.md](specs/deployment-state.md#tenants-of-one-backend)). Each platform gets a backend key, the `setup` values that tell two backends apart; values that do not tell count as the same backend. A pull request may still update production's rule.
+
+## deployment-state 1.44
+
+- Erratum (opentidehq/opentide#4614): when the fold cannot read the rule of a merged Sysdig binding, it keeps the binding in the record with all its changes, none newly marked `merged`, for the next push that can read the rule to decide ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)). A rule file or a rules folder that does not read counts as such, and is reported as `sysdig_production_name_unread`.
+
+## platform-harfanglab 1.38
+
+- Erratum (opentidehq/opentide#4598): `retire-staging` sends a recorded YARA id as one percent-encoded path segment, and refuses only a blank value, `.` and `..` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#pull-request-staging)). A 6.3.25 tenant builds the id from the name the file is created with, so 1.24's refusal of whitespace kept every staging copy of a rule whose name has a space.
 
 ## platform-sysdig 1.32
 
@@ -68,7 +85,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Erratum (opentidehq/opentide#4590): the fold puts a merged Sysdig binding in the place of the shard's only when the pushed workspace deploys the rule under the binding's name and kind ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)). A change that took its rename back and merged for its other changes had moved production's id to the dropped rename's rule, and a later pull request run could then delete the rule production runs. The copy goes to `duplicates`, and `staging_cleanup` deletes it. New warning `sysdig_production_name_unread`, when the fold cannot tell.
 ## platform-harfanglab 1.31
 
-- Erratum (opentidehq/opentide#4595): a YARA create's id is `status[0].id`, and an update's, or a rule's read back, the top-level `id` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-files)). A HarfangLab 6.3.25 create answers no top-level `id`, so a first deploy read none and failed the rule with the file on the tenant.
+- Erratum (opentidehq/opentide#4604): a YARA create's id is `status[0].id`, and an update's, or a rule's read back, the top-level `id` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-files)). A HarfangLab 6.3.25 create answers no top-level `id`, so a first deploy read none and failed the rule with the file on the tenant.
 - [The write's answer](specs/platforms/harfanglab-1.0.md#the-writes-answer) records the forms a 6.3.25 tenant answered: a create's `status` list, an update's echoed rule, and a refusal as HTTP `400` with `{"content": "<compiler message>"}` or `{"<member>": [messages]}`, whose message is the rule's reason.
 
 ## platform-sysdig 1.30

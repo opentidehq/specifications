@@ -358,7 +358,7 @@ def canonical_text(part: Any) -> str:
     if not isinstance(part, float):
         return json.dumps(part, ensure_ascii=False)
     if part == 0:
-        return "0.0"
+        return "-0.0" if math.copysign(1, part) < 0 else "0.0"
     sign, digits, power = decimal.Decimal(repr(part)).normalize().as_tuple()
     text, point = "".join(map(str, digits)), len(digits) + int(power)
     if not -6 < point <= 21:

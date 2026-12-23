@@ -90,12 +90,12 @@ class MirTests(unittest.TestCase):
 
     def test_canonical_text_keeps_every_number(self) -> None:
         for value, text in (
-            (1, "1"), (1.0, "1.0"), (-0.0, "0.0"), (2**53 + 1, "9007199254740993"), (0.1, "0.1"), (-1.5, "-1.5"),
+            (1, "1"), (1.0, "1.0"), (-0.0, "-0.0"), (2**53 + 1, "9007199254740993"), (0.1, "0.1"), (-1.5, "-1.5"),
             (1e21, "1e+21"), (1e20, "100000000000000000000.0"), (1e-6, "0.000001"), (1.5e-7, "1.5e-7"),
         ):  # fmt: skip
             self.assertEqual(mir.canonical_text(value), text)
             self.assertIs(type(json.loads(text)), type(value))
-            self.assertEqual(json.loads(text), value)
+            self.assertEqual(repr(json.loads(text)), repr(value))
         self.assertEqual(mir.canonical_text({"\ufb33": 1, "\U0001f600": [True, None], "\r": "\x7f/"}), '{"\\r":"\x7f/","\U0001f600":[true,null],"\ufb33":1}')
 
     def test_the_modules_written_in_the_spec_are_well_formed(self) -> None:

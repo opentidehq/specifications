@@ -163,7 +163,7 @@ def _joined(condition: str) -> str:
 class SpecTests(unittest.TestCase):
     def test_frontmatter_and_sections(self) -> None:
         text = _read(SPEC)
-        for line in ("spec: sysdig-falco", 'version: "1.4"', "schema_id: sysdig.falco::1.0", "status: normative", "supersedes: ../objects/falco-1.0.md"):
+        for line in ("spec: sysdig-falco", 'version: "1.5"', "schema_id: sysdig.falco::1.0", "status: normative", "supersedes: ../objects/falco-1.0.md"):
             self.assertIn(line, text)
         self.assertEqual(re.findall(r"^## (.+)$", text, flags=re.MULTILINE), SECTIONS)
 

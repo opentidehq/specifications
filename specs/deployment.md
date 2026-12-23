@@ -1,6 +1,6 @@
 ---
 spec: deployment
-version: "1.22"
+version: "1.23"
 schema_id: null
 status: normative
 supersedes: null
@@ -140,7 +140,7 @@ A delete the tenant answers with HTTP 404, where the connector reports the statu
 
 #### In a run that cannot persist state
 
-A run that cannot persist state (a pull or merge request run, [deployment-state](deployment-state.md#deploy-decisions)) MUST NOT delete, on a tenant that accepts `RELEASE`, what production may own ([opentidehq/opentide#4582](https://github.com/opentidehq/opentide/issues/4582)). Row 3c already keeps a shard binding; the same holds for every other address of the rule there:
+A run that cannot persist state (a pull or merge request run, [deployment-state](deployment-state.md#deploy-decisions)) MUST NOT delete, on a tenant that accepts `RELEASE`, what production may own ([opentidehq/opentide#4582](https://github.com/opentidehq/opentide/issues/4582)). A tenant whose backend another tenant that accepts `RELEASE` shares counts as one ([tenants of one backend](deployment-state.md#tenants-of-one-backend)): below, a tenant that accepts `RELEASE` is either, and a `PREVIEW`-only tenant is one that shares its backend with none. Row 3c already keeps a shard binding; the same holds for every other address of the rule there:
 
 - **`--prune`**: a retirable rule's delete is not sent on such a tenant, whatever the address: an id the shard binds, a derived address (Microsoft Defender, Sentinel, Splunk, Elastic, and HarfangLab Sigma rules, by the rule's UUID or name), or a HarfangLab YARA file found by its marker with no binding.
 - **A `DELETION` status**: a derived address on such a tenant is not deleted, and on a platform that assigns ids, a rule with no binding is not looked up by marker for deletion.
@@ -302,3 +302,4 @@ Default rule status in fixtures: `STAGING` — see [fixtures/valid/rule-1.0.yaml
 | 1.20 | 2026-12-23 | Erratum, [in a run that cannot persist state](#in-a-run-that-cannot-persist-state) ([opentidehq/opentide#4582](https://github.com/opentidehq/opentide/issues/4582)): on a tenant that accepts `RELEASE`, such a run sends no `--prune` delete whatever the address (shard id, derived address, a HarfangLab YARA file found by marker), and a `DELETION` status deletes no derived address and looks up no unbound rule by marker; each is `skipped` with `deployment_state_shard_kept`, left to the production run. A binding only this change's record holds by a vendor id is still deleted. |
 | 1.21 | 2026-12-23 | Erratum, [in a run that cannot persist state](#in-a-run-that-cannot-persist-state) ([opentidehq/opentide#4587](https://github.com/opentidehq/opentide/issues/4587)): a Splunk rename's cleanup deletes no earlier name on a tenant that accepts `RELEASE`, reported `deployment_state_shard_kept`; on a `PREVIEW`-only tenant it deletes only the earlier name this change alone holds in its record ([splunk-1.0](platforms/splunk-1.0.md#pull-request-staging) 1.10). |
 | 1.22 | 2026-12-23 | Erratum, [deploy verification](#deploy-verification) ([opentidehq/opentide#4594](https://github.com/opentidehq/opentide/issues/4594)): a copy of a deleted rule that the run left on purpose and reported does not make the delete `lingering`. Such a run waited out the window and warned `deploy_unverified`. |
+| 1.23 | 2026-12-23 | Erratum, [in a run that cannot persist state](#in-a-run-that-cannot-persist-state) ([opentidehq/opentide#4606](https://github.com/opentidehq/opentide/issues/4606)): what such a run keeps on a tenant that accepts `RELEASE` it keeps on every tenant of the same backend ([deployment-state](deployment-state.md#tenants-of-one-backend) 1.45). |
