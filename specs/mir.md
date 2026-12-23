@@ -557,7 +557,7 @@ proof fn position_is_strict(m: Module, at: At, e: Env, run: Run)
 "In full" is a rule for the whole of `opentide-mir`, not for chosen functions:
 
 1. **Every function.** Every executable function is checked by Verus, the reader and writer of JSON included, and every one that is public has a contract. The crate MUST NOT hold a file or function that is left out, with or without a reason. Tests are the one exception.
-2. **No escape.** No `assume`, `admit`, `external_body`, `external` or `assume_specification`, and no `unsafe`. Its dependencies are Verus's library and crates that meet these same rules.
+2. **No escape.** No `assume`, `admit`, `external_body`, `external` or `assume_specification`, and no `unsafe`. Its dependencies are Verus's library, crates that meet these same rules, and the modules that hold what is trusted ([below](#what-is-trusted)).
 3. **Always an answer.** Every function ends and none panics, overflows or exhausts the stack, for any input. A search that can grow past reason takes a budget, and says when it is spent.
 4. **One answer.** The same input gives the same output, byte for byte.
 5. **From the first commit.** Code whose proof is not done does not merge. A function of this spec whose proved kernel does not exist yet (a regex dialect, a time zone, a hash) is refused by `evaluate` by name, and MUST NOT be answered by unproved code.
@@ -568,7 +568,7 @@ CI MUST check rules 1 and 2 on every change, and MUST check on a schedule that a
 
 A proof is worth what it stands on. This list is complete, and a verified implementation MUST publish it:
 
-- **the tools:** Verus, the solver it runs, the Rust compiler, and Verus's specifications of the standard library;
+- **the tools:** Verus, the solver it runs, the Rust compiler, and Verus's specifications of the standard library. A function of the standard library that Verus does not specify (`char::from_u32`) MAY be given one that says what its documentation says, in one module outside the crate;
 - **real numbers:** that the processor and the standard library add, compare, read and print doubles as IEEE 754 says. The calls are in one module, outside the crate;
 - **the definition itself:** that `opentide-semantics` says what this text says. It is held by the sentences it quotes, by review, and by its tests: `evaluate` is proved equal to `meaning`, so running it on every fixture, and against `mir_reference.py` on generated modules, tests the definition. Where they differ this text decides, and the difference becomes a fixture;
 - **the vendors:** that a language's profile says what its engine does. That is measured, never proved.
