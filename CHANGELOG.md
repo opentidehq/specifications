@@ -5,7 +5,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 ## platform-sysdig 1.31, deployment-state 1.42
 
 - Erratum (opentidehq/opentide#4603): a run that cannot persist state never deletes the rule that the shard's Sysdig binding still `replaces`, nor takes it out of its policies in a rename back or in a disable under another name, also when the inflight id record binds it ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement)). With production's rename unfinished, a pull request that deployed the old name and then the new one deleted the old rule. The production run retires it.
-- The same issue: when the fold overwrites a Sysdig shard binding that still `replaces` a rule, that rule is listed under `duplicates`, since nothing else names it ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)); and `staging_cleanup` deletes no listed Sysdig rule while the shard's binding still `replaces` one.
+- The same issue: when the fold overwrites a Sysdig shard binding that still `replaces` a rule, that rule is listed under `duplicates`, since nothing else names it ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)); and while the shard's binding still `replaces` a rule, neither a run that cannot persist state (its `--prune` included) nor `staging_cleanup` deletes any Sysdig rule the record holds for it: any may be the one that runs. The cleanup reports each as left.
 
 ## deployment-state 1.41
 
