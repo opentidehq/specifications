@@ -66,6 +66,7 @@ An RFC that adds or reworks a platform also follows the [platform-rfc skill](htt
 | [0049](0049-threat-model-2.0.md) | Threat model 2.0: procedures, relations to anything with an id, and a STIX 2.1 export | draft |
 | [0050](0050-objective-model-2.0.md) | Objective model 2.0: approaches that say what they detect, inside a scope the objective sets, and entities that every rule maps in one form | draft |
 | [0051](0051-visibility-2.0.md) | Visibility 2.0: a folder of short files, and datasets that say which records they hold | draft |
+| [0052](0052-threat-simulation.md) | Threat simulation: run a threat's procedures on test machines over SSH, and check which rules would have caught them | draft |
 
 ## Numbering
 
