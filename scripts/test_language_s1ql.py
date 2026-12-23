@@ -180,7 +180,7 @@ class ListingTests(unittest.TestCase):
 
     def test_sentinel_one_platform_names_the_language(self) -> None:
         text = _read(PLATFORM)
-        self.assertIn('version: "1.6"', text)
+        self.assertIn('version: "1.7"', text)
         self.assertIn("(../languages/s1ql-1.0.md)", text)
         self.assertIn("### Query validation", text)
         self.assertIn("STAR rule creation", text)
