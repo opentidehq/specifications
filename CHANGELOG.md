@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-sysdig 1.24
+
+- Erratum, Retire one rule step 1: a lookup whose valid list does not hold the id being retired finds the rule already gone (retired, nothing written, no policy left); the lookup needs each rule's `id` and reads `name` and `details.append` where present, never `tags`. Replacement steps 4 and 5 cite the renumbered steps ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md)).
+
 ## platform-microsoft-defender 1.10
 
 - Erratum, retiring a closed pull request: a `404` to the `DELETE` counts as deleted only when its body contains the recorded id; any other `404` is `staging_retire_failed` with the binding kept. Deploy-side: the `DELETION` row reads a `404` as already gone only when its body contains the rule id; any other `404` fails the rule ([specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md)).
