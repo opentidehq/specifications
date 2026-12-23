@@ -31,6 +31,7 @@ EXPECTED_VOCABULARY_CODES = {
     "vocabulary-scoped-key-unstaged.vocab.toml": "scoped_key_unstaged",
     "vocabulary-scoped-key-undeclared-stage.vocab.toml": "scoped_key_undeclared_stage",
     "vocabulary-unscoped-duplicate-key.vocab.toml": "duplicate_key",
+    "vocabulary-duplicate-id.vocab.toml": "duplicate_id",
     "vocabulary-deprecated-short-sunset.vocab.toml": "sunset_too_soon",
     "vocabulary-deprecated-unknown-replacement.vocab.toml": "replacement_unknown",
     "vocabulary-deprecated-after-keys.vocab.toml": "table_order",
@@ -114,6 +115,33 @@ def _key_problems(doc: Mapping[str, Any]) -> list[Problem]:
         problems.append(
             Problem("empty_keys", "no [[keys]]: only a deprecated vocabulary may have none")
         )
+    return problems
+
+
+def _id_problems(doc: Mapping[str, Any]) -> list[Problem]:
+    """Two entries of a name-keyed vocabulary with one ``id``.
+
+    A file with a ``source`` keeps its upstream's ids, and an upstream may repeat one: ATT&CK's
+    ``M1013`` is a mitigation of both Enterprise and Mobile. Where ``id`` is the key,
+    ``duplicate_key`` already covers it.
+    """
+    if doc.get("key", "name") == "id" or "source" in doc:
+        return []
+    problems: list[Problem] = []
+    names: dict[str, Any] = {}
+    for entry in _entries(doc):
+        identity = entry.get("id")
+        if not isinstance(identity, str):
+            continue
+        if identity in names:
+            problems.append(
+                Problem(
+                    "duplicate_id",
+                    f"keys {names[identity]!r} and {entry.get('name')!r} share id {identity!r}",
+                )
+            )
+        else:
+            names[identity] = entry.get("name")
     return problems
 
 
@@ -201,6 +229,7 @@ def check_vocabulary(
             )
         )
     problems.extend(_key_problems(doc))
+    problems.extend(_id_problems(doc))
     problems.extend(_scoping_problems(doc))
     problems.extend(_deprecation_problems(doc, known_fields))
     try:
