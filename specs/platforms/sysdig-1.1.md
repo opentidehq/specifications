@@ -1,6 +1,6 @@
 ---
 spec: platform-sysdig
-version: "1.31"
+version: "1.32"
 schema_id: platform::sysdig::1.1
 status: normative
 supersedes: sysdig-1.0.md
@@ -492,7 +492,7 @@ The same holds for any other rule the record binds or lists while the shard's bi
 
 A block that has the name and kind of 42 updates or disables it in place, as it does 43. The next production run finishes the replacement and retires 42.
 
-A binding that carries `replaces` makes the next deploy resume before anything else: it runs the preflight and step 3 again (joining whatever desired policy still lacks the new rule), and only when every join has landed, steps 4 and 5. Memberships of the old rule that state did not record are not carried to the new name; they are reported with `sysdig_policy_unrecorded` at step 4.
+A binding that carries `replaces` makes the next deploy resume before anything else: it runs the preflight and step 3 again (joining whatever desired policy still lacks the new rule), and only when every join has landed, steps 4 and 5. Where the binding says the new rule is a tuning, step 3 joins no policy, also when the block is now a rule of its own: the tuning's name is the tuned rule's, which would start to run. The block's rule joins the policies when it replaces the tuning, after this. Memberships of the old rule that state did not record are not carried to the new name; they are reported with `sysdig_policy_unrecorded` at step 4.
 
 #### Delete and prune
 
@@ -843,6 +843,7 @@ The 1.0 fixtures ([rule-sysdig-1.0.yaml](../../fixtures/valid/rule-sysdig-1.0.ya
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.32 | 2026-12-23 | Erratum, [Replacement](#replacement) ([opentide#4626](https://github.com/opentidehq/opentide/issues/4626)): a pending replacement whose new rule is a tuning joins no policy when the next deploy finishes it, whatever the block has become. |
 | 1.31 | 2026-12-23 | Erratum, [Replacement](#replacement) ([opentidehq/opentide#4603](https://github.com/opentidehq/opentide/issues/4603)): in a run that cannot persist state, the rule the shard's own binding still `replaces` is production's to retire, and until it is, no other rule the record holds is retired or taken out of its policies either. A rename back leaves it with `deployment_state_shard_kept`, and a disable under a third name writes nothing for it. Both had treated it as the change's own rule, because the record bound it. As in deployment-state 1.43. |
 | 1.30 | 2026-12-23 | Erratum, [a run that cannot persist state](#replacement) ([opentidehq/opentide#4535](https://github.com/opentidehq/opentide/issues/4535)): a rule of the change renamed again while disabled leaves its policies also when a marked rule of the third name is adopted in its place. It was left in them, running, until the change closed. |
 | 1.29 | 2026-12-23 | Erratum, [Replacement](#replacement) and [What is adopted](#pull-request-staging) ([opentide#4575](https://github.com/opentidehq/opentide/issues/4575)), with [deployment-state 1.39](../deployment-state.md): a rule renamed again in a run that cannot persist state lists the rule before it under the record's `duplicates`, from which a later run of the same rule, production's included, takes it back, by its marker or, for a tuning, by the list; and a run that cannot write the shard keeps `replaces` after it deleted the old rule, while the shard still binds it. A rename again of a rule another open change also lists is not made, and reports `sysdig_rule_shared`. Written out: a replacement looks its new name up first, in every run; a rename back is only for a block that no longer has the record binding's own name and kind; the release guard moves a binding beside another shard rule to `duplicates`, as deployment-state. Schema id unchanged. |
