@@ -12,6 +12,11 @@ Per-spec change history. Breaking changes require a new spec file version and an
   - A rule that a binding the fold removes from the record was replacing is listed under `duplicates`, when nothing else names it.
   - On a tenant whose shard binds another rule, `staging_cleanup` leaves a closed change's own rule to production only when the default-branch tip deploys that rule's name and kind; it deletes any other, which it used to leave and forget.
 
+## language-sigma 1.9, platform-harfanglab 1.30
+
+- Two invalid fixtures for the exceptions 1.8 named: a search identifier with no value, and an IPv6 zone id in `cidr` ([specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md#the-pysigma-oracle)).
+- [The assembled document](specs/platforms/harfanglab-1.0.md#the-assembled-document) says that a date in a selection's `value` is written as a quoted string. No behaviour changes.
+
 ## deployment 1.20
 
 - Erratum (opentidehq/opentide#4582): a run that cannot persist state deletes nothing production may own on a tenant that accepts `RELEASE`: no `--prune` delete by any address (shard id, derived address, HarfangLab YARA file found by marker), and no `DELETION` of a derived address or of an unbound rule found by marker. Each is `skipped` with `deployment_state_shard_kept` and left to the production run; the change's own record binding by a vendor id is still deleted ([specs/deployment.md](specs/deployment.md#in-a-run-that-cannot-persist-state)).
