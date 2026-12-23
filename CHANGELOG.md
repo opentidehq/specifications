@@ -2,6 +2,11 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## deployment-state 1.46, sysdig-falco 1.5, splunk-macros 1.4, platform-sysdig 1.33
+
+- Erratum ([opentidehq/opentide#4632](https://github.com/opentidehq/opentide/issues/4632)): on a tenant that is production's, a run that cannot persist state keeps a Falco definition or search macro that left its file, with `deployment_state_shard_kept`; the production run deletes it after the merge ([specs/deployment-state.md](specs/deployment-state.md#name-keyed-state-in-pull-requests)).
+- Erratum ([opentidehq/opentide#4633](https://github.com/opentidehq/opentide/issues/4633)): a Falco definition, a search macro and a Sysdig tuning carry no marker, so two tenants shown to reach one backend bind each other's: a pull request updates what production deployed, and production takes over what a merged pull request created ([specs/deployment-state.md](specs/deployment-state.md#tenants-of-one-backend)).
+
 ## deployment-state 1.45, deployment 1.23, platform-carbon-black-cloud 1.13
 
 - Erratum ([opentidehq/opentide#4606](https://github.com/opentidehq/opentide/issues/4606)): two configured tenants of one backend, one for pull requests and one for production, share its rules, so every guard that keeps production's rule on a tenant that accepts `RELEASE` keeps it on the other tenant too ([specs/deployment-state.md](specs/deployment-state.md#tenants-of-one-backend)). Each platform gets a backend key, the `setup` values that tell two backends apart; values that do not tell count as the same backend. A pull request may still update production's rule.
