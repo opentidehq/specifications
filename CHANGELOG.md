@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-harfanglab 1.33
+
+- Tenant recordings on HarfangLab 6.3.25 ([opentidehq/opentide#4600](https://github.com/opentidehq/opentide/issues/4600)). `harfanglab_yara_os`: a `meta.os` value that joins systems with commas and no blanks names those systems (`os: 'Windows,Linux'` is `os: [Windows, Linux]`), as the tenant reads it and as 51 of its stock YARA files write it; 1.21 refused it ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-harfanglabyara)). Each joined system is checked as a value of its own, and a blank beside a comma stays refused. The [YARA profile](specs/platforms/harfanglab-1.0.md#yara-profile) cites the tenant's refusal of `with`, and [drift read-back](specs/platforms/harfanglab-1.0.md#drift-read-back) confirms that the final newline of a YARA `content` is stripped too; neither changes a rule.
+
 ## platform-harfanglab 1.32
 
 - [Services](specs/platforms/harfanglab-1.0.md#services) and [event data fields](specs/platforms/harfanglab-1.0.md#event-data-fields) from a HarfangLab 6.3.25 tenant ([opentidehq/opentide#4205](https://github.com/opentidehq/opentide/issues/4205)): the eight services of `product: windows` (`application`, `security`, `system`, `powershell`, `powershell-classic`, `defender`, `terminalservices-remoteconnectionmanager`, `terminalservices-localsessionmanager`); `windefend`, which the tenant refuses, is gone. A service outside the list is an error (`sigma_unknown_logsource`), and `auditd` and `sysmon`, which the tenant's API lists and the documentation does not, a warning. A service with no category has the `eventlog` family (86 recorded fields and `EventID`; the seven the tenant refuses leave the `eventlog` row), and another field is an error (`sigma_unknown_field`). `event_data.*` and `user_data.*` are fields under a service or `eventlog` only, and an error elsewhere.
