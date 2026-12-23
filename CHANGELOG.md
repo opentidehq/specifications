@@ -2,6 +2,14 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-microsoft-defender 1.10
+
+- Erratum, retiring a closed pull request: a `404` to the `DELETE` counts as deleted only when its body contains the recorded id; any other `404` is `staging_retire_failed` with the binding kept ([specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md)).
+
+## platform-carbon-black-cloud 1.8
+
+- Erratum, retiring a closed pull request: the recorded IOC is looked for across every watchlist the listing returns, not only `setup.watchlist`; feed-subscribed watchlists are skipped, a listed report answered `404` holds nothing, and the IOC is gone only when every listed report was read ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md)).
+
 ## platform-elastic 1.9
 
 - Erratum, retiring a closed pull request ([specs/platforms/elastic-1.0.md](specs/platforms/elastic-1.0.md)): a `200` read must be that rule (`rule_id` equal to the recorded id, `tags` an array); any other answer, or one that does not read, is `staging_retire_failed` with the binding kept.
