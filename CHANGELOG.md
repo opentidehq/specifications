@@ -26,7 +26,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - `[actions.<name>]` and the tenant's `setup.version` in `platforms/splunk.toml` ([specs/configuration.md](specs/configuration.md#splunk)).
 
-## validation 1.49
+## validation 1.50
 
 - The Splunk 2.0 codes and advisories; an advisory may be `info` ([specs/validation.md](specs/validation.md#splunk-20-blocks)).
 
@@ -65,13 +65,33 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - [Where a rule revision puts each field](specs/platforms/index.md#where-a-rule-revision-puts-each-field): the 1.x paths the specs name, and what each is on `rule::2.0`. Schema ids unchanged.
 
-## validation 1.48
+## validation 1.49
 
 - The [`rule::2.0` codes](specs/validation.md#rule-document-shape-rule20) and their fixtures.
 
 ## metadata 1.4, metaschema-keywords 1.6, modifiers 1.1, sharing 1.4
 
 - `rule::2.0` documents: the `uuid` rule and `metadata.reviewed` ([specs/metadata.md](specs/metadata.md)); a `*` segment in pin paths ([specs/metaschema-keywords.md](specs/metaschema-keywords.md)); `alert_severity` is protected from modifiers ([specs/modifiers.md](specs/modifiers.md)); `rule_statuses` reads the enabled blocks only ([specs/sharing.md](specs/sharing.md)), and the MISP connector takes one relation per entry of `rule.signals` ([specs/sharing/misp-1.0.md](specs/sharing/misp-1.0.md)).
+
+## validation 1.48
+
+- The S1QL OCSF value hint `s1ql_ocsf_value` joins [language diagnostics](specs/validation.md#language-diagnostics) ([s1ql-1.3](specs/languages/s1ql-1.0.md), [opentidehq/opentide#4191](https://github.com/opentidehq/opentide/issues/4191)). It is a hint: it never fails a run. No constraint code is added.
+
+## s1ql 1.3
+
+- An OCSF value hint, [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) ([opentidehq/opentide#4191](https://github.com/opentidehq/opentide/issues/4191), part of [opentidehq/opentide#4128](https://github.com/opentidehq/opentide/issues/4128)): `s1ql_ocsf_value` (27 stable `s1ql_*` diagnostics), a hint for a literal compared by `=`, `==`, `!=`, `in` or `in:anycase` with an OCSF id attribute (`severity_id`, `class_uid`, `actor.user.type_id`) that no event class's enum holds. A quoted number is the number; the caption of one number has that number suggested (`severity_id = 'High'` suggests `4`). The uids of an extension the OCSF catalogue does not hold (SentinelOne's alerts, `class_uid = 99602001`) and the name attributes (`class_name`, `severity`) are not checked. The OCSF catalogue holds the enums. Additive, so the file keeps its name and the schema id stays null.
+
+## deployment-state 1.36
+
+- Erratum: a recorded rule that the vendor answers not found counts as gone only when the tenant's listing does not hold its id. A listing that still holds it fails the rule (`<platform>_rule_lookup_failed`) and keeps the binding, on every platform that adopts, instead of creating or adopting a second rule beside it ([opentide#4507](https://github.com/opentidehq/opentide/issues/4507), [specs/deployment-state.md](specs/deployment-state.md#adoption)).
+
+## mir 1.0
+
+- New: the detection MIR, one small language that every detection query lowers to ([RFC 0045](rfcs/0045-detection-mir.md), [specs/mir.md](specs/mir.md)): values and traces, three-valued predicates, 22 plan nodes, the alert level, open values and boxes for what is not known, and provenance, lineage and position as three readings every consumer shares. Schema [`mir.1.0.schema.json`](schemas/mir.1.0.schema.json), fixtures in `fixtures/mir/`, and a reference evaluator, `scripts/mir_reference.py`. No rule file changes.
+
+## platform-harfanglab 1.28
+
+- Erratum, retiring a closed pull request (opentidehq/opentide#4445): the YARA release guard applies at a uuid address, so a marked `YaraFile/<uuid>/` that the tip deploys as YARA on a `RELEASE` tenant is left as production's, never deleted; a uuid-valued entry whose listing holds two or more marked files is `staging_retire_failed` with the entry kept ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md)).
 
 ## platform-graylog 1.9
 

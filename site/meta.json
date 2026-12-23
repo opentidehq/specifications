@@ -17,6 +17,7 @@
     "specs/deployment-state",
     "specs/drift",
     "specs/backtest",
+    "specs/mir",
     "specs/validation",
     "specs/visibility",
     "specs/metaschema-keywords",
