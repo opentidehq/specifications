@@ -59,6 +59,7 @@ An RFC that adds or reworks a platform also follows the [platform-rfc skill](htt
 | [0042](0042-harfanglab-sources-and-yara-ids.md) | HarfangLab source ids per kind, and YARA files adopted by marker | draft |
 | [0043](0043-harfanglab-rule-block-corrections.md) | HarfangLab 6.3 rule block corrections: OR groups, event log services, null and number values, rule name length, structured YARA on several systems, blocking only when stable | draft |
 | [0045](0045-detection-mir.md) | The detection MIR: one small language that every detection query lowers to | accepted |
+| [0047](0047-visibility-check-and-sync.md) | Visibility check and dataset sync: find the rules a stopped or changed log made blind, and keep the workspace in step with the tenant | draft |
 
 ## Numbering
 
