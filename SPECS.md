@@ -15,7 +15,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Threat object | 1.1 | `threat::1.1` | normative | [specs/objects/threat-1.1.md](specs/objects/threat-1.1.md) |
 | Objective object | 1.0 | `objective::1.0` | normative | [specs/objects/objective-1.0.md](specs/objects/objective-1.0.md) |
 | Objective object | 1.1 | `objective::1.1` | normative | [specs/objects/objective-1.1.md](specs/objects/objective-1.1.md) |
-| Objective object | 2.0 | `objective::2.0` | normative | [specs/objects/objective-2.0.md](specs/objects/objective-2.0.md) |
+| Objective object | 2.0 | `objective::2.0` | draft | [specs/objects/objective-2.0.md](specs/objects/objective-2.0.md) |
 | Rule object | 1.0 | `rule::1.0` | normative | [specs/objects/rule-1.0.md](specs/objects/rule-1.0.md) |
 | Rule object | 1.1 | `rule::1.1` | normative | [specs/objects/rule-1.1.md](specs/objects/rule-1.1.md) |
 | Rule object | 2.0 | `rule::2.0` | normative | [specs/objects/rule-2.0.md](specs/objects/rule-2.0.md) |
@@ -37,7 +37,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Backtesting and alert budgets | 1.14 | `backtest.policy::1.0` | normative | [specs/backtest.md](specs/backtest.md) |
 | Detection MIR | 1.0 | `mir::1.0` | normative | [specs/mir.md](specs/mir.md) |
 | Query contracts | 1.0 | — | normative | [specs/contracts.md](specs/contracts.md) |
-| Metaschema keywords | 1.6 | — | normative | [specs/metaschema-keywords.md](specs/metaschema-keywords.md) |
+| Metaschema keywords | 1.7 | — | normative | [specs/metaschema-keywords.md](specs/metaschema-keywords.md) |
 | Platforms | 1.32 | — | normative | [specs/platforms/index.md](specs/platforms/index.md) |
 | Sentinel platform | 1.7 | `platform::sentinel::1.0` | normative | [specs/platforms/sentinel-1.0.md](specs/platforms/sentinel-1.0.md) |
 | Microsoft Defender platform | 1.11 | `platform::microsoft_defender::1.0` | normative | [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md) |
@@ -64,7 +64,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Datadog search syntax | 1.1 | — | normative | [specs/languages/datadog-1.0.md](specs/languages/datadog-1.0.md) |
 | S1QL language (queryLang 2.0) | 1.4 | — | normative | [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) |
 | Sigma language | 1.7 | — | normative | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |
-| Validation | 1.51 | — | normative | [specs/validation.md](specs/validation.md) |
+| Validation | 1.52 | — | normative | [specs/validation.md](specs/validation.md) |
 | Sharing | 1.4 | — | normative | [specs/sharing.md](specs/sharing.md) |
 | MISP connector | 1.0 | `sharing::misp::1.0` | normative | [specs/sharing/misp-1.0.md](specs/sharing/misp-1.0.md) |
 

@@ -2,7 +2,7 @@
 spec: objective
 version: "2.0"
 schema_id: objective::2.0
-status: normative
+status: draft
 supersedes: null
 ---
 
@@ -20,10 +20,12 @@ A **requirement** is something to build: one detection the objective needs, with
 | `signals[].severity`, `signals[].entities` | `requirements[].signal.severity`, `requirements[].signal.entities` |
 | `signals[].data.requirements` | `requirements[].data.description` |
 
-Nothing else changes: UUIDs, `reuse`, `parent`, the composition and coverage work as on [`objective::1.1`](objective-1.1.md), and the two revisions reuse each other's entries. [objective-1.0](objective-1.0.md) and [objective-1.1](objective-1.1.md) stay normative and are not deprecated: an objective moves by an explicit [migration](#migration). The change was decided with [RFC 0040](../../rfcs/0040-query-contracts.md#unresolved-questions), whose contracts prove that a rule meets a requirement.
+Nothing else changes: UUIDs, `reuse`, `parent`, the composition and coverage work as on [`objective::1.1`](objective-1.1.md), and the two revisions reuse each other's entries. [objective-1.0](objective-1.0.md) and [objective-1.1](objective-1.1.md) stay normative and are not deprecated: an objective moves by an explicit [migration](#migration). The rename was decided with [RFC 0040](../../rfcs/0040-query-contracts.md#unresolved-questions), whose contracts prove that a rule meets a requirement.
 
 <Callout type="warning">
-**No opentide release registers `objective::2.0` yet.** A released opentide refuses a file that declares it (`unknown_schema`). Until a release registers it, this spec MAY be amended in place ([versioning](../versioning.md#when-a-revision-is-fixed)). It is registered in the same release as [`rule::2.0`](rule-2.0.md), whose `rule.requirements` names its entries.
+**This revision is a draft.** More changes to the objective model are wanted in the same major revision ([specifications#312](https://github.com/opentidehq/specifications/issues/312)), so fields may still be added, moved or removed. An implementation MUST NOT register `objective::2.0` while this spec is a draft: a released opentide refuses a file that declares it (`unknown_schema`). Write objectives on [`objective::1.1`](objective-1.1.md).
+
+What stays, because the accepted [`rule::2.0`](rule-2.0.md) relies on it: an entry is a requirement, listed under `objective.requirements`; it keeps the UUID it had as a signal; and `reuse` and coverage keep their meaning.
 </Callout>
 
 ## Requirements
@@ -229,4 +231,5 @@ A rule that lists this objective covers it directly, and covers the owner of `â€
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 2.0 | 2026-12-23 | Draft again, for further changes to the objective model before any release registers it ([specifications#312](https://github.com/opentidehq/specifications/issues/312)). No field changes. The rename to `requirements`, the UUIDs, `reuse` and coverage stay. |
 | 2.0 | 2026-12-23 | Initial normative spec, decided with accepted [RFC 0040](../../rfcs/0040-query-contracts.md) ([specifications#307](https://github.com/opentidehq/specifications/issues/307)). Breaking: `signals` is `requirements`, a requirement's `severity` and `entities` are under `signal`, and `data.requirements` is `data.description`. No opentide release registers it yet. |

@@ -1528,7 +1528,8 @@ blocks agree, and an existing rule never fails validation for lacking one.
 
 Two are decided with the acceptance. `signals` is `requirements` on objectives and rules:
 [`objective::2.0`](../specs/objects/objective-2.0.md) and an amendment of `rule::2.0` made before any
-release registers it, so the word changes once. Which environments accept
+release registers it, so the word changes once. `objective::2.0` stays a draft while other changes to
+objectives are decided; the rename is settled. Which environments accept
 `checked` trust or an `accept` is for RFC 0039 to say.
 
 None of the others blocks acceptance. Each is settled in the phase of section 19 that needs the answer,
