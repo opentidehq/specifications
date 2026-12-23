@@ -1057,13 +1057,13 @@ HARFANGLAB_YARA_OS = ("Windows", "MacOS", "Linux")
 
 def harfanglab_yara_systems(os_value: Any) -> list[str]:
     """The systems a `meta.os` names, in order: each string value, alone or in a list, split at
-    its commas, as the tenant reads a comma-joined meta `os` (harfanglab-1.0 1.38)."""
+    its commas, as the tenant reads a comma-joined meta `os` (harfanglab-1.0 1.32)."""
     values = os_value if isinstance(os_value, list) else [os_value]
     return [system for value in values if isinstance(value, str) for system in value.split(",")]
 
 
 def _validate_harfanglab_yara_meta(meta: dict[str, Any], base: str) -> list[CheckError]:
-    """`harfanglab_yara_os` (harfanglab-1.0 1.21, 1.38) and `harfanglab_yara_score` (1.14)."""
+    """`harfanglab_yara_os` (harfanglab-1.0 1.21, 1.32) and `harfanglab_yara_score` (1.14)."""
     errors: list[CheckError] = []
     os_value = meta.get("os")
     systems = harfanglab_yara_systems(os_value)
