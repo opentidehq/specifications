@@ -1,6 +1,6 @@
 ---
 spec: configuration
-version: "1.7"
+version: "1.8"
 schema_id: null
 status: normative
 supersedes: null
@@ -45,7 +45,7 @@ If bundled config lacks `global`, `paths` is aliased to `global`. If `platforms`
 | `schema.toml` | Yes | Template defaults, vocabulary extensions |
 | `visibility.toml` | Yes | Assets, log sources (each named by its dataset, with optional columns) and external detectors ([visibility.md](visibility.md)) |
 | `documentation.toml` | Yes | Documentation generation settings |
-| `platforms/*.toml` | Yes | Per-platform connection and behavior, tenants, and [`[[modifiers]]`](modifiers.md); `sysdig.toml` also holds Falco `[[macros]]` and `[[lists]]` ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md)), and `splunk.toml` the organisation's Splunk search `[[macros]]` ([splunk-macros-1.0](platforms/splunk-macros-1.0.md)) |
+| `platforms/*.toml` | Yes | Per-platform connection and behavior, tenants, and [`[[modifiers]]`](modifiers.md); `sysdig.toml` also holds Falco `[[macros]]` and `[[lists]]` ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md)), and `splunk.toml` the organisation's Splunk search `[[macros]]` ([splunk-macros-1.0](platforms/splunk-macros-1.0.md)) and its alert actions, `[actions.<name>]` ([Splunk](#splunk)) |
 | `drift.toml` | Yes | The drift policy: the direction per object kind, platform, tenant or field ([drift](drift.md#the-drift-policy), `drift.policy::1.0`) |
 | `backtest.toml` | Yes | Alert budgets: `[backtest]`, `[budget]`, `[[overrides]]` and `[[exceptions]]` ([backtest](backtest.md#the-budget-file), `backtest.policy::1.0`) |
 | `sharing.toml` | Yes | Every sharing integration block (`[[misp]]`), in one file |
@@ -82,6 +82,15 @@ The budget file, `backtest.toml`, is read from `.opentide/configurations/backtes
 
 A tenant in a platform file may carry `[tenants.backtest]`: `native_jobs` (Datadog) and a credential for backtests that replaces the tenant's `setup` credentials for them alone ([backtest](backtest.md#safety-and-cost)).
 
+### Splunk
+
+`platforms/splunk.toml` holds two things a [`platform::splunk::2.0`](platforms/splunk-2.0.md) block needs:
+
+- **`[actions.<name>]`** declares an alert action Splunk does not ship, or a new parameter of one it does: `label`, `custom`, `tenants`, and `[actions.<name>.params]` with one entry per parameter ([splunk-2.0](platforms/splunk-2.0.md#workspace-actions)). The tables merge key by key, layer over layer. A fault is `splunk_action_config` or `splunk_action_redefined`.
+- **`[tenants.setup]` `version`**, optional text (`"10.6"`): the tenant's Splunk version, for checks that contact no tenant.
+
+One tenant serves blocks of both revisions. The setup keys that rewrite a 1.0 block (`allow_skew`, `schedule_offset`, `frequency_scheduling`, `actions_enabled`, `default_actions`) are not read for a 2.0 block ([splunk-2.0](platforms/splunk-2.0.md#tenant-setup)).
+
 ### Configuration discovery
 
 - Top-level `.toml` files in a configuration directory map to keys by filename (without `.toml`).
@@ -100,6 +109,7 @@ Path values in merged configuration MUST resolve to absolute paths, including le
 - [platforms/index.md](platforms/index.md) — platform TOML under `platforms/`
 - [modifiers.md](modifiers.md) — `[[modifiers]]` in a platform file
 - [platforms/splunk-macros-1.0.md](platforms/splunk-macros-1.0.md) — `[[macros]]` in `splunk.toml`; like every array here, a layer that sets `[[macros]]` replaces the earlier layers' entries
+- [platforms/splunk-2.0.md](platforms/splunk-2.0.md): `[actions.<name>]` and `setup.version` in `splunk.toml`
 - [sharing.md](sharing.md) — single-file `sharing.toml`, integration arrays merged by `name`
 - [visibility.md](visibility.md) — `visibility.toml`, `visibility::1.0`
 - [drift.md](drift.md) — `drift.toml`, `drift.policy::1.0`, and the drift job's options
@@ -117,6 +127,7 @@ Platform override pattern: `.opentide/configurations/platforms/sentinel.toml` wi
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.8 | 2026-12-23 | [Splunk](#splunk): `[actions.<name>]` tables and the tenant's `setup.version` in `platforms/splunk.toml`, read for `platform::splunk::2.0` blocks ([RFC 0030](../rfcs/0030-splunk-2.0-saved-searches.md)). |
 | 1.7 | 2026-12-18 | Platform files are keyed by filename stem alone, and the keys of `[platform]` are named once, in [platforms](platforms/index.md#the-platform-table): `enabled`, `name`, `description`. `platform.identifier` and `tide.identifier` are not keys ([specifications#78](https://github.com/opentidehq/specifications/issues/78)). A correction to the examples, no new contract. |
 | 1.6 | 2026-12-17 | `platforms/splunk.toml` holds the organisation's Splunk search macros as `[[macros]]` ([splunk-macros-1.0](platforms/splunk-macros-1.0.md); [RFC 0033](../rfcs/0033-splunk-search-macros.md)); the array replaces, layer over layer, like any array. |
 | 1.5 | 2026-12-17 | Drift options: GitLab's `drift` job takes `resource_group: opentide-deploy` where a tenant accepts both strategies ([workspace](workspace.md#tenants-that-accept-both-strategies) 1.15, [opentide#3680](https://github.com/opentidehq/opentide/issues/3680)). |

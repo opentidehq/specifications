@@ -118,7 +118,7 @@ Typed optional blocks keyed by platform identifier:
 |-----|-------|-----------|------|
 | `sentinel` | SentinelConfig | `platform::sentinel::1.0` | [sentinel-1.0.md](../platforms/sentinel-1.0.md) |
 | `microsoft_defender` | MicrosoftDefenderConfig | `platform::microsoft_defender::1.0` | [microsoft-defender-1.0.md](../platforms/microsoft-defender-1.0.md) |
-| `splunk` | SplunkConfig | `platform::splunk::1.0` | [splunk-1.0.md](../platforms/splunk-1.0.md) |
+| `splunk` | SplunkConfig | `platform::splunk::1.0` (default), `platform::splunk::2.0` | [splunk-1.0.md](../platforms/splunk-1.0.md), [splunk-2.0.md](../platforms/splunk-2.0.md) |
 | `sentinel_one` | SentinelOneConfig | `platform::sentinel_one::1.0` | [sentinel-one-1.0.md](../platforms/sentinel-one-1.0.md) |
 | `crowdstrike` | CrowdstrikeConfig | `platform::crowdstrike::1.0` | [crowdstrike-1.0.md](../platforms/crowdstrike-1.0.md) |
 | `harfanglab` | HarfangLabConfig | `platform::harfanglab::1.0` | [harfanglab-1.0.md](../platforms/harfanglab-1.0.md) |
@@ -222,6 +222,7 @@ configurations:
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.1 | 2026-12-23 | `configurations.splunk` takes `platform::splunk::2.0` beside 1.0 ([splunk-2.0.md](../platforms/splunk-2.0.md), [RFC 0030](../../rfcs/0030-splunk-2.0-saved-searches.md)). Additive: `schema_id` stays `rule::1.1`. |
 | 1.1 | 2026-12-23 | Relationships: [`rule::2.0`](rule-2.0.md) is specified. This revision is unchanged, stays normative and is not deprecated ([RFC 0012](../../rfcs/0012-rule-document-shape.md), [specifications#24](https://github.com/opentidehq/specifications/issues/24)). |
 | 1.1 | 2026-12-23 | A `searches[]` entry with `system: crowdstrike` is CQL ([crowdstrike-1.0](../platforms/crowdstrike-1.0.md#query-language) 1.6, [specifications#69](https://github.com/opentidehq/specifications/issues/69)), and one with `system: carbon_black_cloud` is Lucene, a process search ([carbon-black-cloud-1.0](../platforms/carbon-black-cloud-1.0.md#query-language) 1.9, [specifications#70](https://github.com/opentidehq/specifications/issues/70)), as opentide checks and runs them. Clarification, no field change: `schema_id` stays `rule::1.1`. |
 | 1.1 | 2026-12-22 | `metadata.uuid` is a UUID of any version from 1 to 8, never nil or max ([metadata](../metadata.md) 1.3, [opentidehq/opentide#4225](https://github.com/opentidehq/opentide/issues/4225)). Relaxes a requirement, no field change: `schema_id` stays `rule::1.1`. |

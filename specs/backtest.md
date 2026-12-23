@@ -1,6 +1,6 @@
 ---
 spec: backtest
-version: "1.13"
+version: "1.14"
 schema_id: backtest.policy::1.0
 status: normative
 supersedes: null
@@ -436,6 +436,7 @@ rule includes the run's end instant.
 | Defender `NRT` | streaming | — | — | ingest |
 | Splunk (`platform::splunk::1.0`) | `scheduling.schedule.cron` or `frequency` | `scheduling.timerange.earliest`..`latest`, or `scheduling.timerange.lookback`, with the tenant's skew | in the offsets | event (`_time`) |
 | Splunk `scheduling.type = "Real Time"` | streaming | — | — | event |
+| Splunk (`platform::splunk::2.0`) | `schedule.cron`; `realtime` is streaming | `schedule.earliest`..`latest`, as written | in the offsets | event (`_time`) |
 | Elastic | `scheduling.interval` | `interval` + `scheduling.lookback` | — | `@timestamp` or the override |
 | CrowdStrike | `schedule.frequency`, runs only between `schedule.start` and `schedule.end` when set | `schedule.lookback` | — | event |
 | Graylog | `schedule.every` (default 5m) or `schedule.cron` with `schedule.timezone` | `schedule.window` (default `every`; required with `cron`) | until indexed | event |
@@ -463,7 +464,7 @@ carries state from run to run:
 | trigger | a result-count operator and threshold, per run | Sentinel `trigger.operator`/`threshold`; Splunk `trigger.comparator`/`threshold` |
 | per-run cap | a number, and what happens past it: a summary alert, a drop, a fold | Sentinel 150 with a summary; Graylog `event_limit` |
 | deduplication across runs | none, by document, by columns, or an open signal with keep-alive and maximum duration | Elastic by document; Defender by entity columns; Datadog `signal.keep_alive` |
-| suppression | the whole rule or per group, for a duration | Sentinel `alert.suppression`; Splunk `trigger.throttling`; SecOps `options.suppression_window`; SentinelOne `condition.cool_off` |
+| suppression | the whole rule or per group, for a duration | Sentinel `alert.suppression`; Splunk `trigger.throttling` (2.0: `trigger.throttle`); SecOps `options.suppression_window`; SentinelOne `condition.cool_off` |
 | guardrail | the volume past which the platform disables the rule | CrowdStrike 50 or 100 outcomes a day; Exabeam 50 triggers in 5 minutes |
 
 When lookback exceeds the interval, consecutive runs read the same data. Whether that duplicates
@@ -914,3 +915,4 @@ opentide backtest --calibrate --platform elastic --window 30d
 | 1.11 | 2026-12-15 | From the live test of opentide's Elastic backtester: an Elastic run reads `[t − lookback, t]`, its end instant included, as Kibana's `lte` range filter does, and a replay does the same. No change to a valid file or to any fixture's expected result. |
 | 1.12 | 2026-12-15 | From opentide#3825: a cut read under a `<`, `<=`, `==` or `!=` trigger is not a lower bound, since fewer rows can add an alert as well as drop one; such a result is `incomplete` whatever its count, and is never a base for `max_increase` or `grandfathered`. No change to a valid file; a cut result of such a rule that was `over` is `incomplete`. |
 | 1.13 | 2026-12-18 | From the platform tier against Graylog 6.3.5 ([opentide#4043](https://github.com/opentidehq/opentide/pull/4043), opentide#4020): a Graylog 6.3 backtest counts through `POST /api/views/search/sync` where `/api/search/aggregate` refuses a `timeunit` grouping; Graylog 7.x is unchanged. No change to a file or a result. |
+| 1.14 | 2026-12-23 | Splunk: the fields of a `platform::splunk::2.0` block that hold the schedule and the suppression ([splunk-2.0](platforms/splunk-2.0.md#backtest), [RFC 0030](../rfcs/0030-splunk-2.0-saved-searches.md)). Semantics unchanged. |

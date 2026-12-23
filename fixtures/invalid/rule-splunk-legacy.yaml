@@ -1,3 +1,5 @@
+# Expected code: unknown_field
+# The flat splunk::2.x keys and identifier, which platform::splunk::1.0 no longer reads.
 name: Splunk legacy platform block
 metadata:
   uuid: 00000000-0000-4000-8003-000000000014
@@ -7,7 +9,7 @@ metadata:
   modified: "2026-01-02"
   tlp: clear
 description: |
-  splunk::2.x flat keys. Validate and deploy normalise them onto the v3 layout.
+  The splunk::2.x flat keys, which are unknown keys of platform::splunk::1.0.
 status: STAGING
 severity: High
 response:

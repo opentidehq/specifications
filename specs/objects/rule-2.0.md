@@ -251,7 +251,7 @@ A block is the **envelope**, which this revision defines and every platform shar
 | `tenants` | list[string] | no | null | Tenants the block targets. Empty or omitted: every tenant the run reaches. |
 | `alert_severity` | string | yes | — | Severity of this platform's alerts (`alert_severity::1.0`) |
 | `name` | string | no | `""` | Rule name on this platform. Empty: the rule's `name`. |
-| `schema` | string | no | null | The payload's schema, e.g. `platform::sentinel::1.0`. Omitted: the platform's current one. |
+| `schema` | string | no | null | The payload's schema, e.g. `platform::sentinel::1.0`. Omitted: the platform's default one ([versioning](../versioning.md#platform-block-revisions)). |
 | `flags` | list[string] | no | null | Labels a [modifier](../modifiers.md)'s `conditions.flags` matches |
 
 **Deployment fields.** `enabled`, `status` and `tenants` say whether and where the block is deployed. Their meaning is [deployment](../deployment.md)'s, not this spec's, and nothing else in the rule reads them but the derived severity, sharing and documentation. A change to that model replaces fields of this group in place and moves no other key.
@@ -264,7 +264,7 @@ The payload's schema identifiers are those of [platforms](../platforms/index.md#
 
 `alert_severity` takes the place of `response.alert_severity`, one value per platform. It is not called `severity`, because five payloads have a field of that name: Bitdefender, Exabeam and Google SecOps with scales of their own, Elastic as a value or a mapping, and CrowdStrike as an override.
 
-- Where the payload has a severity or priority of its own (`sentinel.alert.severity`, `crowdstrike.severity`, `sysdig.priority`, `elastic.severity`), that field wins when set, as on 1.x. When it is unset, deploy maps `alert_severity` with the platform spec's table for `response.alert_severity`. Splunk (outside `trigger.severity`), Carbon Black Cloud and HarfangLab read `alert_severity` directly. The defaults a platform spec gives for a missing `response.alert_severity` are never reached.
+- Where the payload has a severity or priority of its own (`sentinel.alert.severity`, `crowdstrike.severity`, `sysdig.priority`, `elastic.severity`), that field wins when set, as on 1.x. When it is unset, deploy maps `alert_severity` with the platform spec's table for `response.alert_severity`. Splunk 1.0 (outside `trigger.severity`), Carbon Black Cloud and HarfangLab read `alert_severity` directly. A [Splunk 2.0](../platforms/splunk-2.0.md) payload writes every severity it sends, so nothing in it reads `alert_severity`. The defaults a platform spec gives for a missing `response.alert_severity` are never reached.
 - A [backtest](../backtest.md) `conditions.severity` matches the block's `alert_severity`.
 - A [modifier](../modifiers.md) MUST NOT edit it. The payload's own severity, where there is one, may be modified as on 1.x.
 - **The rule's severity** is the highest `alert_severity` among its enabled blocks (`Informational` < `Low` < `Medium` < `High` < `Critical`), or `Informational` when none is enabled. Sharing, documentation and sorting use it. A vendor's own severity field does not enter it.

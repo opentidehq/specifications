@@ -46,7 +46,7 @@ An RFC that adds or reworks a platform also follows the [platform-rfc skill](htt
 | [0027](0027-datadog-live-tenant-corrections.md) | Datadog 1.0 corrections from a live organisation | accepted |
 | [0028](0028-sysdig-live-tenant-corrections.md) | Sysdig 1.1, corrected from a live tenant | accepted |
 | [0029](0029-falco-definitions.md) | Falco definitions: an organisation's macros and lists as tenant configuration | accepted |
-| [0030](0030-splunk-2.0-saved-searches.md) | Splunk 2.0: the saved search as Splunk shows it | draft |
+| [0030](0030-splunk-2.0-saved-searches.md) | Splunk 2.0: the saved search as Splunk shows it | accepted |
 | [0031](0031-datadog-third-party-sequence-scheduled-rules.md) | Datadog 1.2: third-party, sequence, and scheduled rules, and rule references | accepted |
 | [0032](0032-carbon-black-one-rule-one-report.md) | Carbon Black Cloud 1.4: one rule, one report; the block's `report` key removed | accepted |
 | [0033](0033-splunk-search-macros.md) | Splunk search macros: maintained, deployed, and used to validate rules | accepted |

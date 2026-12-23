@@ -580,7 +580,11 @@ class Migration(unittest.TestCase):
                     moved, _ = migrate(doc)
                 except NeedsPerson:
                     continue
-                self.assertEqual([(i.code, i.path) for i in validate_document(moved, VOCABS)], [])
+                found = [(i.code, i.path) for i in validate_document(moved, VOCABS)]
+                if path.name == "splunk-2.0-complete.yaml":
+                    # An action the workspace's splunk.toml declares; test_platform_splunk.py reads that file.
+                    found.remove(("splunk_action_unknown", "rule.detection.splunk.actions.soar_ticket"))
+                self.assertEqual(found, [])
                 blocks = {**(doc.get("platforms") or {}), **(doc.get("configurations") or {})}
                 self.assertEqual(set(moved["rule"].get("detection") or {}), set(blocks))
                 for platform, block in blocks.items():

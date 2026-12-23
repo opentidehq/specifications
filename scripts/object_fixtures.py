@@ -2928,6 +2928,25 @@ def validate_microsoft_defender_block(block: dict[str, Any]) -> list[CheckError]
     return errors
 
 
+def validate_splunk_block(block: dict[str, Any], rule_name: Any = None) -> list[CheckError]:
+    """A Splunk block, under the revision its `schema` names (specs/versioning.md#platform-block-revisions).
+
+    No `schema` is 1.0. The checks of 2.0 are in splunk_saved_search.py; 1.0's are its root keys.
+    """
+    import splunk_saved_search as splunk  # local import: that module calls this one
+
+    if splunk.is_v2(block):
+        return splunk.validate_block(block, rule_name)
+    base = "configurations.splunk"
+    errors = []
+    if block.get("schema") not in (None, splunk.SCHEMA_1):
+        errors.append(CheckError("schema_validation", f"{block['schema']!r} is not a revision of the Splunk block", f"{base}.schema"))
+    keys = splunk.SHARED_KEYS | {"query", "scheduling", "trigger", "actions", "correlation_search", "advanced"}
+    for key in sorted(block.keys() - keys):
+        errors.append(CheckError("unknown_field", f"{key!r} is not a {splunk.SCHEMA_1} key", f"{base}.{key}"))
+    return errors
+
+
 def validate_platform_blocks(blocks: Any, rule_name: Any = None) -> list[CheckError]:
     """The payload codes of the platform specs, for the blocks of one rule keyed by platform.
 
@@ -2935,7 +2954,7 @@ def validate_platform_blocks(blocks: Any, rule_name: Any = None) -> list[CheckEr
     """
     if not isinstance(blocks, dict):
         return []
-    named = {"harfanglab": validate_harfanglab_block, "exabeam": validate_exabeam_block}
+    named = {"harfanglab": validate_harfanglab_block, "exabeam": validate_exabeam_block, "splunk": validate_splunk_block}
     checks = {
         "elastic": validate_elastic_block,
         "sysdig": validate_sysdig_block,
@@ -3140,4 +3159,20 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "rule-2.0-empty-analysis.yaml": "empty_analysis",
     "rule-2.0-searches.yaml": "search_language",
     "rule-2.0-search-query.yaml": "exabeam_parse_error",
+    "rule-splunk-2.0-bad-enum.yaml": "schema_validation",
+    "rule-splunk-2.0-unknown-key.yaml": "unknown_field",
+    "rule-splunk-2.0-action-unknown.yaml": "splunk_action_unknown",
+    "rule-splunk-2.0-param-unknown.yaml": "splunk_action_param_unknown",
+    "rule-splunk-2.0-param-missing.yaml": "splunk_action_param_missing",
+    "rule-splunk-2.0-param-invalid.yaml": "splunk_action_param_invalid",
+    "rule-splunk-2.0-detection-type.yaml": "splunk_detection_type_reserved",
+    "rule-splunk-2.0-es-name-long.yaml": "splunk_es_name_too_long",
+    "rule-splunk-2.0-cron.yaml": "splunk_cron_invalid",
+    "rule-splunk-2.0-time.yaml": "splunk_time_invalid",
+    "rule-splunk-2.0-schedule-conflict.yaml": "splunk_schedule_conflict",
+    "rule-splunk-2.0-trigger.yaml": "splunk_trigger_incomplete",
+    "rule-splunk-2.0-trigger-unused.yaml": "splunk_trigger_unused",
+    "rule-splunk-2.0-advanced-unknown.yaml": "splunk_advanced_key_unknown",
+    "rule-splunk-2.0-advanced-owned.yaml": "splunk_advanced_key_owned",
+    "rule-splunk-legacy.yaml": "unknown_field",
 }
