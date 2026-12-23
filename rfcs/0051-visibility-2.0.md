@@ -373,19 +373,20 @@ codes = { rule_record_not_collected = "error" }
 - `rule_record_not_collected` is judged for each tenant the block deploys to, and reported once for each
   rule and platform. It MUST name the tenants where the rule is blind and the entry of `records` that says
   so. `not_declared` alone MUST NOT cause it.
-- A rule **can match** a kind unless taking every event of that kind out of a trace never changes its alerts.
-  opentide may count a kind too many, never one too few.
+- A rule **can match** a kind unless taking every event of that kind out of a trace never changes whether,
+  when or on how many rows it alerts. A kind that an alert only shows does not count. opentide may count a
+  kind too many, never one too few.
 - A rule **needs** a field of a kind when taking out the events of that kind that lack the field never
-  changes its alerts. In `CommandLine has "x" or NewProcessName endswith "y"` both fields are read and
+  changes that either. In `CommandLine has "x" or NewProcessName endswith "y"` both fields are read and
   neither is needed. opentide MUST count a field as needed only where the query shows it: a comparison that
   an absent field fails, and that every match has to pass. Each needed field is asked for, and one `no`
   makes the answer `no`.
 - A rule that alerts because events are missing is not blind. The lint judges only a rule that raises no
   alert on an empty trace. It does not find a rule that joins two kinds and lacks one of them.
 - These are statements about `meaning` in [RFC 0045](0045-detection-mir.md), for every environment that
-  `admits` allows. `reads` of `opentide-mir` answers them. Its definition is not written yet, so they are
-  requirements on it here, and not proved. When it gives no answer, the query does not limit the kinds, or
-  the language does not lower yet, the lint says "not checked".
+  `admits` allows. `decides` of `opentide-mir` answers them, as in RFC 0047. Its definition is not written
+  yet, so they are requirements on it here, and not proved. When it gives no answer, the query does not limit
+  the kinds, or the language does not lower yet, the lint says "not checked".
 - `delay` feeds `schedule_gap` of RFC 0048, which finds a rule that looks back too little for late records.
   1,897 of 2,558 public scheduled Sentinel rules look back exactly as far as the time between two runs, so
   any record later than Sentinel's own five minutes can fall between them. `schedule_gap` MUST read only a
