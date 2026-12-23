@@ -10,6 +10,29 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Summary and Relationships point to the draft [release](specs/release.md) spec of [RFC 0039](rfcs/0039-environments-and-reconciled-releases.md). No change to the requirements.
 
+## validation 1.49
+
+- A `system: sentinel_one` hunt is checked offline, under the `search` profile of [s1ql-1.4](specs/languages/s1ql-1.0.md) ([opentidehq/opentide#4106](https://github.com/opentidehq/opentide/issues/4106)), and its 12 pipeline codes join [language diagnostics](specs/validation.md#language-diagnostics). All are errors: a hunt that passed because nothing checked it can now fail the `queries` check. No constraint code is added.
+
+## s1ql 1.4
+
+- The `search` profile, [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) ([opentidehq/opentide#4106](https://github.com/opentidehq/opentide/issues/4106), the follow-up of [RFC 0035](rfcs/0035-sentinelone-s1ql-language.md#follow-up)): a SentinelOne hunt is the filter of a rule, which may be empty, and `| command` stages (PowerQuery). The spec adds the grammar of the pipeline, a catalogue of the commands, a kind for each function (scalar, aggregate, window, array), and where each existing code applies in a hunt.
+- 12 codes, errors under `search` only (39 stable `s1ql_*` diagnostics): `s1ql_unknown_command`, `s1ql_sort_direction`, `s1ql_columns_star`, `s1ql_command_position`, `s1ql_duplicate_let`, `s1ql_ambiguous_hyphen`, `s1ql_named_subquery`, `s1ql_first_last_without_sort`, `s1ql_nolimit_subquery`, `s1ql_dot_quote`, `s1ql_presence_in_expression` and `s1ql_subquery_position`. Each is a form SentinelOne's linter or a live case shows refused; a form its references are silent about is accepted.
+- The oracle compares the pipeline rules of `pq_lint.py`, and reads SentinelOne's 130 live cases: 26 of the 37 a tenant refused are errors, and 11, which depend on a stage's columns or a tenant's tables, or have no linter rule, are listed exceptions.
+- Replaced: "a hunt is not S1QL and MUST NOT be checked with this language". The `rule` profile does not change. Additive, so the file keeps its name and the schema id stays null. The link to the live cases is corrected.
+
+## platform-sentinel-one 1.8
+
+- [Query validation](specs/platforms/sentinel-one-1.0.md#query-validation): a `system: sentinel_one` hunt is checked offline under the `search` profile, never under `rule`. The block does not change.
+
+## platforms 1.30
+
+- The SentinelOne note of the capability matrix says a hunt is checked offline ([specs/platforms/index.md](specs/platforms/index.md)).
+
+## rule 1.0 and rule 1.1
+
+- History row, `schema_id` unchanged: a `searches[]` entry with `system: sentinel_one` is checked offline, as [S1QL](specs/languages/s1ql-1.0.md) under the `search` profile.
+
 ## validation 1.48
 
 - The S1QL OCSF value hint `s1ql_ocsf_value` joins [language diagnostics](specs/validation.md#language-diagnostics) ([s1ql-1.3](specs/languages/s1ql-1.0.md), [opentidehq/opentide#4191](https://github.com/opentidehq/opentide/issues/4191)). It is a hint: it never fails a run. No constraint code is added.

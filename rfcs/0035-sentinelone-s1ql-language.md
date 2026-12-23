@@ -6,6 +6,7 @@
 - **Status:** accepted
 - **Created:** 2026-12-19
 - **Accepted:** 2026-12-19. The normative text is [specs/languages/s1ql-1.0.md](../specs/languages/s1ql-1.0.md) 1.0 and the amendments listed in [§1](#1-affected-specs).
+- **Amended:** 2026-12-23, with [specs/languages/s1ql-1.0.md](../specs/languages/s1ql-1.0.md) 1.4: the [follow-up](#follow-up) is done for hunts. A `system: sentinel_one` hunt is checked offline under a `search` profile of this language ([opentidehq/opentide#4106](https://github.com/opentidehq/opentide/issues/4106)). Nothing this RFC decided changes: a hunt is still PowerQuery, and a rule body still has the `rule` profile. The text below that says a hunt is not checked describes opentide 1.5.0 as this RFC was accepted
 - **Spec:** [specs/languages/s1ql-1.0.md](../specs/languages/s1ql-1.0.md) 1.0; amendments to [sentinel-one-1.0](../specs/platforms/sentinel-one-1.0.md) 1.5, [validation](../specs/validation.md) 1.34, [rule-1.0](../specs/objects/rule-1.0.md) and [rule-1.1](../specs/objects/rule-1.1.md) (History rows), [platforms](../specs/platforms/index.md) 1.25
 - **Issue:** [opentidehq/specifications#67](https://github.com/opentidehq/specifications/issues/67)
 - **Implementation:** [opentidehq/opentide#1562](https://github.com/opentidehq/opentide/issues/1562), shipping in opentide 1.5.0; the query-language settlement it waited for was [opentidehq/opentide#1600](https://github.com/opentidehq/opentide/issues/1600) (closed); editor diagnostics [opentidehq/language-server#163](https://github.com/opentidehq/language-server/issues/163)
@@ -129,6 +130,8 @@ The offline engine reports what SentinelOne's measurements show is refused or ne
 ## Follow-up
 
 PowerQuery as the `search` profile of this language: the initial filter and the pipeline, the commands and their positions (`union`, `join`, `transpose`, `compare`), `let`, `group`, `lookup`, and the opt-in limits of a scheduled rule. It would check a `system: sentinel_one` hunt, a scheduled rule's body, and `opentide query --platform sentinel_one`. It is an issue in opentidehq/opentide, opened with the implementation of #1562; this RFC does not decide its contents, and the diagnostics `pq_lint.py` has for pipelines (`E_HEAD`, `E_SORT_DIRECTION`, `E_UNION_POSITION`, `E_LET_DUPLICATE`, …) are its starting list.
+
+> **Done for hunts** (2026-12-23): the `search` profile is in [s1ql-1.0](../specs/languages/s1ql-1.0.md#profiles) 1.4, with the pipeline's grammar and 12 codes, for a `system: sentinel_one` hunt ([opentidehq/opentide#4106](https://github.com/opentidehq/opentide/issues/4106)). The limits of a scheduled rule stay out: opentide deploys no scheduled rule.
 
 ## Unresolved questions
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Consistency tests for specs/languages/s1ql-1.0.md and the specs that list or use it.
 
-There is no reference checker here: the spec records what opentide 1.5.0 implements, and
-SentinelOne's pq_lint.py is the oracle opentide runs. The tests tie the spec's diagnostics table,
+There is no reference checker here: the spec is the contract opentide implements, and
+SentinelOne's pq_lint.py and live cases are the oracle opentide runs. The tests tie the spec's diagnostics table,
 its sections, its highlighting, its listings, and the SentinelOne platform spec's examples and
 fixtures to one another.
 """
@@ -48,7 +48,41 @@ CODES = {
     "s1ql_ocsf_value": "hint",
     "s1ql_subquery_too_long": "error",
     "s1ql_subquery_leading_not": "warning",
+    "s1ql_unknown_command": "error",
+    "s1ql_sort_direction": "error",
+    "s1ql_columns_star": "error",
+    "s1ql_command_position": "error",
+    "s1ql_duplicate_let": "error",
+    "s1ql_ambiguous_hyphen": "error",
+    "s1ql_named_subquery": "error",
+    "s1ql_first_last_without_sort": "error",
+    "s1ql_nolimit_subquery": "error",
+    "s1ql_dot_quote": "error",
+    "s1ql_presence_in_expression": "error",
+    "s1ql_subquery_position": "error",
 }
+# The codes only a rule body gets, and the codes only a hunt (the `search` profile) gets.
+RULE_ONLY = {
+    "s1ql_pipe_in_rule", "s1ql_all_field_search", "s1ql_subquery_too_long", "s1ql_subquery_leading_not",
+}
+SEARCH_ONLY = {
+    "s1ql_unknown_command",
+    "s1ql_sort_direction",
+    "s1ql_columns_star",
+    "s1ql_command_position",
+    "s1ql_duplicate_let",
+    "s1ql_ambiguous_hyphen",
+    "s1ql_named_subquery",
+    "s1ql_first_last_without_sort",
+    "s1ql_nolimit_subquery",
+    "s1ql_dot_quote",
+    "s1ql_presence_in_expression",
+    "s1ql_subquery_position",
+}
+COMMANDS = [
+    "filter", "columns", "let", "group", "sort", "limit", "nolimit", "parse", "lookup", "dataset", "savelookup",
+    "datasource", "join", "union", "transpose", "compare", "top",
+]
 # The HighlightSpec legend, opentide's highlights/spec.toml (0.3.4).
 HIGHLIGHT_LEGEND = {
     "comment", "keyword", "operator", "operator.pipe", "function", "function.builtin", "type", "variable",
@@ -70,7 +104,7 @@ def _section(text: str, start: str, end: str) -> str:
 
 
 def _diagnostic_rows() -> list[list[str]]:
-    section = _section(_read(SPEC), "### Diagnostics", "### The oracle")
+    section = _section(_read(SPEC), "### Diagnostics", "#### Scope under `search`")
     rows = []
     for line in section.splitlines():
         if re.match(r"^\| `s1ql_", line):
@@ -81,7 +115,7 @@ def _diagnostic_rows() -> list[list[str]]:
 class SpecShapeTests(unittest.TestCase):
     def test_frontmatter(self) -> None:
         front = _read(SPEC).split("---", 2)[1]
-        for line in ("spec: language-s1ql", 'version: "1.3"', "schema_id: null", "status: normative", "supersedes: null"):
+        for line in ("spec: language-s1ql", 'version: "1.4"', "schema_id: null", "status: normative", "supersedes: null"):
             self.assertIn(f"\n{line}\n", front)
 
     def test_sections_in_order(self) -> None:
@@ -91,7 +125,7 @@ class SpecShapeTests(unittest.TestCase):
         text = _read(SPEC)
         self.assertIn("The opentide language id is **`s1ql`**, a query file ends in **`.s1ql`**", text)
         self.assertIn("| `rule` |", _section(text, "### Profiles", "### Lexical structure"))
-        self.assertNotIn("| `search` |", _section(text, "### Profiles", "### Lexical structure"))
+        self.assertIn("| `search` |", _section(text, "### Profiles", "### Lexical structure"))
 
     def test_sources_are_pinned(self) -> None:
         text = _read(SPEC)
@@ -143,14 +177,30 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertEqual(len(codes), len(set(codes)))
         for row in rows:
             with self.subTest(code=row[0]):
-                self.assertEqual(len(row), 5, "code, severity, trigger, example, evidence")
+                self.assertEqual(len(row), 6, "code, severity, profiles, trigger, example, evidence")
                 self.assertEqual(row[1].split(";")[0], CODES[row[0].strip("`")])
-                self.assertTrue(row[2] and row[4])
+                self.assertTrue(row[3] and row[5])
 
     def test_every_code_names_its_evidence(self) -> None:
         for row in _diagnostic_rows():
             with self.subTest(code=row[0]):
-                self.assertRegex(row[4], r"`[EW]_[A-Z_0-9]+`|syntax §|pitfalls|rules,|fields,")
+                self.assertRegex(row[5], r"`[EW]_[A-Z_0-9]+`|syntax §|pitfalls|rules,|fields,")
+
+    def test_every_code_names_its_profiles(self) -> None:
+        scope = _section(_read(SPEC), "#### Scope under `search`", "### The oracle")
+        scoped = {code for line in scope.splitlines() if line.startswith("| `s1ql_") for code in re.findall(r"`(s1ql_\w+)`", line.split(" | ")[0])}
+        for row in _diagnostic_rows():
+            code = row[0].strip("`")
+            with self.subTest(code=code):
+                if code in RULE_ONLY:
+                    self.assertEqual(row[2], "`rule`")
+                elif code in SEARCH_ONLY:
+                    self.assertEqual(row[2], "`search`")
+                elif row[2] == "`rule`, `search`":
+                    self.assertNotIn(code, scoped)
+                else:
+                    self.assertEqual(row[2], "`rule`; `search`, scoped")
+                    self.assertIn(code, scoped)
 
     def test_history_counts_the_codes(self) -> None:
         self.assertIn(f"{len(CODES)} stable `s1ql_*` diagnostics", _read(SPEC))
@@ -159,15 +209,37 @@ class DiagnosticsTests(unittest.TestCase):
     def test_validation_names_the_warnings(self) -> None:
         text = _read(ROOT / "specs" / "validation.md")
         for code, severity in CODES.items():
-            if severity in ("warning", "hint"):
+            if severity in ("warning", "hint") or code in SEARCH_ONLY:
                 with self.subTest(code=code):
                     self.assertIn(f"`{code}`", text)
+
+
+class PipelineTests(unittest.TestCase):
+    def test_every_command_has_a_rule_and_a_catalogue_entry(self) -> None:
+        text = _read(SPEC)
+        grammar = _section(text, "#### The pipeline", "### Semantics")
+        catalogue = next(line for line in text.splitlines() if line.startswith("| Commands |"))
+        for command in COMMANDS:
+            with self.subTest(command=command):
+                self.assertRegex(grammar, rf'(?m)^{command} +=')
+                self.assertIn(f"`{command}`", catalogue)
+
+    def test_the_live_cases_add_up(self) -> None:
+        """37 refused cases: 26 errors and the listed exceptions; 8 that ran are errors on purpose."""
+        text = _read(SPEC)
+        exceptions = _section(text, "#### Refused and not reported", "### Catalogues")
+        cases = [case for line in exceptions.splitlines() if line.startswith("| `") for case in re.findall(r"`([a-z0-9]+(?:-[a-z0-9]+)+)`", line.split(" | ")[0])]
+        self.assertEqual(len(cases), len(set(cases)))
+        self.assertEqual(len(cases), 37 - 26)
+        self.assertIn("Of the 37 cases a tenant refused (`error_contains`), 26 MUST be an error of the engine and 11 are", text)
+        silent = next(line for line in text.splitlines() if line.startswith("- Of the 93 cases a tenant ran"))
+        self.assertEqual(len(re.findall(r"`[a-z0-9]+(?:-[a-z0-9]+)+`", silent.split("`sq-on-let-field")[0])), 8)
 
 
 class ListingTests(unittest.TestCase):
     def test_listed_everywhere_the_datadog_language_is(self) -> None:
         self.assertIn("[specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md)", _read(ROOT / "SPECS.md"))
-        self.assertIn("| S1QL language (queryLang 2.0) | 1.3 |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| S1QL language (queryLang 2.0) | 1.4 |", _read(ROOT / "SPECS.md"))
         self.assertIn("specs/languages/s1ql-1.0.md", _read(ROOT / "llms.txt"))
         self.assertIn("specs/languages/s1ql-1.0", json.loads(_read(ROOT / "site" / "meta.json"))["pages"])
         self.assertIn("(0035-sentinelone-s1ql-language.md)", _read(ROOT / "rfcs" / "README.md"))
@@ -181,10 +253,18 @@ class ListingTests(unittest.TestCase):
 
     def test_sentinel_one_platform_names_the_language(self) -> None:
         text = _read(PLATFORM)
-        self.assertIn('version: "1.7"', text)
+        self.assertIn('version: "1.8"', text)
         self.assertIn("(../languages/s1ql-1.0.md)", text)
         self.assertIn("### Query validation", text)
         self.assertIn("STAR rule creation", text)
+        self.assertIn("(../languages/s1ql-1.0.md#profiles)", text)
+
+    def test_no_current_text_says_a_hunt_is_unchecked(self) -> None:
+        """History rows keep what was true at their date; everything before them must agree with the profile."""
+        for name in ("validation.md", "platforms/index.md", "platforms/sentinel-one-1.0.md", "objects/rule-1.0.md", "objects/rule-1.1.md", "languages/s1ql-1.0.md"):
+            text = _read(ROOT / "specs" / name).split("\n## History", 1)[0]
+            with self.subTest(spec=name):
+                self.assertNotRegex(text, r"no offline (PowerQuery )?engine|not checked offline in opentide|PowerQuery is not checked offline|is PowerQuery and is not (checked|injected)")
 
     def test_sentinel_one_examples_and_fixtures_are_s1ql_2(self) -> None:
         paths = [PLATFORM, ROOT / "fixtures" / "platforms" / "sentinel-one.yaml"]
