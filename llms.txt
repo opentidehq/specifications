@@ -60,7 +60,7 @@
 - specs/objects/threat-1.1.md (schema_id: threat::1.1)
 - specs/objects/objective-1.0.md (schema_id: objective::1.0)
 - specs/objects/objective-1.1.md (schema_id: objective::1.1)
-- specs/objects/objective-2.0.md (schema_id: objective::2.0)
+- specs/objects/objective-2.0.md (schema_id: objective::2.0; draft)
 - specs/objects/rule-1.0.md (schema_id: rule::1.0)
 - specs/objects/rule-1.1.md (schema_id: rule::1.1)
 - specs/objects/rule-2.0.md (schema_id: rule::2.0; not registered by an opentide release yet)

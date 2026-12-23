@@ -138,7 +138,7 @@ Completion of `reuse` uses the `signal` model vocabulary ([metaschema-keywords.m
 - [metadata.md](../metadata.md) — shared metadata. `metadata.version` is the instance content version and does not select this schema.
 - [threat-1.0.md](threat-1.0.md) — referenced by `objective.threats`. Indirect coverage surfaces those threats as partial, via the shared signals.
 - [rule-1.0.md](rule-1.0.md) — `detection_model` is the direct objective, or a signal and its owning objective. Indirect objectives are derived from `reuse`.
-- [objective-2.0.md](objective-2.0.md): the next revision, which calls these entries requirements. One library holds both
+- [objective-2.0.md](objective-2.0.md): the next revision, not final yet, which calls these entries requirements. One library holds both
 - [rule-2.0.md](rule-2.0.md#what-the-rule-implements): `rule.requirements` lists several objectives and signals. S is their union, every objective reached is direct, and the rest of the coverage walk here is unchanged.
 - [validation.md](../validation.md) — binding codes
 - [sharing/misp-1.0.md](../sharing/misp-1.0.md) — `opentide-relation` includes the owner UUID of each bound signal
@@ -198,6 +198,7 @@ A rule with `detection_model` pointing at this objective covers it directly, and
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.1 | 2026-12-23 | The newest revision an objective can use: [objective-2.0](objective-2.0.md) is not final ([specifications#312](https://github.com/opentidehq/specifications/issues/312)), so it does not supersede this one. No field change. |
 | 1.1 | 2026-12-23 | Superseded by [objective-2.0](objective-2.0.md), not deprecated. The signal library also holds the requirement definitions of `objective::2.0` documents, so a binding may name one. No field change. |
 | 1.1 | 2026-12-23 | Relationships: [`rule::2.0`](rule-2.0.md) lists several entries in `rule.signals`. No change of this revision ([RFC 0012](../../rfcs/0012-rule-document-shape.md), [specifications#24](https://github.com/opentidehq/specifications/issues/24)). |
 | 1.1 | 2026-12-19 | Clarified: a UUID comparison folds ASCII case only and never trims; a padded reference or binding names nothing ([opentide#4071](https://github.com/opentidehq/opentide/issues/4071)). No field change. |
