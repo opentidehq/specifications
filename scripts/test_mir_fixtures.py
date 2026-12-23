@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 import unittest
@@ -48,6 +49,14 @@ def named(part: object) -> set[str]:
     return names | named([v for k, v in part.items() if k not in ("enum", "const")])
 
 
+def explained(form: dict) -> dict:
+    """A canonical form with a reason again wherever a module must say one: nothing else keeps it from being a module."""
+    form = copy.deepcopy(form)
+    for part in [*(p for p in mir.nodes(form) if "open" in p and "id" in p), *form.get("bounds", [])]:
+        part["reason"] = "r"
+    return form
+
+
 class MirTests(unittest.TestCase):
     def test_valid_fixtures_give_their_rows_whatever_the_engine_picks(self) -> None:
         for name, case in fixtures("valid"):
@@ -75,6 +84,7 @@ class MirTests(unittest.TestCase):
             with self.subTest(fixture=name):
                 form = mir.canonical(case["module"])
                 self.assertEqual(mir.canonical(form), form)
+                self.assertEqual(mir.check(explained(form)), [])
                 environment = {"pick": "first", **case.get("environment", {}), **{k: v for k, v in case["expect"][0].items() if k == "open"}}
                 self.assertEqual(
                     mir.evaluate(form, case["trace"], environment)["rows"],

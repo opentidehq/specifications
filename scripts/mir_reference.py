@@ -411,7 +411,7 @@ def check(module: Any, what: str = "module") -> list[str]:
                 typed(part["const"], part["type"])
             except (BadModule, TypeError, ValueError):
                 found.append(f"a constant is not of type {part['type']}: {part['const']!r}")
-        if "open" in part and "reason" in part:
+        if "open" in part and "id" in part:
             size = part["open"] if part["open"] == "any" else len(part["open"])
             if opened.setdefault(part["id"], size) != size:
                 found.append(f"open value {part['id']!r}: lists of different lengths")
@@ -1830,7 +1830,7 @@ def evaluate(module: dict, trace: dict, environment: dict | None = None) -> dict
 def environments(module: dict, base: dict | None = None):
     """An environment for each choice of the open values that *base* does not answer."""
     given = (base or {}).get("open", {})
-    unanswered = {p["id"]: p for p in nodes(module) if "open" in p and "reason" in p and p["id"] not in given}
+    unanswered = {p["id"]: p for p in nodes(module) if "open" in p and "id" in p and p["id"] not in given}
     choices = [[{"value": p["example"]}] if "example" in p else [] if p["open"] == "any" else range(len(p["open"])) for p in unanswered.values()]
     names = [name for name, found in zip(unanswered, choices, strict=True) if found]
     for choice in itertools.product(*filter(None, choices)):

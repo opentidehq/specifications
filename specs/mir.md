@@ -455,6 +455,7 @@ A module is one JSON object, in which no object names a key twice and every whol
 - What a term names MUST be given where the term stands: a `param` by an `apply` (to its plan), a `scalar` or a box's `holds`; an `element` by a list function, `some`, `every`, or the order of a `list` or `set`; a side by the `where` of a join, or of a step. A plan that a `ref` names is given what is given at the `ref`, but one in `once` is evaluated by itself, and `main` and the plan a guardrail counts stand alone: nothing is given to them.
 - `"at": [start, end]` on any node, predicate or term is its span, in bytes of the query's text. `"via"` lists the expansions around it, outermost first: `{"name", "at", "definition"}`. `"written"` MAY hold the operator as written.
 - The **canonical form** leaves out `at`, `via`, `written`, `reason`, and every key that holds the default this spec names. Keys that are names (of plans, of tokenizers, the `names` of a join) and what a constant holds (`const`, `example`, the `empty` of an aggregate) are kept whatever they are. It is serialised by RFC 8785, except that a number keeps its type and its value, which RFC 8785's doubles would not: an `int` is written in all its digits, and a `real` always with a fraction or an exponent (`1.0`), and `-0.0` with its sign. Two modules are the same when their canonical forms are.
+- Every open value and every bound MUST say why it is there, in `reason`, wherever a module is written down: one that does not is refused. The canonical form has no `reason`, so that of a module with an open value or a bound is a text to compare, hash or cache, and not one to read back as a module.
 - A printed form for people is not normative.
 
 A trace is `{"now": time, "events": [{"id", "source", "time", "arrived", "fields"}]}`; `arrived` is `time` when left out. In a trace and an environment, `{"type": "time", "value": …}` is a value of a type JSON does not have, with the types of a constant; in a module such an object is a map like any other. An alert that an `alerts` node reads is an event with the source `alerts:` and the rule's name. An environment is one JSON object, every key optional:
@@ -500,7 +501,8 @@ pub open spec fn decides(m: Module) -> Option<ISet<Source>>;                    
 pub open spec fn reads(m: Module) -> Option<ISet<Source>>;                                // `decides`, and the lineage of every value an alert shows
 
 pub open spec fn read_json(text: Text) -> Option<Json>;                                   // RFC 8259
-pub open spec fn module_of(j: Json) -> Option<Module>;                                    // the schema, with every default filled in
+pub open spec fn module_of(j: Json) -> Option<Module>;                                    // the schema, with every default filled in, and no `reason` asked for
+pub open spec fn explained(j: Json) -> bool;                                              // every open value and every bound has its `reason`
 pub open spec fn canonical(j: Json) -> Json;
 pub open spec fn json_text(j: Json) -> Text;
 ```
@@ -522,7 +524,7 @@ Each row is a theorem that a function of `opentide-mir` MUST carry as its contra
 
 | # | Function | Guarantee |
 |---|---|---|
-| M1 | `read` | Gives a module exactly when the text is the JSON form of a well-formed one that nests no deeper than the stated limit, and then that module. Otherwise it gives at least one problem, each with a place in the text |
+| M1 | `read` | Gives a module exactly when the text is the JSON form of a well-formed one that is `explained` and nests no deeper than the stated limit, and then that module. Otherwise it gives at least one problem, each with a place in the text |
 | M2 | `write` | What it writes is the module's JSON form, as `json_text` writes it, and `read` gives the same module back |
 | M3 | `check` | Accepts a module exactly when it is `well_formed` |
 | M4 | `canonical_text` | Is the `json_text` of `canonical` of the module's JSON; `canonical` of a canonical form is itself; two texts are equal exactly when the two canonical forms are; and `module_of` gives the same `Module` for a module's JSON and its canonical form, so both have the same `meaning`, for every trace and environment |
