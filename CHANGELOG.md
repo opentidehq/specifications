@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## deployment-state 1.45, deployment 1.23, platform-carbon-black-cloud 1.13
+
+- Erratum ([opentidehq/opentide#4606](https://github.com/opentidehq/opentide/issues/4606)): two configured tenants of one backend, one for pull requests and one for production, share its rules, so every guard that keeps production's rule on a tenant that accepts `RELEASE` keeps it on the other tenant too ([specs/deployment-state.md](specs/deployment-state.md#tenants-of-one-backend)). Each platform gets a backend key, the `setup` values that tell two backends apart; values that do not tell count as the same backend. A pull request may still update production's rule.
+
 ## deployment-state 1.44
 
 - Erratum (opentidehq/opentide#4614): when the fold cannot read the rule of a merged Sysdig binding, it keeps the binding in the record with all its changes, none newly marked `merged`, for the next push that can read the rule to decide ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)). A rule file or a rules folder that does not read counts as such, and is reported as `sysdig_production_name_unread`.
