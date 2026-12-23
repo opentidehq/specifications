@@ -6,7 +6,7 @@
 - **Status:** draft
 - **Created:** 2026-12-23
 - **Spec:** on acceptance: `specs/evasion.md` (new), `specs/validation.md`, `specs/languages/`, a new `rule::2.x` for the key in section 6
-- **Related:** [RFC 0040](0040-query-contracts.md) (the MIR, contracts and evasion classes), [RFC 0012](0012-rule-document-shape.md) (`fidelity.blind_spots`), [RFC 0025](0025-exclusions-on-every-platform.md) (exclusions)
+- **Related:** [RFC 0045](0045-detection-mir.md) (the detection MIR), [RFC 0040](0040-query-contracts.md) (contracts and evasion classes), [RFC 0012](0012-rule-document-shape.md) (`fidelity.blind_spots`), [RFC 0025](0025-exclusions-on-every-platform.md) (exclusions)
 
 ## Summary
 
@@ -21,7 +21,7 @@ This RFC proposes:
 1. **The condition view**, a small table of facts about a query's filters that each language fills in
    from its syntax tree. A lint is written once over the view and works in every language that fills it.
 2. **Twelve new lint codes** that need only the syntax tree, the catalogs and the rule file.
-   They do not wait for the MIR of RFC 0040.
+   They do not wait for the detection MIR ([mir::1.0](../specs/mir.md), RFC 0045) to be built.
 3. **A line between those lints and the ones that do wait.** A finding belongs on the tree when it stays
    true whatever the rest of the query does. Findings about where a value came from, whether two
    conditions can hold together, or how many rows arrive need the MIR. Claims about every possible
@@ -78,8 +78,10 @@ supports, without a tenant, in the command line, the editor and the MCP server.
 
 ### Why not wait for the MIR
 
-RFC 0040's MIR gives every query one meaning, and a prover on top can show that no renamed or reformatted
-command gets through. It is the right place for the hard questions, and it is not built. Most of ADE's
+The [detection MIR](../specs/mir.md) gives every query one meaning, and RFC 0040's prover on top can show
+that no renamed or reformatted command gets through. That is the right place for the hard questions. The MIR
+is an accepted spec whose implementation is only starting
+([opentide#4526](https://github.com/opentidehq/opentide/issues/4526)). Most of ADE's
 published bypasses do not need it: 9 of its 16 give a finding from the syntax tree alone (see
 [Evidence](#evidence)). Those lints can ship first and gain precision later under the same
 codes.
@@ -115,8 +117,8 @@ struct Atom {
     op: Op,                 // Equal, Prefix, Suffix, Contains, Word, Glob, Regex, Length, Compare, Exists
     values: Vec<Literal>,
     over: Over,             // any value matches, or all of them must
-    letter_case: LetterCase,  // Folded | Exact | Unknown
-    when_missing: Missing,    // Keeps | Drops | Unknown: the row, when the field is absent
+    case: Case,             // Exact | Ascii | Simple | Full | Unknown
+    missing: Missing,       // Keeps | Drops | Unknown: the row, when the field is absent
     span: Span,
 }
 
@@ -124,7 +126,13 @@ struct Atom {
 struct Bound { kind: BoundKind, value: Option<Literal>, engine_default: bool, span: Span }
 ```
 
-`letter_case` and `when_missing` are the reason one lint can serve many languages. The same exclusion
+The words are the MIR's. An `Atom` is the part of a MIR
+[test](../specs/mir.md#predicates) that a syntax tree can give: `op`, `values`, `case`, with `over` as its
+`match`. `missing` is the test's
+[missing outcome in place](../specs/mir.md#three-readings), `role` is its position, and `Unknown` stands
+where the MIR writes an open value. `Length` is a comparison of a `length` call in the MIR.
+
+`case` and `missing` are the reason one lint can serve many languages. The same exclusion
 reads differently in each:
 
 | Language | An exclusion as written | Letter case | A row without the field |
@@ -147,10 +155,14 @@ Rules for the view:
   marked as one of several steps, so a finding there says "this branch".
 - **It is not a second MIR.** It has no evaluation, no data flow between stages and no row counts. A lint
   that needs one of those belongs to section 5.
-- **It has one producer per language.** Today that is the syntax tree. When a language lowers to the MIR,
-  the MIR's Predicate level produces the same structure and the lints do not change. Until the switch,
-  both producers run on the test corpora and any atom they read differently fails the test, which also
-  gives the MIR's lowering an independent check.
+- **It has one producer per language.** Today that is the syntax tree. Once a language lowers to the MIR,
+  the module's predicates produce the same structure and the lints do not change. An `open` value becomes
+  `Unknown`, a `box` becomes `Unread`, and `at` and `via` give the span. Before the switch both producers run
+  over the public rules, and every difference is explained as a fault of one or the other. Then the
+  syntax-tree producer for that language is removed
+  ([opentide#4525](https://github.com/opentidehq/opentide/issues/4525)).
+- **Field names are mapped outside the MIR.** A MIR term holds the column as the query names it. The lint
+  applies the catalogs of section 3 to find the event model's name, whichever producer it reads.
 
 The engine trait gains `fn conditions_for(&self, source, setting) -> Option<Conditions>`, built from the tree
 that `analyze_for` has already parsed. In the prototype an extractor is about 40 lines per language.
@@ -276,14 +288,14 @@ kinds of question are not:
 
 | Question | Needs | Lints and classes |
 |---|---|---|
-| Where did this value come from? | Columns followed through stages, joins, macros and subqueries | `join_key_normalised_differently` in general (ADE1-02); `exclusion_attacker_controlled` on computed columns and after an aggregation |
+| Where did this value come from? | The MIR's lineage: columns followed through stages, joins, macros and subqueries | `join_key_normalised_differently` in general (ADE1-02); `exclusion_attacker_controlled` on computed columns and after an aggregation |
 | Can these conditions hold together? | One meaning per operator, and simple reasoning over values | `query_never_matches`, `query_dead_branch` (ADE4-03); `exclusion_no_effect` between patterns; missing-field faults across stages (ADE4-04) |
-| How many rows, and when? | Windows, schedules and limits as part of the meaning | `schedule_gap` for computed windows (ADE3-03); `limit_fillable` and `flood_disables_rule` (ADE3-06) |
+| How many rows, and when? | Windows, schedules and limits as values, each marked as the query's or the engine's | `schedule_gap` for computed windows (ADE3-03); `limit_fillable` and `flood_disables_rule` (ADE3-06) |
 | Does *every* rewrite still match? | The prover and its evasion classes | `robust_to(rename)`, `robust_to(option_chars)`, `robust_to(whitespace)` and the rest, with a missed command as the witness (ADE1-01, ADE3-01, ADE3-04) |
 
-The first three need the MIR's lowering and not its prover. RFC 0040's implementation SHOULD therefore
-have a milestone where queries lower and nothing is proved yet: that is when these lints gain their full
-reach. The last row is RFC 0040's own work, and this RFC adds nothing to it but data.
+The first three need a language to lower and need no prover. Lowering is the first step of the MIR's
+[backlog](https://github.com/opentidehq/opentide/issues/4526), so these lints gain their full reach language
+by language, before anything is proved. The last row is RFC 0040's own work, and this RFC adds nothing to it but data.
 
 The difference in practice, on one clause: the tree can say that `process.command_line : "* -enc *"` has
 significant spaces. Only the prover can say whether the clause next to it catches the command anyway.
@@ -370,7 +382,7 @@ gets a target. `--json` has it under `surface`, and the MCP lint tool returns it
    `exclusion_attacker_controlled` with `blind_spots[].codes`.
 2. The other filter lints and the surface report.
 3. The remaining languages, and the lints on limits, bins and joins.
-4. With RFC 0040's lowering: the MIR as the view's producer, and the first three rows of section 5.
+4. As each language lowers to the MIR: the MIR as the view's producer, and the first three rows of section 5.
 5. With RFC 0040's prover: the evasion classes.
 
 Steps 1 to 3 depend on nothing that is not already in the engine. The view is built in the same pass as
@@ -465,4 +477,5 @@ ADE's published examples, on the prototype:
 - [ES|QL null values](https://www.elastic.co/docs/reference/query-languages/esql/esql-null-values): a comparison with null is null, and `WHERE` drops the row
 - [LogScale `groupBy`](https://library.humio.com/data-analysis/functions-groupby.html): 20,000 groups by default
 - [Splunk: the difference between `NOT` and `!=`](https://community.splunk.com/t5/Splunk-Search/difference-between-NOT-and/m-p/276526)
-- [RFC 0040](0040-query-contracts.md), sections 5, 9, 12, 14 and 18
+- [RFC 0045](0045-detection-mir.md) and [specs/mir.md](../specs/mir.md): predicates, open values, lineage and position
+- [RFC 0040](0040-query-contracts.md), sections 5, 12, 14 and 18

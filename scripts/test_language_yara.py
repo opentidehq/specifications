@@ -142,7 +142,7 @@ class HarfangLabSpecTests(unittest.TestCase):
 
     def test_version_and_constraints(self) -> None:
         text = _read(HARFANGLAB)
-        self.assertIn('version: "1.26"', text)
+        self.assertIn('version: "1.28"', text)
         deploy = text.split("### Deploy\n", 1)[1].split("\n#### Request bodies", 1)[0]
         # A Sigma rule is written at its uuid (a PUT answered 404 is a POST); a YARA file is adopted (opentide#4194).
         self.assertIn("a `PUT` the tenant answers 404 is followed by a `POST` to `<endpoint>`", deploy)
@@ -220,7 +220,7 @@ class HarfangLabSpecTests(unittest.TestCase):
 
     def test_bitdefender_profile(self) -> None:
         text = _read(BITDEFENDER)
-        self.assertIn('version: "1.7"', text)
+        self.assertIn('version: "1.8"', text)
         profile = text.split("### YARA profile", 1)[1].split("###", 1)[0]
         self.assertIn("`yara_x_syntax: refused`", profile)
         self.assertNotIn("libyara4", profile)

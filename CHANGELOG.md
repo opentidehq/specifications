@@ -2,6 +2,38 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## mir 1.0
+
+- New: the detection MIR, one small language that every detection query lowers to ([RFC 0045](rfcs/0045-detection-mir.md), [specs/mir.md](specs/mir.md)): values and traces, three-valued predicates, 22 plan nodes, the alert level, open values and boxes for what is not known, and provenance, lineage and position as three readings every consumer shares. Schema [`mir.1.0.schema.json`](schemas/mir.1.0.schema.json), fixtures in `fixtures/mir/`, and a reference evaluator, `scripts/mir_reference.py`. No rule file changes.
+
+## platform-harfanglab 1.28
+
+- Erratum, retiring a closed pull request (opentidehq/opentide#4445): the YARA release guard applies at a uuid address, so a marked `YaraFile/<uuid>/` that the tip deploys as YARA on a `RELEASE` tenant is left as production's, never deleted; a uuid-valued entry whose listing holds two or more marked files is `staging_retire_failed` with the entry kept ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md)).
+
+## platform-graylog 1.9
+
+- A token that may not read every event definition: before the lookup's listing, deploy reads an id no definition has, and only Graylog's own `404` lets it go on (`graylog_rule_lookup_failed` otherwise); `opentide doctor --live` makes the same read in place of the listing. `eventdefinitions:read` must be held on every definition ([specs/platforms/graylog-1.0.md](specs/platforms/graylog-1.0.md)).
+
+## platform-google-secops 1.9
+
+- A recorded rule gone: only Google's own not-found (a `404` with `NOT_FOUND` in the error envelope) to `get`, `get deployment`, `update text`, `update scope` or `update deployment` means the rule is gone; any other `404` (a proxy's page) fails the rule and keeps the binding, never a second create. Under `DISABLEMENT` a rule found gone is looked up by its marker even when its text did not compile ([opentide#4345](https://github.com/opentidehq/opentide/issues/4345), [specs/platforms/google-secops-1.0.md](specs/platforms/google-secops-1.0.md)).
+
+## platform-sentinel-one 1.7
+
+- Pull-request staging: a rule sits in the narrowest scope it holds an id of (`groupId`, else `siteId`, else `accountId`), so a rule in a group is never adopted, nor deleted by `retire-staging`, for a site- or account-scoped tenant ([opentide#4375](https://github.com/opentidehq/opentide/issues/4375), [specs/platforms/sentinel-one-1.0.md](specs/platforms/sentinel-one-1.0.md)).
+
+## platform-bitdefender 1.8
+
+- Pull-request staging: an adopted rule of another kind than the block is refused by the listed `subtype` before anything is written, and a failed request to an adopted rule keeps the adopted id and `bitdefender_rule_adopted` ([opentide#4323](https://github.com/opentidehq/opentide/issues/4323), [specs/platforms/bitdefender-1.0.md](specs/platforms/bitdefender-1.0.md)).
+
+## platform-sysdig 1.26, deployment-state 1.35
+
+- Erratum (opentidehq/opentide#4341): in a run that cannot persist state, a `DISABLEMENT` whose shard binding row 3c keeps and whose rule was renamed is not replaced by a create: after the name check the run sends no write, records nothing, leaves the shard's rule in its policies, and warns `deployment_state_shard_kept`. A marked rule of the new name, or the record's own rule, is adopted or updated and disabled; a rule of this change renamed again while disabled leaves its policies under its held name ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement), [specs/deployment-state.md](specs/deployment-state.md#deploy-decisions)).
+
+## platform-harfanglab 1.27
+
+- Erratum, retiring a closed pull request (opentidehq/opentide#4423): a uuid-valued entry whose listing finds a marked file, on a `RELEASE` tenant where the tip deploys the rule as YARA, is left as production's copy and removed from the record with nothing deleted; any other marked file still fails `staging_retire_failed` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md)).
+
 ## deployment-state 1.34
 
 - Erratum (opentidehq/opentide#4383, #4474): `--json` `data.inflight_fold_failed` lists an inflight id record as `{object_uuid, code, message}` and a name-keyed record (Sysdig Falco or Splunk macros `<tenant>.json`) as `{record, code, message}`, `record` its workspace-relative path with `/` separators ([specs/deployment-state.md](specs/deployment-state.md#a-record-that-cannot-be-folded)).

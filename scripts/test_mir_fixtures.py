@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Tests for the detection MIR: specs/mir.md, its schema, its fixtures and the reference evaluator."""
+
+from __future__ import annotations
+
+import json
+import re
+import unittest
+from pathlib import Path
+
+import mir_reference as mir
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = ROOT / "fixtures" / "mir"
+SPEC = (ROOT / "specs" / "mir.md").read_text(encoding="utf-8")
+PICKS = ("first", "last", 3)
+
+
+def fixtures(kind: str) -> list[tuple[str, dict]]:
+    return [(p.stem, json.loads(p.read_text(encoding="utf-8"))) for p in sorted((FIXTURES / kind).glob("*.json"))]
+
+
+def plain(value: object) -> object:
+    """A result with its reals rounded: the last digits of a sum depend on the order of its rows."""
+    if isinstance(value, float):
+        return int(value) if value.is_integer() else round(value, 9)
+    if isinstance(value, dict):
+        return {k: plain(v) for k, v in value.items()}
+    return [plain(v) for v in value] if isinstance(value, list) else value
+
+
+def table(found: list[dict], expected: list[dict]) -> list[str]:
+    """Rows as sorted text; columns are compared only where the fixture gives them."""
+    columns = any("columns" in row for row in expected)
+    return sorted(json.dumps(plain([row["events"], row["columns"] if columns else None]), sort_keys=True) for row in found)
+
+
+def named(part: object) -> set[str]:
+    """Every property name and enumerated string of a JSON Schema."""
+    if isinstance(part, list):
+        return set().union(*map(named, part)) if part else set()
+    if not isinstance(part, dict):
+        return set()
+    names = {v for v in [*part.get("enum", []), part.get("const")] if isinstance(v, str)}
+    if isinstance(part.get("properties"), dict):
+        names |= set(part["properties"])
+        return names | named(list(part["properties"].values())) | named([v for k, v in part.items() if k != "properties"])
+    return names | named([v for k, v in part.items() if k not in ("enum", "const")])
+
+
+class MirTests(unittest.TestCase):
+    def test_valid_fixtures_give_their_rows_whatever_the_engine_picks(self) -> None:
+        for name, case in fixtures("valid"):
+            self.assertEqual(mir.check(case["module"]), [], name)
+            self.assertEqual(mir.check(case["trace"], "trace"), [], name)
+            base = case.get("environment", {})
+            self.assertEqual(mir.check(base, "environment"), [], name)
+            for expected in case["expect"]:
+                for pick in [base["pick"]] if "pick" in base else PICKS:
+                    environment = {**base, "pick": pick, "open": {**base.get("open", {}), **expected.get("open", {})}}
+                    got = mir.evaluate(case["module"], case["trace"], environment)
+                    for part in ("rows", "alerts"):
+                        if part in expected:
+                            with self.subTest(fixture=name, pick=pick, part=part):
+                                want = [{"columns": {}, **row} for row in expected[part]]
+                                self.assertEqual(table(got[part], expected[part]), table(want, expected[part]))
+
+    def test_invalid_fixtures_are_refused_for_their_reason(self) -> None:
+        for name, case in fixtures("invalid"):
+            with self.subTest(fixture=name):
+                self.assertIn(case["says"], "\n".join(mir.check(case["module"])))
+
+    def test_canonical_form_keeps_the_meaning_and_is_stable(self) -> None:
+        for name, case in fixtures("valid"):
+            with self.subTest(fixture=name):
+                form = mir.canonical(case["module"])
+                self.assertEqual(mir.canonical(form), form)
+                environment = {"pick": "first", **case.get("environment", {}), **{k: v for k, v in case["expect"][0].items() if k == "open"}}
+                self.assertEqual(
+                    mir.evaluate(form, case["trace"], environment)["rows"],
+                    mir.evaluate(case["module"], case["trace"], environment)["rows"],
+                )
+
+    def test_the_modules_written_in_the_spec_are_well_formed(self) -> None:
+        modules = [json.loads(block) for block in re.findall(r"```json\n(.*?)```", SPEC, re.S)]
+        self.assertGreaterEqual(len(modules), 2)
+        for module in modules:
+            self.assertEqual(mir.check(module), [])
+
+    def test_the_spec_explains_every_name_of_the_schema(self) -> None:
+        schema = json.loads(mir.SCHEMA.read_text(encoding="utf-8"))
+        words = set(re.findall(r"[A-Za-z0-9_.]+", SPEC))
+        unexplained = {n for n in named(schema) if re.fullmatch(r"[a-z][a-z0-9_]*", n) and n not in words}
+        self.assertEqual(unexplained, set())
+
+    def test_every_node_of_the_schema_has_a_fixture(self) -> None:
+        schema = json.loads(mir.SCHEMA.read_text(encoding="utf-8"))
+        used = {n["node"] for _, case in fixtures("valid") for n in mir.nodes(case["module"]) if "node" in n}
+        text = json.dumps(schema)
+        missing = {n for n in re.findall(r"^\| `([a-z]+)` \|", SPEC, re.M) if f'"node": {{"const": "{n}"}}' in text} - used
+        self.assertEqual(missing, set())
+
+    def test_position_of_a_filter(self) -> None:
+        source = {"node": "source", "name": "events"}
+        kept = {"node": "filter", "input": source, "where": {"lit": True}}
+
+        def positions(main: dict) -> dict[str, tuple[str, ...]]:
+            return dict(mir.positions({"mir": "1.0", "plans": {"main": main}, "alert": None}))
+
+        self.assertEqual(positions(kept), {"plans.main.where": ()})
+        self.assertEqual(positions({"node": "union", "inputs": [kept, source]}), {"plans.main.inputs[0].where": ("branch",)})
+        anti = {"node": "join", "kind": "anti", "left": kept, "right": kept, "on": [], "missing_key": "drop"}
+        self.assertEqual(positions(anti), {"plans.main.left.where": (), "plans.main.right.where": ("forbidden",)})
+        left = {**anti, "kind": "left"}
+        self.assertEqual(positions(left)["plans.main.right.where"], ("optional",))
+        limit = {"test": {"field": "n"}, "op": "gt", "values": [{"scalar": kept, "column": "most"}], "missing": False}
+        over = positions({"node": "filter", "input": source, "where": limit})
+        self.assertEqual(over, {"plans.main.where": (), "plans.main.where.values[0].scalar.where": ("optional",)})
+
+
+if __name__ == "__main__":
+    unittest.main()
