@@ -4,7 +4,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## deployment-state 1.44
 
-- Erratum (opentidehq/opentide#4614): when the fold cannot read the rule of a merged Sysdig binding, it keeps the binding in the record with all its changes, for the next push that can read the rule to decide ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)). A rule file that does not read counts as such, and is reported as `sysdig_production_name_unread`.
+- Erratum (opentidehq/opentide#4614): when the fold cannot read the rule of a merged Sysdig binding, it keeps the binding in the record with all its changes, none newly marked `merged`, for the next push that can read the rule to decide ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)). A rule file or a rules folder that does not read counts as such, and is reported as `sysdig_production_name_unread`.
 
 ## linting 1.0 (draft)
 
