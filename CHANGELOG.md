@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-microsoft-defender 1.11
+
+- Erratum (opentidehq/opentide#4435, #4436): a `404` is the rule missing only when its body is JSON whose `error.message` contains the rule id and not `/<id>`, case-insensitively; a route `404` echoing the path, or an HTML or non-JSON body, never is. The `DISABLEMENT` read and `PATCH` use the same test, and any other `404` there fails with the new `microsoft_defender_route_not_found` ([specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md)).
+
 ## platform-harfanglab 1.25
 
 - Erratum, retiring a closed pull request (opentidehq/opentide#4423): a uuid-valued entry answered not found under both kinds is deleted only when the complete YARA listing holds no file with the rule's marker (none needed on a tenant with no YARA source); an unreadable listing is `staging_retire_failed`. The release guard protects a copy only when the tip's `harfanglab` block has the copy's kind ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md)).
