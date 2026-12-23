@@ -85,7 +85,7 @@ def duration(text: str) -> Duration:
 
 def instant(text: str) -> Time | _Missing:
     """Read an RFC 3339 time, or ``MISSING``."""
-    m = re.fullmatch(r"(\d{4}-\d\d-\d\d)[Tt ](\d\d:\d\d:\d\d)(?:\.(\d{1,9}))?([Zz]|[+-]\d\d:\d\d)", text)
+    m = re.fullmatch(r"(\d{4}-\d\d-\d\d)[Tt ](\d\d:\d\d:\d\d)(?:\.(\d{1,9}))?([Zz]|[+-]\d\d:\d\d)", text, re.ASCII)
     if not m:
         return MISSING
     try:
@@ -93,6 +93,36 @@ def instant(text: str) -> Time | _Missing:
     except ValueError:
         return MISSING
     return Time(calendar.timegm(at.utctimetuple()) * SECOND + int((m[3] or "0").ljust(9, "0")))
+
+
+Address = ipaddress.IPv4Address | ipaddress.IPv6Address
+
+
+def address(text: str) -> Address | _Missing:
+    """Read an address, or ``MISSING``: no zone, and no number."""
+    try:
+        return ipaddress.ip_address(text) if re.fullmatch(r"[0-9A-Fa-f:.]+", text) else MISSING
+    except ValueError:
+        return MISSING
+
+
+def network(text: str) -> ipaddress.IPv4Network | ipaddress.IPv6Network | _Missing:
+    """Read an address and the length of its prefix, or ``MISSING``. Without a length it is a network of one."""
+    start, slash, length = text.partition("/")
+    base = address(start)
+    if base is MISSING or (slash and not re.fullmatch(r"0|[1-9][0-9]{0,2}", length)):
+        return MISSING
+    if slash and int(length) > base.max_prefixlen:
+        return MISSING
+    return ipaddress.ip_network((base, int(length) if slash else base.max_prefixlen), strict=False)
+
+
+def shown_address(value: Address) -> str:
+    """The canonical form of an address: RFC 5952, all of it in hexadecimal."""
+    if value.version == 6 and value.ipv4_mapped is not None:
+        low = int(value) & 0xFFFFFFFF
+        return f"::ffff:{low >> 16:x}:{low & 0xFFFF:x}"
+    return str(value)
 
 
 def moment(at: Time, zone: str = "UTC") -> datetime:
@@ -112,6 +142,8 @@ def as_text(value: Any) -> str:
         return moment(value).strftime("%Y-%m-%dT%H:%M:%S") + (f".{fraction}" if fraction else "") + "Z"
     if isinstance(value, Duration):
         return shown_duration(value)
+    if isinstance(value, (ipaddress.IPv4Address, ipaddress.IPv6Address)):
+        return shown_address(value)
     if isinstance(value, float):
         return str(int(value)) if value.is_integer() and abs(value) < 1e16 else repr(value)
     if isinstance(value, (list, dict)):
@@ -166,8 +198,8 @@ def typed(value: Any, kind: str | None) -> Any:
     """A constant of a type JSON does not have."""
     if kind is None:
         return plain(value)
-    out = {"time": instant, "duration": duration, "ip": ipaddress.ip_address, "real": float}[kind](value)
-    if out is MISSING:
+    out = {"time": instant, "duration": duration, "ip": address, "real": float}[kind](value)
+    if out is MISSING or (kind in ("time", "duration") and fitting(out) is MISSING):
         raise BadModule(f"not a {kind}: {value!r}")
     return out
 
@@ -267,11 +299,12 @@ DEFAULTS: dict[str, dict[str, Any]] = {
 
 
 def nodes(part: Any):
-    """Every object of a module, parents first."""
+    """Every object of a module, parents first; what a constant holds is no part of it."""
     if isinstance(part, dict):
         yield part
-        for value in part.values():
-            yield from nodes(value)
+        for key, value in part.items():
+            if key != "const":
+                yield from nodes(value)
     elif isinstance(part, list):
         for value in part:
             yield from nodes(value)
@@ -373,6 +406,11 @@ def check(module: Any, what: str = "module") -> list[str]:
         if rail.get("of", "main") not in plans:
             found.append(f"alert.guardrails: no plan {rail['of']!r}")
     for part in nodes(module):
+        if "const" in part and "type" in part:
+            try:
+                typed(part["const"], part["type"])
+            except (BadModule, TypeError, ValueError):
+                found.append(f"a constant is not of type {part['type']}: {part['const']!r}")
         if "open" in part and "reason" in part:
             size = part["open"] if part["open"] == "any" else len(part["open"])
             if opened.setdefault(part["id"], size) != size:
@@ -808,10 +846,7 @@ class Run:
         if to == "bool":
             return value if isinstance(value, bool) else {"true": True, "false": False}.get(ascii_fold(as_text(value)), MISSING)
         if to == "ip":
-            try:
-                return ipaddress.ip_address(as_text(value))
-            except ValueError:
-                return MISSING
+            return address(as_text(value))
         clock = isinstance(value, (Time, Duration))
         if to in ("int", "real"):
             if clock and unit is None:
@@ -914,10 +949,8 @@ class Run:
         op, as_type = self.option(p["op"]), self.option(p.get("as"))
         fold = FOLD[self.option(p.get("case"), "exact")]
         if op == "cidr":
-            try:
-                return ipaddress.ip_address(as_text(a)) in ipaddress.ip_network(as_text(b), strict=False)
-            except ValueError:
-                return None
+            one, many = address(as_text(a)), network(as_text(b))
+            return None if one is MISSING or many is MISSING else one in many
         if as_type == "auto":
             numbers = number(a), number(b)
             a, b = numbers if MISSING not in numbers else (as_text(a), as_text(b))

@@ -112,8 +112,8 @@ Profiles ship with the lowering that uses them. The spec does not list them, so 
 |---|---|
 | `specs/mir.md` | new, normative |
 | `schemas/mir.1.0.schema.json` | new: the structure of a module, a trace and an environment |
-| `fixtures/mir/valid/` | new: 126 modules, each with a log and the rows or alerts it gives |
-| `fixtures/mir/invalid/` | new: 19 modules a reader must refuse, each with the reason |
+| `fixtures/mir/valid/` | new: 132 modules, each with a log and the rows or alerts it gives |
+| `fixtures/mir/invalid/` | new: 24 modules a reader must refuse, each with the reason |
 | `scripts/mir_reference.py` | new: checks a module and runs it on a log. It is the spec made executable, not an engine |
 | `scripts/test_mir_fixtures.py` | new: runs every fixture, whatever rows the engine picks among ties, and holds the schema and the text together |
 | `rfcs/0040-query-contracts.md` | its own description of the MIR gives way to this spec |
