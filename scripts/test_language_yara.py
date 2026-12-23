@@ -147,11 +147,13 @@ class HarfangLabSpecTests(unittest.TestCase):
 
     def test_version_and_constraints(self) -> None:
         text = _read(HARFANGLAB)
-        self.assertIn('version: "1.32"', text)
+        self.assertIn('version: "1.33"', text)
         deploy = text.split("### Deploy\n", 1)[1].split("\n#### Request bodies", 1)[0]
         # A Sigma rule is written at its uuid (a PUT answered 404 is a POST); a YARA file is adopted (opentide#4194).
         self.assertIn("a `PUT` the tenant answers 404 is followed by a `POST` to `<endpoint>`", deploy)
         self.assertIn("Deploy MUST record the `id` the create answer gives", deploy)
+        # opentide#4595: a HarfangLab 6.3.25 create answers its id at status[0].id, with no top-level id.
+        self.assertIn("its id is `status[0].id`", deploy)
         self.assertNotIn("tenant `type`", deploy)
         self.assertIn("A HarfangLab tenant takes both kinds of rule", deploy)
         profile = text.split("### YARA profile", 1)[1].split("###", 1)[0]
