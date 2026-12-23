@@ -25,7 +25,7 @@ An RFC that adds or reworks a platform also follows the [platform-rfc skill](htt
 | [0006](0006-sharing-ci.md) | Sharing on the production merge | accepted |
 | [0007](0007-elastic-security-platform.md) | Elastic Security detection platform | accepted |
 | [0008](0008-rule-reviewed-date.md) | Optional review date on detection rules | accepted |
-| [0009](0009-machine-readable-vocabulary-contract.md) | A machine-readable vocabulary contract | draft |
+| [0009](0009-machine-readable-vocabulary-contract.md) | A machine-readable vocabulary contract | accepted |
 | [0010](0010-deployment-external-ids.md) | Deployment external ids | accepted |
 | [0011](0011-signal-reuse.md) | Signal reuse across detection objectives | accepted |
 | [0012](0012-rule-document-shape.md) | Rules should read like the other objects | draft |

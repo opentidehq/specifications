@@ -102,6 +102,8 @@ Sections (fixed order): Summary, Requirements, Definition, Relationships, Defaul
 
 Canonical `.vocab.toml` files live here. opentide copies them at build into `data/vocabulary/`. Sync direction: **specifications → opentide**. Document the interface in [specs/vocabularies/format.md](specs/vocabularies/format.md).
 
+After changing a vocabulary or a pin manifest, run `python3 scripts/vocabulary_index.py` and commit `vocabularies/index.json` with it. Adding or removing a file also changes [the catalog](specs/vocabularies/catalog.md). `scripts/validate.py` fails on both.
+
 ## Design artifacts
 
 Any page, deck, diagram or design artifact made for opentide (an RFC's design summary, a release
