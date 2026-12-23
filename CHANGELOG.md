@@ -6,6 +6,18 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Erratum to 1.41 (opentidehq/opentide#4590): the fold compares a merged Sysdig binding's name under the status `[promotion]` moves the rule to, and routes it under that status too ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)): a rename merged at a staging status is production's. A binding production does not deploy stays in the record while a change that did not merge still holds it, so the cleanup does not delete that change's staging copy.
 
+## platform-harfanglab 1.32
+
+- [Services](specs/platforms/harfanglab-1.0.md#services) and [event data fields](specs/platforms/harfanglab-1.0.md#event-data-fields) from a HarfangLab 6.3.25 tenant ([opentidehq/opentide#4205](https://github.com/opentidehq/opentide/issues/4205)): the eight services of `product: windows` (`application`, `security`, `system`, `powershell`, `powershell-classic`, `defender`, `terminalservices-remoteconnectionmanager`, `terminalservices-localsessionmanager`); `windefend`, which the tenant refuses, is gone. A service outside the list is an error (`sigma_unknown_logsource`), and `auditd` and `sysmon`, which the tenant's API lists and the documentation does not, a warning. A service with no category has the `eventlog` family (86 recorded fields and `EventID`; the seven the tenant refuses leave the `eventlog` row), and another field is an error (`sigma_unknown_field`). `event_data.*` and `user_data.*` are fields under a service or `eventlog` only, and an error elsewhere.
+
+## language-sigma 1.11
+
+- The `harfanglab` dialect follows platform-harfanglab 1.32: errors for a service, and for a field under a service alone, that the tenant refuses, and for an `event_data.` or `user_data.` field outside a service and `eventlog` ([opentidehq/opentide#4205](https://github.com/opentidehq/opentide/issues/4205)).
+
+## deployment 1.22, platform-splunk 1.11 and 2.3
+
+- Erratum (opentidehq/opentide#4594): when a deploy verifies its own delete, another copy of the rule that the run left on purpose and reported is not `lingering` ([specs/deployment.md](specs/deployment.md#deploy-verification)). A pull request run that kept production's Splunk saved search, or another open change's, waited out the 30 s window and warned `deploy_unverified`.
+
 ## deployment-state 1.41
 
 - Erratum (opentidehq/opentide#4590): the fold puts a merged Sysdig binding in the place of the shard's only when the pushed workspace deploys the rule under the binding's name and kind ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)). A change that took its rename back and merged for its other changes had moved production's id to the dropped rename's rule, and a later pull request run could then delete the rule production runs. The copy goes to `duplicates`, and `staging_cleanup` deletes it. New warning `sysdig_production_name_unread`, when the fold cannot tell.

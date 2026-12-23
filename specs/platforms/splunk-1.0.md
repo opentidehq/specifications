@@ -1,6 +1,6 @@
 ---
 spec: platform-splunk
-version: "1.10"
+version: "1.11"
 schema_id: platform::splunk::1.0
 status: normative
 supersedes: null
@@ -240,7 +240,7 @@ A rule's `query` may call search macros (`` `name` ``, `` `name(a, b)` ``). The 
 
 How [drift](../drift.md) reads a rule back. It only reads.
 
-- **Endpoint.** `GET saved/searches/<name>`. For a rule expected absent, the saved searches whose description carries the rule's UUID are listed: any of them is `lingering`.
+- **Endpoint.** `GET saved/searches/<name>`. For a rule expected absent, the saved searches whose description carries the rule's UUID are listed: any of them is `lingering`. When a deploy verifies its own delete, a saved search that run left and reported (`deployment_state_shard_kept`, `splunk_renamed_search_kept`) is not counted ([deployment](../deployment.md#deploy-verification) 1.22).
 - **Verdict.** `SavedSearch::unchanged`, on the dry run's settings.
 - **Answer.** Booleans are compared as `1`/`0`. Splunk stores some words sent to a text setting as a boolean: `t`, `T`, `true`, `True`, `TRUE`, `yes`, `Yes`, `YES` as `1`, and `f`, `F`, `false`, `False`, `FALSE`, `no`, `No`, `NO` as `0`. A held `1` or `0` equals a sent word only in that set; any other text (`y`, `on`, `off`, `n`, a word with spaces) is kept as sent and compared as text (recorded on 10.6.1.1, [opentide#3859](https://github.com/opentidehq/opentide/pull/3859)). In `current` scheduling, the send-time minute and hour of `cron_schedule` match any value. `action.*` is redacted.
 - **Omitted settings.** Every setting the compile can emit has a default for when the block omits it ([opentide#3610](https://github.com/opentidehq/opentide/issues/3610)). A setting the tenant holds at another non-empty value is `drifted` and the update restores the default. A setting the tenant holds empty, or does not answer at all, is left as it is. The defaults:
@@ -318,3 +318,4 @@ Fixtures: [fixtures/platforms/splunk.yaml](../../fixtures/platforms/splunk.yaml)
 | 1.8 | 2026-12-23 | Errata: the text now says what opentide does, and no behaviour changes ([RFC 0030](../../rfcs/0030-splunk-2.0-saved-searches.md#appendix-a-splunk-10-spec-and-code-divergences) Appendix A). The flat `splunk::2.x` keys and the bare identifiers are refused, not normalised; an unknown key inside `scheduling` is refused; `correlation_search` unset follows `enterprise_security`; `alert.managedBy` is sent empty; the block's `name` is not read; `advanced` is not deprecated; an out-of-range `frequency` converts silently; how an action is triggered; the severity Splunk Web shows. Retiring a closed change also reads the identity key of [2.0](splunk-2.0.md). `schema_id` unchanged. |
 | 1.9 | 2026-12-23 | [Exclusions](#exclusions): inline, one `search NOT (…)` stage ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |
 | 1.10 | 2026-12-23 | Erratum, [pull-request staging](#pull-request-staging) ([opentidehq/opentide#4587](https://github.com/opentidehq/opentide/issues/4587)): a pull or merge request run's rename cleanup deletes no earlier name on a tenant that accepts `RELEASE` (`deployment_state_shard_kept`; a name this change recorded earlier moves to the record's `duplicates` for `staging_cleanup`), and on a `PREVIEW`-only tenant deletes only the old name the record binding names for this change alone. Any other name is left with the new warning `splunk_renamed_search_kept`; a binding another open change also holds is not renamed. Deployment 1.21 says the same. |
+| 1.11 | 2026-12-23 | Erratum, [drift read-back](#drift-read-back) ([opentidehq/opentide#4594](https://github.com/opentidehq/opentide/issues/4594)): a deploy that verifies its own delete does not count a saved search it left on purpose and reported. Deployment 1.22 says the same. |
