@@ -1,6 +1,6 @@
 ---
 spec: deployment
-version: "1.20"
+version: "1.21"
 schema_id: null
 status: normative
 supersedes: null
@@ -144,6 +144,7 @@ A run that cannot persist state (a pull or merge request run, [deployment-state]
 
 - **`--prune`**: a retirable rule's delete is not sent on such a tenant, whatever the address: an id the shard binds, a derived address (Microsoft Defender, Sentinel, Splunk, Elastic, and HarfangLab Sigma rules, by the rule's UUID or name), or a HarfangLab YARA file found by its marker with no binding.
 - **A `DELETION` status**: a derived address on such a tenant is not deleted, and on a platform that assigns ids, a rule with no binding is not looked up by marker for deletion.
+- **A rename's cleanup** (Splunk, which deletes the saved searches of a rule's earlier names after writing the new one): no earlier name is deleted on such a tenant ([opentidehq/opentide#4587](https://github.com/opentidehq/opentide/issues/4587), [splunk-1.0](platforms/splunk-1.0.md#pull-request-staging)). On a `PREVIEW`-only tenant the run deletes only the earlier name this change alone holds in the record; the platform spec says how.
 
 Each such delete is reported `skipped` with `deployment_state_shard_kept` (warning), whose meaning is the same everywhere: a run that cannot persist state leaves this delete to the production run, which sends it after the merge. When no binding names the rule, the message names the rule's address instead of a bound id. Nothing is forgotten, no binding or record entry is removed, and the run's exit code is unchanged. A dry run plans the same rows, marked kept.
 
@@ -299,3 +300,4 @@ Default rule status in fixtures: `STAGING` — see [fixtures/valid/rule-1.0.yaml
 | 1.18 | 2026-12-23 | Retiring a deleted rule with a `platform::splunk::2.0` block finds its saved searches by UUID ([splunk-2.0](platforms/splunk-2.0.md), [RFC 0030](../rfcs/0030-splunk-2.0-saved-searches.md)). |
 | 1.19 | 2026-12-23 | [Exclusions](#exclusions): compiled per tenant on the run's date, selected when `exclusions.toml` changes, shown in the plan, recorded; the hygiene job's re-arm is a narrowed deploy ([exclusions](exclusions.md) 1.0, [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md)). |
 | 1.20 | 2026-12-23 | Erratum, [in a run that cannot persist state](#in-a-run-that-cannot-persist-state) ([opentidehq/opentide#4582](https://github.com/opentidehq/opentide/issues/4582)): on a tenant that accepts `RELEASE`, such a run sends no `--prune` delete whatever the address (shard id, derived address, a HarfangLab YARA file found by marker), and a `DELETION` status deletes no derived address and looks up no unbound rule by marker; each is `skipped` with `deployment_state_shard_kept`, left to the production run. A binding only this change's record holds by a vendor id is still deleted. |
+| 1.21 | 2026-12-23 | Erratum, [in a run that cannot persist state](#in-a-run-that-cannot-persist-state) ([opentidehq/opentide#4587](https://github.com/opentidehq/opentide/issues/4587)): a Splunk rename's cleanup deletes no earlier name on a tenant that accepts `RELEASE`, reported `deployment_state_shard_kept`; on a `PREVIEW`-only tenant it deletes only the earlier name this change alone holds in its record ([splunk-1.0](platforms/splunk-1.0.md#pull-request-staging) 1.10). |
