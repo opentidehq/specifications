@@ -4,7 +4,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## platform-sysdig 1.27, deployment-state 1.37
 
-- Erratum (opentidehq/opentide#4534, #4535): in a run that cannot persist state, while the record binding carries `replaces` equal to the shard's id, a block renamed back to the shard rule's name takes the shard's rule again, and a block renamed again to a third name creates or adopts the new rule and joins it; either then retires the change's own rule, so it is no longer left in its policies with nothing naming it. A failed retire is `sysdig_deploy_partial` (on a rename again the former rule goes to the record's `duplicates`). When another open change also holds that binding, the rule is left and the new warning `sysdig_rule_shared` is reported ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement)).
+- Erratum (opentidehq/opentide#4534): in a run that cannot persist state, a block renamed back to the shard rule's name takes the shard's rule again and retires the change's own rule (the record binding with `replaces`), so it is no longer left in its policies with nothing naming it; a failed retire is `sysdig_deploy_partial` with the binding kept. When another open change also holds that binding, the rule is left, only this change leaves the list, and the new warning `sysdig_rule_shared` is reported ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement)).
 
 ## platform-carbon-black-cloud 1.10
 
