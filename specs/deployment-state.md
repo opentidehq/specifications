@@ -1,6 +1,6 @@
 ---
 spec: deployment-state
-version: "1.37"
+version: "1.38"
 schema_id: deployment.state::1.0
 status: normative
 supersedes: null
@@ -192,6 +192,17 @@ The organisation's Splunk search macros ([splunk-macros-1.0](platforms/splunk-ma
 | `entries[].updated` | string | no | The stanza's `updated` as deploy last read it back; absent on an adopted macro until deploy writes it |
 
 An (app, name, arity) appears once: it is the identity deploy addresses the stanza by, so a rename, a change of argument count or a move to another app is a new identity, and no replacement is recorded ([splunk-macros-1.0](platforms/splunk-macros-1.0.md#lifecycle)). Other keys, a duplicate identity, unsorted entries, an `owner` other than `nobody`, a `sharing` other than `app` or `global`, or a `tenant` that differs from the stem fail `deployment_state_shape`. Writers use the canonical form, delete a file whose last entry is removed, and change only the entries the run addressed. Otherwise the files are deployment state as the Sysdig Falco state files are: [Writes](#writes), [the run cannot persist state](#the-run-cannot-persist-state) (a pull-request run adopts a macro by its identity and records it in `.opentide/inflight/splunk-macros/<tenant>.json`, [Name-keyed state in pull requests](#name-keyed-state-in-pull-requests)), [Git policy](#git-policy), and [Continuous integration](#continuous-integration) apply to `.opentide/states/splunk-macros/` as to `.opentide/states/deployment/`, and the production write-back stages and replays it too. The JSON Schema [schemas/splunk.macros.state.1.0.schema.json](../schemas/splunk.macros.state.1.0.schema.json) is a checker artefact; fixtures are under [fixtures/deployment/splunk-macros/](../fixtures/deployment/splunk-macros/).
+
+### Applied exclusions state
+
+`.opentide/states/exclusions/<uuid>.json` (`exclusions.state::1.0`, [schema](../schemas/exclusions.state.1.0.schema.json)) records, per platform and tenant, the exclusions the last recorded deploy of a rule applied. Its shape and meaning are in [exclusions](exclusions.md#the-record). It is not part of the shard: a shard exists only for a platform whose vendor assigns the rule id, and holding one means the rule is on the tenant.
+
+It follows the shard's [canonical form](#canonical-form), its durable writes, its [Git policy](#git-policy), and the production job's overlay, staging, replay and recovery ([Continuous integration](#continuous-integration) requirements 2 to 6), with these differences:
+
+- a file that does not read, or whose name is not its `object_uuid`, never refuses a deploy: the run warns `exclusion_state_unreadable`, and the next write for that rule replaces it. The hygiene job fails on it (exit 2), because it cannot tell what is applied;
+- an ignored directory does not refuse a deploy either: `deployment_state_ignored`, as a warning;
+- on a replay, this run's list for a (platform, tenant) replaces the tip's, with no conflict: the later deploy is what the tenant holds;
+- the staging job never writes or commits it, and a retired or pruned rule's list is removed.
 
 ### Drift
 
@@ -559,6 +570,7 @@ A migration is complete when the default branch contains, in one commit, every r
 | Path | Policy |
 |------|--------|
 | `.opentide/states/deployment/` | MUST be committed. MUST NOT be gitignored. |
+| `.opentide/states/exclusions/` | MUST be committed. MUST NOT be gitignored. |
 | `.opentide/states/sharing.jsonl` | SHOULD be gitignored. Regenerable cache. |
 | `.opentide/states/` | MUST NOT be gitignored as a whole. |
 | `.opentide/inflight/` | MUST be committed: the inflight id records and the name-keyed records are published there ([CI requirement 9](#continuous-integration)). When Git ignores it, the staging job's publish fails with `inflight_record_ignored` (error), never silently. |
@@ -603,6 +615,7 @@ The complete catalogue. `yaml_parse` and `invalid_uuid` are the existing generic
 | Code | Level | Raised by | Meaning and required behaviour |
 |------|-------|-----------|--------------------------------|
 | `external_id_in_rule` | error | validate, deploy | A legacy key at the root of any platform block. The rule is refused on every path before any client is built or HTTP call made. |
+| `exclusion_state_unreadable` | warning; error in the hygiene job | deploy, `exclusions hygiene` | A file of the [applied exclusions state](#applied-exclusions-state) does not read, or its name is not its `object_uuid`. The deploy goes on and replaces it. |
 | `external_id_missing` | warning | deploy | `DELETION` or `DISABLEMENT` with no binding for the tenant, or `DISABLEMENT` of a binding whose remote rule is gone with no marker match ([row 3b](#deploy-decisions): the stale binding is removed). No HTTP beyond the lookup on a platform that adopts. Sets `DEPLOYMENT_WARNING_RAISED`; does not fail the run. The message states that nothing is known to exist on that tenant and that a remote copy, if any, must be removed by hand. |
 | `external_id_shape` | error | migrate-state | Invalid tenant or id shape on a legacy key. That rule and its shard are untouched. |
 | `external_id_conflict` | error | migrate-state | The same tenant bound twice, or bound to a different id than the shard holds. That rule is untouched. |
@@ -742,7 +755,7 @@ Fixtures: [fixtures/deployment/valid/](../fixtures/deployment/valid/) and [fixtu
 | 1.34 | 2026-12-23 | Erratum, [a record that cannot be folded](#a-record-that-cannot-be-folded) ([opentidehq/opentide#4383](https://github.com/opentidehq/opentide/issues/4383), #4474): `--json` `data.inflight_fold_failed` lists an inflight id record as `{object_uuid, code, message}` and a name-keyed record (Sysdig Falco or Splunk macros `<tenant>.json`), which has no rule uuid, as `{record, code, message}`, `record` its workspace-relative path with `/` separators; an entry carries one key or the other. |
 | 1.35 | 2026-12-23 | Erratum, [deploy decisions](#deploy-decisions) row 3c ([opentidehq/opentide#4341](https://github.com/opentidehq/opentide/issues/4341)): a `DISABLEMENT` that would be a replacement (a Sysdig rule renamed while disabled) in a run that cannot persist state creates nothing; after the name check it sends no write, records nothing, and leaves the shard's rule in its policies with `deployment_state_shard_kept`. As in sysdig 1.26. |
 | 1.36 | 2026-12-23 | Erratum, row 3b and [Adoption](#adoption) ([opentide#4507](https://github.com/opentidehq/opentide/issues/4507)): a recorded id answered not found counts as gone only when the listing does not hold it, on every platform that adopts, as HarfangLab already asked. A listing that still holds the id is `<platform>_rule_lookup_failed` with the binding kept: a create or an adoption would have left a second rule beside the live one. No schema change. |
-| 1.37 | 2026-12-23 | Erratum, [deploy decisions](#deploy-decisions) row 3c ([opentidehq/opentide#4534](https://github.com/opentidehq/opentide/issues/4534)): a Sysdig block renamed back to the shard rule's name in a run that cannot persist state takes the shard's rule again and retires the record's own rule, which the row does not protect; a record binding another open change also lists is left, and only this change leaves its list. As in sysdig 1.27. |
+| 1.38 | 2026-12-23 | Erratum, [deploy decisions](#deploy-decisions) row 3c ([opentidehq/opentide#4534](https://github.com/opentidehq/opentide/issues/4534)): a Sysdig block renamed back to the shard rule's name in a run that cannot persist state takes the shard's rule again and retires the record's own rule, which the row does not protect; a record binding another open change also lists is left, and only this change leaves its list. As in sysdig 1.28. |
 | 1.29 | 2026-12-22 | Erratum, `opentide deploy retire-staging` (opentidehq/opentide#4404): its input is "closed without merging" (`--closed-unmerged <number>`, replacing `--change`, or `closed` in `--change-states`), and a merged change is never retired as closed; new errors `staging_tip_unread` (`HEAD` is not the fetched default-branch tip), `change_forge_unknown`, and `change_merged`, each exit 1 with nothing deleted; an Exit semantics row for retire-staging (a run that leaves every entry for want of an ownership check exits 0). |
 | 1.28 | 2026-12-22 | Erratum: `derived_address_production_unread` (warning, the fold): when the workspace being pushed cannot be routed, every merged derived binding is dropped as production's, reported once with the reason; the staging copy may be left, production is never touched. Added to Exit semantics' warnings. |
 | 1.27 | 2026-12-22 | Erratum, `opentide deploy retire-staging`: when a platform's connector cannot yet make the ownership check (no read by id or marker check), retire leaves the rule and keeps the record's entry, unlike a failed check, which removes the binding; it logs `staging_retired` as left with reason `ownership check not available` and exits 0; a later retire, once the platform has the check, deletes it. |
@@ -773,3 +786,4 @@ Fixtures: [fixtures/deployment/valid/](../fixtures/deployment/valid/) and [fixtu
 | 1.2 | 2026-10-20 | A run that cannot persist state is defined by its run strategies, not a deployment plan: any CI run but a `RELEASE` run on a push. opentide 0.17.0 removed deployment plans; the generated jobs keep the same behaviour. |
 | 1.1 | 2026-10-16 | CI requirement 1: no GitHub Actions `concurrency` group on the production job, which would cancel a pending diff-scoped deploy ([specifications#43](https://github.com/opentidehq/specifications/issues/43)). |
 | 1.0 | 2026-10-16 | Initial normative deployment-state contract from accepted [RFC 0010](../rfcs/0010-deployment-external-ids.md). |
+| 1.37 | 2026-12-23 | [Applied exclusions state](#applied-exclusions-state): `.opentide/states/exclusions/<uuid>.json`, written and replayed with the shards but never refusing a deploy; `exclusion_state_unreadable` ([exclusions](exclusions.md) 1.0, [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md)). |

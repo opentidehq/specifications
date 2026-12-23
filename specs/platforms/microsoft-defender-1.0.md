@@ -1,6 +1,6 @@
 ---
 spec: platform-microsoft-defender
-version: "1.11"
+version: "1.12"
 schema_id: platform::microsoft_defender::1.0
 status: normative
 supersedes: null
@@ -39,14 +39,14 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `query` | string | yes | — | KQL. Multiline. Compiled with matching `exclusions` before deploy. |
+| `query` | string | yes | — | KQL. Multiline. Compiled with the applicable [exclusions](#exclusions) before deploy. |
 | `schedule` | [DefenderSchedule](#schedule-defenderschedule) | yes | — | How often the rule runs, and how far back each run reads. |
 | `alert` | [DefenderAlert](#alert-defenderalert) | optional | null | The alert template. Every field has a deploy-time default. |
 | `entities` | [DefenderEntities](#entities-defenderentities) | optional | null | Result columns mapped to the alert's entities. |
 | `actions` | [DefenderActions](#actions-defenderactions) | optional | null | Automated actions run on the entities a detection finds. |
 | `scope` | [DefenderScope](#scope-defenderscope) | optional | null | Device groups the rule applies to. Omitted: every device. |
 | `incident` | [DefenderIncident](#incident-defenderincident) | optional | null | Incident correlation. **Beta-only.** |
-| `exclusions` | list[[DefenderExclusion](#exclusions-defenderexclusion)] | optional | null | Per-tenant KQL fragments appended to `query`. |
+| `exclusions` | list[[entry](../exclusions.md#the-entry)] | optional | null | What is expected and not alerted on ([Exclusions](#exclusions)). |
 
 ### Constraints from the Graph docs
 
@@ -239,16 +239,17 @@ With no `scope`, the rule applies to every device: a create sends no `organizati
 
 With no `incident`, deploy sends `isExcludedFromIncidentCorrelation: false`, Graph's default, so an `incident` removed from the block returns the rule to correlated alerts ([Request body](#request-body)).
 
-### `exclusions[]` (DefenderExclusion)
+### Exclusions
 
-Same shape and tenant matching as Sentinel exclusions. See [sentinel-1.0.md](sentinel-1.0.md#exclusions-sentinelexclusion).
+The entry, the file, the dates and the codes are in [exclusions](../exclusions.md). This section is what the platform adds.
 
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `query` | string | yes | — | KQL fragment appended after the base query. The key is required. An empty string is accepted. |
-| `reason` | string | yes | — | Why the exclusion exists. Not sent to Defender. |
-| `tenant` | string | optional | null | Limit the exclusion to one tenant name. |
-| `let` | map[string, scalar] | optional | null | KQL `let` bindings. String, number, or boolean. |
+- **Mode:** inline.
+- **Target:** KQL, after `query`: one `| where not((E1) or (E2))`, in `queryCondition.queryText`.
+- **Operators:** all five. `=~`, `in~`, `contains`, `startswith` and `endswith` ignore case in KQL.
+- **`raw`:** stages that keep rows (`| where …`), with `let`. The form before this version (`query`, `tenant`) is `exclusion_invalid`: see [Upgrade](../exclusions.md#upgrade).
+- **Missing fields:** a missing string is empty and matches no condition. A number or an address can be null, and `not(null)` is null, which `where` drops: the comparison is in `coalesce(…, false)`, so the row stays. `ipv4_is_in_any_range` returns null for text that is not an IPv4 address. Sources: Microsoft Learn, [null values](https://learn.microsoft.com/en-us/kusto/query/scalar-data-types/null-values) and [ipv4_is_in_any_range()](https://learn.microsoft.com/en-us/kusto/query/ipv4-is-in-any-range-function).
+- **Fields:** a column of the query's result. `a.b` reads a property of a dynamic column, compared as text through `tostring()`.
+- **Goldens:** [microsoft_defender.yaml](../../fixtures/exclusions/compiled/microsoft_defender.yaml).
 
 ### Beta API coverage
 
@@ -281,7 +282,7 @@ For information: every other property the block sends also exists, with the same
 | `detectionRule.detectorId` | Deprecated. |
 | `detectionRule.isEnabled` | Deprecated: replaced by `status`. |
 | `detectionRule.lastRunDetails` | Deprecated. |
-| `queryCondition.queryText` | Set by deploy: `query` with the tenant's matching `exclusions`. |
+| `queryCondition.queryText` | Set by deploy: `query` with the tenant's applicable [exclusions](#exclusions). |
 | `queryCondition.lastModifiedDateTime` | Deprecated. |
 | `ruleSchedule.nextRunDateTime` | Deprecated. |
 | `ruleSchedule.period` | Deprecated: replaced by `frequency`. |
@@ -378,7 +379,7 @@ Create and update send the same properties for the keys the block sets. Create a
 | `displayName` | block `name`, else rule `name` |
 | `description` | rule `description` |
 | `status` | from the [deployment status](#deployment-status) |
-| `queryCondition.queryText` | `query` compiled with the tenant's matching `exclusions` |
+| `queryCondition.queryText` | `query` compiled with the tenant's applicable [exclusions](#exclusions) |
 | `schedule` | [`schedule`](#schedule-defenderschedule) |
 | `detectionAction.alertTemplate` | [`alert`](#alert-defenderalert) with its defaults, `tactics` ([ATT&CK](#attck)), and `entityMappings` ([`entities`](#entities-defenderentities)). `eventGroupingKind` is always sent: `alertPerEvent` when `alert.grouping` is unset |
 | `detectionAction.automatedActions` | [`actions`](#actions-defenderactions): on create when set, on update always |
@@ -808,9 +809,14 @@ configurations:
     incident:  # beta-only
       exclude_from_correlation: true
     exclusions:
-      - query: '| where DeviceName != BuildAgent'
+      - name: build-agent
         reason: The build agent runs encoded PowerShell on purpose.
-        tenant: fabrikam
+        owner: detection-engineering
+        expires: 2027-06-30
+        ticket: SOC-2417
+        enabled: true
+        tenants: [fabrikam]
+        raw: '| where DeviceName != BuildAgent'
         let:
           BuildAgent: build-agent-01
 ```
@@ -841,3 +847,4 @@ Fixtures:
 | 1.9 | 2026-12-21 | Pull-request staging: no lookup, the rule id `opentide-<uuid>` is the address; a pull or merge request run records it in the inflight id record, and `retire-staging` sends `DELETE {base}/{id}` for a closed change (`404` counted as deleted, a failure kept as `staging_retire_failed`), never to another id. ([RFC 0041](../../rfcs/0041-pull-request-staging.md), [opentide#4228](https://github.com/opentidehq/opentide/issues/4228)). The record is kept for a `PREVIEW`-only tenant's address always, and for a tenant that accepts `RELEASE` only for an address production does not deploy there; retire deletes a binding with no open and no merged holder whether or not the default branch holds the rule, after the ownership check and never when a shard or another record binds it. Schema id unchanged. Retire never deletes an address the fetched default-branch tip would deploy on a tenant that accepts `RELEASE`; a failed ownership check, a shard or other record binding the address, or that guard leaves the rule, removes the binding, and logs `staging_retired` as left (`staging_retire_failed` stays for a refused delete or an unreadable answer); limitation: unmerged content on a both-strategies tenant is overwritten at the rule's next production deploy. |
 | 1.10 | 2026-12-23 | Erratum, [retiring a closed pull request](#pull-request-staging) ([opentidehq/opentide#4434](https://github.com/opentidehq/opentide/issues/4434)): a `404` to the `DELETE` counts as deleted only when its body contains the recorded id (Graph's not-found for that rule, as drift reads `missing`); any other `404` is `staging_retire_failed` with the binding kept. Deploy-side change: the `DELETION` row reads a `404` as already gone only when its body contains the rule id; any other `404` fails the rule with nothing removed (no shard binding exists; a pull or merge request run's record binding stays). |
 | 1.11 | 2026-12-23 | Erratum, [the rule's not-found](#deploy) ([opentidehq/opentide#4435](https://github.com/opentidehq/opentide/issues/4435), [#4436](https://github.com/opentidehq/opentide/issues/4436)): 1.10's "a `404` whose body contains the rule id" let a route `404` that echoes the request URI or path read as deleted. A `404` is now the rule missing only when its body is JSON whose `error.message` contains the rule id and not `/<id>`, case-insensitively; an HTML or non-JSON body never is, and no `error.code` is required. The `DELETION`, retire, drift and, newly, the `DISABLEMENT` read and `PATCH` use this test: any other `404` under `DISABLEMENT` fails with the new `microsoft_defender_route_not_found` instead of skipping a rule that may still run as absent. |
+| 1.12 | 2026-12-23 | **Breaking.** `exclusions[]` takes the shared entry of [exclusions](../exclusions.md) 1.0: `name` and `owner`, `tenants`, `expires`, and `match` or `raw`. The old form (`query`, `tenant`) is `exclusion_invalid` ([Upgrade](../exclusions.md#upgrade), [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |

@@ -1,6 +1,6 @@
 ---
 spec: platform-sentinel
-version: "1.7"
+version: "1.8"
 schema_id: platform::sentinel::1.0
 status: normative
 supersedes: null
@@ -39,12 +39,12 @@ Shared fields (`enabled`, `name`, `schema`, `status`, `flags`, `tenants`, `contr
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `query` | string | yes | — | KQL. Multiline. Compiled with matching `exclusions` before deploy. |
+| `query` | string | yes | — | KQL. Multiline. Compiled with the applicable [exclusions](#exclusions) before deploy. |
 | `scheduling` | [SentinelScheduling](#scheduling-sentinelscheduling) | yes | — | Run cadence, or NRT. |
 | `alert` | [SentinelAlert](#alert-sentinelalert) | yes | — | Alert and incident presentation. |
 | `grouping` | [SentinelGrouping](#grouping-sentinelgrouping) | optional | null | Event grouping and incident grouping. Required at deploy. |
 | `entities` | list[[SentinelEntityMapping](#entities-sentinelentitymapping)] | optional | null | Entity mappings from result columns. |
-| `exclusions` | list[[SentinelExclusion](#exclusions-sentinelexclusion)] | optional | null | Per-tenant KQL fragments appended to `query`. |
+| `exclusions` | list[[entry](../exclusions.md#the-entry)] | optional | null | What is expected and not alerted on ([Exclusions](#exclusions)). |
 | `template` | [SentinelTemplate](#template-sentineltemplate) | optional | null | Analytics-rule template this rule was built from. |
 | `trigger` | [SentinelTrigger](#trigger-sentineltrigger) | optional | null | Result threshold. Ignored when `scheduling.nrt` is true. |
 
@@ -119,16 +119,17 @@ Deploy sends `frequency` as Sentinel `queryFrequency` and `lookback` as `queryPe
 | `identifier` | string | yes | Entity identifier (`Name`, `Address`, …). |
 | `column` | string | yes | Result column. |
 
-### `exclusions[]` (SentinelExclusion)
+### Exclusions
 
-Applied at deploy for the target tenant. An exclusion with no `tenant`, or with `tenant` equal to the target, is included. Others are skipped.
+The entry, the file, the dates and the codes are in [exclusions](../exclusions.md). This section is what the platform adds.
 
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `query` | string | yes | — | KQL fragment appended after the base query. The key is required. An empty string is accepted (this field is not the non-blank rule `query`). |
-| `reason` | string | yes | — | Why the exclusion exists. Not sent to Sentinel. |
-| `tenant` | string | optional | null | Limit the exclusion to one tenant name. |
-| `let` | map[string, scalar] | optional | null | KQL `let` bindings prepended to the query. Values may be string, number, or boolean. Other types are skipped. The last definition of a name wins. |
+- **Mode:** inline.
+- **Target:** KQL, after `query`: one `| where not((E1) or (E2))`.
+- **Operators:** all five. `=~`, `in~`, `contains`, `startswith` and `endswith` ignore case in KQL.
+- **`raw`:** stages that keep rows (`| where …`), with `let`. The form before this version (`query`, `tenant`) is `exclusion_invalid`: see [Upgrade](../exclusions.md#upgrade).
+- **Missing fields:** a missing string is empty and matches no condition. A number or an address can be null, and `not(null)` is null, which `where` drops: the comparison is in `coalesce(…, false)`, so the row stays. `ipv4_is_in_any_range` returns null for text that is not an IPv4 address. Sources: Microsoft Learn, [null values](https://learn.microsoft.com/en-us/kusto/query/scalar-data-types/null-values) and [ipv4_is_in_any_range()](https://learn.microsoft.com/en-us/kusto/query/ipv4-is-in-any-range-function).
+- **Fields:** a column of the query's result. `a.b` reads a property of a dynamic column, compared as text through `tostring()`.
+- **Goldens:** [sentinel.yaml](../../fixtures/exclusions/compiled/sentinel.yaml).
 
 ### `template` (SentinelTemplate)
 
@@ -298,3 +299,4 @@ Fixture: [fixtures/platforms/sentinel.yaml](../../fixtures/platforms/sentinel.ya
 | 1.5 | 2026-12-16 | `DELETION` reads the rule first (the `GET` a write makes), as ARM answers the `DELETE` of a rule the workspace does not hold with `204`: ARM's [not-found](#not-found) sends no `DELETE` and is `skipped`, already gone; any other failed read fails the rule ([opentide#3849](https://github.com/opentidehq/opentide/issues/3849)). The not-found signal, of drift and deploy, also needs `not found` in the message and the rule id as a token (`'<id>'` or `/<id>'`), so a `NotFound` that only quotes the request's path is the route's. Unverified, as in 1.4: what a missing or un-onboarded workspace answers. Schema id unchanged. |
 | 1.6 | 2026-12-21 | Pull-request staging: no lookup, the analytics rule id is `metadata.uuid`; a pull or merge request run records it in the inflight id record, and `retire-staging` deletes a closed change's rule (`GET` then `DELETE` of the `alertRules` id, ARM not-found counted as deleted, a failure kept as `staging_retire_failed`), only when the read answers a Scheduled or NRT rule, since the rule carries no marker. ([RFC 0041](../../rfcs/0041-pull-request-staging.md), [opentide#4228](https://github.com/opentidehq/opentide/issues/4228)). The record is kept for a `PREVIEW`-only tenant's address always, and for a tenant that accepts `RELEASE` only for an address production does not deploy there; retire deletes a binding with no open and no merged holder whether or not the default branch holds the rule, after the ownership check and never when a shard or another record binds it. Schema id unchanged. Retire never deletes an address the fetched default-branch tip would deploy on a tenant that accepts `RELEASE`; a failed ownership check, a shard or other record binding the address, or that guard leaves the rule, removes the binding, and logs `staging_retired` as left (`staging_retire_failed` stays for a refused delete or an unreadable answer); limitation: unmerged content on a both-strategies tenant is overwritten at the rule's next production deploy. |
 | 1.7 | 2026-12-23 | Erratum, [retiring a closed pull request](#pull-request-staging) ([opentidehq/opentide#4434](https://github.com/opentidehq/opentide/issues/4434)): a `2xx` read must be that rule (a JSON object with a string `kind`, and a `name` equal to the recorded id when answered); any other `2xx`, or one that does not read, is `staging_retire_failed` with the binding kept. |
+| 1.8 | 2026-12-23 | **Breaking.** `exclusions[]` takes the shared entry of [exclusions](../exclusions.md) 1.0: `name` and `owner`, `tenants`, `expires`, and `match` or `raw`. The old form (`query`, `tenant`) is `exclusion_invalid`; `opentide migrate` rewrites it ([RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |

@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opentide.org/schemas/exclusions.state.1.0.schema.json",
+  "title": "opentide applied exclusions",
+  "description": "The exclusions the last recorded deploy of one rule applied, per platform and tenant, stored at .opentide/states/exclusions/<metadata.uuid>.json (specs/exclusions.md). The filename stem must equal object_uuid, each list is sorted by name with no repeat, and only a rule exclusion has a null expires; JSON Schema cannot see the first two, so readers check them separately.",
+  "type": "object",
+  "required": [
+    "schema",
+    "object_uuid",
+    "platforms"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "exclusions.state::1.0"
+    },
+    "object_uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "platforms": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "enum": [
+          "carbon_black_cloud",
+          "crowdstrike",
+          "datadog",
+          "elastic",
+          "exabeam",
+          "google_secops",
+          "graylog",
+          "harfanglab",
+          "microsoft_defender",
+          "sentinel",
+          "sentinel_one",
+          "splunk",
+          "sysdig"
+        ]
+      },
+      "additionalProperties": {
+        "type": "object",
+        "minProperties": 1,
+        "propertyNames": {
+          "pattern": "^\\S(.*\\S)?$"
+        },
+        "additionalProperties": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/applied"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "applied": {
+      "type": "object",
+      "required": [
+        "name",
+        "source",
+        "expires",
+        "digest"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+        },
+        "source": {
+          "enum": [
+            "rule",
+            "workspace"
+          ]
+        },
+        "expires": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      }
+    }
+  }
+}
