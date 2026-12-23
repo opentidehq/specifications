@@ -1,6 +1,6 @@
 ---
 spec: language-sigma
-version: "1.12"
+version: "1.13"
 schema_id: null
 status: normative
 supersedes: null
@@ -198,7 +198,7 @@ Catalogues serve hover, completion, and the dialect checks. They are data, not g
 | Attributes | both | The JSON schemas of the Sigma specification 2.1.0 (public domain) | Each attribute's key, type, required flag, enum values, and summary |
 | Modifiers | both | Sigma's modifiers appendix 2.1.0 (public domain), and pySigma's modifier names (LGPL-2.1; names only, no code) | Each modifier's class, what it needs, its value type |
 | Taxonomy | `standard` | The taxonomy appendix 2.1.0 (public domain) and SigmaHQ's `tests/logsource.json` (Detection Rule License 1.1) | Log sources: products, categories, services; the fields of each log source, with the `common` fields of its product |
-| HarfangLab | `harfanglab` | opentidehq/coretide's `HarfangLab.yaml` (EUPL-1.2), a transcription of HarfangLab's console documentation, with HarfangLab 6.3's known additions | The 3 products, 64 (product, category) pairs, 738 field entries across them, 5 field families, and 16 modifiers |
+| HarfangLab | `harfanglab` | What a HarfangLab 6.3.25 tenant's compiler accepts, recorded by dry-run compiles of 898 candidate names, over opentidehq/coretide's `HarfangLab.yaml` (EUPL-1.2), a transcription of HarfangLab's console documentation | The 3 products, 93 (product, category) pairs, 11,127 field entries across them, 16 field families with listed members, and 16 modifiers |
 
 At the pinned sources (Sigma 2.1.0, `logsource.json` version 20251205), the taxonomy has 31 products, 40 categories, and 83 services, and lists fields for the log sources whose fields it knows. A log source whose list is empty is unchecked, and so is one whose list holds only its product's `common` fields. The HarfangLab catalogue's tables are in [harfanglab-1.0](../platforms/harfanglab-1.0.md#sigma-catalogue). Neither catalogue makes an error.
 
@@ -498,3 +498,4 @@ Fixtures: [fixtures/languages/sigma/valid/](../../fixtures/languages/sigma/valid
 | 1.10 | 2026-12-23 | States what was left unsaid ([opentidehq/opentide#4529](https://github.com/opentidehq/opentide/issues/4529)): a value's text is the one YAML loads, so a block scalar is checked without its indentation and with the line breaks its header keeps. More differences from pySigma are listed: a block scalar that starts with a wider blank line, a quoted key over two lines in a flow mapping, a `name` of blanks, and U+0085, U+2028, and U+2029. No code or rule changes. |
 | 1.11 | 2026-12-23 | The `harfanglab` dialect follows [harfanglab-1.0](../platforms/harfanglab-1.0.md) 1.32 ([opentide#4205](https://github.com/opentidehq/opentide/issues/4205)): a `service` outside the platform's eight is the error `sigma_unknown_logsource`, since the tenant refuses it, and the two its API lists are the warning; a `service` with no `category` has the platform's `eventlog` family, and another field is the error `sigma_unknown_field`; a field under `event_data.` or `user_data.` is a field under a `service` or `eventlog`, and the error `sigma_unknown_field` elsewhere. No code is added or removed. |
 | 1.12 | 2026-12-23 | Under `harfanglab`, what a HarfangLab 6.3.25 tenant was recorded refusing ([opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196), [harfanglab-1.0](../platforms/harfanglab-1.0.md) 1.34): `version` alone is an error of `sigma_modifier_combination`, with an invalid fixture (`sigma_modifier_combination.harfanglab.sigma`); the dialect accepts 16 modifiers, not 22, as `exists`, `cased`, `windash`, `wide`, `utf16`, and `expand` become `sigma_modifier_unsupported`. The other misuses of `version` stay warnings. |
+| 1.13 | 2026-12-23 | The `harfanglab` dialect's catalogue is what a HarfangLab 6.3.25 tenant accepts ([harfanglab-1.0](../platforms/harfanglab-1.0.md#sigma-catalogue) 1.35; [opentidehq/opentide#4197](https://github.com/opentidehq/opentide/issues/4197) to [#4200](https://github.com/opentidehq/opentide/issues/4200)): 93 pairs, 11,127 field entries, and 16 field families whose members are listed, where 1.11 counted 64 pairs, 738 entries, and 5 families by prefix with the `eventlog` family. No code or severity changes. |

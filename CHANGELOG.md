@@ -2,10 +2,12 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
-## platform-sysdig 1.31, deployment-state 1.43
+## platform-harfanglab 1.35, language-sigma 1.13
 
-- Erratum (opentidehq/opentide#4603): a run that cannot persist state never deletes the rule that the shard's Sysdig binding still `replaces`, nor takes it out of its policies in a rename back or in a disable under another name, also when the inflight id record binds it ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement)). With production's rename unfinished, a pull request that deployed the old name and then the new one deleted the old rule. The production run retires it.
-- The same issue: when the fold overwrites a Sysdig shard binding that still `replaces` a rule, that rule is listed under `duplicates`, since nothing else names it ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)); and while the shard's binding still `replaces` a rule, neither a run that cannot persist state (its `--prune` included) nor `staging_cleanup` deletes any Sysdig rule the record holds for it: any may be the one that runs. The cleanup reports each as left.
+- The [Sigma catalogue](specs/platforms/harfanglab-1.0.md#sigma-catalogue) is what a HarfangLab 6.3.25 tenant's compiler accepts, recorded on 2026-12-23 by dry-run compiles of 898 candidate names (opentidehq/opentide#4197 to #4200): 93 (product, category) pairs, 11,127 field entries, and 16 [field families](specs/platforms/harfanglab-1.0.md#field-families) whose members are listed.
+- Added: the 11 ETW Threat Intelligence categories (#4197); the categories HarfangLab's documentation does not list but its stock rules or its API's list of log sources name, marked *undocumented* (#4200); the fields of every category, the 7 that 1.12 added with none among them. `eventlog` takes [the eventlog family](specs/platforms/harfanglab-1.0.md#the-eventlog-family).
+- The 5 families by prefix (`Process`, `ProcessParent`, `ProcessGrandparent`, `Session`, `Agent`) become `agent`, `session`, and a process family per product, on the categories the tenant gives them; eight Windows categories take no process family, and a name that only starts like a member is no longer a field (#4198).
+- An unknown field or category stays a warning; [sigma-1.0](specs/languages/sigma-1.0.md) 1.13 updates its counts.
 
 ## platform-harfanglab 1.34, language-sigma 1.12
 
@@ -27,6 +29,11 @@ Per-spec change history. Breaking changes require a new spec file version and an
 ## deployment 1.22, platform-splunk 1.11 and 2.3
 
 - Erratum (opentidehq/opentide#4594): when a deploy verifies its own delete, another copy of the rule that the run left on purpose and reported is not `lingering` ([specs/deployment.md](specs/deployment.md#deploy-verification)). A pull request run that deleted a Splunk rule and kept another open change's saved search of it waited out the 30 s window and warned `deploy_unverified`.
+
+## platform-sysdig 1.31, deployment-state 1.43
+
+- Erratum (opentidehq/opentide#4603): a run that cannot persist state never deletes the rule that the shard's Sysdig binding still `replaces`, nor takes it out of its policies in a rename back or in a disable under another name, also when the inflight id record binds it ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement)). With production's rename unfinished, a pull request that deployed the old name and then the new one deleted the old rule. The production run retires it.
+- The same issue: when the fold overwrites a Sysdig shard binding that still `replaces` a rule, that rule is listed under `duplicates`, since nothing else names it ([specs/deployment-state.md](specs/deployment-state.md#on-merge-fold)); and while the shard's binding still `replaces` a rule, neither a run that cannot persist state (its `--prune` included) nor `staging_cleanup` deletes any Sysdig rule the record holds for it: any may be the one that runs. The cleanup reports each as left.
 
 ## deployment-state 1.42
 
