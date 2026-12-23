@@ -47,7 +47,7 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 | Code | Constraint |
 |------|------------|
 | `carbon_black_report_removed` | The block has no `report` key. Through 1.3 it named the report; since 1.4 the report's title is the rule's `name`. Error. Migration removes the key. |
-| `carbon_black_tenant_watchlist_shared` | Workspace check: a block that reaches two configured tenants of [one organization](#tenants-of-one-organization) resolves to a different watchlist on each (the block's `watchlist`, else the tenant's `setup.watchlist`). Two such tenants would write one report: a pull-request run on the staging tenant would overwrite production's report, and retiring its copy would delete it. Error, on the rule; the message names both tenants and the watchlist. Deploy refuses the rule on both tenants with the same code. |
+| `carbon_black_tenant_watchlist_shared` | Workspace check: a block that reaches two configured tenants of [one organization](#tenants-of-one-organization) resolves to the same watchlist on both (the block's `watchlist`, else the tenant's `setup.watchlist`). Two such tenants would write one report: a pull-request run on the staging tenant would overwrite production's report, and retiring its copy would delete it. Error, on the rule; the message names both tenants and the watchlist. Deploy refuses the rule on both tenants with the same code. |
 | `carbon_black_report_collision` | Workspace check: no two rules deploy to one report, that is no two blocks with a non-blank `query` share a trimmed rule `name` and a watchlist (the block's `watchlist`, else the tenant's `setup.watchlist`) on a tenant both reach. Error, on each rule; the message names the other rules. |
 
 | Code | `field_path` |
