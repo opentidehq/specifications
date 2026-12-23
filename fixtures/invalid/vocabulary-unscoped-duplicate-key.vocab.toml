@@ -1,0 +1,22 @@
+# Two keys share a name, and no prefix tells them apart.
+name = "Unscoped with a duplicate key"
+field = "vocabulary-unscoped-duplicate-key"
+key = "name"
+
+[[stages]]
+id = "Host"
+name = "Host entities"
+
+[[stages]]
+id = "Cloud"
+name = "Cloud entities"
+
+[[keys]]
+name = "Account"
+version = "1.0"
+"tide.vocab.stages" = "Host"
+
+[[keys]]
+name = "Account"
+version = "1.0"
+"tide.vocab.stages" = "Cloud"

@@ -1,0 +1,23 @@
+# The second key names a stage the file does not declare.
+name = "Scoped with an undeclared stage"
+field = "vocabulary-scoped-key-undeclared-stage"
+key = "name"
+scoped = true
+
+[[stages]]
+id = "Host"
+name = "Host entities"
+
+[[stages]]
+id = "Cloud"
+name = "Cloud entities"
+
+[[keys]]
+name = "Process"
+version = "1.0"
+"tide.vocab.stages" = "Host"
+
+[[keys]]
+name = "Socket"
+version = "1.0"
+"tide.vocab.stages" = "Network"

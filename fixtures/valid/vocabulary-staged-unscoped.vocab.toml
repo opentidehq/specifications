@@ -1,0 +1,23 @@
+# [[stages]] tables that only group: authored values are Process and Bucket, never Host::Process.
+# `scoped` is unset, so false; a consumer must not read it off the shape of `stages` (RFC 0009).
+name = "Staged, unscoped vocabulary"
+field = "vocabulary-staged-unscoped"
+key = "name"
+
+[[stages]]
+id = "Host"
+name = "Host entities"
+
+[[stages]]
+id = "Cloud"
+name = "Cloud entities"
+
+[[keys]]
+name = "Process"
+version = "1.0"
+"tide.vocab.stages" = "Host"
+
+[[keys]]
+name = "Bucket"
+version = "1.0"
+"tide.vocab.stages" = "Cloud"

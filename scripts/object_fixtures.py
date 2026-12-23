@@ -72,12 +72,15 @@ class Vocab:
     field: str
     key_mode: str
     keys: list[VocabKey] = field(default_factory=list)
+    scoped: bool = False  # the file's own `scoped`, never read off the shape of its stages
 
     def identities(self) -> set[str]:
         return {item.identity for item in self.keys}
 
     def scoped_identities(self) -> set[str]:
         scoped: set[str] = set()
+        if not self.scoped:
+            return scoped
         for item in self.keys:
             if not item.stages:
                 continue
@@ -96,6 +99,7 @@ class Vocab:
         return Vocab(
             field=self.field,
             key_mode=self.key_mode,
+            scoped=self.scoped,
             keys=[
                 item
                 for item in self.keys
@@ -142,7 +146,7 @@ def load_vocabularies(vocab_dir: Path) -> dict[str, Vocab]:
         doc = tomllib.loads(path.read_text(encoding="utf-8"))
         field_name = str(doc.get("field") or "")
         key_mode = str(doc.get("key") or "name")
-        vocab = Vocab(field=field_name, key_mode=key_mode)
+        vocab = Vocab(field=field_name, key_mode=key_mode, scoped=doc.get("scoped") is True)
         for entry in doc.get("keys") or []:
             identity = entry.get("id") if key_mode == "id" else entry.get("name")
             if identity is None:
