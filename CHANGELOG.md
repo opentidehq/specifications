@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-harfanglab 1.28
+
+- Erratum, retiring a closed pull request (opentidehq/opentide#4445): the YARA release guard applies at a uuid address, so a marked `YaraFile/<uuid>/` that the tip deploys as YARA on a `RELEASE` tenant is left as production's, never deleted; a uuid-valued entry whose listing holds two or more marked files is `staging_retire_failed` with the entry kept ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md)).
+
 ## platform-graylog 1.9
 
 - A token that may not read every event definition: before the lookup's listing, deploy reads an id no definition has, and only Graylog's own `404` lets it go on (`graylog_rule_lookup_failed` otherwise); `opentide doctor --live` makes the same read in place of the listing. `eventdefinitions:read` must be held on every definition ([specs/platforms/graylog-1.0.md](specs/platforms/graylog-1.0.md)).
