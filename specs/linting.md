@@ -66,7 +66,7 @@ Allow comments:
 | `hygiene` | Is the file complete, current and in its place? |
 | `portability` | Will it still mean the same elsewhere, or after an upgrade? |
 
-A group is a name in the settings, nothing more. `--check` keeps its meaning: it selects what runs. The checks are the five of today and two new ones, `rules` (what the rule file says outside its query) and `tests`.
+A group is a name in the settings, nothing more. `--check` keeps its meaning: it selects what runs. The checks are the five of today and two new ones, `rules` (what the rule file says outside its query) and `tests`. Another specification MAY add a check with its lints; it then extends this list and the catalogue's `check` key.
 
 ### The catalogue
 

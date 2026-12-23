@@ -2,7 +2,7 @@
 code = "schedule_gap"
 title = "Events between runs are missed"
 why = "Each run reads one look-back. An event that arrives after its run has passed, or a sequence that starts in one run and ends in the next, is never seen whole."
-how = "Required look-back = interval + the longest span the query matches over + the arrival delay of its sources from visibility.toml. Report when the schedule's look-back plus its built-in delay is shorter, and say which part is missing. With no declared delay, the delay counts as zero."
+how = "Required look-back = interval + the longest span the query matches over + the arrival delay of its sources from visibility.toml. Report when the schedule's look-back plus its built-in delay is shorter, and say which part is missing. Only a delay that a person wrote counts, never one that opentide measured. With no declared delay, the delay counts as zero."
 fix = "Set the look-back to the number in the message. Add deduplication when the overlap would repeat alerts."
 ignore = "Another rule covers the same events with a wider window."
 replaces = ["eql_maxspan_lookback", "eql_maxspan_window", "lookback_zero", "splunk_coverage_gap", "splunk_latest_now"]

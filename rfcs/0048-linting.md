@@ -58,7 +58,7 @@ Four decisions carry the design:
 
 ### 3. First, the noise
 
-`kql_unknown_table` and `kql_table_not_declared` are judged once per workspace: one finding per table, with the rules that read it and one fix, to declare it. An unknown table is `info` while the workspace has no `visibility.toml`, since opentide cannot know a custom table or a parser from a solution. With one, it is a `warning`.
+`kql_unknown_table` and `kql_table_not_declared` are judged once per workspace: one finding per table, with the rules that read it and one fix, to declare it. An unknown table is `info` while the workspace has no `visibility.toml`, since opentide cannot know a custom table or a parser from a solution. With one, it is a `warning`. RFC 0051 ([#340](https://github.com/opentidehq/specifications/pull/340), draft) turns that file into a folder. Once it is accepted, "no `visibility.toml`" means that neither the file nor the folder exists.
 
 ### 4. The lints
 
@@ -213,7 +213,7 @@ proof fn gap_misses(every: int, lookback: int, delay: int, span: int, arrival: i
     ensures w.0 <= w.1 <= w.0 + span, !seen(every, lookback, delay, arrival, w.0, w.1);
 ```
 
-`arrival` is the longest delay the source declares. The shipped function takes the MIR's durations and answers "no finding" when a sum would overflow. A schedule with hours, `reruns` or `snap` is outside this theorem, and the lint says nothing on it.
+`arrival` is the longest delay that a person declared for the source. A delay that opentide measures itself, such as RFC 0047's nightly one, MUST NOT feed this lint: a number that changes each night would fail pull requests nobody touched. The shipped function takes the MIR's durations and answers "no finding" when a sum would overflow. A schedule with hours, `reruns` or `snap` is outside this theorem, and the lint says nothing on it.
 
 **Tried.** `resolve`, `fails`, `split`, `schedule_gap` with both of its theorems, and the two theorems on contained text were written and verified on opentide's pinned Verus, together with two of RFC 0044's: 28 verified, no error, 218 lines, with no `assume`. Ten planted mistakes in the settings, the comments and the schedule were all refused, among them the first entry winning instead of the last, a group beating its code, `advisory` failing a strict run, a comment without a reason, and a schedule that is one tick short. The first version of the schedule contract was itself one tick too strict, and Verus showed it.
 
