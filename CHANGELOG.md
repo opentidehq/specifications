@@ -2,7 +2,7 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
-## platform-harfanglab 1.33
+## platform-harfanglab 1.36
 
 - An override the rule does not set is sent `null`, which clears it on the tenant, never `""` ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#action-maturity-and-confidence), [opentidehq/opentide#4297](https://github.com/opentidehq/opentide/issues/4297)); drift compares both overrides like any other member.
 

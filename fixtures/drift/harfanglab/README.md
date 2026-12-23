@@ -42,7 +42,7 @@ A rule that is absent is a state, not a held body, so it is held by
 
 What these cases hold, on the same assumption about the read form:
 
-- A `source_id` the tenant holds when the body leaves it out (`sigma_source_id_added_on_the_tenant`) or sends `null` (`yara_source_id_set_on_the_tenant`) is `drifted`. Since harfanglab-1.0 1.33 no member may: the two overrides are sent `null` when the rule sets none, and an override the tenant holds then is a difference ([opentide#4297](https://github.com/opentidehq/opentide/issues/4297)).
+- A `source_id` the tenant holds when the body leaves it out (`sigma_source_id_added_on_the_tenant`) or sends `null` (`yara_source_id_set_on_the_tenant`) is `drifted`. Since harfanglab-1.0 1.36 no member may: the two overrides are sent `null` when the rule sets none, and an override the tenant holds then is a difference ([opentide#4297](https://github.com/opentidehq/opentide/issues/4297)).
 - A Sigma `enabled` held as text (`sigma_enabled_held_as_text`) is compared exactly.
 
 The in-sync cases (`*_as_the_tenant_answers`, `*_held_null`, `yara_id_is_the_address_not_a_member`,
