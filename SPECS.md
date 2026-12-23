@@ -18,7 +18,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Rule object | 1.0 | `rule::1.0` | normative | [specs/objects/rule-1.0.md](specs/objects/rule-1.0.md) |
 | Rule object | 1.1 | `rule::1.1` | normative | [specs/objects/rule-1.1.md](specs/objects/rule-1.1.md) |
 | Falco definition object (withdrawn) | 1.0 | `falco::1.0` | deprecated | [specs/objects/falco-1.0.md](specs/objects/falco-1.0.md) |
-| Workspace layout | 1.18 | — | normative | [specs/workspace.md](specs/workspace.md) |
+| Workspace layout | 1.19 | — | normative | [specs/workspace.md](specs/workspace.md) |
 | Inflight preview shard | 1.0 | `inflight.shard::1.0` | normative | [specs/workspace.md](specs/workspace.md#inflight-preview-shards) |
 | Inflight id record | 1.0 | `inflight.deployment::1.0` | normative | [specs/deployment-state.md](specs/deployment-state.md#inflight-id-record) |
 | Inflight Sysdig Falco record | 1.0 | `sysdig.falco.inflight::1.0` | normative | [specs/platforms/sysdig-falco-1.0.md](specs/platforms/sysdig-falco-1.0.md#the-inflight-record) |

@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## workspace 1.19
+
+- Erratum, CI metadata sources ([specs/workspace.md](specs/workspace.md)): `change.platform` is the forge that hosts the repository. An Azure Pipelines run that builds a GitHub repository names GitHub's pull request (`platform` `github`, `SYSTEM_PULLREQUEST_PULLREQUESTNUMBER`, its `github.com` URL), never GitHub's internal id; the variables of the Azure Repos URL are listed (opentidehq/opentide#4355).
+
 ## platform-sysdig 1.25
 
 - Erratum, Retire one rule step 1 (opentidehq/opentide#4420): "already gone" applies only where no read answered the rule (the pending `replaces` rule); after a `2xx` read of the id, a lookup that lacks it is `sysdig_rule_lookup_failed` (`staging_retire_failed` in retire-staging), nothing written, binding or entry kept ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md)).

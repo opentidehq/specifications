@@ -1,6 +1,6 @@
 ---
 spec: workspace
-version: "1.18"
+version: "1.19"
 schema_id: null
 status: normative
 supersedes: null
@@ -178,8 +178,14 @@ A shard has a second consumer, [drift](drift.md#inflight): on a tenant that acce
 |----------|---------------|------------------|
 | GitHub Actions | `GITHUB_ACTIONS` set | `GITHUB_EVENT_PATH` (pull_request payload), `GITHUB_HEAD_REF`, `GITHUB_BASE_REF`, `GITHUB_SHA` |
 | GitLab CI | `CI` set (and not GitHub/Azure) | `CI_MERGE_REQUEST_IID`, `CI_PROJECT_URL`, `CI_MERGE_REQUEST_TITLE`, `CI_MERGE_REQUEST_SOURCE_BRANCH_NAME`, `CI_MERGE_REQUEST_TARGET_BRANCH_NAME`, `CI_COMMIT_SHA` |
-| Azure Pipelines | `TF_BUILD` set | `SYSTEM_PULLREQUEST_PULLREQUESTNUMBER` or `SYSTEM_PULLREQUEST_PULLREQUESTID`, `SYSTEM_PULLREQUEST_PULLREQUESTURI`, `SYSTEM_PULLREQUEST_PULLREQUESTTITLE`, `SYSTEM_PULLREQUEST_SOURCEBRANCH`, `SYSTEM_PULLREQUEST_TARGETBRANCH`, `BUILD_SOURCEVERSION` |
+| Azure Pipelines | `TF_BUILD` set | `SYSTEM_PULLREQUEST_PULLREQUESTNUMBER` or `SYSTEM_PULLREQUEST_PULLREQUESTID`, `BUILD_REPOSITORY_PROVIDER`, `SYSTEM_PULLREQUEST_PULLREQUESTURI` when the pipeline sets it, else `SYSTEM_COLLECTIONURI`, `SYSTEM_TEAMPROJECT` and `BUILD_REPOSITORY_NAME`, `SYSTEM_PULLREQUEST_PULLREQUESTTITLE`, `SYSTEM_PULLREQUEST_SOURCEBRANCH`, `SYSTEM_PULLREQUEST_TARGETBRANCH`, `BUILD_SOURCEVERSION` |
 | Local | none of the above | `INFLIGHT_CHANGE_JSON` optional override |
+
+`change.platform` is the forge that hosts the repository (`github`, `gitlab` or `azure`; `local` outside CI), which on Azure Pipelines `BUILD_REPOSITORY_PROVIDER` decides:
+
+- **`GitHub`:** `platform` MUST be `github`. `number` is `SYSTEM_PULLREQUEST_PULLREQUESTNUMBER`, never `SYSTEM_PULLREQUEST_PULLREQUESTID`, which is GitHub's internal id. `url` is `https://github.com/<BUILD_REPOSITORY_NAME>/pull/<number>`, with `BUILD_REPOSITORY_NAME` as `owner/name`. A value the run does not give is null.
+- **`TfsGit`** (Azure Repos): `platform` is `azure`, and `url` is the pull request's address on Azure Repos.
+- **Any other value, or none:** `platform` is `azure` and `url` is null, so the run names no pull request.
 
 `change.source_path` is the object YAML path relative to the workspace root (`OPENTIDE_REPO_ROOT`).
 
@@ -252,6 +258,7 @@ Object fixtures assume the default layout: rules under `objects/rules/`, etc.
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.19 | 2026-12-23 | [CI metadata sources](#ci-metadata-sources), erratum: `change.platform` is the forge that hosts the repository, so an Azure Pipelines run that builds a GitHub repository names GitHub's pull request, by its number and never its id; the Azure Repos URL's variables are listed ([opentide#4355](https://github.com/opentidehq/opentide/issues/4355)). |
 | 1.18 | 2026-12-21 | [Inflight id records](#inflight-id-records): `.opentide/inflight/deployment/<uuid>.json` and the name-keyed records beside the inflight shards; `deploy_staging` publishes them (contents write), and a new `staging_cleanup` job retires a closed, unmerged change's staging copies. Staging jobs create on every platform that adopts; `deployment_state_unpersisted` remains only for a platform that does not ([RFC 0041](../rfcs/0041-pull-request-staging.md), opentidehq/opentide#4228). `deploy_staging` runs only for same-repository changes (no `pull_request_target`) with `pull-requests: read`; `staging_cleanup` commits only `.opentide/inflight/`, never folds, and deletes the record's `duplicates`. Second review round: the production fold moves only bindings a merged change held on a tenant that accepts `RELEASE`; a `PREVIEW`-only tenant's bindings stay in the record; `staging_cleanup` deletes any binding no open or merged change holds, runs on `closed` only for same-repository changes, and its schedule sweeps every record. Third review round: `staging_cleanup` holds the staging lock and never deletes, on a tenant that accepts `RELEASE`, what the default-branch tip deploys there. |
 | 1.17 | 2026-12-18 | The generated artifacts of `threat::1.1` (`threat.1.1.schema.json`, `threat.1.1.template.yaml`), as `objective::1.1` has ([threat-1.1](objects/threat-1.1.md)). |
 | 1.16 | 2026-12-17 | `platforms/splunk.toml` holds the organisation's Splunk search macros (`[[macros]]`, [splunk-macros-1.0](platforms/splunk-macros-1.0.md)); `.opentide/states/splunk-macros/<tenant>.json` and `.opentide/catalogs/splunk/<tenant>/` join the layout ([RFC 0033](../rfcs/0033-splunk-search-macros.md)). |
