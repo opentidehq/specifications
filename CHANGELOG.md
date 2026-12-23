@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-sysdig 1.23
+
+- Erratum, Retire one rule and the inflight-record retire: another non-tuning rule of the name with a different id, custom or Sysdig's own, fails the retire before any policy is left (`sysdig_rule_name_taken`; `staging_retire_failed` in retire-staging), entry kept, nothing written. Retire-staging's rule read must carry a non-empty `name`, a `details` object and a `tags` array ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md)).
+
 ## platform-exabeam 1.4
 
 - Erratum, retiring a closed pull request: a rule read answered `404`, and a `DELETE` answered `404`, count as deleted only when the unfiltered rule list is a `2xx` list of rules with ids that lacks the bound id; otherwise `staging_retire_failed`, binding kept ([specs/platforms/exabeam-1.0.md](specs/platforms/exabeam-1.0.md)).
