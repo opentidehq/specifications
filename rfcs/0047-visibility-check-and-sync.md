@@ -4,13 +4,13 @@
 - **Title:** Visibility check and dataset sync: find the rules that went blind because a log stopped or changed, and keep the workspace in step with the tenant
 - **Author:** opentide maintainers
 - **Status:** draft
-- **Created:** 2026-12-24
+- **Created:** 2026-12-23
 - **Spec:** on acceptance: `specs/visibility-check.md` (new), and the files of [section 11](#11-affected-files-on-acceptance)
 - **Issue:** [specifications#329](https://github.com/opentidehq/specifications/issues/329)
-- **Updated:** 2026-12-24
-- **Depends on:** RFC 0051, the next revision of the visibility configuration (draft, [#340](https://github.com/opentidehq/specifications/pull/340); [section 1](#1-what-this-rfc-takes-from-rfc-0051)). This RFC cannot be accepted before it.
+- **Updated:** 2026-12-23
+- **Depends on:** [RFC 0051](0051-visibility-2.0.md), the next revision of the visibility configuration (draft; [section 1](#1-what-this-rfc-takes-from-rfc-0051)). This RFC cannot be accepted before it.
 - **Builds on:** [RFC 0013](0013-visibility-logsource-is-a-dataset.md) (a log source is a dataset), [RFC 0045](0045-detection-mir.md) (the detection MIR)
-- **Related:** [RFC 0024](0024-drift-detection.md) (drift), [RFC 0028](0028-sysdig-live-tenant-corrections.md) and [RFC 0033](0033-splunk-search-macros.md) (tenant snapshots); and the drafts RFC 0046 (rule unit tests, [#326](https://github.com/opentidehq/specifications/pull/326)), RFC 0048 (linting, [#293](https://github.com/opentidehq/specifications/pull/293)) and RFC 0052 (threat simulation, [#338](https://github.com/opentidehq/specifications/pull/338))
+- **Related:** [RFC 0024](0024-drift-detection.md) (drift), [RFC 0028](0028-sysdig-live-tenant-corrections.md) and [RFC 0033](0033-splunk-search-macros.md) (tenant snapshots); and the drafts [RFC 0046](0046-rule-unit-tests.md) (rule unit tests), [RFC 0048](0048-linting.md) (linting) and [RFC 0052](0052-threat-simulation.md) (threat simulation)
 
 ## Summary
 
