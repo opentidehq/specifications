@@ -119,7 +119,7 @@ class ElasticSpecShapeTests(unittest.TestCase):
         text = _read(SPEC)
         meta = _frontmatter(text)
         self.assertEqual(meta["spec"], "platform-elastic")
-        self.assertEqual(meta["version"], "1.10")
+        self.assertEqual(meta["version"], "1.11")
         self.assertEqual(meta["schema_id"], "platform::elastic::1.0")
         self.assertEqual(meta["status"], "normative")
         self.assertEqual(re.findall(r"^## (.+)$", text, flags=re.MULTILINE), SECTIONS)
@@ -131,6 +131,16 @@ class ElasticSpecShapeTests(unittest.TestCase):
         self.assertIn('"tags": ["opentide"]', text)
         self.assertIn('alert.attributes.tags:"opentide"', text)
         self.assertNotIn('"OpenTide"', text)
+
+    def test_a_type_change_never_deletes_productions_rule_from_a_pull_request(self) -> None:
+        """platform-elastic 1.11: held until the merge, with a message that says so."""
+        text = _read(SPEC)
+        held = text.split("**Type changes.**")[1].split("**Prebuilt rules.**")[0]
+        self.assertIn("A run that cannot persist state", held)
+        self.assertIn("MUST hold a type change where the rule is production's", held)
+        self.assertIn("or cannot be read", held)
+        self.assertIn("`skipped` with `deployment_state_shard_kept`", held)
+        self.assertIn("whose message MUST say that the type change is held", held)
 
     def test_identity_is_metadata_uuid_and_never_stored(self) -> None:
         text = _read(SPEC)
