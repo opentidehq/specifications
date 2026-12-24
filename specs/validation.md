@@ -181,7 +181,7 @@ Validation MUST check every rule's `exclusions` and `.opentide/configurations/ex
 | `exclusion_targets` | error | An entry of the file with neither `rules` nor `flags` |
 | `exclusion_unknown_tenant` | error | A tenant the platform, or no platform of `match`, has |
 | `exclusion_unsupported` | error | An applicable entry on a platform, or a kind of rule, that takes none: `bitdefender`, HarfangLab `yara`, Elastic `machine_learning` |
-| `exclusion_adds_alerts` | error | An applicable entry on a rule that alerts on something missing, or on a count below a bound, where removing an event or a row can raise an alert ([the table](exclusions.md#what-an-exclusion-reaches)) |
+| `exclusion_adds_alerts` | error | An applicable entry on a rule whose form does not show that removing an event or a row can only remove alerts: one that alerts on something missing, too few or new, on a statistic that can rise, or on a condition opentide cannot judge ([the table](exclusions.md#what-an-exclusion-reaches), and [what the message says](exclusions.md#what-the-finding-says)) |
 | `exclusion_operator_unsupported` | error | An operator, a value or `raw` that the platform cannot compile, or not without case |
 | `exclusion_field` | error | A `field` that is not a field name of the language; in YARA-L, one with no event variable of `events`, or two variables in one entry |
 | `exclusion_not_a_filter` | error | A `raw` that does more than remove rows, or is not of the language's form |

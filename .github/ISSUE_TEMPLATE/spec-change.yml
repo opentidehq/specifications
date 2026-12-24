@@ -44,7 +44,7 @@ body:
     id: change_type
     attributes:
       label: Change type
-      description: Breaking changes require a new spec file version and an RFC
+      description: A breaking change is marked in the changelog. An RFC is only for a change that extends the framework (GOVERNANCE.md)
       options:
         - Clarification (no behavior change)
         - Additive (backward compatible)
@@ -69,7 +69,7 @@ body:
     attributes:
       label: RFC assistance
       options:
-        - label: Draft RFC for me (agent should create rfcs/NNNN-*.md PR)
+        - label: This extends or changes the framework (see GOVERNANCE.md), draft an RFC for me (agent should create rfcs/NNNN-*.md PR)
 
   - type: textarea
     id: additional

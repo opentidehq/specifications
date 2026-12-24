@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Consistency tests for RFC 0043, the HarfangLab request goldens, and specs/platforms/harfanglab-1.0.md.
+"""Consistency tests for the HarfangLab request goldens and specs/platforms/harfanglab-1.0.md.
 
 The request bodies under fixtures/platforms/harfanglab/ are the goldens implementations compare against.
 These tests derive each body from its rule fixture and the fixture tenant by the spec's rules (the action,
@@ -21,10 +21,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = ROOT / "specs" / "platforms" / "harfanglab-1.0.md"
-RFC = ROOT / "rfcs" / "0043-harfanglab-rule-block-corrections.md"
 PLATFORMS = ROOT / "fixtures" / "platforms"
 GOLDEN = PLATFORMS / "harfanglab"
-ADOPTION_RFC = ROOT / "rfcs" / "0042-harfanglab-sources-and-yara-ids.md"
 
 SIGMA_UPDATE = "rule-harfanglab-sigma-groups.update.api.json"
 SIGMA_CREATE = "rule-harfanglab-sigma-groups.create.api.json"
@@ -183,7 +181,7 @@ class GoldenTests(unittest.TestCase):
         golden = _golden(YARA_UPDATE)
         uuid = rule["metadata"]["uuid"]
         self.assertEqual(golden["method"], "PUT")
-        self.assertEqual(golden["path"], "/api/data/threat_intelligence/YaraFile/yara-file-a1/")  # the recorded id (RFC 0042)
+        self.assertEqual(golden["path"], "/api/data/threat_intelligence/YaraFile/yara-file-a1/")  # the recorded id
         body = golden["body"]
         self.assertEqual(list(body), YARA_MEMBERS)
         self.assertEqual(body["id"], uuid)
@@ -220,7 +218,7 @@ class GoldenTests(unittest.TestCase):
 
 
 def _source(setup: dict[str, Any], kind: str) -> str | None:
-    """RFC 0042: the source a rule of `kind` writes to, its own key, else the deprecated `source_id`."""
+    """The source a rule of `kind` writes to, its own key, else the deprecated `source_id`."""
     return setup.get(f"{kind}_source_id") or setup.get("source_id")
 
 
@@ -240,39 +238,6 @@ class SourceTests(unittest.TestCase):
     def test_the_spec_names_the_codes(self) -> None:
         for code in ("compile_missing_field", "harfanglab_source_id_deprecated"):
             self.assertIn(f"`{code}`", _read(SPEC))
-
-
-class RfcTests(unittest.TestCase):
-    def test_complete_blocks_are_the_fixtures(self) -> None:
-        text = _section(_read(RFC), "### 2. Complete block", "### 3. Minimal block")
-        blocks = [yaml.safe_load(block) for block in re.findall(r"```yaml\n(.*?)```", text, flags=re.S)]
-        sigma, yara, *alternatives = blocks
-        self.assertEqual(sigma, {"configurations": _rule("harfanglab-sigma-groups.yaml")["configurations"]})
-        self.assertEqual(yara, {"configurations": _rule("harfanglab-yara-multi-os.yaml")["configurations"]})
-        # The exclusive and alternative forms, each a part of a fixture.
-        category, strings, signature = alternatives
-        self.assertEqual(category["sigma"]["logsource"], _rule("harfanglab-sigma.yaml")["configurations"]["harfanglab"]["sigma"]["logsource"])
-        self.assertIn("category", category["sigma"]["logsource"])
-        self.assertEqual(strings["yara"]["strings"], _rule("harfanglab-yara.yaml")["configurations"]["harfanglab"]["yara"]["strings"])
-        self.assertEqual(signature["yara"]["signature"], _rule("harfanglab-yara-signature.yaml")["configurations"]["harfanglab"]["yara"]["signature"])
-
-    def test_requests_are_the_goldens(self) -> None:
-        text = _section(_read(RFC), "### 7. Request", "### 8. Tenant setup")
-        bodies = [json.loads(block) for block in re.findall(r"```json\n(.*?)```", text, flags=re.S)]
-        self.assertEqual(bodies, [_golden(SIGMA_UPDATE), _golden(SIGMA_CREATE), _golden(YARA_UPDATE)])
-
-    def test_tenant_setup_is_the_fixture(self) -> None:
-        text = _section(_read(RFC), "### 8. Tenant setup", "### 9. Deploy lifecycle")
-        (block,) = re.findall(r"```toml\n(.*?)```", text, flags=re.S)
-        self.assertEqual(tomllib.loads(block)["tenants"][0]["setup"], _setup())
-
-    def test_versions(self) -> None:
-        rfc = _read(RFC)
-        self.assertIn("[specs/platforms/harfanglab-1.0.md](../specs/platforms/harfanglab-1.0.md) 1.14", rfc)
-        self.assertIn("[specs/validation.md](../specs/validation.md) 1.41", rfc)
-        self.assertIn("[specs/platforms/index.md](../specs/platforms/index.md) 1.27", rfc)
-        self.assertIn("[specs/languages/sigma-1.0.md](../specs/languages/sigma-1.0.md) 1.4", rfc)
-        self.assertIn("\n| 1.14 |", _read(SPEC))
 
 
 class SpecTests(unittest.TestCase):
@@ -330,18 +295,27 @@ def _lookup(pages: list[dict], uuid: str, source: str, recorded: str | None = No
 
 
 class AdoptionTests(unittest.TestCase):
-    """RFC 0042: YARA files are adopted by marker; the requests and lookup cases are synthetic."""
+    """YARA files are adopted by marker; the requests and lookup cases are synthetic."""
 
-    def test_rfc_blocks_and_requests_are_the_fixtures(self) -> None:
-        rfc = _read(ADOPTION_RFC)
-        for name in ("complete-yara-signature.yaml", "minimal.yaml"):
-            self.assertIn(f"```yaml\n{_read(GOLDEN / name)}```", rfc, name)
-        for rule in ("harfanglab-sigma-groups.yaml", "harfanglab-yara-multi-os.yaml"):
-            blocks = [yaml.safe_load(b) for b in re.findall(r"```yaml\n(.*?)```", rfc, flags=re.S)]
-            self.assertIn({"configurations": _rule(rule)["configurations"]}, blocks, rule)
-        for name in ("create", "update", "disable", "delete"):
-            golden = _read(GOLDEN / f"yara-signature.{name}.api.json")
-            self.assertIn(f"```json\n{golden}```", rfc, name)
+    def test_signature_requests_send_the_block(self) -> None:
+        block = yaml.safe_load(_read(GOLDEN / "complete-yara-signature.yaml"))["configurations"]["harfanglab"]
+        for name in ("create", "update", "disable"):
+            with self.subTest(name):
+                body = _golden(f"yara-signature.{name}.api.json")["body"]
+                self.assertEqual(list(body), YARA_MEMBERS)
+                self.assertEqual(body["content"], block["yara"]["signature"])
+                self.assertEqual(body["source_id"], _setup()["yara_source_id"])
+                self.assertEqual(body["hl_status"], HL_STATUS[block["maturity"]])
+                self.assertEqual(body["rule_confidence_override"], CONFIDENCE[block["confidence"]])
+                if name != "disable":
+                    self.assertEqual(body["global_state"], GLOBAL_STATE[block["action"]])
+                    self.assertTrue(_marker(body["content"], body["id"]))
+        deleted = _golden("yara-signature.delete.api.json")
+        self.assertEqual((deleted["method"], deleted["url"]), ("DELETE", _golden("yara-signature.update.api.json")["url"]))
+
+    def test_minimal_signature_carries_a_marker(self) -> None:
+        signature = yaml.safe_load(_read(GOLDEN / "minimal.yaml"))["configurations"]["harfanglab"]["yara"]["signature"]
+        self.assertTrue(_marker(signature, "00000000-0000-4000-8003-000000000151"))
 
     def test_a_disabled_yara_body_blocks_nothing(self) -> None:
         body = _golden("yara-signature.disable.api.json")["body"]

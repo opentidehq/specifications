@@ -1,6 +1,16 @@
 # Changelog
 
-Per-spec change history. Breaking changes require a new spec file version and an RFC.
+Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
+
+## platform-harfanglab 1.42
+
+- [Constraints](specs/platforms/harfanglab-1.0.md#constraints): a block refused by the codes of 1.14 has no request body, and fails the dry run as it fails the deploy. The rule was only in RFC 0043; opentide already does this.
+
+## governance
+
+- An RFC is for a change that extends or changes the framework. A change that makes an existing spec more correct, complete or sound is a spec update, even when it is breaking ([When a change needs an RFC](GOVERNANCE.md#when-a-change-needs-an-rfc)). Before, any non-trivial or breaking change asked for one.
+- [RFC 0042](rfcs/0042-harfanglab-sources-and-yara-ids.md) and [RFC 0043](rfcs/0043-harfanglab-rule-block-corrections.md) were spec updates to HarfangLab. They are `superseded` by [platform-harfanglab](specs/platforms/harfanglab-1.0.md), which has their text. No requirement changes.
+- The RFC index lists [RFC 0041](rfcs/0041-pull-request-staging.md) as accepted, as the RFC itself says.
 
 ## validation 1.56
 
@@ -8,7 +18,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## exclusions 1.2
 
-- Exclusions say whether a platform filters rows or events, and `exclusion_adds_alerts` refuses an entry on a rule that alerts on something missing, where taking an event away could raise an alert. The optional key `false_positive` names the false positive an entry is for ([specs/exclusions.md](specs/exclusions.md#what-an-exclusion-reaches)).
+- Exclusions say whether a platform filters rows or events, and `exclusion_adds_alerts` refuses an entry unless the form of the rule shows that it can only remove alerts. Its message names the entry, the text of the rule that makes it unsafe, what would go wrong and what to do instead, in the command line and the language server. The optional key `false_positive` names the false positive an entry is for ([specs/exclusions.md](specs/exclusions.md#what-an-exclusion-reaches)).
 
 ## contracts 1.0, mir 1.0
 
@@ -28,6 +38,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - `lineage`, `decides` and `reads` are now defined, as sets of what is taken of the events of each source: that they are there, a column, or the whole row; and what it means that two traces agree on one. They are `None` only when a box reads `outside`. A row of an alert shows a `missing` column as one that is not there.
 - Which texts are times, addresses and networks is now stated: no leap second, at most nine digits of a second, no IPv6 zone, one canonical form for an address. A constant that is none is refused.
 - Errata, found by proving what an alert depends on: what the **alert's own terms** do when they fail. One that fails in `consumes`, `dedup`, `suppression` or `cap` fails the run. One that fails in `payload` is `missing`, because what an alert shows does not decide whether it is raised, which is what `decides` promises; the reference script failed the run there. One that `on_failure: drop` stops is `missing` and the alert stays, because there is no row to drop. A later run compares with what an earlier alert's terms gave then, so a key that holds the day of the run tells two days apart. Three fixtures hold what one run can show.
+- Errata: how a **`real` reads as text**. The MIR spec said the shortest decimal form, but not where an exponent starts, and the reference script followed Python (`1e+16`, `1e-05`). It is now the canonical form's writing without a trailing `.0`, and a zero is `0` whatever its sign. One fixture.
 
 ## platform-harfanglab 1.41, drift 1.24
 

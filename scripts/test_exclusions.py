@@ -90,6 +90,12 @@ class FixtureTests(unittest.TestCase):
         self.assertTrue(self._broken(name, '"rule"', '"block"'))
         self.assertTrue(self._broken(name, "2027-06-30", "2027-06-31"))
 
+    def test_a_form_taken_or_refused_wrongly_fails(self) -> None:
+        found = self._broken("forms.yaml", "comparator: greater than", "comparator: rises by")
+        self.assertTrue(any("more events than: is refused" in e for e in found), found)
+        found = self._broken("forms.yaml", "trigger: {operator: Equal,", "trigger: {operator: GreaterThan,")
+        self.assertTrue(any("exactly so many results: is taken" in e for e in found), found)
+
     def test_a_code_without_a_case_fails(self) -> None:
         with mock.patch.object(model, "declared_codes", return_value={**model.declared_codes(), "exclusion_new": "error"}):
             self.assertIn("`exclusion_new` has no case under fixtures/exclusions/cases/", model.check_exclusion_fixtures())

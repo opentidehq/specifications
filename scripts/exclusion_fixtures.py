@@ -705,35 +705,93 @@ def _names_no_false_positive(rule: dict[str, Any], entry: Any) -> bool:
     return isinstance(entry, dict) and "false_positive" in entry and entry["false_positive"] not in known
 
 
-def adds_alerts(platform: str, block: dict[str, Any], entry: dict[str, Any]) -> bool:
-    """Whether the rule alerts on something missing, so that removing an event or a row can raise an alert.
+# Keys the fixtures use that ECS defines with one value per event. An implementation reads all of ECS.
+ECS_ONE_VALUE = {"host.id", "host.name", "source.ip", "user.id", "user.name"}
+AT_LEAST = r"\s*>=?\s*\d+(?:\.\d+)?"
 
-    Read from the text, for the shapes of specs/exclusions.md#what-an-exclusion-reaches.
+
+def _only_on(entry: dict[str, Any], keys: list[str]) -> bool:
+    """Whether every condition is on a key that holds one value, so the entry takes all there is about a value."""
+    fields = {c["field"] for c in entry.get("match", [])}
+    return bool(fields) and fields <= set(keys) & ECS_ONE_VALUE
+
+
+def _joined(condition: str, comparison: str, words: str) -> bool:
+    """Whether `condition` is only `comparison`s joined by `words` and grouped by parentheses."""
+    left = re.sub(comparison, " ", condition)
+    return left != condition and re.fullmatch(rf"(?:\s|[()]|{words})*", left) is not None
+
+
+def _elastic_only_removes(block: dict[str, Any], entry: dict[str, Any]) -> bool:
+    kind = block.get("type", block.get("part", "query"))
+    if kind == "new_terms":
+        return _only_on(entry, block.get("new_terms", {}).get("fields", []))
+    if kind != "eql":
+        return kind in {"query", "threshold", "threat_match", "esql", "filters"}
+    query = re.sub(r"//[^\n]*|/\*.*?\*/", " ", re.sub(r'"""|"(?:\\.|[^"\\])*"', '""', str(block.get("query", ""))), flags=re.S)
+    if "|" in query:
+        return False
+    if re.search(r"!\s*\[|\buntil\b", query) is None:
+        return True
+    keys = re.match(r"\s*sequence\s+by\s+([\w.@]+(?:\s*,\s*[\w.@]+)*)", query)
+    return keys is not None and _only_on(entry, re.split(r"\s*,\s*", keys[1]))
+
+
+def _secops_only_removes(block: dict[str, Any], entry: dict[str, Any]) -> bool:
+    condition = str(block.get("condition", ""))
+    events = set(re.findall(r"\$(\w+)\.", str(block.get("events", ""))))
+    body = entry.get("raw") or " ".join(c["field"] for c in entry.get("match", []))
+    mine = set(re.findall(r"\$(\w+)\.", body))
+    if re.search(r"(?:!|\bnot\b)\s*\(", condition, flags=re.I) or re.search(r"[<>=]\s*[#$]|[-+*/]", condition):
+        return False
+    for negated, sigil, name, bound in re.findall(r"((?:!|\bnot\b)?)\s*([#$])(\w+)\s*((?:[<>!]?=|[<>])?)", condition, flags=re.I):
+        if name in events and name not in mine:
+            continue
+        if negated or bound not in {"", ">", ">="}:
+            return False
+        if sigil == "$" and name not in events and "match" in block:
+            outcome = re.search(rf"\${name}\s*=\s*(.+)", str(block.get("outcome", "")))
+            if outcome is None or re.fullmatch(r"(?:count|count_distinct|max)\([^()]*\)\s*", outcome[1]) is None:
+                return False
+    return True
+
+
+def adds_alerts(platform: str, block: dict[str, Any], entry: dict[str, Any]) -> bool:
+    """Whether the form of the rule leaves open that removing an event or a row raises an alert.
+
+    The table of specs/exclusions.md#what-an-exclusion-reaches: what it does not name is refused.
     """
     trigger = block.get("trigger") or {}
     if platform == "elastic":
-        query = re.sub(r'"(?:\\.|[^"\\])*"', '""', str(block.get("query", "")))
-        return block.get("part") == "eql" and re.search(r"!\s*\[|\buntil\s*\[", query) is not None
-    if platform == "sentinel":
-        return trigger.get("operator", "GreaterThan") != "GreaterThan"
-    if platform == "splunk":
-        return trigger.get("comparator", "greater than") != "greater than"
-    if platform == "exabeam":
-        return any((s.get("threshold") or {}).get("operator") == "less_than" for s in block.get("sequences", []))
-    if platform == "graylog":
-        condition = (block.get("aggregation") or {}).get("condition", "")
-        return re.search(r"<|==|\bNOT\b", condition) is not None
-    if platform == "datadog":
-        conditions = [str(c.get("condition", "")) for c in block.get("cases", [])]
-        return any(re.search(r"<|[<>]=?\s*[a-z]", c) for c in conditions)
+        return not _elastic_only_removes(block, entry)
     if platform == "google_secops":
-        condition = str(block.get("condition", ""))
-        body = entry.get("raw") or " ".join(c["field"] for c in entry.get("match", []))
-        events = set(re.findall(r"\$(\w+)\.", str(block.get("events", ""))))
-        for name in set(re.findall(r"\$(\w+)\.", body)):
-            if re.search(rf"![\s(]*[$#]{name}\b|#{name}\s*(?:<|=|!=)", condition):
-                return True
-        return any(name not in events for name in re.findall(r"\$(\w+)\s*(?:<|=|!=)", condition))
+        return not _secops_only_removes(block, entry)
+    if platform == "sentinel":
+        nrt = (block.get("scheduling") or {}).get("nrt") is True
+        return not nrt and trigger.get("operator", "GreaterThan") != "GreaterThan"
+    if platform == "splunk":
+        when = trigger.get("when", trigger.get("condition", "always"))
+        if when == "always" and not trigger.get("comparator"):
+            return False
+        return when == "custom" or "custom_condition" in trigger or trigger.get("comparator") != "greater than"
+    if platform == "exabeam":
+        thresholds = [s["threshold"] for s in block.get("sequences", []) if s.get("threshold")]
+        return any(
+            t["function"] != "value" and (t["function"] not in {"count", "unique_count", "max"} or t["operator"] != "more_than")
+            for t in thresholds
+        )
+    if platform == "graylog":
+        condition = (block.get("aggregation") or {}).get("condition")
+        return condition is not None and not _joined(condition, rf"\b(?:count|card|max)\([^()]*\){AT_LEAST}", "AND|OR")
+    if platform == "datadog":
+        detection = block.get("detection") or {}
+        method = detection.get("method", "threshold")
+        if method == "third_party":
+            return False
+        if method not in {"threshold", "sequence"} or any("sum" in q for q in block.get("queries", [])):
+            return True
+        conditions = [str(c.get("condition", "")) for c in block.get("cases", []) + detection.get("steps", [])]
+        return not all(_joined(c, rf"\b[a-z][a-z0-9_]*{AT_LEAST}", r"&&|\|\||THEN") for c in conditions)
     return False
 
 
@@ -898,8 +956,28 @@ def request_errors(path: Path) -> list[str]:
     return errors + ([] if doc["request"] == want else [f"requests/{path.name}: request differs, expected:\n{want}"])
 
 
+def form_errors(path: Path) -> list[str]:
+    """Each rule form is taken or refused, and a refusal names text of the rule and advice the spec has."""
+    section = (ROOT / "specs" / "exclusions.md").read_text(encoding="utf-8").split("#### What the finding says")[1]
+    advice = set(re.findall(r"^\| `(\w+)` \|", section.split("\n### ")[0], flags=re.M))
+    errors, used = [], set()
+    for form in yaml.safe_load(path.read_text(encoding="utf-8"))["forms"]:
+        where = f"{path.name}: {form['platform']}: {form['name']}"
+        refused = adds_alerts(form["platform"], form["block"], {"match": [{"field": form["field"], "is": "x"}]})
+        if refused != ("instead" in form):
+            errors.append(f"{where}: is {'refused' if refused else 'taken'}")
+        if "instead" in form:
+            used.add(form["instead"])
+            if form["names"] not in yaml.safe_dump(form["block"], width=10**6).replace("'", ""):
+                errors.append(f"{where}: `names` is not text of the rule")
+    if used != advice:
+        errors.append(f"{path.name}: advice without a form, or a form without advice: {sorted(used ^ advice)}")
+    return errors
+
+
 def check_exclusion_fixtures() -> list[str]:
     errors: list[str] = []
+    errors.extend(form_errors(FIXTURES / "forms.yaml"))
     for platform in sorted(name for name, mode in MODES.items() if mode == "native"):
         requests = sorted((FIXTURES / "requests").glob(f"{platform}-*.json"))
         if not requests:
