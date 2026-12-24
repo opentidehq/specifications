@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## platform-harfanglab 1.43
+
+- [Overrides](specs/platforms/harfanglab-1.0.md#action-maturity-and-confidence) ([opentidehq/opentide#4671](https://github.com/opentidehq/opentide/issues/4671)): a create with `null` overrides, assumed until now, is recorded on a tenant. No requirement changes.
+
 ## platform-carbon-black-cloud 1.14
 
 - **Breaking**, [Reports of the same title](specs/platforms/carbon-black-cloud-1.0.md#reports-of-the-same-title) ([opentidehq/opentide#4653](https://github.com/opentidehq/opentide/issues/4653)): a deploy never replaces or deletes a watchlist report that has the rule's title but not its IOC. It creates the rule's own report beside it and warns `carbon_black_report_name_shared`. To do: when a rule replaces a report made by hand, delete that report in the console, or both alert.
