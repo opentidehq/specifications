@@ -2,6 +2,13 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## deployment-state 1.56, platform-harfanglab 1.47, platform-carbon-black-cloud 1.17
+
+- Errata, HarfangLab ([opentidehq/opentide#4851](https://github.com/opentidehq/opentide/issues/4851), [opentidehq/opentide#4852](https://github.com/opentidehq/opentide/issues/4852)): when a pull request turns a rule from `sigma` to `yara`, the inflight id record keeps the Sigma rule's address under `duplicates`, so the staging cleanup deletes that rule. Before, nothing named it, and it ran on staging after the pull request closed. A rule turned from `yara` to `sigma` and back takes its own file back, where every deploy failed on the file's name ([specs/deployment-state.md](specs/deployment-state.md#inflight-id-record), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-files)). Nothing to do. A Sigma rule an earlier version left on staging is deleted by hand.
+- Erratum ([opentidehq/opentide#4895](https://github.com/opentidehq/opentide/issues/4895)): a pull request never deletes a rule it found by its marker to create it again on a tenant that production uses, whatever id the shard binds. A pull request whose own CrowdStrike copy was gone deleted production's rule ([specs/deployment-state.md](specs/deployment-state.md#deploy-decisions)). Nothing to do.
+- Erratum, HarfangLab ([opentidehq/opentide#4894](https://github.com/opentidehq/opentide/issues/4894)): the check for a rule of the other kind runs after a retirement too. A rule turned from `sigma` to `yara` and retired in one merge left its Sigma rule running, and nothing said so ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#a-rule-of-the-other-kind-left-on-the-tenant)). Delete the rule that the warning names.
+- Erratum, Carbon Black Cloud ([opentidehq/opentide#4853](https://github.com/opentidehq/opentide/issues/4853)): a report create with no clear answer fails with a message that names the report it may have left ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md)). If the console shows a second report of the title on no watchlist, delete it.
+
 ## deployment-state 1.55, platform-sysdig 1.37
 
 - [Renames while no shard binds the rule](specs/platforms/sysdig-1.1.md#replacement) ([opentidehq/opentide#4883](https://github.com/opentidehq/opentide/issues/4883)): a Sysdig rename to a rule found by its marker records no `replaces`, since either rule may be production's. A pull request that renamed a rule away, back and away again had deleted production's rule. Both rules can run until `staging_cleanup`.
