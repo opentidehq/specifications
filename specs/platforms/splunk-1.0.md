@@ -1,6 +1,6 @@
 ---
 spec: platform-splunk
-version: "1.15"
+version: "1.16"
 schema_id: platform::splunk::1.0
 status: normative
 supersedes: null
@@ -253,7 +253,17 @@ Only `DISABLEMENT` sends `disabled`. A saved search that another strategy deploy
 
 Recorded on Splunk Enterprise 10.6.1.1 ([opentide#3840](https://github.com/opentidehq/opentide/pull/3840), [opentide#3847](https://github.com/opentidehq/opentide/pull/3847)).
 
-**A saved search that is another rule's.** A delete goes by the rule's name, so it reads the saved search first and looks at the last line of its `description` that is not blank. One that says `opentide rule <uuid>` for another rule MUST NOT be deleted: it is that rule's, such as the rule that took the name in the same push. One with no such line is deleted where the block's own status routes the rule, since it may predate the line, and MUST NOT be deleted on a tenant only the promoted status reaches ([deployment](../deployment.md#retiring-deleted-rules)), where the rule may never have been. A saved search left counts as not there: the row is `skipped`, its reason naming the saved search and why it was left, and it is logged as `splunk_saved_search_not_the_rules`, a warning when it has no such line. The rename cleanup runs all the same ([opentidehq/opentide#4709](https://github.com/opentidehq/opentide/issues/4709)).
+**A saved search that is not the rule's.** A write and a delete go by the rule's name, so each reads the saved search first and looks at the last line of its `description` that is not blank:
+
+| Last line | A write | A delete |
+|-----------|---------|----------|
+| `opentide rule <uuid>` of this rule | Updates it | Deletes it |
+| `opentide rule <uuid>` of another rule | Replaces it: that rule left the name in the same push | MUST NOT delete it: it is that rule's, such as the rule that took the name |
+| Anything else, or no description | MUST NOT write it: the rule fails with `splunk_saved_search_name_taken` (error), and nothing is written | MUST NOT delete it |
+
+A `<uuid>` that is not a UUID names no rule. A saved search of the third row is taken for a person's. The create MUST send the `description`, so that a saved search whose first update failed is still the rule's. Two kinds that opentide wrote lack the line: those deployed by 0.28.1 or earlier, and those whose first update failed under 1.0.0 to 1.4.1, whose create did not send it. They are handed over by adding the line in Splunk. The message names the saved search and the line ([opentidehq/opentide#4653](https://github.com/opentidehq/opentide/issues/4653)).
+
+A saved search a delete left counts as not there: the row is `skipped`, its reason naming the saved search and why it was left, and it is logged as `splunk_saved_search_not_the_rules`, a warning when it has no such line. The rename cleanup runs all the same ([opentidehq/opentide#4709](https://github.com/opentidehq/opentide/issues/4709)).
 
 **A saved search that is not there.** Splunk's own answer for a saved search it does not hold is HTTP 404 with the message `Could not find object id=<name>`. Only that answer is "not there": a read gives none, a `DELETION` of it sends no `DELETE` (a `DELETE` answered the same way counts as done) and is `skipped` ("already gone from the tenant", [deployment](../deployment.md)), unless the rename cleanup deleted a copy, which is a delete. Any other 404 is the route: a wrong `app` answers `Action forbidden.`, a wrong path `Not Found`. The rule fails, and drift reports the tenant `not_reached` (`tenant route not found (HTTP 404)`). Any other failed answer to a delete's read or `DELETE` fails the rule and deletes nothing ([opentide#3857](https://github.com/opentidehq/opentide/pull/3857)).
 
@@ -291,7 +301,7 @@ A rule's `query` may call search macros (`` `name` ``, `` `name(a, b)` ``). The 
 
 How [drift](../drift.md) reads a rule back. It only reads.
 
-- **Endpoint.** `GET saved/searches/<name>`. For a rule expected absent, the saved searches whose description carries the rule's UUID are listed: any of them is `lingering`. When a deploy verifies its own delete, a saved search that run left and reported (`deployment_state_shard_kept`, `splunk_renamed_search_kept`) is not counted ([deployment](../deployment.md#deploy-verification) 1.22).
+- **Endpoint.** `GET saved/searches/<name>`. A saved search whose last line does not name this rule ([deploy](#deploy)) is not the rule's: the rule is `missing`, and nothing of the saved search is compared or written back. For a rule expected absent, the saved searches whose description carries the rule's UUID are listed: any of them is `lingering`. When a deploy verifies its own delete, a saved search that run left and reported (`deployment_state_shard_kept`, `splunk_renamed_search_kept`) is not counted ([deployment](../deployment.md#deploy-verification) 1.22).
 - **Verdict.** `SavedSearch::unchanged`, on the dry run's settings.
 - **Answer.** Booleans are compared as `1`/`0`. Splunk stores some words sent to a text setting as a boolean: `t`, `T`, `true`, `True`, `TRUE`, `yes`, `Yes`, `YES` as `1`, and `f`, `F`, `false`, `False`, `FALSE`, `no`, `No`, `NO` as `0`. A held `1` or `0` equals a sent word only in that set; any other text (`y`, `on`, `off`, `n`, a word with spaces) is kept as sent and compared as text (recorded on 10.6.1.1, [opentide#3859](https://github.com/opentidehq/opentide/pull/3859)). In `current` scheduling, the send-time minute and hour of `cron_schedule` match any value. `action.*` is redacted.
 - **Omitted settings.** Every setting the compile can emit has a default for when the block omits it ([opentide#3610](https://github.com/opentidehq/opentide/issues/3610)). A setting the tenant holds at another non-empty value is `drifted` and the update restores the default. A setting the tenant holds empty, or does not answer at all, is left as it is. The defaults:
@@ -374,3 +384,4 @@ Fixtures: [fixtures/platforms/splunk.yaml](../../fixtures/platforms/splunk.yaml)
 | 1.13 | 2026-12-24 | Erratum, [pull-request staging](#pull-request-staging) ([opentidehq/opentide#4694](https://github.com/opentidehq/opentide/issues/4694)): on a `PREVIEW`-only tenant a change the record marks merged does not hold a later change's rename back. Before, a rule staged by a merged pull request was never staged under a new name. |
 | 1.14 | 2026-12-24 | Erratum, [deploy](#deploy) ([opentidehq/opentide#4709](https://github.com/opentidehq/opentide/issues/4709)): a delete never removes a saved search under the rule's name that carries another rule's marker, nor an unmarked one on a tenant only the promoted status reaches. |
 | 1.15 | 2026-12-24 | Errata. [Real-time searches](#real-time-searches) ([opentidehq/opentide#4701](https://github.com/opentidehq/opentide/issues/4701)): a `Real Time` block sends `is_scheduled = 1` and a cron, without which Splunk never starts the search, and its `lookback` is the real-time window (`rt-60m`), where the relative time sent before was refused by Splunk; `splunk_real_time_bounds` (warning) for a `Real Time` block with an ordinary time, which never runs. [Frequencies](#frequencies) ([opentidehq/opentide#4689](https://github.com/opentidehq/opentide/issues/4689)): `splunk_frequency` (error) for a frequency Splunk refuses, `splunk_frequency_uneven` (warning) for one that does not run every `frequency`. Measured on Splunk Enterprise 10.9.0.3. |
+| 1.16 | 2026-12-24 | **Breaking.** [Deploy](#deploy) ([opentidehq/opentide#4653](https://github.com/opentidehq/opentide/issues/4653)): a saved search of the rule's name with no `opentide rule` line is a person's. A write fails with `splunk_saved_search_name_taken`, and a delete leaves it on every tenant; before, both took it for the rule's. The create sends the `description`. [Drift](#drift-read-back) reports the rule `missing` instead of comparing it with that saved search. |
