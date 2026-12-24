@@ -33,7 +33,7 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 - `yara.signature`, and the rule the decomposed form assembles, MUST be checked against the [YARA language](../languages/yara-1.0.md) under the [HarfangLab profile](#yara-profile). Its errors fail static validation; its warnings do not.
 - `action` SHOULD be `Alert`, `Alert & Block`, or `Alert, Block & Quarantine`. Any other string deploys as `alert` and is the [advisory](#advisories) `harfanglab_unknown_setting`.
 - `maturity` SHOULD be `Stable`, `Testing`, or `Experimental`. Any other string deploys as `experimental` and is the same advisory.
-- `confidence` SHOULD be `Weak`, `Moderate`, or `Strong`. Any other string deploys as `moderate` and is the same advisory.
+- `confidence` SHOULD be `Weak`, `Moderate`, or `Strong`. An empty string counts as left out. Any other string deploys as `moderate` and is the same advisory.
 - Legacy external-id keys are invalid. `rule_id_bundle`, `rule_id`, and `rule_id::<tenant>` fail `external_id_in_rule`. Migration removes them as `external_id_unused`; HarfangLab addresses a Sigma rule by `metadata.uuid` and a YARA file by the [id in deployment state](#yara-files).
 
 ## Definition
@@ -459,7 +459,7 @@ Every non-private rule of a `signature` SHOULD set meta `context`. A missing `co
 | Code | Condition |
 |------|-----------|
 | `harfanglab_rule_name_duplicate` | Two Tide rules of the workspace whose HarfangLab blocks are of the same kind, both `sigma` or both `yara`, have the same `name`, compared exactly as written (no trimming, no case folding). HarfangLab lets two rules of one kind share a name, so both live on a tenant and nothing tells them apart; the exception seen is two YARA files of one source, where a 6.3.25 tenant refuses the second create with HTTP `400` ([YARA files](#yara-files), "Id"), so the later rule fails to deploy. Rules of different kinds do not count: a Sigma rule and a YARA file named alike are [another case](#a-rule-of-the-other-kind-left-on-the-tenant). Reported on the later rule in index order, the order of [`duplicate_id`](../validation.md#codes), at `name`, naming the earlier rule's path. Computed over the workspace index in every scope, so a scoped run reports a rule whose namesake lies outside the scope ([opentidehq/opentide#4224](https://github.com/opentidehq/opentide/issues/4224)). |
-| `harfanglab_unknown_setting` | `action`, `maturity`, or `confidence` is a string that is none of its words, compared exactly (no trimming, no case folding): `action: Block` deploys as `alert`. The message names the value, the words, and what deploys. Reported at the key, once for each. A key left out or `null` earns none, and a value that is not a string is a type error. |
+| `harfanglab_unknown_setting` | `action`, `maturity`, or `confidence` is a string that is none of its words, compared exactly (no trimming, no case folding): `action: Block` deploys as `alert`. The message names the value, the words, and what deploys. Reported at the key, once for each. A key left out or `null` earns none, nor does an empty `confidence`, which deploy [reads as one left out](#action-maturity-and-confidence); a value that is not a string is a type error. |
 | `harfanglab_block_not_stable` | `action` is `Alert & Block` or `Alert, Block & Quarantine`, and `maturity` is not `Stable` (the default `Experimental` included). HarfangLab blocks and quarantines only with a stable rule, so the rule only alerts. Reported at `configurations.harfanglab.action`. |
 
 ### Tenant setup
