@@ -33,7 +33,7 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 - `yara.signature`, and the rule the decomposed form assembles, MUST be checked against the [YARA language](../languages/yara-1.0.md) under the [HarfangLab profile](#yara-profile). Its errors fail static validation; its warnings do not.
 - `action` SHOULD be `Alert`, `Alert & Block`, or `Alert, Block & Quarantine`. Any other string deploys as `alert` and is the [advisory](#advisories) `harfanglab_unknown_setting`.
 - `maturity` SHOULD be `Stable`, `Testing`, or `Experimental`. Any other string deploys as `experimental` and is the same advisory.
-- `confidence` SHOULD be `Weak`, `Moderate`, or `Strong`. An empty string counts as left out. Any other string deploys as `moderate` and is the same advisory.
+- `confidence` SHOULD be `Weak`, `Moderate`, or `Strong`. Any other string deploys as `moderate` and is the same advisory, except the empty string, which counts as left out.
 - Legacy external-id keys are invalid. `rule_id_bundle`, `rule_id`, and `rule_id::<tenant>` fail `external_id_in_rule`. Migration removes them as `external_id_unused`; HarfangLab addresses a Sigma rule by `metadata.uuid` and a YARA file by the [id in deployment state](#yara-files).
 
 ## Definition

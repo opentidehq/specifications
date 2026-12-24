@@ -1,0 +1,11 @@
+{
+  "method": "POST",
+  "path": "/graphql",
+  "body": {
+    "operationName": "CloudEventRule",
+    "query": "query CloudEventRule($id: ID!) {\n  cloudEventRule(id: $id) {\n    id\n    name\n    description\n    severity\n    enabled\n    builtin\n    deletedAt\n    generateIssues\n    generateFindings\n    cloudProviders\n    targetEventNames\n    filters\n    tags {\n      key\n      value\n    }\n    project {\n      id\n    }\n    params {\n      ... on WorkloadRuntimeRuleParams {\n        workloadRuntimeRuleEngineParams {\n          operatingSystem\n          actorConditions\n          eventConditions\n        }\n      }\n    }\n  }\n}",
+    "variables": {
+      "id": "5f2a9c1e-7b3d-4e8a-9c61-0d4b2e7f8a13"
+    }
+  }
+}

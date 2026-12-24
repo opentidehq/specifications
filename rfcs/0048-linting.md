@@ -12,7 +12,7 @@
 
 opentide gets one design for all of its lints: five levels, eight groups, conditions in `lint.toml`, a comment that accepts one finding with a reason, and a documentation page per lint. The lists of lints become data.
 
-On top of it come 17 lints that public rules show a need for. The most useful ones find rules that deploy without an error and can never alert.
+On top of it come 16 lints that public rules show a need for. The most useful ones find rules that deploy without an error and can never alert.
 
 The normative text is [specs/linting.md](../specs/linting.md). The companion page, with more examples from public rules, is [What else could opentide lint?](https://claude.ai/artifact/T6RjHzBwS5gw9PptBAzwyr).
 
@@ -35,7 +35,7 @@ Eight proposals add lints at once. Without one design, each would bring its own 
 | Spec | Change |
 |---|---|
 | [specs/linting.md](../specs/linting.md) (new, draft) | Levels, groups, the file, conditions, allow comments, pages |
-| [lints/](../lints) (new) | The catalogue of 96 lints and 17 pages |
+| [lints/](../lints) (new) | The catalogue of 91 lints and 16 pages |
 | `specs/configuration.md` | On acceptance: `lint.toml` in the table of files |
 | `specs/validation.md` | On acceptance: the level `advisory`, which `--strict` does not fail on, beside error, warning and info; the `lint_*` codes; and a pointer for the platform advisories |
 | `specs/backtest.md` | On acceptance: its conditions and path patterns are those of `specs/linting.md`, read by the same code |
@@ -75,12 +75,11 @@ The pages in [lints/pages/](../lints/pages) define each: why, how it is found, t
 | [`test_always_true`](../lints/pages/test_always_true.toml) | `warning` | A test holds for every event that has the field. | Sigma: 1 of 3,779, read 1, real 1 |
 | [`window_past_lookback`](../lints/pages/window_past_lookback.toml) | `warning` | The query asks for more time than the rule's schedule lets it read. | Sentinel: 39 of 2,567, read 39, real 39 |
 | [`query_dead_branch`](../lints/pages/query_dead_branch.toml) | `info` | A branch, list value or search never changes the result. | Sentinel: not counted, read 1, real 1 |
-| [`join_drops_rows`](../lints/pages/join_drops_rows.toml) | `info` | A join keeps one left row per key, and the left side can hold several. | Sentinel: 71 of 2,567, read 20, real 8 |
+| [`join_drops_rows`](../lints/pages/join_drops_rows.toml) | `info` | A join keeps one left row per key, and the left side can hold several. | Sentinel: 71 of 2,567, read 20, real 8. Hunting queries: 81 of 1,382, read 15, real 7 |
 | [`name_unused`](../lints/pages/name_unused.toml) | `info` | The query defines a name that nothing reads. | Sentinel: 32 of 2,567, read 20, real 20 |
 
 | Performance | Level | Finds | On public rules |
 |---|---|---|---|
-| [`filter_late`](../lints/pages/filter_late.toml) | `advisory` | A filter comes after work it could have reduced. | Sentinel: 42 of 2,567. Splunk: 345 of 2,261, not read |
 | [`query_slow_measured`](../lints/pages/query_slow_measured.toml) | `advisory` | The platform measured a run longer than the budget. | Not measured |
 | [`result_recomputed`](../lints/pages/result_recomputed.toml) | `advisory` | The same part of the query is computed more than once. | Sentinel: 196 of 2,567, read 20, real 16 |
 | [`case_folded_compare`](../lints/pages/case_folded_compare.toml) | `info` | A column is lower-cased only to compare it. | Sentinel: 26 of 2,567, read 20, real 20 |
@@ -92,15 +91,15 @@ The pages in [lints/pages/](../lints/pages) define each: why, how it is found, t
 
 | Triage | Level | Finds | On public rules |
 |---|---|---|---|
-| [`entities_missing`](../lints/pages/entities_missing.toml) | `advisory` | The alert names no user, host or address. | Sentinel: 234 of 2,567 |
-| [`false_positives_empty`](../lints/pages/false_positives_empty.toml) | `info` | The rule says nothing about its false alarms. | Sigma: 1,953 of 3,779. Elastic: 1,259 of 2,349 |
+| [`entities_missing`](../lints/pages/entities_missing.toml) | `advisory` | The alert names no user, host or address, and the query returns one. | Sentinel: 234 of 2,567, read 20, real 13 |
+| [`false_positives_empty`](../lints/pages/false_positives_empty.toml) | `info` | The rule says nothing about its false alarms. | Sigma: 1,953 of 3,779. Elastic: 1,259 of 2,349. It stays at `info`, because it speaks about half of all rules. A team raises it where it matters, such as on critical rules |
 
 | Hygiene | Level | Finds | On public rules |
 |---|---|---|---|
 | [`query_copied`](../lints/pages/query_copied.toml) | `warning` | Two rules on one platform run the same query. | Sentinel and Splunk: 33 of 4,828, read 33, real 33 |
 | [`technique_removed`](../lints/pages/technique_removed.toml) | `advisory` | The rule names an ATT&CK technique that has been removed. | Sentinel: 134 of 2,214. Splunk: 157 of 2,238 |
 
-"Read" counts the findings that were read, and "real" those worth acting on. The counts come from text searches over public rules in December 2026: 2,567 Sentinel, 2,261 Splunk, 2,349 Elastic and 3,779 Sigma. Claude judged the samples from the rule text alone, and nothing ran on a tenant. Built on the MIR, the numbers will move, so each lint MUST be measured again on the same corpora before it ships, and starts at `info` if it misses the bar.
+"Read" counts the findings that were read, and "real" those worth acting on. The counts come from text searches over public rules in December 2026: 2,567 Sentinel, 2,261 Splunk, 2,349 Elastic and 3,779 Sigma. Claude judged the samples from the rule text alone, and nothing ran on a tenant. Built on the MIR, the numbers will move, so each lint MUST be measured again on the same corpora before it ships. A `warning` that was right in fewer than 80% of the findings read starts at `info`, and a lint that was right in fewer than half does not ship. `join_drops_rows` is below that today, at 15 of 35. Two causes explain 16 of its 20 misses, and the MIR can tell both apart: the left side already had one row per key, or only the keys were read after the join.
 
 **How they fit the lints that exist:**
 
@@ -108,13 +107,15 @@ The pages in [lints/pages/](../lints/pages) define each: why, how it is found, t
 - `baseline_includes_row` (RFC 0040) also covers a set of known values, not only a mean and deviation. With a set no alert is possible. With a mean, the finding names the smallest group in which one is.
 - `window_past_lookback` is about time a query asks for and never gets. RFC 0040's `time_never_read` is about hours that no run asks for.
 - `query_never_matches` is an `error`, as RFC 0044 proposes.
-- `filter_late` replaces `kql_where_not_first`, and `entities_missing` replaces `microsoft_defender_no_entities`. Both become `advisory`, because the rule works.
+- `entities_missing` replaces `microsoft_defender_no_entities` and becomes `advisory`, because the rule works.
+- `kql_where_not_first` is retired. Of 20 findings read, one was worth changing, and in four the fix would have changed the result: a filter after `summarize arg_max(...)` asks about the newest row ([opentidehq/opentide#4891](https://github.com/opentidehq/opentide/issues/4891)).
+- `eql_case_sensitive` goes from `warning` to `info`. RFC 0044 read 20 findings of the same kind, and four were worth a change.
 
-- **One mistake, one finding.** Where two lints see the same mistake, the catalogue's `yields_to` says which one is silent. The platform's own code wins over a general one: `spl_dataset_not_declared` over `logsource_undeclared`, `eql_case_sensitive` over `letter_case_exact`.
+- **One mistake, one finding.** Where two lints see the same mistake, the catalogue's `yields_to` says which one is silent. The platform's own code wins over a general one: `spl_dataset_not_declared` over `logsource_undeclared`.
 
 **A lint that cannot run says so.** Until a language lowers, `lint --json` lists its MIR lints under `skipped`, with the number of blocks. Silence is never shown as a pass.
 
-**Built once.** Eleven of the 17 read only the MIR, so they work for a language as soon as it lowers. Five read the rule file or the syntax tree and need no MIR: `technique_removed`, `query_copied`, `entities_missing`, `false_positives_empty` and `name_unused`. `query_slow_measured` reads what a tenant reports.
+**Built once.** Eleven of the 16 read the MIR, so they work for a language as soon as it lowers. Four read the rule file or the syntax tree and need no MIR: `technique_removed`, `query_copied`, `false_positives_empty` and `name_unused`. `query_slow_measured` reads what a tenant reports.
 
 ### 5. What is left out
 
@@ -125,6 +126,7 @@ The pages in [lints/pages/](../lints/pages) define each: why, how it is found, t
 | SPL's `sort` limit of 10,000 rows | 28 rules. In the 12 read, the rows are grouped or few. |
 | A sort at the end of a query | 111 rules. Wasted work that nobody would notice. |
 | A tactic that does not fit its technique | 177 rules, 162 of them only because ATT&CK split a tactic. |
+| A filter that could stand earlier | 42 Sentinel rules, 20 read, one worth changing. The rest follow an `extend`, a `project` or a `union`. Of Splunk's 345 text matches, 22 were read and none could move: the filter reads the column computed before it. |
 | Title wording | Taste. A team can set a filename pattern. |
 
 ### 6. What Verus proves
@@ -149,7 +151,7 @@ The settings and the arithmetic need no MIR, so they are built and proved first.
 | `split` | Every finding is either reported or allowed. An allowed one has a comment with its code, its line and a reason |
 | `schedule_gap` | No finding: every span of events is seen whole by some run. A finding: two events exist that no run sees together |
 | `covered`, `always_true` | Dropping a covered value never changes the test. A test reported as always true holds for every text |
-| `baseline_includes_row`, `window_past_lookback`, `result_recomputed`, `filter_late`, `query_copied` | Section 6.2 |
+| `baseline_includes_row`, `window_past_lookback`, `result_recomputed`, `query_copied` | Section 6.2 |
 
 #### 6.1 Settings, comments and the schedule
 
@@ -250,10 +252,6 @@ pub proof fn stored_once(m: Module, plan: Name)
     requires well_formed(m), engine_free(m, plan), reads_no_param(m, plan),
     ensures forall|t: Trace, e: Env| admits(m, e) && admits(with_once(m, plan), e)
         ==> meaning(m, t, e) == meaning(with_once(m, plan), t, e);
-/// Nor does the filter, moved below its input.
-pub proof fn moved_down(m: Module, f: Place)
-    requires well_formed(m), movable(m, f),
-    ensures forall|t: Trace, e: Env| admits(m, e) && admits(moved(m, f), e) ==> meaning(m, t, e) == meaning(moved(m, f), t, e);
 
 /// Two rules with the same query and trigger. Schedules may differ, so the claim is about one run.
 pub fn same_query(a: &Module, b: &Module) -> (r: bool)
@@ -266,7 +264,6 @@ pub fn same_query(a: &Module, b: &Module) -> (r: bool)
 - `From` is for `x > mean + k * deviation` with a constant k above zero. The number is the smallest n with (n - 1)² > k²n for a sample deviation, and with n - 1 > k² for a population one.
 - `asked_from` is the lower bound on `$time` that the filter sets in that run. A range inside an `any` counts by its latest start.
 - `engine_free` holds when the plan, through every `ref`, has no box and nothing the engine picks. Two reads may differ there on purpose. An open value is one answer for the whole module, so it does no harm.
-- `movable` holds when every column the filter reads passes the node unchanged, nothing in the filter can fail the run or asks a box, the input is engine-free, and the node neither counts nor limits rows across the filter's cut. A `map` that sets a column again, as in `x = lower(x)`, does not pass it unchanged.
 - `same_query` is false for a module with a pick or a box. `query_copied` may still report such a pair, and then claims only that the texts are the same.
 - `query_never_matches` is stated in RFC 0044, section 6. `join_drops_rows`, `case_folded_compare` and `query_dead_branch` get theorems of the same form: a second left row with one key exists on some trace, the two comparisons agree on every ASCII text, and dropping the branch changes no row.
 - A contract that only says "if reported, then" is met by a function that reports nothing. Each of those MUST also have a fixture on which it reports.
@@ -298,7 +295,7 @@ Steps 1 to 3 wait for nothing else. Step 4 follows the crates `opentide-semantic
 
 ## Drawbacks
 
-- Ninety-six codes, each with a level, is a lot to know. Groups and defaults are there so that most teams never open the file.
+- Ninety-one codes, each with a level, is a lot to know. Groups and defaults are there so that most teams never open the file.
 - A finding can be accepted with a poor reason. The reason is in the diff, where a reviewer sees it.
 - Proving the lints on the MIR costs more than writing them, and holds only as far as the lowering is right.
 
@@ -313,7 +310,6 @@ Steps 1 to 3 wait for nothing else. Step 4 follows the crates `opentide-semantic
 ## Unresolved questions
 
 1. Which default delay should `schedule_gap` assume for a source that declares none? This RFC says zero, which misses real gaps and invents none.
-2. Should `false_positives_empty` be `advisory` on High and Critical rules by default? More than half of public rules would get it.
 
 ## References
 
