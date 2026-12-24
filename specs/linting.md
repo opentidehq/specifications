@@ -12,7 +12,7 @@ supersedes: null
 
 A lint is a finding about an object that is valid and still worth a second look: a rule that can never alert, a filter in the wrong place, a removed ATT&CK technique. This spec says what every lint has in common: a group, a default level, the file a team changes levels with (`.opentide/configurations/lint.toml`), the comment that accepts one finding, and the documentation page each lint must have.
 
-The lints are data. [lints/catalogue.toml](../lints/catalogue.toml) lists 96 lints with their group and level, and [lints/pages/](../lints/pages) holds the 17 pages of the lints that [RFC 0048](../rfcs/0048-linting.md) adds. What a lint finds is defined by the RFC or spec its catalogue entry names. Every other RFC that adds lints adds their entries and pages when it is accepted.
+The lints are data. [lints/catalogue.toml](../lints/catalogue.toml) lists 98 lints with their group and level, and [lints/pages/](../lints/pages) holds the 17 pages of the lints that [RFC 0048](../rfcs/0048-linting.md) adds. What a lint finds is defined by the RFC or spec its catalogue entry names. Every other RFC that adds lints adds their entries and pages when it is accepted.
 
 This spec is a draft, and so is RFC 0048. opentide does not implement it yet.
 

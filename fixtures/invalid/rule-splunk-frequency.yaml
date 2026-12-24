@@ -1,0 +1,26 @@
+# Expected code: splunk_frequency
+# 90 minutes: Splunk refuses the cron `*/90 * * * *`.
+name: Splunk invalid block (rule-splunk-frequency.yaml)
+metadata:
+  uuid: 4f0d2a5e-6f1b-4c1e-9a57-1d0c3f5b7b01
+  schema: rule::1.0
+  version: 1
+  created: "2026-12-24"
+  modified: "2026-12-24"
+  tlp: clear
+description: |
+  Invalid Splunk block fixture.
+response:
+  alert_severity: Medium
+configurations:
+  splunk:
+    enabled: true
+    schema: platform::splunk::1.0
+    status: STAGING
+    query: |
+      index=main sourcetype=auth action=failure
+    scheduling:
+      schedule:
+        frequency: 90m
+      timerange:
+        lookback: 90m

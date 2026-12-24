@@ -2,6 +2,24 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## deployment-state 1.50
+
+- Erratum, [Inflight id record](specs/deployment-state.md#inflight-id-record) ([opentidehq/opentide#4702](https://github.com/opentidehq/opentide/issues/4702)): a run that persists state takes back a Sysdig rule its own rule's record lists under `displaced`, with or without the marker, and `staging_cleanup` keeps the entry while the tip deploys its name and kind. Before, a push that took a merged rename back failed `sysdig_rule_name_taken` until the next cleanup.
+
+## platform-sysdig 1.35
+
+- Erratum, the same: [What is adopted](specs/platforms/sysdig-1.1.md#pull-request-staging) names the `displaced` entry.
+
+## platform-splunk 1.15
+
+- Erratum ([opentidehq/opentide#4701](https://github.com/opentidehq/opentide/issues/4701)): a `scheduling.type: Real Time` block sends `is_scheduled = 1` and a cron, without which Splunk never starts the search, and its `lookback` is the [real-time window](specs/platforms/splunk-1.0.md#real-time-searches).
+- [Frequencies](specs/platforms/splunk-1.0.md#frequencies) ([opentidehq/opentide#4689](https://github.com/opentidehq/opentide/issues/4689)): `splunk_frequency` refuses a `frequency` Splunk refuses (`90m`, `30h`, `31d`), and `splunk_frequency_uneven` warns about one that does not run every `frequency` (`45m`, `5h`, `7d`).
+- `splunk_real_time_bounds` warns about a `Real Time` block whose `earliest` or `latest` is not a real-time one: it never runs.
+
+## validation 1.58
+
+- The constraint code `splunk_frequency` and the advisories `splunk_frequency_uneven` and `splunk_real_time_bounds` of platform-splunk 1.15.
+
 ## platform-splunk 2.5, backtest 1.16
 
 Rules in the `platform::splunk::2.0` format ran on Splunk 9.4.18 and 10.9.0.3 ([opentidehq/opentide#4540](https://github.com/opentidehq/opentide/issues/4540)). No release implements 2.0 yet, so nobody has to change a rule.

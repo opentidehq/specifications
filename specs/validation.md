@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.57"
+version: "1.58"
 schema_id: null
 status: normative
 supersedes: null
@@ -230,6 +230,8 @@ A platform spec MAY list advisories: conditions that validation SHOULD report as
 | `harfanglab_source_id_deprecated` | warning | HarfangLab: a tenant's `[tenants.setup]` sets the deprecated `source_id`, one id for both kinds, instead of `sigma_source_id` and `yara_source_id` |
 | `microsoft_defender_no_entities` | warning | Microsoft Defender: the block maps no entity |
 | `microsoft_defender_impacted_asset_identifier` | warning | Microsoft Defender: a `hosts` or `accounts` mapping sets no strong identifier of its device or user |
+| `splunk_frequency_uneven` | warning | Splunk 1.0: `frequency` is not a step that divides its hour or day, or is more than one day, so the runs are not `frequency` apart |
+| `splunk_real_time_bounds` | warning | Splunk 1.0: a `Real Time` rule sets an `earliest` or a `latest` that does not start with `rt`, so it never runs |
 | `splunk_all_time` | warning | Splunk 2.0: `schedule` without `earliest`: every run searches all time |
 | `splunk_coverage_gap` | warning | Splunk 2.0: The searched window (the index time window, when the block has one) is shorter than the time between runs, so events between runs are never searched. Computed only for relative times and a cron with one period |
 | `splunk_coverage_overlap` | info | Splunk 2.0: The window is more than twice that time and there is no `throttle` |
@@ -256,7 +258,7 @@ A platform spec MAY list advisories: conditions that validation SHOULD report as
 | `splunk_tenant_default_differs` | warning | Splunk 2.0: `opentide doctor --live`: the tenant's `saved/searches/_new` differs from an [owned setting](platforms/splunk-2.0.md#owned-settings)'s default. Deploy still sends the default of this spec |
 | `splunk_action_not_installed` | warning | Splunk 2.0: `validate --live`: an action the block uses is not in the tenant's `alerts/alert_actions` |
 
-The conditions and their reasons are in [elastic-1.0](platforms/elastic-1.0.md#advisories), [sysdig-1.1](platforms/sysdig-1.1.md#diagnostics), [bitdefender-1.0](platforms/bitdefender-1.0.md#advisories), [graylog-1.0](platforms/graylog-1.0.md#advisories), [google-secops-1.0](platforms/google-secops-1.0.md#advisories), [microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#advisories), [harfanglab-1.0](platforms/harfanglab-1.0.md#advisories), [splunk-2.0](platforms/splunk-2.0.md#advisories), and [harfanglab-1.0](platforms/harfanglab-1.0.md#tenant-setup) (`harfanglab_source_id_deprecated`).
+The conditions and their reasons are in [elastic-1.0](platforms/elastic-1.0.md#advisories), [sysdig-1.1](platforms/sysdig-1.1.md#diagnostics), [bitdefender-1.0](platforms/bitdefender-1.0.md#advisories), [graylog-1.0](platforms/graylog-1.0.md#advisories), [google-secops-1.0](platforms/google-secops-1.0.md#advisories), [microsoft-defender-1.0](platforms/microsoft-defender-1.0.md#advisories), [harfanglab-1.0](platforms/harfanglab-1.0.md#advisories), [splunk-1.0](platforms/splunk-1.0.md#frequencies), [splunk-2.0](platforms/splunk-2.0.md#advisories), and [harfanglab-1.0](platforms/harfanglab-1.0.md#tenant-setup) (`harfanglab_source_id_deprecated`).
 
 ### Platform setup
 
@@ -441,6 +443,7 @@ This repository’s CI (`scripts/object_fixtures.py`) is **not** `opentide valid
 | [fixtures/invalid/rule-splunk-2.0-trigger-unused.yaml](../fixtures/invalid/rule-splunk-2.0-trigger-unused.yaml) | `splunk_trigger_unused` |
 | [fixtures/invalid/rule-splunk-2.0-trigger.yaml](../fixtures/invalid/rule-splunk-2.0-trigger.yaml) | `splunk_trigger_incomplete` |
 | [fixtures/invalid/rule-splunk-2.0-unknown-key.yaml](../fixtures/invalid/rule-splunk-2.0-unknown-key.yaml) | `unknown_field` |
+| [fixtures/invalid/rule-splunk-frequency.yaml](../fixtures/invalid/rule-splunk-frequency.yaml) | `splunk_frequency` |
 | [fixtures/invalid/rule-splunk-legacy.yaml](../fixtures/invalid/rule-splunk-legacy.yaml) | `unknown_field` |
 | [fixtures/sharing/invalid/unknown-distribution.toml](../fixtures/sharing/invalid/unknown-distribution.toml) | `unknown_key` |
 | [fixtures/sharing/invalid/legacy-targets-table.toml](../fixtures/sharing/invalid/legacy-targets-table.toml) | `unknown_key` |
@@ -491,7 +494,7 @@ On a rule's `configurations.google_secops` block the checker applies the [Google
 
 On a rule's `configurations.harfanglab` block the checker applies `harfanglab_rule_kind`, `harfanglab_yara_form`, `harfanglab_yara_section_header`, `harfanglab_sigma_name` (on the rule's `name`), `harfanglab_sigma_group_mixed`, `harfanglab_sigma_empty`, `harfanglab_yara_os`, and `harfanglab_yara_score`. On any `yara.signature` it applies the [YARA codes](languages/yara-1.0.md#diagnostics) that need no YARA parser: `yara_signature_alias`, `yara_include`, `yara_empty_signature`, `yara_duplicate_rule`, and `yara_unknown_module` (an `import` of a module outside the [language's modules](languages/yara-1.0.md#modules)). The other YARA codes are left to the analysis engine.
 
-On a rule's `configurations.splunk` block the checker reads `schema` first. On a 2.0 block it applies every [Splunk 2.0 constraint code](platforms/splunk-2.0.md#constraints) that reads the block alone, with the bundled action catalog; those that need the tenants have their own cases under `fixtures/platforms/splunk-2.0/invalid/`, each with its `splunk.toml`, run by `scripts/test_platform_splunk.py`. It does not check `advanced` keys against Splunk's own setting list. On a 1.0 block it checks the identifier and the block's root keys.
+On a rule's `configurations.splunk` block the checker reads `schema` first. On a 2.0 block it applies every [Splunk 2.0 constraint code](platforms/splunk-2.0.md#constraints) that reads the block alone, with the bundled action catalog; those that need the tenants have their own cases under `fixtures/platforms/splunk-2.0/invalid/`, each with its `splunk.toml`, run by `scripts/test_platform_splunk.py`. It does not check `advanced` keys against Splunk's own setting list. On a 1.0 block it checks the identifier, the block's root keys, and `splunk_frequency`.
 
 On a rule's `configurations.sentinel` block the checker applies the [Sentinel limits](platforms/sentinel-1.0.md#limits): `sentinel_entity_mapping_limit` and `sentinel_custom_details_limit`.
 
@@ -559,6 +562,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.58 | 2026-12-24 | Splunk 1.15 ([splunk-1.0](platforms/splunk-1.0.md#frequencies)): the constraint code `splunk_frequency`, which the fixture checker applies, and the advisories `splunk_frequency_uneven` and `splunk_real_time_bounds` ([opentidehq/opentide#4689](https://github.com/opentidehq/opentide/issues/4689), [opentidehq/opentide#4701](https://github.com/opentidehq/opentide/issues/4701)). |
 | 1.57 | 2026-12-24 | [Splunk 2.0 blocks](#splunk-20-blocks): four constraint codes and nine advisories of [splunk-2.0](platforms/splunk-2.0.md) 2.5, from rules run on a live Splunk ([opentidehq/opentide#4540](https://github.com/opentidehq/opentide/issues/4540)). |
 | 1.56 | 2026-12-24 | `exclusion_adds_alerts`, and `false_positive` in an exclusion ([exclusions](exclusions.md) 1.2). |
 | 1.55 | 2026-12-24 | [Language diagnostics](#language-diagnostics): `sigma_unknown_logsource` and `sigma_unknown_field` fail a HarfangLab rule where the tenant is known to refuse the name ([sigma-1.0](languages/sigma-1.0.md) 1.14, [opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196)). |

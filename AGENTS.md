@@ -39,7 +39,7 @@ CI runs both, and the website's own check of these pages. Test modules are indep
 
 ## Rules
 
-- **Tracking is public GitHub only.** Never use Linear for opentide, also when a Linear tool is available. Issues about the specs are here, implementation is in opentidehq/opentide.
+- **Tracking is public GitHub only.** Never use Linear for opentide, also when a Linear tool is available. Issues about the specs are here, implementation is in opentidehq/opentide. Every issue is booked against a milestone when it is filed: here, the opentide release that implements it (`opentide 1.5.0`).
 - **Version each spec on its own.** There is no framework version. Never create, move or delete a `spec-*` tag: [CI does](GOVERNANCE.md#tags).
 - **Never delete a spec file.** A new object revision is a new file beside the old one, which stays normative until it is [deprecated by a decision of its own](specs/versioning.md#superseded-and-deprecated).
 - **Every spec has the same sections, in this order:** Summary, Requirements, Definition, Relationships, Defaults & overrides, Examples, History. Its frontmatter has `spec`, `version`, `status` (`draft`, `normative` or `deprecated`), and `schema_id` when there is one.
