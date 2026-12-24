@@ -329,10 +329,10 @@ def time_valid(value: Any) -> bool:
 
 
 def _seconds(value: str) -> float | None:
-    """A time as seconds from the run, when it is empty, `now` or an offset without a snap."""
-    if value in ("", "now"):
+    """A time as seconds from the run, when it is `now` or an offset without a snap. Empty has no end, so it is None."""
+    if value == "now":
         return 0
-    match = re.fullmatch(r"([-+]\d+)([smhd])(@\2)?", value)
+    match = re.fullmatch(r"([-+]\d+)([smhd])", value)
     return int(match[1]) * _SECONDS[match[2]] if match else None
 
 
@@ -343,8 +343,7 @@ def times_reversed(earliest: str, latest: str) -> bool:
     if all(re.fullmatch(r"\d+(\.\d+)?", value) for value in (earliest, latest)):
         return float(earliest) >= float(latest)
     first, last = _seconds(earliest), _seconds(latest)
-    # A snap moves a time back by less than its own unit: compare whole offsets only.
-    return bool(earliest) and "@" not in earliest + latest and first is not None and last is not None and first >= last
+    return first is not None and last is not None and first >= last
 
 
 def _strings(value: Any) -> bool:
@@ -547,13 +546,13 @@ def validate_block(block: dict[str, Any], rule_name: Any = None, config: dict[st
         if "fields" in throttle and not _strings(throttle["fields"]):
             add("schema_validation", "fields is a list of field names", "trigger.throttle.fields")
 
-        if trigger.get("mode") == "each_result" and "fields" not in throttle:
+        if trigger.get("mode") == "each_result" and not throttle.get("fields"):
             add("splunk_throttle_fields_missing", "a throttle of `mode: each_result` needs fields, or [\"*\"] for all of them", "trigger.throttle.fields")
     actions = block.get("actions") if isinstance(block.get("actions"), dict) else {}
     if "schedule" in sections and actions and "when" not in trigger and trigger.get("mode") != "each_result":
         add("splunk_trigger_missing", "without `when`, Splunk runs the actions on every run, results or not", "trigger.when")
-    summary = actions.get("summary_index", False)
-    if summary is not False and not (summary or {}).get("force_realtime_schedule") and not sections.get("schedule", {}).get("continuous"):
+    summary = actions.get("summary_index") if isinstance(actions.get("summary_index"), dict) else {}
+    if "summary_index" in actions and not summary.get("force_realtime_schedule") and not sections.get("schedule", {}).get("continuous"):
         add("splunk_continuous_forced", "summary_index turns continuous scheduling on: write schedule.continuous: true, or force_realtime_schedule: true", "schedule.continuous")
     if "rss" in actions:
         feed = saved_search_name({"name": rule_name or "", "configurations": {"splunk": block}})

@@ -128,7 +128,7 @@ class SeenLive(unittest.TestCase):
             for prefix in ("", "index_"):
                 schedule = {"cron": "0 * * * *", f"{prefix}earliest": earliest, f"{prefix}latest": latest}
                 self.assertEqual(found(schedule=schedule), {"splunk_time_invalid"}, (prefix, earliest, latest))
-        for earliest, latest in (("-65m@m", "-5m@m"), ("-1h@h", "-30m@m"), ("-1h", ""), ("", "-1h"), ("", ""), ("@d", "now")):
+        for earliest, latest in (("-65m@m", "-5m@m"), ("-1h@h", "-30m@m"), ("-1h", ""), ("", "-1h"), ("", ""), ("now", ""), ("+1h", ""), ("@d", "now")):
             self.assertEqual(found(schedule={"cron": "0 * * * *", "earliest": earliest, "latest": latest}), set(), (earliest, latest))
 
     def test_threshold_and_skew(self) -> None:
@@ -145,6 +145,11 @@ class SeenLive(unittest.TestCase):
         self.assertEqual(found(schedule=schedule, actions=actions, trigger={"mode": "each_result"}), set())
         self.assertEqual(found(realtime={}, actions=actions), set())
         self.assertEqual(found(actions=actions), set())
+
+    def test_a_throttle_per_result_has_fields(self) -> None:
+        for fields, wrong in (({}, True), ({"fields": []}, True), ({"fields": ["*"]}, False)):
+            sent = found(trigger={"mode": "each_result", "throttle": {"period": "1h", **fields}})
+            self.assertEqual("splunk_throttle_fields_missing" in sent, wrong, fields)
 
     def test_a_summary_index_is_continuous(self) -> None:
         trigger = {"when": "always"}
