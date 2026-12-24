@@ -2,8 +2,9 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
-## deployment-state 1.54, platform-sysdig 1.37
+## deployment-state 1.54, platform-carbon-black-cloud 1.16, platform-sysdig 1.37
 
+- Erratum, Carbon Black Cloud ([opentidehq/opentide#4856](https://github.com/opentidehq/opentide/issues/4856)): the staging cleanup deletes every report that holds the rule's IOC alone. Before, a rename cut off halfway left two reports it could never delete ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md#pull-request-staging)).
 - Erratum, Sysdig ([opentidehq/opentide#4855](https://github.com/opentidehq/opentide/issues/4855)): a pull request that gives a rule its former name back takes it out of the policies the block does not name. Before, the rule went on running in a policy another open pull request had put it in ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#reconcile)).
 - Erratum, Sysdig ([opentidehq/opentide#4836](https://github.com/opentidehq/opentide/issues/4836)): production takes its merged tuning again when its earlier job was stopped and another open pull request has renamed the tuning since. Before, it failed `sysdig_rule_name_taken` ([specs/deployment-state.md](specs/deployment-state.md#inflight-id-record)).
 
