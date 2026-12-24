@@ -681,6 +681,26 @@ rfc = "shipped"
 summary = "Elastic: the overlap added to the interval is longer than an hour, so alerts repeat."
 
 [[lints]]
+code = "splunk_frequency_uneven"
+group = "noise"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = ["rule"]
+rfc = "shipped"
+summary = "Splunk: the runs are not the frequency apart."
+
+[[lints]]
+code = "splunk_real_time_bounds"
+group = "reliability"
+check = "queries"
+level = "warning"
+judged = "block"
+needs = ["rule"]
+rfc = "shipped"
+summary = "Splunk: a real-time rule with an ordinary time never runs."
+
+[[lints]]
 code = "graylog_overlapping_window"
 group = "noise"
 check = "queries"
