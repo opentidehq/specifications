@@ -2,6 +2,11 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## deployment 1.25, drift 1.23, platform-splunk 1.13, platform-splunk 2.4, platform-sentinel-one 1.11, platform-crowdstrike 1.9
+
+- Erratum ([opentidehq/opentide#4694](https://github.com/opentidehq/opentide/issues/4694)): on a tenant only `PREVIEW` reaches, a pull request that renames a rule an earlier, merged pull request staged is staged: only another open change holds the rename back ([specs/platforms/splunk-1.0.md](specs/platforms/splunk-1.0.md#pull-request-staging)).
+- Erratum ([opentidehq/opentide#4695](https://github.com/opentidehq/opentide/issues/4695)): a SentinelOne or CrowdStrike rule expected disabled that is gone from the tenant is in sync, since a disable creates nothing ([specs/drift.md](specs/drift.md#the-expectation)).
+
 ## deployment-state 1.49, platform-sysdig 1.34
 
 - Erratum ([opentidehq/opentide#4627](https://github.com/opentidehq/opentide/issues/4627)): a Sysdig replacement whose finish would retire the only rule still running, because the block changed between a rule and a tuning again, is undone instead ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement)).
