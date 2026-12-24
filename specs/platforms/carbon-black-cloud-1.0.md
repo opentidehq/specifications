@@ -1,6 +1,6 @@
 ---
 spec: platform-carbon-black-cloud
-version: "1.14"
+version: "1.15"
 schema_id: platform::carbon_black_cloud::1.0
 status: normative
 supersedes: null
@@ -132,7 +132,7 @@ The report description is the Tide rule `description`.
 
 | Block status strategy | Carbon Black result |
 |-----------------------|---------------------|
-| `DISABLEMENT` or `DELETION` | The rule's report (its title and its IOC) is deleted, whatever other IOCs it holds. No such report: nothing to do. |
+| `DISABLEMENT` or `DELETION` | The rule's report (its title and its IOC) is deleted, whatever other IOCs it holds. No such report: nothing to do. Carbon Black Cloud has no disabled state, so a `DISABLEMENT` is a delete wherever a run that cannot persist state must not delete ([deployment](../deployment.md#in-a-run-that-cannot-persist-state)). |
 | any other | A missing report is created with the rule's IOC alone and added to the watchlist. The rule's existing report (its title and its IOC) is replaced: its `iocs_v2` becomes the rule's IOC alone (an IOC of any other id is removed), and its `description`, `tags`, and `severity` become the rule's. A report the tenant already holds as the deploy would send it is not written. |
 
 `metadata.uuid` is the IOC id, so a later deploy replaces that IOC instead of adding a second one.
@@ -160,6 +160,8 @@ Through 1.3 a block's `report` could name a report other rules used too, so one 
 3. delete such a report (`DELETE .../reports/{id}`) when it is left with no IOC.
 
 Each such change is reported as an unraised warning naming the report: `report_ioc_removed` when the report keeps other IOCs, `report_auto_deleted` when it was deleted. This happens after the rule's own report is written, so the rule is never without a report that alerts. A report titled with another rule's `name` that holds this rule's IOC is that other rule's report: its own deploy also removes the foreign IOC, and either deploy leaves the same result.
+
+After a rename, the report under the old title is production's until the production run renames it. A run that cannot persist state, on a tenant that is [production's](../deployment-state.md#tenants-of-one-backend), MUST NOT delete or edit another report: when only a report under another title holds the rule's IOC it writes nothing and raises `deployment_state_shard_kept`, and the production run after the merge writes the new report and removes the old one. The exception is a rule this change alone holds in its [inflight id record](../deployment-state.md#inflight-id-record) and the target branch's tip does not deploy there: its copy moves with the rename.
 
 ### Pull-request staging
 
@@ -238,6 +240,7 @@ Fixture: [fixtures/platforms/carbon-black-cloud.yaml](../../fixtures/platforms/c
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.15 | 2026-12-24 | Errata, for a run that cannot persist state on a tenant that is production's: a rename leaves the report under the old title ([opentidehq/opentide#4748](https://github.com/opentidehq/opentide/issues/4748)), and a `DISABLEMENT` is kept as a `DELETION` is ([opentidehq/opentide#4749](https://github.com/opentidehq/opentide/issues/4749)); each had deleted production's report. |
 | 1.14 | 2026-12-24 | [Reports of the same title](#reports-of-the-same-title) ([opentidehq/opentide#4653](https://github.com/opentidehq/opentide/issues/4653)): a report is the rule's only with the rule's title and its IOC. A deploy never replaces or deletes one that only shares the title; it creates the rule's own beside it and warns `carbon_black_report_name_shared`. Schema id unchanged. |
 | 1.0 | 2026-09-30 | Initial field contract from the Carbon Black configuration model, loader, and deployer. |
 | 1.1 | 2026-10-16 | `rule_id_bundle` is removed. Legacy external-id keys fail `external_id_in_rule`, and migration removes them as `external_id_unused` ([RFC 0010](../../rfcs/0010-deployment-external-ids.md)). Identity stays `metadata.uuid` for the IOC and the title for the report. Schema id unchanged. |
