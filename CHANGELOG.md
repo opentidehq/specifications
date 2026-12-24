@@ -4,7 +4,7 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 
 ## deployment-state 1.51, platform-datadog 1.9, platform-crowdstrike 1.10, platform-harfanglab 1.44
 
-- Erratum, [the end of a listing](specs/deployment-state.md#pull-request-staging) ([opentidehq/opentide#4792](https://github.com/opentidehq/opentide/issues/4792)): deploy counts each listed rule once by its id, against the largest total any page gave. Before, a rule deleted while Datadog, CrowdStrike or HarfangLab was being listed could hide another one, and deploy created that rule a second time. Such a lookup now fails with `<platform>_rule_lookup_failed`, and the next run settles it. Nothing to do.
+- Erratum, [the end of a listing](specs/deployment-state.md#pull-request-staging) ([opentidehq/opentide#4792](https://github.com/opentidehq/opentide/issues/4792)): deploy counts each listed rule once by its id, against the largest total any page gave. Before, a rule deleted while Datadog, CrowdStrike or HarfangLab was being listed could hide another one, and deploy created that rule a second time. Such a lookup now fails with `<platform>_rule_lookup_failed`, and the next run settles it. On Datadog, a listed rule with no id, or with tags that are not a list, fails the lookup too. Nothing to do.
 
 ## platform-carbon-black-cloud 1.14
 
