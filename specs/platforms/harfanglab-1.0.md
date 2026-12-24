@@ -1,6 +1,6 @@
 ---
 spec: platform-harfanglab
-version: "1.45"
+version: "1.46"
 schema_id: platform::harfanglab::1.0
 status: normative
 supersedes: null
@@ -31,9 +31,9 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 - A selection is one AND map, or a list of AND maps (an OR of groups). Entries of `selections` with the same `name` and no `group` MUST merge into one map. Entries with the same `name` and a `group` MUST become a list of maps, one per `group`, in the order each group first appears, each map merging that group's entries. Under one `name`, entries with a `group` and entries without one MUST NOT be mixed (`harfanglab_sigma_group_mixed`). The same `field` with the same `modifiers` twice under one `name` and `group` MUST be `sigma_duplicate_key`, an error, and deploy MUST refuse to compile such a block rather than keep one of the two.
 - A modifier the Sigma specification has and the [list of 16](#modifiers) lacks MUST be an error (`sigma_modifier_unsupported`): the tenant refuses the rule. A `count()` aggregation after the condition MUST be the error `sigma_aggregation`; another aggregation MUST be its warning. A `product`, `category`, or field outside the [catalogue](#sigma-catalogue) MUST be an error where the tenant was recorded refusing it and a warning elsewhere ([unknown log sources and fields](#unknown-log-sources-and-fields)).
 - `yara.signature`, and the rule the decomposed form assembles, MUST be checked against the [YARA language](../languages/yara-1.0.md) under the [HarfangLab profile](#yara-profile). Its errors fail static validation; its warnings do not.
-- `action` SHOULD be `Alert`, `Alert & Block`, or `Alert, Block & Quarantine`. Any other string deploys as `alert`.
-- `maturity` SHOULD be `Stable`, `Testing`, or `Experimental`. Any other string deploys as `experimental`.
-- `confidence` SHOULD be `Weak`, `Moderate`, or `Strong`. Any other string deploys as `moderate`.
+- `action` SHOULD be `Alert`, `Alert & Block`, or `Alert, Block & Quarantine`. Any other string deploys as `alert` and is the [advisory](#advisories) `harfanglab_unknown_setting`.
+- `maturity` SHOULD be `Stable`, `Testing`, or `Experimental`. Any other string deploys as `experimental` and is the same advisory.
+- `confidence` SHOULD be `Weak`, `Moderate`, or `Strong`. Any other string deploys as `moderate` and is the same advisory, except the empty string, which counts as left out.
 - Legacy external-id keys are invalid. `rule_id_bundle`, `rule_id`, and `rule_id::<tenant>` fail `external_id_in_rule`. Migration removes them as `external_id_unused`; HarfangLab addresses a Sigma rule by `metadata.uuid` and a YARA file by the [id in deployment state](#yara-files).
 
 ## Definition
@@ -459,6 +459,7 @@ Every non-private rule of a `signature` SHOULD set meta `context`. A missing `co
 | Code | Condition |
 |------|-----------|
 | `harfanglab_rule_name_duplicate` | Two Tide rules of the workspace whose HarfangLab blocks are of the same kind, both `sigma` or both `yara`, have the same `name`, compared exactly as written (no trimming, no case folding). HarfangLab lets two rules of one kind share a name, so both live on a tenant and nothing tells them apart; the exception seen is two YARA files of one source, where a 6.3.25 tenant refuses the second create with HTTP `400` ([YARA files](#yara-files), "Id"), so the later rule fails to deploy. Rules of different kinds do not count: a Sigma rule and a YARA file named alike are [another case](#a-rule-of-the-other-kind-left-on-the-tenant). Reported on the later rule in index order, the order of [`duplicate_id`](../validation.md#codes), at `name`, naming the earlier rule's path. Computed over the workspace index in every scope, so a scoped run reports a rule whose namesake lies outside the scope ([opentidehq/opentide#4224](https://github.com/opentidehq/opentide/issues/4224)). |
+| `harfanglab_unknown_setting` | `action`, `maturity`, or `confidence` is a string that is none of its words, compared exactly (no trimming, no case folding): `action: Block` deploys as `alert`. The message names the value, the words, and what deploys. Reported at the key, once for each. A key left out or `null` earns none, nor does an empty `confidence`, which deploy [reads as one left out](#action-maturity-and-confidence); a value that is not a string is a type error. |
 | `harfanglab_block_not_stable` | `action` is `Alert & Block` or `Alert, Block & Quarantine`, and `maturity` is not `Stable` (the default `Experimental` included). HarfangLab blocks and quarantines only with a stable rule, so the rule only alerts. Reported at `configurations.harfanglab.action`. |
 
 ### Tenant setup
@@ -915,3 +916,4 @@ Fixtures: [fixtures/platforms/harfanglab-sigma.yaml](../../fixtures/platforms/ha
 | 1.43 | 2026-12-24 | A create with `null` overrides is recorded on a 6.3.25 tenant, for a Sigma rule and a YARA file: accepted, the rule keeps its own level and confidence ([opentidehq/opentide#4671](https://github.com/opentidehq/opentide/issues/4671)). No requirement changes. Schema id unchanged. |
 | 1.44 | 2026-12-24 | Erratum, the YARA [listing](#yara-files) ([opentidehq/opentide#4792](https://github.com/opentidehq/opentide/issues/4792)): distinct files against the largest total a page gave, as [deployment-state](../deployment-state.md#pull-request-staging) 1.52 says for every platform. |
 | 1.45 | 2026-12-24 | [Tenant check of a Sigma rule](#tenant-check-of-a-sigma-rule) ([opentidehq/opentide#4608](https://github.com/opentidehq/opentide/issues/4608)): `opentide validate query --live` sends each Sigma rule to the tenant as a dry run of its create, disabled and under an id of its own, and finds out on the first rule whether the tenant honours `dry_run`. A YARA file is never sent. Schema id unchanged. |
+| 1.46 | 2026-12-24 | The [advisory](#advisories) `harfanglab_unknown_setting` ([opentidehq/opentide#4824](https://github.com/opentidehq/opentide/issues/4824)): an `action`, `maturity`, or `confidence` outside its words still deploys as `alert`, `experimental`, or `moderate`, and validation now says so. Schema id unchanged. |

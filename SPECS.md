@@ -51,7 +51,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | SentinelOne platform | 1.11 | `platform::sentinel_one::1.0` | normative | [specs/platforms/sentinel-one-1.0.md](specs/platforms/sentinel-one-1.0.md) |
 | Carbon Black Cloud platform | 1.16 | `platform::carbon_black_cloud::1.0` | normative | [specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md) |
 | CrowdStrike platform | 1.10 | `platform::crowdstrike::1.0` | normative | [specs/platforms/crowdstrike-1.0.md](specs/platforms/crowdstrike-1.0.md) |
-| HarfangLab platform | 1.45 | `platform::harfanglab::1.0` | normative | [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md) |
+| HarfangLab platform | 1.46 | `platform::harfanglab::1.0` | normative | [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md) |
 | Elastic Security platform | 1.10 | `platform::elastic::1.0` | normative | [specs/platforms/elastic-1.0.md](specs/platforms/elastic-1.0.md) |
 | Sysdig Secure platform | 1.36 | `platform::sysdig::1.1` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |
 | Sysdig Falco definitions | 1.5 | `sysdig.falco::1.0` | normative | [specs/platforms/sysdig-falco-1.0.md](specs/platforms/sysdig-falco-1.0.md) |
@@ -60,7 +60,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Graylog platform | 1.11 | `platform::graylog::1.0` | normative | [specs/platforms/graylog-1.0.md](specs/platforms/graylog-1.0.md) |
 | Exabeam New-Scale SIEM platform | 1.6 | `platform::exabeam::1.0` | normative | [specs/platforms/exabeam-1.0.md](specs/platforms/exabeam-1.0.md) |
 | Google Security Operations platform | 1.11 | `platform::google_secops::1.0` | normative | [specs/platforms/google-secops-1.0.md](specs/platforms/google-secops-1.0.md) |
-| Datadog Cloud SIEM platform | 1.10 | `platform::datadog::1.0` | normative | [specs/platforms/datadog-1.0.md](specs/platforms/datadog-1.0.md) |
+| Datadog Cloud SIEM platform | 1.11 | `platform::datadog::1.0` | normative | [specs/platforms/datadog-1.0.md](specs/platforms/datadog-1.0.md) |
 | Rapid7 SIEM platform (RFC 0037) | 0.1 | `platform::rapid7::1.0` | draft | [specs/platforms/rapid7-1.0.md](specs/platforms/rapid7-1.0.md) |
 | Wiz Defend platform (RFC 0038) | 1.0 | `platform::wiz::1.0` | draft | [specs/platforms/wiz-1.0.md](specs/platforms/wiz-1.0.md) |
 | YARA language | 1.7 | — | normative | [specs/languages/yara-1.0.md](specs/languages/yara-1.0.md) |
@@ -70,7 +70,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | S1QL language (queryLang 2.0) | 1.5 | — | normative | [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) |
 | Sigma language | 1.14 | — | normative | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |
 | LEQL language (RFC 0037) | 0.1 | — | draft | [specs/languages/leql-1.0.md](specs/languages/leql-1.0.md) |
-| Validation | 1.59 | — | normative | [specs/validation.md](specs/validation.md) |
+| Validation | 1.60 | — | normative | [specs/validation.md](specs/validation.md) |
 | Sharing | 1.5 | — | normative | [specs/sharing.md](specs/sharing.md) |
 | MISP connector | 1.0 | `sharing::misp::1.0` | normative | [specs/sharing/misp-1.0.md](specs/sharing/misp-1.0.md) |
 

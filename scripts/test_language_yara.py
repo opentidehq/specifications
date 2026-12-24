@@ -145,9 +145,22 @@ class HarfangLabSpecTests(unittest.TestCase):
         self.assertIn("An entry whose `status` is `false`, or no entry, fails the rule", answer)
         self.assertIn("| 1.14 | 2026-12-22 |", text)
 
+    def test_a_word_deploy_does_not_know_is_an_advisory(self) -> None:
+        # opentide#4824: `action: Block` deployed as an alert and nothing said so.
+        text = _read(HARFANGLAB)
+        for key, words, deployed in (
+            ("action", "`Alert`, `Alert & Block`, or `Alert, Block & Quarantine`", "alert"),
+            ("maturity", "`Stable`, `Testing`, or `Experimental`", "experimental"),
+            ("confidence", "`Weak`, `Moderate`, or `Strong`", "moderate"),
+        ):
+            self.assertRegex(text, rf"- `{key}` SHOULD be {re.escape(words)}\. Any other string deploys as `{deployed}` and is .*advisory")
+        advisories = text.split("### Advisories", 1)[1].split("\n### ", 1)[0]
+        self.assertIn("| `harfanglab_unknown_setting` |", advisories)
+        self.assertIn("| `harfanglab_unknown_setting` | warning |", _read(ROOT / "specs" / "validation.md"))
+
     def test_version_and_constraints(self) -> None:
         text = _read(HARFANGLAB)
-        self.assertIn('version: "1.45"', text)
+        self.assertIn('version: "1.46"', text)
         deploy = text.split("### Deploy\n", 1)[1].split("\n#### Request bodies", 1)[0]
         # A Sigma rule is written at its uuid (a PUT answered 404 is a POST); a YARA file is adopted (opentide#4194).
         self.assertIn("a `PUT` the tenant answers 404 is followed by a `POST` to `<endpoint>`", deploy)

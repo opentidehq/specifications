@@ -2,6 +2,15 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## validation 1.60
+
+- The warning `harfanglab_unknown_setting` joins the platform advisories ([Platform advisories](specs/validation.md#platform-advisories)).
+
+## platform-harfanglab 1.46, platform-datadog 1.11
+
+- HarfangLab: an `action`, `maturity`, or `confidence` that is none of the documented words is the new warning `harfanglab_unknown_setting` ([Advisories](specs/platforms/harfanglab-1.0.md#advisories), [opentidehq/opentide#4824](https://github.com/opentidehq/opentide/issues/4824)). What deploys does not change: `action: Block` still deploys as an alert, and validation now says so.
+- Datadog: when a rule's `detection.method` stops being `third_party`, deploy warns `datadog_third_party_cases_kept` if the rule still holds its third-party cases or Datadog refuses the update ([leaving `third_party`](specs/platforms/datadog-1.0.md#leaving-third_party), [opentidehq/opentide#4835](https://github.com/opentidehq/opentide/issues/4835)). To replace such a rule, deploy it once with a `DELETION` status, then with its own status again.
+
 ## platform-harfanglab 1.45, platforms 1.34, validation 1.59
 
 - [Tenant check of a Sigma rule](specs/platforms/harfanglab-1.0.md#tenant-check-of-a-sigma-rule) ([opentidehq/opentide#4608](https://github.com/opentidehq/opentide/issues/4608)): `opentide validate query --live` checks HarfangLab Sigma rules on the tenant, which compiles each rule and stores nothing. Each rule is sent disabled, under an id of its own, and the first one shows whether the tenant honours the dry run; one that does not fails the run. YARA files are never sent, since a tenant would store them. The API token needs the permission to create Sigma rules, as a deploy does.

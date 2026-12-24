@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.59"
+version: "1.60"
 schema_id: null
 status: normative
 supersedes: null
@@ -225,6 +225,7 @@ A platform spec MAY list advisories: conditions that validation SHOULD report as
 | `datadog_condition_mixed` | warning | Datadog: one group of a case's condition (between parentheses, or either side of `THEN`) joins comparisons with both `&&` and `\|\|`, whose precedence Datadog does not document |
 | `datadog_message_template` | warning | Datadog: `message` holds a conditional or helper template tag that Datadog's template-variable list does not name |
 | `harfanglab_yara_context` | warning | HarfangLab: a YARA rule's meta `context` is not a comma-joined list of `file`, `memory`, `process`, `thread`, `file.pe`, `file.elf`, `file.macho`, `file.pdf` |
+| `harfanglab_unknown_setting` | warning | HarfangLab: `action`, `maturity` or `confidence` is none of its words, so another one deploys: `Alert`, `Experimental` or `Moderate` |
 | `harfanglab_block_not_stable` | warning | HarfangLab: `action` blocks or quarantines and `maturity` is not `Stable`, so the rule only alerts |
 | `harfanglab_rule_name_duplicate` | warning | HarfangLab: two rules whose HarfangLab blocks are of the same kind have the same `name`; computed over the workspace index, reported on the later rule in index order |
 | `harfanglab_source_id_deprecated` | warning | HarfangLab: a tenant's `[tenants.setup]` sets the deprecated `source_id`, one id for both kinds, instead of `sigma_source_id` and `yara_source_id` |
@@ -562,6 +563,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.60 | 2026-12-24 | The advisory `harfanglab_unknown_setting` ([harfanglab-1.0](platforms/harfanglab-1.0.md#advisories) 1.46, [opentidehq/opentide#4824](https://github.com/opentidehq/opentide/issues/4824)). |
 | 1.59 | 2026-12-24 | `harfanglab` joins the `--live` allowlist for its Sigma rules ([harfanglab-1.0](platforms/harfanglab-1.0.md#tenant-check-of-a-sigma-rule) 1.45, [opentidehq/opentide#4608](https://github.com/opentidehq/opentide/issues/4608)). |
 | 1.58 | 2026-12-24 | Splunk 1.15 ([splunk-1.0](platforms/splunk-1.0.md#frequencies)): the constraint code `splunk_frequency`, which the fixture checker applies, and the advisories `splunk_frequency_uneven` and `splunk_real_time_bounds` ([opentidehq/opentide#4689](https://github.com/opentidehq/opentide/issues/4689), [opentidehq/opentide#4701](https://github.com/opentidehq/opentide/issues/4701)). |
 | 1.57 | 2026-12-24 | [Splunk 2.0 blocks](#splunk-20-blocks): four constraint codes and nine advisories of [splunk-2.0](platforms/splunk-2.0.md) 2.5, from rules run on a live Splunk ([opentidehq/opentide#4540](https://github.com/opentidehq/opentide/issues/4540)). |
