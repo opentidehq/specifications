@@ -1,0 +1,80 @@
+{
+  "about": "a row of a reference has the columns the node names and no other; one the table lacks is missing",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "map",
+        "input": {
+          "node": "reference",
+          "name": "assets",
+          "columns": [
+            "ip",
+            "owner"
+          ]
+        },
+        "set": [
+          [
+            "other",
+            {
+              "field": "site"
+            }
+          ],
+          [
+            "has_owner",
+            {
+              "bool": {
+                "present": {
+                  "field": "owner"
+                }
+              }
+            }
+          ]
+        ]
+      }
+    },
+    "alert": null
+  },
+  "trace": {
+    "now": "2026-01-01T12:00:00Z",
+    "events": []
+  },
+  "environment": {
+    "references": {
+      "assets": [
+        {
+          "ip": "1",
+          "owner": "ann",
+          "site": "x"
+        },
+        {
+          "ip": "2",
+          "site": "y"
+        }
+      ]
+    }
+  },
+  "expect": [
+    {
+      "rows": [
+        {
+          "events": [],
+          "columns": {
+            "ip": "1",
+            "owner": "ann",
+            "has_owner": true
+          }
+        },
+        {
+          "events": [],
+          "columns": {
+            "ip": "2",
+            "has_owner": false
+          }
+        }
+      ]
+    }
+  ]
+}
