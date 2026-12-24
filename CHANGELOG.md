@@ -14,6 +14,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Erratum ([opentidehq/opentide#4701](https://github.com/opentidehq/opentide/issues/4701)): a `scheduling.type: Real Time` block sends `is_scheduled = 1` and a cron, without which Splunk never starts the search, and its `lookback` is the [real-time window](specs/platforms/splunk-1.0.md#real-time-searches).
 - [Frequencies](specs/platforms/splunk-1.0.md#frequencies) ([opentidehq/opentide#4689](https://github.com/opentidehq/opentide/issues/4689)): `splunk_frequency` refuses a `frequency` Splunk refuses (`90m`, `30h`, `31d`), and `splunk_frequency_uneven` warns about one that does not run every `frequency` (`45m`, `5h`, `7d`).
+- `splunk_real_time_bounds` warns about a `Real Time` block whose `earliest` or `latest` is not a real-time one: it never runs.
 
 ## validation 1.56
 

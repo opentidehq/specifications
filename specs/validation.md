@@ -230,6 +230,7 @@ A platform spec MAY list advisories: conditions that validation SHOULD report as
 | `microsoft_defender_no_entities` | warning | Microsoft Defender: the block maps no entity |
 | `microsoft_defender_impacted_asset_identifier` | warning | Microsoft Defender: a `hosts` or `accounts` mapping sets no strong identifier of its device or user |
 | `splunk_frequency_uneven` | warning | Splunk 1.0: `frequency` is not a step that divides its hour or day, or is more than one day, so the runs are not `frequency` apart |
+| `splunk_real_time_bounds` | warning | Splunk 1.0: a `Real Time` rule sets an `earliest` or a `latest` that does not start with `rt`, so it never runs |
 | `splunk_all_time` | warning | Splunk 2.0: `schedule` without `earliest`: every run searches all time |
 | `splunk_coverage_gap` | warning | Splunk 2.0: The searched window is shorter than the time between runs, so events between runs are never searched. Computed only for relative times and a cron with one period |
 | `splunk_coverage_overlap` | info | Splunk 2.0: The window is more than twice that time and there is no `throttle` |
@@ -547,7 +548,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
-| 1.56 | 2026-12-24 | Splunk 1.15 ([splunk-1.0](platforms/splunk-1.0.md#frequencies)): the constraint code `splunk_frequency`, which the fixture checker applies, and the advisory `splunk_frequency_uneven` ([opentidehq/opentide#4689](https://github.com/opentidehq/opentide/issues/4689)). |
+| 1.56 | 2026-12-24 | Splunk 1.15 ([splunk-1.0](platforms/splunk-1.0.md#frequencies)): the constraint code `splunk_frequency`, which the fixture checker applies, and the advisories `splunk_frequency_uneven` and `splunk_real_time_bounds` ([opentidehq/opentide#4689](https://github.com/opentidehq/opentide/issues/4689), [opentidehq/opentide#4701](https://github.com/opentidehq/opentide/issues/4701)). |
 | 1.55 | 2026-12-24 | [Language diagnostics](#language-diagnostics): `sigma_unknown_logsource` and `sigma_unknown_field` fail a HarfangLab rule where the tenant is known to refuse the name ([sigma-1.0](languages/sigma-1.0.md) 1.14, [opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196)). |
 | 1.54 | 2026-12-24 | Sentinel 1.9 ([sentinel-1.0](platforms/sentinel-1.0.md#limits)): the constraint codes `sentinel_entity_mapping_limit` and `sentinel_custom_details_limit`, which the fixture checker applies ([opentidehq/opentide#4693](https://github.com/opentidehq/opentide/issues/4693)). |
 | 1.53 | 2026-12-23 | [Exclusions](#exclusions): the sixteen `exclusion_*` codes, and `--strict` never fails on a date ([exclusions](exclusions.md) 1.0, [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md)). |

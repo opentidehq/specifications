@@ -2991,10 +2991,12 @@ def validate_microsoft_defender_block(block: dict[str, Any]) -> list[CheckError]
 SPLUNK_MAX_FREQUENCY = {"m": 60, "h": 24, "d": 30}
 
 
-def splunk_frequency_ok(frequency: str) -> bool:
-    """Whether deploy converts `frequency` to a cron Splunk takes."""
+def splunk_frequency_ok(frequency: str, replaced: bool = False) -> bool:
+    """Whether deploy converts `frequency` to a cron Splunk takes, or, when `advanced` sends another
+    (`replaced`), converts it at all."""
     match = re.fullmatch(r"\s*([0-9]+)\s*([mhd])", frequency)
-    return match is not None and 1 <= int(match[1]) <= SPLUNK_MAX_FREQUENCY[match[2]]
+    return match is not None and int(match[1]) >= 1 and (
+        replaced or int(match[1]) <= SPLUNK_MAX_FREQUENCY[match[2]])
 
 
 def validate_splunk_block(block: dict[str, Any], rule_name: Any = None) -> list[CheckError]:
@@ -3017,7 +3019,9 @@ def validate_splunk_block(block: dict[str, Any], rule_name: Any = None) -> list[
     schedule = scheduling.get("schedule") if isinstance(scheduling, dict) else None
     if isinstance(schedule, dict) and not schedule.get("cron"):
         frequency = schedule.get("frequency")
-        if isinstance(frequency, str) and frequency and not splunk_frequency_ok(frequency):
+        advanced = block.get("advanced")
+        replaced = isinstance(advanced, dict) and "cron_schedule" in advanced
+        if isinstance(frequency, str) and frequency and not splunk_frequency_ok(frequency, replaced):
             errors.append(CheckError(
                 "splunk_frequency",
                 f"{frequency!r} is not 1 to 60 minutes (m), 24 hours (h) or 30 days (d)",
