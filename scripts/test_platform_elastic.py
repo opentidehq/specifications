@@ -386,7 +386,9 @@ class ListingTests(unittest.TestCase):
             rel = path.relative_to(ROOT).as_posix()
             with self.subTest(spec=rel):
                 self.assertRegex(specs, rf"\| {re.escape(meta['version'])} \| [^|]+ \| normative \| \[{re.escape(rel)}\]")
-                self.assertIn(f"## {meta['spec']} {meta['version']}\n", changelog)
+                # One heading names every spec of a change.
+                heading = rf"(?m)^## (?:.*, )?{re.escape(meta['spec'])} {re.escape(meta['version'])}(?:,|$)"
+                self.assertTrue(re.search(heading, changelog), f"no changelog heading for {heading}")
         self.assertIn("- specs/platforms/elastic-1.0.md (schema_id: platform::elastic::1.0)", _read(ROOT / "llms.txt"))
         self.assertIn("specs/platforms/elastic-1.0", json.loads(_read(ROOT / "site" / "meta.json"))["pages"])
 

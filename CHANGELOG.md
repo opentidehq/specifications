@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## platform-harfanglab 1.45, platforms 1.34, validation 1.59
+
+- [Tenant check of a Sigma rule](specs/platforms/harfanglab-1.0.md#tenant-check-of-a-sigma-rule) ([opentidehq/opentide#4608](https://github.com/opentidehq/opentide/issues/4608)): `opentide validate query --live` checks HarfangLab Sigma rules on the tenant, which compiles each rule and stores nothing. Each rule is sent disabled, under an id of its own, and the first one shows whether the tenant honours the dry run; one that does not fails the run. YARA files are never sent, since a tenant would store them. The API token needs the permission to create Sigma rules, as a deploy does.
+
 ## linting 1.1 (draft)
 
 - The lints of the drafts [RFC 0044](rfcs/0044-evasion-lints.md) and [RFC 0048](rfcs/0048-linting.md) were run on about 3,900 public KQL queries they had not seen, and samples of nearly every lint that had none were read. Seven codes left the [catalogue](lints/catalogue.toml) because fewer than half of their findings were worth acting on: `first_seen_key_broad`, `parent_process_only`, `privileged_account_excluded`, `missing_field_drops_event`, `letter_case_exact`, `filter_late`, and opentide's own `kql_where_not_first`. That share is now the bar for any new code. Nothing here is implemented yet, so nobody has to act.

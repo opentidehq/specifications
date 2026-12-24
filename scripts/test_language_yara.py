@@ -147,7 +147,7 @@ class HarfangLabSpecTests(unittest.TestCase):
 
     def test_version_and_constraints(self) -> None:
         text = _read(HARFANGLAB)
-        self.assertIn('version: "1.44"', text)
+        self.assertIn('version: "1.45"', text)
         deploy = text.split("### Deploy\n", 1)[1].split("\n#### Request bodies", 1)[0]
         # A Sigma rule is written at its uuid (a PUT answered 404 is a POST); a YARA file is adopted (opentide#4194).
         self.assertIn("a `PUT` the tenant answers 404 is followed by a `POST` to `<endpoint>`", deploy)
@@ -192,7 +192,7 @@ class HarfangLabSpecTests(unittest.TestCase):
         self.assertIn("`yara_module_unconfirmed`", modules)
         self.assertIn("`harfanglab_yara_import`", modules)
         self.assertIn("`yara_parse_error`", strings)
-        self.assertIn("`can_validate` stays `false`", profile)
+        self.assertIn("HarfangLab has no tenant check of a YARA file", profile)
         self.assertNotIn("does not document its YARA engine", _read(HARFANGLAB))
         table = _read(SPEC).split("### Platform profiles", 1)[1]
         (cell,) = re.findall(r"^\| Confirmed modules \| [^|]+ \| ([^|]+) \|$", table, flags=re.MULTILINE)
@@ -215,7 +215,7 @@ class HarfangLabSpecTests(unittest.TestCase):
 
     def test_platform_index(self) -> None:
         text = _read(ROOT / "specs" / "platforms" / "index.md")
-        self.assertIn("| `harfanglab` | HarfangLab | yes* | **no**§ | no | Sigma or YARA |", text)
+        self.assertIn("| `harfanglab` | HarfangLab | yes* | yes§ | no | Sigma or YARA |", text)
         self.assertIn("At most one of `sigma` and `yara` (`harfanglab_rule_kind`)", text)
 
     def test_listings(self) -> None:

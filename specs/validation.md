@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.58"
+version: "1.59"
 schema_id: null
 status: normative
 supersedes: null
@@ -294,14 +294,14 @@ CrowdStrike CQL (the block's query, `system: crowdstrike` hunts, `.cql` files) a
 | `elastic` | yes, live only: Kibana rule preview and the Elasticsearch checks ([elastic-1.0](platforms/elastic-1.0.md#query-validation)) |
 | `google_secops` | yes: `verifyRuleText` compiles the assembled rule and creates nothing ([google-secops-1.0](platforms/google-secops-1.0.md#query-validation)). YARA-L is also checked offline |
 | `crowdstrike` | no. CQL is checked offline ([crowdstrike-1.0](platforms/crowdstrike-1.0.md#query-validation)) |
-| `harfanglab` | no. YARA and Sigma are checked offline ([harfanglab-1.0](platforms/harfanglab-1.0.md#query-validation)) |
+| `harfanglab` | Sigma rules: yes, a dry run of the rule's create, which stores nothing ([harfanglab-1.0](platforms/harfanglab-1.0.md#tenant-check-of-a-sigma-rule)). YARA files: no. Both are also checked offline |
 | `sysdig` | no. The Falco condition is checked offline ([sysdig-1.1](platforms/sysdig-1.1.md#query-validation)) |
 | `bitdefender` | no. Constraints, criteria, and YARA are checked offline by `opentide validate` ([bitdefender-1.0](platforms/bitdefender-1.0.md#query-validation)) |
 | `graylog` | yes: `POST /api/search/validate`, on Graylog 6.3 to 7.2 ([graylog-1.0](platforms/graylog-1.0.md#query-validation)) |
 | `exabeam` | yes, the filter only: Exabeam Search over the last 15 minutes; the rule's condition is checked offline ([exabeam-1.0](platforms/exabeam-1.0.md#query-validation)) |
 | `datadog` | yes: `POST /api/v2/security_monitoring/rules/validation` checks the whole compiled rule and creates nothing; a search goes to Logs Search over the last minute ([datadog-1.0](platforms/datadog-1.0.md#query-validation)) |
 
-`--live` requires platform credentials and enabled configuration, and validates deployed or planned rule queries against the live platform API. `crowdstrike`, `harfanglab`, `sysdig`, and `bitdefender` report `supported: false` for `--live` ([platforms](platforms/index.md#query-validation-platforms)) and MUST NOT report a pass. An offline check MUST NOT be reported as a tenant check. Elastic's query language (KQL, Lucene, EQL, or ES|QL) comes from each rule's block: its `type`, and `language` for the types that take one.
+`--live` requires platform credentials and enabled configuration, and validates deployed or planned rule queries against the live platform API. `crowdstrike`, `sysdig`, and `bitdefender` report `supported: false` for `--live` ([platforms](platforms/index.md#query-validation-platforms)) and MUST NOT report a pass; nor may a HarfangLab YARA file be reported as checked. An offline check MUST NOT be reported as a tenant check. Elastic's query language (KQL, Lucene, EQL, or ES|QL) comes from each rule's block: its `type`, and `language` for the types that take one.
 
 ### Specifications-repo fixture checker
 
@@ -562,6 +562,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.59 | 2026-12-24 | `harfanglab` joins the `--live` allowlist for its Sigma rules ([harfanglab-1.0](platforms/harfanglab-1.0.md#tenant-check-of-a-sigma-rule) 1.45, [opentidehq/opentide#4608](https://github.com/opentidehq/opentide/issues/4608)). |
 | 1.58 | 2026-12-24 | Splunk 1.15 ([splunk-1.0](platforms/splunk-1.0.md#frequencies)): the constraint code `splunk_frequency`, which the fixture checker applies, and the advisories `splunk_frequency_uneven` and `splunk_real_time_bounds` ([opentidehq/opentide#4689](https://github.com/opentidehq/opentide/issues/4689), [opentidehq/opentide#4701](https://github.com/opentidehq/opentide/issues/4701)). |
 | 1.57 | 2026-12-24 | [Splunk 2.0 blocks](#splunk-20-blocks): four constraint codes and nine advisories of [splunk-2.0](platforms/splunk-2.0.md) 2.5, from rules run on a live Splunk ([opentidehq/opentide#4540](https://github.com/opentidehq/opentide/issues/4540)). |
 | 1.56 | 2026-12-24 | `exclusion_adds_alerts`, and `false_positive` in an exclusion ([exclusions](exclusions.md) 1.2). |
