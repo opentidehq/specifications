@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## backtest 1.15
+
+- Erratum ([opentidehq/opentide#4687](https://github.com/opentidehq/opentide/issues/4687)): a backtest replays the schedule, the read span and the alert model of the request the deploy sends: a Splunk 1.0 `frequency` as its cron, with the block's `advanced` keys applied ([specs/backtest.md](specs/backtest.md#platforms)).
+
 ## validation 1.55
 
 - [Language diagnostics](specs/validation.md#language-diagnostics) lists the two Sigma codes that platform-harfanglab 1.40 makes errors among the errors too.
