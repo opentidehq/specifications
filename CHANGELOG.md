@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## platform-harfanglab 1.45, platforms 1.34, validation 1.59
+
+- [Tenant check of a Sigma rule](specs/platforms/harfanglab-1.0.md#tenant-check-of-a-sigma-rule) ([opentidehq/opentide#4608](https://github.com/opentidehq/opentide/issues/4608)): `opentide validate query --live` checks HarfangLab Sigma rules on the tenant, which compiles each rule and stores nothing. Each rule is sent disabled, under an id of its own, and the first one shows whether the tenant honours the dry run; one that does not fails the run. YARA files are never sent, since a tenant would store them. The API token needs the permission to create Sigma rules, as a deploy does.
+
 ## deployment-state 1.54, platform-carbon-black-cloud 1.16
 
 - Erratum, [Adoption](specs/deployment-state.md#adoption) ([opentidehq/opentide#4825](https://github.com/opentidehq/opentide/issues/4825)): a listed rule whose marker member, or the member that says which site or account it is in, has an unexpected type fails the lookup (`<platform>_rule_lookup_failed`). Before, it was read as someone else's rule, and deploy created a second copy. On Carbon Black Cloud the same holds for a report's title and IOCs, and for the watchlist's `report_ids` ([Deploy](specs/platforms/carbon-black-cloud-1.0.md#deploy)). Nothing to do.

@@ -14,6 +14,7 @@ import json
 import re
 import tomllib
 import unittest
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -238,6 +239,90 @@ class SourceTests(unittest.TestCase):
     def test_the_spec_names_the_codes(self) -> None:
         for code in ("compile_missing_field", "harfanglab_source_id_deprecated"):
             self.assertIn(f"`{code}`", _read(SPEC))
+
+
+def _detail(answer: dict[str, Any]) -> bool:
+    return answer["status"] == 404 and isinstance(answer["body"], dict) and isinstance(answer["body"].get("detail"), str)
+
+
+def _judge(answer: dict[str, Any] | None) -> tuple[str, str | None]:
+    """The verdict of the dry run's answer alone, and its reason."""
+    if answer is None:
+        return "unverified", None
+    status, body = answer["status"], answer["body"]
+    if status in (401, 403):
+        return "tenant_refused", None
+    if status in (200, 201) and isinstance(body, dict):
+        entries = body.get("status")
+        if "status" not in body and isinstance(body.get("id"), str) and body["id"]:
+            return "accepted", None
+        if isinstance(entries, list) and entries and isinstance(entries[0], dict) and isinstance(entries[0].get("status"), bool):
+            return ("accepted" if entries[0]["status"] else "refused"), None
+    if status == 400 and isinstance(body, dict) and body:
+        said = [f"{key}: {' '.join(value) if isinstance(value, list) else value}" for key, value in body.items()]
+        return "refused", "; ".join(said)
+    if _detail(answer):
+        return "refused", body["detail"]
+    return "unverified", None
+
+
+def check_first_rule(answers: list[dict[str, Any] | None]) -> dict[str, Any]:
+    """The tenant check of the first rule on a tenant (1.45), and how many answers it asked for."""
+    asked = iter(answers)
+
+    def out(verdict: str, reason: str | None = None, honours: bool = False, more: bool = True) -> dict[str, Any]:
+        found = {"verdict": verdict, "honours_dry_run": honours, "sends_more": more, "left": len(list(asked))}
+        return found | ({"reason": reason} if reason else {})
+
+    def held(answer: dict[str, Any] | None) -> bool:
+        return answer is not None and answer["status"] == 200 and isinstance(answer["body"], dict)
+
+    before = next(asked)
+    if held(before):
+        return out("stored", more=False)
+    if before is not None and before["status"] in (401, 403):
+        return out("tenant_refused", more=False)
+    if before is None or not _detail(before):
+        return out("unverified")
+    sent = next(asked)
+    verdict, reason = _judge(sent)
+    if verdict == "tenant_refused":
+        return out(verdict, more=False)
+    if sent is not None and 400 <= sent["status"] < 500:
+        return out(verdict, reason)
+    after = next(asked)
+    if held(after):
+        return out("stored", more=False)
+    if after is not None and _detail(after):
+        return out(verdict, reason, honours=verdict == "accepted")
+    return out("refused" if verdict == "refused" else "unverified", reason, more=False)
+
+
+class LiveCheckTests(unittest.TestCase):
+    """The tenant check of a Sigma rule (1.45, opentidehq/opentide#4608)."""
+
+    def test_the_body_is_disabled_and_has_an_id_of_its_own(self) -> None:
+        check, create = _golden("rule-harfanglab-sigma-groups.check.api.json"), _golden(SIGMA_CREATE)
+        self.assertEqual((check["method"], check["path"]), ("POST", "/api/data/threat_intelligence/SigmaRule/"))
+        own = create["body"]["id"]
+        check_id = str(uuid.uuid5(uuid.UUID(own), "opentide-live-check"))
+        self.assertEqual(_golden("live-check.json")["check_id"], check_id)
+        self.assertNotIn(own, json.dumps(check))
+        disabled = {"enabled": False, "global_state": "disabled", "block_on_agent": False, "quarantine_on_agent": False}
+        content = create["body"]["content"].replace(own, check_id)
+        self.assertEqual(check["body"], create["body"] | disabled | {"id": check_id, "content": content, "dry_run": True})
+
+    def test_the_verdicts(self) -> None:
+        for case in _golden("live-check.json")["cases"]:
+            with self.subTest(case["name"]):
+                expected = {key: value for key, value in case.items() if key not in ("name", "answers")}
+                self.assertEqual(check_first_rule(case["answers"]), expected | {"left": 0})
+
+    def test_the_spec_forbids_every_other_write(self) -> None:
+        text = _section(_read(SPEC), "#### Tenant check of a Sigma rule", "### Doctor")
+        self.assertIn("It MUST NOT send a `PUT`, a `PATCH`, or a `DELETE`, nor anything but a `GET` to `YaraFile/`", text)
+        self.assertIn("A check MUST NOT send the rule's own id", text)
+        self.assertIn("**Unverified:** the body a tenant answers an accepted dry run with", text)
 
 
 class SpecTests(unittest.TestCase):

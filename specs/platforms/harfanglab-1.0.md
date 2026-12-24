@@ -1,6 +1,6 @@
 ---
 spec: platform-harfanglab
-version: "1.44"
+version: "1.45"
 schema_id: platform::harfanglab::1.0
 status: normative
 supersedes: null
@@ -10,7 +10,7 @@ supersedes: null
 
 ## Summary
 
-`configurations.harfanglab` is a HarfangLab detection rule of one kind: a Sigma behavioural rule **or** a YARA scan rule, never both. There is no query validator. A Sigma rule's HarfangLab id is the Tide rule's `metadata.uuid`. A YARA file's id is the one the tenant gives it: deploy [adopts](#yara-files) the file by the marker it writes in the YARA text and keeps the id in [deployment state](../deployment-state.md).
+`configurations.harfanglab` is a HarfangLab detection rule of one kind: a Sigma behavioural rule **or** a YARA scan rule, never both. A tenant [checks a Sigma rule](#tenant-check-of-a-sigma-rule) without storing it; nothing checks a YARA file there. A Sigma rule's HarfangLab id is the Tide rule's `metadata.uuid`. A YARA file's id is the one the tenant gives it: deploy [adopts](#yara-files) the file by the marker it writes in the YARA text and keeps the id in [deployment state](../deployment-state.md).
 
 A YARA block is written either as a whole YARA text (`yara.signature`, a [`YaraSignature`](../languages/yara-1.0.md#yarasignature)) or in the decomposed form (`meta`, `strings`, `condition`, `imports`) that deploy assembles into one rule. Both are checked offline against the [YARA language](../languages/yara-1.0.md) under the [HarfangLab profile](#yara-profile).
 
@@ -444,7 +444,7 @@ This section answers the YARA questions of [specifications#68](https://github.co
 | The modules `imports` may take | Any of the 14 modules the [YARA language](../languages/yara-1.0.md#modules) knows; another is the error `harfanglab_yara_import` (`yara_unknown_module` in a `signature`). Eight are confirmed: `pe`, `elf`, `math`, `hash`, `time`, `dotnet`, `string`, and `macho`, the last three listed by HarfangLab's documentation ([opentidehq/opentide#4221](https://github.com/opentidehq/opentide/issues/4221)). Any other is the warning `yara_module_unconfirmed`. HarfangLab's `pe` lacks `pe.is_signed` and nine members of `pe.signatures[i]`: `yara_unknown_module_member` ([opentidehq/opentide#4213](https://github.com/opentidehq/opentide/issues/4213)). |
 | Whether `strings` may be empty | **A rule may have no strings; the key is then left out.** The decomposed form without `strings` deploys a rule with no `strings:` section ([opentidehq/opentide#4222](https://github.com/opentidehq/opentide/issues/4222)), and a `signature` may hold such a rule. A `strings` that is present and defines nothing is `yara_parse_error`: YARA has no empty `strings:` section. |
 
-`can_validate` stays `false`: these answers define what the offline checker reports, and no tenant check of a rule exists ([query validation](#query-validation)).
+These answers define what the offline checker reports. HarfangLab has no tenant check of a YARA file, so `can_validate` is `true` for its Sigma rules alone ([query validation](#query-validation)).
 
 While `yara_x_syntax` is `refused`, [YARA-X-only syntax](../languages/yara-1.0.md#yara-x-only-syntax) in `yara.signature` or the rule the decomposed form assembles is the error `yara_x_only_syntax`. A HarfangLab 6.3.25 tenant refuses a rule with a YARA-X `with` declaration ([opentidehq/opentide#4600](https://github.com/opentidehq/opentide/issues/4600)); it is the one YARA-X-only construct tried there, and the others are refused on the same ground, that the agents run libyara. The profile moves to `allowed` once HarfangLab documents YARA-X, or a live deploy confirms every supported agent takes that syntax ([RFC 0020](../../rfcs/0020-yara-x-reference-language.md)). The other YARA errors are YARA-X's, under every profile, but for the `pe` members HarfangLab's agents lack.
 
@@ -610,7 +610,40 @@ A pull or merge request deploys to a staging tenant like any run, create, update
 |-------|------------|
 | `opentide validate` (offline, analysis engine) | YARA: `yara.signature`, and the rule the decomposed form assembles, under the [YARA language](../languages/yara-1.0.md). Sigma: checked under [sigma-1.0](../languages/sigma-1.0.md)'s `harfanglab` dialect, on [the assembled document](#the-assembled-document). |
 | `opentide validate query` (offline) | yes: the same YARA check, and a `.yar` or `.yara` file under the `harfanglab` profile; a `.sigma`, `.yml`, or `.yaml` file under the `harfanglab` dialect |
-| `opentide validate query --live` | no (`supported: false`) |
+| `opentide validate query --live` | Sigma: yes, a [dry run](#tenant-check-of-a-sigma-rule) of the rule's create. YARA: no, and never reported as a pass |
+
+#### Tenant check of a Sigma rule
+
+A HarfangLab 6.3.25 tenant compiles a Sigma rule without storing it: a `POST` to `SigmaRule/` with `dry_run: true` runs its compiler and its checks of the name and of a duplicate id, as the console's rule test does ([opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196), [opentidehq/opentide#4608](https://github.com/opentidehq/opentide/issues/4608)). **Only that `POST` honours `dry_run`.** On the same tenant a `POST` to `YaraFile/` ignores it and stores the file, and a `PUT` to `SigmaRule/{id}/` ignores it and applies the change.
+
+- A check MUST send nothing that writes but `POST {url}/api/data/threat_intelligence/SigmaRule/` with `dry_run: true`. It MUST NOT send a `PUT`, a `PATCH`, or a `DELETE`, nor anything but a `GET` to `YaraFile/`.
+- The body is the one deploy sends for the rule on that tenant under `DISABLEMENT` ([request bodies](#request-bodies)), so `enabled: false`, `global_state: disabled`, and both agent flags `false`, whatever the rule's status and `action`. Two members are added: `dry_run: true`, and `id`, the **check id**. The check id also replaces the document's `id` in `content`. The verdict is about `content`, `name`, and `source_id`, which the strategy does not change.
+- The check id is the UUIDv5 whose namespace is the rule's `metadata.uuid` and whose name is `opentide-live-check`. A check MUST NOT send the rule's own id: a tenant that ignored `dry_run` could then touch the rule in production, and a rule the tenant already holds would be refused as a duplicate.
+- The rule is compiled as deploy compiles it. One that does not compile for the tenant (no `sigma_source_id`, a name over 100 characters) fails with the compiler's reason, and nothing is sent.
+
+What the answer means:
+
+| Answer to the `POST` | Verdict |
+|----------------------|---------|
+| `200` or `201` whose [entry](#the-writes-answer) says stored | accepted |
+| `200` or `201` whose entry has `status: false` | refused, with the entry as the reason |
+| `400` whose body is a JSON object with at least one member | refused, with each member's messages: `{"content": "<compiler message>"}`, or `{"<member>": ["<message>", …]}` |
+| `404` whose body is a JSON object with a string `detail` | refused, with the detail: the tenant has no such Sigma source |
+| `401`, `403` | the tenant refused the check: none of its rules is judged, and the next tenant is checked |
+| Anything else: another status, a page, a `200` with no entry | **unverified**: it says nothing about the rule, so the run neither passes it nor rejects it |
+
+**Unverified:** the body a tenant answers an accepted dry run with. It is assumed to be the create's, a `status` list whose first `status` is `true`. Any other form leaves the rule unverified, never accepted.
+
+**A tenant that ignores `dry_run`.** Only version 6.3.25 is recorded, and a tenant that does not know the member would store the rule. An implementation MUST find that out on the first rule, not trust the version:
+
+1. Until a tenant has shown that it honours `dry_run`, a check first reads `GET SigmaRule/{check id}/`. A `404` with a string `detail` means it is free. A `200` with a JSON object means an earlier check was stored there. Any other answer leaves the rule unverified. The `POST` is sent only when the id is free.
+2. After the `POST`, unless it was answered with a `4xx`, the check reads the same address again, also when no answer came. The tenant has shown that it honours `dry_run` once a rule was accepted and this read answers `404` with a string `detail`. Its later rules then need the `POST` alone.
+3. When either read finds the rule, the run MUST fail and stop checking, with a message that names the tenant and the check id and says to delete that rule. The tenant kept a disabled copy of the rule under an id nothing else uses. The implementation MUST NOT delete it.
+4. When the second read answers anything else, or nothing, the implementation MUST send that tenant no further `POST` in the run. The rule and the tenant's remaining rules are unverified, unless the `POST` refused the rule.
+
+A rule with a `yara` block MUST NOT be sent and MUST NOT count as checked: the run warns that it was not checked on the tenant and names how many there are. A run whose rules are all YARA is skipped with `supported: false`, sends nothing, and does not fail.
+
+The token needs the permission to create Sigma rules, as a deploy does ([doctor](#doctor)).
 
 ### Doctor
 
@@ -881,3 +914,4 @@ Fixtures: [fixtures/platforms/harfanglab-sigma.yaml](../../fixtures/platforms/ha
 | 1.42 | 2026-12-24 | [Constraints](#constraints) says that a block refused by the codes of 1.14 has no request body and fails the dry run as it fails the deploy. Only RFC 0043 said so until now. RFCs 0042 and 0043 are superseded by this spec. No behaviour changes. |
 | 1.43 | 2026-12-24 | A create with `null` overrides is recorded on a 6.3.25 tenant, for a Sigma rule and a YARA file: accepted, the rule keeps its own level and confidence ([opentidehq/opentide#4671](https://github.com/opentidehq/opentide/issues/4671)). No requirement changes. Schema id unchanged. |
 | 1.44 | 2026-12-24 | Erratum, the YARA [listing](#yara-files) ([opentidehq/opentide#4792](https://github.com/opentidehq/opentide/issues/4792)): distinct files against the largest total a page gave, as [deployment-state](../deployment-state.md#pull-request-staging) 1.52 says for every platform. |
+| 1.45 | 2026-12-24 | [Tenant check of a Sigma rule](#tenant-check-of-a-sigma-rule) ([opentidehq/opentide#4608](https://github.com/opentidehq/opentide/issues/4608)): `opentide validate query --live` sends each Sigma rule to the tenant as a dry run of its create, disabled and under an id of its own, and finds out on the first rule whether the tenant honours `dry_run`. A YARA file is never sent. Schema id unchanged. |

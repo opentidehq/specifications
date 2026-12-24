@@ -190,7 +190,7 @@ class ListingTests(unittest.TestCase):
         self.assertIn("opentide ships fourteen detection platform integrations.", text)
         self.assertIn("| `sysdig` | `platform::sysdig::1.1` | [sysdig-1.1.md](sysdig-1.1.md)", text)
         self.assertIn("| `sysdig` | Sysdig Secure | yes* | **no**‡ | no | Falco condition | [sysdig-1.1](sysdig-1.1.md) |", text)
-        self.assertIn("Excluded from `--live`: `crowdstrike`, `harfanglab`, `sysdig`, `bitdefender`.", text)
+        self.assertIn("Excluded from `--live`: `crowdstrike`, `sysdig`, `bitdefender`, and a HarfangLab YARA file.", text)
 
     def test_spec_index_and_llms(self) -> None:
         specs = _read(ROOT / "SPECS.md")
