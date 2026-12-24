@@ -602,6 +602,53 @@
           }
         }
       }
+    },
+    "joined": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "description": "Sysdig only: policies that runs which cannot write the shard put the shard's rule in, and that the shard does not name; the next run that persists state counts them as recorded and removes them. Absent when empty.",
+      "properties": {
+        "sysdig": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/tenantName"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "policies"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/decimalId"
+                },
+                "name": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "policies": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "minItems": 1
+                }
+              }
+            },
+            "description": "The shard's rule and the policies runs joined it to, sorted by id."
+          }
+        }
+      }
     }
   },
   "$defs": {
@@ -828,6 +875,11 @@
     {
       "required": [
         "duplicates"
+      ]
+    },
+    {
+      "required": [
+        "joined"
       ]
     }
   ]
