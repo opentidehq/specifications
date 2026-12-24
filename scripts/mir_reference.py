@@ -1880,6 +1880,24 @@ def runs(module: dict, trace: dict):
             yield {"now": event.get("arrived", event["time"]), "events": [e for e in trace["events"] if arrival(e) <= arrival(event)]}, event["id"]
 
 
+def is_active(alert: dict | None, now: Time) -> bool:
+    """Whether a run may alert: it is in one of the hours that ``active`` names, if there are any."""
+    if not alert or "active" not in alert:
+        return True
+    for hours in alert["active"]:
+        at = moment(now, hours["zone"])
+        minute = f"{at:%H:%M}"
+        # Hours that end no later than they start go on into the next day, and belong to the day they start on.
+        overnight = hours["from"] >= hours["to"]
+        begun = at if minute >= hours["from"] else at - timedelta(days=1)
+        if not (minute < hours["to"] or minute >= hours["from"] if overnight else hours["from"] <= minute < hours["to"]):
+            continue
+        last = (begun.date() + timedelta(days=1)).day == 1
+        if begun.isoweekday() in hours.get("days", []) or begun.day in hours.get("dates", []) or (last and "last" in hours.get("dates", [])):
+            return True
+    return False
+
+
 def evaluate(module: dict, trace: dict, environment: dict | None = None) -> dict:
     """The rows and alerts of the runs of a trace. The module's own columns are not part of a result."""
     table: list[Tuple] = []
@@ -1889,7 +1907,7 @@ def evaluate(module: dict, trace: dict, environment: dict | None = None) -> dict
         run = Run(module, part, environment)
         try:
             rows = [(r, p) for r, p in run.plan(module["plans"]["main"]) if event is None or event in p]
-            table, raised = table + rows, raised + alerts(module, run, rows)
+            table, raised = table + rows, raised + (alerts(module, run, rows) if is_active(module["alert"], run.now) else [])
         except (RunFails, RuleOff) as stop:
             stopped = f"{type(stop).__name__}: {stop}"
         estimated = estimated or run.estimated
