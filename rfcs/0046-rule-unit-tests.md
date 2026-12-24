@@ -636,8 +636,9 @@ in `literal`, which runs on real text. It is not product code.
 
 **Not proved, and how it is held:**
 
-- **The list of sources a query reads.** It MUST come from the MIR's `reads`, whose guarantee M6 is stated in
-  [specs/mir.md](../specs/mir.md#verification) and not proved yet. Until a language lowers, its parser gives the list, and
+- **The list of sources a query reads.** It MUST come from the MIR's `reads`, whose definition and
+  guarantee M6 are in [specs/mir.md](../specs/mir.md#verification). The guarantee is proved of the definition;
+  the function that computes the list is not written yet. Until a language lowers, its parser gives the list, and
   a parser is tested, not proved. So where the language can refuse other sources, the query says so as well
   (section 4).
 - **The list of commands, functions and plugins that only read** (section 4). It is a closed list for each

@@ -384,8 +384,9 @@ codes = { rule_record_not_collected = "error" }
 - A rule that alerts because events are missing is not blind. The lint judges only a rule that raises no
   alert on an empty trace. It does not find a rule that joins two kinds and lacks one of them.
 - These are statements about `meaning` in [RFC 0045](0045-detection-mir.md), for every environment that
-  `admits` allows. `decides` of `opentide-mir` answers them, as in RFC 0047. Its definition is not written
-  yet, so they are requirements on it here, and not proved. When it gives no answer, the query does not limit
+  `admits` allows. `decides` of `opentide-mir` answers them, as in RFC 0047. Its definition is
+  by source and column, and does not say which kinds a filter leaves out, so they are requirements on it
+  here, and not proved. When it gives no answer, the query does not limit
   the kinds, or the language does not lower yet, the lint says "not checked".
 - `delay` feeds `schedule_gap` of RFC 0048, which finds a rule that looks back too little for late records.
   1,897 of 2,558 public scheduled Sentinel rules look back exactly as far as the time between two runs, so
