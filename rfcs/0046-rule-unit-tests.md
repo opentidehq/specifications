@@ -160,8 +160,8 @@ equals it. `null` means that the column is missing.
   run's window, as [the MIR's alert level](../specs/mir.md#the-alert-level) computes it from `lookback`, `delay` and
   `snap`, ends after the last log. A run without `snap` has a snap of one second. A log before the window's
   start is `rule_test_span_too_long`.
-- **The runs of a streaming rule.** There is one at the arrival of each log, in order of time, then of place
-  in the file. `rule_test_span_too_long` does not apply.
+- **The runs of a streaming rule.** There is one at the arrival of each log that a source of the rule reads,
+  in order of time, then of place in the file. `rule_test_span_too_long` does not apply.
 - Deduplication, suppression, throttling and open signals start empty. They and the cap per run apply as in
   [the alert model](../specs/backtest.md#the-alert-model), and `alerts` is the total. Later runs of a schedule are not
   simulated: that is a backtest. The rule's active hours apply. A run outside them raises nothing, and the
