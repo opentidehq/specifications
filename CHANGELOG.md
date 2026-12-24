@@ -2,6 +2,11 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-harfanglab 1.41, drift 1.24
+
+- Erratum ([opentidehq/opentide#4721](https://github.com/opentidehq/opentide/issues/4721)): deploy escapes every text it writes into a decomposed HarfangLab YARA rule, joined lists included ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-harfanglabyara)).
+- Erratum ([opentidehq/opentide#4722](https://github.com/opentidehq/opentide/issues/4722)): drift compiles the rule ids a Datadog query names from deployment state, and compares the whole query ([specs/drift.md](specs/drift.md#placeholders)).
+
 ## backtest 1.15
 
 - Erratum ([opentidehq/opentide#4687](https://github.com/opentidehq/opentide/issues/4687)): a backtest replays the schedule, the read span and the alert model of the request the deploy sends: a Splunk 1.0 `frequency` as its cron, with the block's `advanced` keys applied ([specs/backtest.md](specs/backtest.md#platforms)).
