@@ -1,116 +1,50 @@
----
-title: Agent guide
-description: How AI agents should read, propose, and apply opentide normative specifications.
----
+# Agent guide: opentide specifications
 
-<Callout type="info">
-This guide targets contributors to the [specifications](https://github.com/opentidehq/specifications) repository. Detection engineers reading [opentide.org](https://opentide.org) should start with [Specifications](/docs/specifications/) and [Usage](/docs/usage/).
-</Callout>
+The normative specs of [opentide](https://github.com/opentidehq/opentide). This file is the map; the process and its reasons are in [GOVERNANCE.md](GOVERNANCE.md).
 
-# Agent guide — opentide specifications
+## Before you change anything
 
-Instructions for AI agents working in this repository.
+**Follow the [change-spec skill](.agents/skills/change-spec/SKILL.md).** Its first step decides between the two kinds of change, and most mistakes here came from skipping it:
 
-## Tracking (mandatory)
+- **A spec update** makes an existing spec more correct, complete or sound. It is the default, also when it is breaking, large, or closes many issues. It has no file in `rfcs/`.
+- **An RFC** extends or changes the framework. [Three questions](GOVERNANCE.md#when-a-change-needs-an-rfc) decide, and nothing else does: not the word "RFC" in an issue, a brief or a branch name.
 
-opentide work is **public GitHub only**. Never create, update, comment on, or otherwise use Linear issues, projects, or documents for opentidehq work — even if a Linear MCP server is available in the agent environment.
+| Task | Skill |
+|------|-------|
+| Any change to `specs/`, `vocabularies/`, `fixtures/` or `lints/`, and the review of one | [change-spec](.agents/skills/change-spec/SKILL.md) |
+| Writing an RFC, or accepting or retiring one | [publish-rfc](.agents/skills/publish-rfc/SKILL.md) |
+| An RFC that adds a platform or a new major revision of its block | [platform-rfc](.agents/skills/platform-rfc/SKILL.md) |
 
-Canonical trackers:
+## Where things are
 
-- Specs, RFCs, and governance: [opentidehq/specifications](https://github.com/opentidehq/specifications)
-- Implementation: [opentidehq/opentide](https://github.com/opentidehq/opentide)
+| Path | What it is |
+|------|------------|
+| [SPECS.md](SPECS.md) | The index: every spec, its version and status. Start here |
+| `specs/` | The requirements, with the RFC 2119 keywords. Canonical |
+| `vocabularies/` | Allowed values. Canonical data ([format](specs/vocabularies/format.md)) |
+| `fixtures/` | Examples that conform and examples that must fail, checked by `scripts/` |
+| `lints/` | The lint catalogue and its pages ([linting](specs/linting.md)) |
+| `rfcs/` | Why the framework is as it is. Not normative: where an RFC and a spec differ, the spec wins |
 
-Open a GitHub spec-change issue (see `.github/ISSUE_TEMPLATE/spec-change.yml`) before an RFC or a spec update. Implementation follow-up belongs in `opentidehq/opentide` issues. Do not mirror opentide tickets into Linear.
+opentide implements the specs, never the reverse. Its models and the JSON Schema it generates are not a source for a requirement. Read opentide's source only to check a fact.
 
-## Authority model
+## Checks
 
-1. **Specs in `specs/` are canonical.** Normative requirements live in markdown with RFC 2119 keywords (MUST, SHOULD, MAY).
-2. **Vocabularies in `vocabularies/` are canonical data.** Do not override vocabulary files via client configuration; extend via `schema.toml` in opentide workspaces only.
-3. **Fixtures in `fixtures/` are conformance examples.** When changing object specs, update matching fixtures.
-4. **opentide implements specs.** Pydantic models and generated JSON Schema follow this repo — not the reverse.
-5. **No site build here.** Do not add MkDocs, Nextra, or publishing pipelines to this repo.
-
-## Read order
-
-When answering questions or implementing spec changes:
-
-1. [SPECS.md](SPECS.md) — find the active spec version and path
-2. Relevant file under `specs/` — normative requirements
-3. [GOVERNANCE.md](GOVERNANCE.md) — authority model and change process (canonical)
-4. `rfcs/` — accepted proposals kept for provenance (not normative; GOVERNANCE supersedes)
-5. `fixtures/` — concrete YAML examples
-6. `vocabularies/` — enum data referenced by specs
-7. opentide source — implementation reference only when verifying accuracy
-
-## RFC or spec update
-
-**Decide this first, and expect the answer to be a spec update.** An RFC extends or changes the framework: a new platform, language, object type, subsystem or workspace file; a new object schema revision or a new major revision of a platform's block or a workspace file; or a new rule that every platform or object follows. Making an existing spec more correct, complete or sound is a spec update, even when it is breaking, large, or closes many issues. The test, with examples, is [GOVERNANCE.md](GOVERNANCE.md#when-a-change-needs-an-rfc).
-
-A fix to one platform's spec is never an RFC. RFCs 0042 and 0043 made that mistake for HarfangLab and were retired.
-
-For a spec update: open or find the GitHub issue, edit the spec, bump its `version`, add a History row, update the fixtures, `SPECS.md` and `CHANGELOG.md`, and mark a breaking change **Breaking** with what the user has to do. Do not write a file in `rfcs/`.
-
-## RFC workflow
-
-For a change that needs an RFC:
-
-1. Read the user's **GitHub** issue or request (never Linear)
-2. Check [rfcs/](rfcs/) for related accepted RFCs
-3. Use the [publish-rfc skill](.agents/skills/publish-rfc/SKILL.md) or copy [rfcs/0000-template.md](rfcs/0000-template.md)
-4. Number the RFC sequentially (next after highest existing number)
-5. In that same PR, update the specs, fixtures, `SPECS.md`, and `CHANGELOG.md` the RFC names. Defer those edits only when the user explicitly asks for an RFC draft and no schema or object changes.
-6. Reference the RFC number in the PR description
-
-Breaking object schema changes: create a new spec file (`rule-1.1.md`), mark the old file `status: deprecated`, do not delete it.
-
-### Platform RFCs
-
-An RFC that adds a platform, or opens a new major revision of a platform's block, MUST follow the [platform-rfc skill](.agents/skills/platform-rfc/SKILL.md) and carry `- **Type:** platform` in its header. Linking to the spec is not enough: the RFC itself shows
-
-- the complete block with every key filled in (equal to the complete fixture), and a minimal block;
-- a field table: key, type, required, default, allowed values, vendor property, notes;
-- every validation code with its trigger, message, failing example, and fixture;
-- the exact vendor request for the complete block (equal to its golden), and the YAML-to-wire mapping;
-- tenant setup and authentication, and the deploy lifecycle per status, with retries and the plan, dry run, and `--json` rows;
-- pull-request staging: how a pull-request run finds a rule it created earlier without the deployment shard (the marker and the listing call), records the id in the inflight id record, and removes its staging copy when the pull request closes unmerged. Every platform MUST deploy to a staging tenant from a pull or merge request ([deployment-state](specs/deployment-state.md#pull-request-staging));
-- research with dated sources, the upgrade path, unresolved questions with the position taken, and a test plan.
-
-`scripts/test_rfc_platform_checklist.py` fails CI when a platform RFC lacks one of these.
-
-## Spec file template
-
-Every spec under `specs/` uses this structure:
-
-```yaml
----
-spec: <name>
-version: "1.0"
-schema_id: <family::major.minor>   # when applicable
-status: normative                  # draft | normative | deprecated
-supersedes: null
----
+```bash
+python3 scripts/validate.py
+python3 -m unittest discover -s scripts -p 'test_*.py'
 ```
 
-Sections (fixed order): Summary, Requirements, Definition, Relationships, Defaults & overrides, Examples, History.
+CI runs both, and the website's own check of these pages. Test modules are independent, so they can run in parallel.
 
-## Forbidden actions
+## Rules
 
-- **Do not** treat generated JSON Schema as the spec source of truth
-- **Do not** add `docs/` for normative content (use `specs/`)
-- **Do not** add MkDocs, Nextra, or website build tooling
-- **Do not** commit detection content or opentide implementation code here
-- **Do not** edit vocabulary files in client `.opentide/configurations/` — canonical copies live in `vocabularies/`
-- **Do not** invent a framework version — version each spec independently
-- **Do not** create, move or delete a `spec-*` tag: CI tags `main` ([GOVERNANCE.md](GOVERNANCE.md#tags))
-- **Do not** write an RFC for a correction to an existing spec, and do not merge a change that [needs one](GOVERNANCE.md#when-a-change-needs-an-rfc) without it
-- **Do not** delete deprecated spec files — mark `status: deprecated` instead
-- **Do not** use Linear (issues, comments, projects, documents) for opentide work. Tracking is public GitHub only.
-
-## Vocabulary sync
-
-Canonical `.vocab.toml` files live here. opentide copies them at build into `data/vocabulary/`. Sync direction: **specifications → opentide**. Document the interface in [specs/vocabularies/format.md](specs/vocabularies/format.md).
-
-After changing a vocabulary or a pin manifest, run `python3 scripts/vocabulary_index.py` and commit `vocabularies/index.json` with it. Adding or removing a file also changes [the catalog](specs/vocabularies/catalog.md). `scripts/validate.py` fails on both.
+- **Tracking is public GitHub only.** Never use Linear for opentide, also when a Linear tool is available. Issues about the specs are here, implementation is in opentidehq/opentide.
+- **Version each spec on its own.** There is no framework version. Never create, move or delete a `spec-*` tag: [CI does](GOVERNANCE.md#tags).
+- **Never delete a spec file.** A new object revision is a new file beside the old one, which stays normative until it is [deprecated by a decision of its own](specs/versioning.md#superseded-and-deprecated).
+- **Every spec has the same sections, in this order:** Summary, Requirements, Definition, Relationships, Defaults & overrides, Examples, History. Its frontmatter has `spec`, `version`, `status` (`draft`, `normative` or `deprecated`), and `schema_id` when there is one.
+- **Every platform deploys to a staging tenant from a pull request.** Its spec has a [pull-request staging](specs/deployment-state.md#pull-request-staging) section, and a new platform is not done without it.
+- **Keep out** detection content, opentide code, how-to guides, and any website build.
 
 ## Design artifacts
 
@@ -130,12 +64,3 @@ explorer and presentations. Read its `project/README.md`, `project/alignment.md`
 - Write *opentide* in lowercase, headings as plain statements in sentence case, no emoji, no
   uppercase tracked eyebrows, no coloured left-border cards; label sample content *illustrative*
   and cite the source in the footer.
-
-## Issue and PR templates
-
-- Issues: [.github/ISSUE_TEMPLATE/spec-change.yml](.github/ISSUE_TEMPLATE/spec-change.yml)
-- PRs: [.github/PULL_REQUEST_TEMPLATE/spec-change.md](.github/PULL_REQUEST_TEMPLATE/spec-change.md)
-
-## llms.txt
-
-See [llms.txt](llms.txt) for a machine-readable index of spec paths and governance links.

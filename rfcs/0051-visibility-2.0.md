@@ -5,6 +5,7 @@
 - **Author:** opentide maintainers
 - **Status:** draft
 - **Created:** 2026-12-24
+- **Extends:** question 2, opens `visibility::2.0`
 - **Spec:** on acceptance: [`specs/visibility.md`](../specs/visibility.md) (`visibility::2.0`), [`specs/configuration.md`](../specs/configuration.md), [`specs/workspace.md`](../specs/workspace.md), [`specs/validation.md`](../specs/validation.md)
 - **Issue:** [specifications#335](https://github.com/opentidehq/specifications/issues/335)
 - **Builds on:** [RFC 0013](0013-visibility-logsource-is-a-dataset.md) (a log source is a dataset)

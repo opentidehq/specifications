@@ -9,6 +9,7 @@
 - **Author:** (name or handle)
 - **Status:** draft | accepted | rejected | superseded
 - **Created:** YYYY-MM-DD
+- **Extends:** question N, adds `specs/new-spec.md` (the [question](https://github.com/opentidehq/specifications/blob/main/GOVERNANCE.md#when-a-change-needs-an-rfc) answered yes, and the new spec, the new schema revision, or the shared spec that gets the new rule)
 - **Type:** (only for an RFC that adds a platform or opens a new major revision of its block: `platform`)
 
 > **Adding a platform, or a new major revision of its block?** Follow the [platform-rfc skill](https://github.com/opentidehq/specifications/blob/main/.agents/skills/platform-rfc/SKILL.md) as well. Besides the sections below, a platform RFC has `## Research` and a test plan, and its detailed design shows the complete block with every key filled in, a minimal block, the field table, every validation code, the vendor request for the complete block, tenant setup, and the deploy lifecycle. `scripts/test_rfc_platform_checklist.py` checks every RFC marked `- **Type:** platform`.
