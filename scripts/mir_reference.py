@@ -1398,7 +1398,7 @@ class Sequence:
 
     def __init__(self, run: Run, node: dict, outer: Scope | None) -> None:
         self.run, self.node, self.outer = run, node, outer
-        self.steps = [s for s in node["steps"] for _ in range(run.limit(s.get("times"), 1))]
+        self.steps = [s for s in node["steps"] for _ in range(max(run.limit(s.get("times"), 1), 1))]
         self.wanted = [i for i, s in enumerate(self.steps) if not s.get("forbid")]
         self.ties, self.in_order = run.option(node["ties"]), run.option(node.get("in_order"), True)
         self.reuse = run.option(node.get("reuse"), False)

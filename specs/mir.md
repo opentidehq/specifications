@@ -247,7 +247,7 @@ A **frame** says which rows of the partition a `window` aggregate reads:
 
 | Key | Values |
 |---|---|
-| `steps` | a list of `{"name", "input": plan, "by": [terms], "where": predicate, "times": n, "within": L, "edge", "forbid": true, "ties"}`. A step the query does not name is named by its place: `1`, `2`. `where` reads the step's row, and with `"of"` the other steps before it (a forbidden step: all others). `times` (1 by default) stands for that many steps alike, which take their rows in `order` also when `in_order` is false; other rows may lie between them, and `within` with its `edge` limits the time from the first to the last of them. A forbidden step may have its own `ties` |
+| `steps` | a list of `{"name", "input": plan, "by": [terms], "where": predicate, "times": n, "within": L, "edge", "forbid": true, "ties"}`. A step the query does not name is named by its place: `1`, `2`. `where` reads the step's row, and with `"of"` the other steps before it (a forbidden step: all others). `times` (1 by default, and never less) stands for that many steps alike, which take their rows in `order` also when `in_order` is false; other rows may lie between them, and `within` with its `edge` limits the time from the first to the last of them. A forbidden step may have its own `ties` |
 | `order`, `in_order` | an [order](#keys-order-and-frames) whose first term is a time; and `false` when the steps may come in any order (`true` by default) |
 | `reuse` | `false` (default): every step has a row of its own; `true`: one row may fill several steps, and is in order with itself (Sigma's `temporal`) |
 | `ties` | `apart`: tied rows are never in order; `together`: they are in every order; `pick`: the engine breaks each tie once |
@@ -530,7 +530,7 @@ Each row is a theorem that a function of `opentide-mir` MUST carry as its contra
 | M4 | `canonical_text` | Is the `json_text` of `canonical` of the module's JSON; `canonical` of a canonical form is itself; two texts are equal exactly when the two canonical forms are; and `module_of` gives the same `Module` for a module's JSON and its canonical form, so both have the same `meaning`, for every trace and environment |
 | M5 | `provenance` | The events it allows behind a node's rows contain those that `rows` puts there |
 | M6 | `lineage`, `decides`, `reads` | Give what the definitions of the same name give. And the definitions are right, for every admitted `Env`: two traces that agree on `reads(m)` have the same `meaning`; leaving out the events that `reads(m)` does not speak of leaves it the same; and two that agree on `decides(m)` and on the lineage of a column have the same alerts with the same values in that column, whatever the others hold |
-| M7 | `position` | Gives every position, or says that there are too many. And the definition is right: a filter with a position that is empty, when its predicate is replaced by `false`, leaves `main` without rows |
+| M7 | `position` | Gives every position, or says that there are too many. And the definition is right: where a filter's position is empty and its predicate is true of no row, `main` has no rows |
 | M8 | `missing_in_place` | Says that a row stays, or goes, only if it does for every outcome of the other tests; and says "depends" only if two outcomes differ |
 | M9 | `evaluate` | An answer it gives is the `meaning` for every admitted `Env` that extends the one given. Otherwise it names what it lacks: the open value, box, reference, function or budget. With all of them given it answers |
 | M10 | each lowering | Any text that parses gives a `well_formed` module whose spans lie inside the text, with every `and`, `or` and `not` as written, and a box for each part it does not lower |
@@ -552,8 +552,8 @@ fn evaluate(m: &Module, t: &Trace, given: &Environment) -> (r: Result<Vec<Alert>
         r matches Err(lacks) ==> asked(m@, t@, given@, lacks@);
 
 proof fn position_is_strict(m: Module, at: At, e: Env, run: Run)
-    requires well_formed(m), position(m, at).contains(Seq::empty()), admits(never(m, at), e),
-    ensures rows(never(m, at), main(m), e, run).len() == 0;   // `never`: the filter's predicate is `false`
+    requires well_formed(m), position(m, at).contains(Seq::empty()), never_true(m, at, e, run),   // the filter's predicate, of any row
+    ensures rows(m, main(m), e, run).len() == 0;
 ```
 
 ### In full

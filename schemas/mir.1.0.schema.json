@@ -2249,7 +2249,7 @@
         "input": {"$ref": "#/$defs/plan"},
         "by": {"type": "array", "items": {"$ref": "#/$defs/term"}},
         "where": {"$ref": "#/$defs/predicate"},
-        "times": {"$ref": "#/$defs/limit_count"},
+        "times": {"$ref": "#/$defs/limit_count_from_1"},
         "within": {"$ref": "#/$defs/limit_duration"},
         "edge": {"$ref": "#/$defs/option_stays_splits"},
         "forbid": {"const": true},
@@ -2551,6 +2551,31 @@
           "required": ["open", "id", "reason"],
           "properties": {
             "open": {"anyOf": [{"const": "any"}, {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 2}]},
+            "id": {"type": "string", "minLength": 1},
+            "reason": {"type": "string", "minLength": 1},
+            "example": {},
+            "at": {"$ref": "#/$defs/at"},
+            "via": {"$ref": "#/$defs/via"},
+            "written": {"type": "string"}
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "limit_count_from_1": {
+      "anyOf": [
+        {"type": "integer", "minimum": 1},
+        {
+          "type": "object",
+          "required": ["value", "from"],
+          "properties": {"value": {"type": "integer", "minimum": 1}, "from": {"enum": ["rule", "default", "engine"]}},
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["open", "id", "reason"],
+          "properties": {
+            "open": {"anyOf": [{"const": "any"}, {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 2}]},
             "id": {"type": "string", "minLength": 1},
             "reason": {"type": "string", "minLength": 1},
             "example": {},
