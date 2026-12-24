@@ -1,11 +1,13 @@
 ---
 name: platform-rfc
-description: Write or review an opentide RFC that adds a detection platform or reworks one (a new `configurations.<platform>` block, a new vendor API, a renamed or removed platform). Use with publish-rfc whenever the RFC touches `specs/platforms/`.
+description: Write or review an opentide RFC that adds a detection platform or replaces one (a new `configurations.<platform>` block, a new major revision of a block, a renamed or removed platform). Not for corrections or additions to an existing platform spec, which are spec updates with no RFC.
 ---
 
 # Platform RFC
 
-An RFC that adds or reworks a platform is read by people who will never open the vendor docs or the opentide code: detection engineers writing the block, reviewers deciding the design, and implementers building the deployer. It MUST let each of them work from the RFC alone. A platform RFC that only links to its spec is not ready.
+**First:** a fix or an addition to an existing platform spec is a [spec update](../../../GOVERNANCE.md#when-a-change-needs-an-rfc), not an RFC, even when it is breaking.
+
+An RFC that adds or replaces a platform is read by people who will never open the vendor docs or the opentide code: detection engineers writing the block, reviewers deciding the design, and implementers building the deployer. It MUST let each of them work from the RFC alone. A platform RFC that only links to its spec is not ready.
 
 This skill is the bar. It was built from the RFCs that set it: [0007 Elastic](../../../rfcs/0007-elastic-security-platform.md), [0016 Bitdefender](../../../rfcs/0016-bitdefender-gravityzone-platform.md), [0017 Graylog](../../../rfcs/0017-graylog-platform.md), [0018 Exabeam](../../../rfcs/0018-exabeam-platform.md), [0019 Google SecOps](../../../rfcs/0019-google-secops-yara-l.md), and [0021 Microsoft Defender](../../../rfcs/0021-defender-graph-beta-detection-rules.md) as revised. Read two of them before writing.
 

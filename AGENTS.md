@@ -20,7 +20,7 @@ Canonical trackers:
 - Specs, RFCs, and governance: [opentidehq/specifications](https://github.com/opentidehq/specifications)
 - Implementation: [opentidehq/opentide](https://github.com/opentidehq/opentide)
 
-Open a GitHub spec-change issue (see `.github/ISSUE_TEMPLATE/spec-change.yml`) before an RFC. Implementation follow-up belongs in `opentidehq/opentide` issues. Do not mirror opentide tickets into Linear.
+Open a GitHub spec-change issue (see `.github/ISSUE_TEMPLATE/spec-change.yml`) before an RFC or a spec update. Implementation follow-up belongs in `opentidehq/opentide` issues. Do not mirror opentide tickets into Linear.
 
 ## Authority model
 
@@ -42,9 +42,17 @@ When answering questions or implementing spec changes:
 6. `vocabularies/` — enum data referenced by specs
 7. opentide source — implementation reference only when verifying accuracy
 
+## RFC or spec update
+
+**Decide this first, and expect the answer to be a spec update.** An RFC extends or changes the framework: a new platform, language, object type, subsystem or workspace file; a new object schema revision or a new major revision of a platform's block; or a new rule that every platform or object follows. Making an existing spec more correct, complete or sound is a spec update, even when it is breaking, large, or closes many issues. The test, with examples, is [GOVERNANCE.md](GOVERNANCE.md#when-a-change-needs-an-rfc).
+
+A fix to one platform's spec is never an RFC. RFCs 0042 and 0043 made that mistake for HarfangLab and were retired.
+
+For a spec update: open or find the GitHub issue, edit the spec, bump its `version`, add a History row, update the fixtures, `SPECS.md` and `CHANGELOG.md`, and mark a breaking change **Breaking** with what the user has to do. Do not write a file in `rfcs/`.
+
 ## RFC workflow
 
-Non-trivial or breaking changes require an RFC before spec edits:
+For a change that needs an RFC:
 
 1. Read the user's **GitHub** issue or request (never Linear)
 2. Check [rfcs/](rfcs/) for related accepted RFCs
@@ -57,7 +65,7 @@ Breaking object schema changes: create a new spec file (`rule-1.1.md`), mark the
 
 ### Platform RFCs
 
-An RFC that adds or reworks a platform (anything that creates or changes a file under `specs/platforms/`) MUST follow the [platform-rfc skill](.agents/skills/platform-rfc/SKILL.md) and carry `- **Type:** platform` in its header. Linking to the spec is not enough: the RFC itself shows
+An RFC that adds a platform, or opens a new major revision of a platform's block, MUST follow the [platform-rfc skill](.agents/skills/platform-rfc/SKILL.md) and carry `- **Type:** platform` in its header. Linking to the spec is not enough: the RFC itself shows
 
 - the complete block with every key filled in (equal to the complete fixture), and a minimal block;
 - a field table: key, type, required, default, allowed values, vendor property, notes;
@@ -94,7 +102,7 @@ Sections (fixed order): Summary, Requirements, Definition, Relationships, Defaul
 - **Do not** edit vocabulary files in client `.opentide/configurations/` — canonical copies live in `vocabularies/`
 - **Do not** invent a framework version — version each spec independently
 - **Do not** create, move or delete a `spec-*` tag: CI tags `main` ([GOVERNANCE.md](GOVERNANCE.md#tags))
-- **Do not** merge breaking spec changes without an RFC reference
+- **Do not** write an RFC for a correction to an existing spec, and do not merge a change that [needs one](GOVERNANCE.md#when-a-change-needs-an-rfc) without it
 - **Do not** delete deprecated spec files — mark `status: deprecated` instead
 - **Do not** use Linear (issues, comments, projects, documents) for opentide work. Tracking is public GitHub only.
 

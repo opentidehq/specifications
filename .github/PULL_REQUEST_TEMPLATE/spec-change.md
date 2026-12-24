@@ -4,10 +4,11 @@
 
 ## RFC
 
-<!-- Link to accepted RFC (required for breaking changes): rfcs/NNNN-*.md -->
+<!-- Most changes are spec updates. The test: GOVERNANCE.md, "When a change needs an RFC" -->
 
-- [ ] Non-breaking change (clarification or additive)
-- [ ] Breaking change — RFC referenced above
+- [ ] Spec update, no RFC
+- [ ] Extends or changes the framework, RFC: rfcs/NNNN-*.md
+- [ ] Breaking: marked **Breaking** in `CHANGELOG.md`, with what a user has to do
 
 ## Specs updated
 
@@ -16,7 +17,7 @@
 ## Checklist
 
 - [ ] Spec frontmatter `version` bumped where appropriate
-- [ ] Breaking changes use a new spec file; old file marked `deprecated` (not deleted)
+- [ ] Breaking changes to an object schema use a new spec file; old file marked `deprecated` (not deleted)
 - [ ] `fixtures/` updated for changed object specs
 - [ ] `SPECS.md` index updated
 - [ ] `CHANGELOG.md` entry added per affected spec

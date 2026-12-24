@@ -4,7 +4,7 @@
 
 ## Governance
 
-- GOVERNANCE.md: Change process (GitHub Issue → RFC → spec → opentide)
+- GOVERNANCE.md: Change process (GitHub issue → spec update → opentide; an RFC only when a change extends the framework)
 - AGENTS.md: Instructions for AI agents (tracking is public GitHub only; never Linear)
 - Tracking: opentidehq/specifications and opentidehq/opentide issues. Never Linear.
 - SPECS.md: Index of active spec versions
