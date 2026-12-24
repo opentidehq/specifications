@@ -2,6 +2,14 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## deployment-state 1.57, platform-carbon-black-cloud 1.18, platform-sysdig 1.38
+
+- Erratum, Carbon Black Cloud ([opentidehq/opentide#4856](https://github.com/opentidehq/opentide/issues/4856)): the staging cleanup deletes every report that holds the rule's IOC alone. Before, a rename cut off halfway left two reports it could never delete ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md#pull-request-staging)).
+- Erratum, Sysdig ([opentidehq/opentide#4855](https://github.com/opentidehq/opentide/issues/4855)): a pull request that gives a rule its former name back takes it out of the policies the block does not name. Before, the rule went on running in a policy another open pull request had put it in ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#reconcile)).
+- Erratum, Sysdig ([opentidehq/opentide#4855](https://github.com/opentidehq/opentide/issues/4855)), while production has not written its state for a rule yet: a pull request that takes production's rule back goes on recording it, with its policies ([specs/deployment-state.md](specs/deployment-state.md#deploy-decisions)).
+- Erratum, Sysdig ([opentidehq/opentide#4941](https://github.com/opentidehq/opentide/issues/4941)): a pull request that renames a rule again joins the rule it replaces to no policy. Before, production's rule could stay in a policy no state named, and run on after it was disabled ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#lifecycle)).
+- Erratum, Sysdig ([opentidehq/opentide#4836](https://github.com/opentidehq/opentide/issues/4836)): production takes its merged tuning again when its earlier job was stopped and another open pull request has renamed the tuning since. Before, it failed `sysdig_rule_name_taken` ([specs/deployment-state.md](specs/deployment-state.md#inflight-id-record)).
+
 ## platform-elastic 1.12
 
 - [Prebuilt rules](specs/platforms/elastic-1.0.md#deploy) ([opentidehq/opentide#4803](https://github.com/opentidehq/opentide/issues/4803)): when Kibana answers a rule's `immutable` or `rule_source` in a form that does not read, deploy no longer takes the rule for the tenant's own. It fails the rule with `get_elastic_rule_failed` and changes nothing, and `retire-staging` keeps the copy for the next run. No Kibana version is known to answer so. Nothing to do.
