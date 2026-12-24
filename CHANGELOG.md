@@ -2,6 +2,11 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## linting 1.1 (draft)
+
+- The lints of the drafts [RFC 0044](rfcs/0044-evasion-lints.md) and [RFC 0048](rfcs/0048-linting.md) were run on about 3,900 public KQL queries they had not seen, and samples of every lint that had none were read. Seven codes left the [catalogue](lints/catalogue.toml) because fewer than half of their findings were worth acting on: `first_seen_key_broad`, `parent_process_only`, `privileged_account_excluded`, `missing_field_drops_event`, `letter_case_exact`, `filter_late`, and opentide's own `kql_where_not_first`. That share is now the bar for any new code. Nothing here is implemented yet, so nobody has to act.
+- The names copied from LOLBAS, GTFOBins and LOOBins are out of RFC 0044: they are GPL-3.0, and the RFC links to the projects instead.
+
 ## deployment-state 1.54, platform-carbon-black-cloud 1.16
 
 - Erratum, [Adoption](specs/deployment-state.md#adoption) ([opentidehq/opentide#4825](https://github.com/opentidehq/opentide/issues/4825)): a listed rule whose marker member, or the member that says which site or account it is in, has an unexpected type fails the lookup (`<platform>_rule_lookup_failed`). Before, it was read as someone else's rule, and deploy created a second copy. On Carbon Black Cloud the same holds for a report's title and IOCs, and for the watchlist's `report_ids` ([Deploy](specs/platforms/carbon-black-cloud-1.0.md#deploy)). Nothing to do.

@@ -21,9 +21,13 @@ reports, how it finds it, and at which level.
   lints when its queries lower.
 - **The level says how sure we are.** `error`: the rule cannot work. `warning`: the gap was real in most
   findings we read, and there is something to change. `info`: a question the query cannot answer, for the
-  author or their coding agent to think through.
+  author or their coding agent to think through. It was worth asking in at least half of the findings we
+  read.
+- **A lint has to earn its place.** Five patterns we looked for were right too rarely to report. They are
+  not built, and the questions behind classes 3-02 and 3-05 go into the instructions for coding agents
+  (section 4).
 - **Proofs do not replace it.** A proof shows that a query matches its contract. For 8 of the 17 classes the
-  contract would have the same gap, and a lint can ask about 7 of those. For the other 9, a proved contract
+  contract would have the same gap, and a lint can ask about 5 of those. For the other 9, a proved contract
   can settle the question and silence the lint (section 5).
 - **It is linting and nothing else.** No key of the rule model changes, and no ADE id or finding code enters
   a rule's fields.
@@ -37,18 +41,18 @@ reports, how it finds it, and at which level.
 | 2-03 | Other location | `alternative_to_review` | info |
 | 2-04 | Other file type | `alternative_to_review` | info |
 | 3-01 | Process cloning | `program_name_only` | info |
-| 3-02 | Aggregation hijacking | `first_seen_key_broad` | info |
+| 3-02 | Aggregation hijacking | none | no lint |
 | 3-03 | Timing and scheduling | `threshold_in_fixed_bins`, `schedule_gap` | warning |
 | 3-04 | Event fragmentation | `one_event_needs_two_programs` | info |
-| 3-05 | Lineage spoofing | `parent_process_only` | info |
+| 3-05 | Lineage spoofing | none | no lint |
 | 3-06 | Limit saturation | `limit_fillable`, `limit_not_written` | warning |
 | 3-07 | Ambient execution context | none | no lint |
 | 4-01 | Gate inversion | `exclusion_attacker_controlled`, `exclusion_to_review` | warning |
 | 4-02 | Conjunction inversion | `count_has_upper_bound` | info |
-| 4-03 | Incorrect expression | `query_never_matches`, `one_event_needs_two_programs`, `privileged_account_excluded` | error |
-| 4-04 | Field mismapping and semantics | `kql_unknown_column`, `sigma_unknown_field`, `missing_field_drops_event`, `letter_case_exact` | warning |
+| 4-03 | Incorrect expression | `query_never_matches`, `one_event_needs_two_programs` | error |
+| 4-04 | Field mismapping and semantics | `kql_unknown_column`, `sigma_unknown_field`, both in opentide today | warning |
 
-A companion page shows every class with its MIR and 85 examples: [Evasion lints for detection
+A companion page shows every class with its MIR and 93 examples: [Evasion lints for detection
 rules](https://claude.ai/artifact/JBzEcf14cbZGPpPmspH5MJ).
 
 ## Motivation
@@ -71,14 +75,23 @@ in `opentide lint`, and through MCP for a coding agent.
 
 ### Is it useful?
 
-A prototype ran on 2,440 public Elastic rules, and random samples of its findings were read by hand
-([Evidence](#evidence)). Three findings were right most of the time: exclusions on text the attacker writes
-(20 of 25), `powershell.exe` without `pwsh.exe` (19 of 20), and thresholds counted in fixed time bins (17 of
-20). They are warnings, and touch 301 rules, 12%.
+A prototype ran twice: on 2,440 public Elastic rules, from which the lints were made, and then on 3,928 KQL
+queries it had never seen, from Microsoft's Sentinel repository and four public hunting collections. Random
+samples of its findings were read by hand ([Evidence](#evidence)).
 
-The others were right less often, or are true but may have no fix. Those are worth a question and not a
-warning. The notes that could be counted touch 441 rules, 18%, and 333 of those get exactly one. A pull
-request checks only the rules it changes, so an author sees one or two at a time.
+| Warning | Elastic | Unseen KQL | Together |
+|---|---|---|---|
+| `alternative_missing`: `powershell.exe` without `pwsh.exe` | 19 of 20 | 9 of 13 | 28 of 33 |
+| `threshold_in_fixed_bins` | 17 of 20 | 40 of 45 | 57 of 65 |
+| `exclusion_attacker_controlled` | 20 of 25 | 17 of 21 | 37 of 46 |
+
+They touch 301 of the Elastic rules, 12%, and 182 of the unseen queries, 5%.
+
+The notes ask a question that was worth asking in two thirds or more of the findings we read. They touch 197
+of the Elastic rules, 8%, and 184 of those get exactly one. A pull request checks only the rules it changes,
+so an author sees one or two at a time.
+
+Five ideas for a note were worth it in 20% to 38% of the findings. They are not built.
 
 A rule with no finding is not hard to evade. It has none of the faults these lints know.
 
@@ -91,9 +104,9 @@ say:
 
 | The MIR records | Classes that need it |
 |---|---|
-| Where a column came from: its lineage | 1-02, 3-02, 3-03, 4-02 |
-| Whether every alert has to pass a condition: its position | 1-01, 3-01, 3-05, 4-01, 4-03 |
-| What a test gives when the field is missing, and how it treats letter case | 1-01, 4-04 |
+| Where a column came from: its lineage | 1-02, 3-03, 4-02 |
+| Whether every alert has to pass a condition: its position | 1-01, 3-01, 4-01, 4-03 |
+| What a test gives when the field is missing, and how it treats letter case | 1-01, 4-03 |
 | Limits nobody wrote, with where they come from | 3-06 |
 | The schedule and the query's own windows | 3-03 |
 | Text the query compares with, in one form for every language | 2-01 to 2-04, 3-04 |
@@ -124,10 +137,10 @@ A lint is a function to findings from a checked module, its profile, the catalog
 It MUST NOT read the query text or ask which language it came from. Every lint uses a few shared questions:
 
 - **Does every alert have to pass this?** The position rules of [specs/mir.md](../specs/mir.md).
-- **Can anything still pass if these comparisons fail?** Give each chosen test the outcome of a comparison that
-  fails: `false`, or `true` when the test is `negated`. Give every other test all three outcomes: true, false
-  and unknown. Then ask whether the filter can still be true. This is how the lints on program and parent
-  names work. A rule that only excludes names still passes, so it is not reported.
+- **Can anything still pass if these comparisons fail?** Give each chosen test the outcome of a comparison
+  that fails: `false`, or `true` when the test is `negated`. Give every other test all three outcomes: true,
+  false and unknown. Then ask whether the filter can still be true. This is how the lint on program names
+  works. A rule that only excludes names still passes, so it is not reported.
 - **Can the attacker make this exclusion true alone?** Give each test on a field they write the outcome
   `true`, and every other test all three. Then ask whether the exclusion always holds.
 - **Which field and which functions is this column made of?** Its lineage.
@@ -165,12 +178,12 @@ SPL          NOT user_agent.original="*Terraform*"
 ### 3. The lists
 
 What a query cannot say comes from five lists in opentide's `data/catalogs/robustness/`. Appendix A holds
-all of them in full: 3,592 names, each set with a link to its source. A wrong row is fixed there for every
+all of them in full: 3,141 names, each set with a link to its source. A wrong row is fixed there for every
 language.
 
 | File | Holds | Size |
 |---|---|---|
-| `programs.toml` | programs that are one thing under several names, that start each other, or that do the same job | 219 sets, 1,387 names |
+| `programs.toml` | programs that are one thing under several names, that start each other, or that do the same job | 183 sets, 936 names |
 | `operations.toml` | audit events with the same effect: AWS, Entra, Azure, Microsoft 365, Google Cloud, Kubernetes, Okta, GitHub, Windows | 107 sets, 591 names |
 | `places.toml` | folders, registry keys, file types and addresses that belong together | 42 sets, 494 names |
 | `spellings.toml` | the ways to write one option or command: PowerShell's options and aliases, and the options of common tools | 517 forms |
@@ -198,8 +211,7 @@ rule about dumping LSASS. So a set has two columns and a relation.
 - A set marked `warning` gives `alternative_missing`. Every other set gives `alternative_to_review`.
 - A condition on the original file name that covers a member counts as naming it.
 - A set with `level = "lookup"` never gives a finding. An agent or the editor can ask for it, for example
-  "what else downloads a file on Linux?". 57 sets are of this kind, among them the functions of LOLBAS,
-  GTFOBins and LOOBins as those projects publish them.
+  "which other shells does this system have?". 21 sets are of this kind.
 
 `link` exists because of what Linux logs. On Debian, `sh`, `awk`, `vi` and `nc` point to `dash`, `mawk`,
 `vim.basic` and `nc.openbsd`, and the path of the running file is the second name. In a log that holds the
@@ -208,7 +220,7 @@ resolved path, a rule that compares it with `/usr/bin/awk` never matches there.
 #### How the lists were built, and how complete they are
 
 1. **Imported** where a source is itself complete: PowerShell's option parser and alias table, the
-   operations in the AWS SDK, LOLBAS, GTFOBins, LOOBins, and the Sysinternals downloads.
+   operations in the AWS SDK, and the Sysinternals downloads.
 2. **Mined** from 7,024 public rules of Elastic, Sigma, Microsoft Sentinel and Splunk: which values do their
    authors list together? This is the check on the first step. Before it, our sets held 334 of the 546 most
    frequent pairs of program names. It showed us what we had forgotten, such as web servers, AI tools and
@@ -220,7 +232,7 @@ resolved path, a rule that compares it with `/usr/bin/awk` never matches there.
 | PowerShell options and aliases | PowerShell's source at `6460b24` | a profile can define more aliases |
 | Sysinternals names | the download site on 2026-12-23 | |
 | AWS operations | every AWS name exists in botocore at `c45cfef` | which calls have the same effect is our judgement |
-| What a program can do | LOLBAS `38e921b`, GTFOBins `acd5246`, LOOBins `d4363e1` | new entries appear: LOLBAS added 11 in 2025 and 6 so far in 2026 |
+| What a program can do | nothing of ours: LOLBAS, GTFOBins and LOOBins keep that list, and Appendix A.2 links to them | their licence does not let us ship a copy |
 | Fields | 96% of the uses in exclusions of Elastic and Sigma rules, 72% of Splunk's, 27% of Sentinel's | most Sentinel and Splunk names are columns the query computes, which the lint follows to their source |
 | Jobs, places, options of tools | nothing: there is no complete list of ways to do a job | an attacker can bring a program of their own |
 
@@ -236,8 +248,11 @@ split arguments, a program's name or path, the parent's, the original file name,
 path, an extension, a host or a user. `system` is `windows`, `linux`, `macos` or empty. A list of sources gives
 each source its system. Appendix A does not show these columns: they are filled in when the files are written.
 
-**Licences.** LOLBAS, GTFOBins and LOOBins are GPL-3.0. The lists hold only the names of programs and a link
-to the project, no commands or descriptions. This needs a licence review before the files ship.
+**Licences.** LOLBAS, GTFOBins and LOOBins are GPL-3.0. opentide is EUPL-1.2 and this repository is CC BY
+4.0, so neither can carry a copy of their lists. opentide links to them instead, and an agent that wants
+"everything that can download a file" reads them there. 35 of our own sets are written by us and cite one of
+the three as their source. Before the files ship, each of them gets the vendor's documentation as its
+source, or goes. PowerShell (MIT) and botocore (Apache-2.0) allow the use made of them.
 
 A field missing from `fields.toml` in an exclusion gives `exclusion_to_review`, which says that opentide
 does not know who writes it.
@@ -263,8 +278,9 @@ second space breaks the match and the command still runs.
 Execution Attempt (EQL); Suspicious PowerShell Download (DLE-2026-00002) (Sigma).
 
 **Limits.** It does not see string building, carets or encodings: every script-text rule would get the same
-note. Limited to Windows, it speaks up on 6 of 2,440 Elastic rules. The proofs of RFC 0040 can show one
-exact command that slips past, and that is a better finding than a guess.
+note. Limited to Windows, it speaks up on 6 of 2,440 Elastic rules, and 5 of those were worth the question.
+The proofs of RFC 0040 can show one exact command that slips past, and that is a better finding than a
+guess.
 
 #### ADE1-02 Normalization asymmetry: info
 
@@ -273,14 +289,16 @@ join whose two keys come from the same field but went through different function
 
 1. Take each pair of keys in the join.
 2. Follow each one back to the field it came from: its lineage.
-3. Report when the field is the same and the functions are not.
+3. Report when the field is the same and only one side was lower-cased, upper-cased or trimmed. Splitting
+   and parsing give different values on purpose.
 
 **Reports:** Account Created and Deleted in Short Timeframe (KQL); Logon followed by a password reset (SPL);
 The same mistake in ES|QL (ES|QL).
 **Stays silent:** The same rule, as Microsoft ships it today (KQL).
 
-**Limits.** Different is not always wrong: one side may already be clean at the source. That is a question
-for the author, so it stays a note.
+**Limits.** It is a mistake of drafts: Microsoft shipped it once and fixed it. A text version of this lint
+reported 7 of the unseen queries, and all 7 were wrong, because it could not follow a column through the
+query. It ships only once it is right on real lineage.
 
 #### ADE2-01 Other method or program: warning
 
@@ -298,8 +316,9 @@ Suspicious Explorer Child Process (EQL); Suspicious Microsoft HTML Application C
 **Stays silent:** Docker Socket Enumeration (EQL); Csc.EXE Execution Form Potentially Suspicious Parent
 (Sigma).
 
-**Limits.** It only knows the names in its lists. Deleting shadow copies through COM instead of vssadmin
-leaves no process at all, and no lint on the query can tell you that.
+**Limits.** PowerShell was right in 28 of 33 findings, the looser pairs in 60 of 80, so only the first is a
+warning. It only knows the names in its lists. Deleting shadow copies through COM instead of vssadmin leaves
+no process at all, and no lint on the query can tell you that.
 
 #### ADE2-02 Other version: info
 
@@ -352,11 +371,13 @@ only the author knows.
 #### ADE3-01 Process cloning: info
 
 The attacker copies a program, gives the copy a new name, and the rule stops seeing it. We ask when renaming
-one program silences the whole rule and the event holds something a rename doesn't change, such as the
-original file name on Windows.
+one program silences the whole rule, that program is one an attacker can bring or copy, and the event holds
+something a rename doesn't change, such as the original file name on Windows.
 
 1. Let every comparison with a program's name fail, and see whether anything can still pass.
-2. Drop it when the program is started by the system, not by the attacker: spoolsv.exe is not renamed.
+2. Report only on the start of a process, and only when every name is in `programs.toml` as one a user can
+   start. The system starts `lsass.exe`, `svchost.exe` and `spoolsv.exe`, and a renamed copy of those does
+   nothing for an attacker.
 3. Look up which steadier field this log source has, and name it.
 
 **Reports:** Disable Windows Firewall Rules via Netsh (EQL); Enumerating Domain Trusts via NLTEST.EXE (EQL);
@@ -364,28 +385,23 @@ Account Discovery Command via SYSTEM Account (EQL).
 **Stays silent:** ETW Trace Evasion Activity (Sigma); Unusual Print Spooler Child Process (EQL); Potential
 data transfer with cat (DLE-2026-00011) (EQL).
 
-**Limits.** It would be the loudest note of all, so it is limited to Windows: 184 Elastic rules there,
-against 619 on every system. On Linux there is no original name to suggest.
+**Limits.** With step 2 it speaks about 75 Elastic rules instead of 184, and 34 of the 47 findings we read
+were worth it. On Linux there is no original name to suggest, so it is limited to Windows.
 
-#### ADE3-02 Aggregation hijacking: info
+#### ADE3-02 Aggregation hijacking: no lint
 
-The attacker trains the rule first: one harmless run, and the real one is no longer new. We ask when a
-first-seen rule remembers only the host or the user, because any earlier use on that machine then hides the
-attack.
+The attacker trains the rule first: one harmless run, and the real one is no longer new. A first-seen rule
+that remembers only the host or the user has this gap. We looked for it and were right in 6 of 16: for most
+of these rules, "first on this host" is exactly what the author wants to know.
 
-1. Find the history the alert is compared with. It has two shapes: an `anti` join whose right side reads the
-   same source over an earlier time, and a `group` whose earliest time is compared with the run's start.
-   Read its key.
-2. Report when it holds only a host or a user and nothing about what was done.
-3. Suggest a field the query already tests.
+The instructions for coding agents ask it when a first-seen rule is written: which harmless event would use
+up the alert, and can the key also hold what was done?
 
-**Reports:** AWS CLI Command with Custom Endpoint URL (Kibana KQL); Microsoft Build Engine Started by a
-Script Process (Kibana KQL); Potential Pass-the-Hash (PtH) Attempt (Kibana KQL).
-**Stays silent:** AWS EC2 Instance Launched With User Data by Rare User (Kibana KQL); Potential Password
-Spraying Attack via SSH (ES|QL).
+**Examples:** AWS CLI Command with Custom Endpoint URL (Kibana KQL); Microsoft Build Engine Started by a
+Script Process (Kibana KQL); AWS EC2 Instance Launched With User Data by Rare User (Kibana KQL).
 
-**Limits.** A threshold that an attacker can stay under is not reported. Every threshold can be stayed
-under, and the right number is a decision, not a mistake.
+**Limits.** A threshold that an attacker can stay under is not reported either. Every threshold can be
+stayed under, and the right number is a decision, not a mistake.
 
 #### ADE3-03 Timing and scheduling: warning
 
@@ -394,7 +410,8 @@ counts inside fixed clock bins, where a burst across the edge is split in two, a
 short to hold the query's own window.
 
 1. Find a group whose key is a time rounded down.
-2. Check that a filter after it, or the alert's own trigger, compares a count with a minimum of 2 or more.
+2. Check that a filter after it, or the alert's own trigger, compares a count with a minimum of 2 or more. A
+   minimum of 1 loses nothing at the edge, and a count of the bins themselves is not one.
 3. For the schedule, compare its interval with its look-back and the query's own window.
 
 **Reports:** Potential Password Spraying Attack via SSH (ES|QL); AWS Discovery API Calls via CLI from a
@@ -402,8 +419,10 @@ Single Resource (ES|QL); Privileged Accounts Brute Force (ES|QL); Password spray
 repository (KQL); Runs hourly, looks back one hour (Rule file).
 **Stays silent:** Outlook opened through COM (DLE-2026-00009) (EQL).
 
-**Limits.** We say nothing about sequences with a short maxspan. 160 of Elastic's 198 allow a minute or
-less, any of them can be outwaited, and the right length depends on what the steps are.
+**Limits.** On the unseen queries it found 148, most of them a password spray or a brute force counted per
+hour, and 40 of the 45 we read were real. We say nothing about sequences with a short maxspan. 160 of
+Elastic's 198 allow a minute or less, any of them can be outwaited, and the right length depends on what the
+steps are.
 
 #### ADE3-04 Event fragmentation: info
 
@@ -417,25 +436,20 @@ event has to name two programs that normally run side by side, and suggest a seq
 **Reports:** LSASS process reconnaissance (Sigma); Archive, then upload (SPL).
 **Stays silent:** The same, asked of the shell (EQL); Web Server Spawned via Python (EQL).
 
-**Limits.** It never fired on 2,440 Elastic rules. We keep it because the mistake is easy to make in a first
-draft, and the note costs nothing until then.
+**Limits.** It never fired on 2,440 Elastic rules, nor on the unseen queries. We keep it because ADE
+documents a published rule with this mistake, and the note costs nothing until then.
 
-#### ADE3-05 Lineage spoofing: info
+#### ADE3-05 Lineage spoofing: no lint
 
-On Windows a program can name any process as its parent, and the log believes it. We ask when a Windows rule
-stops working once the parent is false, so the author knows what the rule rests on.
+On Windows a program can name any process as its parent, and the log believes it. A rule that stops working
+once the parent is false rests on that. We looked for it on 94 Windows rules at Elastic, and 8 of the 25 we
+read were worth the question. In the others the parent is the point of the rule and there is nothing to fix.
 
-1. Let every comparison with a parent field fail, and see whether anything can still pass.
-2. Report only on Windows sources, where one documented call sets the parent.
-3. Suggest a creator field when the source has one.
+The instructions for coding agents ask it when a rule tests a parent: does this source record the process
+that really started it, such as Elastic's `effective_parent`?
 
-**Reports:** Conhost Spawned By Suspicious Parent Process (EQL); Unusual Parent Process for cmd.exe (EQL);
-Bypass UAC via Event Viewer (EQL).
-**Stays silent:** Potential Privacy Control Bypass via TCCDB Modification (EQL); Outlook opened through COM
-(DLE-2026-00009) (EQL).
-
-**Limits.** Usually the parent is the whole point of the rule and there is nothing to fix. 94 Windows rules
-at Elastic would get this note, so it is one line and never fails a build.
+**Examples:** Conhost Spawned By Suspicious Parent Process (EQL); Bypass UAC via Event Viewer (EQL); Outlook
+opened through COM (DLE-2026-00009) (EQL).
 
 #### ADE3-06 Limit saturation: warning
 
@@ -459,8 +473,9 @@ note would sit on every ES|QL rule.
 #### ADE3-07 Ambient execution context: no lint
 
 The option the rule looks for sits in a config file or an environment variable, so the command line never
-shows it. Nothing in the query. A lint would have to say “you read a command line” on every command-line
-rule. This belongs in the instructions for your coding agent, as a question to ask when it writes the rule.
+shows it. Nothing in the query says so. A lint would have to say “you read a command line” on every
+command-line rule. This belongs in the instructions for your coding agent, as a question to ask when it
+writes the rule.
 
 1. There is no pattern to look for: the query is right about the event it reads.
 2. ADE itself says the class is not settled.
@@ -477,7 +492,8 @@ The rule has an exclusion, and the attacker can make it true. We warn when an ex
 or a path that the attacker writes. When it rests on a program's name, or on a field we can't place, we ask.
 
 1. Take each exclusion that every alert has to get past.
-2. Ask who writes the values it tests, from a catalog of fields.
+2. Ask who writes the values it tests, from a catalog of fields. A path counts as the attacker's when the
+   test does not fix its beginning: `has "\Symantec\"` accepts any folder of that name.
 3. Report when a combination the attacker controls is enough. One steady field in the same exclusion is
    enough to stay silent.
 
@@ -487,9 +503,10 @@ Port Forwarding via SSH Option (EQL); At Job Created or Modified (EQL); Suspicio
 (EQL); Creation of Hidden Shared Object File (EQL).
 **Stays silent:** At Job Created or Modified (EQL).
 
-**Limits.** For 8 of the 20 true findings we read, the event had no better field. The author can only accept
-the gap. Exclusions on a parent or a single argument stay out: 256 rules have one, and using it takes
-another trick first.
+**Limits.** The warning was right in 37 of 46 findings, the question about a program's name in 35 of 43. For
+8 of the 20 true findings we read at Elastic, the event had no better field. The author can only accept the
+gap. Exclusions on a parent or a single argument stay out: 256 rules have one, and using it takes another
+trick first.
 
 #### ADE4-02 Conjunction inversion: info
 
@@ -497,55 +514,54 @@ Every alert needs one more condition to hold, and the attacker can break it by a
 rule drops results whose count is too high, because the attacker can always add one more event.
 
 1. Follow the tested column back to a count, a list or a set.
-2. Report a condition that needs it to stay at or below a number.
+2. Report a condition that needs it to stay below or at a number. An exact number, and a count of the
+   group's own key, are not reported.
 3. Skip times and durations, which more events don't push the same way. Exclusions on raw fields are 4-01.
 
 **Reports:** GKE Endpoint Permission Enumeration (ES|QL); GKE Anonymous Endpoint Permission Enumeration
 (ES|QL); Web Server Potential Command Injection Request (ES|QL); Rare Connection to WebDAV Target (ES|QL).
 **Stays silent:** Privileged Accounts Brute Force (ES|QL).
 
-**Limits.** Rarity rules need an upper bound to work at all. 50 of Elastic's 279 ES|QL rules that group have
-one, and we have not yet judged a sample, so this stays a question.
+**Limits.** Rarity rules need an upper bound to work at all, so this stays a question. It speaks about 37 of
+Elastic's 279 ES|QL rules that group. Of the findings we read there and in the unseen queries, 47 of 57 were
+worth it.
 
 #### ADE4-03 Incorrect expression: error
 
 The logic is wrong before any attacker arrives: an “and” that should be an “or”, or a condition nothing can
-meet. We report an error when no event can ever match. We ask when the logic is possible but unlikely, or
-when it leaves out the most powerful accounts.
+meet. We report an error when no event can ever match. We ask when the logic is possible but unlikely.
 
 1. Combine the tests every alert has to pass on one field, and see whether any value is left.
 2. Only where the column holds one value (section 2). A list can equal two things at once.
 3. Report the error only when no alert is possible at all. A rule that alerts when nothing arrives, such as a
    missing heartbeat, can alert without a row.
-4. Ask about an exclusion that tests a user field for an account of the list (`root`, `SYSTEM`, `S-1-5-18`,
-   `Administrator`) or for a pattern such as `*admin*`.
-5. The prover of RFC 0040 later finds the harder cases, with the same code.
+4. The prover of RFC 0040 later finds the harder cases, with the same code.
 
 **Reports:** Logon success and failure (KQL); A filter that empties the rule (SPL); Exact match on mixed
-case (ES|QL); Suspicious shell script download (DLE-2026-00016) (KQL); PowerShell Suspicious Script with
-Screenshot Capabilities (Kibana KQL); Security Software Discovery via Grep (EQL).
+case (ES|QL); Suspicious shell script download (DLE-2026-00016) (KQL).
+**Stays silent:** PowerShell Suspicious Script with Screenshot Capabilities (Kibana KQL); Security Software
+Discovery via Grep (EQL).
 
-**Limits.** We found no plain contradiction in 2,440 published rules. It is a mistake of drafts, and the one
-finding that should stop a merge.
+**Limits.** We found no plain contradiction in 2,440 published rules or 3,928 unseen queries. It is a
+mistake of drafts, and the one finding that should stop a merge. An exclusion of `root` or `SYSTEM` gets no
+note: it was worth a change in 4 of 20.
 
 #### ADE4-04 Field mismapping and semantics: warning
 
 The field has another name, isn't filled, or doesn't mean what the author thought. No error, no alerts.
-opentide already checks field names against each platform's schema. We add two notes: a “not equal” that
-also drops events without the field, and an exact-case match on a Windows name.
+opentide already checks field names against each platform's schema, with `kql_unknown_column` and
+`sigma_unknown_field`. We add nothing.
 
-1. Every test in the MIR says what happens when the field is missing. Report a negative test that then drops
-   the event.
-2. Skip it when the query checks the field is there.
-3. Every text test says how it treats letter case. Report exact on a Windows path or program.
+1. Every column a query reads is looked up in its table's schema.
+2. A name the schema does not have is reported, with the nearest one it has.
 
-**Reports:** A Sigma field with the wrong capital (Sigma); A column from another table (KQL); AWS Access
-Token Used from Multiple Addresses (ES|QL); Potential REMCOS Trojan Execution (EQL).
-**Stays silent:** GKE Endpoint Permission Enumeration (ES|QL); The same exclusion in Splunk (SPL).
+**Reports:** A Sigma field with the wrong capital (Sigma); A column from another table (KQL).
+**Stays silent:** AWS Access Token Used from Multiple Addresses (ES|QL); Potential REMCOS Trojan Execution
+(EQL).
 
-**Limits.** Both notes were right to act on in only 4 of the 20 we read, because the field is often always
-there. They stay notes, one line each. Where a platform's own code reports the same test, such as
-`eql_case_sensitive`, ours is silent.
+**Limits.** We tried two notes: a "not equal" that also drops events without the field, and an exact-case
+match on a Windows name. Each was right to act on in 4 of 20, because the field is nearly always there and
+its case nearly always the same. A contract catches both, with the event that was lost.
 
 ### 5. Lints and proofs
 
@@ -567,7 +583,8 @@ both. The 17 classes fall into three groups:
 | A proof cannot know | 2-01, 2-02, 2-03, 2-04, 3-02, 3-05, 3-07, 4-01 | The answer is not in the query or the contract: which programs do the same job, who writes a field, what an event leaves out |
 
 Two of the three measured warnings, exclusions the attacker controls and `pwsh.exe`, are in the last group.
-So is 3-07, which neither a proof nor a lint can see.
+So are 3-02, 3-05 and 3-07, which get no lint either: their questions go to the coding agent that writes the
+rule.
 
 So the two work together, under four rules:
 
@@ -583,7 +600,7 @@ So the two work together, under four rules:
 
 | Settled by | Codes |
 |---|---|
-| an `exact` or `catches` obligation of the block | `join_keys_cleaned_differently`, `threshold_in_fixed_bins`, `one_event_needs_two_programs`, `limit_fillable`, `limit_not_written`, `count_has_upper_bound`, `query_never_matches`, `missing_field_drops_event`, `letter_case_exact` |
+| an `exact` or `catches` obligation of the block | `join_keys_cleaned_differently`, `threshold_in_fixed_bins`, `one_event_needs_two_programs`, `limit_fillable`, `limit_not_written`, `count_has_upper_bound`, `query_never_matches` |
 | `robust_to(whitespace)` on the finding's field | `command_text_exact_spacing` |
 | `robust_to(rename(...))` of the finding's field | `program_name_only` |
 | nothing | every other code. `schedule_gap` is arithmetic and already exact |
@@ -605,7 +622,7 @@ So the two work together, under four rules:
 | 3-07 | The event doesn't hold the option, so neither a proof nor a lint can see it. |
 | 4-01 | The contract records the exclusion as a false positive, and the proof checks that it removes nothing else. Who can write the value is not in it. |
 | 4-02 | A contract with no upper bound refutes a query that has one, with a count just above it. |
-| 4-03 | Every contract gets a check that its behaviour can happen, and a query that never alerts misses all of it. Leaving out administrators stays a question for the lint. |
+| 4-03 | Every contract gets a check that its behaviour can happen, and a query that never alerts misses all of it. |
 | 4-04 | A missing field or another letter case refutes the contract, with the event that was dropped. Unknown field names stay with today's checks. |
 
 For a rule with no contract, the lints are all there is. Contracts are optional, arrive rule by rule, and
@@ -681,7 +698,7 @@ pub fn outcomes(p: &Filter, may: &Vec<May>) -> (r: May)
 pub proof fn nothing_left_out(p: Filter, may: Seq<May>, row: spec_fn(int) -> Outcome)
     requires agrees(row, may), ensures has(possible(p, may), eval(p, row));
 
-/// query_dead_branch, program_name_only, parent_process_only.
+/// query_dead_branch, program_name_only.
 pub fn nothing_passes(p: &Filter, may: &Vec<May>) -> (r: bool)
     ensures r == !possible(*p, may@).t,
         r ==> forall|row: spec_fn(int) -> Outcome| agrees(row, may@) ==> !(eval(*p, row) is True);
@@ -813,8 +830,11 @@ codes = { evasion = "warning" }
 ```
 
 A code starts as a `warning` only when at least 20 random findings on public rules have been read, at least
-80% were real, and its message says what to change. Every other new code here starts as `info`. `error` is for a
-rule that cannot work. `--strict` does not fail on `advisory` or `info`.
+80% were real, and its message says what to change. It starts as `info` when at least half of 20 were worth
+the question, or of all of them where there are fewer. Below that there is no lint. A code that finds
+nothing in public rules is `info` too, when a published mistake shows the need. No code ships unread:
+`limit_not_written` has no sample yet, because we had no public CrowdStrike queries to run it on. `error` is
+for a rule that cannot work. `--strict` does not fail on `advisory` or `info`.
 
 An `info` message asks one question and names the place. For a coding agent, the finding's `assumes` carries
 what the lint assumed, such as "`user_agent.original` is written by the caller", so the agent can check that
@@ -845,12 +865,14 @@ two languages MUST give the same codes, unless the languages mean different thin
 1. `opentide-lint` with the shared questions of section 2, proved from its first commit, and the lists of
    Appendix A. The fixtures are hand-written modules. This needs only `opentide-semantics` and `opentide-mir`.
 2. The three warnings with evidence, on the first language that lowers.
-3. The notes, each with a sample read before it is considered for `warning`.
-4. Each further language as it lowers. The lints do not change. The prototype's results on the public rules
+3. The notes. Each is measured again on the MIR, against the bar of section 7, before it ships.
+4. The questions of 3-02, 3-05 and 3-07 in the skills for coding agents
+   ([opentidehq/skills](https://github.com/opentidehq/skills)).
+5. Each further language as it lowers. The lints do not change. The prototype's results on the public rules
    are the list to compare with.
-5. What needs RFC 0040's prover: `limit_fillable`, the harder contradictions, and commands that slip past a
+6. What needs RFC 0040's prover: `limit_fillable`, the harder contradictions, and commands that slip past a
    text test.
-6. When contracts arrive: the lints on their behaviours, and the rules of section 5 for dropping a finding.
+7. When contracts arrive: the lints on their behaviours, and the rules of section 5 for dropping a finding.
 
 Filters are enough for most of section 4, so lowering filters first in the most used languages brings the
 lints forward.
@@ -880,13 +902,16 @@ appears in the job's log and annotations, which a public repository shows to eve
   names of our lints, and a rule would change when a code is renamed.
 - **Drop everything that is not a warning.** It keeps the output short, and hides questions a coding agent
   can answer well.
+- **Keep the five notes that were right in 20% to 38% of findings, as `info`.** An agent can dismiss a wrong
+  one. It also learns that the notes are mostly wrong, and then dismisses the good ones. The same questions,
+  asked once while a rule is written, cost nothing on the rules where they do not apply.
 - **Let a language model name the alternatives for each rule.** It gives a different list each time and
   cannot be measured. It is a good way to propose rows, which are then reviewed and sourced.
 - **One code per ADE class.** The classes overlap: the exclusion in *Ingress Transfer via Windows BITS*
   falls under three. A code per fault gives one finding with one fix, and its documentation names the
   classes.
 - **Wait for the prover and build no lints.** It would leave every rule without a contract unchecked, and
-  the 7 classes only a lint can raise unasked.
+  the 5 classes only a lint can raise unasked.
 - **Leave the lint code unproved.** Its core is small, has an exact meaning in the MIR, and fails in ways
   that look right. Those are the reasons opentide proves code elsewhere.
 - **Have a language model review each rule.** It can use these findings, and it is not repeatable enough to
@@ -897,35 +922,41 @@ appears in the job's log and annotations, which a public repository shows to eve
 The prototype is scratch code over the syntax trees of opentide's parsers and is not part of opentide.
 Nothing ran on a tenant.
 
-| Finding | Rules, of 2,440 | Read, worth fixing or recording | Level |
-|---|---|---|---|
-| Exclusion on text or a path the attacker writes | 212 | 20 of 25 | warning |
-| `powershell.exe` without `pwsh.exe` | 43 | 19 of 20 | warning |
-| Threshold in fixed time bins | 53 | 17 of 20 | warning |
-| Exclusion on a program's name | 73 | 21 of 25 | info: often no better field |
-| First-seen key too broad | 16 | 6 of 16 | info |
-| Privileged account excluded | 50 | 4 of 20 | info |
-| `!=` drops events without the field (ES\|QL) | 43 | 4 of 20 | info |
-| Exact letter case on Windows | 27 | 4 of 20 | info |
-| Rests on a program's name, Windows | 184 | not read | info |
-| Rests on the parent, Windows | 94 | not read | info |
-| Count with an upper bound (ES\|QL) | 50 | not read | info |
-| A missing twin, from the lists | see below | 31 of 40 | info |
-| A missing member of a job, from the lists | see below | 29 of 40 | info |
-| Windows command text with an inner space | 6 | not read | info |
-| Two programs in one event | 0 | none to read | info |
-| A plain contradiction | 0 | none to read | error |
+| Finding | Elastic, of 2,440 | Read, worth fixing or asking | Unseen KQL, of 3,928 | Read, worth it | Level |
+|---|---|---|---|---|---|
+| Exclusion on text or a path the attacker writes | 212 | 20 of 25 | 21 | 17 of 21 | warning |
+| `powershell.exe` without `pwsh.exe` | 43 | 19 of 20 | 13 | 9 of 13 | warning |
+| Threshold in fixed time bins | 53 | 17 of 20 | 148 | 40 of 45 | warning |
+| Exclusion on a program's name | 73 | 21 of 25 | 18 | 14 of 18 | info: often no better field |
+| Rests on a program's name, Windows | 75 | 19 of 25 | 33 | 15 of 22 | info |
+| Count with an upper bound | 37 | 32 of 38 | 19 | 15 of 19 | info |
+| Windows command text with an inner space | 6 | 5 of 6 | not run | | info |
+| Two programs in one event | 0 | | 0 | | info: ADE's published example |
+| Join keys cleaned differently | not run | | 7 | 0 of 7 | info, only on real lineage |
+| A plain contradiction | 0 | | 0 | | error |
+| First-seen key too broad | 16 | 6 of 16 | not run | | no lint |
+| Rests on the parent, Windows | 94 | 8 of 25 | not run | | no lint |
+| Privileged account excluded | 50 | 4 of 20 | not run | | no lint |
+| `!=` drops events without the field (ES\|QL) | 43 | 4 of 20 | not run | | no lint |
+| Exact letter case on Windows | 27 | 4 of 20 | not run | | no lint |
+
+- The unseen queries are 2,546 Sentinel rules and 1,382 hunting queries by four other authors. 160 more did
+  not parse. No lint was changed to fit them, except where section 4 says what the reading taught.
+- A missing twin or job member, from the lists, was worth it in 31 of 40 and 29 of 40 on the four rule sets
+  below. On 801 unseen hunting queries that name a program, twins were right in 24 of 35 and jobs in 5 of
+  10. Eight wrong twins came from one set and four wrong jobs from another. Both sets are corrected in
+  Appendix A.
 
 - The lists ran over 7,024 rules of Elastic, Sigma, Sentinel and Splunk that compare a program, operation,
   path or key. Without PowerShell, they speak about 353 rules (5%): 115 findings on jobs and 291 on twins.
   The samples were read before the last members were added.
 - The rules of the other rows are Elastic's prebuilt package 9.6.6: 1,127 EQL, 863 Kibana KQL, 450 ES\|QL.
-  They hold no SPL or CQL, so `limit_not_written` has no count, and `join_keys_cleaned_differently` was not
-  measured.
+  They hold no SPL or CQL, so `limit_not_written` has no count.
 - An earlier form of the spacing lint, without the limit to Windows and to inner spaces, hit 48 rules and
   was right in 7 of 20. Its misses led to both limits.
 - One reader (Claude) judged all samples from the rule text. With 20 to 25 findings each, a true share can
-  be some 15 points away.
+  be some 15 points away. No lint has run on a lowered query yet: the first language to lower is KQL, and
+  the unseen queries are kept to repeat this on it.
 - Samples were random over findings, and one rule can appear more than once.
 
 ## References
@@ -939,7 +970,11 @@ Nothing ran on a tenant.
 - [RFC 0040](0040-query-contracts.md), sections 5, 11, 12 and 16
 - [LOLBAS](https://github.com/LOLBAS-Project/LOLBAS),
   [GTFOBins](https://github.com/GTFOBins/GTFOBins.github.io) and
-  [LOOBins](https://github.com/infosecB/LOOBins), GPL-3.0
+  [LOOBins](https://github.com/infosecB/LOOBins), GPL-3.0, linked and not copied
+- The unseen queries: [Bert-JanP](https://github.com/Bert-JanP/Hunting-Queries-Detection-Rules),
+  [reprise99](https://github.com/reprise99/Sentinel-Queries),
+  [FalconFriday](https://github.com/FalconForceTeam/FalconFriday),
+  [SlimKQL](https://github.com/SlimKQL/Hunting-Queries-Detection-Rules)
 - [PowerShell](https://github.com/PowerShell/PowerShell), MIT, and
   [botocore](https://github.com/boto/botocore), Apache-2.0
 - [SigmaHQ rules](https://github.com/SigmaHQ/sigma), [Splunk security
@@ -963,7 +998,7 @@ before the lint speaks. "Look up" marks a set that never gives a finding.
 | [Java, with and without a console](https://docs.oracle.com/en/java/javase/21/docs/specs/man/java.html) | Windows | same, 1 | `java.exe` `javaw.exe` | `javaws.exe` |
 | [Node.js](https://packages.debian.org/stable/nodejs). Debian installs both names | Linux | Look up | `node` `nodejs` | none |
 | [JavaScript runtimes](https://bun.sh/docs) | any system | job, 2 | `node` `bun` `deno` | `nodejs` `node.exe` `bun.exe` `deno.exe` |
-| [App-V injector](https://lolbas-project.github.io/lolbas/Binaries/Mavinject/) | Windows | same, 1 | `mavinject.exe` `mavinject32.exe` `mavinject64.exe` | none |
+| [App-V injector](https://lolbas-project.github.io/lolbas/Binaries/Mavinject/) | Windows | same, 1 | `mavinject.exe` | `mavinject32.exe` `mavinject64.exe` |
 | [7-Zip](https://7-zip.org/download.html) | Windows | same, 1 | `7z.exe` `7za.exe` `7zr.exe` | `7zg.exe` `7zfm.exe` |
 | [7-Zip](https://7-zip.org/download.html) | Linux | same, 1 | `7z` `7za` `7zr` | `7zz` `p7zip` |
 | [RAR](https://www.win-rar.com/) | Windows | job, 2 | `rar.exe` `winrar.exe` | none |
@@ -1081,46 +1116,16 @@ Windows: `accesschk.exe` `adexplorer.exe` `adinsight.exe` `adrestore.exe` `autol
 `tcpvcon.exe` `tcpview.exe` `testlimit.exe` `vmmap.exe` `volumeid.exe` `whois.exe` `winobj.exe`
 `zoomit.exe`.
 
-### A.2 What other projects list, to look up
+### A.2 What other projects list
 
-| Source and function | Programs |
-|---|---|
-| [LOLBAS: Download](https://lolbas-project.github.io/) | `appinstaller.exe` `bcp.exe` `bitsadmin.exe` `certoc.exe` `certreq.exe` `certutil.exe` `cmd.exe` `cmdl32.exe` `configsecuritypolicy.exe` `desktopimgdownldr.exe` `devtunnel.exe` `diantz.exe` `ecmangen.exe` `esentutl.exe` `excel.exe` `expand.exe` `extrac32.exe` `findstr.exe` `finger.exe` `ftp.exe` `gfxdownloadwrapper.exe` `hh.exe` `ieexec.exe` `imewdbld.exe` `installutil.exe` `ldifde.exe` `makecab.exe` `mmc.exe` `mpcmdrun.exe` `msaccess.exe` `msedge.exe` `msedge_proxy.exe` `mshta.exe` `msohtmed.exe` `msoxmled.exe` `mspub.exe` `msxsl.exe` `ngen.exe` `onedrivestandaloneupdater.exe` `outlook.exe` `photoviewer.dll` `powerpnt.exe` `presentationhost.exe` `printbrm.exe` `protocolhandler.exe` `replace.exe` `scrobj.dll` `shimgvw.dll` `squirrel.exe` `update.exe` `visio.exe` `vslaunchbrowser.exe` `winget.exe` `winproj.exe` `winword.exe` `wsl.exe` `wslc.exe` `xsd.exe` `xwizard.exe` |
-| [LOLBAS: Execute](https://lolbas-project.github.io/) | `acccheckconsole.exe` `addinutil.exe` `adplus.exe` `advpack.dll` `agentexecutor.exe` `appcert.exe` `applauncher.exe` `appvlp.exe` `at.exe` `atbroker.exe` `bash.exe` `bginfo.exe` `bitsadmin.exe` `cdb.exe` `certoc.exe` `change.exe` `cl_invocation.ps1` `cl_loadassembly.ps1` `cl_mutexverifiers.ps1` `cmstp.exe` `code-tunnel.exe` `code.exe` `conhost.exe` `control.exe` `coregen.exe` `csi.exe` `customshellhost.exe` `dbgsrv.exe` `defaultpack.exe` `desk.cpl` `devinit.exe` `devtoolslauncher.exe` `diantz.exe` `diskshadow.exe` `dnscmd.exe` `dnx.exe` `dotnet-counters.exe` `dotnet-trace.exe` `dotnet.exe` `dxcap.exe` `explorer.exe` `extexport.exe` `forfiles.exe` `fsutil.exe` `ftp.exe` `gpscript.exe` `hh.exe` `ie4uinit.exe` `ieadvpack.dll` `iediagcmd.exe` `ieexec.exe` `ieframe.dll` `infdefaultinstall.exe` `installutil.exe` `intellitrace.exe` `launch-vsdevshell.ps1` `logger.exe` `makecab.exe` `manage-bde.wsf` `mavinject.exe` `mftrace.exe` `microsoft.codecoverage.console.exe` `microsoft.nodejstools.pressanykey.exe` `microsoft.workflow.compiler.exe` `microsoft.xsldebugger.host.exe` `mmc.exe` `mofcomp.exe` `mpiexec.exe` `msbuild.exe` `msconfig.exe` `mscopilot.exe` `mscopilot_proxy.exe` `msdeploy.exe` `msdt.exe` `msedge.exe` `msedge_proxy.exe` `msedgewebview2.exe` `mshta.exe` `mshtml.dll` `msiexec.exe` `msxsl.exe` `netsh.exe` `ngentask.exe` `ntsd.exe` `odbcconf.exe` `offlinescannershell.exe` `openconsole.exe` `pcalua.exe` `pcwrun.exe` `pcwutl.dll` `pester.bat` `pixtool.exe` `pnputil.exe` `powershell.exe` `presentationhost.exe` `procdump.exe` `provlaunch.exe` `pubprn.vbs` `query.exe` `rasautou.exe` `rcsi.exe` `regasm.exe` `register-cimprovider.exe` `regsvcs.exe` `regsvr32.exe` `remote.exe` `reset.exe` `rundll32.exe` `runexehelper.exe` `runonce.exe` `runscripthelper.exe` `schtasks.exe` `scp.exe` `scriptrunner.exe` `setres.exe` `settingsynchost.exe` `setupapi.dll` `setupugc.exe` `sftp.exe` `shdocvw.dll` `shell32.dll` `sigverif.exe` `sqlps.exe` `sqltoolsps.exe` `squirrel.exe` `ssh-keygen.exe` `ssh.exe` `stordiag.exe` `syncappvpublishingserver.exe` `syncappvpublishingserver.vbs` `syssetup.dll` `te.exe` `teams.exe` `texttransform.exe` `texttransformcore.exe` `tracker.exe` `ttdinject.exe` `tttracer.exe` `unregmp2.exe` `update.exe` `url.dll` `utilityfunctions.ps1` `vcxprojreader.exe` `verclsid.exe` `vsdiagnostics.exe` `vshadow.exe` `vsiisexelauncher.exe` `vsjitdebugger.exe` `vslaunchbrowser.exe` `vsls-agent.exe` `wab.exe` `wbemtest.exe` `wfmformat.exe` `windbg.exe` `winfile.exe` `winget.exe` `winrm.vbs` `wlrmdr.exe` `wmic.exe` `workfolders.exe` `write.exe` `wsb.exe` `wsl.exe` `wslc.exe` `wt.exe` `wuauclt.exe` `xbootmgr.exe` `xbootmgrsleep.exe` `xwizard.exe` `zipfldr.dll` |
-| [LOLBAS: AWL Bypass](https://lolbas-project.github.io/) | `acccheckconsole.exe` `advpack.dll` `applaunch.exe` `aspnet_compiler.exe` `bash.exe` `bginfo.exe` `cmstp.exe` `coregen.exe` `dfshim.dll` `dfsvc.exe` `dotnet.exe` `fsi.exe` `fsianycpu.exe` `ieadvpack.dll` `installutil.exe` `microsoft.workflow.compiler.exe` `msbuild.exe` `msdeploy.exe` `msdt.exe` `msxsl.exe` `rcsi.exe` `regasm.exe` `regsvcs.exe` `regsvr32.exe` `remote.exe` `setupapi.dll` `squirrel.exe` `syssetup.dll` `tracker.exe` `update.exe` `visualuiaverifynative.exe` `vstest.console.exe` `wfc.exe` `winget.exe` `winrm.vbs` |
-| [LOLBAS: ADS](https://lolbas-project.github.io/) | `bitsadmin.exe` `certutil.exe` `cmd.exe` `control.exe` `cscript.exe` `diantz.exe` `esentutl.exe` `expand.exe` `extrac32.exe` `findstr.exe` `forfiles.exe` `makecab.exe` `mavinject.exe` `mpcmdrun.exe` `mshta.exe` `msxsl.exe` `print.exe` `printbrm.exe` `reg.exe` `regedit.exe` `regini.exe` `rundll32.exe` `sc.exe` `tar.exe` `wmic.exe` `wscript.exe` |
-| [LOLBAS: Compile](https://lolbas-project.github.io/) | `csc.exe` `ilasm.exe` `jsc.exe` `vbc.exe` |
-| [LOLBAS: Tamper](https://lolbas-project.github.io/) | `cipher.exe` `fltmc.exe` `fsutil.exe` `vssadmin.exe` |
-| [LOLBAS: Copy](https://lolbas-project.github.io/) | `bitsadmin.exe` `colorcpl.exe` `dtutil.exe` `esentutl.exe` `expand.exe` `extrac32.exe` `mpcmdrun.exe` `msdeploy.exe` `print.exe` `replace.exe` `tar.exe` `wmic.exe` |
-| [LOLBAS: Upload](https://lolbas-project.github.io/) | `certreq.exe` `cmd.exe` `configsecuritypolicy.exe` `datasvcutil.exe` `testwindowremoteagent.exe` |
-| [LOLBAS: Dump](https://lolbas-project.github.io/) | `adplus.exe` `comsvcs.dll` `createdump.exe` `diskshadow.exe` `dsdbutil.exe` `dump64.exe` `dumpminitool.exe` `ntdsutil.exe` `rdrleakdiag.exe` `sqldumper.exe` `tttracer.exe` `wbadmin.exe` |
-| [LOLBAS: Credentials](https://lolbas-project.github.io/) | `cmdkey.exe` `findstr.exe` `reg.exe` `rpcping.exe` |
-| [LOLBAS: UAC Bypass](https://lolbas-project.github.io/) | `computerdefaults.exe` `eudcedit.exe` `eventvwr.exe` `iscsicpl.exe` `mmc.exe` `odbcad32.exe` `wsreset.exe` |
-| [LOLBAS: Reconnaissance](https://lolbas-project.github.io/) | `nmcap.exe` `pktmon.exe` `psr.exe` |
-| [GTFOBins: file-read](https://gtfobins.github.io/) | `7z` `alpine` `apache2` `apache2ctl` `ar` `aria2c` `arj` `arp` `as` `ascii-xfr` `ascii85` `aspell` `atobm` `aws` `base32` `base58` `base64` `basenc` `basez` `bash` `bbot` `bc` `bconsole` `bridge` `bzip2` `cat` `check_cups` `check_log` `check_memory` `check_raid` `check_statusfile` `clamscan` `cmake` `cmp` `column` `comm` `cp` `cpio` `csplit` `csvtool` `cupsfilter` `curl` `cut` `date` `dd` `dialog` `diff` `dig` `dmesg` `docker` `dos2unix` `dosbox` `dotnet` `ed` `efax` `egrep` `elvish` `emacs` `eqn` `espeak` `exiftool` `expand` `expect` `fastfetch` `fgrep` `file` `find` `fmt` `fold` `fping` `gawk` `gcc` `gcore` `genisoimage` `git` `go` `grep` `gzip` `head` `hexdump` `highlight` `iconv` `ip` `jjs` `join` `jq` `jrunscript` `jshell` `julia` `ksshell` `last` `latex` `latexmk` `less` `links` `logrotate` `look` `ltrace` `lua` `lwp-download` `lwp-request` `m4` `make` `man` `mawk` `more` `mosquitto` `msgattrib` `msgcat` `msgconv` `msgfilter` `msgmerge` `msguniq` `mtr` `mutt` `mypy` `nano` `nasm` `neofetch` `nft` `nl` `nm` `nmap` `node` `nroff` `ntpdate` `octave` `od` `openssl` `openvpn` `pandoc` `paste` `pax` `pdflatex` `perl` `pg` `php` `pic` `pr` `ptx` `puppet` `pygmentize` `pyright` `python` `qpdf` `rake` `readelf` `redcarpet` `rev` `ruby` `rustc` `rustdoc` `rustfmt` `sed` `shuf` `socat` `soelim` `sort` `split` `sqlite3` `ss` `ssh` `ssh-copy-id` `ssh-keyscan` `strings` `sysctl` `tac` `tail` `tar` `tbl` `terraform` `tic` `tmux` `troff` `tsc` `ul` `unexpand` `uniq` `urlget` `uuencode` `vi` `vim` `w3m` `wall` `wc` `wget` `whiptail` `xargs` `xmodmap` `xmore` `xpad` `xxd` `xz` `yelp` `zcat` `zgrep` `zip` `zsh` `zsoelim` |
-| [GTFOBins: file-write](https://gtfobins.github.io/) | `arj` `ash` `bash` `check_log` `cp` `cpio` `csh` `csplit` `csvtool` `curl` `dash` `dd` `dmidecode` `docker` `dos2unix` `dosbox` `ed` `elvish` `emacs` `exiftool` `find` `gawk` `gcc` `gdb` `git` `go` `gtester` `hashcat` `iconv` `iptables-save` `jjs` `jrunscript` `jshell` `julia` `latex` `less` `logrotate` `ltrace` `lua` `lwp-download` `make` `mawk` `mv` `mypy` `nano` `nmap` `node` `octave` `openssl` `pandoc` `pdflatex` `php` `puppet` `pwsh` `python` `redis` `rlwrap` `ruby` `rustc` `rustdoc` `screen` `script` `sed` `shred` `shuf` `socat` `sort` `split` `sqlite3` `ssh-copy-id` `strace` `tar` `tcpdump` `tcsh` `tee` `tsc` `update-alternatives` `varnishncsa` `vi` `virsh` `wget` `wireshark` `xxd` `zsh` |
-| [GTFOBins: download](https://gtfobins.github.io/) | `ab` `aria2c` `bash` `code` `curl` `finger` `ftp` `jjs` `jrunscript` `julia` `lua` `lwp-download` `nc` `nginx` `node` `openssl` `perl` `php` `python` `ruby` `scp` `sftp` `smbclient` `socat` `ssh` `sshfs` `tar` `tftp` `wget` `whois` `yum` `zsh` |
-| [GTFOBins: reverse-shell](https://gtfobins.github.io/) | `bash` `busybox` `code` `gawk` `go` `jjs` `jrunscript` `julia` `lua` `nc` `node` `openssl` `perl` `php` `python` `ruby` `socat` `socket` `tclsh` `telnet` `zsh` |
-| [GTFOBins: shell](https://gtfobins.github.io/) | `aa-exec` `agetty` `ansible-playbook` `ansible-test` `aoss` `apt-get` `arch-nspawn` `ash` `asterisk` `at` `autoconf` `autoheader` `autoreconf` `bash` `bconsole` `borg` `bpftrace` `bundle` `busctl` `cabal` `capsh` `cdist` `certbot` `check_by_ssh` `check_ssl_cert` `choom` `chroot` `chrt` `clisp` `cmake` `cobc` `codex` `composer` `cpio` `cpulimit` `csh` `csvtool` `ctr` `dash` `dc` `debugfs` `dhclient` `distcc` `dmsetup` `doas` `docker` `dotnet` `dpkg` `dvips` `easyrsa` `ed` `elvish` `emacs` `enscript` `env` `ex` `expect` `fastfetch` `find` `firejail` `fish` `flock` `forge` `ftp` `fzf` `gawk` `gcc` `gdb` `gem` `genie` `ghc` `ghci` `ginsh` `git` `gnuplot` `go` `grc` `gtester` `guile` `hg` `hping3` `iftop` `ionice` `ip` `ispell` `java` `jjs` `joe` `jrunscript` `jshell` `jtag` `julia` `ksu` `kubectl` `latex` `latexmk` `ld.so` `less` `lftp` `loginctl` `logrotate` `logsave` `ltrace` `lua` `lxd` `m4` `mail` `make` `man` `mawk` `minicom` `more` `mosh-server` `msgfilter` `multitime` `mysql` `nano` `ncdu` `ncftp` `neofetch` `nice` `nmap` `node` `nohup` `npm` `nroff` `nsenter` `octave` `openvpn` `opkg` `pdflatex` `pdftex` `perf` `perl` `perlbug` `pexec` `pg` `php` `pic` `pidstat` `pip` `pkexec` `plymouth` `podman` `posh` `psftp` `psql` `puppet` `pwsh` `python` `r` `ranger` `rc` `restic` `rlwrap` `rpm` `rpmdb` `rpmquery` `rpmverify` `rsync` `rtorrent` `ruby` `run-parts` `runscript` `rustup` `sash` `scanmem` `scp` `screen` `script` `scrot` `sed` `service` `setarch` `setlock` `sftp` `sg` `slsh` `smbclient` `socat` `softlimit` `split` `sqlite3` `ssh` `ssh-agent` `sshfs` `sshpass` `sshuttle` `start-stop-daemon` `stdbuf` `strace` `su` `sudo` `systemctl` `systemd-run` `tar` `task` `taskset` `tasksh` `tclsh` `tcsh` `tdbtool` `telnet` `tex` `time` `timeout` `tmate` `tmux` `top` `torify` `torsocks` `unshare` `uv` `valgrind` `vi` `watch` `wg-quick` `wget` `xargs` `xdg-user-dir` `xdotool` `yarn` `yash` `yt-dlp` `zathura` `zip` `zsh` `zypper` |
-| [GTFOBins: command](https://gtfobins.github.io/) | `acr` `aria2c` `at` `crash` `crontab` `dnf` `dnsmasq` `fail2ban-client` `fastfetch` `fzf` `less` `m4` `nohup` `opencode` `openvt` `php` `pkg` `procmail` `restic` `rpm` `rsyslogd` `rustup` `snap` `sshfs` `sysctl` `systemd-run` `tcpdump` `virsh` `yum` `zic` |
-| [GTFOBins: bind-shell](https://gtfobins.github.io/) | `gawk` `go` `lua` `nc` `node` `socat` `socket` |
-| [GTFOBins: upload](https://gtfobins.github.io/) | `ab` `bash` `busybox` `cancel` `code` `curl` `finger` `ftp` `hping3` `kubectl` `lp` `lua` `nc` `nginx` `node` `openssl` `perl` `php` `python` `restic` `rlogin` `ruby` `scp` `sftp` `smbclient` `socat` `ssh` `sshfs` `tailscale` `tar` `tftp` `wget` `whois` `zsh` |
-| [GTFOBins: library-load](https://gtfobins.github.io/) | `bash` `curl` `ffmpeg` `ldconfig` `mysql` `nginx` `openssl` `python` `ruby` `ssh-keygen` `tclsh` |
-| [LOOBins: Discovery](https://www.loobins.io/) | `GetFileInfo` `PlistBuddy` `csrutil` `defaults` `diskutil` `dns-sd` `dscacheutil` `dscl` `dsconfigad` `dseditgroup` `dsexport` `fdesetup` `ioreg` `kextstat` `kmutil` `last` `ldapsearch` `lsregister` `mdfind` `mdls` `mdutil` `networksetup` `notifyutil` `nvram` `odutil` `osascript` `pluginkit` `pmset` `profiles` `pwpolicy` `say` `scutil` `sfltool` `shortcuts` `socketfilterfw` `softwareupdate` `sqlite3` `sw_vers` `sysctl` `system_profiler` `systemextensionsctl` |
-| [LOOBins: Credential Access](https://www.loobins.io/) | `PlistBuddy` `diskutil` `fdesetup` `jsc` `ldapsearch` `log` `osascript` `pbpaste` `pmset` `pwpolicy` `security` `sqlite3` `textutil` |
-| [LOOBins: Collection](https://www.loobins.io/) | `PlistBuddy` `diskutil` `ditto` `hdiutil` `ioreg` `jsc` `kickstart` `ldapsearch` `mdls` `notifyutil` `osascript` `pbcopy` `pbpaste` `say` `screencapture` `shortcuts` `sqlite3` `streamzip` `textutil` `tmutil` |
-| [LOOBins: Execution](https://www.loobins.io/) | `Script_Editor` `caffeinate` `funzip` `hdiutil` `jsc` `launchctl` `mdls` `open` `osascript` `pbcopy` `shortcuts` `ssh-keygen` `swift` `tclsh` `xattr` |
-| [LOOBins: Stealth](https://www.loobins.io/) | `PlistBuddy` `Script_Editor` `SetFile` `caffeinate` `chflags` `diskutil` `ditto` `dsenableroot` `jsc` `kickstart` `killall` `kmutil` `mdfind` `mdls` `mdutil` `mktemp` `notifyutil` `nscurl` `osascript` `pbcopy` `plutil` `pwpolicy` `say` `shortcuts` `ssh-keygen` `swift` `textutil` `tftp` `tmutil` `trash` |
-| [LOOBins: Command and Control](https://www.loobins.io/) | `PlistBuddy` `kickstart` `networksetup` `notifyutil` `nscurl` `osacompile` `pmset` `safaridriver` `snmptrap` `socketfilterfw` |
-| [LOOBins: Privilege Escalation](https://www.loobins.io/) | `diskutil` `dseditgroup` `dsenableroot` `kmutil` `notifyutil` `osascript` `tmutil` |
-| [LOOBins: Exfiltration](https://www.loobins.io/) | `ditto` `safaridriver` `shortcuts` `snmptrap` `streamzip` `sysadminctl` |
-| [LOOBins: Impact](https://www.loobins.io/) | `diskutil` `fdesetup` `killall` `kmutil` `lsregister` `pkill` `profiles` `pwpolicy` `sysadminctl` `systemextensionsctl` `tmutil` |
-| [LOOBins: Defense Impairment](https://www.loobins.io/) | `codesign` `csrutil` `defaults` `diskutil` `dseditgroup` `fdesetup` `kickstart` `killall` `kmutil` `log` `pkill` `pluginkit` `pmset` `pwpolicy` `security` `sfltool` `socketfilterfw` `spctl` `systemextensionsctl` `tccutil` `xattr` |
-| [LOOBins: Persistence](https://www.loobins.io/) | `PlistBuddy` `SetFile` `defaults` `disown` `ditto` `dscl` `dseditgroup` `dsenableroot` `fdesetup` `kickstart` `kmutil` `launchctl` `pluginkit` `pmset` `pwpolicy` `socketfilterfw` `sysadminctl` `systemextensionsctl` `tftp` |
-| [LOOBins: Reconnaissance](https://www.loobins.io/) | `csrutil` `dsexport` `mdfind` `say` |
-| [LOOBins: Lateral Movement](https://www.loobins.io/) | `ditto` `dseditgroup` `kickstart` `osascript` `sharing` `snmptrap` `systemsetup` `tftp` |
-| [LOOBins: Resource Development](https://www.loobins.io/) | `osacompile` `shortcuts` |
-| [LOOBins: Initial Access](https://www.loobins.io/) | `shortcuts` `sysadminctl` |
+These projects say what a program can do, by function. They are GPL-3.0, so their lists are linked here and
+not copied.
+
+| Project | Programs of | Ask it |
+|---|---|---|
+| [LOLBAS](https://lolbas-project.github.io/) | Windows | what else can download, run, compile, copy or dump |
+| [GTFOBins](https://gtfobins.github.io/) | Unix | what else can start a shell, read or write a file, upload or download |
+| [LOOBins](https://www.loobins.io/) | macOS | what else can discover, collect, persist or steal credentials |
 
 ### A.3 Operations
 
@@ -1175,7 +1180,7 @@ Windows: `accesschk.exe` `adexplorer.exe` `adinsight.exe` `adrestore.exe` `autol
 | [Change an image](https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticcontainerregistry.html) | AWS CloudTrail | job, 2 | `PutImage` | `BatchDeleteImage` `SetRepositoryPolicy` `PutRegistryPolicy` `PutReplicationConfiguration` `PutLifecyclePolicy` |
 | [Give a directory role](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities). PIM writes its own names for the same change | Entra audit log | job, 2 | `Add member to role` `Add eligible member to role` | `Add member to role completed (PIM activation)` `Add member to role in PIM requested (permanent)` `Add member to role in PIM requested (timebound)` `Add eligible member to role in PIM requested (permanent)` `Add eligible member to role in PIM requested (timebound)` `Add eligible member to role in PIM completed (timebound)` `Add eligible member to role in PIM completed (permanent)` `Add member to role outside of PIM (permanent)` `Add scoped member to role` |
 | [Give an application a credential](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities) | Entra audit log | same, 1 | `Add service principal credentials` `Update application – Certificates and secrets management` | `Update application` `Update service principal` |
-| [Give an application rights](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities) | Entra audit log | job, 2 | `Consent to application` `Add delegated permission grant` `Add app role assignment to service principal` | `Add app role assignment grant to user` `Update application` `Add OAuth2PermissionGrant` |
+| [Give an application rights](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities) | Entra audit log | job, 2 | `Add delegated permission grant` `Add app role assignment to service principal` | `Consent to application` `Add app role assignment grant to user` `Update application` `Add OAuth2PermissionGrant` |
 | [Take ownership of an application](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities) | Entra audit log | job, 2 | `Add owner to application` `Add owner to service principal` | `Add owner to group` |
 | [Weaken conditional access](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities) | Entra audit log | job, 2 | `Update conditional access policy` `Delete conditional access policy` | `Add conditional access policy` `Update named location` `Add named location` `Delete named location` `Update policy` |
 | [Change a user's sign-in methods](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities) | Entra audit log | job, 2 | `User registered security info` `Admin registered security info` | `User deleted security info` `Admin deleted security info` `User changed default security info` `Admin updated security info` `User updated security info` `Update user` `Disable Strong Authentication` `Add Windows Hello for Business credential` `Add Passkey (device-bound) security key` |
