@@ -22,9 +22,9 @@ def fixtures(kind: str) -> list[tuple[str, dict]]:
 
 
 def plain(value: object) -> object:
-    """A result with its reals rounded: the last digits of a sum depend on the order of its rows."""
+    """A result whose whole reals read as an ``int``. No other digit is let go: a sum is added exactly."""
     if isinstance(value, float):
-        return int(value) if value.is_integer() else round(value, 9)
+        return int(value) if value.is_integer() else value
     if isinstance(value, dict):
         return {k: plain(v) for k, v in value.items()}
     return [plain(v) for v in value] if isinstance(value, list) else value

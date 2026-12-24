@@ -30,6 +30,7 @@ import re
 import sys
 import urllib.parse
 from datetime import datetime, timedelta, timezone
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -194,11 +195,33 @@ def fitting(value: Any) -> Any:
     return MISSING if isinstance(value, int) and not -(2**63) <= value < 2**63 else value
 
 
+def nearest(value: Fraction | int) -> Any:
+    """The double nearest to an exact number, half to even, or ``MISSING`` past the greatest one."""
+    try:
+        return float(Fraction(value))
+    except OverflowError:
+        return MISSING
+
+
+def sort_of(values: list) -> Any:
+    """How to give an exact number computed from these: as an ``int``, a ``real``, a time or a duration; ``MISSING`` for a mix."""
+    clocks = {type(v) if isinstance(v, (Time, Duration)) else None for v in values}
+    if len(clocks) > 1:
+        return MISSING
+    return clocks.pop() or (nearest if any(isinstance(v, float) for v in values) else int)
+
+
+def total(values: list) -> Any:
+    """A sum, added exactly and rounded once."""
+    give = sort_of(values)
+    return MISSING if give in (MISSING, Time) else fitting(give(sum(map(Fraction, values))))
+
+
 def typed(value: Any, kind: str | None) -> Any:
     """A constant of a type JSON does not have."""
     if kind is None:
         return plain(value)
-    out = {"time": instant, "duration": duration, "ip": address, "real": float}[kind](value)
+    out = {"time": instant, "duration": duration, "ip": address, "real": lambda v: v if isinstance(v, float) else nearest(v)}[kind](value)
     if out is MISSING or (kind in ("time", "duration") and fitting(out) is MISSING):
         raise BadModule(f"not a {kind}: {value!r}")
     return out
@@ -712,8 +735,10 @@ class Run:
         if name == "bin":
             width = self.limit(term["width"])
             origin = self.term(term["origin"], scope) if "origin" in term else 0
-            low = origin + (value - origin) // width * width
-            return type(value)(low) if isinstance(value, (Time, Duration)) else low
+            if isinstance(value, (Time, Duration)):
+                return type(value)(origin + (value - origin) // width * width)
+            low = Fraction(origin) + (Fraction(value) - Fraction(origin)) // Fraction(width) * Fraction(width)
+            return nearest(low) if any(isinstance(v, float) for v in (value, origin, width)) else int(low)
         if name == "date_diff":
             return date_diff(value, args[1], term["unit"], term["count"], self.option(term.get("zone"), "UTC"))
         if name == "date_part":
@@ -762,7 +787,8 @@ class Run:
         if name == "list_sort":
             return sorted(listed(value), key=key)
         if name == "list_sum":
-            return functools.reduce(lambda a, b: self.arithmetic("add", a, b, None), listed(value)) if value != [] else MISSING
+            values = [v if isinstance(v, (Time, Duration)) else number(v) for v in map(one_value, listed(value))]
+            return MISSING if not values or MISSING in values else total(values)
         if name == "list_zip":
             return [list(together) for together in zip(*map(listed, args), strict=False)]
         if name == "type_of":
@@ -792,23 +818,26 @@ class Run:
         a, b = (v if c else number(v) for v, c in zip((a, b), clocks, strict=True))
         if a is MISSING or b is MISSING:
             return MISSING
+        x, y, give = Fraction(a), Fraction(b), nearest if isinstance(a, float) or isinstance(b, float) else int
         if name in ("add", "subtract"):
-            out = a + b if name == "add" else a - b
+            out = x + y if name == "add" else x - y
             if isinstance(a, Time) and isinstance(b, Time):
                 return Duration(out) if name == "subtract" else MISSING
-            if any(clocks) and not all(clocks):
+            if any(clocks) and not all(clocks) or name == "subtract" and isinstance(b, Time):
                 return MISSING
-            return Time(out) if isinstance(a, Time) or isinstance(b, Time) else Duration(out) if all(clocks) else out
+            return Time(out) if isinstance(a, Time) or isinstance(b, Time) else Duration(out) if all(clocks) else give(out)
         if name == "multiply":
-            return Duration(round(a * b)) if any(clocks) else a * b
-        if b == 0:
+            if any(isinstance(v, Time) for v in (a, b)) or all(clocks):
+                return MISSING
+            return Duration(round(x * y)) if any(clocks) else give(x * y)
+        if b == 0 or any(isinstance(v, Time) for v in (a, b)) or clocks[1] and not clocks[0]:
             return MISSING
+        whole = math.floor(x / y) if result == "floor" else math.trunc(x / y)
         if name == "modulo":
-            low = a - b * (a // b if result == "floor" else math.trunc(a / b))
-            return type(a)(low) if clocks[0] else low
-        ratio = {"real": lambda: int(a) / int(b) if all(clocks) else a / b, "floor": lambda: a // b, "truncate": lambda: math.trunc(a / b)}
-        out = ratio[result or "real"]()
-        return Duration(round(out)) if clocks[0] and not clocks[1] else out
+            return MISSING if clocks[0] != clocks[1] else (Duration if clocks[0] else give)(x - whole * y)
+        if clocks[0] and not clocks[1]:
+            return Duration(whole if result in ("floor", "truncate") else round(x / y))
+        return whole if result in ("floor", "truncate") else nearest(x / y)
 
     def maths(self, name: str, args: list, term: dict) -> Any:
         """Functions of one or two numbers."""
@@ -820,12 +849,12 @@ class Run:
             return MISSING
         try:
             if name == "round":
-                scale = 10 ** term.get("digits", 0)
-                scaled, half = value * scale, self.option(term["half"])
+                scale = Fraction(10) ** term.get("digits", 0)
+                scaled, half = Fraction(value) * scale, self.option(term["half"])
                 low = math.floor(scaled)
-                up = {"up": True, "away": scaled > 0, "even": low % 2 == 1}[half] if scaled - low == 0.5 else scaled - low > 0.5
+                up = {"up": True, "away": scaled > 0, "even": low % 2 == 1}[half] if scaled - low == Fraction(1, 2) else scaled - low > Fraction(1, 2)
                 out = (low + up) / scale
-                return int(out) if term.get("digits", 0) <= 0 else out
+                return int(out) if term.get("digits", 0) <= 0 else nearest(out)
             if name == "log":
                 return math.log(value, term["base"]) if "base" in term else math.log(value)
             if name == "pow":
@@ -1188,24 +1217,30 @@ class Run:
             return self.choose(values)
         if kind in ("min", "max"):
             return (min if kind == "min" else max)(values, key=key)
-        clock = type(values[0]) if isinstance(values[0], (Time, Duration)) else None
+        clock, mixed = type(values[0]) if isinstance(values[0], (Time, Duration)) else None, sort_of(values) is MISSING
         if kind == "sum":
-            return MISSING if clock is Time else fitting(clock(sum(values)) if clock else sum(values))
+            return total(values)
         if kind == "avg":
-            return clock(sum(values) // len(values)) if clock else sum(values) / len(values)
+            whole = sum(map(Fraction, values))
+            return MISSING if mixed else clock(whole // len(values)) if clock else nearest(whole / len(values))
         if kind == "percentile":
-            values.sort()
-            at = agg["p"] / 100 * (len(values) - 1)
+            values.sort(key=key)
+            part = Fraction(agg["p"]) / 100
             if self.option(agg["method"]) == "nearest":
-                return values[max(0, math.ceil(agg["p"] / 100 * len(values)) - 1)]
-            low = math.floor(at)
-            return values[low] + (values[min(low + 1, len(values) - 1)] - values[low]) * (at - low)
+                return values[max(0, math.ceil(part * len(values)) - 1)]
+            low = math.floor(at := part * (len(values) - 1))
+            below, above = Fraction(values[low]), Fraction(values[min(low + 1, len(values) - 1)])
+            between = below + (above - below) * (at - low)
+            return MISSING if mixed else clock(round(between)) if clock else nearest(between)
         rest = len(values) - (self.option(agg["over"]) == "sample")
         if rest == 0:
             return MISSING if self.option(agg.get("one"), "missing") == "missing" else 0
-        mean = sum(values) / len(values)
-        spread = sum((v - mean) ** 2 for v in values) / rest
-        return spread if kind == "variance" else math.sqrt(spread)
+        if clock or mixed:
+            return MISSING
+        exactly = [Fraction(v) for v in values]
+        mean = sum(exactly) / len(exactly)
+        spread = nearest(sum((v - mean) ** 2 for v in exactly) / rest)
+        return spread if kind == "variance" or spread is MISSING else math.sqrt(spread)
 
     def node_window(self, node: dict, outer: Scope | None) -> list[Tuple]:
         groups, alone = self.keyed(node, self.plan(node["input"], outer), node["partition"], outer)

@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## mir 1.0
+
+- [Detection MIR](specs/mir.md#verification): what adding, multiplying and dividing a `real` gives is now defined, as the exact result rounded once, half to even, and `list_sum` adds the same way. Before, the spec left it to the processor, so a sum could depend on the order of its values. The reference evaluator computes so too. No node, key or rule changes.
+
 ## versioning 1.5
 
 - [Platform block revisions](specs/versioning.md#platform-block-revisions): a platform's block is corrected in place, and only a redesign gets a new major revision. This is what every platform spec already did; nothing changes for a user.
