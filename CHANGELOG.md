@@ -4,6 +4,10 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 
 ## mir 1.0
 
+- Correction to the calendars below ([The alert level](specs/mir.md#the-alert-level), [opentidehq/opentide#4523](https://github.com/opentidehq/opentide/issues/4523)): Exabeam's `schedule` is hours of the day and not a recurrence rule, so it is written in `active`, and a schedule has exactly one of `every`, `times` and `stream`. An `active` item may name days of the month in `dates`, a schedule may have `begins` and `ends` (CrowdStrike's), and the text now says which hours count, as the reference evaluator now does. Six fixtures. No released implementation reads any of it yet.
+
+## mir 1.0
+
 - [The alert level](specs/mir.md#the-alert-level): a schedule may be a calendar, a cron or a recurrence, in the new key `times` ([opentidehq/opentide#4523](https://github.com/opentidehq/opentide/issues/4523)). Splunk, Graylog, Datadog and Exabeam rules run by one, and no module could say so. Schema and nine fixtures. A module without the key means what it did.
 
 ## deployment-state 1.57, platform-carbon-black-cloud 1.18, platform-sysdig 1.38
