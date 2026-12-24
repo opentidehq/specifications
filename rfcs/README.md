@@ -1,16 +1,10 @@
 # RFCs
 
-Request for Comments (RFCs) document significant specification changes before they land in `specs/`.
+An RFC proposes to extend or change the opentide framework: a new platform, language, object revision or subsystem, or a new rule that every platform follows. A change that makes an existing spec more correct, complete or sound is a spec update and has no RFC, even when it is breaking. [When a change needs an RFC](../GOVERNANCE.md#when-a-change-needs-an-rfc) has the test and examples.
 
 ## Process
 
-1. Open a GitHub [spec-change issue](../.github/ISSUE_TEMPLATE/spec-change.yml) (never Linear; opentide tracking is public GitHub only)
-2. Draft an RFC from [0000-template.md](0000-template.md)
-3. Maintainer review and acceptance
-4. Update specs, fixtures, `SPECS.md`, and `CHANGELOG.md` in the same PR as the RFC, unless the request is for an RFC draft only
-5. Implement opentide changes separately
-
-An RFC that adds or reworks a platform also follows the [platform-rfc skill](https://github.com/opentidehq/specifications/blob/main/.agents/skills/platform-rfc/SKILL.md) and is marked `- **Type:** platform`; `scripts/test_rfc_platform_checklist.py` checks it.
+[Governance](../GOVERNANCE.md#how-specifications-change) describes it. Agents follow the [change-spec](https://github.com/opentidehq/specifications/blob/main/.agents/skills/change-spec/SKILL.md) skill, which decides whether there is an RFC to write, and then [publish-rfc](https://github.com/opentidehq/specifications/blob/main/.agents/skills/publish-rfc/SKILL.md), with [platform-rfc](https://github.com/opentidehq/specifications/blob/main/.agents/skills/platform-rfc/SKILL.md) for a new platform. The [template](0000-template.md) has the header and the sections.
 
 ## Index
 
@@ -55,9 +49,9 @@ An RFC that adds or reworks a platform also follows the [platform-rfc skill](htt
 | [0036](0036-sigma-language.md) | Sigma language and its HarfangLab dialect | accepted |
 | [0039](0039-environments-and-reconciled-releases.md) | Release management as code: environments, one release field, reconciled deploys | draft |
 | [0040](0040-query-contracts.md) | Query contracts and trace folding: a rule states what its query must detect, and opentide proves it | accepted |
-| [0041](0041-pull-request-staging.md) | Pull-request staging on every platform: adoption by marker and the inflight id record | draft |
-| [0042](0042-harfanglab-sources-and-yara-ids.md) | HarfangLab source ids per kind, and YARA files adopted by marker | draft |
-| [0043](0043-harfanglab-rule-block-corrections.md) | HarfangLab 6.3 rule block corrections: OR groups, event log services, null and number values, rule name length, structured YARA on several systems, blocking only when stable | draft |
+| [0041](0041-pull-request-staging.md) | Pull-request staging on every platform: adoption by marker and the inflight id record | accepted |
+| [0042](0042-harfanglab-sources-and-yara-ids.md) | HarfangLab source ids per kind, and YARA files adopted by marker (a spec update, now in [harfanglab-1.0](../specs/platforms/harfanglab-1.0.md)) | superseded |
+| [0043](0043-harfanglab-rule-block-corrections.md) | HarfangLab 6.3 rule block corrections: OR groups, event log services, null and number values, rule name length, structured YARA on several systems, blocking only when stable (a spec update, now in [harfanglab-1.0](../specs/platforms/harfanglab-1.0.md)) | superseded |
 | [0044](0044-evasion-lints.md) | Evasion lints: find the bypasses a detection query leaves open, in every query language | draft |
 | [0045](0045-detection-mir.md) | The detection MIR: one small language that every detection query lowers to | accepted |
 | [0046](0046-rule-unit-tests.md) | Rule unit tests: a rule lists sample logs and the alerts they must raise, and opentide checks them offline and live | draft |
@@ -72,4 +66,5 @@ An RFC that adds or reworks a platform also follows the [platform-rfc skill](htt
 
 - Use four-digit zero-padded numbers: `0002`, `0003`, …
 - Filename: `NNNN-short-kebab-title.md`
+- A number is never reused. An RFC that is retired keeps its file, with status `superseded` and links to the text that replaced it
 - `0000-template.md` is the template only — not a live proposal

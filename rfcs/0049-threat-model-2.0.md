@@ -5,6 +5,7 @@
 - **Author:** opentide maintainers
 - **Status:** draft
 - **Created:** 2026-12-23
+- **Extends:** question 2, opens `threat::2.0`
 - **Spec:** on acceptance: `specs/objects/threat-2.0.md` (new), `specs/sharing/stix-1.0.md` (new), and the files of [section 11](#11-affected-files-on-acceptance)
 - **Issue:** [specifications#337](https://github.com/opentidehq/specifications/issues/337)
 - **Builds on:** [RFC 0012](0012-rule-document-shape.md) (`rule::2.0`), [RFC 0003](0003-per-key-vocabulary-versioning.md) (vocabulary revisions)

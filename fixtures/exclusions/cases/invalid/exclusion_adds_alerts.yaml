@@ -1,0 +1,25 @@
+# After Elastic's "MFA Deactivation with no Re-Activation for Okta User Account": without the activations
+# from the office, a user who activates again there raises an alert.
+codes: [exclusion_adds_alerts]
+today: 2026-12-23
+tenants:
+  elastic: [contoso]
+  sentinel: [contoso]
+  google_secops: [contoso]
+rules:
+  - uuid: 00000000-0000-4000-8003-000000000010
+    configurations:
+      elastic:
+        part: eql
+        query: |
+          sequence by okta.target.id with maxspan=12h
+            [any where okta.event_type == "user.mfa.factor.deactivate"]
+            ![any where okta.event_type == "user.mfa.factor.activate"]
+        exclusions:
+          - name: office
+            reason: Our own staff.
+            owner: soc
+            expires: 2027-06-30
+            match:
+              - field: source.ip
+                cidr: 203.0.113.0/24

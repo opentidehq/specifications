@@ -5,6 +5,7 @@
 - **Author:** opentide maintainers
 - **Status:** draft
 - **Created:** 2026-12-24
+- **Extends:** question 2, opens `objective::2.0`
 - **Spec:** on acceptance: [`specs/objects/objective-2.0.md`](../specs/objects/objective-2.0.md), [`specs/objects/rule-2.0.md`](../specs/objects/rule-2.0.md), [`specs/validation.md`](../specs/validation.md), and the platform specs of [section 8](#8-entities)
 - **Issue:** [specifications#312](https://github.com/opentidehq/specifications/issues/312)
 - **Depends on:** [RFC 0051](0051-visibility-2.0.md) (visibility 2.0), which defines record names and the answers about them

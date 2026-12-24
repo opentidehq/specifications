@@ -1,6 +1,6 @@
 ---
 spec: versioning
-version: "1.4"
+version: "1.5"
 schema_id: null
 status: normative
 supersedes: null
@@ -104,6 +104,7 @@ A platform block has a revision of its own, `platform::<identifier>::<major>.<mi
 - **Selection.** The block's `schema` selects the revision. A block without one uses the platform's default revision, which [platforms](platforms/index.md) names. This differs from `metadata.schema`, whose absence is an error, because blocks without `schema` were always valid. A new revision MUST NOT become the default of a platform that has blocks without `schema`: they would change meaning.
 - **Unknown identifier.** On a platform with more than one live revision, an identifier that is not one of them MUST be an error. It MUST NOT fall back to the default.
 - **One contract per block.** Every feature that reads a block (validation, the editor, modifiers, deploy, plan, drift, backtest, documentation) MUST read it under the revision selected. Keys of the other revision are unknown keys.
+- **Corrections.** A block is corrected in place, under the same identifier, also when the correction refuses or removes something. That is unlike an object revision, which [is fixed](#when-a-revision-is-fixed) by its first release, because the vendor decides what a block can hold. A block that is redesigned, so that both shapes have to live side by side, gets a new major revision.
 - **Coexistence.** Two rules on different revisions MAY deploy to one tenant, in one run. The tenant configuration holds the keys of both, and each platform spec says which it reads.
 - **One remote rule.** A block that changes revision keeps its remote rule: the newer spec MUST say how deploy finds what the older one wrote.
 - **Migration** is explicit, as for objects: no command changes a block's `schema` as a side effect.
@@ -139,6 +140,7 @@ Two revisions of one platform block: [splunk.yaml](../fixtures/platforms/splunk.
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.5 | 2026-12-24 | [Platform block revisions](#platform-block-revisions) says what was already done: a block is corrected in place, and only a redesign gets a new major revision. |
 | 1.4 | 2026-12-23 | [Platform block revisions](#platform-block-revisions): a platform may have two live revisions of its block, chosen by the block's `schema`; absent means the platform's default; an unknown identifier is an error ([RFC 0030](../rfcs/0030-splunk-2.0-saved-searches.md)). |
 | 1.3 | 2026-12-23 | [Version-neutral readers](#version-neutral-readers): family and revision come from `metadata.schema` alone, and findings, edits and promotion use the paths of the file's own revision. [When a revision is fixed](#when-a-revision-is-fixed): by the first release that registers it. [Superseded and deprecated](#superseded-and-deprecated) are told apart. Every requirement of 1.1 is kept ([RFC 0012](../rfcs/0012-rule-document-shape.md), [specifications#24](https://github.com/opentidehq/specifications/issues/24)). |
 | 1.2 | 2026-12-23 | File-level deprecation of a vocabulary, with a sunset ([RFC 0009](../rfcs/0009-machine-readable-vocabulary-contract.md)). |

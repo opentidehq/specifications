@@ -838,7 +838,8 @@ class CompleteBlockTests(unittest.TestCase):
             fields = self._table_keys(heading)
             self.assertTrue(fields, heading)
             missing += [f"{key}.{f}" for f in fields if f not in (self.block.get(key) or {})]
-        exclusion_fields = sorted(exclusion_fixtures.RULE_KEYS - {"match"})  # `raw` stands in for `match`
+        # `raw` stands in for `match`; `false_positive` names an entry of a list that `rule::1.x` does not have.
+        exclusion_fields = sorted(exclusion_fixtures.RULE_KEYS - {"match", "false_positive"})
         exclusions = self.block.get("exclusions") or [{}]
         missing += [f"exclusions.{f}" for f in exclusion_fields if not any(f in e for e in exclusions)]
         for kind, (_, fields) in DEFENDER_ENTITIES.items():

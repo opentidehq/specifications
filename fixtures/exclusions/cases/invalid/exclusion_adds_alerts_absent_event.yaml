@@ -1,0 +1,25 @@
+# YARA-L: `!$back` alerts on a missing event, so an entry on `$back` can raise alerts.
+codes: [exclusion_adds_alerts]
+today: 2026-12-23
+tenants:
+  elastic: [contoso]
+  sentinel: [contoso]
+  google_secops: [contoso]
+rules:
+  - uuid: 00000000-0000-4000-8003-000000000010
+    configurations:
+      google_secops:
+        events: |
+          $off.metadata.event_type = "USER_UNCATEGORIZED"
+          $off.target.user.userid = $user
+          $back.metadata.event_type = "USER_LOGIN"
+          $back.target.user.userid = $user
+        condition: $off and !$back
+        exclusions:
+          - name: office
+            reason: Our own staff.
+            owner: soc
+            expires: 2027-06-30
+            match:
+              - field: $back.principal.ip
+                cidr: 203.0.113.0/24

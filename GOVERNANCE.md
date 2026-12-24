@@ -31,17 +31,59 @@ Specs win on conflict. Generated JSON Schema is for editor and router validation
 
 ```mermaid
 flowchart LR
-  Issue["Issue: problem + affected specs"] --> Proposal["Proposal / RFC (for breaking or non-trivial change)"]
-  Proposal --> Spec["specs/ + fixtures updated"]
+  Problem["Problem"] --> Extends{"Extends or changes the framework?"}
+  Extends -- yes --> Proposal["Issue, then RFC"]
+  Extends -- no --> Spec["Spec update: specs/ + fixtures + changelog"]
+  Proposal --> Spec
   Spec --> Impl["opentide implementation PR"]
 ```
 
-1. **Raise a GitHub issue** in [opentidehq/specifications](https://github.com/opentidehq/specifications) describing the problem, the affected specs, and acceptance criteria. opentide tracking is **public GitHub only** — never Linear or other private trackers. Implementation follow-up belongs in [opentidehq/opentide](https://github.com/opentidehq/opentide).
-2. **Write a proposal** for non-trivial or breaking changes (an RFC). Maintainers accept or reject it; breaking changes must reference an accepted proposal.
-3. **Update the specs** — the affected spec files, conformance fixtures, and the [spec index](SPECS.md). Bump each spec's `version` in frontmatter; a breaking object change gets a new spec file (e.g. `rule-1.1.md`) and the old file is marked `deprecated`, never deleted.
-4. **Implement** in a separate opentide PR that aligns the validation models, generation, and tests.
+1. **Decide what kind of change it is.** An RFC extends or changes the framework ([the test](#when-a-change-needs-an-rfc)). Everything else is a spec update.
+2. **For an RFC, propose first.** It starts from an issue in [opentidehq/specifications](https://github.com/opentidehq/specifications/issues), is written from the template in `rfcs/`, and is reviewed as a draft. The maintainer accepts or rejects it. When the maintainer asked for the extension itself, the RFC and its specs may land together, accepted.
+3. **Update the specs**, with their fixtures, the [spec index](SPECS.md) and the [changelog](CHANGELOG.md). A spec update starts here. It links the issue it settles, when there is one, and needs no issue of its own.
+4. **Implement** in a separate opentide pull request, which merges after the spec.
 
-Contributors: issue and PR templates, the RFC template, and CI live in the [specifications repository](https://github.com/opentidehq/specifications) under `.github/` and `rfcs/`.
+Tracking is public GitHub only: specs here, implementation in [opentidehq/opentide](https://github.com/opentidehq/opentide).
+
+## When a change needs an RFC
+
+An **RFC** proposes to extend or change the opentide framework itself, as a Python Enhancement Proposal does for Python. Users, platforms and tools will have to live with it, so it is reviewed at length before it is accepted.
+
+A **spec update** makes an existing spec more correct, more complete or sounder. It is the default, and most changes are one.
+
+Ask these three questions. One yes means an RFC:
+
+1. **Does it add something opentide does not have?** A platform, a query language, an object type, a workspace file, a new kind of thing that deploy manages, or a subsystem or command. One more key, check, code or vendor rule type in a spec that exists is not something new, and neither is running an existing command in another place. A family of checks is something new when it brings its own way of working and its own data, so that it could be accepted or dropped apart from the spec it plugs into.
+2. **Does it open a new revision of an object schema, or a new major revision of a platform's block or a workspace file?** `rule::1.1`, `objective::2.0`, `platform::splunk::2.0`, `visibility::2.0`. An object revision that a release registers [is fixed](specs/versioning.md#when-a-revision-is-fixed), so a new shape needs a new one. A platform's block is corrected in place, also when that breaks a rule. It gets a new major revision only when it is redesigned and both shapes have to live side by side.
+3. **Does it set or replace a rule that every platform, object or vocabulary follows?** Authority, versioning, deployment state, a step that every deploy takes. Repairing a shared rule so that it does what it was meant to do is a spec update.
+
+Three times no, or not sure: it is a spec update. Say in the pull request what made you unsure.
+
+**A quick check on the answer:** an RFC can name the new spec file, the new schema revision or the shared rule it brings. A proposal whose only home is a spec that already exists, for one platform or language, is a spec update.
+
+None of these makes a change an RFC on its own:
+
+- it is breaking, for the users of one platform;
+- it is large, fixes many issues, or touches several specs because they repeat the same fact;
+- a live tenant or the vendor's documentation contradicts the spec;
+- there were alternatives to choose from;
+- somebody called it an RFC.
+
+| Change | What it is | Why |
+|--------|------------|-----|
+| Add Datadog as a platform ([RFC 0022](rfcs/0022-datadog-cloud-siem-platform.md)) | RFC | A new platform and a new language (question 1) |
+| Levels, groups and settings for every lint ([RFC 0048](rfcs/0048-linting.md)) | RFC | A new subsystem and a new workspace file (question 1) |
+| Lints for the ways around a rule ([RFC 0044](rfcs/0044-evasion-lints.md)) | RFC | A new family of checks, with a model, lists and evidence of its own (question 1) |
+| Splunk's block redesigned as `platform::splunk::2.0` ([RFC 0030](rfcs/0030-splunk-2.0-saved-searches.md)) | RFC | A new major revision (question 2) |
+| Every platform deploys to staging from a pull request ([RFC 0041](rfcs/0041-pull-request-staging.md)) | RFC | A new rule for all platforms (question 3) |
+| One more lint, or a lint's level changed | Spec update | The design of linting stays as it is |
+| HarfangLab refuses rule names over 100 characters, so validation does too | Spec update | The spec now says what the vendor does |
+| A HarfangLab tenant needs one source id for Sigma and one for YARA | Spec update, breaking | One platform's setup was wrong |
+| Drift compares one more field of a rule | Spec update | The rule for drift is the same, and is now met |
+
+A spec update is still formal. Each spec it changes gets a new `version` and a History row, and the change gets its fixtures and a [changelog](CHANGELOG.md) entry. A breaking one is marked **Breaking** there, with what a user has to do. The reason for a choice goes in the spec in a sentence, and the longer discussion in the pull request. A fact nobody has confirmed is marked **Unverified** in the spec.
+
+An extension gets one RFC. Two parts that can be accepted, built or dropped apart are two extensions. Corrections found while building it, or later, are updates to its spec and not further RFCs. When its design is settled and its text is in `specs/`, its status becomes `accepted`; it does not stay a draft after it has shipped.
 
 ## Versioning rules
 

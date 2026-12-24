@@ -384,7 +384,7 @@ class HarfangLabCatalogueTests(unittest.TestCase):
         return set(re.findall(r"`([\w-]+)`", line))
 
     def test_the_dialect_takes_a_service(self) -> None:
-        """language-sigma 1.4 (RFC 0043): a service with or without a category, the services warning, the event log prefixes."""
+        """language-sigma 1.4: a service with or without a category, the services warning, the event log prefixes."""
         text = _read(SPEC)
         self.assertNotIn("A `product` and a `category` are required", text)
         self.assertIn("A `product` is required, with a `category`, a `service`, or both", text)
@@ -404,11 +404,11 @@ class HarfangLabCatalogueTests(unittest.TestCase):
 class IndexTests(unittest.TestCase):
     def test_spec_index_llms_site_and_rfcs(self) -> None:
         self.assertIn("| Sigma language | 1.14 | — | normative | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |", _read(ROOT / "SPECS.md"))
-        self.assertIn("| HarfangLab platform | 1.41 |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| HarfangLab platform | 1.42 |", _read(ROOT / "SPECS.md"))
         self.assertIn("specs/languages/sigma-1.0.md", _read(ROOT / "llms.txt"))
         self.assertIn("specs/languages/sigma-1.0", json.loads(_read(ROOT / "site" / "meta.json"))["pages"])
         self.assertIn("| [0036](0036-sigma-language.md) | Sigma language and its HarfangLab dialect | accepted |", _read(ROOT / "rfcs" / "README.md"))
-        self.assertIn('version: "1.41"', _read(HARFANGLAB))
+        self.assertIn('version: "1.42"', _read(HARFANGLAB))
         self.assertIn("| 1.10 | 2026-12-19 |", _read(HARFANGLAB))
         self.assertNotIn("Sigma: not checked.", _read(HARFANGLAB))
 

@@ -4,11 +4,12 @@
 
 ## Governance
 
-- GOVERNANCE.md: Change process (GitHub Issue → RFC → spec → opentide)
+- GOVERNANCE.md: Change process (spec update → opentide; an RFC first only when a change extends the framework)
 - AGENTS.md: Instructions for AI agents (tracking is public GitHub only; never Linear)
+- .agents/skills/change-spec/SKILL.md: How to change a spec, and how to tell a spec update from an RFC
 - Tracking: opentidehq/specifications and opentidehq/opentide issues. Never Linear.
 - SPECS.md: Index of active spec versions
-- rfcs/0001-authority-model.md: Authority model (spec → Pydantic → JSON Schema)
+- rfcs/0001-authority-model.md: Authority model (spec → opentide's models → JSON Schema)
 
 ## Normative specs (specs/)
 
