@@ -4,6 +4,7 @@
 - **Title:** Authority model and change process
 - **Status:** accepted
 - **Created:** 2026-06-25
+- **Amended:** 2026-12-24. "Non-trivial or breaking" is no longer the test for an RFC: [When a change needs an RFC](../GOVERNANCE.md#when-a-change-needs-an-rfc) replaces it here, and a spec or a vocabulary may change without one.
 
 ## Summary
 
