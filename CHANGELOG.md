@@ -2,12 +2,19 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## versioning 1.5
+
+- [Platform block revisions](specs/versioning.md#platform-block-revisions): a platform's block is corrected in place, and only a redesign gets a new major revision. This is what every platform spec already did; nothing changes for a user.
+
 ## platform-harfanglab 1.42
 
 - [Constraints](specs/platforms/harfanglab-1.0.md#constraints): a block refused by the codes of 1.14 has no request body, and fails the dry run as it fails the deploy. The rule was only in RFC 0043; opentide already does this.
 
 ## governance
 
+- Agents that change a spec follow one skill, [change-spec](.agents/skills/change-spec/SKILL.md), which first decides between a spec update and an RFC. Claude Code now reads the agent guide and the skills here (`CLAUDE.md`, `.claude/skills`); before, it read neither.
+- A draft RFC says in an **Extends** line what is new, and CI refuses one whose only home is a spec that already exists. CI also checks that a spec's version is the same in its frontmatter, its History, [SPECS.md](SPECS.md) and this file.
+- A new family of checks can be an RFC, as [RFC 0044](rfcs/0044-evasion-lints.md) is beside [RFC 0048](rfcs/0048-linting.md). One more check is a spec update. A spec update needs no issue of its own.
 - An RFC is for a change that extends or changes the framework. A change that makes an existing spec more correct, complete or sound is a spec update, even when it is breaking ([When a change needs an RFC](GOVERNANCE.md#when-a-change-needs-an-rfc)). Before, any non-trivial or breaking change asked for one.
 - [RFC 0042](rfcs/0042-harfanglab-sources-and-yara-ids.md) and [RFC 0043](rfcs/0043-harfanglab-rule-block-corrections.md) were spec updates to HarfangLab. They are `superseded` by [platform-harfanglab](specs/platforms/harfanglab-1.0.md), which has their text. No requirement changes.
 - The RFC index lists [RFC 0041](rfcs/0041-pull-request-staging.md) as accepted, as the RFC itself says.
@@ -36,7 +43,7 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 
 - Erratum ([opentidehq/opentide#4687](https://github.com/opentidehq/opentide/issues/4687)): a backtest replays the schedule, the read span and the alert model of the request the deploy sends: a Splunk 1.0 `frequency` as its cron, with the block's `advanced` keys applied ([specs/backtest.md](specs/backtest.md#platforms)).
 
-## deployment 1.26, splunk 1.14
+## deployment 1.26, platform-splunk 1.14
 
 - Erratum ([opentidehq/opentide#4709](https://github.com/opentidehq/opentide/issues/4709)): `--prune` retires a deleted rule on the tenants of its promoted status too, where a failed production run may have left it ([specs/deployment.md](specs/deployment.md#retiring-deleted-rules)). A Splunk delete never removes a saved search that carries another rule's marker ([specs/platforms/splunk-1.0.md](specs/platforms/splunk-1.0.md#deploy)).
 

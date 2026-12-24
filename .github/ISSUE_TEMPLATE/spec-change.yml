@@ -20,35 +20,23 @@ body:
     validations:
       required: true
 
-  - type: checkboxes
+  - type: input
     id: affected_specs
     attributes:
       label: Affected specs
-      description: Select all specs that would change
-      options:
-        - label: versioning
-        - label: metadata
-        - label: threat (1.0)
-        - label: objective (1.0)
-        - label: rule (1.0)
-        - label: workspace
-        - label: configuration
-        - label: vocabulary format / catalog
-        - label: deployment
-        - label: metaschema-keywords
-        - label: platforms
-        - label: validation
-        - label: new spec (describe in problem statement)
+      description: The files under `specs/`, or "new"
+      placeholder: specs/drift.md
 
   - type: dropdown
     id: change_type
     attributes:
-      label: Change type
-      description: A breaking change is marked in the changelog. An RFC is only for a change that extends the framework (GOVERNANCE.md)
+      label: Kind of change
+      description: An RFC only adds something opentide does not have, opens a new object or major revision, or sets a rule for every platform or object (GOVERNANCE.md, "When a change needs an RFC")
       options:
-        - Clarification (no behavior change)
-        - Additive (backward compatible)
-        - Breaking (new schema revision or removed requirement)
+        - Spec update
+        - Spec update, breaking
+        - RFC
+        - Not sure
     validations:
       required: true
 
@@ -63,13 +51,6 @@ body:
         - [ ] SPECS.md and CHANGELOG.md updated
     validations:
       required: true
-
-  - type: checkboxes
-    id: draft_rfc
-    attributes:
-      label: RFC assistance
-      options:
-        - label: This extends or changes the framework (see GOVERNANCE.md), draft an RFC for me (agent should create rfcs/NNNN-*.md PR)
 
   - type: textarea
     id: additional

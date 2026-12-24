@@ -4,14 +4,7 @@ An RFC proposes to extend or change the opentide framework: a new platform, lang
 
 ## Process
 
-0. Check that the change [needs an RFC](../GOVERNANCE.md#when-a-change-needs-an-rfc)
-1. Open a GitHub [spec-change issue](../.github/ISSUE_TEMPLATE/spec-change.yml) (never Linear; opentide tracking is public GitHub only)
-2. Draft an RFC from [0000-template.md](0000-template.md)
-3. Maintainer review and acceptance
-4. Update specs, fixtures, `SPECS.md`, and `CHANGELOG.md` in the same PR as the RFC, unless the request is for an RFC draft only
-5. Implement opentide changes separately
-
-An RFC that adds a platform, or opens a new major revision of its block, also follows the [platform-rfc skill](https://github.com/opentidehq/specifications/blob/main/.agents/skills/platform-rfc/SKILL.md) and is marked `- **Type:** platform`; `scripts/test_rfc_platform_checklist.py` checks it.
+[Governance](../GOVERNANCE.md#how-specifications-change) describes it. Agents follow the [change-spec](https://github.com/opentidehq/specifications/blob/main/.agents/skills/change-spec/SKILL.md) skill, which decides whether there is an RFC to write, and then [publish-rfc](https://github.com/opentidehq/specifications/blob/main/.agents/skills/publish-rfc/SKILL.md), with [platform-rfc](https://github.com/opentidehq/specifications/blob/main/.agents/skills/platform-rfc/SKILL.md) for a new platform. The [template](0000-template.md) has the header and the sections.
 
 ## Index
 

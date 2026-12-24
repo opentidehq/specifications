@@ -5,6 +5,7 @@
 - **Author:** opentide maintainers
 - **Status:** draft
 - **Created:** 2026-12-23
+- **Extends:** question 1, adds `specs/visibility-check.md`
 - **Spec:** on acceptance: `specs/visibility-check.md` (new), and the files of [section 11](#11-affected-files-on-acceptance)
 - **Issue:** [specifications#329](https://github.com/opentidehq/specifications/issues/329)
 - **Updated:** 2026-12-23

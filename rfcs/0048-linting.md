@@ -5,6 +5,7 @@
 - **Author:** opentide maintainers
 - **Status:** draft
 - **Created:** 2026-12-24
+- **Extends:** question 1, adds `specs/linting.md`
 - **Related:** [RFC 0040](0040-query-contracts.md) (section 12: lints that need no contract), [RFC 0044](0044-evasion-lints.md) (evasion lints), [RFC 0045](0045-detection-mir.md) (the MIR), [RFC 0046](0046-rule-unit-tests.md) (rule tests), [RFC 0047](0047-visibility-check-and-sync.md) (log health), [RFC 0051](0051-visibility-2.0.md) (visibility)
 
 ## Summary

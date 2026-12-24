@@ -5,6 +5,7 @@
 - **Author:** opentide maintainers
 - **Status:** draft
 - **Created:** 2026-12-19
+- **Extends:** question 1, adds `specs/release.md`
 - **Issue:** none yet; to be opened with the pull request that carries this draft
 - **Breaking:** yes. `deployment.toml` `[[statuses]]` and `[promotion]`, the tenant's `strategies`, the platform block's `status`, and `opentide deploy --strategy`, `--all`, `--prune`, `--keep-deprecated`, `--drop-deprecated`, `--wide` and `--skip-promotion` are removed. `opentide migrate release` rewrites a workspace in one pass ([§12](#12-migration)).
 - **Draft spec:** [release](../specs/release.md) 1.0 (draft) holds the normative text this RFC proposes. [deployment](../specs/deployment.md) 1.15 points to it; it stays normative, unchanged in substance, until this RFC is accepted.
