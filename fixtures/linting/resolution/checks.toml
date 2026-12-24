@@ -31,7 +31,7 @@ expect = { level = "error", from = "[codes] kql_unknown_table", allow = true }
 [[case]]
 name = "the severity of a check replaces the default"
 rule = "low"
-code = "filter_late"
+code = "result_recomputed"
 platform = "sentinel"
 expect = { level = "info", from = "[queries] severity", allow = true }
 [[case]]

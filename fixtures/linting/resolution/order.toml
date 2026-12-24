@@ -48,6 +48,6 @@ expect = { level = "info", from = "[codes] program_name_only", allow = true }
 [[case]]
 name = "the group"
 rule = "severe"
-code = "parent_process_only"
+code = "command_text_exact_spacing"
 platform = "splunk"
 expect = { level = "off", from = "[codes] evasion", allow = true }

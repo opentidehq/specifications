@@ -1,0 +1,38 @@
+# wiz_kind_field: configurations.wiz.events
+name: Reverse shell through bash's /dev/tcp on a Linux workload
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000382
+  schema: rule::1.0
+  version: 1
+  created: '2026-12-24'
+  modified: '2026-12-24'
+  tlp: clear
+  author: Detection Engineering
+description: 'A process on a Linux workload starts with a command line that opens a TCP
+
+  connection through bash''s /dev/tcp device, the usual one-line reverse shell.
+
+  '
+techniques:
+- T1059.004
+response:
+  alert_severity: Critical
+configurations:
+  wiz:
+    schema: platform::wiz::1.0
+    status: PRODUCTION
+    kind: runtime
+    cloud_providers:
+    - AWS
+    runtime:
+      os: LINUX
+      actor:
+      - kubernetes_namespaces:
+        - operator: STARTS_WITH
+          value: prod-
+      exec:
+      - process_command_lines:
+        - operator: CONTAINS
+          value: /dev/tcp/
+    events:
+    - ConsoleLogin

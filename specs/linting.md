@@ -1,6 +1,6 @@
 ---
 spec: linting
-version: "1.0"
+version: "1.1"
 schema_id: lint.policy::1.0
 status: draft
 supersedes: null
@@ -10,9 +10,9 @@ supersedes: null
 
 ## Summary
 
-A lint is a finding about an object that is valid and still worth a second look: a rule that can never alert, a filter in the wrong place, a removed ATT&CK technique. This spec says what every lint has in common: a group, a default level, the file a team changes levels with (`.opentide/configurations/lint.toml`), the comment that accepts one finding, and the documentation page each lint must have.
+A lint is a finding about an object that is valid and still worth a second look: a rule that can never alert, a subquery that runs twice, a removed ATT&CK technique. This spec says what every lint has in common: a group, a default level, the file a team changes levels with (`.opentide/configurations/lint.toml`), the comment that accepts one finding, and the documentation page each lint must have.
 
-The lints are data. [lints/catalogue.toml](../lints/catalogue.toml) lists 98 lints with their group and level, and [lints/pages/](../lints/pages) holds the 17 pages of the lints that [RFC 0048](../rfcs/0048-linting.md) adds. What a lint finds is defined by the RFC or spec its catalogue entry names. Every other RFC that adds lints adds their entries and pages when it is accepted.
+The lints are data. [lints/catalogue.toml](../lints/catalogue.toml) lists 91 lints with their group and level, and [lints/pages/](../lints/pages) holds the 16 pages of the lints that [RFC 0048](../rfcs/0048-linting.md) adds. What a lint finds is defined by the RFC or spec its catalogue entry names. Every other RFC that adds lints adds their entries and pages when it is accepted.
 
 This spec is a draft, and so is RFC 0048. opentide does not implement it yet.
 
@@ -25,7 +25,7 @@ Lints:
 - A lint that lacks what it needs (a language that does not lower to the [MIR](mir.md) yet, a `visibility.toml`, a tenant) MUST NOT report a finding or a pass. It MUST be listed as [skipped](#findings).
 - A finding whose only source is a synced snapshot of the platform MUST start at `advisory` or `info`, whatever the lint's own level.
 - Two lints MUST NOT report one mistake twice: the one whose entry names the other in `yields_to` is silent there.
-- A new code MAY start at `warning` only when at least 20 findings on public rules were read, or all of them where there are fewer, and at least 80% were real, or when the finding is a lookup or arithmetic. `error` is only for a rule that cannot work. Every other new code starts at `advisory` or `info`.
+- A new code MAY start at `warning` only when at least 20 findings on public rules were read, or all of them where there are fewer, and at least 80% were real, or when the finding is a lookup or arithmetic. `error` is only for a rule that cannot work. Every other new code starts at `advisory` or `info`, and only when at least half of the findings that were read were worth acting on or asking about. A code that finds nothing on public rules MAY start at `info` when a published mistake shows the need.
 - A lint MUST have its [page](#pages) before it ships.
 
 Levels:
@@ -154,7 +154,7 @@ This is the order of [backtest](backtest.md#the-budget-file), so it reads top to
 Encoded PowerShell on sentinel (High, PRODUCTION)
   rule_tests_missing     error     override severe-in-production, no allow comments
   program_name_only      warning   override severe-in-production, no allow comments
-  filter_late            advisory  [codes] performance
+  result_recomputed      advisory  [codes] performance
   baseline_includes_row  warning   default
 ```
 
@@ -206,7 +206,7 @@ allow = false
 | `lint_duplicate_name` | error | Two overrides with one `name` in one file |
 | `lint_code_twice` | error | One file sets a code in `[codes]` and again in its check's `codes` |
 
-A retired code stays accepted with a warning that names its replacement, as today. When a lint [replaces](#pages) another, a setting on the old code applies to the new one until the next major version, in the old code's language or platform only:
+A retired code stays accepted with a warning that names its replacement, or says that there is none, as today. When a lint [replaces](#pages) another, a setting on the old code applies to the new one until the next major version, in the old code's language or platform only:
 
 - In one table, a setting on the new code wins over one on an old code.
 - Of several old codes in one table, the most severe level wins, and a warning names the entry to write.
@@ -253,7 +253,7 @@ A finding in `lint --json` keeps the keys it has today and gains `group`, `level
 `skipped` lists what could not be judged, so that silence is never taken for a pass:
 
 ```json
-{ "codes": ["filter_late", "query_never_matches"], "platform": "sysdig", "needs": "mir", "reason": "Falco queries do not lower yet", "blocks": 12 }
+{ "codes": ["result_recomputed", "query_never_matches"], "platform": "sysdig", "needs": "mir", "reason": "Falco queries do not lower yet", "blocks": 12 }
 ```
 
 There is one entry per platform and missing need, and one per `[[overrides]]` entry whose `uses` could not be judged, with its `name`. The text output prints them with `--verbose`. They never change the exit code.
@@ -315,3 +315,4 @@ The bundled `lint.toml` sets no level: the defaults are the catalogue's. A file 
 | Version | Date | Notes |
 |---------|------|-------|
 | 1.0 | 2026-12-24 | Draft ([RFC 0048](../rfcs/0048-linting.md)). |
+| 1.1 | 2026-12-24 | Draft. The bar for a new `info` code, a code that is retired without a replacement, and 91 lints: seven that were right too rarely are gone. |
