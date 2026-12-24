@@ -32,7 +32,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Vocabulary catalog | 1.1 | — | normative | [specs/vocabularies/catalog.md](specs/vocabularies/catalog.md) |
 | Deployment lifecycle | 1.24 | — | normative | [specs/deployment.md](specs/deployment.md) |
 | Release management (RFC 0039) | 1.0 | `deployment.state::2.0` | draft | [specs/release.md](specs/release.md) |
-| Deployment state | 1.47 | `deployment.state::1.0` | normative | [specs/deployment-state.md](specs/deployment-state.md) |
+| Deployment state | 1.48 | `deployment.state::1.0` | normative | [specs/deployment-state.md](specs/deployment-state.md) |
 | Drift detection | 1.22 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |
 | Backtesting and alert budgets | 1.14 | `backtest.policy::1.0` | normative | [specs/backtest.md](specs/backtest.md) |
 | Exclusions | 1.0 | `exclusions.policy::1.0` | normative | [specs/exclusions.md](specs/exclusions.md) |

@@ -2,6 +2,10 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## deployment-state 1.48
+
+- Erratum ([opentidehq/opentide#4678](https://github.com/opentidehq/opentide/issues/4678)): when a pull request created again a rule someone deleted on the tenant by hand, and closed without merging, the staging cleanup lists that copy under the record's `duplicates` on every platform that keeps ids, and the next cleanup deletes it unless production adopted it. Before, only Sysdig's was listed, and the others were forgotten ([specs/deployment-state.md](specs/deployment-state.md#the-release-tenant-guard)).
+
 ## deployment-state 1.47, deployment 1.24, platform-splunk 1.12
 
 - Erratum ([opentidehq/opentide#4643](https://github.com/opentidehq/opentide/issues/4643)): on a platform that keeps no id, a rule's address is production's also under the status `[promotion]` moves it to, so the staging cleanup keeps a merged rule whose production run failed ([specs/deployment-state.md](specs/deployment-state.md#inflight-id-record)).
