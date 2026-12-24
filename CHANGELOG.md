@@ -4,6 +4,12 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 
 ## mir 1.0
 
+- [A key that repeats a value](specs/mir.md#a-key-that-repeats-a-value) ([#404](https://github.com/opentidehq/specifications/issues/404)): the `list_key` of a `group` may be `every`, which counts a row once per element of its list, repeats included, as SPL's `stats by` does. No other node takes it. Schema, reference evaluator and four fixtures. A module without it means what it did.
+- Erratum: `list_distinct` keeps the first of equal elements, so a, b, a gives a, b. The text did not say, and the reference evaluator kept the last. One fixture.
+- Errata: two SPL examples said what Splunk does not do. `search field!=a` asks that no value is a, not that some value is another; and `search NOT n<5` is `n>=5`, which drops an event without `n`. No meaning changes.
+
+## mir 1.0
+
 - Correction to the calendars below ([The alert level](specs/mir.md#the-alert-level), [opentidehq/opentide#4523](https://github.com/opentidehq/opentide/issues/4523)): Exabeam's `schedule` is hours of the day and not a recurrence rule, so it is written in `active`, and a schedule has exactly one of `every`, `times` and `stream`. An `active` item may name days of the month in `dates`, a schedule may have `begins` and `ends` (CrowdStrike's), and the text now says which hours count, as the reference evaluator now does. Six fixtures. No released implementation reads any of it yet.
 
 ## mir 1.0
