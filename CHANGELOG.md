@@ -2,6 +2,11 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## deployment-state 1.58, platform-sysdig 1.39
+
+- Erratum, [Inflight id record](specs/deployment-state.md#inflight-id-record) and [Sysdig replacement](specs/platforms/sysdig-1.1.md#replacement) ([opentidehq/opentide#4943](https://github.com/opentidehq/opentide/issues/4943)): while no shard binds a Sysdig rule, a pull request's rename that would adopt a rule found by its marker waits when another open change also lists the rule it renames. Closing the first change could delete the other's copy.
+- Erratum, [Deploy decisions](specs/deployment-state.md#deploy-decisions) row 3c ([opentidehq/opentide#4942](https://github.com/opentidehq/opentide/issues/4942)): a record binding whose rule the run retired is removed when only merged changes are left on it.
+
 ## mir 1.0
 
 - [A key that repeats a value](specs/mir.md#a-key-that-repeats-a-value) ([#404](https://github.com/opentidehq/specifications/issues/404)): the `list_key` of a `group` may be `every`, which counts a row once per element of its list, repeats included, as SPL's `stats by` does. No other node takes it. Schema, reference evaluator and four fixtures. A module without it means what it did.
