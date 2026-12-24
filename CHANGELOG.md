@@ -2,6 +2,11 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## deployment 1.27
+
+- Erratum ([opentidehq/opentide#4719](https://github.com/opentidehq/opentide/issues/4719)): `--prune` also retires a rule on the tenants its file no longer selects, and sends again the delete of a deleted file whose status was `DELETION` ([specs/deployment.md](specs/deployment.md#tenants-a-rule-file-no-longer-selects)).
+- Erratum ([opentidehq/opentide#4728](https://github.com/opentidehq/opentide/issues/4728)): a rule file moved to where deploy does not read it is not a deleted one ([specs/deployment.md](specs/deployment.md#retiring-deleted-rules)).
+
 ## platform-harfanglab 1.41, drift 1.24
 
 - Erratum ([opentidehq/opentide#4721](https://github.com/opentidehq/opentide/issues/4721)): deploy escapes every text it writes into a decomposed HarfangLab YARA rule, joined lists included ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-harfanglabyara)).
