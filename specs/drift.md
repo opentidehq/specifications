@@ -1,6 +1,6 @@
 ---
 spec: drift
-version: "1.23"
+version: "1.24"
 schema_id: drift.policy::1.0
 status: normative
 supersedes: null
@@ -150,6 +150,8 @@ A difference's `path`, a profile's patterns (`server`, `default`, `durations`, `
 #### Placeholders
 
 A dry run cannot know some values without a tenant: `<send-time:…>` (computed when the request is sent), `<tenant-read:…>` (read from the tenant first, such as Graylog notification ids resolved from aliases) and `<tenant:…>` (tenant settings). A placeholder, a whole value or part of a string, is not compared in 1.0: the held value stands in for it before the check ([The comparison](#the-comparison)).
+
+A Datadog dry run also shows each rule a query names as `<rule:<uuid>>` ([datadog-1.0](platforms/datadog-1.0.md)). That id is known without a tenant: drift compiles it from the tenant's [deployment state](deployment-state.md), as the deploy does, and compares the whole query. A named rule with no recorded id is a difference on that query. One whose [inflight id record](deployment-state.md#inflight-id-record) does not read, where the run reads those records, makes the rule `unreadable`.
 
 ### The expectation
 
@@ -644,3 +646,4 @@ opentide drift fix --to tenant --platform sysdig --yes
 | 1.21 | 2026-12-23 | Splunk: the read-back of a `platform::splunk::2.0` block ([splunk-2.0](platforms/splunk-2.0.md#drift-read-back), [RFC 0030](../rfcs/0030-splunk-2.0-saved-searches.md)). No parity fixtures yet. |
 | 1.22 | 2026-12-23 | The expectation compiles the exclusions of the run's date; the finding note `exclusion_expired`; a difference in a field an exclusion compiles into is `not_expressible` toward the repository ([exclusions](exclusions.md) 1.0, [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md)). |
 | 1.23 | 2026-12-24 | Erratum, [the expectation](#the-expectation) ([opentidehq/opentide#4695](https://github.com/opentidehq/opentide/issues/4695)): on SentinelOne and CrowdStrike too, an absent rule expected disabled is in sync, since a disable creates nothing. Before, it was `missing`, and its fix recreated the rule. |
+| 1.24 | 2026-12-24 | Erratum, [placeholders](#placeholders) ([opentidehq/opentide#4722](https://github.com/opentidehq/opentide/issues/4722)): the rule ids a Datadog query names are compiled from deployment state, not compared as `<rule:<uuid>>`, which reported every such rule as `drifted`. |

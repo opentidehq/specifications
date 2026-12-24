@@ -1,6 +1,6 @@
 ---
 spec: platform-harfanglab
-version: "1.40"
+version: "1.41"
 schema_id: platform::harfanglab::1.0
 status: normative
 supersedes: null
@@ -407,9 +407,11 @@ The author writes every meta line, `context` included. Deploy adds and rewrites 
 | `score` | string \| integer | optional | `Informational`, `Low`, `Medium`, `High`, or `Critical`, or an integer from 0 to 100 (`harfanglab_yara_score`). An integer is written as the meta `score`; a known word overrides the score taken from `response.alert_severity` with its value from the [severity table](#action-maturity-and-confidence). An unknown word falls back to that severity, then to 50. |
 | `classification` | string | optional | Free-form classification written to meta. |
 
-Author meta uses `metadata.author`, then `metadata.organisation.name`. `metadata.created` and `metadata.modified` are written when set. Public references are joined into meta `references`.
+Author meta uses `metadata.author`, then `metadata.organisation.name`. `metadata.created` and `metadata.modified` are written when set. Public references are joined into meta `references`, a line break between two.
 
-The language server checks the decomposed form as the rule deploy assembles it, byte for byte: the `import` lines, the derived rule name, every generated meta line with deploy's escaping (including the fields deploy writes unescaped), and the two bodies. Each diagnostic maps back to the authored field it comes from: `strings`, `condition`, `imports`, `meta`, `tags`, a rule field such as `name` or `references`, or the `yara` key when no authored field applies. A diagnostic is never dropped because its position falls in generated text.
+**Escaping.** Deploy MUST write every generated text (each meta value, a joined list included, and the module of each `import`) as a YARA string literal with `\`, `"`, line breaks and tabs escaped, and carriage returns dropped. No authored value ends its literal or its line, so the assembled rule parses whenever `strings` and `condition` do.
+
+The language server checks the decomposed form as the rule deploy assembles it, byte for byte: the `import` lines, the derived rule name, every generated meta line with deploy's escaping, and the two bodies. Each diagnostic maps back to the authored field it comes from: `strings`, `condition`, `imports`, `meta`, `tags`, a rule field such as `name` or `references`, or the `yara` key when no authored field applies. A diagnostic is never dropped because its position falls in generated text.
 
 ### Constraints
 
@@ -873,3 +875,4 @@ Fixtures: [fixtures/platforms/harfanglab-sigma.yaml](../../fixtures/platforms/ha
 | 1.38 | 2026-12-23 | Erratum, [retiring a closed pull request](#pull-request-staging) ([opentidehq/opentide#4598](https://github.com/opentidehq/opentide/issues/4598)): a recorded YARA id is sent as one percent-encoded path segment. 1.24 refused a value holding `/`, `?`, `#`, `%` or whitespace, but a HarfangLab 6.3.25 tenant builds the id from the name the file is created with, so the staging copy of a rule whose name has a space was never deleted. Only a blank value, `.` and `..` are refused now; the answer's `id` must still equal the recorded value. [YARA files](#yara-files) "Id" records how a 6.3.25 tenant forms the id. Schema id unchanged. |
 | 1.39 | 2026-12-24 | Erratum, [pull-request staging](#pull-request-staging) ([opentidehq/opentide#4678](https://github.com/opentidehq/opentide/issues/4678)): the release guard does not protect a closed change's rule beside another id the shard binds (production's was deleted on the tenant by hand, and the pull request's run created it again): it is deleted, not left. |
 | 1.40 | 2026-12-24 | [Unknown log sources and fields](#unknown-log-sources-and-fields) ([opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196), [language-sigma](../languages/sigma-1.0.md) 1.14): `sigma_unknown_logsource` and `sigma_unknown_field` are errors where a HarfangLab 6.3.25 tenant was recorded refusing the name, as 1.35 announced. A field of another pair, one of the seven refused `eventlog` names, a product or category outside the tenant's list, and a `product` alone are errors; `EventID` outside `eventlog`, a name not known to have been tried, a category the tenant takes with no `product`, a category beside a `service`, and a rule with no `product` stay warnings. No code is added or removed. |
+| 1.41 | 2026-12-24 | Erratum, [`yara`](#yara-harfanglabyara) ([opentidehq/opentide#4721](https://github.com/opentidehq/opentide/issues/4721)): deploy escapes every text it writes into the decomposed form's rule. `references`, `tags`, `context`, `os`, `arch`, `classification` and the `import` modules were joined as authored, so a line break or a `"` in one deployed YARA that does not parse. Schema id unchanged. |
