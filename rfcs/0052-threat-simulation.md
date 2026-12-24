@@ -249,10 +249,20 @@ means that each result is at most a week old. When that cannot be kept, the repo
 lowered query (RFC 0045): the largest of the run's window, a sequence's span, and any window or join inside.
 
 It applies between units that share a machine. It applies between all machines when the rule is **wide**. A rule
-is not wide only when every key it groups, sequences or joins by holds a column that `lineage` traces,
-unchanged, to a source column which the entity map gives an identifier of `Host` or `IP`. Everything else is
-wide. No crate computes the lowered query yet, and some languages may never lower: such a rule is wide, with
-its whole lookback as the reach.
+is not wide only when all of this holds in its lowered query:
+
+- Every node that puts rows together (`group`, `window`, `session`, `scan`, `keep`, `join`, `sequence`) has, for each
+  input, a key that is a plain field, and so has an alert that is raised for each group. `missing_key` is not `same`,
+  and `list_key` is `whole` or `missing`.
+- That field is a copy of a source column, by `copied_from` ([section 10.5](#105-what-this-needs-from-opentide-mir)).
+- The source column holds an identifier of `Host` or `IP`: the entity map gives it to an output column that is a copy
+  of the same source column, or RFC 0051's `columns.<name>.entity` gives it.
+- There is no `path`, `apply`, `fill`, box or plan inside a predicate or term, and no trigger that counts rows across
+  machines.
+
+Everything else is wide. No crate computes the lowered query or `copied_from` yet, and some languages may never
+lower. Until then, every rule that puts rows together is wide. A rule that does not lower is wide too, with its whole
+lookback as the reach.
 
 A rule can reach back so far that its procedures cannot be kept apart: its reach, times the number of procedures
 it claims, is longer than their shortest `every`. Distance does not help there, so its `gap` is one minute, and
@@ -552,22 +562,25 @@ the platform then delivers the alert is not tested.
   | `Account` | `Account.name`, `upn`, `sid`, `id`. `DOMAIN\name` also means `Account.nt_domain` is `DOMAIN` and `Account.name` is `name`, in one row |
 
 - **Where the filter goes.** An entity map names columns of the output, and an exclusion filters the input. The
-  condition therefore compiles to the source field that the column copies unchanged, by RFC 0045's `lineage`.
-  When there is none, or the language does not lower yet, the filter goes after the output where the platform
-  allows that. Else the rule cannot take the entry.
+  condition therefore compiles to the source fields that `copied_from` gives for the column, and only when
+  `filter_moves` holds for it ([section 10.5](#105-what-this-needs-from-opentide-mir)). Otherwise, and until
+  `opentide-mir` has both, the filter goes after the output where the platform allows that. Else the rule cannot take
+  the entry.
 - An entry with `match.entities` applies to every platform of its `conditions.tenants`, which is then required.
   There a tenant is written `<platform>::<tenant>`, because two platforms may have a tenant of one name.
 - `source` gets a third value, `lab`, for the generated file, also in the plan, the JSON output and the language
   server. An entry of this source has no `expires`, and needs neither `rules` nor `flags`. The hygiene job
   re-arms it as it does others, never warns about its expiry and never removes it.
-- `exclusions.state::1.1` allows the source `lab`, whose `expires` is null. The digest covers the compiled
-  condition of each rule and tenant, because a changed entity map changes the query and not the entry.
+- `exclusions.state::1.1` allows the source `lab`, whose `expires` is null. For these entries it changes what the
+  digest is taken over. In 1.0 that is `match`, or `raw` and `let`. For a `lab` entry it is the compiled condition of
+  each rule and tenant, because a changed entity map changes the query and not the entry.
 - All three homes share one namespace, and `range-` is reserved for the generated file.
 - A rule or platform that cannot take a `lab` entry deploys without it, and `validate` reports
   `range_exclusion_unsupported`. For every other entry that stays an error.
 - A change to the generated file selects rules as a change to `exclusions.toml` does. A rule whose only change is
   a `lab` entry does not count toward `max_changed_rules`, because the first machine of a tenant touches every
-  rule there. The deploy prints how many there were.
+  rule there. The deploy prints how many there were. A rule with a `lab` entry and any other change still counts,
+  and a test MUST hold that.
 - `opentide backtest` can leave out the entries of one source. `opentide prove` (RFC 0040) and unit tests
   (RFC 0046) leave out `lab` entries, as the query that CI runs does.
 
@@ -860,7 +873,7 @@ fn outcome(r: &Vec<Said>, overdue: bool) -> (o: Outcome)
 > ranks first and fits always runs.**
 
 ```rust
-pub struct Claim { rule, gap: u32, wide: bool }      // `wide`: the rule groups by something other than the machine
+pub struct Claim { rule, gap: u32, wide: bool }      // `wide`: the rule may join what different machines did
 pub struct Place { machines: Vec<MachineId>,         // the main machine and every other one it touches
                    from: u32 }                       // until then a rule still sees an earlier night's attack
 pub struct Due   { places: Vec<Place>,               // one for each main machine that fits
@@ -906,6 +919,62 @@ It follows, and is proved, that the unit which ranks first always runs when it h
 
 The same `apart` decides during the night whether a unit may start at the real time.
 
+#### 10.5 What this needs from `opentide-mir`
+
+> **A column is called a copy only when every row holds, in it, the value that each event behind the row has in the
+> source column.**
+
+Sections 4 and 8 rest on two facts about a lowered query. RFC 0045 does not have them. Its `lineage` gives everything
+that a column's values and rows depend on, the columns of a filter included, and not whether a value is unchanged.
+They are therefore requirements on `opentide-mir`, in the terms of [specs/mir.md](../specs/mir.md), to be proved there:
+
+```rust
+pub struct Copied { source: Name, column: Name }
+
+/// Which source columns `column` is a copy of, in the rows of the node at `at`.
+pub open spec fn copied_from(m: Module, at: At, column: Name) -> Option<Seq<Copied>>;
+/// Whether a filter on `column` over the rows of `main` can stand on those sources instead.
+pub open spec fn filter_moves(m: Module, column: Name) -> bool;
+```
+
+Both are defined node by node, as `lineage` is. The functions that compute them MUST give what the definitions give, and
+the definitions MUST be proved right, for every well-formed `m`, trace `t` and run:
+
+- **`copied_from`.** When it gives a list, then for every admitted `Env`, every row at `at` and every event behind that
+  row: the list names the event's source, and the row's value in `column` equals the event's value in each column that
+  the list gives for that source. Missing is a value here. A row with no event behind it claims nothing.
+- **`filter_moves`.** Let `p` be a predicate that reads only `column` and cannot stop a run. Let `above` be `m` with a
+  `filter` of `p` over `main`, and `below` be `m` with, over each source node that `copied_from` reached, a `filter` of
+  `p` with that source's column in place of `column`. Then for every admitted `Env` of one there is an admitted `Env` of
+  the other with the same rows of `main`, and the same stops. It is a filter at those nodes and not fewer events in the
+  trace, because another part of the query may read the same source.
+
+| Node | `copied_from` | `filter_moves` |
+|------|---------------|----------------|
+| `source` | the column itself, unless it is one of the module's own (`$time`) | yes |
+| `filter`, `write` | from the input | yes |
+| `map` | from the input, when the column is kept, or set by a term that is a plain field | yes |
+| `expand`, `hop` | from the input, when the node does not set the column | yes |
+| `union` | from every input; nothing when one gives nothing, or when a source would have two different columns | yes |
+| `group` | from the input, when the column is a key, its term is a plain field and `list_key` is `whole` | yes, without `max_groups` |
+| `ref` | from the plan it names | when nothing else names that plan |
+| `keep`, `window`, `session` | from the input, when the node does not set the column | no: the rows left out change the others |
+| `scan`, `fill`, `join`, `sequence`, `path`, `apply`, `box`, `alerts`, `reference`, `values`, every aggregate | nothing | no |
+
+- `filter_moves` needs a yes at every node on the way. So it can hold above a `group` only through that group's own key,
+  because then whole groups go. It does not hold when a term or predicate on the way may fail the run or turn the rule
+  off, because an event that is left out can no longer do that.
+- To set or drop a column `a` also changes what `a.b` reads. A `keep` list that names `a.b` does not keep the map `a`.
+- The last line is stricter than it has to be. A later version MAY give more there, once the theorem is proved for it.
+
+**What was tried.** Both definitions were compared with the reference evaluator of
+[specifications#347](https://github.com/opentidehq/specifications/pull/347) on 39,511 generated modules with four traces
+each. They made 145,174 claims that a column is a copy, and 87,885 that a filter can move, and none was wrong. Seven of
+the conditions were then lifted one at a time: the dotted name in a `keep` list, two columns of one source, a plan named
+twice, `max_groups`, `keep`, `window` and `session`. A wrong claim turned up each time. This is a test and no proof. It
+used one environment, in which the engine always picks the first row, and did not cover terms that stop a run, `hop`,
+`write`, streaming rules or the nodes of the last line except `join`.
+
 #### What is not proved
 
 The proofs take these as given. They are held by tests, by the lab trial and by the report's own wording:
@@ -913,6 +982,7 @@ The proofs take these as given. They are held by tests, by the lab trial and by 
 - that a command is harmless, and that a cleanup which reports success has cleaned up;
 - that a marker's arrival means that earlier events have arrived ([section 5](#5-when-the-query-runs));
 - that `seen_as` and the rule's entity map name the right things;
+- the two facts of section 10.5, until `opentide-mir` proves them. Nothing uses them before that;
 - that a platform answers a query as its live rule would, and how each vendor compiles an exclusion;
 - SSH, the shells, and time on the test machine, which is only measured;
 - that a process which was ended is gone, and that the lock is taken in one step on every system.
@@ -922,6 +992,7 @@ The proofs take these as given. They are held by tests, by the lab trial and by 
 - `specs/simulation.md`: sections 2 to 9 as normative text, with the JSON report and every code.
 - `specs/objects/threat-2.0.md`: section 1, together with RFC 0049. `specs/sharing.md`: what stays home (RFC 0049).
 - `specs/exclusions.md`: 1.1, the amendment of section 8.
+- `specs/mir.md`: `copied_from` and `filter_moves` of section 10.5, with their theorems.
 - `specs/workspace.md`: the job, the generated file and the record. `specs/configuration.md`: `simulation.toml`.
 - `specs/validation.md` and `specs/linting.md`: the codes and their levels.
 - `specs/backtest.md`: leaving out the entries of one source. `specs/contracts.md`: `lab` entries are left out of `prove`.
