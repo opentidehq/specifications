@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.54"
+version: "1.55"
 schema_id: null
 status: normative
 supersedes: null
@@ -385,6 +385,9 @@ This repository’s CI (`scripts/object_fixtures.py`) is **not** `opentide valid
 | [fixtures/invalid/rule-google-secops-missing-condition.yaml](../fixtures/invalid/rule-google-secops-missing-condition.yaml) | `yaral_section_missing` |
 | [fixtures/invalid/rule-google-secops-hourly.yaml](../fixtures/invalid/rule-google-secops-hourly.yaml) | `google_secops_run_frequency` (also `google_secops_schedule`) |
 | [fixtures/invalid/rule-google-secops-meta-reserved.yaml](../fixtures/invalid/rule-google-secops-meta-reserved.yaml) | `google_secops_meta_key` |
+| [fixtures/invalid/rule-sentinel-entity-mappings.yaml](../fixtures/invalid/rule-sentinel-entity-mappings.yaml) | `sentinel_entity_mapping_limit` |
+| [fixtures/invalid/rule-sentinel-entity-identifiers.yaml](../fixtures/invalid/rule-sentinel-entity-identifiers.yaml) | `sentinel_entity_mapping_limit` |
+| [fixtures/invalid/rule-sentinel-custom-details-limit.yaml](../fixtures/invalid/rule-sentinel-custom-details-limit.yaml) | `sentinel_custom_details_limit` |
 | [fixtures/invalid/rule-microsoft-defender-lookback-nrt.yaml](../fixtures/invalid/rule-microsoft-defender-lookback-nrt.yaml) | `microsoft_defender_lookback` |
 | [fixtures/invalid/rule-microsoft-defender-entity-field.yaml](../fixtures/invalid/rule-microsoft-defender-entity-field.yaml) | `microsoft_defender_entity_mapping` |
 | [fixtures/invalid/rule-microsoft-defender-action-target.yaml](../fixtures/invalid/rule-microsoft-defender-action-target.yaml) | `microsoft_defender_action_target` |
@@ -476,6 +479,8 @@ On a rule's `configurations.harfanglab` block the checker applies `harfanglab_ru
 
 On a rule's `configurations.splunk` block the checker reads `schema` first. On a 2.0 block it applies every [Splunk 2.0 constraint code](platforms/splunk-2.0.md#constraints) that reads the block alone, with the bundled action catalog; those that need the tenants have their own cases under `fixtures/platforms/splunk-2.0/invalid/`, each with its `splunk.toml`, run by `scripts/test_platform_splunk.py`. It does not check `advanced` keys against Splunk's own setting list. On a 1.0 block it checks the identifier and the block's root keys.
 
+On a rule's `configurations.sentinel` block the checker applies the [Sentinel limits](platforms/sentinel-1.0.md#limits): `sentinel_entity_mapping_limit` and `sentinel_custom_details_limit`.
+
 On a rule's `configurations.microsoft_defender` block the checker applies every [Microsoft Defender constraint code](platforms/microsoft-defender-1.0.md#constraints) and reports an unknown key (as `unknown_field`) at the key's own path.
 
 On a rule's `response.procedure.searches[]` the checker reports `search_language` when `language` is set with a `system` other than `elastic`, or with a value other than `kuery`, `lucene`, `eql`, or `esql` ([rule-1.1](objects/rule-1.1.md#searches-responsesearch)).
@@ -540,7 +545,8 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
-| 1.54 | 2026-12-24 | [Language diagnostics](#language-diagnostics): `sigma_unknown_logsource` and `sigma_unknown_field` fail a HarfangLab rule where the tenant is known to refuse the name ([sigma-1.0](languages/sigma-1.0.md) 1.14, [opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196)). |
+| 1.55 | 2026-12-24 | [Language diagnostics](#language-diagnostics): `sigma_unknown_logsource` and `sigma_unknown_field` fail a HarfangLab rule where the tenant is known to refuse the name ([sigma-1.0](languages/sigma-1.0.md) 1.14, [opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196)). |
+| 1.54 | 2026-12-24 | Sentinel 1.9 ([sentinel-1.0](platforms/sentinel-1.0.md#limits)): the constraint codes `sentinel_entity_mapping_limit` and `sentinel_custom_details_limit`, which the fixture checker applies ([opentidehq/opentide#4693](https://github.com/opentidehq/opentide/issues/4693)). |
 | 1.53 | 2026-12-23 | [Exclusions](#exclusions): the sixteen `exclusion_*` codes, and `--strict` never fails on a date ([exclusions](exclusions.md) 1.0, [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md)). |
 | 1.52 | 2026-12-23 | [Requirement bindings](#requirement-bindings-objective20): the codes of `objective::2.0`. The `rule::2.0` codes `rule_signal_duplicate` and `signal_covered_by_objective` are `rule_requirement_duplicate` and `requirement_covered_by_objective`; no release reported the old names ([objective-2.0](objects/objective-2.0.md), [specifications#307](https://github.com/opentidehq/specifications/issues/307)). |
 | 1.51 | 2026-12-23 | [Splunk 2.0 blocks](#splunk-20-blocks): the `splunk_*` constraint codes, configuration codes and advisories of [splunk-2.0](platforms/splunk-2.0.md) ([RFC 0030](../rfcs/0030-splunk-2.0-saved-searches.md)). An advisory may be `info`. The fixture checker takes `fixtures/platforms/splunk-2.0-*.yaml` and refuses `fixtures/invalid/rule-splunk-2.0-*.yaml` and `rule-splunk-legacy.yaml`. |

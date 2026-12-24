@@ -2,13 +2,26 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
-## validation 1.54
+## validation 1.55
 
 - [Language diagnostics](specs/validation.md#language-diagnostics) lists the two Sigma codes that platform-harfanglab 1.40 makes errors among the errors too.
 
 ## platform-harfanglab 1.40, language-sigma 1.14
 
 - Under the `harfanglab` dialect, `sigma_unknown_logsource` and `sigma_unknown_field` are errors where a HarfangLab 6.3.25 tenant was recorded refusing the name, and stay warnings where that is not known ([opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#unknown-log-sources-and-fields)).
+
+## platform-sentinel 1.9
+
+- [Limits](specs/platforms/sentinel-1.0.md#limits): static validation refuses a Sentinel block past a limit Microsoft documents, 10 entity mappings, three identifiers in one mapping (`sentinel_entity_mapping_limit`) or 20 custom details (`sentinel_custom_details_limit`) ([opentidehq/opentide#4693](https://github.com/opentidehq/opentide/issues/4693)). Schema id unchanged.
+
+## validation 1.54
+
+- [Fixture checker](specs/validation.md): it applies `sentinel_entity_mapping_limit` and `sentinel_custom_details_limit` to a rule's `configurations.sentinel` block, with three invalid fixtures ([opentidehq/opentide#4693](https://github.com/opentidehq/opentide/issues/4693)).
+
+## deployment 1.25, drift 1.23, platform-splunk 1.13, platform-splunk 2.4, platform-sentinel-one 1.11, platform-crowdstrike 1.9
+
+- Erratum ([opentidehq/opentide#4694](https://github.com/opentidehq/opentide/issues/4694)): on a tenant only `PREVIEW` reaches, a pull request that renames a rule an earlier, merged pull request staged is staged: only another open change holds the rename back ([specs/platforms/splunk-1.0.md](specs/platforms/splunk-1.0.md#pull-request-staging)).
+- Erratum ([opentidehq/opentide#4695](https://github.com/opentidehq/opentide/issues/4695)): a SentinelOne or CrowdStrike rule expected disabled that is gone from the tenant is in sync, since a disable creates nothing ([specs/drift.md](specs/drift.md#the-expectation)).
 
 ## deployment-state 1.49, platform-sysdig 1.34
 

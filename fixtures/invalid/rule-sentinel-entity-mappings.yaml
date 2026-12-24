@@ -1,0 +1,63 @@
+# 11 entity mappings. Expected constraint code: sentinel_entity_mapping_limit.
+name: Sentinel invalid block (rule-sentinel-entity-mappings.yaml)
+metadata:
+  uuid: 4f0d2a5e-6f1b-4c1e-9a57-1d0c3f5b7a01
+  schema: rule::1.0
+  version: 1
+  created: "2026-12-24"
+  modified: "2026-12-24"
+  tlp: clear
+description: |
+  Invalid Sentinel block fixture.
+response:
+  alert_severity: Medium
+configurations:
+  sentinel:
+    enabled: true
+    schema: platform::sentinel::1.0
+    status: STAGING
+    query: |
+      SecurityEvent
+      | where EventID == 4688
+    scheduling:
+      frequency: PT1H
+      lookback: PT2H
+    alert: {}
+    grouping:
+      event: SingleAlert
+      alert:
+        enabled: false
+    entities:
+      - entity: IP
+        mappings:
+          - {identifier: Address, column: Address1}
+      - entity: IP
+        mappings:
+          - {identifier: Address, column: Address2}
+      - entity: IP
+        mappings:
+          - {identifier: Address, column: Address3}
+      - entity: IP
+        mappings:
+          - {identifier: Address, column: Address4}
+      - entity: IP
+        mappings:
+          - {identifier: Address, column: Address5}
+      - entity: IP
+        mappings:
+          - {identifier: Address, column: Address6}
+      - entity: IP
+        mappings:
+          - {identifier: Address, column: Address7}
+      - entity: IP
+        mappings:
+          - {identifier: Address, column: Address8}
+      - entity: IP
+        mappings:
+          - {identifier: Address, column: Address9}
+      - entity: IP
+        mappings:
+          - {identifier: Address, column: Address10}
+      - entity: IP
+        mappings:
+          - {identifier: Address, column: Address11}

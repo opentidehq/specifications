@@ -1,6 +1,6 @@
 ---
 spec: deployment
-version: "1.24"
+version: "1.25"
 schema_id: null
 status: normative
 supersedes: null
@@ -144,7 +144,7 @@ A run that cannot persist state (a pull or merge request run, [deployment-state]
 
 - **`--prune`**: a retirable rule's delete is not sent on such a tenant, whatever the address: an id the shard binds, a derived address (Microsoft Defender, Sentinel, Splunk, Elastic, and HarfangLab Sigma rules, by the rule's UUID or name), or a HarfangLab YARA file found by its marker with no binding.
 - **A `DELETION` status**: a derived address on such a tenant is not deleted, and on a platform that assigns ids, a rule with no binding is not looked up by marker for deletion.
-- **A rename's cleanup** (Splunk, which deletes the saved searches of a rule's earlier names after writing the new one): no earlier name is deleted on such a tenant ([opentidehq/opentide#4587](https://github.com/opentidehq/opentide/issues/4587), [splunk-1.0](platforms/splunk-1.0.md#pull-request-staging)). On a `PREVIEW`-only tenant the run deletes only the earlier name this change alone holds in the record; the platform spec says how.
+- **A rename's cleanup** (Splunk, which deletes the saved searches of a rule's earlier names after writing the new one): no earlier name is deleted on such a tenant ([opentidehq/opentide#4587](https://github.com/opentidehq/opentide/issues/4587), [splunk-1.0](platforms/splunk-1.0.md#pull-request-staging)). On a `PREVIEW`-only tenant the run deletes only the earlier name the record binds for this change and no other open one; the platform spec says how.
 
 Each such delete is reported `skipped` with `deployment_state_shard_kept` (warning), whose meaning is the same everywhere: a run that cannot persist state leaves this delete to the production run, which sends it after the merge. When no binding names the rule, the message names the rule's address instead of a bound id. Nothing is forgotten, no binding or record entry is removed, and the run's exit code is unchanged. A dry run plans the same rows, marked kept.
 
@@ -304,3 +304,4 @@ Default rule status in fixtures: `STAGING` — see [fixtures/valid/rule-1.0.yaml
 | 1.22 | 2026-12-23 | Erratum, [deploy verification](#deploy-verification) ([opentidehq/opentide#4594](https://github.com/opentidehq/opentide/issues/4594)): a copy of a deleted rule that the run left on purpose and reported does not make the delete `lingering`. Such a run waited out the window and warned `deploy_unverified`. |
 | 1.23 | 2026-12-23 | Erratum, [in a run that cannot persist state](#in-a-run-that-cannot-persist-state) ([opentidehq/opentide#4606](https://github.com/opentidehq/opentide/issues/4606)): what such a run keeps on a tenant that accepts `RELEASE` it keeps on every tenant of the same backend ([deployment-state](deployment-state.md#tenants-of-one-backend) 1.45). |
 | 1.24 | 2026-12-24 | Erratum, [deploy verification](#deploy-verification) ([opentidehq/opentide#4647](https://github.com/opentidehq/opentide/issues/4647)): a pull or merge request run reads a rule back by the id its inflight id record binds. Reading the shard alone, it reported every new rule of a platform that keeps ids `unreadable`. |
+| 1.25 | 2026-12-24 | Erratum, [in a run that cannot persist state](#in-a-run-that-cannot-persist-state) ([opentidehq/opentide#4694](https://github.com/opentidehq/opentide/issues/4694)): on a `PREVIEW`-only tenant a merged change does not hold a later change's Splunk rename back ([splunk-1.0](platforms/splunk-1.0.md#pull-request-staging) 1.13). |

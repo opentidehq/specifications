@@ -1,0 +1,51 @@
+# 21 custom details. Expected constraint code: sentinel_custom_details_limit.
+name: Sentinel invalid block (rule-sentinel-custom-details-limit.yaml)
+metadata:
+  uuid: 4f0d2a5e-6f1b-4c1e-9a57-1d0c3f5b7a03
+  schema: rule::1.0
+  version: 1
+  created: "2026-12-24"
+  modified: "2026-12-24"
+  tlp: clear
+description: |
+  Invalid Sentinel block fixture.
+response:
+  alert_severity: Medium
+configurations:
+  sentinel:
+    enabled: true
+    schema: platform::sentinel::1.0
+    status: STAGING
+    query: |
+      SecurityEvent
+      | where EventID == 4688
+    scheduling:
+      frequency: PT1H
+      lookback: PT2H
+    alert:
+      custom_details:
+        - {key: Detail1, column: Column1}
+        - {key: Detail2, column: Column2}
+        - {key: Detail3, column: Column3}
+        - {key: Detail4, column: Column4}
+        - {key: Detail5, column: Column5}
+        - {key: Detail6, column: Column6}
+        - {key: Detail7, column: Column7}
+        - {key: Detail8, column: Column8}
+        - {key: Detail9, column: Column9}
+        - {key: Detail10, column: Column10}
+        - {key: Detail11, column: Column11}
+        - {key: Detail12, column: Column12}
+        - {key: Detail13, column: Column13}
+        - {key: Detail14, column: Column14}
+        - {key: Detail15, column: Column15}
+        - {key: Detail16, column: Column16}
+        - {key: Detail17, column: Column17}
+        - {key: Detail18, column: Column18}
+        - {key: Detail19, column: Column19}
+        - {key: Detail20, column: Column20}
+        - {key: Detail21, column: Column21}
+    grouping:
+      event: SingleAlert
+      alert:
+        enabled: false
