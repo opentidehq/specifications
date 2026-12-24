@@ -61,6 +61,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Exabeam New-Scale SIEM platform | 1.6 | `platform::exabeam::1.0` | normative | [specs/platforms/exabeam-1.0.md](specs/platforms/exabeam-1.0.md) |
 | Google Security Operations platform | 1.11 | `platform::google_secops::1.0` | normative | [specs/platforms/google-secops-1.0.md](specs/platforms/google-secops-1.0.md) |
 | Datadog Cloud SIEM platform | 1.10 | `platform::datadog::1.0` | normative | [specs/platforms/datadog-1.0.md](specs/platforms/datadog-1.0.md) |
+| Wiz Defend platform (RFC 0038) | 1.0 | `platform::wiz::1.0` | draft | [specs/platforms/wiz-1.0.md](specs/platforms/wiz-1.0.md) |
 | YARA language | 1.7 | — | normative | [specs/languages/yara-1.0.md](specs/languages/yara-1.0.md) |
 | Exabeam Query Language | 1.1 | — | normative | [specs/languages/exabeam-1.0.md](specs/languages/exabeam-1.0.md) |
 | YARA-L language | 1.1 | — | normative | [specs/languages/yara-l-1.0.md](specs/languages/yara-l-1.0.md) |

@@ -1,0 +1,15 @@
+[platform]
+enabled = true
+name = "Wiz Defend"
+description = "Wiz Defend threat detection rules."
+
+[[tenants]]
+name = "wiz-eu"
+description = "Wiz, EU data centre, staging project"
+strategies = ["PREVIEW", "RELEASE"]
+[tenants.setup]
+data_center = "eu1"
+client_id = "$WIZ_CLIENT_ID"
+client_secret = "$WIZ_CLIENT_SECRET"
+project_id = "8c3b1f9e-2f0a-4c55-9d1e-6b7a4d2e9f10"
+tags = { managed_by = "opentide" }

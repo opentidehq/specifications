@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## platform-wiz 1.0 (draft)
+
+- New draft, [RFC 0038](rfcs/0038-wiz-defend-platform.md) ([#396](https://github.com/opentidehq/specifications/issues/396)): Wiz Defend threat detection rules as the platform `wiz` (`platform::wiz::1.0`), event rules written in Wiz's own filter tree and runtime sensor rules, with pull-request staging by the tag `opentide_uuid`. Nothing in it has been sent to a Wiz tenant yet, and nothing in opentide changes until the RFC is accepted.
+
 ## deployment-state 1.54, platform-carbon-black-cloud 1.16
 
 - Erratum, [Adoption](specs/deployment-state.md#adoption) ([opentidehq/opentide#4825](https://github.com/opentidehq/opentide/issues/4825)): a listed rule whose marker member, or the member that says which site or account it is in, has an unexpected type fails the lookup (`<platform>_rule_lookup_failed`). Before, it was read as someone else's rule, and deploy created a second copy. On Carbon Black Cloud the same holds for a report's title and IOCs, and for the watchlist's `report_ids` ([Deploy](specs/platforms/carbon-black-cloud-1.0.md#deploy)). Nothing to do.
