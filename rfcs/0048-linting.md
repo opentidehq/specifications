@@ -75,7 +75,7 @@ The pages in [lints/pages/](../lints/pages) define each: why, how it is found, t
 | [`test_always_true`](../lints/pages/test_always_true.toml) | `warning` | A test holds for every event that has the field. | Sigma: 1 of 3,779, read 1, real 1 |
 | [`window_past_lookback`](../lints/pages/window_past_lookback.toml) | `warning` | The query asks for more time than the rule's schedule lets it read. | Sentinel: 39 of 2,567, read 39, real 39 |
 | [`query_dead_branch`](../lints/pages/query_dead_branch.toml) | `info` | A branch, list value or search never changes the result. | Sentinel: not counted, read 1, real 1 |
-| [`join_drops_rows`](../lints/pages/join_drops_rows.toml) | `info` | A join keeps one left row per key, and the left side can hold several. | Sentinel: 71 of 2,567, read 20, real 8. Hunting queries: 81 of 1,382, read 15, real 7 |
+| [`join_drops_rows`](../lints/pages/join_drops_rows.toml) | `info` | A join keeps one left row per key, and a later test needs the ones it dropped. | Lowered queries: 28 of 3,928, read 28, real 20 |
 | [`name_unused`](../lints/pages/name_unused.toml) | `info` | The query defines a name that nothing reads. | Sentinel: 32 of 2,567, read 20, real 20 |
 
 | Performance | Level | Finds | On public rules |
@@ -99,7 +99,9 @@ The pages in [lints/pages/](../lints/pages) define each: why, how it is found, t
 | [`query_copied`](../lints/pages/query_copied.toml) | `warning` | Two rules on one platform run the same query. | Sentinel and Splunk: 33 of 4,828, read 33, real 33 |
 | [`technique_removed`](../lints/pages/technique_removed.toml) | `advisory` | The rule names an ATT&CK technique that has been removed. | Sentinel: 134 of 2,214. Splunk: 157 of 2,238 |
 
-"Read" counts the findings that were read, and "real" those worth acting on. The counts come from text searches over public rules in December 2026: 2,567 Sentinel, 2,261 Splunk, 2,349 Elastic and 3,779 Sigma. Claude judged the samples from the rule text alone, and nothing ran on a tenant. Built on the MIR, the numbers will move, so each lint MUST be measured again on the same corpora before it ships. A `warning` that was right in fewer than 80% of the findings read starts at `info`, and a lint that was right in fewer than half does not ship. `join_drops_rows` is below that today, at 15 of 35. Two causes explain 16 of its 20 misses, and the MIR can tell both apart: the left side already had one row per key, or only the keys were read after the join.
+"Read" counts the findings that were read, and "real" those worth acting on. The counts come from text searches over public rules in December 2026: 2,567 Sentinel, 2,261 Splunk, 2,349 Elastic and 3,779 Sigma. Claude judged the samples from the rule text alone, and nothing ran on a tenant. Built on the MIR, the numbers will move, so each lint MUST be measured again on the same corpora before it ships. A `warning` that was right in fewer than 80% of the findings read starts at `info`, and a lint that was right in fewer than half does not ship.
+
+`join_drops_rows` was right in 15 of 35 findings as a text search, too few to ship. It then ran on lowered queries, and only where the left side can hold several rows per key and a later test reads a column of it that is not a key. That gives 28 findings on 3,928 queries, and 20 are real, so it ships as `info`. Eight of the 20 are one pattern by one author.
 
 **How they fit the lints that exist:**
 

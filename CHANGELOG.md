@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## linting 1.2
+
+- Draft: [`join_drops_rows`](lints/pages/join_drops_rows.toml) speaks only when a test after the join reads a left column that is not a key. On 3,928 queries lowered to the MIR it was right in 20 of 28 findings, against 15 of 35 as a text search, so it can ship as `info`. [RFC 0044](rfcs/0044-evasion-lints.md#on-lowered-queries) gives the same measurement for the evasion lints.
+
 ## mir 1.0
 
 - [A key that repeats a value](specs/mir.md#a-key-that-repeats-a-value) ([#404](https://github.com/opentidehq/specifications/issues/404)): the `list_key` of a `group` may be `every`, which counts a row once per element of its list, repeats included, as SPL's `stats by` does. No other node takes it. Schema, reference evaluator and four fixtures. A module without it means what it did.
