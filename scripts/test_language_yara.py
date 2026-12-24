@@ -145,9 +145,22 @@ class HarfangLabSpecTests(unittest.TestCase):
         self.assertIn("An entry whose `status` is `false`, or no entry, fails the rule", answer)
         self.assertIn("| 1.14 | 2026-12-22 |", text)
 
+    def test_a_word_deploy_does_not_know_is_an_advisory(self) -> None:
+        # opentide#4824: `action: Block` deployed as an alert and nothing said so.
+        text = _read(HARFANGLAB)
+        for key, words, deployed in (
+            ("action", "`Alert`, `Alert & Block`, or `Alert, Block & Quarantine`", "alert"),
+            ("maturity", "`Stable`, `Testing`, or `Experimental`", "experimental"),
+            ("confidence", "`Weak`, `Moderate`, or `Strong`", "moderate"),
+        ):
+            self.assertRegex(text, rf"- `{key}` SHOULD be {re.escape(words)}\. Any other string deploys as `{deployed}` and is .*advisory")
+        advisories = text.split("### Advisories", 1)[1].split("\n### ", 1)[0]
+        self.assertIn("| `harfanglab_unknown_setting` |", advisories)
+        self.assertIn("| `harfanglab_unknown_setting` | warning |", _read(ROOT / "specs" / "validation.md"))
+
     def test_version_and_constraints(self) -> None:
         text = _read(HARFANGLAB)
-        self.assertIn('version: "1.45"', text)
+        self.assertIn('version: "1.47"', text)
         deploy = text.split("### Deploy\n", 1)[1].split("\n#### Request bodies", 1)[0]
         # A Sigma rule is written at its uuid (a PUT answered 404 is a POST); a YARA file is adopted (opentide#4194).
         self.assertIn("a `PUT` the tenant answers 404 is followed by a `POST` to `<endpoint>`", deploy)
@@ -192,7 +205,7 @@ class HarfangLabSpecTests(unittest.TestCase):
         self.assertIn("`yara_module_unconfirmed`", modules)
         self.assertIn("`harfanglab_yara_import`", modules)
         self.assertIn("`yara_parse_error`", strings)
-        self.assertIn("`can_validate` stays `false`", profile)
+        self.assertIn("HarfangLab has no tenant check of a YARA file", profile)
         self.assertNotIn("does not document its YARA engine", _read(HARFANGLAB))
         table = _read(SPEC).split("### Platform profiles", 1)[1]
         (cell,) = re.findall(r"^\| Confirmed modules \| [^|]+ \| ([^|]+) \|$", table, flags=re.MULTILINE)
@@ -215,7 +228,7 @@ class HarfangLabSpecTests(unittest.TestCase):
 
     def test_platform_index(self) -> None:
         text = _read(ROOT / "specs" / "platforms" / "index.md")
-        self.assertIn("| `harfanglab` | HarfangLab | yes* | **no**§ | no | Sigma or YARA |", text)
+        self.assertIn("| `harfanglab` | HarfangLab | yes* | yes§ | no | Sigma or YARA |", text)
         self.assertIn("At most one of `sigma` and `yara` (`harfanglab_rule_kind`)", text)
 
     def test_listings(self) -> None:

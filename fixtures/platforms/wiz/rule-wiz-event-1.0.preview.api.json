@@ -1,0 +1,70 @@
+{
+  "method": "POST",
+  "path": "/graphql",
+  "body": {
+    "operationName": "CreateCloudEventRule",
+    "query": "mutation CreateCloudEventRule($input: CreateCloudEventRuleInput!) {\n  createCloudEventRule(input: $input) {\n    rule {\n      id\n    }\n  }\n}",
+    "variables": {
+      "input": {
+        "name": "AWS console sign-in without MFA from an unexpected country",
+        "description": "A successful AWS console sign-in without multi-factor authentication, from\nan address outside the countries the organisation works from.",
+        "severity": "HIGH",
+        "enabled": true,
+        "generateIssues": false,
+        "generateFindings": true,
+        "cloudProviders": [
+          "AWS"
+        ],
+        "tags": [
+          {
+            "key": "opentide_uuid",
+            "value": "00000000-0000-4000-8003-000000000380"
+          },
+          {
+            "key": "mitre_attack",
+            "value": "T1078.004"
+          },
+          {
+            "key": "opentide_strategy",
+            "value": "preview"
+          },
+          {
+            "key": "managed_by",
+            "value": "opentide"
+          },
+          {
+            "key": "team",
+            "value": "identity"
+          }
+        ],
+        "targetEventNames": [
+          "ConsoleLogin"
+        ],
+        "origin": [
+          "AWS_CLOUDTRAIL"
+        ],
+        "filters": {
+          "actor": {
+            "MFA": {
+              "equals": false
+            },
+            "IPMetaCountryCode": {
+              "notEquals": [
+                "FR",
+                "DE",
+                "NL"
+              ]
+            }
+          },
+          "rawAuditLogRecordPath": {
+            "path": "$.responseElements.ConsoleLogin",
+            "equals": [
+              "Success"
+            ]
+          }
+        },
+        "projectId": "8c3b1f9e-2f0a-4c55-9d1e-6b7a4d2e9f10"
+      }
+    }
+  }
+}

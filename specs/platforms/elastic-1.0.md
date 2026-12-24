@@ -1,6 +1,6 @@
 ---
 spec: platform-elastic
-version: "1.10"
+version: "1.11"
 schema_id: platform::elastic::1.0
 status: normative
 supersedes: null
@@ -510,7 +510,7 @@ The base path is `<url>/api/detection_engine/rules` in space `default`, and `<ur
 
 | Block status strategy | Calls | Result |
 |-----------------------|-------|--------|
-| `PREVIEW`, `RELEASE` | The Elasticsearch checks, then `GET ?rule_id=<uuid>`. A 404 leads to `POST` with the compiled body. A 200 leads to `PUT` with the compiled body plus the preserved fields, or to `DELETE` then `POST` when the remote `type` differs. | rule created or replaced, `enabled: true` |
+| `PREVIEW`, `RELEASE` | The Elasticsearch checks, then `GET ?rule_id=<uuid>`. A 404 leads to `POST` with the compiled body. A 200 leads to `PUT` with the compiled body plus the preserved fields, or to `DELETE` then `POST` when the remote `type` differs, unless the change is [held](#deploy) until the merge. | rule created or replaced, `enabled: true` |
 | `DISABLEMENT` | as above | rule kept, `enabled: false` |
 | `DELETION` | `DELETE ?rule_id=<uuid>` | a 2xx is deleted; a 404 whose JSON is Kibana's rule-not-found (`status_code: 404` and a `message` containing `not found`) is `skipped`, already gone ([deployment](../deployment.md)); any other 404 is the route's and fails the rule |
 | `INERT` | none | not deployed |
@@ -529,6 +529,8 @@ The base path is `<url>/api/detection_engine/rules` in space `default`, and `<ur
 A block that has the table owns its fields: with an `actions` table, deploy MUST NOT copy back `actions`, `response_actions`, `timeline_id` or `timeline_title`, and with an `exceptions` table it MUST NOT copy back `exceptions_list`. A field that table no longer sends is left out of the `PUT`, so Kibana drops it, and a rule that still holds it non-empty is not unchanged. Without the table, the field stays preserved, because a person manages it in Kibana ([opentide#3575](https://github.com/opentidehq/opentide/issues/3575)).
 
 **Type changes.** Kibana cannot change `type` with `PUT`. When the remote `type` differs, deploy MUST `DELETE` the rule and `POST` the compiled body plus the preserved fields. The `rule_id` stays the same; Kibana assigns a new internal `id`, so execution history restarts.
+
+A run that cannot persist state, a pull or merge request's above all, MUST hold a type change where the rule is production's: the tenant, or another tenant [of its backend](../deployment-state.md#tenants-of-one-backend), accepts `RELEASE`, and the fetched default-branch tip deploys the rule's address there (under its status or the one `[promotion]` moves it to), or cannot be read. It then sends no write for the rule, records nothing, and reports the row `skipped` with `deployment_state_shard_kept` (warning), whose message MUST say that the type change is held, that Kibana makes it only by deleting the rule, and that the production run makes it after the merge. Such a run may update or disable production's rule but never deletes it: were the `POST` refused after the `DELETE`, production would have no rule, and closing the change would not bring it back. Every other update of the rule in such a run is sent as before, and a rule production does not deploy there is still deleted and created again.
 
 **Prebuilt rules.** A remote rule with `rule_source.type: external` (customised prebuilt rules included), or with `immutable: true` on versions without `rule_source`, is an Elastic prebuilt rule. Deploy MUST report an error for it and MUST NOT change it.
 
@@ -789,3 +791,4 @@ RFC 0007 has a complete rule for every rule type, and the compiled body of its E
 | 1.8 | 2026-12-21 | Pull-request staging: no lookup, the `rule_id` is `metadata.uuid`; a pull or merge request run records it in the inflight id record, and `retire-staging` deletes a closed change's rule (`DELETE ?rule_id=<uuid>`, Kibana's not-found counted as deleted) only when the rule read back carries the tag `opentide` and is not prebuilt; otherwise it is kept and reported (`staging_retire_failed`). ([RFC 0041](../../rfcs/0041-pull-request-staging.md), [opentide#4228](https://github.com/opentidehq/opentide/issues/4228)). The record is kept for a `PREVIEW`-only tenant's address always, and for a tenant that accepts `RELEASE` only for an address production does not deploy there; retire deletes a binding with no open and no merged holder whether or not the default branch holds the rule, after the ownership check and never when a shard or another record binds it. Schema id unchanged. Retire never deletes an address the fetched default-branch tip would deploy on a tenant that accepts `RELEASE`; a failed ownership check, a shard or other record binding the address, or that guard leaves the rule, removes the binding, and logs `staging_retired` as left (`staging_retire_failed` stays for a refused delete or an unreadable answer); limitation: unmerged content on a both-strategies tenant is overwritten at the rule's next production deploy. |
 | 1.9 | 2026-12-23 | Erratum, [retiring a closed pull request](#pull-request-staging) ([opentidehq/opentide#4434](https://github.com/opentidehq/opentide/issues/4434)): a `200` read must be that rule (`rule_id` equal to the recorded id, `tags` an array); any other `200`, or one that does not read, is `staging_retire_failed` with the binding kept. |
 | 1.10 | 2026-12-23 | [Exclusions](#exclusions): inline: one negated filter of the rule, or ES\|QL; not Kibana exception items ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |
+| 1.11 | 2026-12-24 | [Type changes](#deploy): a run that cannot persist state holds one on a rule production deploys to the tenant, or may, until the production run after the merge: nothing is sent, and the row is `skipped` with `deployment_state_shard_kept`. It was a `DELETE` of production's rule from a pull request ([opentidehq/opentide#4756](https://github.com/opentidehq/opentide/issues/4756)). Schema id unchanged. |

@@ -2,12 +2,42 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
-## deployment-state 1.55, platform-harfanglab 1.45, platform-carbon-black-cloud 1.17
+## deployment-state 1.56, platform-harfanglab 1.47, platform-carbon-black-cloud 1.17
 
 - Errata, HarfangLab ([opentidehq/opentide#4851](https://github.com/opentidehq/opentide/issues/4851), [opentidehq/opentide#4852](https://github.com/opentidehq/opentide/issues/4852)): when a pull request turns a rule from `sigma` to `yara`, the inflight id record keeps the Sigma rule's address under `duplicates`, so the staging cleanup deletes that rule. Before, nothing named it, and it ran on staging after the pull request closed. A rule turned from `yara` to `sigma` and back takes its own file back, where every deploy failed on the file's name ([specs/deployment-state.md](specs/deployment-state.md#inflight-id-record), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-files)). Nothing to do. A Sigma rule an earlier version left on staging is deleted by hand.
 - Erratum ([opentidehq/opentide#4895](https://github.com/opentidehq/opentide/issues/4895)): a pull request never deletes a rule it found by its marker to create it again on a tenant that production uses, whatever id the shard binds. A pull request whose own CrowdStrike copy was gone deleted production's rule ([specs/deployment-state.md](specs/deployment-state.md#deploy-decisions)). Nothing to do.
 - Erratum, HarfangLab ([opentidehq/opentide#4894](https://github.com/opentidehq/opentide/issues/4894)): the check for a rule of the other kind runs after a retirement too. A rule turned from `sigma` to `yara` and retired in one merge left its Sigma rule running, and nothing said so ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#a-rule-of-the-other-kind-left-on-the-tenant)). Delete the rule that the warning names.
 - Erratum, Carbon Black Cloud ([opentidehq/opentide#4853](https://github.com/opentidehq/opentide/issues/4853)): a report create with no clear answer fails with a message that names the report it may have left ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md)). If the console shows a second report of the title on no watchlist, delete it.
+
+## deployment-state 1.55, platform-sysdig 1.37
+
+- [Renames while no shard binds the rule](specs/platforms/sysdig-1.1.md#replacement) ([opentidehq/opentide#4883](https://github.com/opentidehq/opentide/issues/4883)): a Sysdig rename to a rule found by its marker records no `replaces`, since either rule may be production's. A pull request that renamed a rule away, back and away again had deleted production's rule. Both rules can run until `staging_cleanup`.
+- [Deploy decisions](specs/deployment-state.md#deploy-decisions), new row 3d ([opentidehq/opentide#4756](https://github.com/opentidehq/opentide/issues/4756)): a delete of an id that deployment state also gives another rule, or, in a run that cannot persist state, one while a state file does not read, fails with the new error `deployment_state_delete_undecided`.
+
+## platform-elastic 1.11
+
+- [Type changes](specs/platforms/elastic-1.0.md#deploy) ([opentidehq/opentide#4756](https://github.com/opentidehq/opentide/issues/4756)): a pull request that changes an Elastic rule's `type` no longer deletes and recreates production's rule. Deploy sends nothing for it, says that the change is held and why, and the production run makes it after the merge. Other updates of production's rule from a pull request are sent as before. On a single tenant, a new type therefore runs only after the merge.
+## validation 1.60
+
+- The warning `harfanglab_unknown_setting` joins the platform advisories ([Platform advisories](specs/validation.md#platform-advisories)).
+
+## platform-harfanglab 1.46, platform-datadog 1.11
+
+- HarfangLab: an `action`, `maturity`, or `confidence` that is none of the documented words is the new warning `harfanglab_unknown_setting` ([Advisories](specs/platforms/harfanglab-1.0.md#advisories), [opentidehq/opentide#4824](https://github.com/opentidehq/opentide/issues/4824)). What deploys does not change: `action: Block` still deploys as an alert, and validation now says so.
+- Datadog: when a rule's `detection.method` stops being `third_party`, deploy warns `datadog_third_party_cases_kept` if the rule still holds its third-party cases or Datadog refuses the update ([leaving `third_party`](specs/platforms/datadog-1.0.md#leaving-third_party), [opentidehq/opentide#4835](https://github.com/opentidehq/opentide/issues/4835)). To replace such a rule, deploy it once with a `DELETION` status, then with its own status again.
+
+## platform-harfanglab 1.45, platforms 1.34, validation 1.59
+
+- [Tenant check of a Sigma rule](specs/platforms/harfanglab-1.0.md#tenant-check-of-a-sigma-rule) ([opentidehq/opentide#4608](https://github.com/opentidehq/opentide/issues/4608)): `opentide validate query --live` checks HarfangLab Sigma rules on the tenant, which compiles each rule and stores nothing. Each rule is sent disabled, under an id of its own, and the first one shows whether the tenant honours the dry run; one that does not fails the run. YARA files are never sent, since a tenant would store them. The API token needs the permission to create Sigma rules, as a deploy does.
+
+## linting 1.1 (draft)
+
+- The lints of the drafts [RFC 0044](rfcs/0044-evasion-lints.md) and [RFC 0048](rfcs/0048-linting.md) were run on about 3,900 public KQL queries they had not seen, and samples of nearly every lint that had none were read. Seven codes left the [catalogue](lints/catalogue.toml) because fewer than half of their findings were worth acting on: `first_seen_key_broad`, `parent_process_only`, `privileged_account_excluded`, `missing_field_drops_event`, `letter_case_exact`, `filter_late`, and opentide's own `kql_where_not_first`. That share is now the bar for any new code. Nothing here is implemented yet, so nobody has to act.
+- The names copied from LOLBAS, GTFOBins and LOOBins are out of RFC 0044: they are GPL-3.0, and the RFC links to the projects instead.
+
+## platform-wiz 1.0 (draft)
+
+- New draft, [RFC 0038](rfcs/0038-wiz-defend-platform.md) ([#396](https://github.com/opentidehq/specifications/issues/396)): Wiz Defend threat detection rules as the platform `wiz` (`platform::wiz::1.0`), event rules written in Wiz's own filter tree and runtime sensor rules, with pull-request staging by the tag `opentide_uuid`. Nothing in it has been sent to a Wiz tenant yet, and nothing in opentide changes until the RFC is accepted.
 
 ## platform-rapid7 0.1, language-leql 0.1 (drafts)
 
@@ -17,7 +47,6 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 ## deployment-state 1.54, platform-carbon-black-cloud 1.16
 
 - Erratum, [Adoption](specs/deployment-state.md#adoption) ([opentidehq/opentide#4825](https://github.com/opentidehq/opentide/issues/4825)): a listed rule whose marker member, or the member that says which site or account it is in, has an unexpected type fails the lookup (`<platform>_rule_lookup_failed`). Before, it was read as someone else's rule, and deploy created a second copy. On Carbon Black Cloud the same holds for a report's title and IOCs, and for the watchlist's `report_ids` ([Deploy](specs/platforms/carbon-black-cloud-1.0.md#deploy)). Nothing to do.
-
 ## deployment-state 1.53, deployment 1.30, platform-sysdig 1.36
 
 - Errata, Sysdig ([opentidehq/opentide#4780](https://github.com/opentidehq/opentide/issues/4780), [opentidehq/opentide#4781](https://github.com/opentidehq/opentide/issues/4781), [opentidehq/opentide#4783](https://github.com/opentidehq/opentide/issues/4783)): deploy takes a rule out of every policy an earlier run put it in, also one a closed pull request joined it to, or one it had no answer about. Before, a disabled rule could go on running. The inflight id record has a new optional section, `joined`, for the policies a pull request adds to production's rule ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#reconcile)).

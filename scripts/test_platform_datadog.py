@@ -101,6 +101,7 @@ DEPLOY_CODES = [
     "datadog_concurrent_modification",
     "datadog_rule_missing",
     "datadog_rule_recreated",
+    "datadog_third_party_cases_kept",
     "datadog_rule_default",
     "datadog_request_failed",
     "datadog_rule_reference",
