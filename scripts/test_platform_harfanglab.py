@@ -275,7 +275,8 @@ def check_first_rule(answers: list[dict[str, Any] | None]) -> dict[str, Any]:
         return found | ({"reason": reason} if reason else {})
 
     def held(answer: dict[str, Any] | None) -> bool:
-        return answer is not None and answer["status"] == 200 and isinstance(answer["body"], dict)
+        body = answer["body"] if answer is not None and answer["status"] == 200 else None
+        return isinstance(body, dict) and body.get("id") == _golden("live-check.json")["check_id"]
 
     before = next(asked)
     if held(before):
