@@ -419,9 +419,8 @@ def with_defaults(body: dict[str, Any]) -> dict[str, Any]:
     travel = out["options"].get("impossibleTravelOptions")
     if travel is not None:
         travel.setdefault("detectIpTransition", False)
-    if "schedulingOptions" not in out:
-        out["schedulingOptions"] = None
-        out.setdefault("calculatedFields", [])
+    out.setdefault("schedulingOptions", None)
+    out.setdefault("calculatedFields", [])
     out.setdefault("groupSignalsBy", [])
     return out
 
