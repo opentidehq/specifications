@@ -15,6 +15,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - `lineage`, `decides` and `reads` are now defined, as sets of what is taken of the events of each source: that they are there, a column, or the whole row; and what it means that two traces agree on one. They are `None` only when a box reads `outside`. A row of an alert shows a `missing` column as one that is not there.
 - Which texts are times, addresses and networks is now stated: no leap second, at most nine digits of a second, no IPv6 zone, one canonical form for an address. A constant that is none is refused.
 - Errata, found by proving what an alert depends on: what the **alert's own terms** do when they fail. One that fails in `consumes`, `dedup`, `suppression` or `cap` fails the run. One that fails in `payload` is `missing`, because what an alert shows does not decide whether it is raised, which is what `decides` promises; the reference script failed the run there. One that `on_failure: drop` stops is `missing` and the alert stays, because there is no row to drop. A later run compares with what an earlier alert's terms gave then, so a key that holds the day of the run tells two days apart. Three fixtures hold what one run can show.
+- Errata: how a **`real` reads as text**. The MIR spec said the shortest decimal form, but not where an exponent starts, and the reference script followed Python (`1e+16`, `1e-05`). It is now the canonical form's writing without a trailing `.0`, and a zero is `0` whatever its sign. One fixture.
 
 ## platform-harfanglab 1.41, drift 1.24
 

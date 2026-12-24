@@ -145,7 +145,7 @@ def as_text(value: Any) -> str:
     if isinstance(value, (ipaddress.IPv4Address, ipaddress.IPv6Address)):
         return shown_address(value)
     if isinstance(value, float):
-        return str(int(value)) if value.is_integer() and abs(value) < 1e16 else repr(value)
+        return "0" if value == 0 else canonical_text(value).removesuffix(".0")
     if isinstance(value, (list, dict)):
         return json.dumps(shown(value), separators=(",", ":"), ensure_ascii=False)
     return str(value)
