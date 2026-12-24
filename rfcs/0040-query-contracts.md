@@ -5,7 +5,7 @@
 - **Author:** opentide maintainers
 - **Status:** accepted
 - **Created:** 2026-12-20
-- **Updated:** 2026-12-23
+- **Updated:** 2026-12-24: obligations are proved with a tenant's exclusions applied (sections 5, 12 and 14)
 - **Accepted:** 2026-12-23
 - **Spec:** [`specs/contracts.md`](../specs/contracts.md), the contract language. The other specs of section 2 land with the phase that builds them: [#303](https://github.com/opentidehq/specifications/issues/303), [#304](https://github.com/opentidehq/specifications/issues/304), [#305](https://github.com/opentidehq/specifications/issues/305)
 - **Issue:** [specifications#302](https://github.com/opentidehq/specifications/issues/302)
@@ -533,7 +533,7 @@ any other:
 | Every block | each obligation holds on every platform block of the rule |
 | Alert provenance | every entity an alert maps comes from an event behind the alert, in the matching role, or is a constant of the query |
 | Non-vacuity | every behaviour and every obligation's premise can hold, and the prover prints an example |
-| Tuning | every exclusion removes only alerts that its false positive's `when` explains |
+| Tuning | every exclusion removes only what it covers, adds no alert, and leaves every behaviour able to alert |
 
 Facts about the file are never obligations. Whether a mapped column exists, whether the look-back
 covers the schedule and whether a log source is declared are `validate` lints (section 12), which
@@ -545,11 +545,14 @@ The proof accepts imprecision only where the rule states it. RFC 0012's `fidelit
 `when` formula. A **blind spot** with `when` exempts the occurrences it describes from completeness,
 and a **false positive** with `when` exempts the alerts it describes from soundness. Every exclusion
 written in a rule with a contract, whether an RFC 0025 entry or an inline `// @tuning:` clause, MUST
-name a false positive and MUST remove only alerts that its `when` explains, or the rule gets
+name a false positive and MUST remove only what its `when` explains, or the rule gets
 `exclusion_undeclared` with the trace the exclusion would hide. A workspace exclusion in
-`exclusions.toml` belongs to a tenant and may target many rules, so it names none: the verdict for
-that tenant holds outside it, and the report prints its owner, its expiry and an occurrence it
-hides. The intent may not be defined by the implementation: a formula in `spec`, `requires` or
+`exclusions.toml` belongs to a tenant and may target many rules, so it names none, and covers what its own
+`match` holds for. Obligations are proved with it applied: every occurrence it does not cover still alerts,
+it adds no alert, and it silences no behaviour, or it is an error on the entry. Where it hides an occurrence that no false
+positive explains, the tenant's verdict reads `proved outside NAME`, with its owner, its expiry and that occurrence.
+Every set of entries that the calendar will leave is proved too, so an expiry needs no new proof
+([`contracts`: exclusions and the proof](../specs/contracts.md#exclusions-and-the-proof)). The intent may not be defined by the implementation: a formula in `spec`, `requires` or
 `ensures` that reads the query is `contract_circular`. [`contracts`: what obligations mean](../specs/contracts.md#what-obligations-mean) gives the precise definitions.
 
 ### 6. The language
@@ -1017,8 +1020,8 @@ A verdict is worth what the code behind it is worth, so two things guard it. Eve
 parsed query to the verdict is proved in Verus, the search included. And, as in a proof assistant, one
 small checker decides what counts, so a verdict needs the checker to be right and not the search.
 
-**One semantics.** The meaning of traces, the MIR (`eval_term`, `eval_pred`, `eval_plan`, and
-`alerts_of` with the block's schedule) and the language (`holds`) is defined once, as Verus `spec`
+**One semantics.** The meaning of traces, the MIR (`eval_term`, `eval_pred`, `rows`, and
+`meaning` with the block's schedule, as [specs/mir.md](../specs/mir.md#the-formal-definition) names them) and the language (`holds`) is defined once, as Verus `spec`
 functions in `opentide-semantics`. The evaluator, the checker, the procedures and the lowerings are
 all proved against this one definition. VeriMon, a monitor for MFOTL verified in Isabelle,
 cross-checks it nightly on random traces.
@@ -1125,6 +1128,8 @@ contract's structure is checked by the rule model, through the `schema` check, l
 | `contract_vacuous` | error | A behaviour no trace can produce, or an obligation no trace can falsify. |
 | `contract_accept_refuted` | error | An `accept` names a refuted obligation. |
 | `exclusion_undeclared` | error | An exclusion in the rule names no false positive, or removes an alert its `when` does not explain; with the trace it hides. |
+| `exclusion_breaks_contract` | error | With an exclusion applied, an occurrence it does not cover raises no alert, or an alert appears that is no occurrence; with the entry, its owner and the trace. |
+| `exclusion_silences_rule` | error | A rule, or a behaviour of its contract, that can alert can no longer on a tenant with its exclusions. Needs no contract. |
 | `contract_hint_refuted` | error | A hint is false; with its counterexample. |
 | `contract_bounded` | warning | No counterexample up to k events, and no proof. |
 | `contract_unknown` | warning | Undecided: `budget`, `fragment` or `tenant_dependent`, with the open sub-goal. |
@@ -1138,6 +1143,7 @@ contract's structure is checked by the rule model, through the `schema` check, l
 | `contract_accept_expired` | warning | An `accept` is past `expires`. |
 | `contract_weakened` | warning | With `--against`, an obligation of the old contract does not follow from the new one, or a `requires`, `assume`, `when` or `accept` excuses more; with the trace the old contract caught. Promotion needs a person's approval. |
 | `contract_hint_unproved` | warning | A hint is `bounded` or `unknown`, or an assumption's consistency is, so it is not used; with its open sub-goal. |
+| `exclusion_hides_behaviour` | warning | An entry of `exclusions.toml` covers an occurrence that no false positive explains: the verdict reads `proved outside NAME`. Promotion needs a person's approval when the entry is new or wider. |
 | `contract_absence_implicit` | warning | A negation over a possibly missing field has no `present` beside it. |
 | `contract_condition_redundant` | hint | Removing a condition of a behaviour never changes it. |
 | `contract_one_sided` | hint | The contract bounds misses but not noise, or noise but not misses. |
@@ -1182,7 +1188,7 @@ counterexamples, the hints each
 verdict used, and the open sub-goal of every verdict short of `proved`. `--explain` prints the
 contract in English, `--mir` the MIR, `--certificates` the certificates, and `--emit verus` the
 contract as Verus. `--against REV` and `--same-as UUID` prove equivalence, `--changed` proves what a
-pull request touched, `--format sarif` annotates it, and `--json` follows the validate report. Exit
+pull request touched, the rules an edit of `exclusions.toml` reaches included, `--format sarif` annotates it, and `--json` follows the validate report. Exit
 codes follow opentide's convention: `1` for any `contract_*` error, and for a warning under
 `--strict`, with `failure.code` telling a refutation from an undecided obligation. Nothing is written
 beside the rule.
@@ -1277,9 +1283,9 @@ computed under the language's semantics profile, labelled with that profile and 
 on converting Sigma to a backend query stands.
 
 RFC 0025's exclusion entries in a rule gain an optional `false_positive`, the name of an entry of the
-rule's `fidelity.false_positives`. On a rule with a contract it is required, and the exclusion's
-match MUST imply that false positive's `when`. Entries of `exclusions.toml` do not change: they are a
-tenant's configuration, reported beside that tenant's verdict (section 5).
+rule's `fidelity.false_positives` ([exclusions](../specs/exclusions.md#the-entry) 1.2). On a rule with a contract it is required, and every
+event the exclusion removes MUST pass that false positive's `when`. Entries of `exclusions.toml` do not change: they are a
+tenant's configuration, and the proof holds them to what they cover (section 5).
 
 The evasion classes of `robust_to` are versioned data in `data/catalogs/robustness/`, each a set of
 token rewrites compiled to a transducer, with its provenance, and each confirmed by test-framework
@@ -1328,10 +1334,10 @@ with `#[verus_spec]` attributes, and only specifications and proofs inside `veru
 | Crate | Holds | Proof |
 |---|---|---|
 | `opentide-semantics` | the event model, traces, the MIR, `std`, alert generation, each language's reference semantics | specifications only, tested (section 17) |
-| `opentide-check` | certificate formats, the checker, the evaluator | full; built first |
+| `opentide-check` | certificate formats, the checker; it calls the evaluator of `opentide-mir` | full; built first, after the MIR |
 | `opentide-proof` | the parser of Verus's expression and proof syntax, the typechecker, contract to MIR | full; the editor's lossless tree is held to it and to `verus_syn` |
 | `opentide-parse-check` | the tree checker, read from each language's grammar table | full |
-| `opentide-mir` | the MIR and every language's lowering | full, against each reference semantics |
+| `opentide-mir` | the MIR, its evaluator and readings (provenance, position, `lineage`, `decides`, `reads`), and every language's lowering | full, against each reference semantics |
 | `opentide-automata` | symbolic automata, the regex dialects (RE2, PCRE, Java, .NET, Lucene), counters, Aho–Corasick, transducers | full |
 | `opentide-closure` | union-find with a proof forest, congruence closure | full |
 | `opentide-dbm` | difference-bound matrices: zones, octagons, residues for bins | full |

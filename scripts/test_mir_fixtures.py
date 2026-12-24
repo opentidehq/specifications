@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 import unittest
@@ -48,6 +49,14 @@ def named(part: object) -> set[str]:
     return names | named([v for k, v in part.items() if k not in ("enum", "const")])
 
 
+def explained(form: dict) -> dict:
+    """A canonical form with a reason again wherever a module must say one: nothing else keeps it from being a module."""
+    form = copy.deepcopy(form)
+    for part in [*(p for p in mir.nodes(form) if "open" in p and "id" in p), *form.get("bounds", [])]:
+        part["reason"] = "r"
+    return form
+
+
 class MirTests(unittest.TestCase):
     def test_valid_fixtures_give_their_rows_whatever_the_engine_picks(self) -> None:
         for name, case in fixtures("valid"):
@@ -75,11 +84,29 @@ class MirTests(unittest.TestCase):
             with self.subTest(fixture=name):
                 form = mir.canonical(case["module"])
                 self.assertEqual(mir.canonical(form), form)
+                self.assertEqual(mir.check(explained(form)), [])
                 environment = {"pick": "first", **case.get("environment", {}), **{k: v for k, v in case["expect"][0].items() if k == "open"}}
                 self.assertEqual(
                     mir.evaluate(form, case["trace"], environment)["rows"],
                     mir.evaluate(case["module"], case["trace"], environment)["rows"],
                 )
+
+    def test_canonical_form_keeps_names_and_constants(self) -> None:
+        plans = {"main": {"node": "ref", "plan": "at"}, "at": {"node": "values", "columns": [], "rows": [], "at": [0, 1]}}
+        form = mir.canonical({"plans": plans})
+        self.assertEqual(form["plans"]["at"], {"node": "values", "columns": [], "rows": []})
+        self.assertEqual(mir.canonical({"const": {"reason": 1}}), {"const": {"reason": 1}})
+        self.assertEqual(mir.canonical({"name": "n", "agg": "sum", "empty": {"at": 1}})["empty"], {"at": 1})
+
+    def test_canonical_text_keeps_every_number(self) -> None:
+        for value, text in (
+            (1, "1"), (1.0, "1.0"), (-0.0, "-0.0"), (2**53 + 1, "9007199254740993"), (0.1, "0.1"), (-1.5, "-1.5"),
+            (1e21, "1e+21"), (1e20, "100000000000000000000.0"), (1e-6, "0.000001"), (1.5e-7, "1.5e-7"),
+        ):  # fmt: skip
+            self.assertEqual(mir.canonical_text(value), text)
+            self.assertIs(type(json.loads(text)), type(value))
+            self.assertEqual(repr(json.loads(text)), repr(value))
+        self.assertEqual(mir.canonical_text({"\ufb33": 1, "\U0001f600": [True, None], "\r": "\x7f/"}), '{"\\r":"\x7f/","\U0001f600":[true,null],"\ufb33":1}')
 
     def test_the_modules_written_in_the_spec_are_well_formed(self) -> None:
         modules = [json.loads(block) for block in re.findall(r"```json\n(.*?)```", SPEC, re.S)]
@@ -113,9 +140,43 @@ class MirTests(unittest.TestCase):
         self.assertEqual(positions(anti), {"plans.main.left.where": (), "plans.main.right.where": ("forbidden",)})
         left = {**anti, "kind": "left"}
         self.assertEqual(positions(left)["plans.main.right.where"], ("optional",))
+        count = {"node": "group", "input": kept, "keys": [], "aggs": [], "on_empty": "row"}
+        self.assertEqual(positions(count)["plans.main.input.where"], ("optional",))
+        self.assertEqual(positions({**count, "on_empty": "none"})["plans.main.input.where"], ())
+        box = {"node": "box", "box": "score", "why": "closed", "inputs": [kept]}
+        self.assertEqual(positions(box)["plans.main.inputs[0].where"], ("optional",))
+        self.assertEqual(positions({**box, "rows": "some"})["plans.main.inputs[0].where"], ())
         limit = {"test": {"field": "n"}, "op": "gt", "values": [{"scalar": kept, "column": "most"}], "missing": False}
         over = positions({"node": "filter", "input": source, "where": limit})
         self.assertEqual(over, {"plans.main.where": (), "plans.main.where.values[0].scalar.where": ("optional",)})
+
+    def test_missing_in_place(self) -> None:
+        def test(missing: object, **more: object) -> dict:
+            return {"test": {"field": "a"}, "op": "eq", "values": [{"const": "x"}], "missing": missing, **more}
+
+        def said(where: dict, of: dict) -> bool | None:
+            return mir.missing_in_place(where, of)
+
+        keeps, drops, unknown, both = test(True), test(False), test("unknown"), test(False, values=[{"field": "b"}], both_missing=True)
+        self.assertEqual([said(t, t) for t in (keeps, drops, unknown)], [True, False, False])
+        with self.subTest("a conjunct is looked at alone, an alternative is not"):
+            self.assertEqual([said({"all": [keeps, drops]}, t) for t in (keeps, drops)], [True, False])
+            self.assertEqual([said({"any": [keeps, drops]}, t) for t in (keeps, drops)], [True, None])
+        with self.subTest("a negation keeps the unknown, settle does not"):
+            self.assertEqual([said({"not": t}, t) for t in (keeps, drops, unknown)], [False, True, False])
+            self.assertIs(said({"not": {"settle": unknown}}, unknown), True)
+        with self.subTest("a test of no values does not ask what is missing"):
+            none = [test("unknown", values=[], match=m, negated=n) for m in ("any", "all") for n in (False, True)]
+            self.assertEqual([said(t, t) for t in none], [False, True, True, False])
+        with self.subTest("a value it compares with may be missing too"):
+            self.assertIs(said(both, both), None)
+            self.assertIs(said(constant := test(False, both_missing=True), constant), False)
+        with self.subTest("an open outcome may be any of its candidates"):
+            wide, narrow = ({**drops, "missing": {"open": of, "id": "o", "reason": "r"}} for of in ([True, False], [False, "unknown"]))
+            self.assertEqual([said(t, t) for t in (wide, narrow)], [None, False])
+        with self.subTest("the value is missing in one element"):
+            inner = {"as": "x", "where": drops}
+            self.assertEqual([said({name: {"field": "l"}, **inner}, drops) for name in ("some", "every")], [None, False])
 
 
 if __name__ == "__main__":

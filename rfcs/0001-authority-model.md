@@ -4,6 +4,7 @@
 - **Title:** Authority model and change process
 - **Status:** accepted
 - **Created:** 2026-06-25
+- **Amended:** 2026-12-24. "Non-trivial or breaking" is no longer the test for an RFC: [When a change needs an RFC](../GOVERNANCE.md#when-a-change-needs-an-rfc) replaces it here, and a spec or a vocabulary may change without one.
 
 ## Summary
 
@@ -28,8 +29,8 @@ opentide Pydantic models + vocabulary bundle
 
 | Layer | Role | May authors edit directly? |
 |-------|------|----------------------------|
-| Spec markdown | Defines requirements and field semantics | Yes (via RFC) |
-| Vocabulary TOML | Canonical allowed values | Yes (via RFC) |
+| Spec markdown | Defines requirements and field semantics | Yes |
+| Vocabulary TOML | Canonical allowed values | Yes |
 | Pydantic models | Runtime validation implementation | No — opentide PR after spec |
 | JSON Schema | IDE/router validation | No — `opentide generate schemas` |
 
@@ -63,7 +64,7 @@ Every Tide object carries:
 ### Change process
 
 1. **Issue** — `spec-change.yml` template captures problem, affected specs, change type, acceptance criteria.
-2. **RFC** — Non-trivial or breaking work gets `rfcs/NNNN-*.md` (use `publish-rfc` skill).
+2. **RFC** — only for a change that extends or changes the framework ([the test](../GOVERNANCE.md#when-a-change-needs-an-rfc)).
 3. **Spec merge** — Update `specs/`, `fixtures/`, `SPECS.md`, `CHANGELOG.md`.
 4. **Implementation** — Separate opentide PR aligns models, generation, and tests.
 5. **Website** (future) — `website` repo rebuilds from spec markdown at build time; out of scope for `specifications`.
@@ -88,7 +89,6 @@ When `rule::1.1` ships:
 
 - Validate vocabulary TOML against `schemas/vocabulary.schema.json`
 - Verify fixture paths referenced in specs exist
-- Breaking PRs MUST reference an accepted RFC
 - No site build, no JSON Schema generation in this repo
 
 ## Drawbacks

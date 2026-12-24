@@ -1,6 +1,51 @@
 # Changelog
 
-Per-spec change history. Breaking changes require a new spec file version and an RFC.
+Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
+
+## versioning 1.5
+
+- [Platform block revisions](specs/versioning.md#platform-block-revisions): a platform's block is corrected in place, and only a redesign gets a new major revision. This is what every platform spec already did; nothing changes for a user.
+
+## platform-harfanglab 1.42
+
+- [Constraints](specs/platforms/harfanglab-1.0.md#constraints): a block refused by the codes of 1.14 has no request body, and fails the dry run as it fails the deploy. The rule was only in RFC 0043; opentide already does this.
+
+## governance
+
+- Agents that change a spec follow one skill, [change-spec](.agents/skills/change-spec/SKILL.md), which first decides between a spec update and an RFC. Claude Code now reads the agent guide and the skills here (`CLAUDE.md`, `.claude/skills`); before, it read neither.
+- A draft RFC says in an **Extends** line what is new, and CI refuses one whose only home is a spec that already exists. CI also checks that a spec's version is the same in its frontmatter, its History, [SPECS.md](SPECS.md) and this file.
+- A new family of checks can be an RFC, as [RFC 0044](rfcs/0044-evasion-lints.md) is beside [RFC 0048](rfcs/0048-linting.md). One more check is a spec update. A spec update needs no issue of its own.
+- An RFC is for a change that extends or changes the framework. A change that makes an existing spec more correct, complete or sound is a spec update, even when it is breaking ([When a change needs an RFC](GOVERNANCE.md#when-a-change-needs-an-rfc)). Before, any non-trivial or breaking change asked for one.
+- [RFC 0042](rfcs/0042-harfanglab-sources-and-yara-ids.md) and [RFC 0043](rfcs/0043-harfanglab-rule-block-corrections.md) were spec updates to HarfangLab. They are `superseded` by [platform-harfanglab](specs/platforms/harfanglab-1.0.md), which has their text. No requirement changes.
+- The RFC index lists [RFC 0041](rfcs/0041-pull-request-staging.md) as accepted, as the RFC itself says.
+
+## validation 1.56
+
+- New code `exclusion_adds_alerts` ([specs/validation.md](specs/validation.md#exclusions)).
+
+## exclusions 1.2
+
+- Exclusions say whether a platform filters rows or events, and `exclusion_adds_alerts` refuses an entry unless the form of the rule shows that it can only remove alerts. Its message names the entry, the text of the rule that makes it unsafe, what would go wrong and what to do instead, in the command line and the language server. The optional key `false_positive` names the false positive an entry is for ([specs/exclusions.md](specs/exclusions.md#what-an-exclusion-reaches)).
+
+## contracts 1.0, mir 1.0
+
+- Contracts are proved with every tenant's exclusions applied, those of `exclusions.toml` included, for every set of entries the calendar will leave: an exclusion loses nothing it does not cover, adds nothing and silences nothing (`exclusion_breaks_contract`, `exclusion_silences_rule`). A tenant whose entry hides what the contract would catch reads `proved outside NAME` ([specs/contracts.md](specs/contracts.md#exclusions-and-the-proof), [RFC 0040](rfcs/0040-query-contracts.md), amended). RFC 0052 (draft) follows.
+- The MIR lowers the rule with its exclusions, and names the entry in `via`, with two fixtures ([specs/mir.md](specs/mir.md#lowering)).
+
+## mir 1.0
+
+- New section [Verification](specs/mir.md#verification) ([RFC 0045](rfcs/0045-detection-mir.md#9-formal-verification), section 9): opentide's implementation of the MIR is proved in full in Verus, from its first commit. One formal definition of what a module means (`meaning`, `rows`, `eval_pred`, `eval_term`), which other specifications state their theorems with; eleven theorems; rules that leave no part of the crate out; and the complete list of what is trusted.
+- Errata, found by writing the theorems. **Position:** only an empty one promises anything; the input of a `group` without keys whose `on_empty` is `row`, and of a box that may answer with any table, is `optional`. **Canonical form:** names and constants are kept whatever they are called, an `int` is written in full and a `real` with a fraction or an exponent, and `-0.0` keeps its sign, for otherwise it reads back as another value. It leaves out the `reason` that an open value and a bound must give, so `module_of` no longer asks for one, and `explained`, which reading a text checks, does. It keeps a step's `times` of 1 beside a `within`, which requires one (a new fixture). No module changes.
+- Errata, found by the RFC review. **One `missing`:** a field that is null is a column the row does not have, in an event and in a reference table, and a `join` no longer tells the two apart: `clash` is the side whose value stays unless it is missing, so `fill`, which had become the same as `left`, is gone. **Failure:** a run that fails raises no alert, whatever its trigger, and a part that fails does so whatever the parts beside it give. **Alerts:** `meaning` gives what an alert shows, the time of its run and not the run, so that theorem M6 can hold; `decides`, new in it, is what the alerts depend on apart from the values they show. **Names:** what a term reads (a parameter, an element, another side) MUST be given where it stands, so a plan in `once` cannot read a parameter from outside. Four valid and three invalid fixtures hold them. A module that has `clash: fill` or reads a name nothing gives is no longer well formed.
+- Errata, found by writing the definition: what the text left open, and now says. White space around a number is not part of one; a whole number, time or duration past 64 bits is `missing`; a duration's text; a sum of times is `missing`; sessions are numbered through all partitions; steps alike take their rows in order; an occurrence of `pending` that is ruled out no longer waits; `holds` reads only the answer; `{"type", "value"}` types a value of a trace or an environment, and is a plain map in a module. The reference script followed four of these wrongly, and five fixtures hold them.
+- Errata, found by proving that an empty **position** is strict: a step's `times` is at least 1. With 0 the step asked for no row, and yet its position said that no alert is there without one. A module with `times: 0` is no longer well formed, and an invalid fixture holds it. The theorem says it of any predicate that is true of no row, not only of one replaced by `false`.
+- Errata, found by proving the **missing outcome in place**: a test gives its `both_missing` when a value it compares with is missing too, and a test of no `values` never asks for its `missing`; the text put `missing` there in every case. It now also says that other tests and open values may each turn out any way, and that in a `some` or `every` the value is missing in one element. `mir_reference.py` has it as `missing_in_place`.
+- Errata, found by defining what an alert depends on: a `stream` rule runs at the arrival of each event of **its sources**, and no longer of any event. Before, an event that nothing in the rule reads could raise an alert whose trigger holds of no rows. A fixture holds it. The reference script now also lets a run see every event that had arrived by then, those of the same instant too, as the text says.
+- Errata, found by proving which columns a `join` depends on: a right column that `names` renames to a name the right row has already takes its place, unless its value is missing, and no two columns get one name. Before, the text did not say, and the result turned on the order of the columns. A valid and an invalid fixture hold it.
+- `lineage`, `decides` and `reads` are now defined, as sets of what is taken of the events of each source: that they are there, a column, or the whole row; and what it means that two traces agree on one. They are `None` only when a box reads `outside`. A row of an alert shows a `missing` column as one that is not there.
+- Which texts are times, addresses and networks is now stated: no leap second, at most nine digits of a second, no IPv6 zone, one canonical form for an address. A constant that is none is refused.
+- Errata, found by proving what an alert depends on: what the **alert's own terms** do when they fail. One that fails in `consumes`, `dedup`, `suppression` or `cap` fails the run. One that fails in `payload` is `missing`, because what an alert shows does not decide whether it is raised, which is what `decides` promises; the reference script failed the run there. One that `on_failure: drop` stops is `missing` and the alert stays, because there is no row to drop. A later run compares with what an earlier alert's terms gave then, so a key that holds the day of the run tells two days apart. Three fixtures hold what one run can show.
+- Errata: how a **`real` reads as text**. The MIR spec said the shortest decimal form, but not where an exponent starts, and the reference script followed Python (`1e+16`, `1e-05`). It is now the canonical form's writing without a trailing `.0`, and a zero is `0` whatever its sign. One fixture.
 
 ## deployment 1.27
 
@@ -16,7 +61,7 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 - Erratum ([opentidehq/opentide#4687](https://github.com/opentidehq/opentide/issues/4687)): a backtest replays the schedule, the read span and the alert model of the request the deploy sends: a Splunk 1.0 `frequency` as its cron, with the block's `advanced` keys applied ([specs/backtest.md](specs/backtest.md#platforms)).
 
-## deployment 1.26, splunk 1.14
+## deployment 1.26, platform-splunk 1.14
 
 - Erratum ([opentidehq/opentide#4709](https://github.com/opentidehq/opentide/issues/4709)): `--prune` retires a deleted rule on the tenants of its promoted status too, where a failed production run may have left it ([specs/deployment.md](specs/deployment.md#retiring-deleted-rules)). A Splunk delete never removes a saved search that carries another rule's marker ([specs/platforms/splunk-1.0.md](specs/platforms/splunk-1.0.md#deploy)).
 

@@ -6,6 +6,7 @@
 - **Status:** accepted
 - **Created:** 2026-12-23
 - **Accepted:** 2026-12-23
+- **Amended:** 2026-12-23: opentide's implementation is proved in full. Section 9 and [the spec's Verification section](../specs/mir.md#verification) say what is proved, against which definition, and what is trusted. Writing the theorems down corrected the position rule and the canonical form.
 - **Spec:** [`specs/mir.md`](../specs/mir.md) 1.0 (new, `mir::1.0`), with [`schemas/mir.1.0.schema.json`](../schemas/mir.1.0.schema.json), `fixtures/mir/` and `scripts/mir_reference.py`. Where this RFC and the spec differ, the spec wins.
 - **Issue:** [opentidehq/specifications#297](https://github.com/opentidehq/specifications/issues/297)
 - **Related:** [RFC 0040](0040-query-contracts.md) (query contracts: it proves rules over this MIR), RFC 0044 (evasion lints, an open draft: [#293](https://github.com/opentidehq/specifications/pull/293)), [RFC 0023](0023-backtesting-and-alert-budgets.md) (the alert model)
@@ -111,8 +112,8 @@ Profiles ship with the lowering that uses them. The spec does not list them, so 
 |---|---|
 | `specs/mir.md` | new, normative |
 | `schemas/mir.1.0.schema.json` | new: the structure of a module, a trace and an environment |
-| `fixtures/mir/valid/` | new: 121 modules, each with a log and the rows or alerts it gives |
-| `fixtures/mir/invalid/` | new: 19 modules a reader must refuse, each with the reason |
+| `fixtures/mir/valid/` | new: 133 modules, each with a log and the rows or alerts it gives |
+| `fixtures/mir/invalid/` | new: 25 modules a reader must refuse, each with the reason |
 | `scripts/mir_reference.py` | new: checks a module and runs it on a log. It is the spec made executable, not an engine |
 | `scripts/test_mir_fixtures.py` | new: runs every fixture, whatever rows the engine picks among ties, and holds the schema and the text together |
 | `rfcs/0040-query-contracts.md` | its own description of the MIR gives way to this spec |
@@ -129,13 +130,74 @@ The first step in opentide is a crate that lowers queries and prints the module,
    catalog has neither a profile row nor a box. KQL, SPL and ES|QL come first;
 4. a way to print a query's module from the command line and MCP.
 
-Like every crate of RFC 0040 it is written in Rust and proved in Verus. What can be proved without a formal semantics
-of each language comes with this step: lowering is total, never panics, keeps `and`, `or` and `not` as written, and
-gives every node a span inside the query. That each lowering means what its language means is proved under RFC 0040,
-against the semantics that RFC defines, and until then it rests on the profiles' sources and tests.
+It is written in Rust and proved in full, as section 9 says. The formal definition of a module's meaning comes before
+step 1, because the theorems of every step are stated in it.
 
 RFC 0044's findings are the first use. Its own view of a query's conditions is then produced from the predicates of the
 MIR, and running both over the public rules checks one against the other.
+
+### 9. Formal verification
+
+The crate does one thing, and everything stands on it: lints, unit tests, comparison and the proofs of RFC 0040 all
+believe what a module says. A wrong canonical form calls two different rules the same. A wrong position reports a
+filter as required when an alert can pass beside it. Neither shows in any output. So the whole crate is proved, and no
+part of it is a judgement call. The normative text is [Verification](../specs/mir.md#verification); these are the
+decisions behind it.
+
+**One definition, in a crate of its own.** `opentide-semantics` holds the meaning of a module as Verus `spec`
+functions, and no code that runs. RFC 0040 already gives it that place. Keeping it apart from the code means that a
+change to the evaluator cannot also change what the evaluator is proved against. The names (`meaning`, `rows`,
+`eval_term`, `eval_pred`, `admits`, `well_formed`) are fixed in the spec because other RFCs state their theorems with
+them: the rule unit tests of RFC 0046, `reads` of RFC 0047, the lints of RFCs 0044 and 0048. `meaning` is what RFC 0040
+called `alerts_of`.
+
+**What is unknown is quantified over.** The environment is total, and a claim holds for every environment that is
+allowed. That is decision 3 as a theorem: an evaluator that picks the first candidate of an open value does not verify.
+
+**The readings are proved right, not only computed right.** That a function returns the position the spec defines says
+little if the definition is wrong. So the spec asks for both: the function equals the definition, and the definition
+means what it is used for. For position: if no row passes the filter, `main` has no rows. For lineage: columns outside
+it can change without changing the value.
+
+**The JSON reader is inside.** Most verified programs trust the parser at their edge. Here the text is the interface
+between tools, so a reader that drops a key would undo the rest. JSON is small enough to prove.
+
+**In full means no list of exceptions.** opentide's other verified crates may leave a file out for a stated reason. This
+one may not, because the first exception is where the bug will be. The cost is that some functions of the spec come
+later: a regex dialect or a time zone whose proved kernel does not exist is refused by name.
+
+**Reals are the hard edge.** Verus does not reason about the results of floating-point arithmetic. The definition uses
+its operations without saying what they give, the calls stay in one trusted module, and no theorem depends on them.
+
+**What was tried.** A part of the MIR was written in Verus on opentide's pinned release: three-valued predicates,
+`source`, `filter`, `union`, the six kinds of `join` and `group`, with `rows` and `position` over them. Proved, with no
+`assume` or `external_body` (15 verified): M7's theorem that an empty position is strict; that combining what two tests
+can give is exact, the core of M8; and the shape of M9, an answer only where every candidate agrees. Four planted
+mistakes were refused: a union's branch or the input of a `group` without keys read as strict, unknown treated as false,
+and an open value answered with its first candidate. For two more, a `left` and an `anti` join read as strict, Verus
+found no proof in 80 seconds and gave no answer.
+
+**What it found.** The theorem for position is false as the spec first had it. `stats count()` over no events is one row
+with 0, so a filter under it does not stand before every row, and the spec said that it did. A box that may answer
+with any table has the same hole. The spec also said that a filter is required *exactly* when its position is empty,
+and a filter to the right of a `left` join can still be required by a later one. Stating the canonical form's theorem
+found that RFC 8785 writes `1` and `1.0`, and 2^53 and 2^53 + 1, as one number, and that a plan named `at` was dropped.
+No fixture had caught any of these.
+
+**What writing the definition found.** The whole definition is written since, from the text of a module to its alerts,
+and Verus accepts it: every plan node, aggregate and function, the alert level, the JSON grammar, the schema and the
+canonical form. It proves that the definition is total, not that it is right. It had to answer what the text left open:
+a number past 64 bits, white space around a number, the text of a duration, the sum of times, the number of a session
+in a second partition, and an occurrence that is complete and ruled out. The spec now answers them, and the reference
+script had four of them wrong.
+
+**Not done yet:** `lineage`, `decides` and `reads`, which have a name and no definition, though other RFCs rest on them; most of the
+theorems about the definition itself; and running it. Two of those theorems are proved: some environment is admitted for every
+module, and what the JSON grammar reads always leaves a shorter text. The fixtures and the reference
+script are what test it, once an evaluator is proved equal to it.
+
+**Order.** The definition; then M1 to M8, which make the crate useful to lints; then the evaluator (M9); then one
+language at a time (M10, then M11 with RFC 0040). Each step merges only when its theorems are proved.
 
 ## Evidence
 
@@ -167,6 +229,8 @@ vendors' documentation. A profile row is only as good as its source, which is wh
 
 ## Drawbacks
 
+- **Proving all of it costs more than writing it**, and slows each change to the crate. The crate is small, and the spec
+  changes rarely once languages lower to it.
 - **It is one more language to maintain**, with a version, a schema and an evaluator. It replaces a reading of each
   query language in each tool.
 - **Modules are long.** A three-line search is some fifty lines of JSON. People see a printed form or a sentence made
@@ -179,6 +243,9 @@ vendors' documentation. A profile row is only as good as its source, which is wh
 ## Alternatives
 
 - **Keep it inside RFC 0040.** Lints and comparison would wait for a prover.
+- **Prove only the hard parts**, as opentide does elsewhere, and test the rest. The reader, the writer and the check would
+  be the untested middle: they look too simple to be wrong, and a mistake there changes every answer.
+- **Generate the Rust from the definition.** Verus erases specifications, and a generator would itself be trusted.
 - **Use an existing plan format.** [Substrait](https://substrait.io/) is the closest: a published format for relational
   plans. It and the plans of DataFusion, Polars, PRQL and Materialize describe SQL. None has word matching with a
   tokenizer, letter case per operator, vendors' regex dialects, several values in one field, sequences with absence, or

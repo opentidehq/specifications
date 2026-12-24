@@ -1,6 +1,6 @@
 ---
 spec: platform-harfanglab
-version: "1.41"
+version: "1.42"
 schema_id: platform::harfanglab::1.0
 status: normative
 supersedes: null
@@ -123,7 +123,7 @@ What the tenant refuses is an **error** when opentide can tell it for certain. A
 | The Sigma version `condition` follows | **Sigma specification 2.1.0** (2025-08-02, public domain): the [condition grammar](../languages/sigma-1.0.md#condition-grammar) with `or`, `and`, `not`, `1 of`, `all of`, `them`, and parentheses. Sigma 1 aggregation (`selection \| count() > 5`, `near`) was removed in 2.0. The tenant refuses `count()`, so it is the error `sigma_aggregation`; whether HarfangLab accepts the other aggregations is not published, so they are its warning. |
 | The modifiers, and whether the list is closed | The [16 modifiers](#modifiers) below: 15 of the 21 HarfangLab documents, which a 6.3.25 tenant accepts, and its own `version`. The list is closed: a modifier the Sigma specification has and the list lacks is the error `sigma_modifier_unsupported`, since the tenant refuses the rule; a word in neither is the error `sigma_unknown_modifier`. |
 | The `logsource` pairs and the fields per category | Not free. A `product` (`windows`, `linux`, `macos`) is required, with a `category`, a [`service`](#services), or both; a category belongs to a product, and each (product, category) pair has its own fields: 93 pairs, 11,127 field entries, and 16 [field families](#field-families), the [`eventlog` family](#the-eventlog-family) among them, in the [catalogue](#sigma-catalogue). A value outside it is `sigma_unknown_logsource` or `sigma_unknown_field`, an error or a warning as [unknown log sources and fields](#unknown-log-sources-and-fields) says. |
-| Whether a selection is one AND map | **A map, or a list of maps.** A map's fields must all match. A list of maps (an OR of groups) is written with `group` on the entries of one `name`: 755 of the 2,521 Sigma rules HarfangLab ships use one ([RFC 0043](../../rfcs/0043-harfanglab-rule-block-corrections.md)). There are no keyword selections. |
+| Whether a selection is one AND map | **A map, or a list of maps.** A map's fields must all match. A list of maps (an OR of groups) is written with `group` on the entries of one `name`: 755 of the 2,521 Sigma rules HarfangLab ships use one ([opentide#4204](https://github.com/opentidehq/opentide/issues/4204)). There are no keyword selections. |
 
 #### The assembled document
 
@@ -429,6 +429,8 @@ Static validation MUST reject a block that breaks any of these, and report the c
 | `harfanglab_yara_os` | Decomposed form: each system a `meta.os` names, every value, alone or in a list, split at its commas, is `Windows`, `MacOS`, or `Linux` (case-sensitive); a list is not empty, and no system is named twice, within a value or across a list (`'Windows,Windows'`, `['Windows,Linux', Linux]`). A system with a blank beside its comma is refused with a message that says to join systems with no blanks. |
 | `harfanglab_yara_score` | Decomposed form: an integer `meta.score` is from 0 to 100. |
 | `harfanglab_yara_rule_name` | Decomposed form: the YARA rule name deploy derives from the rule `name` is not a YARA keyword, keeps only ASCII letters, digits, and `_`, and is at most 128 characters. A name such as `Condition` derives `condition`, `Détection` keeps `é`, and a 140-character name derives a 140-character identifier. YARA-X refuses the first two; the 128-character bound is kept so that the derived name stays one libyara takes too. |
+
+A block that breaks `harfanglab_sigma_name`, `harfanglab_sigma_group_mixed`, `harfanglab_sigma_empty`, `harfanglab_yara_os`, or `harfanglab_yara_score`, or that has a `sigma_duplicate_key`, has no request body. It MUST fail to compile with its code and its field, so a dry run fails as the deploy does, and deploy sends nothing for it.
 
 ### YARA profile
 
@@ -876,3 +878,4 @@ Fixtures: [fixtures/platforms/harfanglab-sigma.yaml](../../fixtures/platforms/ha
 | 1.39 | 2026-12-24 | Erratum, [pull-request staging](#pull-request-staging) ([opentidehq/opentide#4678](https://github.com/opentidehq/opentide/issues/4678)): the release guard does not protect a closed change's rule beside another id the shard binds (production's was deleted on the tenant by hand, and the pull request's run created it again): it is deleted, not left. |
 | 1.40 | 2026-12-24 | [Unknown log sources and fields](#unknown-log-sources-and-fields) ([opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196), [language-sigma](../languages/sigma-1.0.md) 1.14): `sigma_unknown_logsource` and `sigma_unknown_field` are errors where a HarfangLab 6.3.25 tenant was recorded refusing the name, as 1.35 announced. A field of another pair, one of the seven refused `eventlog` names, a product or category outside the tenant's list, and a `product` alone are errors; `EventID` outside `eventlog`, a name not known to have been tried, a category the tenant takes with no `product`, a category beside a `service`, and a rule with no `product` stay warnings. No code is added or removed. |
 | 1.41 | 2026-12-24 | Erratum, [`yara`](#yara-harfanglabyara) ([opentidehq/opentide#4721](https://github.com/opentidehq/opentide/issues/4721)): deploy escapes every text it writes into the decomposed form's rule. `references`, `tags`, `context`, `os`, `arch`, `classification` and the `import` modules were joined as authored, so a line break or a `"` in one deployed YARA that does not parse. Schema id unchanged. |
+| 1.42 | 2026-12-24 | [Constraints](#constraints) says that a block refused by the codes of 1.14 has no request body and fails the dry run as it fails the deploy. Only RFC 0043 said so until now. RFCs 0042 and 0043 are superseded by this spec. No behaviour changes. |

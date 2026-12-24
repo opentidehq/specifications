@@ -1,64 +1,40 @@
 ---
 name: publish-rfc
-description: Draft an opentide specification RFC from a GitHub issue or user request. Use when proposing breaking or non-trivial spec changes.
+description: Write, accept or retire an opentide RFC. Only for a change that extends the framework (a new platform, language, object revision or subsystem, or a new rule every platform follows). A correction to an existing spec has no RFC; use change-spec, which decides.
 ---
 
-# Publish RFC
+# Publish an RFC
 
-Draft a Request for Comments (RFC) for the opentide specifications repository.
+**Come here from [change-spec](../change-spec/SKILL.md), step 1.** If you have not answered its three questions, do that first. If all are no, there is no RFC to write.
 
-## When to use
+## Write a draft
 
-- User opened a spec-change issue with "Draft RFC for me"
-- Breaking schema revision proposed
-- Multi-spec or architectural change
-- Maintainer asked for an RFC together with the spec change. "Draft RFC for me" on an issue, with no schema or object bump, is the RFC-only case.
+1. Read the issue, or open one in opentidehq/specifications. Search `rfcs/` for proposals it touches.
+2. Copy [0000-template.md](../../../rfcs/0000-template.md) to `rfcs/NNNN-short-title.md`. `NNNN` is the next number after the highest in the [index](../../../rfcs/README.md) and in open pull requests. A number is never reused.
+3. Fill in the header. The **Extends** line gives the question that was answered yes, and what is new:
 
-## Workflow
+   | Yes to | Line |
+   |---|---|
+   | Question 1 | ``- **Extends:** question 1, adds `specs/simulation.md` `` |
+   | Question 2 | ``- **Extends:** question 2, opens `threat::2.0` `` |
+   | Question 3 | ``- **Extends:** question 3, sets a rule for every platform in `specs/deployment-state.md` `` |
 
-1. **Read context**
-   - User **GitHub** issue or request (opentidehq/specifications or opentidehq/opentide). Never Linear.
-   - [GOVERNANCE.md](../../GOVERNANCE.md)
-   - [rfcs/0001-authority-model.md](../../rfcs/0001-authority-model.md)
-   - Existing RFCs in `rfcs/` — pick next number after highest `NNNN`
+   `scripts/test_rfc_status.py` checks it: a spec that already exists is not new, and a rule for every platform is not in one platform's spec.
+4. Write the sections. Show the design, with examples. An RFC that adds a platform or a new major revision of its block also follows [platform-rfc](../platform-rfc/SKILL.md).
+5. Add its row to the index, status `draft`. Name the specs it will change. Leave the normative ones as they are; a new spec can come with it, with `status: draft`.
 
-2. **Copy template**
-   - Start from [rfcs/0000-template.md](../../rfcs/0000-template.md)
-   - Save as `rfcs/NNNN-short-title.md`
+## Accept it
 
-3. **Fill sections**
-   - **Adding or reworking a platform?** Also follow [platform-rfc](../platform-rfc/SKILL.md): it adds required sections and artefacts (complete and minimal YAML, field table, every code, the vendor request, tenant setup, lifecycle, pull-request staging, test plan) and a CI check.
-   - **Summary** — one paragraph
-   - **Motivation** — problem and stakeholders
-   - **Detailed design** — spec text changes, new files, fixture impact
-   - **Drawbacks** — trade-offs
-   - **Alternatives** — rejected options
-   - **Unresolved questions** — open items for review
+Only when the person says so. In one pull request:
 
-4. **Link affected specs**
-   - List every `specs/` path this change touches
-   - Note whether a new object spec file is needed (e.g. `rule-1.1.md`)
+- [ ] `Status: accepted`, an `Accepted:` line with the date, and the row in the index
+- [ ] Every spec it names is updated as in [change-spec](../change-spec/SKILL.md), step 2. A new one is `normative`, and its first History row links the RFC
+- [ ] No text still calls it a draft (`grep -rn NNNN rfcs specs`)
 
-5. **Land the spec change in the same PR**
-   - A schema bump, object bump, new field, or other normative edit is part of the request, even when it is named next to "add an RFC"
-   - In that PR, update the specs, fixtures, `SPECS.md`, and `CHANGELOG.md` the RFC names, and extend the fixture checker when this repo proves the new field
-   - Write an RFC file only, with no spec edits, when the user explicitly asks for a draft RFC and no schema or object changes
+If the person asked for the extension itself and not for a proposal, the RFC and its specs can land accepted in the same pull request.
 
-## RFC numbering
+After that the spec leads. A correction changes the spec and not the RFC, and never gets an RFC of its own.
 
-- `0000` — template only, never used for proposals
-- `0001` — authority model (accepted)
-- Next free number: check `ls rfcs/` and increment
+## Retire it
 
-## Breaking change rules
-
-- New `schema_id` → new `specs/objects/<family>-<version>.md`
-- Old spec: `status: deprecated`, `supersedes` on new file points to old if needed
-- Update `SPECS.md` and `CHANGELOG.md` when spec lands, not only when RFC merges
-
-## Forbidden
-
-- Do not edit opentide implementation in this skill's PR unless explicitly requested
-- Do not add website or doc-site tooling
-- Do not treat JSON Schema as authoritative over markdown specs
-- Do not use Linear for opentide work. Open a public GitHub spec-change issue in opentidehq/specifications; implementation issues go in opentidehq/opentide. Linear MCP may exist in the agent environment — do not call it for this repository.
+Set `Status: superseded`, add a `Superseded:` line that links what replaces it, and keep the file, so that links to it work. [RFC 0042](../../../rfcs/0042-harfanglab-sources-and-yara-ids.md) is an example.

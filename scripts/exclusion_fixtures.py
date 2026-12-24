@@ -554,7 +554,7 @@ def compile_platform(platform: str, base: Any, entries: list[dict[str, Any]], pa
 # --- the entry and the file ------------------------------------------------------------------
 
 ENTRY_KEYS = {"name", "reason", "owner", "expires", "ticket", "enabled", "match"}
-RULE_KEYS = ENTRY_KEYS | {"tenants", "raw", "let"}
+RULE_KEYS = ENTRY_KEYS | {"tenants", "raw", "let", "false_positive"}
 FILE_KEYS = ENTRY_KEYS | {"conditions"}
 
 
@@ -615,6 +615,7 @@ def _entry_codes(entry: Any, home: str) -> set[str]:
         or ("ticket" in entry and not _text(entry["ticket"]))
         or not isinstance(entry.get("enabled", True), bool)
         or ("tenants" in entry and not _names(entry["tenants"]))
+        or ("false_positive" in entry and not _text(entry["false_positive"]))
         or ("expires" in entry and _date(entry["expires"]) is None)
         or ("let" in entry and ("raw" not in entry or not isinstance(entry["let"], dict)))
     ):
@@ -698,6 +699,102 @@ def applicable(
     return sorted(own, key=lambda e: e["name"]) + sorted(shared, key=lambda e: e["name"])
 
 
+def _names_no_false_positive(rule: dict[str, Any], entry: Any) -> bool:
+    """`false_positive` names an entry of `fidelity.false_positives`, a list `rule::1.x` does not have."""
+    known = [f["name"] for f in rule.get("fidelity", {}).get("false_positives", [])]
+    return isinstance(entry, dict) and "false_positive" in entry and entry["false_positive"] not in known
+
+
+# Keys the fixtures use that ECS defines with one value per event. An implementation reads all of ECS.
+ECS_ONE_VALUE = {"host.id", "host.name", "source.ip", "user.id", "user.name"}
+AT_LEAST = r"\s*>=?\s*\d+(?:\.\d+)?"
+
+
+def _only_on(entry: dict[str, Any], keys: list[str]) -> bool:
+    """Whether every condition is on a key that holds one value, so the entry takes all there is about a value."""
+    fields = {c["field"] for c in entry.get("match", [])}
+    return bool(fields) and fields <= set(keys) & ECS_ONE_VALUE
+
+
+def _joined(condition: str, comparison: str, words: str) -> bool:
+    """Whether `condition` is only `comparison`s joined by `words` and grouped by parentheses."""
+    left = re.sub(comparison, " ", condition)
+    return left != condition and re.fullmatch(rf"(?:\s|[()]|{words})*", left) is not None
+
+
+def _elastic_only_removes(block: dict[str, Any], entry: dict[str, Any]) -> bool:
+    kind = block.get("type", block.get("part", "query"))
+    if kind == "new_terms":
+        return _only_on(entry, block.get("new_terms", {}).get("fields", []))
+    if kind != "eql":
+        return kind in {"query", "threshold", "threat_match", "esql", "filters"}
+    query = re.sub(r"//[^\n]*|/\*.*?\*/", " ", re.sub(r'"""|"(?:\\.|[^"\\])*"', '""', str(block.get("query", ""))), flags=re.S)
+    if "|" in query:
+        return False
+    if re.search(r"!\s*\[|\buntil\b", query) is None:
+        return True
+    keys = re.match(r"\s*sequence\s+by\s+([\w.@]+(?:\s*,\s*[\w.@]+)*)", query)
+    return keys is not None and _only_on(entry, re.split(r"\s*,\s*", keys[1]))
+
+
+def _secops_only_removes(block: dict[str, Any], entry: dict[str, Any]) -> bool:
+    condition = str(block.get("condition", ""))
+    events = set(re.findall(r"\$(\w+)\.", str(block.get("events", ""))))
+    body = entry.get("raw") or " ".join(c["field"] for c in entry.get("match", []))
+    mine = set(re.findall(r"\$(\w+)\.", body))
+    if re.search(r"(?:!|\bnot\b)\s*\(", condition, flags=re.I) or re.search(r"[<>=]\s*[#$]|[-+*/]", condition):
+        return False
+    for negated, sigil, name, bound in re.findall(r"((?:!|\bnot\b)?)\s*([#$])(\w+)\s*((?:[<>!]?=|[<>])?)", condition, flags=re.I):
+        if name in events and name not in mine:
+            continue
+        if negated or bound not in {"", ">", ">="}:
+            return False
+        if sigil == "$" and name not in events and "match" in block:
+            outcome = re.search(rf"\${name}\s*=\s*(.+)", str(block.get("outcome", "")))
+            if outcome is None or re.fullmatch(r"(?:count|count_distinct|max)\([^()]*\)\s*", outcome[1]) is None:
+                return False
+    return True
+
+
+def adds_alerts(platform: str, block: dict[str, Any], entry: dict[str, Any]) -> bool:
+    """Whether the form of the rule leaves open that removing an event or a row raises an alert.
+
+    The table of specs/exclusions.md#what-an-exclusion-reaches: what it does not name is refused.
+    """
+    trigger = block.get("trigger") or {}
+    if platform == "elastic":
+        return not _elastic_only_removes(block, entry)
+    if platform == "google_secops":
+        return not _secops_only_removes(block, entry)
+    if platform == "sentinel":
+        nrt = (block.get("scheduling") or {}).get("nrt") is True
+        return not nrt and trigger.get("operator", "GreaterThan") != "GreaterThan"
+    if platform == "splunk":
+        when = trigger.get("when", trigger.get("condition", "always"))
+        if when == "always" and not trigger.get("comparator"):
+            return False
+        return when == "custom" or "custom_condition" in trigger or trigger.get("comparator") != "greater than"
+    if platform == "exabeam":
+        thresholds = [s["threshold"] for s in block.get("sequences", []) if s.get("threshold")]
+        return any(
+            t["function"] != "value" and (t["function"] not in {"count", "unique_count", "max"} or t["operator"] != "more_than")
+            for t in thresholds
+        )
+    if platform == "graylog":
+        condition = (block.get("aggregation") or {}).get("condition")
+        return condition is not None and not _joined(condition, rf"\b(?:count|card|max)\([^()]*\){AT_LEAST}", "AND|OR")
+    if platform == "datadog":
+        detection = block.get("detection") or {}
+        method = detection.get("method", "threshold")
+        if method == "third_party":
+            return False
+        if method not in {"threshold", "sequence"} or any("sum" in q for q in block.get("queries", [])):
+            return True
+        conditions = [str(c.get("condition", "")) for c in block.get("cases", []) + detection.get("steps", [])]
+        return not all(_joined(c, rf"\b[a-z][a-z0-9_]*{AT_LEAST}", r"&&|\|\||THEN") for c in conditions)
+    return False
+
+
 BASE_KEY = {"google_secops": "events", "harfanglab": "sigma", "sysdig": "exceptions"}
 
 
@@ -736,6 +833,8 @@ def check_workspace(case: dict[str, Any]) -> set[str]:
             if len(set(names)) != len(names):
                 codes.add("exclusion_duplicate")
             entries += [("rule", f"{rule['uuid']}/{platform}", e) for e in own]
+            if any(_names_no_false_positive(rule, e) for e in own):
+                codes.add("exclusion_invalid")
             for entry in own:
                 if isinstance(entry, dict) and set(entry.get("tenants") or []) - set(tenants.get(platform, [])):
                     codes.add("exclusion_unknown_tenant")
@@ -772,8 +871,12 @@ def check_workspace(case: dict[str, Any]) -> set[str]:
                     used = {c["field"] for e in chosen for c in e.get("match", [])}
                     if used - set(catalogue[platform]):
                         codes.add("exclusion_field_unknown")
+                if any(adds_alerts(platform, block, e) for e in chosen):
+                    codes.add("exclusion_adds_alerts")
                 try:
-                    compile_platform(platform, block.get(BASE_KEY.get(platform, "query"), ""), chosen, block.get("part", "query"))
+                    part = block.get("part", "query")
+                    base = block.get("filters", []) if platform == "elastic" and part != "esql" else block.get(BASE_KEY.get(platform, "query"), "")
+                    compile_platform(platform, base, chosen, part)
                 except Refused as refused:
                     codes.add(refused.code)
     return codes
@@ -853,8 +956,28 @@ def request_errors(path: Path) -> list[str]:
     return errors + ([] if doc["request"] == want else [f"requests/{path.name}: request differs, expected:\n{want}"])
 
 
+def form_errors(path: Path) -> list[str]:
+    """Each rule form is taken or refused, and a refusal names text of the rule and advice the spec has."""
+    section = (ROOT / "specs" / "exclusions.md").read_text(encoding="utf-8").split("#### What the finding says")[1]
+    advice = set(re.findall(r"^\| `(\w+)` \|", section.split("\n### ")[0], flags=re.M))
+    errors, used = [], set()
+    for form in yaml.safe_load(path.read_text(encoding="utf-8"))["forms"]:
+        where = f"{path.name}: {form['platform']}: {form['name']}"
+        refused = adds_alerts(form["platform"], form["block"], {"match": [{"field": form["field"], "is": "x"}]})
+        if refused != ("instead" in form):
+            errors.append(f"{where}: is {'refused' if refused else 'taken'}")
+        if "instead" in form:
+            used.add(form["instead"])
+            if form["names"] not in yaml.safe_dump(form["block"], width=10**6).replace("'", ""):
+                errors.append(f"{where}: `names` is not text of the rule")
+    if used != advice:
+        errors.append(f"{path.name}: advice without a form, or a form without advice: {sorted(used ^ advice)}")
+    return errors
+
+
 def check_exclusion_fixtures() -> list[str]:
     errors: list[str] = []
+    errors.extend(form_errors(FIXTURES / "forms.yaml"))
     for platform in sorted(name for name, mode in MODES.items() if mode == "native"):
         requests = sorted((FIXTURES / "requests").glob(f"{platform}-*.json"))
         if not requests:
