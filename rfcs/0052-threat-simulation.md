@@ -19,7 +19,8 @@ query of every rule that claims to detect the procedure, and says which rules wo
 It works from CI, on the default branch, on a schedule that the user sets there. A policy says how old a
 result may be and how long a night may take. opentide picks what is due and attacks different machines at
 the same time. A pull request never starts a simulation. opentide generates a standing exclusion for the test
-machines, on every rule that can take one. Other rules, and the vendor's own detections, can still alert.
+machines, on every rule that can take one. When some rule cannot, a setting says whether the machine is left alone,
+the default, or attacked anyway. The vendor's own detections can always alert.
 
 Four decisions MUST be proved in Verus: when a command may be sent, what the generated exclusions cover, what
 a result says, and what a night leaves out ([section 10](#10-what-must-be-proved)).
@@ -116,6 +117,7 @@ command in any shell above. Any other `{{…}}` is an error.
 owner = "detection-lab"
 timeout = "2m"
 wait = "30m"
+real_alerts = "avoid"
 
 [policy]
 every = "7d"
@@ -155,18 +157,24 @@ reset = "./lab/restore-snapshot.sh win-lab-01"
 | `seen_as` | yes | Every name, address and account that logs use for this machine, and for no other. |
 | `tenants` | yes | `<platform>::<tenant>`: where its logs go. Rules are checked there and nowhere else. Each MUST accept `RELEASE` ([section 8](#8-the-exclusions-of-the-range)). |
 | `reset` | no | A command on the runner that restores the machine. |
-| `may_alert` | no | Default `false`. `true`: simulations on this machine may raise real alerts, on the rules that cannot take its exclusion. |
+| `real_alerts` | no | Overrides the setting of the range for this machine ([section 8](#when-a-rule-cannot-take-it)). |
 
 | Key of `[simulation]` | Default | Description |
 |-----------------------|---------|-------------|
 | `owner` | required | The owner written into the generated exclusions |
 | `timeout` | `2m` | The longest time for one command |
 | `wait` | `30m` | The longest wait for logs, once a run |
+| `real_alerts` | `avoid` | What to do with a machine while a rule that sees it cannot take its exclusion. `avoid`: leave it alone. `allow`: attack it, and accept the real alerts ([section 8](#when-a-rule-cannot-take-it)) |
 
 `opentide simulate identify` fills `seen_as`. It signs in to each machine and writes what the machine itself
 reports: its names, its addresses and the account it is signed in with. It then leaves a
 [marker](#5-when-the-query-runs), finds it in each dataset and reads what that log calls the machine. A value
 found only in a log is printed with its dataset and column, and a person adds it.
+
+- Some platforms compare names letter for letter. When a log writes a name of the machine in other letter case,
+  `identify` adds that spelling too.
+- It also writes `real_alerts = "avoid"` into `[simulation]` when the key is not there, so that the default stands in
+  the file and can be changed in review.
 
 - For every value it writes, `identify` MUST ask each dataset whether records of the last 7 days that name
   another machine carry it too. When one does, or a question got no answer, it MUST NOT write the value, and
@@ -513,16 +521,20 @@ One result for each procedure, rule and tenant. The table says what each means, 
 | `1` | `simulation_incomplete` | No failure, but a `not_proven`, `no_logs`, `unclear`, `did_not_run` or `cannot_check`, or an overdue procedure |
 | `2` | `usage_*` and configuration codes | The run could not start |
 
-Four things MUST NOT change the exit code, because they would be the same every night: `not_covered`,
-`no_commands`, a `cannot_check` with the reason `no_query_check`, and a `not_proven` with the reason `reach`
-(the rule reaches back too far, [section 4](#what-runs-at-the-same-time)).
+Five things MUST NOT change the exit code, because they would be the same every night: `not_covered`,
+`no_commands`, a `cannot_check` with the reason `no_query_check`, a `not_proven` with the reason `reach`
+(the rule reaches back too far, [section 4](#what-runs-at-the-same-time)), and a procedure that is left out for
+`real_alerts`, overdue or not. When that leaves nothing at all to run, the run is `simulation_incomplete`: a job that
+tests nothing is never green.
 
 `opentide --json simulate` prints `command`, `status`, `failure`, `summary` (a count for each result) and:
 
 - `results`: the entries of the record, each with `threat`, `procedure`, `machine`, `ran`, `reason` and `windows`
   (`caught`, `total`);
-- `left_out`: `procedure`, `reason` (`no_room`, `lookback`, `machine_owes`, `dead_logs` or `no_machine`) and
-  `overdue`;
+- `left_out`: `procedure`, `reason` (`no_room`, `lookback`, `machine_owes`, `dead_logs`, `real_alerts` or
+  `no_machine`) and `overdue`. With `real_alerts` also `machines` and `rules`;
+- `may_alert`: for each machine, whether it was `avoided` or `allowed`, and the `rules` that cannot take its exclusion,
+  each with its tenant and the reason;
 - `outside`: what the rules matched on test machines outside a run ([section 9](#9-the-command-ci-and-safety)).
 
 ### 8. The exclusions of the range
@@ -568,8 +580,18 @@ the platform then delivers the alert is not tested.
 - **Where the filter goes.** An entity map names columns of the output, and an exclusion filters the input. The
   condition therefore compiles to the source fields that `copied_from` gives for the column, and only when
   `filter_moves` holds for it, or for both columns of `DOMAIN\name` together ([section 10.5](#105-what-this-needs-from-opentide-mir)). Otherwise, and until
-  `opentide-mir` has both, the filter goes after the output where the platform allows that. Else the rule cannot take
+  `opentide-mir` has both, there are two other places, tried in this order. When neither works, the rule cannot take
   the entry.
+  1. **The log's own column.** RFC 0051's `columns.<name>.entity` says which column of a dataset holds an identifier
+     of the kind. When every source node that the machine's logs can reach has one, the filter stands on each of them.
+     It needs no entity map. The rule then runs as if the machine had sent nothing, so a count over all machines
+     no longer includes it. It MUST NOT be used unless `grows` holds for the query
+     ([section 10.5](#105-what-this-needs-from-opentide-mir)): a rule that looks for something missing, such as a host
+     that stopped sending logs, would otherwise alert on the test machine for ever. This too needs the lowered query.
+  2. **After the output**, where the platform allows that. There a filter can only remove rows.
+- **Letter case.** Exclusions 1.0 compares without case, and refuses a platform that cannot. A `lab` entry MAY be compiled
+  to an exact comparison there, with every spelling that `seen_as` holds. A spelling that is missing excludes too
+  little and never too much, so the worst that follows is an alert from the lab.
 - An entry with `match.entities` applies to every platform of its `conditions.tenants`, which is then required.
   There a tenant is written `<platform>::<tenant>`, because two platforms may have a tenant of one name.
 - `source` gets a third value, `lab`, for the generated file, also in the plan, the JSON output and the language
@@ -596,16 +618,67 @@ exclusion is there. A test tenant for simulations is therefore one that rules ar
 |----------|-----------------|-------------|
 | `sentinel`, `microsoft_defender`, `splunk`, `crowdstrike`, `exabeam`, `google_secops`, `graylog` | yes | yes |
 | `sentinel_one` | yes | estimated |
-| `elastic` | yes, except machine learning rules | yes, except machine learning rules |
-| `datadog` | addresses only | estimated, except learned baselines |
-| `carbon_black_cloud` | numbers only, such as a device id | estimated |
+| `elastic` | yes. Machine learning rules: not yet (1) | yes, except machine learning rules |
+| `datadog` | addresses, and names in an attribute by exact spelling. Names in a tag: unverified | estimated, except learned baselines |
+| `carbon_black_cloud` | by number, such as the device id | estimated |
+| `sysdig` | not yet (2) | no |
 | `harfanglab` | Sigma yes, YARA no | no |
-| `sysdig`, `bitdefender` | no | no |
+| `bitdefender` | no (3) | no |
 
-This follows from the exclusions spec and from what `backtest` supports. None of it was tried on a tenant.
+1. Kibana filters the anomalies of such a rule by its exception lists
+   ([`ml.ts`](https://github.com/elastic/kibana/blob/main/x-pack/solutions/security/plugins/security_solution/server/lib/detection_engine/rule_types/ml/ml.ts)),
+   when the anomaly holds the field. opentide attaches such lists and does not write their items.
+2. Falco's exceptions compare text exactly, and Falco has the field `evt.hostname`
+   ([fields](https://falco.org/docs/reference/rules/supported-fields/)). That a Sysdig agent takes it in an exception is
+   unverified. The lab trial decides.
+3. An exclusion rule in GravityZone acts on every detection rule, and opentide does not manage them.
 
-A range exclusion is also not possible for a rule whose entity map has no host, address or account, for every
-rule on `rule::1.x`, which has no such map, and for the vendor's own detections. Where it is not possible, the logs
+This follows from the exclusions spec, from what `backtest` supports, and from the vendors' public sources. None of it
+was tried on a tenant.
+
+#### When a rule cannot take it
+
+A name in a filter is enough for most rules. These are the cases where it is not:
+
+- the platforms marked "no" or "not yet" above;
+- **a rule on `rule::1.x`**, which has no entity map. Only the log's own column can help it, and no language lowers yet.
+  So until then `avoid` leaves a machine alone while any enabled 1.x rule sees it. At first this will be the most
+  common case, and moving those rules to `rule::2.0` ends it;
+- a rule that names no machine in its output, on logs that name none either, or that a column of RFC 0051 does not
+  describe yet;
+- a log that calls the machine something else, such as a firewall's log that knows only a shared address;
+- the vendor's own detections, which opentide does not deploy.
+
+Of 2,607 public Sentinel rules, 589 (23%) map no host, address or account. By the tables they declare, most
+of them read posture or product data that a test machine never appears in, or logs such as `Syslog` (228 rules) and
+`CommonSecurityLog` (35) that have a host column of their own. So the entity map alone would block far too often, and two rules of this RFC narrow it: the
+filter on the log's own column, once queries lower, and this one:
+
+- **Only rules that see the machine count.** A rule is left out of the question when RFC 0051 answers `no`, for the
+  machine's `asset` and tenant, about every record that the rule reads. Any other answer counts, and so does a machine
+  without an `asset`.
+
+`real_alerts` then decides, for the range or for one machine:
+
+| Value | A machine that some rule sees and cannot leave out |
+|-------|----------------------------------------------------|
+| `avoid` (default) | It is not attacked. Its procedures go to another machine that fits, or are left out with the reason `real_alerts` |
+| `allow` | It is attacked. The rules that may alert are listed before the first command, with the machine, the run's id and its times, so that whoever gets the alert can recognise it |
+
+**It is never silent.** Before the first command, and in `--dry-run`, `--plan`, the report and the issue, opentide MUST say
+which machines are left alone or may alert, the rules that cause it with the reason for each, and the line that would
+change it:
+
+```text
+1 machine is left alone: a rule there cannot take its exception and could raise a real alert.
+  linux-lab-01  sysdig::lab  "Shell in a container"  Sysdig exceptions on host names are not supported yet
+  12 procedures are not tested because of this.
+  To attack it anyway, add to [[machines]] linux-lab-01 in simulation.toml:  real_alerts = "allow"
+```
+
+`validate` says the same in the finding `range_exclusion_unsupported` or `range_exclusion_unreachable`, on the rule, in the
+pull request that adds the rule or the machine. The vendor's own detections do not count for `avoid`, because opentide
+cannot list them. The output says in one line that they can always alert. Where alerts are not wanted at all, the logs
 of the test machines SHOULD go to a test tenant.
 
 **Validation.** `opentide validate` compares the file with what `simulation.toml` gives. `opentide generate
@@ -620,8 +693,8 @@ exclusions`, also part of `opentide generate`, writes it, and the editor offers 
 | `simulation_placeholder` | error | An unknown `{{…}}`, or a value that section 1 does not allow |
 | `range_name_duplicate` | error | Two machines have the same slug |
 | `range_exclusion_stale` | error | The generated file is not what `simulation.toml` gives |
-| `range_exclusion_unsupported` | advisory | The rule's platform cannot take the entry |
-| `range_exclusion_unreachable` | advisory | A rule maps no host, address or account, or its query drops the column |
+| `range_exclusion_unsupported` | advisory | The rule's platform cannot take the entry. The finding names the machines it affects and what `real_alerts` makes of them |
+| `range_exclusion_unreachable` | advisory | A rule that sees a test machine names it neither in its output nor in a column of its logs. The same is said |
 | `simulation_command_syntax` | advisory | The command does not parse in the procedure's shell |
 | `simulation_no_machine` | advisory | No machine fits a procedure that has a `cleanup` |
 | `simulation_reset_missing` | advisory | `cleanup: reset`, and no machine that fits has a `reset` |
@@ -661,9 +734,8 @@ The cron it writes is `17 4 * * *`, and in GitLab the schedule sets `OPENTIDE_SI
 - A command of `setup` or of a step MUST NOT be sent until the applied-exclusions record shows, for every rule and
   tenant that can take it, the range exclusion of each machine touched, by name and with the digest that applies
   today.
-- **Rules that will alert anyway.** Before the first command, a run lists the enabled rules on the machine's tenants
-  that cannot take its exclusion. When there are any, the machine is used only with `may_alert = true`. `--dry-run`
-  prints the same list.
+- **Rules that would alert anyway.** While an enabled rule sees the machine and cannot take its exclusion, the machine is
+  used only with `real_alerts = "allow"` ([section 8](#when-a-rule-cannot-take-it)).
 - When a command times out or the connection breaks, opentide MUST end the process it started, and its children,
   before the cleanup. When it cannot confirm that, only a reset pays the debt, also for `cleanup: none`.
 - The cleanup MUST be tried after a failure and after a timeout. When it fails, the machines are reset. When
@@ -716,7 +788,7 @@ pub open spec fn admissible(c: Case) -> bool {
     &&& !c.from_pull_request
     &&& c.host_key_matches
     &&& c.exclusion_deployed             // on every rule and tenant that can take it
-    &&& (c.all_can_take || c.may_alert)
+    &&& (c.all_can_take || c.alerts_allowed)   // every rule that sees it takes the exclusion, or `real_alerts = "allow"`
 }
 
 pub enum Event {
@@ -928,7 +1000,7 @@ The same `apart` decides during the night whether a unit may start at the real t
 > **A column is called a copy only when every row holds, in it, the value that each event behind the row has in the
 > source column.**
 
-Sections 4 and 8 rest on two facts about a lowered query. RFC 0045 does not have them. Its `lineage` gives everything
+Sections 4 and 8 rest on three facts about a lowered query. RFC 0045 does not have them. Its `lineage` gives everything
 that a column's values and rows depend on, the columns of a filter included, and not whether a value is unchanged.
 They are therefore requirements on `opentide-mir`, in the terms of [specs/mir.md](../specs/mir.md), to be proved there:
 
@@ -939,9 +1011,11 @@ pub struct Copied { source: Name, column: Name }        // `source` as the node 
 pub open spec fn copied_from(m: Module, at: At, column: Name) -> Option<Seq<Copied>>;
 /// Whether a filter that reads `columns` over the rows of `main` can stand on those sources instead.
 pub open spec fn filter_moves(m: Module, columns: Set<Name>) -> bool;
+/// Whether events that are left out can only take alerts away.
+pub open spec fn grows(m: Module) -> bool;
 ```
 
-Both are defined node by node, as `lineage` is. The functions that compute them MUST give what the definitions give, and
+All three are defined node by node, as `lineage` is. The functions that compute them MUST give what the definitions give, and
 the definitions MUST be proved right, for every well-formed `m`, trace `t` and run:
 
 - **`copied_from`.** When it gives a list, then for every admitted `Env`, every row at `at` and every event behind that
@@ -952,6 +1026,11 @@ the definitions MUST be proved right, for every well-formed `m`, trace `t` and r
   `filter` of `p` with that node's own columns in place of `columns`. All of `columns` MUST reach the same nodes. Then for every admitted `Env` of one there is an admitted `Env` of
   the other with the same rows of `main`, and the same stops. It is a filter at those nodes and not fewer events in the
   trace, because another part of the query may read the same source.
+
+- **`grows`.** Let `below` be `m` with a filter over any of its source nodes. Then for every admitted `Env` of `below` there
+  is an admitted `Env` of `m` in which every alert of `below` has an alert of `m`, in the same run, with at least the same
+  events behind it. So no alert is raised only because a machine's logs were left out. Its values, such as a count, may
+  differ.
 
 | Node | `copied_from` | `filter_moves` |
 |------|---------------|----------------|
@@ -971,7 +1050,23 @@ the definitions MUST be proved right, for every well-formed `m`, trace `t` and r
 - To set or drop a column `a` also changes what `a.b` reads. A `keep` list that names `a.b` does not keep the map `a`.
 - The last line is stricter than it has to be. A later version MAY give more there, once the theorem is proved for it.
 
-**What was tried.** Both definitions, and "wide" of section 4, were compared with the reference evaluator of
+`grows` is a yes only when nothing in the query can be met by less:
+
+- There is no `anti` join, `fill`, `path`, `apply`, box, or plan inside a predicate or term.
+- There is no `keep`, `window`, `session`, `scan`, `sequence` or `max_groups`, where a row that goes makes room for
+  another. A `sequence` with a `forbid` step also looks for something missing.
+- An outer join is refused, because a column of its added side can become missing.
+- An aggregate may be tested in one way only: a `count` or `distinct` that is greater than, or at least, a constant, and
+  not inside a `not` or a `negated` test. The trigger of the alert is held to the same. No other test, key or join reads
+  an aggregate.
+- No term or predicate may stop a run.
+- The alert has no `dedup`, `cap`, `suppression`, `consumes` or `guardrails`. With any of them, an alert that is gone no
+  longer holds back a later one, or no longer uses up its events.
+
+Whatever opentide cannot tell is a no, and the filter then goes after the output. This refuses more than it has to. A later
+version MAY accept more, once the theorem is proved for it.
+
+**What was tried.** Both definitions of the table, and "wide" of section 4, were compared with the reference evaluator of
 [specifications#347](https://github.com/opentidehq/specifications/pull/347) on 39,511 generated modules with four traces
 each. None of these claims was wrong:
 
@@ -984,6 +1079,10 @@ Eleven of the conditions were then lifted one at a time, and a wrong claim turne
 in a `keep` list, two columns of one source, a plan named twice, `max_groups` for the filter and for "wide", `keep`,
 `window`, `session`, one pair of `on` for both sides, `missing_key: same`, and a `keep` whose `past` is `fail` or `off`.
 
+`grows` was compared in the same way on modules of its own, with a part of the events filtered out at every source. It said
+yes for 8,194 of 29,816, and no row appeared that the whole trace did not give. Accepting an `anti` join, a `left` join, a
+"less than" test, a `keep` or `max_groups` gave a wrong yes each time.
+
 This is a test and no proof. It used one environment, in which the engine always picks the first row. It did not cover
 terms that stop a run, `hop`, `write`, streaming rules, the alert level, or the nodes of the last line except `join`.
 
@@ -994,7 +1093,7 @@ The proofs take these as given. They are held by tests, by the lab trial and by 
 - that a command is harmless, and that a cleanup which reports success has cleaned up;
 - that a marker's arrival means that earlier events have arrived ([section 5](#5-when-the-query-runs));
 - that `seen_as` and the rule's entity map name the right things;
-- the two facts of section 10.5, until `opentide-mir` proves them. Nothing uses them before that;
+- the three facts of section 10.5, until `opentide-mir` proves them. Nothing uses them before that;
 - that a platform answers a query as its live rule would, and how each vendor compiles an exclusion;
 - SSH, the shells, and time on the test machine, which is only measured;
 - that a process which was ended is gone, and that the lock is taken in one step on every system.
@@ -1004,7 +1103,7 @@ The proofs take these as given. They are held by tests, by the lab trial and by 
 - `specs/simulation.md`: sections 2 to 9 as normative text, with the JSON report and every code.
 - `specs/objects/threat-2.0.md`: section 1, together with RFC 0049. `specs/sharing.md`: what stays home (RFC 0049).
 - `specs/exclusions.md`: 1.1, the amendment of section 8.
-- `specs/mir.md`: `copied_from` and `filter_moves` of section 10.5, with their theorems.
+- `specs/mir.md`: `copied_from`, `filter_moves` and `grows` of section 10.5, with their theorems.
 - `specs/workspace.md`: the job, the generated file and the record. `specs/configuration.md`: `simulation.toml`.
 - `specs/validation.md` and `specs/linting.md`: the codes and their levels.
 - `specs/backtest.md`: leaving out the entries of one source. `specs/contracts.md`: `lab` entries are left out of `prove`.
@@ -1051,6 +1150,11 @@ alerts. Exclusions 1.0 is not in a release yet, and is needed before the first r
   already starts cloud tools, Kubernetes and attack tools.
 - **Tree-sitter for the shells.** Too heavy for a helper.
 
+## Decided
+
+- **`real_alerts`** (24 December 2026). Whether a machine may be attacked while some rule cannot take its exclusion is the
+  user's setting. It has a default, `avoid`, and what it does is always shown.
+
 ## Unresolved questions
 
 1. **The defaults of the policy.** `every = "7d"` and `budget = "3h"`. Position: keep them. In the example of
@@ -1062,9 +1166,9 @@ alerts. Exclusions 1.0 is not in a release yet, and is needed before the first r
 4. **Kinds in `seen_as`.** Whether telling a host from an account by its form is enough. Position: yes, with
    an explicit table by kind if the trial finds a name that is read wrongly.
 5. **The limits** `2m` and `30m`. Position: first guesses, to be set after the trial.
-6. **`may_alert`.** Whether a machine should be refused by default while a rule on its tenants cannot take the
-   exclusion. Position: yes. One Sysdig rule then asks for one line in `simulation.toml`, which says in the open that
-   real alerts may follow.
+6. **Exceptions by exact spelling, and on machine learning rules.** Whether a Sysdig agent takes a host name in an
+   exception, whether Datadog's `host` tag can be compared, and whether opentide should write Elastic's exception items.
+   Position: the lab trial answers the first two. The third waits until somebody needs it.
 7. **The parsers.** Both are young, at version 0.2, and were read but not compiled. `pwsh-parser` asks for
    Rust 1.97, and opentide promises 1.95. Position: try both before the editor support is built. Nothing else
    depends on them.
