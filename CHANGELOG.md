@@ -8,6 +8,18 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 - Erratum: `list_distinct` keeps the first of equal elements, so a, b, a gives a, b. The text did not say, and the reference evaluator kept the last. One fixture.
 - Errata: two SPL examples said what Splunk does not do. `search field!=a` asks that no value is a, not that some value is another; and `search NOT n<5` is `n>=5`, which drops an event without `n`. No meaning changes.
 
+## mir 1.0
+
+- [The alert level](specs/mir.md#the-alert-level): a schedule may be a calendar, a cron or a recurrence, in the new key `times` ([opentidehq/opentide#4523](https://github.com/opentidehq/opentide/issues/4523)). Splunk, Graylog, Datadog and Exabeam rules run by one, and no module could say so. Schema and nine fixtures. A module without the key means what it did.
+
+## deployment-state 1.57, platform-carbon-black-cloud 1.18, platform-sysdig 1.38
+
+- Erratum, Carbon Black Cloud ([opentidehq/opentide#4856](https://github.com/opentidehq/opentide/issues/4856)): the staging cleanup deletes every report that holds the rule's IOC alone. Before, a rename cut off halfway left two reports it could never delete ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md#pull-request-staging)).
+- Erratum, Sysdig ([opentidehq/opentide#4855](https://github.com/opentidehq/opentide/issues/4855)): a pull request that gives a rule its former name back takes it out of the policies the block does not name. Before, the rule went on running in a policy another open pull request had put it in ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#reconcile)).
+- Erratum, Sysdig ([opentidehq/opentide#4855](https://github.com/opentidehq/opentide/issues/4855)), while production has not written its state for a rule yet: a pull request that takes production's rule back goes on recording it, with its policies ([specs/deployment-state.md](specs/deployment-state.md#deploy-decisions)).
+- Erratum, Sysdig ([opentidehq/opentide#4941](https://github.com/opentidehq/opentide/issues/4941)): a pull request that renames a rule again joins the rule it replaces to no policy. Before, production's rule could stay in a policy no state named, and run on after it was disabled ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#lifecycle)).
+- Erratum, Sysdig ([opentidehq/opentide#4836](https://github.com/opentidehq/opentide/issues/4836)): production takes its merged tuning again when its earlier job was stopped and another open pull request has renamed the tuning since. Before, it failed `sysdig_rule_name_taken` ([specs/deployment-state.md](specs/deployment-state.md#inflight-id-record)).
+
 ## platform-elastic 1.12
 
 - [Prebuilt rules](specs/platforms/elastic-1.0.md#deploy) ([opentidehq/opentide#4803](https://github.com/opentidehq/opentide/issues/4803)): when Kibana answers a rule's `immutable` or `rule_source` in a form that does not read, deploy no longer takes the rule for the tenant's own. It fails the rule with `get_elastic_rule_failed` and changes nothing, and `retire-staging` keeps the copy for the next run. No Kibana version is known to answer so. Nothing to do.
