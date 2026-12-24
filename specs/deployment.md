@@ -1,6 +1,6 @@
 ---
 spec: deployment
-version: "1.25"
+version: "1.26"
 schema_id: null
 status: normative
 supersedes: null
@@ -120,7 +120,7 @@ The code is the run's, one cause or none. `authentication_failed` and `tenant_un
 A **retirable rule** is a rule that `opentide deploy` deployed earlier, whose object file is gone, and whose `metadata.uuid` no object file in the workspace still holds. A moved or renamed file is not retirable. A deploy finds retirable rules only from two kinds of evidence:
 
 1. **Orphan binding.** On a platform that keeps vendor ids in [deployment state](deployment-state.md), each `platforms.<platform>.<tenant>` entry of a shard whose rule is not in the object registry. A change-detection run reads the shards of the rule files its diff deleted; an `--all` run reads every shard. A binding for a tenant that is no longer configured is not retired: it is kept, and the run warns.
-2. **Deleted rule file.** On a platform that keeps no ids (Microsoft Defender, Sentinel, Splunk, Elastic, Carbon Black Cloud, and HarfangLab Sigma rules), a rule file deleted in a change-detection run's diff, read as the diff's base commit held it. Each platform block whose status maps to `PREVIEW`, `RELEASE`, `UNIVERSAL` or `DISABLEMENT` is retirable on the configured tenants that status reached. A block whose status maps to `DELETION` or `INERT` is not. An `--all` run cannot find these rules: there is no shard.
+2. **Deleted rule file.** On a platform that keeps no ids (Microsoft Defender, Sentinel, Splunk, Elastic, Carbon Black Cloud, and HarfangLab Sigma rules), a rule file deleted in a change-detection run's diff, read as the diff's base commit held it. Each platform block whose status maps to `PREVIEW`, `RELEASE`, `UNIVERSAL` or `DISABLEMENT` is retirable on the configured tenants that status reaches and, when `[promotion]` moves that status to one of those strategies, on the tenants the promoted status reaches: the production run deploys the rule under it and writes it to the file last, so a run that failed leaves the rule on production and the file as it was ([opentidehq/opentide#4709](https://github.com/opentidehq/opentide/issues/4709)). A block whose status maps to `DELETION` or `INERT` is not. An `--all` run cannot find these rules: there is no shard.
 
 **Without `--prune`** (every strategy, dry run or not): nothing is sent and deployment state is unchanged. The run adds a warning naming the retirable rules and, in `--json`, a top-level `retirable` array with one entry per rule and tenant (`platform`, `tenant`, `uuid`, `name`, `status`, `action: "delete"`, and `unsupported` with a reason where the platform cannot retire it). The exit code is unchanged.
 
@@ -305,3 +305,4 @@ Default rule status in fixtures: `STAGING` — see [fixtures/valid/rule-1.0.yaml
 | 1.23 | 2026-12-23 | Erratum, [in a run that cannot persist state](#in-a-run-that-cannot-persist-state) ([opentidehq/opentide#4606](https://github.com/opentidehq/opentide/issues/4606)): what such a run keeps on a tenant that accepts `RELEASE` it keeps on every tenant of the same backend ([deployment-state](deployment-state.md#tenants-of-one-backend) 1.45). |
 | 1.24 | 2026-12-24 | Erratum, [deploy verification](#deploy-verification) ([opentidehq/opentide#4647](https://github.com/opentidehq/opentide/issues/4647)): a pull or merge request run reads a rule back by the id its inflight id record binds. Reading the shard alone, it reported every new rule of a platform that keeps ids `unreadable`. |
 | 1.25 | 2026-12-24 | Erratum, [in a run that cannot persist state](#in-a-run-that-cannot-persist-state) ([opentidehq/opentide#4694](https://github.com/opentidehq/opentide/issues/4694)): on a `PREVIEW`-only tenant a merged change does not hold a later change's Splunk rename back ([splunk-1.0](platforms/splunk-1.0.md#pull-request-staging) 1.13). |
+| 1.26 | 2026-12-24 | Erratum, [retiring deleted rules](#retiring-deleted-rules) ([opentidehq/opentide#4709](https://github.com/opentidehq/opentide/issues/4709)): on a platform that keeps no ids a deleted rule is also retired on the tenants its promoted status reaches. Before, one whose production run had failed stayed enabled on production. |
