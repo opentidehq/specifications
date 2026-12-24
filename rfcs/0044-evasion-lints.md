@@ -940,6 +940,9 @@ Nothing ran on a tenant.
 | `!=` drops events without the field (ES\|QL) | 43 | 4 of 20 | not run | | no lint |
 | Exact letter case on Windows | 27 | 4 of 20 | not run | | no lint |
 
+- The five rows without a lint are kept here with their results so that they can come back. Each is measured
+  again once queries lower, because lineage, a schema that says which fields can be missing, and the source's
+  system may remove the wrong findings. A note that then passes the bar of section 7 is added.
 - The unseen queries are 2,546 Sentinel rules and 1,382 hunting queries by four other authors. 160 more did
   not parse. No lint was changed to fit them, except where section 4 says what the reading taught.
 - A missing twin or job member, from the lists, was worth it in 31 of 40 and 29 of 40 on the four rule sets
