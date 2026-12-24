@@ -2,6 +2,11 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## mir 1.0
+
+- [Columns by pattern](specs/mir.md#columns-by-pattern): a `map` may say which columns stay or go by pattern, in the new keys `keep_like` and `drop_like`, for ES|QL's `KEEP event.*`, KQL's `project-away x*` and SPL's `fields x*` ([opentidehq/opentide#4520](https://github.com/opentidehq/opentide/issues/4520)). Before, such a stage had to be a box, which hid where every later column came from. Schema, reference evaluator and five fixtures. A module without the keys means what it did.
+- Reference evaluator: a list of one value that a function gives is now that value in a test and in a scalar function, as [Values](specs/mir.md#values) says and the formal definition has it. Before, only a field's was. One fixture.
+
 ## deployment-state 1.56, platform-harfanglab 1.47, platform-carbon-black-cloud 1.17
 
 - Errata, HarfangLab ([opentidehq/opentide#4851](https://github.com/opentidehq/opentide/issues/4851), [opentidehq/opentide#4852](https://github.com/opentidehq/opentide/issues/4852)): when a pull request turns a rule from `sigma` to `yara`, the inflight id record keeps the Sigma rule's address under `duplicates`, so the staging cleanup deletes that rule. Before, nothing named it, and it ran on staging after the pull request closed. A rule turned from `yara` to `sigma` and back takes its own file back, where every deploy failed on the file's name ([specs/deployment-state.md](specs/deployment-state.md#inflight-id-record), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-files)). Nothing to do. A Sigma rule an earlier version left on staging is deleted by hand.
@@ -17,6 +22,7 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 ## platform-elastic 1.11
 
 - [Type changes](specs/platforms/elastic-1.0.md#deploy) ([opentidehq/opentide#4756](https://github.com/opentidehq/opentide/issues/4756)): a pull request that changes an Elastic rule's `type` no longer deletes and recreates production's rule. Deploy sends nothing for it, says that the change is held and why, and the production run makes it after the merge. Other updates of production's rule from a pull request are sent as before. On a single tenant, a new type therefore runs only after the merge.
+
 ## validation 1.60
 
 - The warning `harfanglab_unknown_setting` joins the platform advisories ([Platform advisories](specs/validation.md#platform-advisories)).
