@@ -2,9 +2,9 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
-## deployment-state 1.48
+## deployment-state 1.48, platform-sentinel-one 1.10, platform-crowdstrike 1.8, platform-graylog 1.11, platform-datadog 1.8, platform-bitdefender 1.10, platform-exabeam 1.6, platform-google-secops 1.11, platform-harfanglab 1.39
 
-- Erratum ([opentidehq/opentide#4678](https://github.com/opentidehq/opentide/issues/4678)): when a pull request created again a rule someone deleted on the tenant by hand, and closed without merging, the staging cleanup lists that copy under the record's `duplicates` on every platform that keeps ids, and the next cleanup deletes it unless production adopted it. Before, only Sysdig's was listed, and the others were forgotten ([specs/deployment-state.md](specs/deployment-state.md#the-release-tenant-guard)).
+- Erratum ([opentidehq/opentide#4678](https://github.com/opentidehq/opentide/issues/4678)): when a pull request created again a rule someone deleted on the tenant by hand, and closed without merging, the staging cleanup deletes that copy, since the shard binds another id. Before, it was left as production's and forgotten ([specs/deployment-state.md](specs/deployment-state.md#the-release-tenant-guard)).
 
 ## deployment-state 1.47, deployment 1.24, platform-splunk 1.12
 
