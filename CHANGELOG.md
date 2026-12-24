@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## platform-wiz 1.0 (draft)
+
+- New draft, [RFC 0038](rfcs/0038-wiz-defend-platform.md) ([#396](https://github.com/opentidehq/specifications/issues/396)): Wiz Defend threat detection rules as the platform `wiz` (`platform::wiz::1.0`), event rules written in Wiz's own filter tree and runtime sensor rules, with pull-request staging by the tag `opentide_uuid`. Nothing in it has been sent to a Wiz tenant yet, and nothing in opentide changes until the RFC is accepted.
+
 ## platform-rapid7 0.1, language-leql 0.1 (drafts)
 
 - New draft specs ([RFC 0037](rfcs/0037-rapid7-siem-leql.md), [opentidehq/specifications#395](https://github.com/opentidehq/specifications/issues/395)): the platform `rapid7`, custom detection rules of Rapid7 SIEM ([specs/platforms/rapid7-1.0.md](specs/platforms/rapid7-1.0.md)), and the language LEQL ([specs/languages/leql-1.0.md](specs/languages/leql-1.0.md)), with fixtures and request goldens derived from Rapid7's OpenAPI. Not normative until the RFC is accepted. Nothing to do.
