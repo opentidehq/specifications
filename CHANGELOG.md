@@ -2,6 +2,14 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## validation 1.55
+
+- [Language diagnostics](specs/validation.md#language-diagnostics) lists the two Sigma codes that platform-harfanglab 1.40 makes errors among the errors too.
+
+## platform-harfanglab 1.40, language-sigma 1.14
+
+- Under the `harfanglab` dialect, `sigma_unknown_logsource` and `sigma_unknown_field` are errors where a HarfangLab 6.3.25 tenant was recorded refusing the name, and stay warnings where that is not known ([opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#unknown-log-sources-and-fields)).
+
 ## platform-sentinel 1.9
 
 - [Limits](specs/platforms/sentinel-1.0.md#limits): static validation refuses a Sentinel block past a limit Microsoft documents, 10 entity mappings, three identifiers in one mapping (`sentinel_entity_mapping_limit`) or 20 custom details (`sentinel_custom_details_limit`) ([opentidehq/opentide#4693](https://github.com/opentidehq/opentide/issues/4693)). Schema id unchanged.
