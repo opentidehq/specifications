@@ -11,9 +11,13 @@ Rules in the `platform::splunk::2.0` format ran on Splunk 9.4.18 and 10.9.0.3 ([
 - New: `schedule.index_earliest` and `schedule.index_latest`; a percentage as the threshold of `drops by` and `rises by`; `notable._entities`, the entity of a finding, and a `risk_message` for each risk object, from Splunk's published content schema ([structured parameters](specs/platforms/splunk-2.0.md#structured-parameters)); how [tokens](specs/platforms/splunk-2.0.md#tokens) are filled, and nine advisories.
 - A backtest of a block with an index time window reads inside both windows ([specs/backtest.md](specs/backtest.md)).
 
-## validation 1.56
+## validation 1.57
 
 - [Fixture checker](specs/validation.md): it applies `splunk_trigger_missing`, `splunk_throttle_fields_missing`, `splunk_continuous_forced` and `splunk_rss_name` to a `platform::splunk::2.0` block, with four invalid fixtures ([opentidehq/opentide#4540](https://github.com/opentidehq/opentide/issues/4540)).
+
+## versioning 1.5
+
+- [Platform block revisions](specs/versioning.md#platform-block-revisions): a platform's block is corrected in place, and only a redesign gets a new major revision. This is what every platform spec already did; nothing changes for a user.
 
 ## platform-harfanglab 1.42
 
@@ -21,9 +25,25 @@ Rules in the `platform::splunk::2.0` format ran on Splunk 9.4.18 and 10.9.0.3 ([
 
 ## governance
 
+- Agents that change a spec follow one skill, [change-spec](.agents/skills/change-spec/SKILL.md), which first decides between a spec update and an RFC. Claude Code now reads the agent guide and the skills here (`CLAUDE.md`, `.claude/skills`); before, it read neither.
+- A draft RFC says in an **Extends** line what is new, and CI refuses one whose only home is a spec that already exists. CI also checks that a spec's version is the same in its frontmatter, its History, [SPECS.md](SPECS.md) and this file.
+- A new family of checks can be an RFC, as [RFC 0044](rfcs/0044-evasion-lints.md) is beside [RFC 0048](rfcs/0048-linting.md). One more check is a spec update. A spec update needs no issue of its own.
 - An RFC is for a change that extends or changes the framework. A change that makes an existing spec more correct, complete or sound is a spec update, even when it is breaking ([When a change needs an RFC](GOVERNANCE.md#when-a-change-needs-an-rfc)). Before, any non-trivial or breaking change asked for one.
 - [RFC 0042](rfcs/0042-harfanglab-sources-and-yara-ids.md) and [RFC 0043](rfcs/0043-harfanglab-rule-block-corrections.md) were spec updates to HarfangLab. They are `superseded` by [platform-harfanglab](specs/platforms/harfanglab-1.0.md), which has their text. No requirement changes.
 - The RFC index lists [RFC 0041](rfcs/0041-pull-request-staging.md) as accepted, as the RFC itself says.
+
+## validation 1.56
+
+- New code `exclusion_adds_alerts` ([specs/validation.md](specs/validation.md#exclusions)).
+
+## exclusions 1.2
+
+- Exclusions say whether a platform filters rows or events, and `exclusion_adds_alerts` refuses an entry unless the form of the rule shows that it can only remove alerts. Its message names the entry, the text of the rule that makes it unsafe, what would go wrong and what to do instead, in the command line and the language server. The optional key `false_positive` names the false positive an entry is for ([specs/exclusions.md](specs/exclusions.md#what-an-exclusion-reaches)).
+
+## contracts 1.0, mir 1.0
+
+- Contracts are proved with every tenant's exclusions applied, those of `exclusions.toml` included, for every set of entries the calendar will leave: an exclusion loses nothing it does not cover, adds nothing and silences nothing (`exclusion_breaks_contract`, `exclusion_silences_rule`). A tenant whose entry hides what the contract would catch reads `proved outside NAME` ([specs/contracts.md](specs/contracts.md#exclusions-and-the-proof), [RFC 0040](rfcs/0040-query-contracts.md), amended). RFC 0052 (draft) follows.
+- The MIR lowers the rule with its exclusions, and names the entry in `via`, with two fixtures ([specs/mir.md](specs/mir.md#lowering)).
 
 ## mir 1.0
 
@@ -49,7 +69,7 @@ Rules in the `platform::splunk::2.0` format ran on Splunk 9.4.18 and 10.9.0.3 ([
 
 - Erratum ([opentidehq/opentide#4687](https://github.com/opentidehq/opentide/issues/4687)): a backtest replays the schedule, the read span and the alert model of the request the deploy sends: a Splunk 1.0 `frequency` as its cron, with the block's `advanced` keys applied ([specs/backtest.md](specs/backtest.md#platforms)).
 
-## deployment 1.26, splunk 1.14
+## deployment 1.26, platform-splunk 1.14
 
 - Erratum ([opentidehq/opentide#4709](https://github.com/opentidehq/opentide/issues/4709)): `--prune` retires a deleted rule on the tenants of its promoted status too, where a failed production run may have left it ([specs/deployment.md](specs/deployment.md#retiring-deleted-rules)). A Splunk delete never removes a saved search that carries another rule's marker ([specs/platforms/splunk-1.0.md](specs/platforms/splunk-1.0.md#deploy)).
 

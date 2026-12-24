@@ -5,6 +5,7 @@
 - **Author:** opentide maintainers
 - **Status:** draft
 - **Created:** 2026-12-23
+- **Extends:** question 1, adds `specs/simulation.md`
 - **Spec:** on acceptance: `specs/simulation.md` (new), and the files of [section 11](#11-affected-files-on-acceptance)
 - **Issue:** [specifications#334](https://github.com/opentidehq/specifications/issues/334)
 - **Depends on:** [RFC 0049](0049-threat-model-2.0.md) (`threat::2.0`, procedures), [RFC 0050](0050-objective-model-2.0.md) (approaches, the entity map, what a rule claims) and [RFC 0051](0051-visibility-2.0.md) (datasets, assets, `delay`), all drafts, [RFC 0045](0045-detection-mir.md) (the lowered query) and [RFC 0025](0025-exclusions-on-every-platform.md) (exclusions). This RFC cannot be accepted before the first three.
@@ -563,7 +564,7 @@ an `IP`. A text with `@` or `\`, or one that starts with `arn:`, is an `Account`
 range. It is read-only. `opentide drift` covers that the deployed rule is switched on and unchanged. Whether
 the platform then delivers the alert is not tested.
 
-**Amendment to [exclusions](../specs/exclusions.md) 1.0**, which becomes 1.1
+**Amendment to [exclusions](../specs/exclusions.md)**, in its next version
 ([opentide#4470](https://github.com/opentidehq/opentide/issues/4470)):
 
 - `match.entities` is a list of conditions whose `field` is replaced by `entity`, a kind of RFC 0050. It takes
@@ -607,8 +608,13 @@ the platform then delivers the alert is not tested.
   a `lab` entry does not count toward `max_changed_rules`, because the first machine of a tenant touches every
   rule there. The deploy prints how many there were. A rule with a `lab` entry and any other change still counts,
   and a test MUST hold that.
-- `opentide backtest` can leave out the entries of one source. `opentide prove` (RFC 0040) and unit tests
-  (RFC 0046) leave out `lab` entries, as the query that CI runs does.
+- `opentide backtest` can leave out the entries of one source. Unit tests (RFC 0046)
+  leave out `lab` entries, as the query that CI runs does. `opentide prove` (RFC 0040) does not: a `lab` entry is deployed for
+  good, so the proof holds it to what it covers like any entry of a file
+  ([contracts](../specs/contracts.md#exclusions-and-the-proof)). A verdict that only `lab` entries narrow reads `proved outside range`, and needs no approval.
+- A rule that alerts on something missing, too few or new refuses an entry that could add alerts
+  (`exclusion_adds_alerts`), a `lab` entry too. Generation MUST leave such a rule out of the entry rather than
+  stop its deploy, and MUST list it: that rule can alert on the range.
 
 **Every tenant of a machine MUST accept `RELEASE`**, else `validate` reports `simulation_tenant_not_recorded`. On a
 tenant that takes only `PREVIEW` no applied-exclusions record is kept, so opentide could never know that the
@@ -1102,11 +1108,11 @@ The proofs take these as given. They are held by tests, by the lab trial and by 
 
 - `specs/simulation.md`: sections 2 to 9 as normative text, with the JSON report and every code.
 - `specs/objects/threat-2.0.md`: section 1, together with RFC 0049. `specs/sharing.md`: what stays home (RFC 0049).
-- `specs/exclusions.md`: 1.1, the amendment of section 8.
+- `specs/exclusions.md`: its next version, the amendment of section 8.
 - `specs/mir.md`: `copied_from`, `filter_moves` and `grows` of section 10.5, with their theorems.
 - `specs/workspace.md`: the job, the generated file and the record. `specs/configuration.md`: `simulation.toml`.
 - `specs/validation.md` and `specs/linting.md`: the codes and their levels.
-- `specs/backtest.md`: leaving out the entries of one source. `specs/contracts.md`: `lab` entries are left out of `prove`.
+- `specs/backtest.md`: leaving out the entries of one source. `specs/contracts.md`: a verdict that only `lab` entries narrow.
 - `schemas/`: `simulation.config.1.0`, `simulation.state.1.0`, `exclusions.state.1.1` and `exclusions.policy.1.1`.
 - `fixtures/`: machines files with the exclusions they give, and facts with the result they give.
 

@@ -5,6 +5,7 @@
 - **Author:** opentide maintainers
 - **Status:** draft
 - **Created:** 2026-12-23
+- **Extends:** question 1, adds `specs/evasion.md`
 - **Spec:** on acceptance: `specs/evasion.md` (new) and `specs/validation.md`
 - **Related:** [RFC 0045](0045-detection-mir.md) (the detection MIR, which every lint here reads), [RFC 0040](0040-query-contracts.md) (contracts, the prover, and three of the codes used here)
 

@@ -1,0 +1,29 @@
+# An entry of the file is held to the same: this rule alerts when fewer than one heartbeat comes.
+codes: [exclusion_adds_alerts]
+today: 2026-12-23
+tenants:
+  elastic: [contoso]
+  sentinel: [contoso]
+  google_secops: [contoso]
+rules:
+  - uuid: 00000000-0000-4000-8003-000000000010
+    configurations:
+      sentinel:
+        flags: [heartbeat]
+        query: Heartbeat | where Category == "Direct Agent"
+        trigger:
+          operator: LessThan
+          threshold: 1
+exclusions_toml: |
+  [[exclusions]]
+  name = "retired-servers"
+  reason = "Servers being retired."
+  owner = "soc"
+  expires = 2027-03-31
+
+  [exclusions.conditions]
+  flags = ["heartbeat"]
+
+  [[exclusions.match.sentinel]]
+  field = "Computer"
+  starts_with = "old-"

@@ -5,7 +5,7 @@ description: Write or review an opentide RFC that adds a detection platform or r
 
 # Platform RFC
 
-**First:** a fix or an addition to an existing platform spec is a [spec update](../../../GOVERNANCE.md#when-a-change-needs-an-rfc), not an RFC, even when it is breaking.
+**First, [change-spec](../change-spec/SKILL.md) step 1:** a fix or an addition to an existing platform spec is a [spec update](../../../GOVERNANCE.md#when-a-change-needs-an-rfc), not an RFC, even when it is breaking.
 
 An RFC that adds or replaces a platform is read by people who will never open the vendor docs or the opentide code: detection engineers writing the block, reviewers deciding the design, and implementers building the deployer. It MUST let each of them work from the RFC alone. A platform RFC that only links to its spec is not ready.
 
@@ -15,7 +15,7 @@ This skill is the bar. It was built from the RFCs that set it: [0007 Elastic](..
 
 RFC 0021 first landed as a thin platform RFC: decisions and code lists, with the YAML, the request, and the lifecycle left to the spec. It got through because:
 
-- the [template](../../../rfcs/0000-template.md) and [publish-rfc](../publish-rfc/SKILL.md) listed only the six generic sections, with nothing about platforms;
+- the [template](../../../rfcs/0000-template.md) and publish-rfc listed only the six generic sections, with nothing about platforms;
 - the bar lived only in earlier RFCs, which a writer had to know to read;
 - "the spec holds the normative text" was read as "the RFC may link instead of showing";
 - no test looked at an RFC's content.
@@ -34,7 +34,7 @@ The checklist below fixes the first three, and `scripts/test_rfc_platform_checkl
 
 ### Header
 
-- [ ] `- **Type:** platform`
+- [ ] `- **Type:** platform`, and the `- **Extends:**` line of [publish-rfc](../publish-rfc/SKILL.md)
 - [ ] `- **Status:**`, `- **Created:**`, `- **Accepted:**` with the normative spec paths and their versions
 - [ ] `- **Issue:**` (a GitHub spec-change issue, never Linear)
 - [ ] `- **Related:**` earlier RFCs it reuses or supersedes

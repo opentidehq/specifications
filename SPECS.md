@@ -9,7 +9,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 
 | Spec | Version | Schema ID | Status | Path |
 |------|---------|-----------|--------|------|
-| Versioning | 1.4 | — | normative | [specs/versioning.md](specs/versioning.md) |
+| Versioning | 1.5 | — | normative | [specs/versioning.md](specs/versioning.md) |
 | Metadata | 1.4 | — | normative | [specs/metadata.md](specs/metadata.md) |
 | Threat object | 1.0 | `threat::1.0` | normative | [specs/objects/threat-1.0.md](specs/objects/threat-1.0.md) |
 | Threat object | 1.1 | `threat::1.1` | normative | [specs/objects/threat-1.1.md](specs/objects/threat-1.1.md) |
@@ -35,7 +35,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Deployment state | 1.49 | `deployment.state::1.0` | normative | [specs/deployment-state.md](specs/deployment-state.md) |
 | Drift detection | 1.24 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |
 | Backtesting and alert budgets | 1.16 | `backtest.policy::1.0` | normative | [specs/backtest.md](specs/backtest.md) |
-| Exclusions | 1.0 | `exclusions.policy::1.0` | normative | [specs/exclusions.md](specs/exclusions.md) |
+| Exclusions | 1.2 | `exclusions.policy::1.0` | normative | [specs/exclusions.md](specs/exclusions.md) |
 | Applied exclusions state | 1.0 | `exclusions.state::1.0` | normative | [specs/exclusions.md](specs/exclusions.md#the-record) |
 | Linting | 1.0 | `lint.policy::1.0` | draft | [specs/linting.md](specs/linting.md) |
 | Detection MIR | 1.0 | `mir::1.0` | normative | [specs/mir.md](specs/mir.md) |
@@ -67,7 +67,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Datadog search syntax | 1.1 | — | normative | [specs/languages/datadog-1.0.md](specs/languages/datadog-1.0.md) |
 | S1QL language (queryLang 2.0) | 1.5 | — | normative | [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) |
 | Sigma language | 1.14 | — | normative | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |
-| Validation | 1.56 | — | normative | [specs/validation.md](specs/validation.md) |
+| Validation | 1.57 | — | normative | [specs/validation.md](specs/validation.md) |
 | Sharing | 1.5 | — | normative | [specs/sharing.md](specs/sharing.md) |
 | MISP connector | 1.0 | `sharing::misp::1.0` | normative | [specs/sharing/misp-1.0.md](specs/sharing/misp-1.0.md) |
 
