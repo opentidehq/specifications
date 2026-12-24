@@ -649,12 +649,13 @@ class Run:
         if name == "list_concat":
             return [v for a in args if a is not MISSING for v in listed(a)]
         if name in ("least", "greatest"):
-            args = [a for a in args if a is not MISSING]
+            args = [one_value(a) for a in args if a is not MISSING]
             return MISSING if not args or any(isinstance(a, list) for a in args) else (min if name == "least" else max)(args, key=key)
         if name == "concat" and "missing" in term and term["missing"] != "spread":
             args = [term["missing"] if a is MISSING else a for a in args]
         if any(a is MISSING for a in args):
             return MISSING
+        args = args if name in ANY_VALUE else [one_value(a) for a in args]
         if name not in ANY_VALUE and any(isinstance(a, list) for a in args) and not (name == "cast" and term["to"] == "list"):
             if term.get("lists") != "each" or any(isinstance(a, list) for a in args[1:]):
                 return MISSING
@@ -946,8 +947,8 @@ class Run:
 
     def test(self, p: dict, scope: Scope) -> bool | None:
         """A comparison; ``None`` inside means undecided."""
-        tested = self.term(p["test"], scope)
-        values = self.compared([self.term(v, scope) for v in p["values"]], self.option(p.get("elements"), "any"))
+        tested = one_value(self.term(p["test"], scope))
+        values = self.compared([one_value(self.term(v, scope)) for v in p["values"]], self.option(p.get("elements"), "any"))
         if tested is MISSING and "both_missing" in p and any(v is MISSING for v in values):
             return truth(self.option(p["both_missing"]))
         match = kleene_any if self.option(p.get("match"), "any") == "any" else kleene_all
