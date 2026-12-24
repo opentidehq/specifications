@@ -2,6 +2,12 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## deployment-state 1.53, deployment 1.30, platform-sysdig 1.36
+
+- Errata, Sysdig ([opentidehq/opentide#4780](https://github.com/opentidehq/opentide/issues/4780), [opentidehq/opentide#4781](https://github.com/opentidehq/opentide/issues/4781), [opentidehq/opentide#4783](https://github.com/opentidehq/opentide/issues/4783)): deploy takes a rule out of every policy an earlier run put it in, also one a closed pull request joined it to, or one it had no answer about. Before, a disabled rule could go on running. The inflight id record has a new optional section, `joined`, for the policies a pull request adds to production's rule ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#reconcile)).
+- Errata, Sysdig ([opentidehq/opentide#4782](https://github.com/opentidehq/opentide/issues/4782), [opentidehq/opentide#4784](https://github.com/opentidehq/opentide/issues/4784), [opentidehq/opentide#4785](https://github.com/opentidehq/opentide/issues/4785)): a merged pull request no longer holds back the next rename, a pull request creates a tuning once when production's rule is gone, and it can give a rule its former name again before the staging cleanup has run ([specs/deployment-state.md](specs/deployment-state.md#inflight-id-record)).
+- Errata ([opentidehq/opentide#4773](https://github.com/opentidehq/opentide/issues/4773), [opentidehq/opentide#4794](https://github.com/opentidehq/opentide/issues/4794)): the staging cleanup deletes a closed pull request's copy of a rule the default branch disables, and deleting a rule's file leaves the copy another open pull request staged ([specs/deployment.md](specs/deployment.md#retiring-deleted-rules)).
+
 ## deployment-state 1.52, platform-datadog 1.10, platform-crowdstrike 1.10, platform-harfanglab 1.44
 
 - Erratum, [the end of a listing](specs/deployment-state.md#pull-request-staging) ([opentidehq/opentide#4792](https://github.com/opentidehq/opentide/issues/4792)): deploy counts each listed rule once by its id, against the largest total any page gave. Before, a rule deleted while Datadog, CrowdStrike or HarfangLab was being listed could hide another one, and deploy created that rule a second time. Such a lookup now fails with `<platform>_rule_lookup_failed`, and the next run settles it. On Datadog, a listed rule with no id, or with tags that are not a list, fails the lookup too. Nothing to do.

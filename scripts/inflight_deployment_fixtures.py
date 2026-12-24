@@ -46,6 +46,10 @@ EXPECTED_INVALID_RECORDS = {
     "derived-duplicates-unsorted.json": (_DERIVED_NAME, "deployment_state_shape"),
     "derived-duplicates-bound.json": (_DERIVED_NAME, "deployment_state_shape"),
     "derived-displaced.json": (_DERIVED_NAME, "deployment_state_shape"),
+    "empty-joined.json": (_VALID_NAME, "deployment_state_shape"),
+    "joined-no-policy.json": (_VALID_NAME, "deployment_state_shape"),
+    "joined-other-platform.json": (_VALID_NAME, "deployment_state_shape"),
+    "unsorted-joined.json": (_VALID_NAME, "deployment_state_shape"),
 }
 
 
@@ -136,7 +140,7 @@ def record_codes(filename: str, text: str, schema: dict | None = None) -> list[s
             codes.append("deployment_state_uuid_mismatch")
         probe["object_uuid"] = canonical
 
-    for section in ("platforms", "changes", "displaced", "duplicates"):
+    for section in ("platforms", "changes", "displaced", "duplicates", "joined"):
         value = doc.get(section)
         if isinstance(value, dict):
             unsupported = [key for key in value if key not in RECORD_PLATFORMS]
@@ -151,7 +155,7 @@ def record_codes(filename: str, text: str, schema: dict | None = None) -> list[s
         shape = True
     if not _changes_in_order(probe.get("changes")):
         shape = True
-    if not (_duplicates_in_order(probe.get("duplicates")) and _duplicates_in_order(probe.get("displaced"))):
+    if not all(_duplicates_in_order(probe.get(name)) for name in ("displaced", "duplicates", "joined")):
         shape = True
     if not _derived_duplicates_not_bound(probe):
         shape = True
@@ -166,8 +170,8 @@ def writer_problems(text: str) -> list[str]:
     problems: list[str] = []
     if render(doc) != text:
         problems.append("not in canonical form (sorted keys, two-space indent, one trailing newline)")
-    if not (doc.get("platforms") or doc.get("displaced") or doc.get("duplicates")):
-        problems.append("a record with no binding, displaced or duplicate must be deleted, not written")
+    if not (doc.get("platforms") or doc.get("displaced") or doc.get("duplicates") or doc.get("joined")):
+        problems.append("a record with no binding, displaced, duplicate or joined entry must be deleted, not written")
     elif any(not tenants for tenants in (doc.get("platforms") or {}).values()):
         problems.append("an empty platform map must be removed")
     return problems

@@ -153,7 +153,7 @@ class InflightRecordReaderTests(unittest.TestCase):
         self.assertEqual(record_codes(NAME, "[]"), ["deployment_state_shape"])
 
     def test_writer_deletes_an_empty_record(self) -> None:
-        self.assertIn("a record with no binding, displaced or duplicate must be deleted, not written", writer_problems(render(_record({}, {}))))
+        self.assertIn("a record with no binding, displaced, duplicate or joined entry must be deleted, not written", writer_problems(render(_record({}, {}))))
 
     def test_a_record_may_hold_only_displaced_or_duplicates(self) -> None:
         """1.23: after a fold moves the last binding into the shard, the record keeps its displaced ids."""
