@@ -60,6 +60,11 @@ Rules in the `platform::splunk::2.0` format ran on Splunk 9.4.18 and 10.9.0.3 ([
 - Errata, found by proving what an alert depends on: what the **alert's own terms** do when they fail. One that fails in `consumes`, `dedup`, `suppression` or `cap` fails the run. One that fails in `payload` is `missing`, because what an alert shows does not decide whether it is raised, which is what `decides` promises; the reference script failed the run there. One that `on_failure: drop` stops is `missing` and the alert stays, because there is no row to drop. A later run compares with what an earlier alert's terms gave then, so a key that holds the day of the run tells two days apart. Three fixtures hold what one run can show.
 - Errata: how a **`real` reads as text**. The MIR spec said the shortest decimal form, but not where an exponent starts, and the reference script followed Python (`1e+16`, `1e-05`). It is now the canonical form's writing without a trailing `.0`, and a zero is `0` whatever its sign. One fixture.
 
+## deployment 1.27
+
+- Erratum ([opentidehq/opentide#4719](https://github.com/opentidehq/opentide/issues/4719)): `--prune` also retires a rule on the tenants its file no longer selects, and sends again the delete of a deleted file whose status was `DELETION`. A rule whose file a sparse checkout leaves out is not a deleted one ([opentidehq/opentide#4729](https://github.com/opentidehq/opentide/issues/4729)) ([specs/deployment.md](specs/deployment.md#tenants-a-rule-file-no-longer-selects)).
+- Erratum ([opentidehq/opentide#4728](https://github.com/opentidehq/opentide/issues/4728)): a rule file moved to where deploy does not read it is not a deleted one ([specs/deployment.md](specs/deployment.md#retiring-deleted-rules)).
+
 ## platform-harfanglab 1.41, drift 1.24
 
 - Erratum ([opentidehq/opentide#4721](https://github.com/opentidehq/opentide/issues/4721)): deploy escapes every text it writes into a decomposed HarfangLab YARA rule, joined lists included ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-harfanglabyara)).
