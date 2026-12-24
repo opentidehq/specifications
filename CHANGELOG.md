@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## platform-elastic 1.12
+
+- [Prebuilt rules](specs/platforms/elastic-1.0.md#deploy) ([opentidehq/opentide#4803](https://github.com/opentidehq/opentide/issues/4803)): when Kibana answers a rule's `immutable` or `rule_source` in a form that does not read, deploy no longer takes the rule for the tenant's own. It fails the rule with `get_elastic_rule_failed` and changes nothing, and `retire-staging` keeps the copy for the next run. No Kibana version is known to answer so. Nothing to do.
+
 ## deployment-state 1.56, platform-harfanglab 1.47, platform-carbon-black-cloud 1.17
 
 - Errata, HarfangLab ([opentidehq/opentide#4851](https://github.com/opentidehq/opentide/issues/4851), [opentidehq/opentide#4852](https://github.com/opentidehq/opentide/issues/4852)): when a pull request turns a rule from `sigma` to `yara`, the inflight id record keeps the Sigma rule's address under `duplicates`, so the staging cleanup deletes that rule. Before, nothing named it, and it ran on staging after the pull request closed. A rule turned from `yara` to `sigma` and back takes its own file back, where every deploy failed on the file's name ([specs/deployment-state.md](specs/deployment-state.md#inflight-id-record), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-files)). Nothing to do. A Sigma rule an earlier version left on staging is deleted by hand.

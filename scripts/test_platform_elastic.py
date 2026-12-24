@@ -119,7 +119,7 @@ class ElasticSpecShapeTests(unittest.TestCase):
         text = _read(SPEC)
         meta = _frontmatter(text)
         self.assertEqual(meta["spec"], "platform-elastic")
-        self.assertEqual(meta["version"], "1.11")
+        self.assertEqual(meta["version"], "1.12")
         self.assertEqual(meta["schema_id"], "platform::elastic::1.0")
         self.assertEqual(meta["status"], "normative")
         self.assertEqual(re.findall(r"^## (.+)$", text, flags=re.MULTILINE), SECTIONS)
