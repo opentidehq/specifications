@@ -2,6 +2,19 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## platform-splunk 2.5, backtest 1.16
+
+Rules in the `platform::splunk::2.0` format ran on Splunk 9.4.18 and 10.9.0.3 ([opentidehq/opentide#4540](https://github.com/opentidehq/opentide/issues/4540)). No release implements 2.0 yet, so nobody has to change a rule.
+
+- Errata: what the spec had wrong. The **subject of a mail** was stored and never used. A scheduled block with actions and **no `trigger.when`** ran them on every run, results or not, and is now refused (`splunk_trigger_missing`). A per-result throttle needs fields (`splunk_throttle_fields_missing`). `summary_index` changes the schedule by itself (`splunk_continuous_forced`), and `rss` does nothing for a name with a space (`splunk_rss_name`). Month and day names, days that never come, and a latest before its earliest are refused, as Splunk does.
+- Errata: a rule whose saved search **another account created** is still the rule's, so a new deploy token no longer ends in `splunk_identity_conflict` ([finding the saved search](specs/platforms/splunk-2.0.md#finding-the-saved-search)).
+- New: `schedule.index_earliest` and `schedule.index_latest`; a percentage as the threshold of `drops by` and `rises by`; `notable._entities`, the entity of a finding, and a `risk_message` for each risk object, from Splunk's published content schema ([structured parameters](specs/platforms/splunk-2.0.md#structured-parameters)); how [tokens](specs/platforms/splunk-2.0.md#tokens) are filled, and nine advisories.
+- A backtest of a block with an index time window reads inside both windows ([specs/backtest.md](specs/backtest.md)).
+
+## validation 1.57
+
+- [Fixture checker](specs/validation.md): it applies `splunk_trigger_missing`, `splunk_throttle_fields_missing`, `splunk_continuous_forced` and `splunk_rss_name` to a `platform::splunk::2.0` block, with four invalid fixtures ([opentidehq/opentide#4540](https://github.com/opentidehq/opentide/issues/4540)).
+
 ## versioning 1.5
 
 - [Platform block revisions](specs/versioning.md#platform-block-revisions): a platform's block is corrected in place, and only a redesign gets a new major revision. This is what every platform spec already did; nothing changes for a user.

@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.56"
+version: "1.57"
 schema_id: null
 status: normative
 supersedes: null
@@ -231,13 +231,22 @@ A platform spec MAY list advisories: conditions that validation SHOULD report as
 | `microsoft_defender_no_entities` | warning | Microsoft Defender: the block maps no entity |
 | `microsoft_defender_impacted_asset_identifier` | warning | Microsoft Defender: a `hosts` or `accounts` mapping sets no strong identifier of its device or user |
 | `splunk_all_time` | warning | Splunk 2.0: `schedule` without `earliest`: every run searches all time |
-| `splunk_coverage_gap` | warning | Splunk 2.0: The searched window is shorter than the time between runs, so events between runs are never searched. Computed only for relative times and a cron with one period |
+| `splunk_coverage_gap` | warning | Splunk 2.0: The searched window (the index time window, when the block has one) is shorter than the time between runs, so events between runs are never searched. Computed only for relative times and a cron with one period |
 | `splunk_coverage_overlap` | info | Splunk 2.0: The window is more than twice that time and there is no `throttle` |
 | `splunk_latest_now` | info | Splunk 2.0: `latest` is empty or `now`, so late events are missed |
 | `splunk_window_unsnapped` | info | Splunk 2.0: A relative time without `@` |
 | `splunk_schedule_hotspot` | warning | Splunk 2.0: More than ten rules start on one tenant in one minute |
-| `splunk_throttle_field_not_output` | warning | Splunk 2.0: A `throttle.fields` entry the query is known not to output |
+| `splunk_throttle_field_not_output` | warning | Splunk 2.0: A `throttle.fields` entry the query is known not to output: all results share one throttle, so only the first alert of the period goes out |
 | `splunk_token_field_not_output` | warning | Splunk 2.0: A `$result.<field>$` token of an action parameter names a field the query is known not to output |
+| `splunk_trigger_always` | warning | Splunk 2.0: `when: always` with `mode: once` and an action: it runs on every run, results or not |
+| `splunk_condition_not_filter` | warning | Splunk 2.0: `when: custom` with `mode: each_result`: results that do not meet `condition` get the actions too |
+| `splunk_count_after_transform` | warning | Splunk 2.0: `number of hosts` or `number of sources` after a command that makes a table: the count is 0 |
+| `splunk_token_empty` | warning | Splunk 2.0: A `$token$` Splunk does not know in a parameter of an action other than `notable` and `risk`, such as `$dest$` for `$result.dest$`: it becomes an empty text |
+| `splunk_token_first_result` | info | Splunk 2.0: A `$result.<field>$` token with `mode: once`: it shows the first result only |
+| `splunk_email_text_unused` | warning | Splunk 2.0: An alert text (`subject.alert`, `message.alert`) of a mail Splunk sends as a report, or a report text of one it sends as an alert |
+| `splunk_entity_scored_twice` | warning | Splunk 2.0: One field is the entity of `notable._entities` and a risk object of `risk._risk` |
+| `splunk_app_not_shared` | warning | Splunk 2.0: `opentide doctor --live`: a tenant with `enterprise_security = true` whose `app` does not share its saved searches with every app, so Enterprise Security may not list them |
+| `splunk_search_orphaned` | warning | Splunk 2.0: Deploy and drift: the account that owns the saved search no longer exists, so Splunk does not run it |
 | `splunk_realtime` | info | Splunk 2.0: `realtime` holds a search slot |
 | `splunk_action_deprecated` | warning | Splunk 2.0: `script` |
 | `splunk_es_no_output` | warning | Splunk 2.0: `enterprise_security` with neither `notable` nor `risk` |
@@ -425,6 +434,10 @@ This repository’s CI (`scripts/object_fixtures.py`) is **not** `opentide valid
 | [fixtures/invalid/rule-splunk-2.0-param-unknown.yaml](../fixtures/invalid/rule-splunk-2.0-param-unknown.yaml) | `splunk_action_param_unknown` |
 | [fixtures/invalid/rule-splunk-2.0-schedule-conflict.yaml](../fixtures/invalid/rule-splunk-2.0-schedule-conflict.yaml) | `splunk_schedule_conflict` |
 | [fixtures/invalid/rule-splunk-2.0-time.yaml](../fixtures/invalid/rule-splunk-2.0-time.yaml) | `splunk_time_invalid` |
+| [fixtures/invalid/rule-splunk-2.0-continuous-forced.yaml](../fixtures/invalid/rule-splunk-2.0-continuous-forced.yaml) | `splunk_continuous_forced` |
+| [fixtures/invalid/rule-splunk-2.0-rss-name.yaml](../fixtures/invalid/rule-splunk-2.0-rss-name.yaml) | `splunk_rss_name` |
+| [fixtures/invalid/rule-splunk-2.0-throttle-fields.yaml](../fixtures/invalid/rule-splunk-2.0-throttle-fields.yaml) | `splunk_throttle_fields_missing` |
+| [fixtures/invalid/rule-splunk-2.0-trigger-missing.yaml](../fixtures/invalid/rule-splunk-2.0-trigger-missing.yaml) | `splunk_trigger_missing` |
 | [fixtures/invalid/rule-splunk-2.0-trigger-unused.yaml](../fixtures/invalid/rule-splunk-2.0-trigger-unused.yaml) | `splunk_trigger_unused` |
 | [fixtures/invalid/rule-splunk-2.0-trigger.yaml](../fixtures/invalid/rule-splunk-2.0-trigger.yaml) | `splunk_trigger_incomplete` |
 | [fixtures/invalid/rule-splunk-2.0-unknown-key.yaml](../fixtures/invalid/rule-splunk-2.0-unknown-key.yaml) | `unknown_field` |
@@ -546,6 +559,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.57 | 2026-12-24 | [Splunk 2.0 blocks](#splunk-20-blocks): four constraint codes and nine advisories of [splunk-2.0](platforms/splunk-2.0.md) 2.5, from rules run on a live Splunk ([opentidehq/opentide#4540](https://github.com/opentidehq/opentide/issues/4540)). |
 | 1.56 | 2026-12-24 | `exclusion_adds_alerts`, and `false_positive` in an exclusion ([exclusions](exclusions.md) 1.2). |
 | 1.55 | 2026-12-24 | [Language diagnostics](#language-diagnostics): `sigma_unknown_logsource` and `sigma_unknown_field` fail a HarfangLab rule where the tenant is known to refuse the name ([sigma-1.0](languages/sigma-1.0.md) 1.14, [opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196)). |
 | 1.54 | 2026-12-24 | Sentinel 1.9 ([sentinel-1.0](platforms/sentinel-1.0.md#limits)): the constraint codes `sentinel_entity_mapping_limit` and `sentinel_custom_details_limit`, which the fixture checker applies ([opentidehq/opentide#4693](https://github.com/opentidehq/opentide/issues/4693)). |
