@@ -6,6 +6,10 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 
 - Erratum, [the end of a listing](specs/deployment-state.md#pull-request-staging) ([opentidehq/opentide#4792](https://github.com/opentidehq/opentide/issues/4792)): deploy counts each listed rule once by its id, against the largest total any page gave. Before, a rule deleted while Datadog, CrowdStrike or HarfangLab was being listed could hide another one, and deploy created that rule a second time. Such a lookup now fails with `<platform>_rule_lookup_failed`, and the next run settles it. On Datadog, a listed rule with no id, or with tags that are not a list, fails the lookup too. Nothing to do.
 
+## platform-harfanglab 1.43
+
+- [Overrides](specs/platforms/harfanglab-1.0.md#action-maturity-and-confidence) ([opentidehq/opentide#4671](https://github.com/opentidehq/opentide/issues/4671)): a create with `null` overrides, assumed until now, is recorded on a tenant. No requirement changes.
+
 ## platform-carbon-black-cloud 1.14
 
 - **Breaking**, [Reports of the same title](specs/platforms/carbon-black-cloud-1.0.md#reports-of-the-same-title) ([opentidehq/opentide#4653](https://github.com/opentidehq/opentide/issues/4653)): a deploy never replaces or deletes a watchlist report that has the rule's title but not its IOC. It creates the rule's own report beside it and warns `carbon_black_report_name_shared`. To do: when a rule replaces a report made by hand, delete that report in the console, or both alert.
