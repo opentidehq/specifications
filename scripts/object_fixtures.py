@@ -3006,6 +3006,40 @@ def validate_splunk_block(block: dict[str, Any], rule_name: Any = None) -> list[
     return errors
 
 
+# The limits of specs/platforms/sentinel-1.0.md (sentinel_entity_mapping_limit, sentinel_custom_details_limit).
+SENTINEL_MAX_ENTITY_MAPPINGS = 10
+SENTINEL_MAX_ENTITY_IDENTIFIERS = 3
+SENTINEL_MAX_CUSTOM_DETAILS = 20
+
+
+def validate_sentinel_block(block: dict[str, Any]) -> list[CheckError]:
+    base = "configurations.sentinel"
+    errors: list[CheckError] = []
+    entities = block.get("entities")
+    if isinstance(entities, list):
+        if len(entities) > SENTINEL_MAX_ENTITY_MAPPINGS:
+            errors.append(CheckError(
+                "sentinel_entity_mapping_limit",
+                f"{len(entities)} entity mappings, at most {SENTINEL_MAX_ENTITY_MAPPINGS}", f"{base}.entities"))
+        for index, entity in enumerate(entities):
+            mappings = entity.get("mappings") if isinstance(entity, dict) else None
+            if isinstance(mappings, list) and len(mappings) > SENTINEL_MAX_ENTITY_IDENTIFIERS:
+                errors.append(CheckError(
+                    "sentinel_entity_mapping_limit",
+                    f"{len(mappings)} identifiers, at most {SENTINEL_MAX_ENTITY_IDENTIFIERS}",
+                    f"{base}.entities.{index}.mappings"))
+    alert = block.get("alert")
+    details = alert.get("custom_details") if isinstance(alert, dict) else None
+    if isinstance(details, list):
+        # customDetails is a map in ARM: a repeated key counts once.
+        keys = {str(detail["key"]) for detail in details if isinstance(detail, dict) and "key" in detail}
+        if len(keys) > SENTINEL_MAX_CUSTOM_DETAILS:
+            errors.append(CheckError(
+                "sentinel_custom_details_limit",
+                f"{len(keys)} custom details, at most {SENTINEL_MAX_CUSTOM_DETAILS}", f"{base}.alert.custom_details"))
+    return errors
+
+
 def validate_platform_blocks(blocks: Any, rule_name: Any = None) -> list[CheckError]:
     """The payload codes of the platform specs, for the blocks of one rule keyed by platform.
 
@@ -3021,6 +3055,7 @@ def validate_platform_blocks(blocks: Any, rule_name: Any = None) -> list[CheckEr
         "graylog": validate_graylog_block,
         "google_secops": validate_google_secops_block,
         "microsoft_defender": validate_microsoft_defender_block,
+        "sentinel": validate_sentinel_block,
         "carbon_black_cloud": validate_carbon_black_block,
         "datadog": validate_datadog_block,
     }
@@ -3177,6 +3212,9 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "rule-exabeam-context-table-threshold.yaml": "exabeam_context_table_trigger",
     "rule-exabeam-delay.yaml": "exabeam_duration",
     "rule-exabeam-advanced-query.yaml": "exabeam_advanced_in_rule",
+    "rule-sentinel-entity-mappings.yaml": "sentinel_entity_mapping_limit",
+    "rule-sentinel-entity-identifiers.yaml": "sentinel_entity_mapping_limit",
+    "rule-sentinel-custom-details-limit.yaml": "sentinel_custom_details_limit",
     "rule-microsoft-defender-lookback-nrt.yaml": "microsoft_defender_lookback",
     "rule-microsoft-defender-entity-field.yaml": "microsoft_defender_entity_mapping",
     "rule-microsoft-defender-action-target.yaml": "microsoft_defender_action_target",
