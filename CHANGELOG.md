@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## platform-datadog 1.9
+
+- Erratum, [the update body](specs/platforms/datadog-1.0.md#deploy) ([opentidehq/opentide#4778](https://github.com/opentidehq/opentide/issues/4778)): an update clears the calculated fields of a rule that no longer has any, with or without a schedule. Before, they stayed on the tenant, and every deploy found the same difference. Nothing to do: the next deploy clears them.
+
 ## deployment-state 1.51, deployment 1.29, platform-carbon-black-cloud 1.15
 
 - Errata ([opentidehq/opentide#4750](https://github.com/opentidehq/opentide/issues/4750), [opentidehq/opentide#4751](https://github.com/opentidehq/opentide/issues/4751), [opentidehq/opentide#4752](https://github.com/opentidehq/opentide/issues/4752), [opentidehq/opentide#4763](https://github.com/opentidehq/opentide/issues/4763)): when production created a rule and its state has not reached the default branch yet, a pull request on the same tenant, and its staging cleanup, keep that rule. The target branch says whose it is, also under the status `[promotion]` moves the rule to. Before, a cleanup, a Sysdig rename, a removed CrowdStrike stop bound, a removal or `--prune` could delete production's rule ([specs/deployment-state.md](specs/deployment-state.md#deploy-decisions)).
