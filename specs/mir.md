@@ -198,12 +198,6 @@ The source is what the language's own grammar names (KQL's and ES|QL's table or 
 | `hop` | `input`, `time`: term; `size` **L**, `step` **L**, `origin`: term, the epoch by default; `as`: two names | one row per window `[start, start + size)`, start on the grid `origin + k·step`, that holds the row's time. `partial`: `keep` (default), or `drop` for a language that does not judge a window that reaches past what the run reads. Only for windows that can overlap: a tumbling window is a `bin` key |
 | `union` | `inputs`; `tag`: a name | every row of every input; the tag column holds the input's number, from 0 |
 
-<a id="columns-by-pattern"></a>**Columns by pattern.** A projection may name columns by a pattern, and nobody can list the ones it matches while the schema is open: ES|QL's `KEEP event.*`, KQL's `project-away x*`, SPL's `fields x*`. In a pattern of `keep_like` or `drop_like`, `*` is any run of characters, none included. Every other character is itself, compared exactly, and there is no escape: a column whose name holds a `*` goes in `keep` or `drop`. A pattern is compared with the whole name of a column, so `a.*` matches a column `a.b` and not a map `a` that has a key `b`.
-
-- With `keep` or `keep_like`, an input column stays when `keep` lists it or a pattern of `keep_like` matches it. With `drop` or `drop_like`, it goes when `drop` lists it or a pattern of `drop_like` matches it. A `map` MUST NOT have keys of both sides; two maps say it.
-- A pattern never matches one of the module's own columns, whose names start with one `$`. So `keep_like` alone loses `$time`, `$id` and the others, also with the pattern `*`, and a lowering that needs one later lists it in `keep`. `drop_like` never takes them away.
-- An empty `keep_like` keeps no column, and an empty `drop_like` takes none away. A `map` with none of the four keys keeps every column, so a `keep_like` left out is not an empty one.
-
 **Across rows**
 
 | Node | Keys | Table |
@@ -225,6 +219,14 @@ The source is what the language's own grammar names (KQL's and ES|QL's table or 
 | `apply` | `input`; `params`: `[name, term]`; `plan`; `kind`: `inner`, `left`; `max` **L**, `past`: `cut`, `fail` | for each input row, the inner plan's rows with that row's parameters, joined to the row; a column on both sides is the inner plan's, or the row's where that is missing. `max` limits how many input rows run. A lookup that gives every match as a list (SPL's) is an `apply`, `kind: left`, of a `group` without keys over the filtered `reference` |
 | `box` | `box`: its name; `inputs`; `args`; signature | [Boxes](#boxes) |
 | `write` | `input`, `target` | the input unchanged; the rows are also sent elsewhere |
+
+#### Columns by pattern
+
+A projection may name columns by a pattern, and nobody can list the ones it matches while the schema is open: ES|QL's `KEEP event.*`, KQL's `project-away x*`, SPL's `fields x*`. In a pattern of `keep_like` or `drop_like`, `*` is any run of characters, none included. Every other character is itself, compared exactly, and there is no escape: a column whose name holds a `*` goes in `keep` or `drop`. A pattern is compared with the whole name of a column, so `a.*` matches a column `a.b` and not a map `a` that has a key `b`.
+
+- With `keep` or `keep_like`, an input column stays when `keep` lists it or a pattern of `keep_like` matches it. With `drop` or `drop_like`, it goes when `drop` lists it or a pattern of `drop_like` matches it. A `map` MUST NOT have keys of both sides; two maps say it.
+- A pattern never matches one of the module's own columns, whose names start with one `$`. So `keep_like` alone loses `$time`, `$id` and the others, also with the pattern `*`, and a lowering that needs one later lists it in `keep`. `drop_like` never takes them away.
+- An empty `keep_like` keeps no column, and an empty `drop_like` takes none away. A `map` with none of the four keys keeps every column, so a `keep_like` left out is not an empty one.
 
 #### Keys, order and frames
 
