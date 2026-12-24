@@ -351,7 +351,7 @@ A function gives `missing` when an argument is `missing`, and a function of one 
 
 | Key | Values |
 |---|---|
-| `schedule` | `{"every" L, "lookback" L, "delay" L, "snap" L, "edges", "reruns": [L]}`, or `{"stream": true, "lookback" L, "delay" L, "edges"}`: a run at each event's arrival |
+| `schedule` | `{"every" L, "lookback" L, "delay" L, "snap" L, "edges", "reruns": [L]}`, or `{"stream": true, "lookback" L, "delay" L, "edges"}`: a run at the arrival of each event of its sources |
 | `active` | `[{"days", "from", "to", "zone"}]`: the hours outside which no run alerts |
 | `unit` | `run`, `row`, `event`, or `group` with `group_by`: terms |
 | `trigger` | `{"op", "count" L}` on the number of the run's rows, or the group's; `op` is `gt`, `ge`, `lt`, `le`, `eq` or `ne` |
@@ -364,7 +364,7 @@ A function gives `missing` when an argument is `missing`, and a function of one 
 
 A run at time t has `now` = t, `end` = t − `delay` and `start` = `end` − `lookback`, each cut down to a multiple of `snap`. It reads rows whose `clock` is between them, of events that had arrived by t; `edges` says whether the ends belong to it, `[)` by default. Each of `reruns` is a second run with the same `start` and `end`, that much later, which sees what has arrived since (Google SecOps).
 
-A `stream` rule runs at the arrival of each event, with t that instant and `edges` `[]` by default, and raises only rows that have the new event behind them. Without `lookback` its `start` is `missing` and it reads all that came before. A threshold over a sliding window (Datadog's) is a `group` over the rows of such a run, with the window as `lookback`.
+A `stream` rule runs at the arrival of each event that a `source` or `alerts` node of its module names, whatever filters stand above that node, with t that instant and `edges` `[]` by default, and raises only rows that have the new event behind them. An event of any other source starts no run, so it cannot raise an alert whose trigger holds of no rows, nor let a waiting one out. Without `lookback` its `start` is `missing` and it reads all that came before. A threshold over a sliding window (Datadog's) is a `group` over the rows of such a run, with the window as `lookback`.
 
 The parts act in this order: `consumes`, `unit` and `trigger`, `dedup`, `suppression`, `cap`, `guardrails`. A setting that both stops the query and limits its alerts (Elastic's `max_signals`) is written in both places, in `main` with the number the platform sends its engine, which may be another (`max_signals + 1`). A default that a stated limit replaces is not written. Alerts a platform adds beside the rule's own (Elastic's building blocks) are not part of a module. Where a vendor does not say whether its `now()` is t or the end of the window, the term is open between them. A query with no rule around it has `"alert": null`, reads all that has arrived, and `start` is `missing`.
 

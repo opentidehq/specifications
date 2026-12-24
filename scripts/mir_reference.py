@@ -1800,15 +1800,15 @@ def alerts(module: dict, run: Run, rows: list[Tuple]) -> list[Tuple]:
 
 
 def runs(module: dict, trace: dict):
-    """What each run sees: one run, or one per event of a streaming rule, with the event that starts it."""
+    """What each run sees: one run, or one per event that a streaming rule's sources read, with the event that starts it."""
     if not module["alert"] or "stream" not in module["alert"]["schedule"]:
         yield trace, None
         return
-    came = sorted(trace["events"], key=lambda e: instant(e.get("arrived", e["time"])))
-    for i, event in enumerate(came):
-        at = event.get("arrived", event["time"])
-        if instant(at) <= instant(trace["now"]):
-            yield {"now": at, "events": came[: i + 1]}, event["id"]
+    read = [listed(n["name"]) if n["node"] == "source" else [f"alerts:{n['rule']}"] for n in nodes(module["plans"]) if n.get("node") in ("source", "alerts")]
+    arrival = lambda e: instant(e.get("arrived", e["time"]))  # noqa: E731
+    for event in sorted(trace["events"], key=arrival):
+        if arrival(event) <= instant(trace["now"]) and any(named(event["source"], names) for names in read):
+            yield {"now": event.get("arrived", event["time"]), "events": [e for e in trace["events"] if arrival(e) <= arrival(event)]}, event["id"]
 
 
 def evaluate(module: dict, trace: dict, environment: dict | None = None) -> dict:
