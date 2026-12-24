@@ -166,6 +166,7 @@ reset = "./lab/restore-snapshot.sh win-lab-01"
 | `timeout` | `2m` | The longest time for one command |
 | `wait` | `30m` | The longest wait for logs, once a run |
 | `real_alerts` | `avoid` | What to do with a machine while a rule that sees it cannot take its exclusion. `avoid`: leave it alone. `allow`: attack it, and accept the real alerts ([section 8](#when-a-rule-cannot-take-it)) |
+| `real_alerts_from` | `[]` | UUIDs of rules whose real alerts are accepted on every machine, also under `avoid` |
 
 `opentide simulate identify` fills `seen_as`. It signs in to each machine and writes what the machine itself
 reports: its names, its addresses and the account it is signed in with. It then leaves a
@@ -542,7 +543,8 @@ tests nothing is never green.
 - `left_out`: `procedure`, `reason` (`no_room`, `lookback`, `machine_owes`, `dead_logs`, `real_alerts` or
   `no_machine`) and `overdue`. With `real_alerts` also `machines` and `rules`;
 - `may_alert`: for each machine, whether it was `avoided` or `allowed`, and the `rules` that cannot take its exclusion,
-  each with its tenant and the reason;
+  each with its tenant and the reason,
+  and whether it was accepted by `real_alerts_from`;
 - `outside`: what the rules matched on test machines outside a run ([section 9](#9-the-command-ci-and-safety)).
 
 ### 8. The exclusions of the range
@@ -678,6 +680,10 @@ filter on the log's own column, once queries lower, and this one:
 | `avoid` (default) | It is not attacked. Its procedures go to another machine that fits, or are left out with the reason `real_alerts` |
 | `allow` | It is attacked. The rules that may alert are listed before the first command, with the machine, the run's id and its times, so that whoever gets the alert can recognise it |
 
+**Accepting one rule.** Under `avoid`, a rule listed in `real_alerts_from` no longer keeps a machine out. Every other rule still
+does, also one that is added later. So one rule that names no machine cannot stop a whole night, and nobody has to accept
+all alerts because of it. The list holds rules and not tenants or patterns, and a rule in it is reported like one under `allow`.
+
 **It is never silent.** Before the first command, and in `--dry-run`, `--plan`, the report and the issue, opentide MUST say
 which machines are left alone or may alert, the rules that cause it with the reason for each, and the line that would
 change it:
@@ -686,7 +692,9 @@ change it:
 1 machine is left alone: a rule there cannot take its exception and could raise a real alert.
   linux-lab-01  sysdig::lab  "Shell in a container"  Sysdig exceptions on host names are not supported yet
   12 procedures are not tested because of this.
-  To attack it anyway, add to [[machines]] linux-lab-01 in simulation.toml:  real_alerts = "allow"
+  To accept alerts from this rule only, add its UUID to [simulation] in simulation.toml:
+    real_alerts_from = ["5d0c7c1e-0b7e-4f0a-9f6e-2a4f8f1f7c11"]
+  To accept them from every rule, add to [[machines]] linux-lab-01:  real_alerts = "allow"
 ```
 
 `validate` says the same in the finding `range_exclusion_unsupported` or `range_exclusion_unreachable`, on the rule, in the
@@ -708,6 +716,7 @@ exclusions`, also part of `opentide generate`, writes it, and the editor offers 
 | `range_exclusion_stale` | error | The generated file is not what `simulation.toml` gives |
 | `range_exclusion_unsupported` | advisory | The rule's platform cannot take the entry. The finding names the machines it affects and what `real_alerts` makes of them |
 | `range_exclusion_unreachable` | advisory | A rule that sees a test machine names it neither in its output nor in a column of its logs. The same is said |
+| `simulation_real_alerts_unused` | advisory | `real_alerts_from` lists a rule that does not exist, or that can take the exclusion of every machine it sees |
 | `simulation_command_syntax` | advisory | The command does not parse in the procedure's shell |
 | `simulation_no_machine` | advisory | No machine fits a procedure that has a `cleanup` |
 | `simulation_reset_missing` | advisory | `cleanup: reset`, and no machine that fits has a `reset` |
@@ -748,7 +757,7 @@ The cron it writes is `17 4 * * *`, and in GitLab the schedule sets `OPENTIDE_SI
   tenant that can take it, the range exclusion of each machine touched, by name and with the digest that applies
   today.
 - **Rules that would alert anyway.** While an enabled rule sees the machine and cannot take its exclusion, the machine is
-  used only with `real_alerts = "allow"` ([section 8](#when-a-rule-cannot-take-it)).
+  used only with `real_alerts = "allow"`, or when `real_alerts_from` lists that rule ([section 8](#when-a-rule-cannot-take-it)).
 - When a command times out or the connection breaks, opentide MUST end the process it started, and its children,
   before the cleanup. When it cannot confirm that, only a reset pays the debt, also for `cleanup: none`.
 - The cleanup MUST be tried after a failure and after a timeout. When it fails, the machines are reset. When
@@ -801,7 +810,8 @@ pub open spec fn admissible(c: Case) -> bool {
     &&& !c.from_pull_request
     &&& c.host_key_matches
     &&& c.exclusion_deployed             // on every rule and tenant that can take it
-    &&& (c.all_can_take || c.alerts_allowed)   // every rule that sees it takes the exclusion, or `real_alerts = "allow"`
+    &&& (c.all_can_take || c.alerts_allowed)   // every rule that sees it takes the exclusion, `real_alerts = "allow"`,
+                                               // or `real_alerts_from` lists each one that does not
 }
 
 pub enum Event {
@@ -1168,6 +1178,8 @@ alerts. Exclusions 1.0 is not in a release yet, and is needed before the first r
 
 - **`real_alerts`** (24 December 2026). Whether a machine may be attacked while some rule cannot take its exclusion is the
   user's setting. It has a default, `avoid`, and what it does is always shown.
+- **`real_alerts_from`** (24 December 2026). In [a first trial](https://github.com/opentidehq/opentide/pull/4765), one rule that maps no host kept every machine
+  out under `avoid`. A single rule can therefore be accepted. This follows from the decision above, and is open to review with the draft.
 
 ## Unresolved questions
 
@@ -1178,9 +1190,6 @@ alerts. Exclusions 1.0 is not in a release yet, and is needed before the first r
 3. **Windows and cloud logs.** What they call a machine, how late they arrive, and whether markers keep their
    order there. Position: the lab trial decides, and section 5 changes with it. [A first trial](https://github.com/opentidehq/opentide/pull/4765)
    covers Linux and Elastic only: its results agreed with the alerts that the same rules raised.
-4. **Accepting one rule.** In that trial, one rule that maps no host kept every machine out under `avoid`, and the only
-   way round was to accept every such alert on a machine. Position: let `simulation.toml` also accept a single rule by
-   its UUID, and keep `avoid` as the default.
 4. **Kinds in `seen_as`.** Whether telling a host from an account by its form is enough. Position: yes, with
    an explicit table by kind if the trial finds a name that is read wrongly.
 5. **The limits** `2m` and `30m`. Position: first guesses, to be set after the trial.
