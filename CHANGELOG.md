@@ -2,6 +2,11 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## deployment-state 1.49, platform-sysdig 1.34
+
+- Erratum ([opentidehq/opentide#4627](https://github.com/opentidehq/opentide/issues/4627)): a Sysdig replacement whose finish would retire the only rule still running, because the block changed between a rule and a tuning again, is undone instead ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement)).
+- Erratum ([opentidehq/opentide#4630](https://github.com/opentidehq/opentide/issues/4630)): a run that persists state takes the Sysdig tuning that its own rule's inflight id record binds ([specs/deployment-state.md](specs/deployment-state.md#inflight-id-record)).
+
 ## deployment-state 1.47, deployment 1.24, platform-splunk 1.12
 
 - Erratum ([opentidehq/opentide#4643](https://github.com/opentidehq/opentide/issues/4643)): on a platform that keeps no id, a rule's address is production's also under the status `[promotion]` moves it to, so the staging cleanup keeps a merged rule whose production run failed ([specs/deployment-state.md](specs/deployment-state.md#inflight-id-record)).
