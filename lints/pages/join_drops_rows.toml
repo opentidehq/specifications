@@ -2,7 +2,7 @@
 code = "join_drops_rows"
 title = "Join keeps one row per key"
 why = "KQL's join without a kind keeps one left row per key. Five sign-ins by one user become one, and a count after the join is wrong."
-how = "A `join` whose left input is a `keep` of one row (`n` is 1, with `from: default`) per the join's own left keys. The query did not write that, the language did. Nothing is reported when the `keep` reads a `group` whose keys are among those keys, or another `keep` of one row per those keys, because the left side is already unique."
+how = "A `join` whose left input is a `keep` of one row (`n` is 1, with `from: default`) per the join's own left keys. The query did not write that, the language did. Nothing is reported when the `keep` reads a `group` whose keys are among those keys, or another `keep` of one row per those keys, because the left side is already unique. Nor when no column of the left side is read after the join except its keys, because then the join only asks whether a match exists."
 fix = "Write the kind you mean, usually `kind=inner`."
 ignore = "One row per key is what you want. Then write `kind=innerunique`, which also says so."
 sources = ["https://learn.microsoft.com/en-us/kusto/query/join-operator"]
@@ -43,3 +43,11 @@ hits = 71
 read = 20
 real = 8
 note = "Rules that leave the kind out. In 12 of 20 the left side was already unique, which the MIR can tell and this search could not."
+
+[[evidence]]
+corpus = "Four public KQL hunting collections"
+rules = 1382
+hits = 81
+read = 15
+real = 7
+note = "Not seen when the lint was made. Four of the eight misses read only the keys after the join, and are now left alone."

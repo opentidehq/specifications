@@ -56,7 +56,7 @@ expect = { level = "off", from = "[codes] false_positives_empty", allow = true }
 [[case]]
 name = "a group in [codes] replaces every default in it"
 rule = "low"
-code = "kql_where_not_first"
+code = "kql_join_summarize_before_project"
 platform = "sentinel"
 expect = { level = "advisory", from = "[codes] performance", allow = true }
 [[case]]
