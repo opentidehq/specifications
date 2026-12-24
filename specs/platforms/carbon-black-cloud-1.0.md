@@ -1,6 +1,6 @@
 ---
 spec: platform-carbon-black-cloud
-version: "1.13"
+version: "1.14"
 schema_id: platform::carbon_black_cloud::1.0
 status: normative
 supersedes: null
@@ -10,7 +10,7 @@ supersedes: null
 
 ## Summary
 
-`configurations.carbon_black_cloud` is a Carbon Black Cloud Enterprise EDR watchlist report. The detection text is a Lucene process search stored as an IOC ([Query language](#query-language)). Query validation is supported, offline and with `--live`. Each rule is its own report: the report's title is the Tide rule's `name`, and it holds exactly one IOC, whose id is the rule's `metadata.uuid` and whose value is the query. Reports are never shared between rules. The report is matched by title inside a watchlist that must already exist on the console.
+`configurations.carbon_black_cloud` is a Carbon Black Cloud Enterprise EDR watchlist report. The detection text is a Lucene process search stored as an IOC ([Query language](#query-language)). Query validation is supported, offline and with `--live`. Each rule is its own report: the report's title is the Tide rule's `name`, and it holds exactly one IOC, whose id is the rule's `metadata.uuid` and whose value is the query. Reports are never shared between rules. The rule's report is found by its title and its IOC inside a watchlist that must already exist on the console.
 
 Shared fields are defined in [platforms](index.md#shared-platform-block).
 
@@ -25,6 +25,7 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 - Registry load MUST accept `organization` as an alias of `organizations`.
 - Deploy MUST collapse newlines in `query` to spaces.
 - The report a deploy writes MUST be titled with the rule's trimmed `name` and MUST hold exactly one IOC: `{"id": <metadata.uuid>, "match_type": "query", "values": [<query>]}`. An update replaces the report's `iocs_v2`, `description`, `tags`, and `severity`; it never merges them with what the tenant holds.
+- A report is the rule's only when it is titled with the rule's trimmed `name` and holds an IOC whose id is the rule's `metadata.uuid`. Deploy MUST NOT write or delete a report that has the title without that IOC (see [Reports of the same title](#reports-of-the-same-title)).
 - Deploy MUST take the rule's IOC out of every other report of the watchlist that holds it (see [Reports shared before 1.4](#reports-shared-before-14)).
 - When the watchlist refuses a report the deploy just created, deploy MUST delete that report, best effort, and fail the rule. If the delete fails too, the failure MUST name the report's id.
 - Deploy MUST refuse to create a report on a watchlist that does not already exist.
@@ -131,12 +132,24 @@ The report description is the Tide rule `description`.
 
 | Block status strategy | Carbon Black result |
 |-----------------------|---------------------|
-| `DISABLEMENT` or `DELETION` | The report titled with the rule `name` is deleted, whatever IOCs it holds. No report of that title: nothing to do. |
-| any other | A missing report is created with the rule's IOC alone and added to the watchlist. An existing report titled with the rule `name` is replaced: its `iocs_v2` becomes the rule's IOC alone (an IOC of any other id is removed), and its `description`, `tags`, and `severity` become the rule's. A report the tenant already holds as the deploy would send it is not written. |
+| `DISABLEMENT` or `DELETION` | The rule's report (its title and its IOC) is deleted, whatever other IOCs it holds. No such report: nothing to do. |
+| any other | A missing report is created with the rule's IOC alone and added to the watchlist. The rule's existing report (its title and its IOC) is replaced: its `iocs_v2` becomes the rule's IOC alone (an IOC of any other id is removed), and its `description`, `tags`, and `severity` become the rule's. A report the tenant already holds as the deploy would send it is not written. |
 
 `metadata.uuid` is the IOC id, so a later deploy replaces that IOC instead of adding a second one.
 
 The create is a `POST .../reports`, then a `PUT .../watchlists/{id}` that adds the new report's id to the watchlist's `report_ids`. A report the watchlist does not list is one no later deploy finds, so when the `PUT` fails the deploy deletes the report it created (`DELETE .../reports/{id}`) and fails the rule with the `PUT`'s error. When that delete fails too, the failure names the report's id, which no deployment state keeps.
+
+#### Reports of the same title
+
+A title proves nothing: a person can give a report of their own a rule's `name`. A report titled with the rule's `name` that holds no IOC whose id is the rule's `metadata.uuid`, one with no IOC at all included, is not the rule's:
+
+- a write leaves it and creates the rule's own report beside it, as when the watchlist holds none;
+- a `DISABLEMENT` or `DELETION` leaves it;
+- [drift](../drift.md) does not compare the rule with it: a rule expected present is `missing`.
+
+A deploy that creates a report beside one, or finds only such a report to delete, warns `carbon_black_report_name_shared`, naming the title and the other report's id. Later deploys, which find the rule's own report, do not repeat it. When several reports are the rule's, the last one the watchlist lists is its own, and the others are [cleaned](#reports-shared-before-14).
+
+Not verified on a live console: that a watchlist accepts two reports of one title, and whether an edit of a report in the console keeps its IOCs' ids. If it does not, the next deploy creates the rule's report again beside the edited one, with the warning.
 
 #### Reports shared before 1.4
 
@@ -225,6 +238,7 @@ Fixture: [fixtures/platforms/carbon-black-cloud.yaml](../../fixtures/platforms/c
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.14 | 2026-12-24 | [Reports of the same title](#reports-of-the-same-title) ([opentidehq/opentide#4653](https://github.com/opentidehq/opentide/issues/4653)): a report is the rule's only with the rule's title and its IOC. A deploy never replaces or deletes one that only shares the title; it creates the rule's own beside it and warns `carbon_black_report_name_shared`. Schema id unchanged. |
 | 1.0 | 2026-09-30 | Initial field contract from the Carbon Black configuration model, loader, and deployer. |
 | 1.1 | 2026-10-16 | `rule_id_bundle` is removed. Legacy external-id keys fail `external_id_in_rule`, and migration removes them as `external_id_unused` ([RFC 0010](../../rfcs/0010-deployment-external-ids.md)). Identity stays `metadata.uuid` for the IOC and the title for the report. Schema id unchanged. |
 | 1.2 | 2026-12-04 | The block table names its model (`CarbonBlackConfig`), so opentide's field descriptions are checked against it. `organizations` has no `organization` alias: opentide refuses that key as an unknown field. Schema id unchanged. |
