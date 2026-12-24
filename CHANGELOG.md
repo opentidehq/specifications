@@ -7,6 +7,10 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 - The lints of the drafts [RFC 0044](rfcs/0044-evasion-lints.md) and [RFC 0048](rfcs/0048-linting.md) were run on about 3,900 public KQL queries they had not seen, and samples of nearly every lint that had none were read. Seven codes left the [catalogue](lints/catalogue.toml) because fewer than half of their findings were worth acting on: `first_seen_key_broad`, `parent_process_only`, `privileged_account_excluded`, `missing_field_drops_event`, `letter_case_exact`, `filter_late`, and opentide's own `kql_where_not_first`. That share is now the bar for any new code. Nothing here is implemented yet, so nobody has to act.
 - The names copied from LOLBAS, GTFOBins and LOOBins are out of RFC 0044: they are GPL-3.0, and the RFC links to the projects instead.
 
+## platform-wiz 1.0 (draft)
+
+- New draft, [RFC 0038](rfcs/0038-wiz-defend-platform.md) ([#396](https://github.com/opentidehq/specifications/issues/396)): Wiz Defend threat detection rules as the platform `wiz` (`platform::wiz::1.0`), event rules written in Wiz's own filter tree and runtime sensor rules, with pull-request staging by the tag `opentide_uuid`. Nothing in it has been sent to a Wiz tenant yet, and nothing in opentide changes until the RFC is accepted.
+
 ## platform-rapid7 0.1, language-leql 0.1 (drafts)
 
 - New draft specs ([RFC 0037](rfcs/0037-rapid7-siem-leql.md), [opentidehq/specifications#395](https://github.com/opentidehq/specifications/issues/395)): the platform `rapid7`, custom detection rules of Rapid7 SIEM ([specs/platforms/rapid7-1.0.md](specs/platforms/rapid7-1.0.md)), and the language LEQL ([specs/languages/leql-1.0.md](specs/languages/leql-1.0.md)), with fixtures and request goldens derived from Rapid7's OpenAPI. Not normative until the RFC is accepted. Nothing to do.
