@@ -32,8 +32,10 @@ configurations:
     run_as: owner                          # dispatchAs: owner | user
     schedule:                              # Alert type: Scheduled (is_scheduled = 1)
       cron: "17 * * * *"                   # cron_schedule, five fields
-      earliest: -65m@m                     # dispatch.earliest_time
-      latest: -5m@m                        # dispatch.latest_time
+      earliest: -24h@m                     # dispatch.earliest_time
+      latest: now                          # dispatch.latest_time
+      index_earliest: -65m@m               # dispatch.index_earliest: ES's "Index time"
+      index_latest: -5m@m                  # dispatch.index_latest
       window: auto                         # schedule_window: auto | 0..44640 (minutes)
       priority: higher                     # schedule_priority: default | higher | highest
       skew: 0                              # allow_skew (Splunk's own setting): 0 | <n>% | <n><unit>
@@ -41,7 +43,7 @@ configurations:
     trigger:
       when: number of events               # alert_type: always | number of events | number of hosts | number of sources | custom
       comparator: greater than             # alert_comparator: greater than | less than | equal to | not equal to | drops by | rises by
-      threshold: 0                         # alert_threshold
+      threshold: 0                         # alert_threshold; `50%` with drops by and rises by
       mode: each_result                    # alert.digest_mode: once (1) | each_result (0)
       throttle:                            # present: alert.suppress = 1
         period: 1h                         # alert.suppress.period
@@ -54,6 +56,10 @@ configurations:
       notable:                             # ES: action.notable.param.*
         rule_title: "LSASS read on $dest$ by $process_name$"
         rule_description: "$process_name$ read LSASS memory on $dest$ as $user$."
+        _entities:                         # ES 8.1+: the one entity of the finding
+          - risk_object_field: dest
+            risk_object_type: system
+            risk_score: 60
         security_domain: endpoint
         severity: high
         default_owner: soc-tier1
@@ -73,12 +79,10 @@ configurations:
       risk:                                # ES: action.risk.param.*
         _risk_message: "$process_name$ read LSASS memory on $dest$"
         _risk:
-          - risk_object_field: dest
-            risk_object_type: system
-            risk_score: 60
           - risk_object_field: user
             risk_object_type: user
             risk_score: 40
+            risk_message: "$user$ ran $process_name$, which read LSASS memory"   # this entity's own message
           - threat_object_field: process_name
             threat_object_type: process
         _risk_score: 0
@@ -89,7 +93,7 @@ configurations:
         bcc: audit@example.com
         priority: 2
         subject:
-          alert: "Splunk alert: $name$"
+          alert: "Splunk alert: $name$"    # deploy also sends useNSSubject = 1: without it Splunk ignores this
         message:
           alert: "The alert $name$ fired $job.resultCount$ times."
         content_type: html

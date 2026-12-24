@@ -52,13 +52,16 @@ STATUS_CODES = {"unassigned": "0", "new": "1", "in progress": "2", "pending": "3
 WHEN = ("always", "number of events", "number of hosts", "number of sources", "custom")
 COMPARATORS = ("greater than", "less than", "equal to", "not equal to", "drops by", "rises by")
 ARTIFACTS = ("asset", "identity", "file", "url")
+RISK_OBJECT = {"risk_object_field", "risk_object_type", "risk_score"}
 DECLARED_TYPES = ("string", "int", "bool", "list")
 DISABLED_STATUSES = {"DISABLED"}  # the statuses the bundled deployment.toml maps to DISABLEMENT
 # 1.0-only setup keys: a 2.0 rule on a tenant that sets one gets `splunk_tenant_setting_ignored`.
 V1_SETUP = ("correlation_searches", "allow_skew", "schedule_offset", "frequency_scheduling", "actions_enabled", "default_actions")
 
 DURATION = re.compile(r"\d+[smhd]")
-SKEW = re.compile(r"0|\d+%|\d+[smhd]")
+SKEW = re.compile(r"0|(?:100|\d{1,2})%|\d+[smhd]")
+SHARE = re.compile(r"\d+%")  # a threshold of `drops by` and `rises by`
+SAFE_NAME = re.compile(r"[A-Za-z0-9_.-]+")  # what Splunk's RSS script takes as a file name
 # The conf spellings the REST handler refuses (V7), each a field's own setting.
 CONF_SPELLINGS = {"counttype", "relation", "quantity", "enableSched"}
 _UNIT = (
@@ -67,8 +70,11 @@ _UNIT = (
 )
 TIME = re.compile(rf"now|\d+(?:\.\d+)?|(?=[-+@])(?:[-+]\d*{_UNIT})?(?:@{_UNIT}(?:[-+]\d*{_UNIT})*)?")
 CRON_RANGES = ((0, 59), (0, 23), (1, 31), (1, 12), (0, 7))
+CRON_STEPS = (60, 24, 30, 11, 7)  # the largest step Splunk takes in each field
+MONTH_DAYS = (31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+_SECONDS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
 SECTION_KEYS = {
-    "schedule": {"cron", "earliest", "latest", "window", "priority", "skew", "continuous"},
+    "schedule": {"cron", "earliest", "latest", "index_earliest", "index_latest", "window", "priority", "skew", "continuous"},
     "realtime": {"window"},
     "trigger": {"when", "comparator", "threshold", "condition", "mode", "throttle"},
     "trigger.throttle": {"period", "fields", "group_name"},
@@ -136,6 +142,7 @@ ENCODE = {
     "artifacts": compact,
     "text": lambda value: compact({"version": 1, "data": value}),
     "risk": compact,
+    "entities": compact,
 }
 
 
@@ -168,7 +175,7 @@ def newer(since: str | None, tenant: str | None) -> bool:
 
 
 def action_settings(name: str, entry: dict[str, Any], params: Any, splunk: str | None) -> dict[str, str]:
-    """Every search-scope parameter at its value or default; a tenant-scope one only when written."""
+    """Every search-scope and fixed parameter at its value or default; a tenant-scope one only when written."""
     written = written_params(entry, params)
     stem = f"action.{name}.param." if entry["custom"] else f"action.{name}."
     out: dict[str, str] = {}
@@ -218,6 +225,8 @@ def compile_rule(
             ("cron", "cron_schedule"),
             ("earliest", "dispatch.earliest_time"),
             ("latest", "dispatch.latest_time"),
+            ("index_earliest", "dispatch.index_earliest"),
+            ("index_latest", "dispatch.index_latest"),
             ("window", "schedule_window"),
             ("priority", "schedule_priority"),
             ("skew", "allow_skew"),
@@ -284,31 +293,69 @@ def _error(code: str, message: str, path: str) -> Any:
     return CheckError(code, message, path)
 
 
-def cron_valid(cron: Any) -> bool:
-    """Five fields, each `*`, a number, a range, a list or a step, inside its field's range."""
-    if not isinstance(cron, str) or len(cron.split()) != 5:
-        return False
-    for position, (field, (low, high)) in enumerate(zip(cron.split(), CRON_RANGES, strict=True)):
-        for part in field.split(","):
-            body, slash, step = part.partition("/")
-            if slash and not (step.isdigit() and int(step) > 0):
-                return False
-            if body == "*" or (position > 2 and re.fullmatch(r"[A-Za-z]{3}(-[A-Za-z]{3})?", body)):
-                continue
+def _cron_values(field: str, low: int, high: int, widest: int) -> set[int] | None:
+    """The values a cron field names, or None when Splunk refuses it."""
+    named: set[int] = set()
+    for part in field.split(","):
+        body, slash, step = part.partition("/")
+        if body == "*":
+            first, last = low, high
+        else:
             ends = body.split("-")
             if len(ends) > 2 or not all(end.isdigit() and low <= int(end) <= high for end in ends):
-                return False
-            if len(ends) == 2 and int(ends[0]) > int(ends[1]):
-                return False
-    return True
+                return None
+            first, last = int(ends[0]), int(ends[-1])
+            if first > last or (slash and len(ends) == 1):
+                return None
+        if slash and not (step.isdigit() and 0 < int(step) <= widest):
+            return None
+        named.update(range(first, last + 1, int(step) if slash else 1))
+    return named
+
+
+def cron_valid(cron: Any) -> bool:
+    """Five fields, each `*`, a number, a range, a list or a step, inside its field's range, and a
+    day that some month of the expression has."""
+    if not isinstance(cron, str) or len(cron.split()) != 5:
+        return False
+    fields = [_cron_values(*each) for each in zip(cron.split(), *zip(*CRON_RANGES, strict=True), CRON_STEPS, strict=True)]
+    if None in fields:
+        return False
+    return min(fields[2]) <= max(MONTH_DAYS[month - 1] for month in fields[3])
 
 
 def time_valid(value: Any) -> bool:
     return isinstance(value, str) and (value == "" or TIME.fullmatch(value) is not None)
 
 
+def _seconds(value: str) -> float | None:
+    """A time as seconds from the run, when it is empty, `now` or an offset without a snap."""
+    if value in ("", "now"):
+        return 0
+    match = re.fullmatch(r"([-+]\d+)([smhd])(@\2)?", value)
+    return int(match[1]) * _SECONDS[match[2]] if match else None
+
+
+def times_reversed(earliest: str, latest: str) -> bool:
+    """`latest` is not after `earliest`, for the pairs that can be told without a clock."""
+    if earliest and earliest == latest:
+        return True
+    if all(re.fullmatch(r"\d+(\.\d+)?", value) for value in (earliest, latest)):
+        return float(earliest) >= float(latest)
+    first, last = _seconds(earliest), _seconds(latest)
+    # A snap moves a time back by less than its own unit: compare whole offsets only.
+    return bool(earliest) and "@" not in earliest + latest and first is not None and last is not None and first >= last
+
+
 def _strings(value: Any) -> bool:
     return isinstance(value, list) and all(isinstance(item, str) and item.strip() for item in value)
+
+
+def _risk_object_fault(item: dict[str, Any]) -> str | None:
+    score = item["risk_score"]
+    if isinstance(score, bool) or not isinstance(score, int) or not 0 <= score <= 100:
+        return ".risk_score must be 0 to 100"
+    return None
 
 
 def _param_fault(spec: dict[str, Any], value: Any) -> str | None:
@@ -340,16 +387,23 @@ def _param_fault(spec: dict[str, Any], value: Any) -> str | None:
                 and all(isinstance(part, str) for part in item.values())
             ):
                 return f"[{index}] takes name, search, and optional earliest_offset and latest_offset"
+    if kind == "entities":
+        if not (isinstance(value, list) and len(value) == 1 and isinstance(value[0], dict) and set(value[0]) == RISK_OBJECT):
+            return "takes one entity (risk_object_field, risk_object_type, risk_score)"
+        if not all(isinstance(value[0][key], str) and value[0][key].strip() for key in RISK_OBJECT - {"risk_score"}):
+            return "[0] has a blank field or type"
+        fault = _risk_object_fault(value[0])
+        return f"[0]{fault}" if fault else None
     if kind == "risk":
         if not isinstance(value, list):
             return "takes a list"
         for index, item in enumerate(value):
             keys = set(item) if isinstance(item, dict) else set()
-            if keys == {"risk_object_field", "risk_object_type", "risk_score"}:
-                score = item["risk_score"]
-                if isinstance(score, bool) or not isinstance(score, int) or not 1 <= score <= 100:
-                    return f"[{index}].risk_score must be 1 to 100"
-                named = (item["risk_object_field"], item["risk_object_type"])
+            if keys - {"risk_message"} == RISK_OBJECT:
+                fault = _risk_object_fault(item)
+                if fault:
+                    return f"[{index}]{fault}"
+                named = tuple(value for key, value in item.items() if key != "risk_score")
             elif keys == {"threat_object_field", "threat_object_type"}:
                 named = tuple(item.values())
             else:
@@ -387,7 +441,7 @@ def _action_errors(actions: Any, known: dict[str, Any]) -> list[Any]:
         written = written_params(entry, params)
         for key, value in written.items():
             spec = entry["params"].get(key) or CATALOG["common"].get(key)
-            if spec is None:
+            if spec is None or spec.get("scope") == "fixed":
                 errors.append(_error("splunk_action_param_unknown", f"{name} has no parameter {key!r}", f"{path}.{key}"))
                 continue
             fault = _param_fault(spec, value)
@@ -448,16 +502,20 @@ def validate_block(block: dict[str, Any], rule_name: Any = None, config: dict[st
             add("missing_field", "schedule needs cron", "schedule.cron")
         elif not cron_valid(schedule["cron"]):
             add("splunk_cron_invalid", "cron is five cron fields", "schedule.cron")
-        for key in ("earliest", "latest"):
+        for key in ("earliest", "latest", "index_earliest", "index_latest"):
             if key in schedule and not time_valid(schedule[key]):
                 add("splunk_time_invalid", f"{schedule[key]!r} is not a Splunk time modifier", f"schedule.{key}")
+        for early, late in (("earliest", "latest"), ("index_earliest", "index_latest")):
+            pair = schedule.get(early, ""), schedule.get(late, "")
+            if all(map(time_valid, pair)) and times_reversed(*pair):
+                add("splunk_time_invalid", f"{late} must be after {early}", f"schedule.{late}")
         window = schedule.get("window", 0)
         whole = isinstance(window, int) and not isinstance(window, bool) and 0 <= window <= 44640
         if window != "auto" and not whole:
             add("schema_validation", "window is auto, or 0 to 44640 minutes", "schedule.window")
         choice(schedule, "priority", ("default", "higher", "highest"), "schedule.")
         if isinstance(schedule.get("skew"), bool) or not SKEW.fullmatch(str(schedule.get("skew", "0"))):
-            add("schema_validation", "skew is 0, a percentage, or a number of s, m, h or d", "schedule.skew")
+            add("schema_validation", "skew is 0, a percentage up to 100%, or a number of s, m, h or d", "schedule.skew")
         if not isinstance(schedule.get("continuous", False), bool):
             add("schema_validation", "continuous is true or false", "schedule.continuous")
     if "window" in sections.get("realtime", {}):
@@ -467,8 +525,12 @@ def validate_block(block: dict[str, Any], rule_name: Any = None, config: dict[st
     choice(trigger, "when", WHEN, "trigger.")
     choice(trigger, "comparator", COMPARATORS, "trigger.")
     choice(trigger, "mode", MODES, "trigger.")
-    if "threshold" in trigger and (isinstance(trigger["threshold"], bool) or not isinstance(trigger["threshold"], int)):
-        add("schema_validation", "threshold is a whole number", "trigger.threshold")
+    if "threshold" in trigger:
+        threshold = trigger["threshold"]
+        whole = isinstance(threshold, int) and not isinstance(threshold, bool) and threshold >= 0
+        share = isinstance(threshold, str) and SHARE.fullmatch(threshold) and trigger.get("comparator") in ("drops by", "rises by")
+        if not whole and not share:
+            add("schema_validation", "threshold is a whole number, or a percentage of drops by and rises by", "trigger.threshold")
     kind = trigger.get("when", "always")
     read = {"custom": {"condition"}, "always": set()}.get(kind, {"comparator", "threshold"})
     for key in ("comparator", "threshold", "condition"):
@@ -484,6 +546,19 @@ def validate_block(block: dict[str, Any], rule_name: Any = None, config: dict[st
             when_duration(throttle["period"], "trigger.throttle.period")
         if "fields" in throttle and not _strings(throttle["fields"]):
             add("schema_validation", "fields is a list of field names", "trigger.throttle.fields")
+
+        if trigger.get("mode") == "each_result" and "fields" not in throttle:
+            add("splunk_throttle_fields_missing", "a throttle of `mode: each_result` needs fields, or [\"*\"] for all of them", "trigger.throttle.fields")
+    actions = block.get("actions") if isinstance(block.get("actions"), dict) else {}
+    if "schedule" in sections and actions and "when" not in trigger and trigger.get("mode") != "each_result":
+        add("splunk_trigger_missing", "without `when`, Splunk runs the actions on every run, results or not", "trigger.when")
+    summary = actions.get("summary_index", False)
+    if summary is not False and not (summary or {}).get("force_realtime_schedule") and not sections.get("schedule", {}).get("continuous"):
+        add("splunk_continuous_forced", "summary_index turns continuous scheduling on: write schedule.continuous: true, or force_realtime_schedule: true", "schedule.continuous")
+    if "rss" in actions:
+        feed = saved_search_name({"name": rule_name or "", "configurations": {"splunk": block}})
+        if not SAFE_NAME.fullmatch(feed):
+            add("splunk_rss_name", f"Splunk writes no feed for {feed!r}: a name of letters, digits, `.`, `_` and `-` only", "name")
 
     errors.extend(_action_errors(block.get("actions") or {}, actions_catalog(config)))
 

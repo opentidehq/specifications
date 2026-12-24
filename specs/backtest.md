@@ -1,6 +1,6 @@
 ---
 spec: backtest
-version: "1.15"
+version: "1.16"
 schema_id: backtest.policy::1.0
 status: normative
 supersedes: null
@@ -437,7 +437,7 @@ rule includes the run's end instant.
 | Defender `NRT` | streaming | — | — | ingest |
 | Splunk (`platform::splunk::1.0`) | the `cron_schedule` the deploy sends: `scheduling.schedule.cron`, or the cron of `frequency` (`45m` is `*/45 * * * *`, which runs 48 times a day) | `scheduling.timerange.earliest`..`latest`, or `scheduling.timerange.lookback`, with the tenant's skew | in the offsets | event (`_time`) |
 | Splunk `scheduling.type = "Real Time"` | streaming | — | — | event |
-| Splunk (`platform::splunk::2.0`) | `schedule.cron`; `realtime` is streaming | `schedule.earliest`..`latest`, as written | in the offsets | event (`_time`) |
+| Splunk (`platform::splunk::2.0`) | `schedule.cron`; `realtime` is streaming | `schedule.earliest`..`latest`, as written | in the offsets | event (`_time`), and index time (`_indextime`) too when the block has `index_earliest` or `index_latest` |
 | Elastic | `scheduling.interval` | `interval` + `scheduling.lookback` | — | `@timestamp` or the override |
 | CrowdStrike | `schedule.frequency`, runs only between `schedule.start` and `schedule.end` when set | `schedule.lookback` | — | event |
 | Graylog | `schedule.every` (default 5m) or `schedule.cron` with `schedule.timezone` | `schedule.window` (default `every`; required with `cron`) | until indexed | event |
@@ -917,4 +917,5 @@ opentide backtest --calibrate --platform elastic --window 30d
 | 1.12 | 2026-12-15 | From opentide#3825: a cut read under a `<`, `<=`, `==` or `!=` trigger is not a lower bound, since fewer rows can add an alert as well as drop one; such a result is `incomplete` whatever its count, and is never a base for `max_increase` or `grandfathered`. No change to a valid file; a cut result of such a rule that was `over` is `incomplete`. |
 | 1.13 | 2026-12-18 | From the platform tier against Graylog 6.3.5 ([opentide#4043](https://github.com/opentidehq/opentide/pull/4043), opentide#4020): a Graylog 6.3 backtest counts through `POST /api/views/search/sync` where `/api/search/aggregate` refuses a `timeunit` grouping; Graylog 7.x is unchanged. No change to a file or a result. |
 | 1.14 | 2026-12-23 | Splunk: the fields of a `platform::splunk::2.0` block that hold the schedule and the suppression ([splunk-2.0](platforms/splunk-2.0.md#backtest), [RFC 0030](../rfcs/0030-splunk-2.0-saved-searches.md)). Semantics unchanged. |
+| 1.16 | 2026-12-24 | Splunk: a `platform::splunk::2.0` block with an index time window is replayed inside both windows ([splunk-2.0](platforms/splunk-2.0.md#backtest) 2.5). |
 | 1.15 | 2026-12-24 | Erratum ([opentide#4687](https://github.com/opentidehq/opentide/issues/4687)): the schedule, the read span and the alert model are those of the request the deploy sends. A Splunk `frequency` runs as the cron it is deployed as, and `advanced` counts; an `advanced` index-time bound, or a search it turns off, is `unsupported`. No change to a valid file; the count of such a Splunk rule can change. |

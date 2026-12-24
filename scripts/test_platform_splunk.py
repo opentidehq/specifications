@@ -106,6 +106,66 @@ class Goldens(unittest.TestCase):
         self.assertEqual(splunk.compile_rule(rule, tenant, config), splunk.compile_rule(rule, knobs, config))
 
 
+def block(**sections: object) -> dict:
+    return {"schema": splunk.SCHEMA_2, "enabled": True, "status": "STAGING", "query": "index=main", **sections}
+
+
+def found(**sections: object) -> set[str]:
+    return codes(splunk.validate_block(block(**sections), "A rule", splunk.load_config()))
+
+
+class SeenLive(unittest.TestCase):
+    """What Splunk 9.4.18 and 10.9.0.3 answered, 2026-12-24 (spec 2.5)."""
+
+    def test_cron(self) -> None:
+        for cron in ("0 0 * * 7", "*/45 * * * *", "*/60 * * * *", "* */24 * * *", "0  0 * * *", "10-50/20 * * * *", "0 0 29 2 *", "0,30 9-17 * * 1-5"):
+            self.assertTrue(splunk.cron_valid(cron), cron)
+        for cron in ("@hourly", "0 0 * * SUN", "0 0 1 JAN *", "5-1 * * * *", "0/15 * * * *", "0 0 L * *", "*/90 * * * *", "* */25 * * *", "* * */31 * *", "* * * */12 *", "* * * * */8", "0 0 31 4 *", "0 0 30 2 *"):
+            self.assertFalse(splunk.cron_valid(cron), cron)
+
+    def test_a_window_that_ends_before_it_starts(self) -> None:
+        for earliest, latest in (("-1h", "-2h"), ("-5m@m", "-5m@m"), ("1700000001", "1700000000"), ("+1h", "now")):
+            for prefix in ("", "index_"):
+                schedule = {"cron": "0 * * * *", f"{prefix}earliest": earliest, f"{prefix}latest": latest}
+                self.assertEqual(found(schedule=schedule), {"splunk_time_invalid"}, (prefix, earliest, latest))
+        for earliest, latest in (("-65m@m", "-5m@m"), ("-1h@h", "-30m@m"), ("-1h", ""), ("", "-1h"), ("", ""), ("@d", "now")):
+            self.assertEqual(found(schedule={"cron": "0 * * * *", "earliest": earliest, "latest": latest}), set(), (earliest, latest))
+
+    def test_threshold_and_skew(self) -> None:
+        for comparator, threshold, wrong in (("rises by", "50%", False), ("drops by", "5000%", False), ("greater than", 0, False), ("greater than", "50%", True), ("rises by", "50 %", True), ("rises by", -1, True)):
+            trigger = {"when": "number of events", "comparator": comparator, "threshold": threshold}
+            self.assertEqual(found(trigger=trigger), {"schema_validation"} if wrong else set(), trigger)
+        for skew, wrong in (("100%", False), ("5m", False), ("101%", True), ("200%", True)):
+            self.assertEqual(found(schedule={"cron": "0 * * * *", "skew": skew}), {"schema_validation"} if wrong else set(), skew)
+
+    def test_what_runs_on_every_run_says_so(self) -> None:
+        schedule, actions = {"cron": "0 * * * *"}, {"webhook": {"url": "https://example.com"}}
+        self.assertEqual(found(schedule=schedule, actions=actions), {"splunk_trigger_missing"})
+        self.assertEqual(found(schedule=schedule, actions=actions, trigger={"when": "always"}), set())
+        self.assertEqual(found(schedule=schedule, actions=actions, trigger={"mode": "each_result"}), set())
+        self.assertEqual(found(realtime={}, actions=actions), set())
+        self.assertEqual(found(actions=actions), set())
+
+    def test_a_summary_index_is_continuous(self) -> None:
+        trigger = {"when": "always"}
+        for schedule, params, wrong in (({}, {}, True), ({"continuous": True}, None, False), ({}, {"force_realtime_schedule": True}, False)):
+            sent = found(schedule={"cron": "0 * * * *", **schedule}, trigger=trigger, actions={"summary_index": params})
+            self.assertEqual(sent, {"splunk_continuous_forced"} if wrong else set())
+
+    def test_a_mail_uses_its_subject(self) -> None:
+        rule, config = splunk.load_rule("complete"), splunk.load_config()
+        _, form = splunk.compile_rule(rule, config["tenants"][0], config)
+        self.assertEqual(form["action.email.useNSSubject"], "1")
+        self.assertEqual(found(actions={"email": {"to": "a@example.com", "useNSSubject": False}}), {"splunk_action_param_unknown"})
+
+    def test_a_finding_has_one_entity(self) -> None:
+        entity = {"risk_object_field": "dest", "risk_object_type": "system", "risk_score": 0}
+        for entities, wrong in (([entity], False), ([], True), ([entity, entity], True), ([{**entity, "risk_score": 101}], True), ([{**entity, "risk_message": "x"}], True)):
+            self.assertEqual(found(actions={"notable": {"_entities": entities}}), {"splunk_action_param_invalid"} if wrong else set(), entities)
+        for message, wrong in (("$user$", False), (" ", True), (1, True)):
+            self.assertEqual(found(actions={"risk": {"_risk": [{**entity, "risk_message": message}]}}), {"splunk_action_param_invalid"} if wrong else set(), message)
+
+
 class Fixtures(unittest.TestCase):
     def test_the_valid_fixtures_pass(self) -> None:
         config = splunk.load_config()
@@ -201,9 +261,9 @@ class Spec(unittest.TestCase):
 
     def test_unconfirmed_enterprise_security_values_are_not_sent(self) -> None:
         for path in splunk.KIT.glob("*.api.json"):
-            for word in ("fbd", "_entities", "investigation_type"):
+            for word in ("fbd", "investigation_type"):
                 self.assertNotIn(word, read(path), path.name)
-        self.assertNotIn("_entities", splunk.CATALOG["actions"]["notable"]["params"])
+        self.assertNotIn("investigation_type", splunk.CATALOG["actions"]["notable"]["params"])
 
     def test_both_revisions_are_normative_and_1_0_is_the_default(self) -> None:
         for revision in ("1.0", "2.0"):

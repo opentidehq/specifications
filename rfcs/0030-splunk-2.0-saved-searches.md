@@ -5,7 +5,7 @@
 - **Author:** opentide maintainers
 - **Status:** accepted
 - **Created:** 2026-12-09
-- **Accepted:** 2026-12-23. The normative text is [specs/platforms/splunk-2.0.md](../specs/platforms/splunk-2.0.md) and the amendments of [Affected specs](#1-affected-specs). Where this RFC and that spec differ, the spec wins. Accepted without a live Enterprise Security 8: the three [unresolved questions](#unresolved-questions) stay out of the normative text.
+- **Accepted:** 2026-12-23. The normative text is [specs/platforms/splunk-2.0.md](../specs/platforms/splunk-2.0.md) and the amendments of [Affected specs](#1-affected-specs). Where this RFC and that spec differ, the spec wins. Accepted without a live Enterprise Security 8: the three [unresolved questions](#unresolved-questions) stay out of the normative text. On 2026-12-24 rules in this format ran on Splunk 9.4.18 and 10.9.0.3, and Splunk's published content schema answered question 2: splunk-2.0 2.5 has the corrections, and the block and requests below show them.
 - **Type:** platform
 - **Issue:** [#151](https://github.com/opentidehq/specifications/issues/151)
 - **Related:** [RFC 0026](0026-typed-tenant-modifiers.md) (typed tenant modifiers: the `unset`, `set` and `fill` this RFC's per-tenant differences use, and `splunk-1.0.md` 1.1), [RFC 0010](0010-deployment-external-ids.md) (deployment identity), [RFC 0024](0024-drift-detection.md) (drift), [RFC 0025](0025-exclusions-on-every-platform.md) (exclusions, draft: the seam is in [What 2.0 takes from the other specs](#18-what-20-takes-from-the-other-specs)), [RFC 0033](0033-splunk-search-macros.md) (search macros), [RFC 0034](0034-deploy-verification.md) (deploy verification), [RFC 0041](0041-pull-request-staging.md) (pull-request staging), [RFC 0007](0007-elastic-security-platform.md) and [RFC 0017](0017-graylog-platform.md) (the live-verified platform RFC pattern this follows)
@@ -202,8 +202,10 @@ configurations:
     run_as: owner                          # dispatchAs: owner | user
     schedule:                              # Alert type: Scheduled (is_scheduled = 1)
       cron: "17 * * * *"                   # cron_schedule, five fields
-      earliest: -65m@m                     # dispatch.earliest_time
-      latest: -5m@m                        # dispatch.latest_time
+      earliest: -24h@m                     # dispatch.earliest_time
+      latest: now                          # dispatch.latest_time
+      index_earliest: -65m@m               # dispatch.index_earliest: ES's "Index time"
+      index_latest: -5m@m                  # dispatch.index_latest
       window: auto                         # schedule_window: auto | 0..44640 (minutes)
       priority: higher                     # schedule_priority: default | higher | highest
       skew: 0                              # allow_skew (Splunk's own setting): 0 | <n>% | <n><unit>
@@ -211,7 +213,7 @@ configurations:
     trigger:
       when: number of events               # alert_type: always | number of events | number of hosts | number of sources | custom
       comparator: greater than             # alert_comparator: greater than | less than | equal to | not equal to | drops by | rises by
-      threshold: 0                         # alert_threshold
+      threshold: 0                         # alert_threshold; `50%` with drops by and rises by
       mode: each_result                    # alert.digest_mode: once (1) | each_result (0)
       throttle:                            # present: alert.suppress = 1
         period: 1h                         # alert.suppress.period
@@ -224,6 +226,10 @@ configurations:
       notable:                             # ES: action.notable.param.*
         rule_title: "LSASS read on $dest$ by $process_name$"
         rule_description: "$process_name$ read LSASS memory on $dest$ as $user$."
+        _entities:                         # ES 8.1+: the one entity of the finding
+          - risk_object_field: dest
+            risk_object_type: system
+            risk_score: 60
         security_domain: endpoint
         severity: high
         default_owner: soc-tier1
@@ -243,12 +249,10 @@ configurations:
       risk:                                # ES: action.risk.param.*
         _risk_message: "$process_name$ read LSASS memory on $dest$"
         _risk:
-          - risk_object_field: dest
-            risk_object_type: system
-            risk_score: 60
           - risk_object_field: user
             risk_object_type: user
             risk_score: 40
+            risk_message: "$user$ ran $process_name$, which read LSASS memory"   # this entity's own message
           - threat_object_field: process_name
             threat_object_type: process
         _risk_score: 0
@@ -259,7 +263,7 @@ configurations:
         bcc: audit@example.com
         priority: 2
         subject:
-          alert: "Splunk alert: $name$"
+          alert: "Splunk alert: $name$"    # deploy also sends useNSSubject = 1: without it Splunk ignores this
         message:
           alert: "The alert $name$ fired $job.resultCount$ times."
         content_type: html
@@ -553,8 +557,10 @@ The mapping, field by field, is the [Block fields](#5-block-fields) table. Deplo
     "disabled": "0",
     "is_scheduled": "1",
     "cron_schedule": "17 * * * *",
-    "dispatch.earliest_time": "-65m@m",
-    "dispatch.latest_time": "-5m@m",
+    "dispatch.earliest_time": "-24h@m",
+    "dispatch.latest_time": "now",
+    "dispatch.index_earliest": "-65m@m",
+    "dispatch.index_latest": "-5m@m",
     "schedule_window": "auto",
     "schedule_priority": "higher",
     "allow_skew": "0",
@@ -580,6 +586,7 @@ The mapping, field by field, is the [Block fields](#5-block-fields) table. Deplo
     "action.correlationsearch.annotations": "{\"mitre_attack\":[\"T1003.001\"],\"kill_chain_phases\":[\"Exploitation\"],\"cis20\":[\"CIS 10\"],\"nist\":[\"DE.CM\"]}",
     "action.notable.param.rule_title": "LSASS read on $dest$ by $process_name$",
     "action.notable.param.rule_description": "$process_name$ read LSASS memory on $dest$ as $user$.",
+    "action.notable.param._entities": "[{\"risk_object_field\":\"dest\",\"risk_object_type\":\"system\",\"risk_score\":60}]",
     "action.notable.param.security_domain": "endpoint",
     "action.notable.param.severity": "high",
     "action.notable.param.default_owner": "soc-tier1",
@@ -595,7 +602,7 @@ The mapping, field by field, is the [Block fields](#5-block-fields) table. Deplo
     "action.notable.param.next_steps": "{\"version\":1,\"data\":\"Isolate $dest$ if the process is not approved. [[action|risk]]\"}",
     "action.notable.param.recommended_actions": "risk",
     "action.risk.param._risk_message": "$process_name$ read LSASS memory on $dest$",
-    "action.risk.param._risk": "[{\"risk_object_field\":\"dest\",\"risk_object_type\":\"system\",\"risk_score\":60},{\"risk_object_field\":\"user\",\"risk_object_type\":\"user\",\"risk_score\":40},{\"threat_object_field\":\"process_name\",\"threat_object_type\":\"process\"}]",
+    "action.risk.param._risk": "[{\"risk_object_field\":\"user\",\"risk_object_type\":\"user\",\"risk_score\":40,\"risk_message\":\"$user$ ran $process_name$, which read LSASS memory\"},{\"threat_object_field\":\"process_name\",\"threat_object_type\":\"process\"}]",
     "action.risk.param._risk_score": "0",
     "action.risk.param.verbose": "0",
     "action.email.to": "soc@example.com",
@@ -603,7 +610,10 @@ The mapping, field by field, is the [Block fields](#5-block-fields) table. Deplo
     "action.email.bcc": "audit@example.com",
     "action.email.priority": "2",
     "action.email.subject.alert": "Splunk alert: $name$",
+    "action.email.subject.report": "Splunk Report: $name$",
     "action.email.message.alert": "The alert $name$ fired $job.resultCount$ times.",
+    "action.email.message.report": "The scheduled report '$name$' has run.",
+    "action.email.useNSSubject": "1",
     "action.email.content_type": "html",
     "action.email.include.results_link": "1",
     "action.email.include.search": "0",
@@ -648,6 +658,8 @@ The minimal block's create request, equal to `rule-splunk-2.0-minimal.create.api
     "cron_schedule": "",
     "dispatch.earliest_time": "",
     "dispatch.latest_time": "",
+    "dispatch.index_earliest": "",
+    "dispatch.index_latest": "",
     "schedule_window": "0",
     "schedule_priority": "default",
     "allow_skew": "0",

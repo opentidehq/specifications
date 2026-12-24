@@ -1,0 +1,23 @@
+# Expected code: splunk_continuous_forced
+# Splunk stores `realtime_schedule = 0` for a search that fills a summary index.
+name: Splunk 2.0 a summary index without continuous scheduling
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000515
+  schema: rule::1.1
+  version: 1
+  created: "2026-12-24"
+  modified: "2026-12-24"
+  tlp: clear
+description: A Splunk 2.0 block that validation refuses.
+status: STAGING
+severity: Low
+configurations:
+  splunk:
+    schema: platform::splunk::2.0
+    enabled: true
+    status: STAGING
+    query: index=main sourcetype=WinEventLog EventCode=4688
+    schedule: {cron: "17 * * * *", earliest: -65m@m, latest: -5m@m}
+    trigger: {when: number of events, comparator: greater than, threshold: 0}
+    actions:
+      summary_index: {_name: summary}
