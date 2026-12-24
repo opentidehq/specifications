@@ -10,6 +10,10 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 
 - Erratum, the same: [What is adopted](specs/platforms/sysdig-1.1.md#pull-request-staging) names the `displaced` entry.
 
+## mir 1.0
+
+- [Detection MIR](specs/mir.md#verification): what adding, multiplying and dividing a `real` gives is now defined, as the exact result rounded once, half to even, and `list_sum` adds the same way. Before, the spec left it to the processor, so a sum could depend on the order of its values. The reference evaluator computes so too. No node, key or rule changes.
+
 ## platform-splunk 1.15
 
 - Erratum ([opentidehq/opentide#4701](https://github.com/opentidehq/opentide/issues/4701)): a `scheduling.type: Real Time` block sends `is_scheduled = 1` and a cron, without which Splunk never starts the search, and its `lookback` is the [real-time window](specs/platforms/splunk-1.0.md#real-time-searches).
