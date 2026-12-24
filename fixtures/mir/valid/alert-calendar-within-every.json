@@ -1,0 +1,107 @@
+{
+  "about": "a rule that runs every 4 minutes, and only at the times of its recurrences",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "source",
+        "name": "events"
+      }
+    },
+    "alert": {
+      "schedule": {
+        "every": {
+          "value": "4m",
+          "from": "engine"
+        },
+        "times": [
+          {
+            "in": "rrule",
+            "text": "FREQ=MINUTELY;BYDAY=MO,TU,WE,TH,FR",
+            "zone": "Europe/Paris",
+            "start": "2026-01-01T00:00:00"
+          },
+          {
+            "in": "rrule",
+            "text": "FREQ=MINUTELY;BYDAY=SA;BYHOUR=9",
+            "zone": "Europe/Paris"
+          }
+        ],
+        "lookback": "10m"
+      },
+      "unit": "run"
+    }
+  },
+  "trace": {
+    "now": "2026-01-01T12:00:00Z",
+    "events": [
+      {
+        "id": "a",
+        "source": "events",
+        "time": "2026-01-01T11:49:59Z",
+        "fields": {
+          "u": 1
+        }
+      },
+      {
+        "id": "b",
+        "source": "events",
+        "time": "2026-01-01T11:50:00Z",
+        "fields": {
+          "u": 1
+        }
+      },
+      {
+        "id": "c",
+        "source": "events",
+        "time": "2026-01-01T11:59:59Z",
+        "fields": {
+          "u": 1
+        }
+      },
+      {
+        "id": "d",
+        "source": "events",
+        "time": "2026-01-01T12:00:00Z",
+        "fields": {
+          "u": 2
+        }
+      },
+      {
+        "id": "late",
+        "source": "events",
+        "time": "2026-01-01T11:55:00Z",
+        "arrived": "2026-01-01T12:03:00Z",
+        "fields": {
+          "u": 2
+        }
+      }
+    ]
+  },
+  "expect": [
+    {
+      "rows": [
+        {
+          "events": [
+            "b"
+          ]
+        },
+        {
+          "events": [
+            "c"
+          ]
+        }
+      ],
+      "alerts": [
+        {
+          "events": [
+            "b",
+            "c"
+          ]
+        }
+      ]
+    }
+  ]
+}

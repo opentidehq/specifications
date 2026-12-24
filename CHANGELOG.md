@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## mir 1.0
+
+- [The alert level](specs/mir.md#the-alert-level): a schedule may be a calendar, a cron or a recurrence, in the new key `times` ([opentidehq/opentide#4523](https://github.com/opentidehq/opentide/issues/4523)). Splunk, Graylog, Datadog and Exabeam rules run by one, and no module could say so. Schema and nine fixtures. A module without the key means what it did.
+
 ## deployment-state 1.57, platform-carbon-black-cloud 1.18, platform-sysdig 1.38
 
 - Erratum, Carbon Black Cloud ([opentidehq/opentide#4856](https://github.com/opentidehq/opentide/issues/4856)): the staging cleanup deletes every report that holds the rule's IOC alone. Before, a rename cut off halfway left two reports it could never delete ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md#pull-request-staging)).

@@ -359,7 +359,8 @@ A function gives `missing` when an argument is `missing`, and a function of one 
 
 | Key | Values |
 |---|---|
-| `schedule` | `{"every" L, "lookback" L, "delay" L, "snap" L, "edges", "reruns": [L]}`, or `{"stream": true, "lookback" L, "delay" L, "edges"}`: a run at the arrival of each event of its sources |
+| `schedule` | `{"every" L or "times", "lookback" L, "delay" L, "snap" L, "edges", "reruns": [L]}`, or `{"stream": true, "lookback" L, "delay" L, "edges"}`: a run at the arrival of each event of its sources |
+| `times` | a list of `{"in", "text", "zone", "start"}`: the calendar a scheduled rule runs by |
 | `active` | `[{"days", "from", "to", "zone"}]`: the hours outside which no run alerts |
 | `unit` | `run`, `row`, `event`, or `group` with `group_by`: terms |
 | `trigger` | `{"op", "count" L}` on the number of the run's rows, or the group's; `op` is `gt`, `ge`, `lt`, `le`, `eq` or `ne` |
@@ -371,6 +372,15 @@ A function gives `missing` when an argument is `missing`, and a function of one 
 | `payload` | `[name, term]` pairs over an alert's rows, each giving their different values: entities, titles, severities, custom details. Their names come from the profile, and entities of one kind are numbered in the rule's order (`Account.1.FullName`). A field the platform cannot reach from those rows (one that was not grouped by) reads `missing` |
 
 A run at time t has `now` = t, `end` = t − `delay` and `start` = `end` − `lookback`, each cut down to a multiple of `snap`. It reads rows whose `clock` is between them, of events that had arrived by t; `edges` says whether the ends belong to it, `[)` by default. Each of `reruns` is a second run with the same `start` and `end`, that much later, which sees what has arrived since (Google SecOps).
+
+**Calendars.** A rule that runs at the times of a calendar and not after a fixed interval says so in `times`, and MUST NOT be written as an `every`: `*/45 * * * *` runs at `:00` and `:45`, so its runs are 45 and 15 minutes apart. `stream` stands alone; any other schedule MUST have `every`, `times` or both, and `lookback`. The rule runs at every time that one of the list gives; with `every` beside it, the runs are those of `every` that fall on such a time (Exabeam's 4 minutes within its `schedule`).
+
+- `text` is the expression as the platform receives it. The canonical form keeps it as written, so two expressions for the same times (`*/60` and `0`) make two modules.
+- `in` is its grammar: `cron` (five fields, Splunk's), `quartz` (six or seven, Graylog's) or `rrule` (RFC 5545's recurrence rule, Datadog's and Exabeam's). It is never open.
+- `zone` is the time zone its times are in. It MAY be an open value, whose `example` is a name, where nothing in the rule says which (Splunk reads a cron in its search head's).
+- `start` is the first time an `rrule` may give, and MAY be left out: the platform then counts from when the rule was enabled. It is a time on the clock of `zone` (`2026-01-01T09:00:00`), so unlike every other time of a module it has no offset. A `cron` or a `quartz` MUST NOT have one.
+
+The run times come from the trace, so nothing in what a module means reads `every` or `times`: whoever makes the trace works them out, with the changes of a zone's clocks as [backtest.md](backtest.md#schedules-and-runs) has them. A checker therefore does not read `text`, and a well-formed module may hold an expression that its platform refuses.
 
 A `stream` rule runs at the arrival of each event that a `source` or `alerts` node of its module names, whatever filters stand above that node, with t that instant and `edges` `[]` by default, and raises only rows that have the new event behind them. An event of any other source starts no run, so it cannot raise an alert whose trigger holds of no rows, nor let a waiting one out. Without `lookback` its `start` is `missing` and it reads all that came before. A threshold over a sliding window (Datadog's) is a `group` over the rows of such a run, with the window as `lookback`.
 
@@ -692,3 +702,4 @@ Every fixture of [fixtures/mir/valid/](../fixtures/mir/valid/) is a module, a tr
 | 1.0 | 2026-12-24 | The arithmetic of `real` is defined: exact, rounded once, half to even; `list_sum` adds as `sum` does. The trusted list no longer holds it. |
 | 1.0 | 2026-12-24 | [Lowering](#lowering): the context holds the exclusions that apply, and what an entry adds names it in `via`. No node, key or meaning changes. |
 | 1.0 | 2026-12-24 | [Columns by pattern](#columns-by-pattern): a `map` may name the columns that stay or go by pattern, in `keep_like` and `drop_like`. A module without the two keys means what it did. |
+| 1.0 | 2026-12-24 | [The alert level](#the-alert-level): a schedule may be a calendar, in `times`. A cron or a recurrence could not be written before, and an `every` in its place says other runs. A module without the key means what it did. |
