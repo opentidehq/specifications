@@ -1052,13 +1052,16 @@ the definitions MUST be proved right, for every well-formed `m`, trace `t` and r
 
 `grows` is a yes only when nothing in the query can be met by less:
 
-- There is no `anti` join, `forbid` step, `fill`, `path`, `apply`, box, or plan inside a predicate or term.
-- There is no `keep`, `window`, `session`, `scan` or `max_groups`, where a row that goes makes room for another.
+- There is no `anti` join, `fill`, `path`, `apply`, box, or plan inside a predicate or term.
+- There is no `keep`, `window`, `session`, `scan`, `sequence` or `max_groups`, where a row that goes makes room for
+  another. A `sequence` with a `forbid` step also looks for something missing.
 - An outer join is refused, because a column of its added side can become missing.
 - An aggregate may be tested in one way only: a `count` or `distinct` that is greater than, or at least, a constant, and
   not inside a `not` or a `negated` test. The trigger of the alert is held to the same. No other test, key or join reads
   an aggregate.
-- No term or predicate may stop a run. An alert has no deduplication and no cap.
+- No term or predicate may stop a run.
+- The alert has no `dedup`, `cap`, `suppression`, `consumes` or `guardrails`. With any of them, an alert that is gone no
+  longer holds back a later one, or no longer uses up its events.
 
 Whatever opentide cannot tell is a no, and the filter then goes after the output. This refuses more than it has to. A later
 version MAY accept more, once the theorem is proved for it.
