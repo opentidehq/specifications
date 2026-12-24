@@ -2,6 +2,12 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## mir 1.0
+
+- [A key that repeats a value](specs/mir.md#a-key-that-repeats-a-value) ([#404](https://github.com/opentidehq/specifications/issues/404)): the `list_key` of a `group` may be `every`, which counts a row once per element of its list, repeats included, as SPL's `stats by` does. No other node takes it. Schema, reference evaluator and four fixtures. A module without it means what it did.
+- Erratum: `list_distinct` keeps the first of equal elements, so a, b, a gives a, b. The text did not say, and the reference evaluator kept the last. One fixture.
+- Errata: two SPL examples said what Splunk does not do. `search field!=a` asks that no value is a, not that some value is another; and `search NOT n<5` is `n>=5`, which drops an event without `n`. No meaning changes.
+
 ## platform-elastic 1.12
 
 - [Prebuilt rules](specs/platforms/elastic-1.0.md#deploy) ([opentidehq/opentide#4803](https://github.com/opentidehq/opentide/issues/4803)): when Kibana answers a rule's `immutable` or `rule_source` in a form that does not read, deploy no longer takes the rule for the tenant's own. It fails the rule with `get_elastic_rule_failed` and changes nothing, and `retire-staging` keeps the copy for the next run. No Kibana version is known to answer so. Nothing to do.

@@ -134,7 +134,7 @@ A predicate is `true`, `false` or `unknown`. A filter keeps a row when its predi
 | some, every | `{"some": t, "as": "x", "where": p}` | Kleene's `any` or `all` of p over the elements of a list. `missing` is unknown |
 | test | `{"test": t, "op": …, "values": […], …}` | below |
 
-`all` of nothing is true and `any` of nothing is false. Three values are needed because `not` is written outside the test it negates. ES|QL drops a row with no `user` for `user != "x"` and for `not user == "x"`; SPL's `search` drops it for the first and keeps it for the second. A grammar whose connectives are two-valued writes every `not` as `{"not": {"settle": p}}`, whatever p is: SPL's `search NOT user=x` is one. A language may have several grammars that differ in this (SPL's `search` and `where`), and its profile answers for each.
+`all` of nothing is true and `any` of nothing is false. Three values are needed because `not` is written outside the test it negates. ES|QL drops a row with no `user` for `user != "x"` and for `not user == "x"`; SPL's `search` drops it for the first and keeps it for the second. A grammar whose connectives are two-valued writes every `not` as `{"not": {"settle": p}}`, whatever p is: SPL's `search NOT user=x` is one. An engine may also rewrite the test itself, and then the module holds the test it runs: Splunk turns `search NOT n<5` into `n>=5`, which drops an event without `n`. A language may have several grammars that differ in this (SPL's `search` and `where`), and its profile answers for each.
 
 A **test** compares one value with others:
 
@@ -156,7 +156,7 @@ A comparison is **undecided** when a side is `missing`, an empty list or does no
 | Written on a field with values `[a, b]` | `elements`, `negated` | Is |
 |---|---|---|
 | "no value is a" | `any`, `true` | false |
-| "some value is not a" (SPL's `field!=a`) | `all`, `true` | true |
+| "some value is not a" (SPL's `where isnotnull(mvfilter(field!="a"))`) | `all`, `true` | true |
 
 | `op` | True when |
 |---|---|
@@ -235,7 +235,15 @@ A projection may name columns by a pattern, and nobody can list the ones it matc
 | Option | Values |
 |---|---|
 | `missing_key` | `same`: missing is a value like any other, equal to itself; `drop`: a row with a missing key is not in the result, nor read; `alone`: it matches no other row and stays (a `keep` lets it through uncounted, a `window` leaves its aggregates missing, a `join` treats it as unmatched) |
-| `list_key` | what a key of several values does. `whole` (default): it is one value; `missing`: it counts as missing; `each`, on `group`, `join` and `sequence` only: the row is in the group of each different element, and matches when one element is shared; a sequence has one occurrence per shared element |
+| `list_key` | what a key of several values does. `whole` (default): it is one value; `missing`: it counts as missing; `each`, on `group`, `join` and `sequence` only: the row is in the group of each different element, and matches when one element is shared; a sequence has one occurrence per shared element; `every`, on `group` only: as `each`, with [repeats counted](#a-key-that-repeats-a-value) |
+
+##### A key that repeats a value
+
+A list may hold a value twice, and SPL's `stats count by "t{}"` then counts the event twice for it. `list_key: every` says so: the row is in the group of each element once per time the element stands in the list. Every aggregate reads the row that many times, so for the list a, b, a the group a gets 2 from `count` and twice the row's value from `sum`. With several list keys it is once per combination of their elements, repeats included. The events behind a group stay a set, with the row's event in it once. An empty list is one missing key, as with `each`.
+
+`every` is a value of a `group`'s `list_key` alone. A reader MUST reject it on every other node, also among the candidates of an open value: a row that stands twice in a partition, a join or a sequence has no meaning there.
+
+##### Orders and frames
 
 An **order** is a list of `{"by": term, "dir": "asc" or "desc", "missing": "first" or "last"}`. Rows equal on all of it are **tied**, and a node that must tell them apart lets the engine pick one order of them, the same throughout the node. A query that sorts and then cuts, numbers or scans has its sort written in the node that uses it; a sort nothing reads is left out. An engine's own running order is written the same way, from what gave it: the order of the source, then the `index` of each `expand` since, and after a `group` what the profile says of its output, open if it says nothing. SPL's `dedup host` straight after a source keeps the newest event, so its `keep` is ordered by `$time`, `desc`; after an `mvexpand` also by its `index`.
 
@@ -346,7 +354,7 @@ A function gives `missing` when an argument is `missing`, and a function of one 
 | `format_number` | `base`: 2, 8, 10, 16; `width`: padded with zeros; `decimals`; `separator` of thousands; `case`; `negative`: `sign`, `complement_32`, `complement_64` | |
 | `parse_json`, `to_json` | `on_fail` | |
 | `get` (map or list, key) | | `missing` when there is none. A number is a list's index, from 0, negative from the end; a text on a list gives that key of each element |
-| `list`, `size`, `list_distinct`, `list_sort`, `list_sum`, `list_concat`, `list_zip`, `entries` | | take lists. `list` keeps `missing` out, and so does `list_concat`, one list of the elements of all its arguments; `list_zip` is the list of the first elements, the second elements and so on, as long as the shortest; `list_sort` is ascending, numbers before texts, so its ends are the least and the greatest; `list_sum` adds exactly and rounds once, as `sum` does, and is `missing` for an empty list and for one with an element that is no number; `entries` gives a map's keys as maps of one key |
+| `list`, `size`, `list_distinct`, `list_sort`, `list_sum`, `list_concat`, `list_zip`, `entries` | | take lists. `list` keeps `missing` out, and so does `list_concat`, one list of the elements of all its arguments; `list_zip` is the list of the first elements, the second elements and so on, as long as the shortest; `list_distinct` keeps the first of the elements that are the same [key](#keys-order-and-frames), in the order of the list: a, b, a gives a, b, and of `1` and `1.0` the one that stands first is shown; `list_sort` is ascending, numbers before texts, so its ends are the least and the greatest; `list_sum` adds exactly and rounds once, as `sum` does, and is `missing` for an empty list and for one with an element that is no number; `entries` gives a map's keys as maps of one key |
 | `type_of` | | the name of the value's [type](#values) |
 | `index_of` (list or text, value), `slice` (list, start, count) | | from 0; `missing` when the value is not there. A negative start counts from the end, and `slice` cuts at the ends |
 | `list_map`, `list_filter` (list) | `as`, and `do`: a term, or `where`: a predicate | |
@@ -692,3 +700,4 @@ Every fixture of [fixtures/mir/valid/](../fixtures/mir/valid/) is a module, a tr
 | 1.0 | 2026-12-24 | The arithmetic of `real` is defined: exact, rounded once, half to even; `list_sum` adds as `sum` does. The trusted list no longer holds it. |
 | 1.0 | 2026-12-24 | [Lowering](#lowering): the context holds the exclusions that apply, and what an entry adds names it in `via`. No node, key or meaning changes. |
 | 1.0 | 2026-12-24 | [Columns by pattern](#columns-by-pattern): a `map` may name the columns that stay or go by pattern, in `keep_like` and `drop_like`. A module without the two keys means what it did. |
+| 1.0 | 2026-12-24 | [A key that repeats a value](#a-key-that-repeats-a-value): `list_key: every` on a `group` counts a row once per element, repeats included. Errata: `list_distinct` keeps the first of equal elements; the SPL examples of "some value is not a" and of a two-valued `not` say what Splunk does. A module without `every` means what it did. |

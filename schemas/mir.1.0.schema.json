@@ -279,7 +279,7 @@
         "past": {"$ref": "#/$defs/option_whole_partial"},
         "on_empty": {"$ref": "#/$defs/option_row_none"},
         "missing_key": {"$ref": "#/$defs/option_same_drop_alone"},
-        "list_key": {"$ref": "#/$defs/option_whole_missing_each"},
+        "list_key": {"$ref": "#/$defs/option_whole_missing_each_every"},
         "at": {"$ref": "#/$defs/at"},
         "via": {"$ref": "#/$defs/via"},
         "written": {"type": "string"},
@@ -2948,6 +2948,14 @@
         {"enum": ["whole", "missing", "each"]},
         {
           "allOf": [{"$ref": "#/$defs/open"}, {"properties": {"open": {"anyOf": [{"const": "any"}, {"items": {"enum": ["whole", "missing", "each"]}}]}}}]
+        }
+      ]
+    },
+    "option_whole_missing_each_every": {
+      "anyOf": [
+        {"enum": ["whole", "missing", "each", "every"]},
+        {
+          "allOf": [{"$ref": "#/$defs/open"}, {"properties": {"open": {"anyOf": [{"const": "any"}, {"items": {"enum": ["whole", "missing", "each", "every"]}}]}}}]
         }
       ]
     },
