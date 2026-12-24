@@ -128,7 +128,7 @@ def shown_address(value: Address) -> str:
 
 
 def clock_of(zone: str) -> tzinfo:
-    """A time zone: a name of the IANA database, or a fixed offset (specs/mir.md#time-zones)."""
+    """A time zone: a name of the IANA database, or a fixed offset (specs/mir.md#traces-rows-and-environments)."""
     if found := re.fullmatch(r"([+-])([01][0-9]|2[0-3]):([0-5][0-9])", zone):
         ahead = timedelta(hours=int(found[2]), minutes=int(found[3]))
         return timezone(-ahead if found[1] == "-" else ahead)

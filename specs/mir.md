@@ -72,7 +72,7 @@ A query's own name for one of them, which its profile lists, is read as that col
 
 **Names.** A name that starts with one `$` is the module's own: these four, and any column a lowering needs and the query does not name. It is never part of a result, so two results that differ only in such columns are the same. A field whose own name starts with `$` is written with two (`$$ref`). A sigil of the language is not part of the name (YARA-L's `$host` is `host`), a prefix that tells two fields apart is (Datadog's `@host`, an attribute, and `host`, a tag). A column a query computes keeps the name the query gives it, also when that is `_time`.
 
-<a id="time-zones"></a>**Time zones.** Every `zone` of a module is a name of the IANA time zone database (`Europe/Paris`, `UTC`) or a fixed offset from UTC, written `+hh:mm` or `-hh:mm` with at most 23 hours and 59 minutes. In `-08:00` the clocks are 8 hours behind UTC the whole year. No other spelling is a zone: a lowering writes a vendor's `-8`, `GMT-8` or `PST` as one of the two. An evaluator that does not know a name MUST refuse it by name.
+**Time zones.** Every `zone` of a module is a name of the IANA time zone database (`Europe/Paris`, `UTC`) or a fixed offset from UTC, written `+hh:mm` or `-hh:mm` with at most 23 hours and 59 minutes. In `-08:00` the clocks are 8 hours behind UTC the whole year. No other spelling is a zone: a lowering writes a vendor's `-8`, `GMT-8` or `PST` as one of the two. An evaluator that does not know a name MUST refuse it by name.
 
 **Dots** are part of a name. When a row has no column `a.b.c`, the name reads into a map: the longest existing column that is a prefix of it, then key by key, and into each map of a list, which gives the list of what they have there. Two columns `a.b` and `a` may both exist.
 
@@ -163,13 +163,13 @@ A comparison is **undecided** when a side is `missing`, an empty list or does no
 | `op` | True when |
 |---|---|
 | `eq`, `lt`, `le`, `gt`, `ge` | the values compare so: numbers by value (`int` with `real` exactly), times and durations by length, strings by code point after `case`, `false` before `true`. `auto` (SPL) compares as numbers when both sides read as numbers, else as text. Values of different types are unequal, and have no order |
-| `prefix`, `suffix`, `contains` | the [text](#operators-on-texts) starts with, ends with or contains the value |
+| `prefix`, `suffix`, `contains` | the [text](#predicates) starts with, ends with or contains the value |
 | `glob` | the whole text matches the pattern: `*` any run, `?` one character, `\` escapes. `wildcards` is `"*?"` (default), `"*"` when only `*` is one, or `"%_"` for SQL's `like` |
 | `regex` | the value is a pattern of `dialect` (`re2`, `pcre`, `java`, `lucene`, `rust`, `oniguruma`), with `flags` (`s`, `m`, `x`; never `i`, which is `case`) and `span`: `whole` when it must match the whole text, `part` when anywhere |
 | `word` | `part` of the value occurs in the text, both cut into words by `tokenizer` |
 | `cidr` | the address is in the network; an address without a prefix length is a network of one |
 
-<a id="operators-on-texts"></a>**Operators on texts.** `prefix`, `suffix`, `contains`, `glob`, `regex` and `word` compare two texts. Without `as`, a value of another type never matches, as with `eq`: the comparison is false, not undecided, so 5 does not contain "5". A language that reads a number as its text writes `"as": "string"`. Under `auto` these operators read both sides as text, also where both read as numbers: "007" contains "00".
+**Operators on texts.** `prefix`, `suffix`, `contains`, `glob`, `regex` and `word` compare two texts. Without `as`, a value of another type never matches, as with `eq`: the comparison is false, not undecided, so 5 does not contain "5". A language that reads a number as its text writes `"as": "string"`. Under `auto` these operators read both sides as text, also where both read as numbers: "007" contains "00".
 
 A `word` test has two keys of its own:
 
@@ -721,4 +721,4 @@ Every fixture of [fixtures/mir/valid/](../fixtures/mir/valid/) is a module, a tr
 | 1.0 | 2026-12-24 | [The alert level](#the-alert-level): a schedule may be a calendar, in `times`. A cron or a recurrence could not be written before, and an `every` in its place says other runs. A module without the key means what it did. |
 | 1.0 | 2026-12-24 | [The alert level](#the-alert-level): corrects the entry above. Exabeam's `schedule` is hours of the day, which is `active`, so `times` never stands beside `every`. An `active` item may name days of the month in `dates`, a schedule may have `begins` and `ends`, and the text says what the hours mean. |
 | 1.0 | 2026-12-24 | [A key that repeats a value](#a-key-that-repeats-a-value): `list_key: every` on a `group` counts a row once per element, repeats included. Errata: `list_distinct` keeps the first of equal elements; the SPL examples of "some value is not a" and of a two-valued `not` say what Splunk does. A module without `every` means what it did. |
-| 1.0 | 2026-12-25 | Errata, where the text was silent or the reference evaluator went against it: the [operators on texts](#operators-on-texts) never match a value of another type without `as`, and read both sides as text under `auto`; a [`zone`](#time-zones) is an IANA name or a fixed offset; a `reference` row has every column of its table, whatever `columns` names; a `fill` without a grid adds no row. The schema refused an open value for the `missing` of a `concat`, against [Open values](#open-values). |
+| 1.0 | 2026-12-25 | Errata, where the text was silent or the reference evaluator went against it: the [operators on texts](#predicates) never match a value of another type without `as`, and read both sides as text under `auto`; a [`zone`](#traces-rows-and-environments) is an IANA name or a fixed offset; a `reference` row has every column of its table, whatever `columns` names; a `fill` without a grid adds no row. The schema refused an open value for the `missing` of a `concat`, against [Open values](#open-values). |

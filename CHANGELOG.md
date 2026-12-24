@@ -4,7 +4,7 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 
 ## mir 1.0
 
-- **Breaking** for a module that relied on the reference evaluator: `prefix`, `suffix`, `contains`, `glob`, `regex` and `word` never match a value that is no text, as the text already said of every operator. Write `"as": "string"` where the language reads a number as its text. Under `auto` they read both sides as text ([specs/mir.md](specs/mir.md#operators-on-texts), [#408](https://github.com/opentidehq/specifications/issues/408)).
+- **Breaking** for a module that relied on the reference evaluator: `prefix`, `suffix`, `contains`, `glob`, `regex` and `word` never match a value that is no text, as the text already said of every operator. Write `"as": "string"` where the language reads a number as its text. Under `auto` they read both sides as text ([specs/mir.md](specs/mir.md#predicates), [#408](https://github.com/opentidehq/specifications/issues/408)).
 - A `zone` is an IANA name or a fixed offset such as `-08:00`; a row of a `reference` has every column of its table, whatever `columns` names; a `fill` whose `from` or `to` is missing adds no row. The text did not say, and the reference evaluator stopped on two of the three ([#409](https://github.com/opentidehq/specifications/issues/409)).
 - The schema takes an open value for the `missing` of a `concat`, as the text says of every option ([opentidehq/opentide#4969](https://github.com/opentidehq/opentide/issues/4969)).
 - Eight fixtures.
