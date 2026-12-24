@@ -2,6 +2,15 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## validation 1.59
+
+- The warning `harfanglab_unknown_setting` joins the platform advisories ([Platform advisories](specs/validation.md#platform-advisories)).
+
+## platform-harfanglab 1.45, platform-datadog 1.11
+
+- HarfangLab: an `action`, `maturity`, or `confidence` that is none of the documented words is the new warning `harfanglab_unknown_setting` ([Advisories](specs/platforms/harfanglab-1.0.md#advisories), [opentidehq/opentide#4824](https://github.com/opentidehq/opentide/issues/4824)). What deploys does not change: `action: Block` still deploys as an alert, and validation now says so.
+- Datadog: when a rule's `detection.method` stops being `third_party`, deploy warns `datadog_third_party_cases_kept` if the rule still holds its third-party cases or Datadog refuses the update ([leaving `third_party`](specs/platforms/datadog-1.0.md#leaving-third_party), [opentidehq/opentide#4835](https://github.com/opentidehq/opentide/issues/4835)). To replace such a rule, deploy it once with a `DELETION` status, then with its own status again.
+
 ## deployment-state 1.54, platform-carbon-black-cloud 1.16
 
 - Erratum, [Adoption](specs/deployment-state.md#adoption) ([opentidehq/opentide#4825](https://github.com/opentidehq/opentide/issues/4825)): a listed rule whose marker member, or the member that says which site or account it is in, has an unexpected type fails the lookup (`<platform>_rule_lookup_failed`). Before, it was read as someone else's rule, and deploy created a second copy. On Carbon Black Cloud the same holds for a report's title and IOCs, and for the watchlist's `report_ids` ([Deploy](specs/platforms/carbon-black-cloud-1.0.md#deploy)). Nothing to do.
