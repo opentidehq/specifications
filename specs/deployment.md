@@ -1,6 +1,6 @@
 ---
 spec: deployment
-version: "1.23"
+version: "1.24"
 schema_id: null
 status: normative
 supersedes: null
@@ -177,7 +177,7 @@ The organisation's Splunk search macros are the `[[macros]]` entries of `.openti
 
 A `2xx` is not proof that a tenant holds what it was sent. After the last write of a run, `opentide deploy` reads back every rule it wrote, by its remote id, with the platform's [drift read-back](drift.md), and holds what the tenant answers to the body the dry run compiles for the rule and tenant with the platform's [unchanged check](drift.md#the-unchanged-check) ([RFC 0034](../rfcs/0034-deploy-verification.md)). It is on by default; `--no-verify` turns it off, and a dry run never verifies.
 
-**What is read.** Each result row with status `deployed` whose action is `create`, `update`, `upsert`, `disable` or `delete` (`--prune` retirements included). A rule that is `unchanged`, skipped, failed or not attempted is not read, nor are Falco definitions and Splunk search macros, which their own specs verify. A delete is verified absent, read by the id deployment state held before the run. Another copy of the rule that the run left on the tenant on purpose, and reported (`deployment_state_shard_kept`, `splunk_renamed_search_kept`), is not counted: it does not make the delete `lingering`. A platform's request budget and once-per-tenant listings apply as in drift.
+**What is read.** Each result row with status `deployed` whose action is `create`, `update`, `upsert`, `disable` or `delete` (`--prune` retirements included). A rule that is `unchanged`, skipped, failed or not attempted is not read, nor are Falco definitions and Splunk search macros, which their own specs verify. A written rule is read by the id its shard binds or, where the shard binds none and the run cannot persist state, by the one its [inflight id record](deployment-state.md#inflight-id-record) binds; a delete is verified absent, read by the id deployment state held before the run. Another copy of the rule that the run left on the tenant on purpose, and reported (`deployment_state_shard_kept`, `splunk_renamed_search_kept`), is not counted: it does not make the delete `lingering`. A platform's request budget and once-per-tenant listings apply as in drift.
 
 **Consistency window.** Only a rejected read (the tenant holds other values, does not hold the rule, or still holds a deleted one) is read again; an accepted read and a failed read are final. The rules still rejected are read again together, 1, 2, 4, 8 and 15 s after the first reads, so a run waits at most one window however many rules are rejected. The window is 30 s on every platform:
 
@@ -303,3 +303,4 @@ Default rule status in fixtures: `STAGING` — see [fixtures/valid/rule-1.0.yaml
 | 1.21 | 2026-12-23 | Erratum, [in a run that cannot persist state](#in-a-run-that-cannot-persist-state) ([opentidehq/opentide#4587](https://github.com/opentidehq/opentide/issues/4587)): a Splunk rename's cleanup deletes no earlier name on a tenant that accepts `RELEASE`, reported `deployment_state_shard_kept`; on a `PREVIEW`-only tenant it deletes only the earlier name this change alone holds in its record ([splunk-1.0](platforms/splunk-1.0.md#pull-request-staging) 1.10). |
 | 1.22 | 2026-12-23 | Erratum, [deploy verification](#deploy-verification) ([opentidehq/opentide#4594](https://github.com/opentidehq/opentide/issues/4594)): a copy of a deleted rule that the run left on purpose and reported does not make the delete `lingering`. Such a run waited out the window and warned `deploy_unverified`. |
 | 1.23 | 2026-12-23 | Erratum, [in a run that cannot persist state](#in-a-run-that-cannot-persist-state) ([opentidehq/opentide#4606](https://github.com/opentidehq/opentide/issues/4606)): what such a run keeps on a tenant that accepts `RELEASE` it keeps on every tenant of the same backend ([deployment-state](deployment-state.md#tenants-of-one-backend) 1.45). |
+| 1.24 | 2026-12-24 | Erratum, [deploy verification](#deploy-verification) ([opentidehq/opentide#4647](https://github.com/opentidehq/opentide/issues/4647)): a pull or merge request run reads a rule back by the id its inflight id record binds. Reading the shard alone, it reported every new rule of a platform that keeps ids `unreadable`. |
