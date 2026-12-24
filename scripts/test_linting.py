@@ -47,7 +47,8 @@ class Catalogue(unittest.TestCase):
                 self.assertTrue(lint["rfc"] == "shipped" or list((ROOT / "rfcs").glob(f"{lint['rfc']}-*.md")) or lint["rfc"] == "0046")
 
     def test_every_lint_of_this_rfc_has_a_page(self) -> None:
-        own = {code for code, lint in ref.CATALOGUE.items() if lint["rfc"] == "0048" and not code.startswith("allow_")}
+        # The pages of the evasion lints come when RFC 0048 is accepted (its section 1).
+        own = {code for code, lint in ref.CATALOGUE.items() if lint["rfc"] == "0048" and lint["group"] != "evasion" and not code.startswith("allow_")}
         self.assertLessEqual(own, set(PAGES))
         self.assertLessEqual(set(PAGES), set(ref.CATALOGUE))
 
@@ -76,6 +77,9 @@ class Catalogue(unittest.TestCase):
     def test_the_spec_and_the_rfc_name_the_same_lints(self) -> None:
         for code in PAGES:
             self.assertIn(f"`{code}`", RFC, code)
+        for code, lint in ref.CATALOGUE.items():
+            if lint["rfc"] == "0048" and lint["group"] == "evasion":
+                self.assertIn(f"`{code}`", RFC, code)
         for group in ref.GROUPS:
             self.assertRegex(SPEC, rf"\| `{group}` \|")
         for level in ref.LEVELS:

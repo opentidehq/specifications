@@ -308,7 +308,7 @@ check = "queries"
 level = "warning"
 judged = "block"
 needs = ["mir"]
-rfc = "0044"
+rfc = "0048"
 summary = "The rule names a program but not the one that does the same under another name."
 
 [[lints]]
@@ -318,7 +318,7 @@ check = "queries"
 level = "info"
 judged = "block"
 needs = ["mir"]
-rfc = "0044"
+rfc = "0048"
 summary = "Another program, call, place or file type does the same job."
 yields_to = ["alternative_missing"]
 
@@ -329,7 +329,7 @@ check = "queries"
 level = "warning"
 judged = "block"
 needs = ["mir"]
-rfc = "0044"
+rfc = "0048"
 summary = "A burst that crosses the edge of a fixed time bin is counted in two halves."
 
 [[lints]]
@@ -359,7 +359,7 @@ check = "queries"
 level = "info"
 judged = "block"
 needs = ["mir"]
-rfc = "0044"
+rfc = "0048"
 summary = "A limit the engine applies is not written in the query."
 yields_to = ["limit_fillable", "spl_subsearch_truncation"]
 
@@ -370,7 +370,7 @@ check = "queries"
 level = "warning"
 judged = "block"
 needs = ["mir"]
-rfc = "0044"
+rfc = "0048"
 summary = "An exclusion rests on a value the attacker chooses."
 
 [[lints]]
@@ -380,7 +380,7 @@ check = "queries"
 level = "info"
 judged = "block"
 needs = ["mir"]
-rfc = "0044"
+rfc = "0048"
 summary = "An exclusion rests on a value the attacker may be able to set."
 yields_to = ["exclusion_attacker_controlled"]
 
@@ -391,7 +391,7 @@ check = "queries"
 level = "info"
 judged = "block"
 needs = ["mir"]
-rfc = "0044"
+rfc = "0048"
 summary = "A command is matched with exact spacing."
 
 [[lints]]
@@ -401,7 +401,7 @@ check = "queries"
 level = "info"
 judged = "block"
 needs = ["mir"]
-rfc = "0044"
+rfc = "0048"
 summary = "The two sides of a join clean the key in different ways."
 
 [[lints]]
@@ -411,7 +411,7 @@ check = "queries"
 level = "info"
 judged = "block"
 needs = ["mir"]
-rfc = "0044"
+rfc = "0048"
 summary = "A program is recognised by its file name alone."
 
 [[lints]]
@@ -421,7 +421,7 @@ check = "queries"
 level = "info"
 judged = "block"
 needs = ["mir"]
-rfc = "0044"
+rfc = "0048"
 summary = "A first-seen test is keyed on something a harmless event can use up."
 
 [[lints]]
@@ -431,7 +431,7 @@ check = "queries"
 level = "info"
 judged = "block"
 needs = ["mir"]
-rfc = "0044"
+rfc = "0048"
 summary = "One event has to name two programs that start separately."
 
 [[lints]]
@@ -441,7 +441,7 @@ check = "queries"
 level = "info"
 judged = "block"
 needs = ["mir"]
-rfc = "0044"
+rfc = "0048"
 summary = "The rule rests on a parent process the starting process can set."
 
 [[lints]]
@@ -451,7 +451,7 @@ check = "queries"
 level = "info"
 judged = "block"
 needs = ["mir"]
-rfc = "0044"
+rfc = "0048"
 summary = "Sending more events than an upper bound stops the alert."
 
 [[lints]]
@@ -461,7 +461,7 @@ check = "queries"
 level = "info"
 judged = "block"
 needs = ["mir"]
-rfc = "0044"
+rfc = "0048"
 summary = "An exclusion removes accounts an attacker would want."
 
 [[lints]]
@@ -471,7 +471,7 @@ check = "queries"
 level = "info"
 judged = "block"
 needs = ["mir"]
-rfc = "0044"
+rfc = "0048"
 summary = "An event without the field is dropped by a negated test."
 
 [[lints]]
@@ -491,7 +491,7 @@ check = "queries"
 level = "info"
 judged = "block"
 needs = ["mir"]
-rfc = "0044"
+rfc = "0048"
 summary = "A comparison is case-sensitive on a value whose case the sender chooses."
 yields_to = ["eql_case_sensitive"]
 

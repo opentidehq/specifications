@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## linting 1.0
+
+- Draft [RFC 0044](rfcs/0044-evasion-lints.md) (evasion lints) is folded into draft [RFC 0048](rfcs/0048-linting.md#9-evasion-lints-the-17-classes-at-a-glance), sections 9 to 19 and Appendix B, with all of its text, lists and evidence. The lints plug into RFC 0048's design and are now accepted or refused with it. No lint, level or code changes.
+
 ## platform-harfanglab 1.42
 
 - [Constraints](specs/platforms/harfanglab-1.0.md#constraints): a block refused by the codes of 1.14 has no request body, and fails the dry run as it fails the deploy. The rule was only in RFC 0043; opentide already does this.

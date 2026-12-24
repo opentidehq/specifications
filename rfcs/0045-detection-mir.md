@@ -9,7 +9,7 @@
 - **Amended:** 2026-12-23: opentide's implementation is proved in full. Section 9 and [the spec's Verification section](../specs/mir.md#verification) say what is proved, against which definition, and what is trusted. Writing the theorems down corrected the position rule and the canonical form.
 - **Spec:** [`specs/mir.md`](../specs/mir.md) 1.0 (new, `mir::1.0`), with [`schemas/mir.1.0.schema.json`](../schemas/mir.1.0.schema.json), `fixtures/mir/` and `scripts/mir_reference.py`. Where this RFC and the spec differ, the spec wins.
 - **Issue:** [opentidehq/specifications#297](https://github.com/opentidehq/specifications/issues/297)
-- **Related:** [RFC 0040](0040-query-contracts.md) (query contracts: it proves rules over this MIR), RFC 0044 (evasion lints, an open draft: [#293](https://github.com/opentidehq/specifications/pull/293)), [RFC 0023](0023-backtesting-and-alert-budgets.md) (the alert model)
+- **Related:** [RFC 0040](0040-query-contracts.md) (query contracts: it proves rules over this MIR), [RFC 0048](0048-linting.md) (the evasion lints, a draft), [RFC 0023](0023-backtesting-and-alert-budgets.md) (the alert model)
 
 ## Summary
 
@@ -46,7 +46,7 @@ error.
 
 The tools opentide wants next all start from the same question, *what does this query do to an event?*
 
-- **Lints** (RFC 0044): which filter can an attacker step around, and does every alert have to pass it?
+- **Lints** (RFC 0048): which filter can an attacker step around, and does every alert have to pass it?
 - **Contracts** (RFC 0040): does the query catch the behaviour the rule states, on every possible log?
 - **Comparing**: did a rewrite, or a port from Splunk to Sentinel, change what the rule detects?
 - **Explaining**: an agent that edits a rule needs to be told what the engine will do, not what the text looks like.
@@ -97,7 +97,7 @@ a rule that runs every hour over the last hour can miss what its query would fin
 ### 5. Three shared readings
 
 **Provenance** (the events behind a row), **lineage** (where a column came from) and **position** (whether every alert
-must pass a filter, or one branch, or none) are defined in the spec and computed from the module. RFC 0044's findings and
+must pass a filter, or one branch, or none) are defined in the spec and computed from the module. RFC 0048's evasion findings and
 RFC 0040's counterexamples depend on all three, and two tools that define them apart would disagree.
 
 ### 6. A profile for each language
@@ -133,7 +133,7 @@ The first step in opentide is a crate that lowers queries and prints the module,
 It is written in Rust and proved in full, as section 9 says. The formal definition of a module's meaning comes before
 step 1, because the theorems of every step are stated in it.
 
-RFC 0044's findings are the first use. Its own view of a query's conditions is then produced from the predicates of the
+RFC 0048's evasion findings are the first use. Its own view of a query's conditions is then produced from the predicates of the
 MIR, and running both over the public rules checks one against the other.
 
 ### 9. Formal verification
@@ -148,7 +148,7 @@ decisions behind it.
 functions, and no code that runs. RFC 0040 already gives it that place. Keeping it apart from the code means that a
 change to the evaluator cannot also change what the evaluator is proved against. The names (`meaning`, `rows`,
 `eval_term`, `eval_pred`, `admits`, `well_formed`) are fixed in the spec because other RFCs state their theorems with
-them: the rule unit tests of RFC 0046, `reads` of RFC 0047, the lints of RFCs 0044 and 0048. `meaning` is what RFC 0040
+them: the rule unit tests of RFC 0046, `reads` of RFC 0047, the lints of RFC 0048. `meaning` is what RFC 0040
 called `alerts_of`.
 
 **What is unknown is quantified over.** The environment is total, and a claim holds for every environment that is
