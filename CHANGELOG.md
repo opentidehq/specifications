@@ -2,6 +2,14 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## platform-sentinel 1.9
+
+- [Limits](specs/platforms/sentinel-1.0.md#limits): static validation refuses a Sentinel block past a limit Microsoft documents, 10 entity mappings, three identifiers in one mapping (`sentinel_entity_mapping_limit`) or 20 custom details (`sentinel_custom_details_limit`) ([opentidehq/opentide#4693](https://github.com/opentidehq/opentide/issues/4693)). Schema id unchanged.
+
+## validation 1.54
+
+- [Fixture checker](specs/validation.md): it applies `sentinel_entity_mapping_limit` and `sentinel_custom_details_limit` to a rule's `configurations.sentinel` block, with three invalid fixtures ([opentidehq/opentide#4693](https://github.com/opentidehq/opentide/issues/4693)).
+
 ## deployment 1.25, drift 1.23, platform-splunk 1.13, platform-splunk 2.4, platform-sentinel-one 1.11, platform-crowdstrike 1.9
 
 - Erratum ([opentidehq/opentide#4694](https://github.com/opentidehq/opentide/issues/4694)): on a tenant only `PREVIEW` reaches, a pull request that renames a rule an earlier, merged pull request staged is staged: only another open change holds the rename back ([specs/platforms/splunk-1.0.md](specs/platforms/splunk-1.0.md#pull-request-staging)).

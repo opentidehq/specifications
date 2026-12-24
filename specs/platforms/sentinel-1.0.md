@@ -1,6 +1,6 @@
 ---
 spec: platform-sentinel
-version: "1.8"
+version: "1.9"
 schema_id: platform::sentinel::1.0
 status: normative
 supersedes: null
@@ -32,6 +32,7 @@ Shared fields (`enabled`, `name`, `schema`, `status`, `flags`, `tenants`, `contr
 - Deploy MUST send parent technique ids in the Sentinel `techniques` property and sub-technique ids in `subTechniques`. It MUST NOT send a sub-technique id in `techniques`.
 - The ids deploy sends MUST be `alert.techniques` when the block sets it (an empty list counts as unset), and the rule's resolved techniques (its objective's, from the `att&ck` vocabulary) otherwise. The two MUST NOT be merged. `alert.tactics`, when set, MUST be sent; otherwise the tactics MUST be those of the techniques sent.
 - Deploy MUST NOT send an id outside [ATT&CK v18](#attck-techniques). A resolved id that a later ATT&CK release added MUST be sent as the v18 id it replaced; a sub-technique with none as its v18 parent, or as its newer parent's v18 replacement. An id with no v18 equivalent, a retired id with no successor, and an id Sentinel does not know MUST be left out. An implementation SHOULD warn once per rule for each id it maps or leaves out, naming what is sent instead.
+- A block MUST have at most 10 `entities`, each with at most three `mappings`, and at most 20 keys in `alert.custom_details` ([Limits](#limits)). Static validation MUST reject a block past a limit.
 
 ## Definition
 
@@ -118,6 +119,18 @@ Deploy sends `frequency` as Sentinel `queryFrequency` and `lookback` as `queryPe
 |-------|------|----------|-------------|
 | `identifier` | string | yes | Entity identifier (`Name`, `Address`, …). |
 | `column` | string | yes | Result column. |
+
+### Limits
+
+Static validation applies the limits Microsoft documents for an analytics rule. Each is an error.
+
+| Code | Rule | Path |
+|------|------|------|
+| `sentinel_entity_mapping_limit` | `entities` has at most 10 mappings. | `entities` |
+| `sentinel_entity_mapping_limit` | Each entity mapping has at most three identifiers in `mappings`. | `entities.<N>.mappings` |
+| `sentinel_custom_details_limit` | `alert.custom_details` has at most 20 keys. A repeated key counts once, as ARM's `customDetails` is a map. | `alert.custom_details` |
+
+Sources, read 2026-12-24: Microsoft Learn, [entity mapping](https://learn.microsoft.com/en-us/azure/sentinel/map-data-fields-to-entities) ("up to 10 entity mappings in a single analytics rule", "up to three identifiers for a given entity mapping"), [custom details](https://learn.microsoft.com/en-us/azure/sentinel/surface-custom-details-in-alerts) ("up to 20 custom details in a single analytics rule"), and [service limits](https://learn.microsoft.com/en-us/azure/sentinel/sentinel-service-limits). Unverified: the answer ARM gives a rule past a limit. The 2 KB limit on the custom details of one alert depends on the values a run returns, so static validation does not check it.
 
 ### Exclusions
 
@@ -300,3 +313,4 @@ Fixture: [fixtures/platforms/sentinel.yaml](../../fixtures/platforms/sentinel.ya
 | 1.6 | 2026-12-21 | Pull-request staging: no lookup, the analytics rule id is `metadata.uuid`; a pull or merge request run records it in the inflight id record, and `retire-staging` deletes a closed change's rule (`GET` then `DELETE` of the `alertRules` id, ARM not-found counted as deleted, a failure kept as `staging_retire_failed`), only when the read answers a Scheduled or NRT rule, since the rule carries no marker. ([RFC 0041](../../rfcs/0041-pull-request-staging.md), [opentide#4228](https://github.com/opentidehq/opentide/issues/4228)). The record is kept for a `PREVIEW`-only tenant's address always, and for a tenant that accepts `RELEASE` only for an address production does not deploy there; retire deletes a binding with no open and no merged holder whether or not the default branch holds the rule, after the ownership check and never when a shard or another record binds it. Schema id unchanged. Retire never deletes an address the fetched default-branch tip would deploy on a tenant that accepts `RELEASE`; a failed ownership check, a shard or other record binding the address, or that guard leaves the rule, removes the binding, and logs `staging_retired` as left (`staging_retire_failed` stays for a refused delete or an unreadable answer); limitation: unmerged content on a both-strategies tenant is overwritten at the rule's next production deploy. |
 | 1.7 | 2026-12-23 | Erratum, [retiring a closed pull request](#pull-request-staging) ([opentidehq/opentide#4434](https://github.com/opentidehq/opentide/issues/4434)): a `2xx` read must be that rule (a JSON object with a string `kind`, and a `name` equal to the recorded id when answered); any other `2xx`, or one that does not read, is `staging_retire_failed` with the binding kept. |
 | 1.8 | 2026-12-23 | **Breaking.** `exclusions[]` takes the shared entry of [exclusions](../exclusions.md) 1.0: `name` and `owner`, `tenants`, `expires`, and `match` or `raw`. The old form (`query`, `tenant`) is `exclusion_invalid`; `opentide migrate` rewrites it ([RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |
+| 1.9 | 2026-12-24 | [Limits](#limits): a block with more than 10 entity mappings, more than three identifiers in one, or more than 20 custom details fails static validation (`sentinel_entity_mapping_limit`, `sentinel_custom_details_limit`), from Microsoft's documented limits ([opentidehq/opentide#4693](https://github.com/opentidehq/opentide/issues/4693)). A non-structural narrowing: schema id unchanged. |
