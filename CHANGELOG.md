@@ -2,6 +2,11 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## exclusions 1.3, platform-carbon-black-cloud 1.19
+
+- Carbon Black Cloud: `cidr` compiles on the netconn address fields in the documented form (`netconn_ipv4:10.20.0.0/24`, `netconn_ipv6:"2001:db8::/32"`), no longer the undocumented escaped `\/` form, and no longer refused. Any other field stays `exclusion_operator_unsupported` ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md#exclusions)).
+- Goldens list entries in name order, checked by `scripts/exclusion_fixtures.py`; the Datadog `letterless` golden is reordered ([specs/exclusions.md](specs/exclusions.md)).
+
 ## linting 1.2
 
 - Draft: [`join_drops_rows`](lints/pages/join_drops_rows.toml) speaks only when a test after the join reads a left column that is not a key. On 3,928 queries lowered to the MIR it was right in 20 of 28 findings, against 15 of 35 as a text search, so it can ship as `info`. [RFC 0044](rfcs/0044-evasion-lints.md#on-lowered-queries) gives the same measurement for the evasion lints.

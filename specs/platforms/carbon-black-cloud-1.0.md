@@ -1,6 +1,6 @@
 ---
 spec: platform-carbon-black-cloud
-version: "1.18"
+version: "1.19"
 schema_id: platform::carbon_black_cloud::1.0
 status: normative
 supersedes: null
@@ -99,9 +99,9 @@ The entry, the file, the dates and the codes are in [exclusions](../exclusions.m
 
 - **Mode:** inline.
 - **Target:** Lucene, around `query`: `(<query>) AND NOT ((E1) OR (E2))`.
-- **Operators:** `is` with numbers and booleans. `cidr`, and a string with `is`, `contains`, `starts_with` or `ends_with`, are `exclusion_operator_unsupported`.
+- **Operators:** `is` with numbers and booleans; `cidr` on a netconn address field. A string with `is`, `contains`, `starts_with` or `ends_with`, and `cidr` on any other field, are `exclusion_operator_unsupported`.
 - **Why no strings (unverified):** Broadcom documents that search normalises tokens to lower case and `\` to `/`, that a leading wildcard is refused on command lines, and that wildcards are ignored in quotes. It does not say which fields are tokenised, so whether `field:value` is an equality or a token match is not known: an `is` that matched one token would exclude more than its author wrote. Probe: on a test tenant, watch a two-token value against `process_name`, `process_username` and `process_cmdline`.
-- **Why no `cidr` (unverified):** process search documents `netconn_ipv4:192.168.1.0/24` (Broadcom TechDocs, "Searching on IP Address Ranges"). The `/` is written `\/`, as "Syntax Tips for Custom Query Filters" requires for Data Forwarder filters, because two bare `/` in one Lucene query enclose a regular expression. That a watchlist reads the escaped form as a network is **(unverified)**; if it did not, the entry would exclude nothing. Probe: one watchlist query with two escaped networks.
+- **Networks:** the Developer Network's field reference documents ranges on the netconn address fields: `netconn_ipv4:192.168.0.0/24` and, colons quoted, `netconn_ipv6:"2001:db8::/127"` ([Search Fields](https://developer.carbonblack.com/reference/carbon-black-cloud/platform/latest/platform-search-fields/), "Address Tokenization"); the user guide says CIDR notation works for IPv4 and for IPv6 with its colons escaped. `cidr` compiles to that form: `F:v` on `netconn_ipv4`, `netconn_local_ipv4`, `netconn_remote_ipv4` and `netconn_proxy_ipv4`, and `F:"v"` on the four `_ipv6` fields, several ranges joined with `OR`. A range of the other IP version on a field, and `cidr` on any other field (`device_internal_ip` is a plain string), are `exclusion_operator_unsupported`. The `/` is written bare, as both documents write it; the Lucene special characters the user guide lists do not include it. Not yet seen on a tenant: one watchlist query with two ranges is the probe.
 - **Missing fields:** an event without the field does not match the term, so `NOT` keeps it.
 - **`raw`:** an expression that is removed (`device_name:build\-01`). It is how a string is excluded here today.
 - **Goldens:** [carbon_black_cloud.yaml](../../fixtures/exclusions/compiled/carbon_black_cloud.yaml).
@@ -244,6 +244,7 @@ Fixture: [fixtures/platforms/carbon-black-cloud.yaml](../../fixtures/platforms/c
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.19 | 2026-12-24 | [Exclusions](#exclusions): `cidr` compiles on the netconn address fields in the form the Developer Network documents (`netconn_ipv4:192.168.0.0/24`, `netconn_ipv6:"2001:db8::/127"`), instead of `exclusion_operator_unsupported`; any other field stays unsupported ([exclusions](../exclusions.md) 1.3). |
 | 1.18 | 2026-12-24 | Erratum, [Retiring a closed pull request](#pull-request-staging) ([opentidehq/opentide#4856](https://github.com/opentidehq/opentide/issues/4856)): every report that holds the rule's IOC alone is deleted. Two of them, which a rename cut off halfway leaves, were `staging_retire_failed` in every run, and both went on alerting. Schema id unchanged. |
 | 1.17 | 2026-12-24 | Erratum ([opentidehq/opentide#4853](https://github.com/opentidehq/opentide/issues/4853)): a report create with no clear answer fails the rule with a message that names the report it may have left on no watchlist. Schema id unchanged. |
 | 1.16 | 2026-12-24 | Erratum, [Deploy](#deploy) ([opentidehq/opentide#4825](https://github.com/opentidehq/opentide/issues/4825)): a report or a `report_ids` with a member of an unexpected type fails the rule. Read as someone else's report, the rule was created twice. |

@@ -263,10 +263,19 @@ def _graylog(field: str, op: str, value: Any) -> str:
     return _group(parts, "OR")
 
 
+CARBON_BLACK_IPV4 = {"netconn_ipv4", "netconn_local_ipv4", "netconn_remote_ipv4", "netconn_proxy_ipv4"}
+CARBON_BLACK_IPV6 = {"netconn_ipv6", "netconn_local_ipv6", "netconn_remote_ipv6", "netconn_proxy_ipv6"}
+
+
 def _carbon_black(field: str, op: str, value: Any) -> str:
     if op == "cidr":
-        _ipv4_only("carbon_black_cloud", _values(value))
-        return _group([f"{field}:{v}".replace("/", "\\/") for v in _values(value)], "OR")
+        values = _values(value)
+        family = 4 if field in CARBON_BLACK_IPV4 else 6 if field in CARBON_BLACK_IPV6 else None
+        if family is None:
+            raise _unsupported("carbon_black_cloud", "`cidr` on a field other than a netconn address")
+        if any(ipaddress.ip_network(v).version != family for v in values):
+            raise _unsupported("carbon_black_cloud", f"a range of another IP version on `{field}`")
+        return _group([f"{field}:{v}" if family == 4 else f'{field}:"{v}"' for v in values], "OR")
     if op != "is" or any(isinstance(v, str) for v in _values(value)):
         raise _unsupported("carbon_black_cloud", "a string comparison")
     return _group([f"{field}:{_scalar(v)}" for v in _values(value)], "OR")
@@ -929,6 +938,9 @@ def golden_errors(path: Path) -> list[str]:
     errors = []
     for case in doc["cases"]:
         where = f"{path.name}: {case['name']}"
+        names = [entry.get("name") for entry in case["exclusions"]]
+        if names != sorted(names):
+            errors.append(f"{where}: entries are not in name order, the order they compose in")
         for entry in case["exclusions"]:
             full = {"reason": "Expected.", "owner": "soc", **entry}
             if _entry_codes(full, "rule"):
