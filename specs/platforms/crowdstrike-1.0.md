@@ -1,6 +1,6 @@
 ---
 spec: platform-crowdstrike
-version: "1.9"
+version: "1.10"
 schema_id: platform::crowdstrike::1.0
 status: normative
 supersedes: null
@@ -189,7 +189,7 @@ This changes the `description` member of the create body and of the update body.
 | Method and path | `GET {api}/correlation-rules/queries/rules/v1` for the rule ids, page by page; then `GET {api}/correlation-rules/entities/rules/v1?ids=<id>&ids=<id>…` for each page's ids (at most 100), the two calls the connector already makes for its connection check and its read by id |
 | Query | `limit=100` and `offset=<n>` on the ids query, with no `filter` and no `q` |
 | Server-side filtering | None. Which rule members `filter` (FQL) and `q` match is not documented, and a wrong narrowing would hide a rule and cause a duplicate create, so the client reads every rule's description. The connector MAY add a filter only once it is verified against a tenant; the client-side match decides either way |
-| Paging | `offset` advances by the number of ids read; the listing ends when `offset` reaches `meta.pagination.total`, never on a short page alone. Fewer ids read than `total` when a page comes back short or empty is a shortfall and fails the lookup (`crowdstrike_rule_lookup_failed`) |
+| Paging | `offset` advances by the number of ids read, repeated ones included; the listing ends when the distinct ids read reach the largest `meta.pagination.total` a page gave, never on a short page alone. Fewer distinct ids read than that total when a page comes back short or empty is a shortfall and fails the lookup (`crowdstrike_rule_lookup_failed`) |
 | Page size and cap | 100 ids a page; a listing that needs more than 100 pages (10,000 rules) MUST fail the lookup (`crowdstrike_rule_lookup_failed`), never read as "none found". An entities answer that does not hold every id asked for fails it too |
 | Requests per tenant | Two per page: the number of rules on the tenant divided by 100, rounded up and at least one, times two. `GET /correlation-rules/combined/rules/v1` would return whole rules in one request per page, but it is not used by the connector and its paging is not recorded, so deploy does not use it |
 
@@ -279,3 +279,4 @@ Fixture: [fixtures/platforms/crowdstrike.yaml](../../fixtures/platforms/crowdstr
 | 1.7 | 2026-12-23 | [Exclusions](#exclusions): inline, one negated group after the filter ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |
 | 1.8 | 2026-12-24 | Erratum, [pull-request staging](#pull-request-staging) ([opentidehq/opentide#4678](https://github.com/opentidehq/opentide/issues/4678)): the release guard does not protect a closed change's rule beside another id the shard binds (production's was deleted on the tenant by hand, and the pull request's run created it again): it is deleted, not left. |
 | 1.9 | 2026-12-24 | Erratum, drift read-back ([opentidehq/opentide#4695](https://github.com/opentidehq/opentide/issues/4695)): an absent rule expected disabled is in sync, since a disable creates nothing. Before, it was `missing`, and its fix recreated the rule. |
+| 1.10 | 2026-12-24 | Erratum, [Paging](#pull-request-staging) ([opentidehq/opentide#4792](https://github.com/opentidehq/opentide/issues/4792)): distinct ids against the largest total a page gave, as [deployment-state](../deployment-state.md#pull-request-staging) 1.52 says for every platform. |

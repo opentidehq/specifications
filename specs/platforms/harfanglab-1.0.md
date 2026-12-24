@@ -1,6 +1,6 @@
 ---
 spec: platform-harfanglab
-version: "1.43"
+version: "1.44"
 schema_id: platform::harfanglab::1.0
 status: normative
 supersedes: null
@@ -499,7 +499,7 @@ The tenant assigns a YARA file's id and ignores the `id` opentide sends on creat
 
 **Marker.** A meta entry `id = "<uuid>"` of a rule in the `content`, the uuid the rule's lowercase canonical `metadata.uuid`: a rule-text field, matched as [adoption](../deployment-state.md#adoption) says, on the value of a meta entry named `id`. The uuid in a comment, a string, or another meta key is not a match. The decomposed form writes it. The signature form is sent verbatim, so its author writes it. A signature with no such entry carries no marker: it is created and its id recorded like any other, but no lookup ever adopts it, so a lost binding leaves its file on the tenant, and the next create makes a second one, or, where the first still holds the name in that source, is refused ("Id").
 
-**Listing.** `GET {url}/api/data/threat_intelligence/YaraFile/`, every page, with no filter parameter, once per tenant per run, made on the first YARA rule with no binding and cached. A candidate is an item whose returned `content` carries the marker **and** whose returned `source_id` equals the tenant's `yara_source_id` (or the deprecated `source_id` that stands for it). A server-side filter is never trusted: Django REST framework ignores a query parameter it does not know. The listing ends at the API's end marker; it is **incomplete**, and fails the lookup, when a page fails or does not read, when any item has no `id`, `content`, or `source_id` member (a member that is present but null, a file with no source for one, only keeps that item from being a candidate), when fewer items are read than a reported total, or when it reaches the cap of 1000 pages with more to read.
+**Listing.** `GET {url}/api/data/threat_intelligence/YaraFile/`, every page, with no filter parameter, once per tenant per run, made on the first YARA rule with no binding and cached. A candidate is an item whose returned `content` carries the marker **and** whose returned `source_id` equals the tenant's `yara_source_id` (or the deprecated `source_id` that stands for it). A server-side filter is never trusted: Django REST framework ignores a query parameter it does not know. The listing ends at the API's end marker; it is **incomplete**, and fails the lookup, when a page fails or does not read, when any item has no `id`, `content`, or `source_id` member (a member that is present but null, a file with no source for one, only keeps that item from being a candidate), when fewer distinct items (by `id`) are read than the largest total a page reported, or when it reaches the cap of 1000 pages with more to read.
 
 | Lookup | Result |
 |--------|--------|
@@ -880,3 +880,4 @@ Fixtures: [fixtures/platforms/harfanglab-sigma.yaml](../../fixtures/platforms/ha
 | 1.41 | 2026-12-24 | Erratum, [`yara`](#yara-harfanglabyara) ([opentidehq/opentide#4721](https://github.com/opentidehq/opentide/issues/4721)): deploy escapes every text it writes into the decomposed form's rule. `references`, `tags`, `context`, `os`, `arch`, `classification` and the `import` modules were joined as authored, so a line break or a `"` in one deployed YARA that does not parse. Schema id unchanged. |
 | 1.42 | 2026-12-24 | [Constraints](#constraints) says that a block refused by the codes of 1.14 has no request body and fails the dry run as it fails the deploy. Only RFC 0043 said so until now. RFCs 0042 and 0043 are superseded by this spec. No behaviour changes. |
 | 1.43 | 2026-12-24 | A create with `null` overrides is recorded on a 6.3.25 tenant, for a Sigma rule and a YARA file: accepted, the rule keeps its own level and confidence ([opentidehq/opentide#4671](https://github.com/opentidehq/opentide/issues/4671)). No requirement changes. Schema id unchanged. |
+| 1.44 | 2026-12-24 | Erratum, the YARA [listing](#yara-files) ([opentidehq/opentide#4792](https://github.com/opentidehq/opentide/issues/4792)): distinct files against the largest total a page gave, as [deployment-state](../deployment-state.md#pull-request-staging) 1.52 says for every platform. |
