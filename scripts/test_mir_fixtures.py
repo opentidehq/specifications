@@ -150,6 +150,34 @@ class MirTests(unittest.TestCase):
         over = positions({"node": "filter", "input": source, "where": limit})
         self.assertEqual(over, {"plans.main.where": (), "plans.main.where.values[0].scalar.where": ("optional",)})
 
+    def test_missing_in_place(self) -> None:
+        def test(missing: object, **more: object) -> dict:
+            return {"test": {"field": "a"}, "op": "eq", "values": [{"const": "x"}], "missing": missing, **more}
+
+        def said(where: dict, of: dict) -> bool | None:
+            return mir.missing_in_place(where, of)
+
+        keeps, drops, unknown, both = test(True), test(False), test("unknown"), test(False, values=[{"field": "b"}], both_missing=True)
+        self.assertEqual([said(t, t) for t in (keeps, drops, unknown)], [True, False, False])
+        with self.subTest("a conjunct is looked at alone, an alternative is not"):
+            self.assertEqual([said({"all": [keeps, drops]}, t) for t in (keeps, drops)], [True, False])
+            self.assertEqual([said({"any": [keeps, drops]}, t) for t in (keeps, drops)], [True, None])
+        with self.subTest("a negation keeps the unknown, settle does not"):
+            self.assertEqual([said({"not": t}, t) for t in (keeps, drops, unknown)], [False, True, False])
+            self.assertIs(said({"not": {"settle": unknown}}, unknown), True)
+        with self.subTest("a test of no values does not ask what is missing"):
+            none = [test("unknown", values=[], match=m, negated=n) for m in ("any", "all") for n in (False, True)]
+            self.assertEqual([said(t, t) for t in none], [False, True, True, False])
+        with self.subTest("a value it compares with may be missing too"):
+            self.assertIs(said(both, both), None)
+            self.assertIs(said(constant := test(False, both_missing=True), constant), False)
+        with self.subTest("an open outcome may be any of its candidates"):
+            wide, narrow = ({**drops, "missing": {"open": of, "id": "o", "reason": "r"}} for of in ([True, False], [False, "unknown"]))
+            self.assertEqual([said(t, t) for t in (wide, narrow)], [None, False])
+        with self.subTest("the value is missing in one element"):
+            inner = {"as": "x", "where": drops}
+            self.assertEqual([said({name: {"field": "l"}, **inner}, drops) for name in ("some", "every")], [None, False])
+
 
 if __name__ == "__main__":
     unittest.main()

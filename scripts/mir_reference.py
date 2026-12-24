@@ -1894,6 +1894,60 @@ def positions(module: dict) -> list[tuple[str, tuple[str, ...]]]:
     return out
 
 
+def missing_in_place(where: dict, test: dict) -> bool | None:
+    """Whether a filter keeps a row whose value for *test*, a part of *where*, is missing; ``None`` when it depends."""
+
+    def holds(part: Any) -> bool:
+        return part is test or any(holds(p) for p in (part.values() if isinstance(part, dict) else part if isinstance(part, list) else ()))
+
+    def options(value: Any, default: Any, every: tuple) -> set:
+        """What an option may be."""
+        if not (isinstance(value, dict) and "open" in value):
+            return {default if value is None else value}
+        return set(every) if value["open"] == "any" or not value["open"] else set(value["open"])
+
+    def left(p: dict) -> set:
+        """What the test may give."""
+        unknown = {truth(v) for v in options(p["missing"], None, (True, False, "unknown"))}
+        if not p["values"]:
+            matches, negated = options(p.get("match"), "any", ("any", "all")), options(p.get("negated"), False, (True, False))
+            return {(m == "all") != n for m in matches for n in negated}
+        known = all("const" in v and v["const"] not in (None, []) for v in p["values"])
+        both = set() if known or "both_missing" not in p else {truth(v) for v in options(p["both_missing"], None, (True, False, "unknown"))}
+        return unknown | both
+
+    def may(p: dict, here: bool = True) -> set:
+        """What a predicate may give, where the value is missing or, not *here*, in another element."""
+        if p is test and here:
+            return left(p)
+        for name, join in (("all", kleene_all), ("any", kleene_any)):
+            if name in p:
+                return {join(said) for said in itertools.product(*(may(one, here) for one in p[name]))}
+        if "not" in p:
+            return {negate(v) for v in may(p["not"], here)}
+        if "settle" in p:
+            return {bool(v) for v in may(p["settle"], here)}
+        if "lit" in p:
+            return {truth(p["lit"])}
+        if "present" in p:
+            return {True, False}
+        for name, join in (("some", kleene_any), ("every", kleene_all)):
+            if name in p:
+                marked, others = here and holds(p["where"]), may(p["where"], here=False)
+                said = may(p["where"]) if marked else {None, join(())}
+                for _ in range(3):
+                    said |= {join((one, other)) for one in said for other in others}
+                return said
+        if isinstance(p.get("open"), list) and p["open"]:
+            return set().union(*(may(one, here) for one in p["open"]))
+        return {True, False, None}
+
+    if "all" in where:
+        where = next(p for p in where["all"] if holds(p))
+    said = may(where)
+    return True if said == {True} else None if True in said else False
+
+
 def main(argv: list[str]) -> int:
     """Check or run a module."""
     if len(argv) < 2 or argv[0] not in ("check", "run"):

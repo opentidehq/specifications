@@ -396,7 +396,7 @@ Every consumer needs three facts that follow from a module. They are defined her
 
 When a filter's position is empty, no row of `main` is there without a row that passed it: were its predicate always false, `main` would have no rows. A position that is not empty promises nothing either way: a filter on the right of a `left` join is `optional`, also when a later filter asks for the columns it adds. A rule whose `trigger` holds of no rows (`lt`, or `eq` 0) alerts without any, so position says nothing of those alerts. Every other node adds nothing: a filter below a `group` or on a sequence's step is as strict as one above it. A plan that several `ref`s name has one position for each.
 
-A test's **missing outcome in place** is what happens to the row when the tested value is missing: put the test's `missing` in the filter's predicate and evaluate the conjunct of the outermost `all` that holds it. `true` keeps the row; `false` or `unknown` drops it; when it depends on other tests, it is neither.
+A test's **missing outcome in place** is what happens to a filter's row when the value it tests is missing. Evaluate the filter's predicate, or the conjunct of its outermost `all` that holds the test, with what the test then gives: its `both_missing` if a value it compares with is missing too; what a test of no `values` gives, which never asks for `missing`; and its `missing` otherwise. Inside a `some` or `every`, the value is missing in one element. Every other test and every open value may turn out any way, each whatever the others do. If the result is always `true` the conjunct keeps the row, if it is never `true` the row is dropped, and when it depends it is neither. A test that is not in a filter's predicate has no such outcome.
 
 ### Lowering
 
