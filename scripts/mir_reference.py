@@ -934,8 +934,15 @@ class Run:
         return not out if self.option(p.get("negated"), False) else out
 
     def carried(self, term: dict, table: list[Tuple], first: Scope) -> Any:
-        """A payload term over an alert's rows: their different values."""
-        values = [self.term(term, Scope(row)) for row, _ in table] or [self.term(term, first)]
+        """A payload term over an alert's rows: their different values. One that fails is missing: the alert is raised."""
+
+        def read(scope: Scope) -> Any:
+            try:
+                return self.term(term, scope)
+            except (RunFails, RuleOff):
+                return MISSING
+
+        values = [read(Scope(row)) for row, _ in table] or [read(first)]
         kept = list({key(v): v for v in values if v is not MISSING}.values())
         return kept[0] if len(kept) == 1 else kept or MISSING
 
@@ -1783,6 +1790,10 @@ def alerts(module: dict, run: Run, rows: list[Tuple]) -> list[Tuple]:
         [([r], r[0]) for r in rows] if compare(len(rows), most) else []
     )
     dedup, seen, kept = alert.get("dedup", {}), set(), []
+    held = alert.get("suppression", {})
+    for table, first in raised:  # a key that fails fails the run, before any part acts
+        for t in (*(held["by"] if held.get("what") == "alert" else ()), *alert.get("consumes", {}).get("per", ())):
+            run.term(t, Scope(table[0][0] if table else first))
     by = dedup.get("by", [] if "open_for" in dedup else None)
     for table, first in raised:
         scope = Scope(table[0][0] if table else first)

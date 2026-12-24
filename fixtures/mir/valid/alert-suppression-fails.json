@@ -1,5 +1,5 @@
 {
-  "about": "the payload of an alert that the cap loses is not read, so it cannot fail",
+  "about": "a term of suppression that fails fails the run",
   "module": {
     "mir": "1.0",
     "language": "test",
@@ -8,8 +8,7 @@
     "alert": {
       "schedule": {"every": "1h", "lookback": "2h"},
       "unit": "event",
-      "cap": {"n": 1, "order": [{"by": {"field": "$time"}, "dir": "asc", "missing": "first"}], "past": "drop"},
-      "payload": [["n", {"call": "cast", "args": [{"field": "n"}], "to": "int", "on_fail": "error"}]]
+      "suppression": {"for": "1h", "by": [{"call": "cast", "args": [{"field": "n"}], "to": "int", "on_fail": "error"}], "missing_key": "same", "what": "alert"}
     }
   },
   "trace": {
@@ -19,5 +18,5 @@
       {"id": "b", "source": "events", "time": "2026-01-01T11:01:00Z", "fields": {"n": "x"}}
     ]
   },
-  "expect": [{"rows": [{"events": ["a"]}, {"events": ["b"]}], "alerts": [{"events": ["a"], "columns": {"n": 1}}]}]
+  "expect": [{"rows": [], "alerts": []}]
 }

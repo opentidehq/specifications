@@ -1,5 +1,5 @@
 {
-  "about": "a term of the payload that fails fails the run, which then raises none of its alerts",
+  "about": "a term of the payload that fails is missing: what an alert shows does not decide whether it is raised",
   "module": {
     "mir": "1.0",
     "language": "test",
@@ -18,5 +18,5 @@
       {"id": "b", "source": "events", "time": "2026-01-01T11:01:00Z", "fields": {"n": "x"}}
     ]
   },
-  "expect": [{"rows": [], "alerts": []}]
+  "expect": [{"rows": [{"events": ["a"]}, {"events": ["b"]}], "alerts": [{"events": ["a"], "columns": {"n": 1}}, {"events": ["b"], "columns": {}}]}]
 }
