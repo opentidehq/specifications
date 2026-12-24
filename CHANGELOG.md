@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## platform-datadog 1.9
+
+- Erratum, [the update body](specs/platforms/datadog-1.0.md#deploy) ([opentidehq/opentide#4778](https://github.com/opentidehq/opentide/issues/4778)): an update clears the calculated fields of a rule that no longer has any, with or without a schedule, and the third-party cases of a rule that is no longer `third_party`. Before, they stayed on the tenant, and every deploy found the same difference. Nothing to do: the next deploy clears them.
+
 ## platform-harfanglab 1.43
 
 - [Overrides](specs/platforms/harfanglab-1.0.md#action-maturity-and-confidence) ([opentidehq/opentide#4671](https://github.com/opentidehq/opentide/issues/4671)): a create with `null` overrides, assumed until now, is recorded on a tenant. No requirement changes.
