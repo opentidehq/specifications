@@ -2,6 +2,14 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## deployment-state 1.55, platform-sysdig 1.37
+
+- [Renames while no shard binds the rule](specs/platforms/sysdig-1.1.md#replacement) ([opentidehq/opentide#4883](https://github.com/opentidehq/opentide/issues/4883)): a Sysdig rename to a rule found by its marker records no `replaces`, since either rule may be production's. A pull request that renamed a rule away, back and away again had deleted production's rule. Both rules can run until `staging_cleanup`.
+- [Deploy decisions](specs/deployment-state.md#deploy-decisions), new row 3d ([opentidehq/opentide#4756](https://github.com/opentidehq/opentide/issues/4756)): a delete of an id that deployment state also gives another rule, or, in a run that cannot persist state, one while a state file does not read, fails with the new error `deployment_state_delete_undecided`.
+
+## platform-elastic 1.11
+
+- [Type changes](specs/platforms/elastic-1.0.md#deploy) ([opentidehq/opentide#4756](https://github.com/opentidehq/opentide/issues/4756)): a pull request that changes an Elastic rule's `type` no longer deletes and recreates production's rule. Deploy sends nothing for it, says that the change is held and why, and the production run makes it after the merge. Other updates of production's rule from a pull request are sent as before. On a single tenant, a new type therefore runs only after the merge.
 ## validation 1.60
 
 - The warning `harfanglab_unknown_setting` joins the platform advisories ([Platform advisories](specs/validation.md#platform-advisories)).
@@ -32,7 +40,6 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 ## deployment-state 1.54, platform-carbon-black-cloud 1.16
 
 - Erratum, [Adoption](specs/deployment-state.md#adoption) ([opentidehq/opentide#4825](https://github.com/opentidehq/opentide/issues/4825)): a listed rule whose marker member, or the member that says which site or account it is in, has an unexpected type fails the lookup (`<platform>_rule_lookup_failed`). Before, it was read as someone else's rule, and deploy created a second copy. On Carbon Black Cloud the same holds for a report's title and IOCs, and for the watchlist's `report_ids` ([Deploy](specs/platforms/carbon-black-cloud-1.0.md#deploy)). Nothing to do.
-
 ## deployment-state 1.53, deployment 1.30, platform-sysdig 1.36
 
 - Errata, Sysdig ([opentidehq/opentide#4780](https://github.com/opentidehq/opentide/issues/4780), [opentidehq/opentide#4781](https://github.com/opentidehq/opentide/issues/4781), [opentidehq/opentide#4783](https://github.com/opentidehq/opentide/issues/4783)): deploy takes a rule out of every policy an earlier run put it in, also one a closed pull request joined it to, or one it had no answer about. Before, a disabled rule could go on running. The inflight id record has a new optional section, `joined`, for the policies a pull request adds to production's rule ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#reconcile)).

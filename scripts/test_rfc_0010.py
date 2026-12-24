@@ -28,6 +28,7 @@ CATALOGUE = {
     "change_merged": "error",
     "change_open": "error",
     "deployment_state_shard_kept": "warning",
+    "deployment_state_delete_undecided": "error",
     "staging_record_unpublished": "error",
     "inflight_record_ignored": "error",
     "deployment_state_write_failed": "error",
