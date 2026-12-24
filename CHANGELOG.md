@@ -2,6 +2,11 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## deployment-state 1.49, platform-sysdig 1.34
+
+- Erratum ([opentidehq/opentide#4627](https://github.com/opentidehq/opentide/issues/4627)): a Sysdig replacement whose finish would retire the only rule still running, because the block changed between a rule and a tuning again, is undone instead ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#replacement)).
+- Erratum ([opentidehq/opentide#4630](https://github.com/opentidehq/opentide/issues/4630)): a run that persists state takes the Sysdig tuning that its own rule's inflight id record binds ([specs/deployment-state.md](specs/deployment-state.md#inflight-id-record)).
+
 ## deployment-state 1.48, platform-sentinel-one 1.10, platform-crowdstrike 1.8, platform-graylog 1.11, platform-datadog 1.8, platform-bitdefender 1.10, platform-exabeam 1.6, platform-google-secops 1.11, platform-harfanglab 1.39
 
 - Erratum ([opentidehq/opentide#4678](https://github.com/opentidehq/opentide/issues/4678)): when a pull request created again a rule someone deleted on the tenant by hand, and closed without merging, the staging cleanup deletes that copy, since the shard binds another id. Before, it was left as production's and forgotten ([specs/deployment-state.md](specs/deployment-state.md#the-release-tenant-guard)).
