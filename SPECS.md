@@ -49,7 +49,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Splunk platform | 2.5 | `platform::splunk::2.0` | normative | [specs/platforms/splunk-2.0.md](specs/platforms/splunk-2.0.md) |
 | Splunk search macros | 1.4 | `splunk.macros::1.0` | normative | [specs/platforms/splunk-macros-1.0.md](specs/platforms/splunk-macros-1.0.md) |
 | SentinelOne platform | 1.11 | `platform::sentinel_one::1.0` | normative | [specs/platforms/sentinel-one-1.0.md](specs/platforms/sentinel-one-1.0.md) |
-| Carbon Black Cloud platform | 1.13 | `platform::carbon_black_cloud::1.0` | normative | [specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md) |
+| Carbon Black Cloud platform | 1.14 | `platform::carbon_black_cloud::1.0` | normative | [specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md) |
 | CrowdStrike platform | 1.9 | `platform::crowdstrike::1.0` | normative | [specs/platforms/crowdstrike-1.0.md](specs/platforms/crowdstrike-1.0.md) |
 | HarfangLab platform | 1.42 | `platform::harfanglab::1.0` | normative | [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md) |
 | Elastic Security platform | 1.10 | `platform::elastic::1.0` | normative | [specs/platforms/elastic-1.0.md](specs/platforms/elastic-1.0.md) |
