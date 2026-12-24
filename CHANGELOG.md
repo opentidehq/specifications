@@ -4,11 +4,15 @@ Per-spec change history. Breaking changes require a new spec file version and an
 
 ## validation 1.54
 
-- [Language diagnostics](specs/validation.md#language-diagnostics) lists the two Sigma codes that platform-harfanglab 1.39 makes errors among the errors too.
+- [Language diagnostics](specs/validation.md#language-diagnostics) lists the two Sigma codes that platform-harfanglab 1.40 makes errors among the errors too.
 
-## platform-harfanglab 1.39, language-sigma 1.14
+## platform-harfanglab 1.40, language-sigma 1.14
 
 - Under the `harfanglab` dialect, `sigma_unknown_logsource` and `sigma_unknown_field` are errors where a HarfangLab 6.3.25 tenant was recorded refusing the name, and stay warnings where that is not known ([opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#unknown-log-sources-and-fields)).
+
+## deployment-state 1.48, platform-sentinel-one 1.10, platform-crowdstrike 1.8, platform-graylog 1.11, platform-datadog 1.8, platform-bitdefender 1.10, platform-exabeam 1.6, platform-google-secops 1.11, platform-harfanglab 1.39
+
+- Erratum ([opentidehq/opentide#4678](https://github.com/opentidehq/opentide/issues/4678)): when a pull request created again a rule someone deleted on the tenant by hand, and closed without merging, the staging cleanup deletes that copy, since the shard binds another id. Before, it was left as production's and forgotten ([specs/deployment-state.md](specs/deployment-state.md#the-release-tenant-guard)).
 
 ## deployment-state 1.47, deployment 1.24, platform-splunk 1.12
 
