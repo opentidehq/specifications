@@ -1017,8 +1017,8 @@ A verdict is worth what the code behind it is worth, so two things guard it. Eve
 parsed query to the verdict is proved in Verus, the search included. And, as in a proof assistant, one
 small checker decides what counts, so a verdict needs the checker to be right and not the search.
 
-**One semantics.** The meaning of traces, the MIR (`eval_term`, `eval_pred`, `eval_plan`, and
-`alerts_of` with the block's schedule) and the language (`holds`) is defined once, as Verus `spec`
+**One semantics.** The meaning of traces, the MIR (`eval_term`, `eval_pred`, `rows`, and
+`meaning` with the block's schedule, as [specs/mir.md](../specs/mir.md#the-formal-definition) names them) and the language (`holds`) is defined once, as Verus `spec`
 functions in `opentide-semantics`. The evaluator, the checker, the procedures and the lowerings are
 all proved against this one definition. VeriMon, a monitor for MFOTL verified in Isabelle,
 cross-checks it nightly on random traces.
@@ -1328,10 +1328,10 @@ with `#[verus_spec]` attributes, and only specifications and proofs inside `veru
 | Crate | Holds | Proof |
 |---|---|---|
 | `opentide-semantics` | the event model, traces, the MIR, `std`, alert generation, each language's reference semantics | specifications only, tested (section 17) |
-| `opentide-check` | certificate formats, the checker, the evaluator | full; built first |
+| `opentide-check` | certificate formats, the checker; it calls the evaluator of `opentide-mir` | full; built first, after the MIR |
 | `opentide-proof` | the parser of Verus's expression and proof syntax, the typechecker, contract to MIR | full; the editor's lossless tree is held to it and to `verus_syn` |
 | `opentide-parse-check` | the tree checker, read from each language's grammar table | full |
-| `opentide-mir` | the MIR and every language's lowering | full, against each reference semantics |
+| `opentide-mir` | the MIR, its evaluator and readings (provenance, position, `lineage`, `decides`, `reads`), and every language's lowering | full, against each reference semantics |
 | `opentide-automata` | symbolic automata, the regex dialects (RE2, PCRE, Java, .NET, Lucene), counters, Aho–Corasick, transducers | full |
 | `opentide-closure` | union-find with a proof forest, congruence closure | full |
 | `opentide-dbm` | difference-bound matrices: zones, octagons, residues for bins | full |
