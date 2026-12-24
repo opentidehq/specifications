@@ -2,6 +2,13 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## mir 1.0
+
+- **Breaking** for a module that relied on the reference evaluator: `prefix`, `suffix`, `contains`, `glob`, `regex` and `word` never match a value that is no text, as the text already said of every operator. Write `"as": "string"` where the language reads a number as its text. Under `auto` they read both sides as text ([specs/mir.md](specs/mir.md#predicates), [#408](https://github.com/opentidehq/specifications/issues/408)).
+- A `zone` is an IANA name or a fixed offset such as `-08:00`; a row of a `reference` has every column of its table, whatever `columns` names; a `fill` whose `from` or `to` is missing adds no row. The text did not say, and the reference evaluator stopped on two of the three ([#409](https://github.com/opentidehq/specifications/issues/409)).
+- The schema takes an open value for the `missing` of a `concat`, as the text says of every option ([opentidehq/opentide#4969](https://github.com/opentidehq/opentide/issues/4969)).
+- Eight fixtures.
+
 ## exclusions 1.3, platform-carbon-black-cloud 1.19
 
 - Carbon Black Cloud: `cidr` compiles on the netconn address fields in the documented form (`netconn_ipv4:10.20.0.0/24`, `netconn_ipv6:"2001:db8::/32"`), no longer the undocumented escaped `\/` form, and no longer refused. Any other field stays `exclusion_operator_unsupported` ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md#exclusions)).
