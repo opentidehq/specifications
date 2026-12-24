@@ -367,9 +367,9 @@ A function gives `missing` when an argument is `missing`, and a function of one 
 
 | Key | Values |
 |---|---|
-| `schedule` | `{"every" L or "times", "lookback" L, "delay" L, "snap" L, "edges", "reruns": [L]}`, or `{"stream": true, "lookback" L, "delay" L, "edges"}`: a run at the arrival of each event of its sources |
+| `schedule` | `{"every" L or "times", "begins", "ends", "lookback" L, "delay" L, "snap" L, "edges", "reruns": [L]}`, or `{"stream": true, "lookback" L, "delay" L, "edges"}`: a run at the arrival of each event of its sources |
 | `times` | a list of `{"in", "text", "zone", "start"}`: the calendar a scheduled rule runs by |
-| `active` | `[{"days", "from", "to", "zone"}]`: the hours outside which no run alerts |
+| `active` | `[{"days" or "dates", "from", "to", "zone"}]`: the hours outside which no run alerts |
 | `unit` | `run`, `row`, `event`, or `group` with `group_by`: terms |
 | `trigger` | `{"op", "count" L}` on the number of the run's rows, or the group's; `op` is `gt`, `ge`, `lt`, `le`, `eq` or `ne` |
 | `cap` | `{"n" L, "order", "past"}`: at most n alerts per run. Past it, the others are lost (`drop`), wait for a later run (`fold`), or are raised as one more alert, which holds the rest (`rest`) or the whole result (`all`, Sentinel's) and is not counted in n. With `per` **L** it is n in each such period, counted from the epoch, and not per run |
@@ -381,14 +381,18 @@ A function gives `missing` when an argument is `missing`, and a function of one 
 
 A run at time t has `now` = t, `end` = t − `delay` and `start` = `end` − `lookback`, each cut down to a multiple of `snap`. It reads rows whose `clock` is between them, of events that had arrived by t; `edges` says whether the ends belong to it, `[)` by default. Each of `reruns` is a second run with the same `start` and `end`, that much later, which sees what has arrived since (Google SecOps).
 
-**Calendars.** A rule that runs at the times of a calendar and not after a fixed interval says so in `times`, and MUST NOT be written as an `every`: `*/45 * * * *` runs at `:00` and `:45`, so its runs are 45 and 15 minutes apart. `stream` stands alone; any other schedule MUST have `every`, `times` or both, and `lookback`. The rule runs at every time that one of the list gives; with `every` beside it, the runs are those of `every` that fall on such a time (Exabeam's 4 minutes within its `schedule`).
+**Calendars.** A rule that runs at the times of a calendar and not after a fixed interval says so in `times`, and MUST NOT be written as an `every`: `*/45 * * * *` runs at `:00` and `:45`, so its runs are 45 and 15 minutes apart. A schedule MUST have exactly one of `every`, `times` and `stream`, and MUST have `lookback` unless it is a `stream`. The rule runs at every time that one of the list gives.
 
 - `text` is the expression as the platform receives it. The canonical form keeps it as written, so two expressions for the same times (`*/60` and `0`) make two modules.
-- `in` is its grammar: `cron` (five fields, Splunk's), `quartz` (six or seven, Graylog's) or `rrule` (RFC 5545's recurrence rule, Datadog's and Exabeam's). It is never open.
+- `in` is its grammar: `cron` (five fields, Splunk's), `quartz` (six or seven, Graylog's) or `rrule` (RFC 5545's recurrence rule, Datadog's). It is never open.
 - `zone` is the time zone its times are in. It MAY be an open value, whose `example` is a name, where nothing in the rule says which (Splunk reads a cron in its search head's).
 - `start` is the first time an `rrule` may give, and MAY be left out: the platform then counts from when the rule was enabled. It is a time on the clock of `zone` (`2026-01-01T09:00:00`), so unlike every other time of a module it has no offset. A `cron` or a `quartz` MUST NOT have one.
 
-The run times come from the trace, so nothing in what a module means reads `every` or `times`: whoever makes the trace works them out, with the changes of a zone's clocks as [backtest.md](backtest.md#schedules-and-runs) has them. A checker therefore does not read `text`, and a well-formed module may hold an expression that its platform refuses.
+The run times come from the trace, so nothing in what a module means reads `every`, `times`, `begins` or `ends`: whoever makes the trace works them out, with the changes of a zone's clocks as [backtest.md](backtest.md#schedules-and-runs) has them. A checker therefore does not read `text`, and a well-formed module may hold an expression that its platform refuses.
+
+`begins` and `ends` are the times before and after which the rule has no runs (CrowdStrike's `schedule.start` and `schedule.end`). Either MAY be left out, and a `stream` MUST NOT have them.
+
+**Hours.** Each item of `active` names days and a part of them, on the clock of its `zone`, and a run alerts when its time is in any. `days` are days of the week, 1 for Monday to 7 for Sunday; `dates` are days of the month, 1 to 31 or `"last"`, for the last one (Exabeam's `MONTHLY`). An item MUST have exactly one of the two. `from` belongs to the hours and `to` does not. Hours that end no later than they start go on into the next day, and belong to the day they start on. A date that a month does not have is no day of it.
 
 A `stream` rule runs at the arrival of each event that a `source` or `alerts` node of its module names, whatever filters stand above that node, with t that instant and `edges` `[]` by default, and raises only rows that have the new event behind them. An event of any other source starts no run, so it cannot raise an alert whose trigger holds of no rows, nor let a waiting one out. Without `lookback` its `start` is `missing` and it reads all that came before. A threshold over a sliding window (Datadog's) is a `group` over the rows of such a run, with the window as `lookback`.
 
@@ -711,4 +715,5 @@ Every fixture of [fixtures/mir/valid/](../fixtures/mir/valid/) is a module, a tr
 | 1.0 | 2026-12-24 | [Lowering](#lowering): the context holds the exclusions that apply, and what an entry adds names it in `via`. No node, key or meaning changes. |
 | 1.0 | 2026-12-24 | [Columns by pattern](#columns-by-pattern): a `map` may name the columns that stay or go by pattern, in `keep_like` and `drop_like`. A module without the two keys means what it did. |
 | 1.0 | 2026-12-24 | [The alert level](#the-alert-level): a schedule may be a calendar, in `times`. A cron or a recurrence could not be written before, and an `every` in its place says other runs. A module without the key means what it did. |
+| 1.0 | 2026-12-24 | [The alert level](#the-alert-level): corrects the entry above. Exabeam's `schedule` is hours of the day, which is `active`, so `times` never stands beside `every`. An `active` item may name days of the month in `dates`, a schedule may have `begins` and `ends`, and the text says what the hours mean. |
 | 1.0 | 2026-12-24 | [A key that repeats a value](#a-key-that-repeats-a-value): `list_key: every` on a `group` counts a row once per element, repeats included. Errata: `list_distinct` keeps the first of equal elements; the SPL examples of "some value is not a" and of a two-valued `not` say what Splunk does. A module without `every` means what it did. |

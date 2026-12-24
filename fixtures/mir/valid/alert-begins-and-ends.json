@@ -1,5 +1,5 @@
 {
-  "about": "a rule that runs every 4 minutes, and only at the times of its recurrences",
+  "about": "a schedule with a first and a last time; the runs themselves come from the trace",
   "module": {
     "mir": "1.0",
     "language": "test",
@@ -12,23 +12,9 @@
     },
     "alert": {
       "schedule": {
-        "every": {
-          "value": "4m",
-          "from": "engine"
-        },
-        "times": [
-          {
-            "in": "rrule",
-            "text": "FREQ=MINUTELY;BYDAY=MO,TU,WE,TH,FR",
-            "zone": "Europe/Paris",
-            "start": "2026-01-01T00:00:00"
-          },
-          {
-            "in": "rrule",
-            "text": "FREQ=MINUTELY;BYDAY=SA;BYHOUR=9",
-            "zone": "Europe/Paris"
-          }
-        ],
+        "every": "5m",
+        "begins": "2025-12-01T00:00:00Z",
+        "ends": "2026-02-01T00:00:00Z",
         "lookback": "10m"
       },
       "unit": "run"
