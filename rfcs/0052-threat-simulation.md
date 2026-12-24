@@ -251,14 +251,18 @@ lowered query (RFC 0045): the largest of the run's window, a sequence's span, an
 It applies between units that share a machine. It applies between all machines when the rule is **wide**. A rule
 is not wide only when all of this holds in its lowered query:
 
-- Every node that puts rows together (`group`, `window`, `session`, `scan`, `keep`, `join`, `sequence`) has, for each
-  input, a key that is a plain field, and so has an alert that is raised for each group. `missing_key` is not `same`,
-  and `list_key` is `whole` or `missing`.
-- That field is a copy of a source column, by `copied_from` ([section 10.5](#105-what-this-needs-from-opentide-mir)).
-- The source column holds an identifier of `Host` or `IP`: the entity map gives it to an output column that is a copy
-  of the same source column, or RFC 0051's `columns.<name>.entity` gives it.
-- There is no `path`, `apply`, `fill`, box or plan inside a predicate or term, and no trigger that counts rows across
-  machines.
+- Every node that puts rows together has a **machine key**. For a `group`, `window`, `session`, `scan` or `keep`, that
+  is one of its keys. For a `join` it is one pair of `on`, and for a `sequence` one position in every step's `by`,
+  because keys match by position: a host on the left and a host on the right in two different pairs still join two
+  machines. An alert that is raised for each group needs one too.
+- A machine key is a plain field on every side, and a copy, by `copied_from`
+  ([section 10.5](#105-what-this-needs-from-opentide-mir)), of a source column that holds an identifier of `Host` or
+  `IP`. It is the same identifier on every side, since a name never equals an address. The entity map says what the
+  source column holds, through an output column that is a copy of it, or RFC 0051's `columns.<name>.entity` does.
+- `missing_key` is not `same`, and `list_key` is `whole` or `missing`.
+- No limit lets one machine's rows change what another's give: no `max_groups` on a `group`, no `keep` whose `past` is
+  `fail` or `off`, and no trigger, deduplication or cap of the alert that reaches across machines.
+- There is no `path`, `apply`, `fill`, box, or plan inside a predicate or term.
 
 Everything else is wide. No crate computes the lowered query or `copied_from` yet, and some languages may never
 lower. Until then, every rule that puts rows together is wide. A rule that does not lower is wide too, with its whole
@@ -563,7 +567,7 @@ the platform then delivers the alert is not tested.
 
 - **Where the filter goes.** An entity map names columns of the output, and an exclusion filters the input. The
   condition therefore compiles to the source fields that `copied_from` gives for the column, and only when
-  `filter_moves` holds for it ([section 10.5](#105-what-this-needs-from-opentide-mir)). Otherwise, and until
+  `filter_moves` holds for it, or for both columns of `DOMAIN\name` together ([section 10.5](#105-what-this-needs-from-opentide-mir)). Otherwise, and until
   `opentide-mir` has both, the filter goes after the output where the platform allows that. Else the rule cannot take
   the entry.
 - An entry with `match.entities` applies to every platform of its `conditions.tenants`, which is then required.
@@ -929,23 +933,23 @@ that a column's values and rows depend on, the columns of a filter included, and
 They are therefore requirements on `opentide-mir`, in the terms of [specs/mir.md](../specs/mir.md), to be proved there:
 
 ```rust
-pub struct Copied { source: Name, column: Name }
+pub struct Copied { source: Name, column: Name }        // `source` as the node writes it: a name, a list or a pattern
 
 /// Which source columns `column` is a copy of, in the rows of the node at `at`.
 pub open spec fn copied_from(m: Module, at: At, column: Name) -> Option<Seq<Copied>>;
-/// Whether a filter on `column` over the rows of `main` can stand on those sources instead.
-pub open spec fn filter_moves(m: Module, column: Name) -> bool;
+/// Whether a filter that reads `columns` over the rows of `main` can stand on those sources instead.
+pub open spec fn filter_moves(m: Module, columns: Set<Name>) -> bool;
 ```
 
 Both are defined node by node, as `lineage` is. The functions that compute them MUST give what the definitions give, and
 the definitions MUST be proved right, for every well-formed `m`, trace `t` and run:
 
 - **`copied_from`.** When it gives a list, then for every admitted `Env`, every row at `at` and every event behind that
-  row: the list names the event's source, and the row's value in `column` equals the event's value in each column that
-  the list gives for that source. Missing is a value here. A row with no event behind it claims nothing.
-- **`filter_moves`.** Let `p` be a predicate that reads only `column` and cannot stop a run. Let `above` be `m` with a
-  `filter` of `p` over `main`, and `below` be `m` with, over each source node that `copied_from` reached, a `filter` of
-  `p` with that source's column in place of `column`. Then for every admitted `Env` of one there is an admitted `Env` of
+  row: some entry's `source` matches the event's source, and the row's value in `column` equals the event's value in the
+  `column` of every entry that matches. Missing is a value here. A row with no event behind it claims nothing.
+- **`filter_moves`.** Let `p` be a predicate that reads only `columns`, in one row, and cannot stop a run. Let `above` be
+  `m` with a `filter` of `p` over `main`, and `below` be `m` with, over each source node that `copied_from` reached, a
+  `filter` of `p` with that node's own columns in place of `columns`. All of `columns` MUST reach the same nodes. Then for every admitted `Env` of one there is an admitted `Env` of
   the other with the same rows of `main`, and the same stops. It is a filter at those nodes and not fewer events in the
   trace, because another part of the query may read the same source.
 
@@ -961,19 +965,27 @@ the definitions MUST be proved right, for every well-formed `m`, trace `t` and r
 | `keep`, `window`, `session` | from the input, when the node does not set the column | no: the rows left out change the others |
 | `scan`, `fill`, `join`, `sequence`, `path`, `apply`, `box`, `alerts`, `reference`, `values`, every aggregate | nothing | no |
 
-- `filter_moves` needs a yes at every node on the way. So it can hold above a `group` only through that group's own key,
-  because then whole groups go. It does not hold when a term or predicate on the way may fail the run or turn the rule
+- `filter_moves` needs a yes at every node on the way, for every column. So it can hold above a `group` only when each of
+  `columns` is one of that group's own keys, because then whole groups go. It does not hold when a term or predicate on the way may fail the run or turn the rule
   off, because an event that is left out can no longer do that.
 - To set or drop a column `a` also changes what `a.b` reads. A `keep` list that names `a.b` does not keep the map `a`.
 - The last line is stricter than it has to be. A later version MAY give more there, once the theorem is proved for it.
 
-**What was tried.** Both definitions were compared with the reference evaluator of
+**What was tried.** Both definitions, and "wide" of section 4, were compared with the reference evaluator of
 [specifications#347](https://github.com/opentidehq/specifications/pull/347) on 39,511 generated modules with four traces
-each. They made 145,174 claims that a column is a copy, and 87,885 that a filter can move, and none was wrong. Seven of
-the conditions were then lifted one at a time: the dotted name in a `keep` list, two columns of one source, a plan named
-twice, `max_groups`, `keep`, `window` and `session`. A wrong claim turned up each time. This is a test and no proof. It
-used one environment, in which the engine always picks the first row, and did not cover terms that stop a run, `hop`,
-`write`, streaming rules or the nodes of the last line except `join`.
+each. None of these claims was wrong:
+
+- 145,174 that a column is a copy;
+- 87,885 that a filter on one column can move, and 98,784 that one on two columns can;
+- 2,638 that a rule which puts rows together is not wide: no row held events of two hosts, and each host alone gave the
+  rows that it gave beside the others.
+
+Eleven of the conditions were then lifted one at a time, and a wrong claim turned up each time. They are the dotted name
+in a `keep` list, two columns of one source, a plan named twice, `max_groups` for the filter and for "wide", `keep`,
+`window`, `session`, one pair of `on` for both sides, `missing_key: same`, and a `keep` whose `past` is `fail` or `off`.
+
+This is a test and no proof. It used one environment, in which the engine always picks the first row. It did not cover
+terms that stop a run, `hop`, `write`, streaming rules, the alert level, or the nodes of the last line except `join`.
 
 #### What is not proved
 
