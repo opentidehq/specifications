@@ -503,7 +503,7 @@ A binding that carries `replaces` makes the next deploy resume before anything e
 
 To undo it, deploy runs the block's preflight (its policies, and its name unless the `replaces` rule has the block's name and kind), then deletes the binding's own rule as steps 4 and 5 do, and only then binds the `replaces` rule again, without `replaces` and with no recorded policy. The block then updates that rule in place, or replaces it as any other. A step that fails before the delete leaves the binding as it was; one after it leaves the `replaces` rule bound, so the next deploy continues from there. The rule's former policies are not known any more: one the block does not name is reported with `sysdig_policy_unrecorded` and left. A `replaces` rule that is answered not found while the tenant still lists it is `sysdig_rule_lookup_failed`, with the binding kept.
 
-**The new rule is gone.** When the binding's own rule is not on the tenant (deleted by hand) and the lookup finds the `replaces` rule under the block's name, by its marker, or for a tuning by the id, name and kind the binding gives, that rule is the block's again: it is updated or disabled, and it MUST NOT then be retired as the `replaces` rule.
+**The new rule is gone.** When the binding's own rule is not on the tenant (deleted by hand) and the lookup finds the `replaces` rule under the block's name, by its marker, or for a tuning by the id, name and kind the binding gives, that rule is the block's again: it is updated or disabled, and it MUST NOT then be retired as the `replaces` rule. A tuning cannot be disabled: a `DISABLEMENT` takes none, so the `replaces` tuning is retired and the binding forgotten.
 
 #### Delete and prune
 
