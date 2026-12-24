@@ -2,9 +2,13 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## validation 1.54
+
+- [Language diagnostics](specs/validation.md#language-diagnostics) lists the two Sigma codes that platform-harfanglab 1.39 makes errors among the errors too.
+
 ## platform-harfanglab 1.39, language-sigma 1.14
 
-- Under the `harfanglab` dialect, `sigma_unknown_logsource` and `sigma_unknown_field` are errors where a HarfangLab 6.3.25 tenant was recorded refusing the name, and stay warnings where nobody tried it ([opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#unknown-log-sources-and-fields)).
+- Under the `harfanglab` dialect, `sigma_unknown_logsource` and `sigma_unknown_field` are errors where a HarfangLab 6.3.25 tenant was recorded refusing the name, and stay warnings where that is not known ([opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#unknown-log-sources-and-fields)).
 
 ## deployment-state 1.47, deployment 1.24, platform-splunk 1.12
 
