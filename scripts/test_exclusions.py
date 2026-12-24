@@ -99,8 +99,8 @@ class FixtureTests(unittest.TestCase):
             folder = "invalid" if level == "error" else "warning"
             self.assertIn(code, _case(f"{folder}/{code}.yaml")["codes"])
 
-    def test_sixteen_codes(self) -> None:
-        self.assertEqual(len(model.declared_codes()), 16)
+    def test_seventeen_codes(self) -> None:
+        self.assertEqual(len(model.declared_codes()), 17)
 
 
 class MeaningTests(unittest.TestCase):

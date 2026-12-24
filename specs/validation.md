@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.55"
+version: "1.56"
 schema_id: null
 status: normative
 supersedes: null
@@ -181,6 +181,7 @@ Validation MUST check every rule's `exclusions` and `.opentide/configurations/ex
 | `exclusion_targets` | error | An entry of the file with neither `rules` nor `flags` |
 | `exclusion_unknown_tenant` | error | A tenant the platform, or no platform of `match`, has |
 | `exclusion_unsupported` | error | An applicable entry on a platform, or a kind of rule, that takes none: `bitdefender`, HarfangLab `yara`, Elastic `machine_learning` |
+| `exclusion_adds_alerts` | error | An applicable entry on a rule that alerts on something missing, or on a count below a bound, where removing an event or a row can raise an alert ([the table](exclusions.md#what-an-exclusion-reaches)) |
 | `exclusion_operator_unsupported` | error | An operator, a value or `raw` that the platform cannot compile, or not without case |
 | `exclusion_field` | error | A `field` that is not a field name of the language; in YARA-L, one with no event variable of `events`, or two variables in one entry |
 | `exclusion_not_a_filter` | error | A `raw` that does more than remove rows, or is not of the language's form |
@@ -545,6 +546,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.56 | 2026-12-24 | `exclusion_adds_alerts`, and `false_positive` in an exclusion ([exclusions](exclusions.md) 1.2). |
 | 1.55 | 2026-12-24 | [Language diagnostics](#language-diagnostics): `sigma_unknown_logsource` and `sigma_unknown_field` fail a HarfangLab rule where the tenant is known to refuse the name ([sigma-1.0](languages/sigma-1.0.md) 1.14, [opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196)). |
 | 1.54 | 2026-12-24 | Sentinel 1.9 ([sentinel-1.0](platforms/sentinel-1.0.md#limits)): the constraint codes `sentinel_entity_mapping_limit` and `sentinel_custom_details_limit`, which the fixture checker applies ([opentidehq/opentide#4693](https://github.com/opentidehq/opentide/issues/4693)). |
 | 1.53 | 2026-12-23 | [Exclusions](#exclusions): the sixteen `exclusion_*` codes, and `--strict` never fails on a date ([exclusions](exclusions.md) 1.0, [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md)). |

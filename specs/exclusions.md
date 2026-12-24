@@ -1,6 +1,6 @@
 ---
 spec: exclusions
-version: "1.0"
+version: "1.2"
 schema_id: exclusions.policy::1.0
 status: normative
 supersedes: null
@@ -28,7 +28,8 @@ The entry:
 
 Compiling:
 
-- For a rule `R` with applicable entries `E1 … En`, the deployed rule MUST match exactly when `R and not (E1 or … or En)`.
+- For a rule `R` with applicable entries `E1 … En`, the deployed rule MUST match exactly when `R and not (E1 or … or En)`: over the rows `R` returns where the filter lands after the query, and over the events `R` reads where it lands before the rule groups or orders them ([What an exclusion reaches](#what-an-exclusion-reaches)).
+- An exclusion only removes alerts. An entry that could make a rule alert where it did not MUST be refused (`exclusion_adds_alerts`).
 - A match whose field is missing or null MUST NOT be excluded by a condition on that field, and MUST NOT be lost because the comparison answered null. A platform spec states how, or marks it **(unverified)**.
 - `field` and every value MUST be checked and escaped by the compiler. Text of an entry MUST NOT be able to change the structure of the query. `raw` is the one exception, and is checked as [Raw filters](#raw-filters) says.
 - The compiled query MUST pass the platform's offline language check, as the base query does.
@@ -65,6 +66,7 @@ Suppression, which groups repeated alerts over time, is not an exclusion. Elasti
 | `ticket` | string | optional | A URL or key of the decision. |
 | `enabled` | boolean | optional, default `true` | `false` keeps the entry without applying it. |
 | `match` | list of [conditions](#conditions); in the file, a table of them by platform | yes, or `raw` | All conditions hold. |
+| `false_positive` | string | rule only, optional | The `name` of the entry of the rule's `fidelity.false_positives` that explains these matches. Required on a rule with a [contract](contracts.md#exclusions-and-the-proof). A name the rule does not have is `exclusion_invalid`, as the key is on `rule::1.x`, which has no such list. Never sent to a vendor. |
 | `tenants` | list[string] | rule only, optional | Tenants of the block it applies to. Omitted: every tenant the block reaches. |
 | `raw` | string | rule only, instead of `match` | A filter in the block's language ([Raw filters](#raw-filters)). |
 | `let` | map[string, string \| number \| boolean] | rule only, KQL only, with `raw` | `let` bindings written before the query. |
@@ -216,6 +218,31 @@ The platform spec gives the reason for each choice and its source. The exact tex
 
 On a pipeline language (KQL, SPL, CQL, ES|QL) the filter acts on the rows the query returns: a field the query aggregated or projected away cannot be excluded on. Where the query runs offline checks with a schema, that is `exclusion_query` or `exclusion_field_unknown`; elsewhere the entry excludes nothing.
 
+### What an exclusion reaches
+
+One entry does not reach the same thing on every platform, because the filter lands in two places:
+
+| Lands | Platforms | On a rule that counts, orders or groups events |
+|-------|-----------|-----------------------------------------------|
+| after the query | `sentinel`, `microsoft_defender`, `splunk`, `crowdstrike`, Elastic `esql` | removes a whole result row. A field that is no longer in the row cannot be excluded on, and one the row took from a single event (`arg_max`, `latest`) decides for all the events behind it |
+| on each event, before the rule groups them | `elastic` (its other types), `sentinel_one`, `exabeam`, `datadog`, `google_secops`, `graylog` | takes the event away. The rule then counts, or orders, what is left |
+
+On a rule about one event the two are the same. On any other, an entry whose field is a group key removes exactly the groups it names, in both. An entry on another field does more: with `user.name is svc_scan` on a rule that asks for 25 failed logons from one address, an address with 24 other failures no longer alerts. `opentide exclusions explain` says where the filter lands. Whether the rule still detects what it must is what a [contract](contracts.md#exclusions-and-the-proof) proves.
+
+**An entry that would add alerts.** Where a rule alerts because something is missing, taking an event away can raise an alert. Elastic's *MFA Deactivation with no Re-Activation* alerts on a deactivation that no activation follows. Exclude the office network there, and a user who deactivates abroad and activates at the office raises an alert that the rule alone does not. An applicable entry is `exclusion_adds_alerts` (error) on:
+
+| Platform | When |
+|----------|------|
+| `elastic`, type `eql` | the query has a missing event (`![…]`) or `until` |
+| `google_secops` | `condition` negates the entry's event variable (`!$e`), or bounds its count from above (`#e = 0`, `#e < 3`, `#e <= 3`, `#e != 3`); or it so bounds an outcome variable |
+| `exabeam` | a sequence's `threshold.operator` is `less_than` |
+| `datadog` | a case condition uses `<` or `<=`, or compares two queries |
+| `graylog` | the aggregation condition uses `<`, `<=`, `==` or `NOT` |
+| `sentinel` | `trigger.operator` is not `GreaterThan` |
+| `splunk` | the trigger's `comparator` is not `greater than` (`drops by` and `rises by` compare with an earlier run, which the filter changes too) |
+
+The exception belongs in the query there, on the step it is about. A Splunk `custom` condition, and a statistic such as an average, are not judged by this table: a contract is what decides them.
+
 ### Applying at deploy
 
 - The plan, the dry run and `--json` give, per (rule, tenant), `exclusions: [{name, source, mode, status, expires, reason, owner}]`, sorted as composed. `source` is `rule` or `workspace`; `status` is `applied`, `expired` or `disabled`. A dry run shows the compiled query, or the body part, of each tenant where it differs from the base.
@@ -308,7 +335,7 @@ The editor checks what deploy will send, not only what the author wrote.
 
 ### Codes
 
-The sixteen `exclusion_*` codes, their level and trigger are in [validation](validation.md#exclusions). At deploy, an `error` code fails the rule on that tenant.
+The seventeen `exclusion_*` codes, their level and trigger are in [validation](validation.md#exclusions). At deploy, an `error` code fails the rule on that tenant.
 
 ### Upgrade
 
@@ -341,6 +368,7 @@ Only Sentinel and Defender blocks had `exclusions`. **This is a breaking change 
 - [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md), the accepted proposal
 - [configuration.md](configuration.md), the file's layers and the job's options
 - [workspace.md](workspace.md), the job and the record's place
+- [contracts.md](contracts.md#exclusions-and-the-proof), the proof that an exclusion leaves the rule doing its job
 - [modifiers.md](modifiers.md), the guard, and why a modifier cannot edit `exclusions`
 - [deployment.md](deployment.md), change selection and narrowed deploys
 - [deployment-state.md](deployment-state.md), the canonical form and the write-back
@@ -398,4 +426,5 @@ A rule and the file together: [fixtures/exclusions/cases/valid/rule-and-file.yam
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.2 | 2026-12-24 | [What an exclusion reaches](#what-an-exclusion-reaches): rows or events, by platform. `exclusion_adds_alerts` refuses an entry on a rule that alerts on something missing, where it could raise alerts. The optional key `false_positive`, which [RFC 0040](../rfcs/0040-query-contracts.md) section 14 asked for. No release reads 1.0 yet. |
 | 1.0 | 2026-12-23 | Initial spec ([RFC 0025](../rfcs/0025-exclusions-on-every-platform.md), [specifications#120](https://github.com/opentidehq/specifications/issues/120)). Replaces the Sentinel and Defender `exclusions` form (`query`, `tenant`), which is no longer read. |

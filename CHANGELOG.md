@@ -2,6 +2,19 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## validation 1.56
+
+- New code `exclusion_adds_alerts` ([specs/validation.md](specs/validation.md#exclusions)).
+
+## exclusions 1.2
+
+- Exclusions say whether a platform filters rows or events, and `exclusion_adds_alerts` refuses an entry on a rule that alerts on something missing, where taking an event away could raise an alert. The optional key `false_positive` names the false positive an entry is for ([specs/exclusions.md](specs/exclusions.md#what-an-exclusion-reaches)).
+
+## contracts 1.0, mir 1.0
+
+- Contracts are proved with every tenant's exclusions applied, those of `exclusions.toml` included, for every set of entries the calendar will leave: an exclusion loses nothing it does not cover, adds nothing and silences nothing (`exclusion_breaks_contract`, `exclusion_silences_rule`). A tenant whose entry hides what the contract would catch reads `proved outside NAME` ([specs/contracts.md](specs/contracts.md#exclusions-and-the-proof), [RFC 0040](rfcs/0040-query-contracts.md), amended). RFC 0052 (draft) follows.
+- The MIR lowers the rule with its exclusions, and names the entry in `via`, with two fixtures ([specs/mir.md](specs/mir.md#lowering)).
+
 ## mir 1.0
 
 - New section [Verification](specs/mir.md#verification) ([RFC 0045](rfcs/0045-detection-mir.md#9-formal-verification), section 9): opentide's implementation of the MIR is proved in full in Verus, from its first commit. One formal definition of what a module means (`meaning`, `rows`, `eval_pred`, `eval_term`), which other specifications state their theorems with; eleven theorems; rules that leave no part of the crate out; and the complete list of what is trusted.

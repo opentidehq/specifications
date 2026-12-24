@@ -554,7 +554,7 @@ def compile_platform(platform: str, base: Any, entries: list[dict[str, Any]], pa
 # --- the entry and the file ------------------------------------------------------------------
 
 ENTRY_KEYS = {"name", "reason", "owner", "expires", "ticket", "enabled", "match"}
-RULE_KEYS = ENTRY_KEYS | {"tenants", "raw", "let"}
+RULE_KEYS = ENTRY_KEYS | {"tenants", "raw", "let", "false_positive"}
 FILE_KEYS = ENTRY_KEYS | {"conditions"}
 
 
@@ -615,6 +615,7 @@ def _entry_codes(entry: Any, home: str) -> set[str]:
         or ("ticket" in entry and not _text(entry["ticket"]))
         or not isinstance(entry.get("enabled", True), bool)
         or ("tenants" in entry and not _names(entry["tenants"]))
+        or ("false_positive" in entry and not _text(entry["false_positive"]))
         or ("expires" in entry and _date(entry["expires"]) is None)
         or ("let" in entry and ("raw" not in entry or not isinstance(entry["let"], dict)))
     ):
@@ -698,6 +699,44 @@ def applicable(
     return sorted(own, key=lambda e: e["name"]) + sorted(shared, key=lambda e: e["name"])
 
 
+def _names_no_false_positive(rule: dict[str, Any], entry: Any) -> bool:
+    """`false_positive` names an entry of `fidelity.false_positives`, a list `rule::1.x` does not have."""
+    known = [f["name"] for f in rule.get("fidelity", {}).get("false_positives", [])]
+    return isinstance(entry, dict) and "false_positive" in entry and entry["false_positive"] not in known
+
+
+def adds_alerts(platform: str, block: dict[str, Any], entry: dict[str, Any]) -> bool:
+    """Whether the rule alerts on something missing, so that removing an event or a row can raise an alert.
+
+    Read from the text, for the shapes of specs/exclusions.md#what-an-exclusion-reaches.
+    """
+    trigger = block.get("trigger") or {}
+    if platform == "elastic":
+        query = re.sub(r'"(?:\\.|[^"\\])*"', '""', str(block.get("query", "")))
+        return block.get("part") == "eql" and re.search(r"!\s*\[|\buntil\s*\[", query) is not None
+    if platform == "sentinel":
+        return trigger.get("operator", "GreaterThan") != "GreaterThan"
+    if platform == "splunk":
+        return trigger.get("comparator", "greater than") != "greater than"
+    if platform == "exabeam":
+        return any((s.get("threshold") or {}).get("operator") == "less_than" for s in block.get("sequences", []))
+    if platform == "graylog":
+        condition = (block.get("aggregation") or {}).get("condition", "")
+        return re.search(r"<|==|\bNOT\b", condition) is not None
+    if platform == "datadog":
+        conditions = [str(c.get("condition", "")) for c in block.get("cases", [])]
+        return any(re.search(r"<|[<>]=?\s*[a-z]", c) for c in conditions)
+    if platform == "google_secops":
+        condition = str(block.get("condition", ""))
+        body = entry.get("raw") or " ".join(c["field"] for c in entry.get("match", []))
+        events = set(re.findall(r"\$(\w+)\.", str(block.get("events", ""))))
+        for name in set(re.findall(r"\$(\w+)\.", body)):
+            if re.search(rf"![\s(]*[$#]{name}\b|#{name}\s*(?:<|=|!=)", condition):
+                return True
+        return any(name not in events for name in re.findall(r"\$(\w+)\s*(?:<|=|!=)", condition))
+    return False
+
+
 BASE_KEY = {"google_secops": "events", "harfanglab": "sigma", "sysdig": "exceptions"}
 
 
@@ -736,6 +775,8 @@ def check_workspace(case: dict[str, Any]) -> set[str]:
             if len(set(names)) != len(names):
                 codes.add("exclusion_duplicate")
             entries += [("rule", f"{rule['uuid']}/{platform}", e) for e in own]
+            if any(_names_no_false_positive(rule, e) for e in own):
+                codes.add("exclusion_invalid")
             for entry in own:
                 if isinstance(entry, dict) and set(entry.get("tenants") or []) - set(tenants.get(platform, [])):
                     codes.add("exclusion_unknown_tenant")
@@ -772,8 +813,12 @@ def check_workspace(case: dict[str, Any]) -> set[str]:
                     used = {c["field"] for e in chosen for c in e.get("match", [])}
                     if used - set(catalogue[platform]):
                         codes.add("exclusion_field_unknown")
+                if any(adds_alerts(platform, block, e) for e in chosen):
+                    codes.add("exclusion_adds_alerts")
                 try:
-                    compile_platform(platform, block.get(BASE_KEY.get(platform, "query"), ""), chosen, block.get("part", "query"))
+                    part = block.get("part", "query")
+                    base = block.get("filters", []) if platform == "elastic" and part != "esql" else block.get(BASE_KEY.get(platform, "query"), "")
+                    compile_platform(platform, base, chosen, part)
                 except Refused as refused:
                     codes.add(refused.code)
     return codes

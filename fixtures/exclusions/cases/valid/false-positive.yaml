@@ -1,0 +1,23 @@
+# An entry names the false positive of the rule that explains it.
+codes: []
+today: 2026-12-23
+tenants:
+  elastic: [contoso]
+  sentinel: [contoso]
+  google_secops: [contoso]
+rules:
+  - uuid: 00000000-0000-4000-8003-000000000010
+    fidelity:
+      false_positives:
+        - name: Build agents
+    configurations:
+      sentinel:
+        query: DeviceProcessEvents | where ProcessCommandLine has "-EncodedCommand"
+        exclusions:
+          - name: build-agents
+            reason: The build agents run encoded PowerShell on purpose.
+            owner: soc
+            false_positive: Build agents
+            match:
+              - field: DeviceName
+                starts_with: build-

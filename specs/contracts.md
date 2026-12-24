@@ -184,7 +184,7 @@ The verdict then reads `proved assuming NAME`, and a person must approve it. Wha
 
 Four checks come free with every contract, so never write them: every platform block meets every
 obligation, every entity an alert maps comes from an event behind it, every behaviour can happen, and every
-exclusion removes only what a declared false positive explains. Whether fields exist and whether the schedule
+exclusion removes only what its false positive explains, and adds nothing. Whether fields exist and whether the schedule
 covers the look-back are checked elsewhere too.
 
 #### Known gaps
@@ -559,7 +559,8 @@ lists each with its verdict like any other. In `accept` and `proof.by` they are 
   `carries` states the stronger fact: which event it comes from.
 - **Non-vacuity.** Every behaviour and every obligation's premise can hold: the prover prints an
   example for each ([Witnesses](#witnesses)), and `contract_vacuous` reports one that cannot.
-- **Tuning.** Every exclusion falls inside the false positive it names (below).
+- **Tuning.** Every exclusion removes only what it may, adds no alert, and leaves every behaviour able to alert
+  ([Exclusions and the proof](#exclusions-and-the-proof)).
 
 What the allowances cost is reported, never hidden. Where `span` is 0 (a look-back equal to the
 interval), only occurrences that happen to fall inside one window are caught, and the report says
@@ -578,10 +579,49 @@ is not excused by it:
   of the platform.
 
 **Tuning.** An inline exclusion in a query is labelled with the false positive it tunes,
-`// @tuning: build agents`, or in the block's `contract.tuning` in languages with no comments ([Assertions and labels inside a query](#assertions-and-labels-inside-a-query)). The prover checks that every row the
-labelled operator removes passes that false positive's `when`, else `exclusion_undeclared` with the trace the exclusion hides; `catches` then holds modulo
-that `when`. An RFC 0025 exclusion entry in the rule names its false positive the same way; one in
-`exclusions.toml` is a tenant's, and is reported beside that tenant's verdict.
+`// @tuning: build agents`, or in the block's `contract.tuning` in languages with no comments ([Assertions and labels inside a query](#assertions-and-labels-inside-a-query)).
+An entry of the rule's [`exclusions`](exclusions.md#the-entry) names it in `false_positive`. The next section says what is proved of both, and of the
+entries nobody wrote in the rule.
+
+#### Exclusions and the proof
+
+**Every obligation is proved of the rule as deployed**: for each tenant, the query with the exclusions that apply there,
+wherever they are written. An exclusion excuses only what it **covers**:
+
+| Exclusion | Covers an event when |
+|---|---|
+| `// @tuning:` clause, or an entry in the rule | its false positive's `when` passes |
+| an entry of `exclusions.toml`, or a generated one | the entry's own `match` holds, each column read as the value that event gives it. A column with no value of one event (a count) covers nothing |
+
+An occurrence or an alert is covered when **every** one of its events is. So a burst with one excluded account
+among 25 is not covered, and must still alert. With the exclusions applied:
+
+1. **Nothing uncovered is lost.** `catches(B)` owes every occurrence that no applicable exclusion covers.
+2. **Nothing is added.** An exclusion exempts no alert from `only(B)`. Alerts are compared before suppression and grouping,
+   because one alert less there can let a later one through, which is no fault.
+3. **The rule still works.** Every behaviour of the contract still raises an alert on some trace.
+
+A failure of 1 or 2 that goes away without the exclusion is `exclusion_breaks_contract`, and of 3
+`exclusion_silences_rule`. Both are errors, name the entry, its home and its owner, and print the trace. In a rule's own
+exclusion that removes an event its `when` does not explain, the code is `exclusion_undeclared`. That an entry's
+`match` implies the `when` is enough to pass it, and is not enough for 1, which is about whole occurrences.
+
+- **An entry of `exclusions.toml` names no false positive**, because it may target many rules and its author need not have opened
+  one. Where it covers an occurrence that no false positive of the rule explains, that tenant's verdict reads **`proved outside NAME`**, never
+  `proved`, with the warning `exclusion_hides_behaviour`: the entry's owner, its last day and the occurrence it hides.
+  Adding or widening such an entry is reported as `contract_weakened` is, and promotion asks a person to approve it.
+- **Dates.** A deployed set changes when an entry expires, with no commit to prove. Every set that applies on some day from the run's date on
+  MUST be proved: at most one more than the entries have last days. An expiry therefore never brings a rule nobody has proved.
+- **What is proved again.** `--changed` covers every rule and tenant whose applicable entries a change to a configuration file alters,
+  which is [deploy's own selection](exclusions.md#applying-at-deploy), and not only the rules whose files changed. A cached verdict is keyed by the lowered rule and by
+  what its exclusions cover, since two entries can compile to one query and excuse different things.
+- **`raw`.** A `raw` that reads a list, a lookup or another source is judged for every content it can have, or what `requires` says of it. When the
+  prover cannot tell what an exclusion removes, no obligation of that tenant is `proved`.
+- **The four letters** of the *letters* allowance count here too: an engine that folds `ſ` to `s` removes `ſvc_build` with
+  `svc_build`, and a `when` on `to_lowercase()` does not explain it. An event whose exclusion turns on one of them is not a failure.
+- **Without a contract** there is no behaviour to compare with. `exclusion_silences_rule` still holds a rule that can alert to alerting on some trace with its
+  exclusions, `exclusion_no_effect` reports an entry that removes nothing, and [`exclusion_adds_alerts`](exclusions.md#what-an-exclusion-reaches)
+  refuses the shapes that could add an alert.
 
 Some obligations need no authoring: `opentide prove --against REV` proves every block equivalent
 to the same block at a git revision, and `--same-as UUID` to another rule, or prints a trace on
@@ -788,6 +828,8 @@ contract:
 | `unknown(reason)` | a budget, or a formula outside every fold and procedure |
 | `unsupported` | the platform has no semantics for the check; never a pass |
 
+`proved` is followed by `outside NAME, …` when an entry of `exclusions.toml` hides an occurrence the contract would catch
+([Exclusions and the proof](#exclusions-and-the-proof)); in JSON it is `"outside": [{"name", "source", "owner", "expires"}]`.
 `proved` and `refuted` are followed by `assuming NAME, …` when the verdict needs an assumption or a
 profile row no vendor test has confirmed. In JSON it is `"assuming": [{"of", "source", "edge"}]`, and
 the verdict's own name does not change.
@@ -950,3 +992,4 @@ must accept, and those of [fixtures/contracts/invalid/](../fixtures/contracts/in
 | Version | Date | Notes |
 |---------|------|-------|
 | 1.0 | 2026-12-23 | Initial normative spec from accepted [RFC 0040](../rfcs/0040-query-contracts.md): the shape of `rule.contract`, values and formulas, the standard library, obligations, assertions, witnesses, context, summaries and assumptions, verdicts, libraries and hints. No released schema accepts `rule.contract` yet, so 1.0 may be amended in place until `rule::2.1` is registered. |
+| 1.0 | 2026-12-24 | Amended: [Exclusions and the proof](#exclusions-and-the-proof). Obligations are proved with every tenant's exclusions applied, whoever wrote them and for every date to come; what an exclusion covers; `proved outside NAME`. |
