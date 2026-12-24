@@ -41,6 +41,10 @@ Rules in the `platform::splunk::2.0` format ran on Splunk 9.4.18 and 10.9.0.3 ([
 
 - [Fixture checker](specs/validation.md): it applies `splunk_trigger_missing`, `splunk_throttle_fields_missing`, `splunk_continuous_forced` and `splunk_rss_name` to a `platform::splunk::2.0` block, with four invalid fixtures ([opentidehq/opentide#4540](https://github.com/opentidehq/opentide/issues/4540)).
 
+## deployment 1.28
+
+- Erratum ([opentidehq/opentide#4729](https://github.com/opentidehq/opentide/issues/4729)): `--prune` retires a rule once the checked-out commit no longer holds its file. A file that a sparse checkout left out, or whose deletion is not committed, still holds its rule ([specs/deployment.md](specs/deployment.md#retiring-deleted-rules)).
+
 ## versioning 1.5
 
 - [Platform block revisions](specs/versioning.md#platform-block-revisions): a platform's block is corrected in place, and only a redesign gets a new major revision. This is what every platform spec already did; nothing changes for a user.
