@@ -24,7 +24,7 @@ Lowering:
 - Every value the query's text does not state (letter case, missing-field outcome, row order, limit, window edge) MUST be written in the module as the language's [profile](#profiles) gives it. Where the profile leaves it open, or it depends on something outside the query, it MUST be an [open value](#open-values), never a guess.
 - A limit, window or bin the engine adds MUST be in the module, marked `default` or `engine`.
 - `and`, `or` and `not` MUST keep the shape the query wrote, and literals the value it wrote. A lowering MUST NOT simplify, reorder or merge conditions.
-- Every node, test and call MUST carry the span it came from, and the expansions it went through.
+- Every node, test and call MUST carry the span it came from, and the expansions it went through. What an [exclusion](#lowering) adds has the entry's name in place of a span.
 - One implementation MUST give the same module, byte for byte, for the same query text, profile and context. Two implementations MUST give modules that mean the same.
 
 Reading:
@@ -404,6 +404,8 @@ A test's **missing outcome in place** is what happens to a filter's row when the
 
 Lowering takes the query's text, its language's profile, and a **context**: the rule's platform block, the definitions of macros, functions, saved searches and parsers, and what is known of the sources' columns (types, index mappings). A column whose type is not known, where the type changes the result, gives an open value.
 
+**Exclusions.** The context also holds the [exclusions](exclusions.md) that apply, for one tenant and date. The module is that of the rule as deployed: the filter stands where the platform puts it, below the rule's groups and sequences or above `main`'s last node, on a missing event's step (`forbid`, `until`) as on any other. Such a filter has `"from": "rule"`. It, and the part of its predicate that one entry gives, name the entry in `via` (`{"name": "exclusion::build-agents", "definition": "rule"}`, or `"workspace"` for an entry of a file), and have no `at`, since the query's text does not hold them. The canonical form leaves `via` out, so an entry means what the same filter in the query would. Lowered with no entries, the module is the rule before exclusions, and a tool compares the two.
+
 Macros, functions, saved searches and parsers are expanded first, and the expansion is kept in `via`. A text in another language (`KQL("…")`, a regex, a Grok pattern) is read by that language's rules. A name with no definition is a box, `why: unresolved`. Only when the rule lacks a part its type needs is `main` itself such a box, over the source.
 
 Six rules settle what a query's text leaves to the reader:
@@ -679,3 +681,4 @@ Every fixture of [fixtures/mir/valid/](../fixtures/mir/valid/) is a module, a tr
 |---------|------|-------|
 | 1.0 | 2026-12-23 | Initial normative spec from accepted [RFC 0045](../rfcs/0045-detection-mir.md): values, traces and environments; limits, open values and boxes; terms, three-valued predicates, 22 plan nodes, aggregates and functions; the alert level; provenance, lineage and position; lowering and profiles; the JSON and canonical forms. |
 | 1.0 | 2026-12-23 | [Verification](#verification): opentide's implementation is proved in full in Verus, against one formal definition of a module's meaning; what is proved, the rules, and what is trusted. Errata found while writing it: what the text left open now says so (numbers past 64 bits, white space in a number, a duration's text, sums of times, session numbers, steps alike, a `pending` occurrence that is ruled out, what `holds` reads, typed values, which texts are times, addresses and networks); an empty position is the only one that promises anything, and the input of a `group` without keys that gives a row from no input, or of a box that may, is `optional`; the canonical form keeps names, constants, and the type and value of every number. From the RFC review: one `missing` in a `join` too, where `clash: fill` is gone; a failed run raises nothing; what a term names must be given where it stands. |
+| 1.0 | 2026-12-24 | [Lowering](#lowering): the context holds the exclusions that apply, and what an entry adds names it in `via`. No node, key or meaning changes. |
