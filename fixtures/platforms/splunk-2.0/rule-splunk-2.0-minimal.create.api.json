@@ -11,6 +11,8 @@
     "cron_schedule": "",
     "dispatch.earliest_time": "",
     "dispatch.latest_time": "",
+    "dispatch.index_earliest": "",
+    "dispatch.index_latest": "",
     "schedule_window": "0",
     "schedule_priority": "default",
     "allow_skew": "0",

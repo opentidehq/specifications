@@ -1,7 +1,8 @@
 {
   "reference_versions": [
     "9.4.18",
-    "10.6.2.5"
+    "10.6.2.5",
+    "10.9.0.3"
   ],
   "common": {
     "maxresults": {
@@ -60,10 +61,25 @@
           "default": "Splunk Alert: $name$",
           "scope": "search"
         },
+        "subject.report": {
+          "type": "string",
+          "default": "Splunk Report: $name$",
+          "scope": "search"
+        },
         "message.alert": {
           "type": "string",
           "default": "The alert condition for '$name$' was triggered.",
           "scope": "search"
+        },
+        "message.report": {
+          "type": "string",
+          "default": "The scheduled report '$name$' has run.",
+          "scope": "search"
+        },
+        "useNSSubject": {
+          "type": "bool",
+          "default": "1",
+          "scope": "fixed"
         },
         "content_type": {
           "type": "string",
@@ -475,6 +491,11 @@
           "default": "",
           "scope": "search"
         },
+        "_entities": {
+          "type": "entities",
+          "default": "[{\"risk_object_field\":\"N/A\",\"risk_object_type\":\"N/A\",\"risk_score\":0}]",
+          "scope": "search"
+        },
         "security_domain": {
           "type": "string",
           "default": "threat",
@@ -606,6 +627,8 @@
     "cron_schedule": "",
     "dispatch.earliest_time": "",
     "dispatch.latest_time": "",
+    "dispatch.index_earliest": "",
+    "dispatch.index_latest": "",
     "schedule_window": "0",
     "schedule_priority": "default",
     "allow_skew": "0",

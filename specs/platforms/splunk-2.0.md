@@ -1,6 +1,6 @@
 ---
 spec: platform-splunk
-version: "2.4"
+version: "2.5"
 schema_id: platform::splunk::2.0
 status: normative
 supersedes: null
@@ -59,12 +59,16 @@ Setting names are the names Splunk's REST handler takes. It refuses the `savedse
 | `cron` | string | yes | none | five cron fields | `cron_schedule` |
 | `earliest` | string | optional | `""` (all time) | a [time modifier](#times) | `dispatch.earliest_time` |
 | `latest` | string | optional | `""` (now) | a [time modifier](#times) | `dispatch.latest_time` |
+| `index_earliest` | string | optional | `""` (any) | a [time modifier](#times) | `dispatch.index_earliest` |
+| `index_latest` | string | optional | `""` (any) | a [time modifier](#times) | `dispatch.index_latest` |
 | `window` | string or int | optional | `0` | `auto`, or 0 to 44640 minutes | `schedule_window` |
 | `priority` | string | optional | `default` | `default`, `higher`, `highest` | `schedule_priority` |
-| `skew` | string or int | optional | `0` | `0`, `<n>%`, `<n>` and one of `s`, `m`, `h`, `d` | `allow_skew` |
+| `skew` | string or int | optional | `0` | `0`, `<n>%` up to `100%`, `<n>` and one of `s`, `m`, `h`, `d` | `allow_skew` |
 | `continuous` | boolean | optional | `false` | | `realtime_schedule` |
 
 `skew` is Splunk's own setting, which moves the start of a scheduled run at random. It is not the 1.0 tenant key `allow_skew`, which stretches the lookback. `continuous: true` sends `realtime_schedule = 0` (missed runs are caught up); `false` sends `1` (they are skipped).
+
+`index_earliest` and `index_latest` bound the time an event was indexed, beside the time it happened (`earliest`, `latest`): an event must be inside both. A rule that must not miss events that arrive late searches a wide event time and a narrow index time, such as `earliest: -24h@h` with `index_earliest: -65m@m` and `index_latest: -5m@m`. Seen live: such a search found an event stamped ten hours before it was indexed, and the same search on event time did not. Splunk Enterprise Security's editor calls this option "Index time"; that it writes these two settings is **unverified**.
 
 #### `realtime`
 
@@ -80,13 +84,21 @@ A block with `realtime` sends `is_scheduled = 1` and `cron_schedule = * * * * *`
 |-------|------|----------|---------|----------------|----------------|
 | `when` | string | optional | `always` | `always`, `number of events`, `number of hosts`, `number of sources`, `custom` | `alert_type` |
 | `comparator` | string | with a `number of` value | `""` | `greater than`, `less than`, `equal to`, `not equal to`, `drops by`, `rises by` | `alert_comparator` |
-| `threshold` | int | with a `number of` value | `""` | a whole number | `alert_threshold` |
+| `threshold` | int or string | with a `number of` value | `""` | a whole number; with `drops by` and `rises by` also a percentage, `50%` | `alert_threshold` |
 | `condition` | string | with `custom` | `""` | an SPL search | `alert_condition` |
 | `mode` | string | optional | `once` | `once` (`1`), `each_result` (`0`) | `alert.digest_mode` |
 | `throttle` | object | optional | absent | | `alert.suppress`, present: `1` |
 | `throttle.period` | string | yes, in `throttle` | none | `<n>` and one of `s`, `m`, `h`, `d` | `alert.suppress.period` |
-| `throttle.fields` | list[string] | optional | none | field names | `alert.suppress.fields` |
+| `throttle.fields` | list[string] | with `mode: each_result` | none | field names, or `["*"]` for every field | `alert.suppress.fields` |
 | `throttle.group_name` | string | optional | `""` | | `alert.suppress.group_name` |
+
+What Splunk does with them, seen live on 9.4.18 and 10.9.0.3:
+
+- **`when: always` runs the actions on every run, results or not.** It is Splunk's default, so a scheduled block with actions MUST write `when` (`splunk_trigger_missing`), unless `mode: each_result` leaves nothing to run them on. Splunk calls such a search a report, not an alert.
+- **`condition` decides whether an alert fires, not which results it holds.** With `mode: each_result` every result of the run gets its actions, those that do not meet the condition too. A filter belongs in `query`.
+- **`number of hosts` and `number of sources` count events.** After a command that makes a table (`stats`, `tstats`) they are 0.
+- **`throttle.fields` works in both modes.** With `once`, the actions get the results that are not throttled, and do not run when none is left. A field no result has throttles all of them together: only the first alert of the period goes out. An update of the saved search does not end a running throttle.
+- **`throttle.group_name`** holds for the saved searches of one owner (Splunk's `savedsearches.conf.spec`).
 
 #### `actions.triggered_alerts`
 
@@ -114,7 +126,9 @@ ATT&CK techniques of the rule are not copied into `annotations`: a block that wa
 
 `earliest` and `latest` take an empty text, `now`, a UTC epoch time, or a relative [time modifier](https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.0/time-format-variables-and-modifiers/time-modifiers): an offset (`-65m`), a snap (`@d`), or both (`-1d@d+2h`). Real-time values (`rt`) belong to `realtime` and are refused here.
 
-`cron` has five fields, each `*`, a number, a range, a list or a step, inside its field's range. Three-letter month and day names pass the check and are left to Splunk.
+`latest` MUST be after `earliest`, and `index_latest` after `index_earliest`. Validation refuses the pairs it can tell without a clock: two equal texts, two epoch times, two offsets without a snap.
+
+`cron` has five fields, each `*`, a number, a range, or a list of them, inside its field's range. A step follows `*` or a range, never a number (`5/10`), and is at most 60, 24, 30, 11 and 7 in the five fields. Splunk refuses month and day names (`JAN`, `SUN`), macros (`@hourly`) and `L`. A day that none of the months has (`0 0 31 4 *`) is refused by 10.9.0.3 and accepted by 9.4.18, where it never runs: it is an error on every tenant.
 
 ### Advanced
 
@@ -126,7 +140,7 @@ ATT&CK techniques of the rule are not copied into `annotations`: a block that wa
 
 ### Owned settings
 
-What deploy sends when the block leaves a setting out. Splunk 9.4.18 and 10.6.2.5 return the same defaults from `GET saved/searches/_new`. "empty" is the empty text. It is not a reset in general: Splunk refuses it for `alert.expires`, `schedule_window`, `schedule_priority` and `alert.suppress.period` with throttling on, and stores it literally for `alert.severity` and `alert.digest_mode`.
+What deploy sends when the block leaves a setting out. Splunk 9.4.18, 10.6.2.5 and 10.9.0.3 return the same defaults from `GET saved/searches/_new`; `alert.suppress` is null there, which is `0`. "empty" is the empty text. It is not a reset in general: Splunk refuses it for `alert.expires`, `schedule_window`, `schedule_priority` and `alert.suppress.period` with throttling on, and stores it literally for `alert.severity` and `alert.digest_mode`.
 
 | Setting | Default |
 |---------|---------|
@@ -134,6 +148,8 @@ What deploy sends when the block leaves a setting out. Splunk 9.4.18 and 10.6.2.
 | `cron_schedule` | empty |
 | `dispatch.earliest_time` | empty |
 | `dispatch.latest_time` | empty |
+| `dispatch.index_earliest` | empty |
+| `dispatch.index_latest` | empty |
 | `schedule_window` | `0` |
 | `schedule_priority` | `default` |
 | `allow_skew` | `0` |
@@ -169,6 +185,7 @@ Everything deploy computes. Nothing else is, but the [exclusion stage](#exclusio
 | `disabled` | the block status's strategy | `1` for `DISABLEMENT`, else `0`. |
 | `is_scheduled`, `alert.suppress`, `alert.track`, `action.correlationsearch.enabled` | presence of `schedule` or `realtime`, `trigger.throttle`, `actions.triggered_alerts`, `enterprise_security` | `1` when present. |
 | `actions` | the keys of `actions` | |
+| `action.email.useNSSubject` | `actions.email` | `1`, as Splunk Web sends it ([Email](#email)). |
 
 Enterprise Security documents that it supports only detections whose name ends in `- Rule`, and that a longer name than 99 characters cannot be edited. The suffix comes from the block's own section, so a rule has one name on every tenant.
 
@@ -176,7 +193,7 @@ Enterprise Security documents that it supports only detections whose name ends i
 
 An action is usable when one of two layers holds it:
 
-1. **Bundled**: the actions Splunk Enterprise 9.4.18 and 10.6.2.5 ship, and Enterprise Security's `notable` and `risk`. The data is [catalog.json](../../fixtures/platforms/splunk-2.0/catalog.json), which an implementation MUST match.
+1. **Bundled**: the actions Splunk Enterprise 9.4.18, 10.6.2.5 and 10.9.0.3 ship, and Enterprise Security's `notable` and `risk`. The data is [catalog.json](../../fixtures/platforms/splunk-2.0/catalog.json), which an implementation MUST match.
 2. **Workspace**: the [`[actions.<name>]`](#workspace-actions) tables of `platforms/splunk.toml`.
 
 An action of the block is a map of its parameters. A dotted parameter may be nested: `include: {search: true}` is `include.search`. A parameter is sent as `action.<name>.param.<parameter>` for an action with `custom = true`, else as `action.<name>.<parameter>`. Deploy sends `actions` and never the switch `action.<name>`, which Splunk derives from it.
@@ -185,6 +202,7 @@ In the table, "empty" is the empty text, and a default is shown as it is sent. E
 
 - **search**: sent on every write, at its default when the block leaves it out. A required one that is absent is `splunk_action_param_missing`.
 - **tenant**: a setting of the site (`mailserver`). Sent only when the block writes it, so the tenant's `alert_actions.conf` decides otherwise. One removed from a block stays on the saved search as it was.
+- **fixed**: sent on every write at the value shown. A block cannot write it (`splunk_action_param_unknown`).
 
 | Action | Parameter | Type | Default | Allowed | Scope |
 |--------|-----------|------|---------|---------|-------|
@@ -194,7 +212,10 @@ In the table, "empty" is the empty text, and a default is shown as it is sent. E
 | `email` | `bcc` | string | empty |  | search |
 | `email` | `priority` | int | `3` | `1`, `2`, `3`, `4`, `5` | search |
 | `email` | `subject.alert` | string | `Splunk Alert: $name$` |  | search |
+| `email` | `subject.report` | string | `Splunk Report: $name$` |  | search |
 | `email` | `message.alert` | string | `The alert condition for '$name$' was triggered.` |  | search |
+| `email` | `message.report` | string | `The scheduled report '$name$' has run.` |  | search |
+| `email` | `useNSSubject` | bool | `1` |  | fixed |
 | `email` | `content_type` | string | `html` | `html`, `plain` | search |
 | `email` | `include.results_link` | bool | `1` |  | search |
 | `email` | `include.search` | bool | `0` |  | search |
@@ -265,6 +286,7 @@ In the table, "empty" is the empty text, and a default is shown as it is sent. E
 | **`notable`** | Notable / finding, `custom = true`, Enterprise Security | | | | |
 | `notable` | `rule_title` | string | empty |  | search |
 | `notable` | `rule_description` | string | empty |  | search |
+| `notable` | `_entities` | entities | `[{"risk_object_field":"N/A","risk_object_type":"N/A","risk_score":0}]` |  | search, Enterprise Security 8.1 |
 | `notable` | `security_domain` | string | `threat` | `access`, `endpoint`, `network`, `threat`, `identity`, `audit` | search |
 | `notable` | `severity` | string | `high` | `informational`, `low`, `medium`, `high`, `critical`, `unknown` | search |
 | `notable` | `default_owner` | string | empty |  | search |
@@ -289,6 +311,23 @@ Every bundled and workspace action also takes `maxresults` (int), `maxtime` (tex
 
 The Splunk Enterprise rows are read from live tenants. The `notable` and `risk` rows are from Splunk's published content tool and Enterprise Security's documentation; no Enterprise Security was available, so what it does with each parameter is **unverified**.
 
+#### Email
+
+Splunk has two texts of a mail and picks one by itself. A scheduled search whose `when` is not `always`, or that is listed under `triggered_alerts`, is an alert and sends `subject.alert` and `message.alert`; so does a `realtime` one. Any other is a report and sends `subject.report` and `message.report`.
+
+Splunk reads `subject.alert` and `subject.report` only when `action.email.useNSSubject` is `1`, and its default is `0`: without it every mail has the subject `Splunk Alert: $name$`, whatever the saved search holds. Splunk Web sends `1` for each new alert and report, and deploy does the same. All of this was seen in mails that 9.4.18 and 10.9.0.3 sent.
+
+#### Tokens
+
+splunkd fills the tokens of an action's parameters when the alert fires, and **replaces one it does not know by nothing**, without an error:
+
+- `$result.<field>$` is a field of the first result the action gets: the one result with `mode: each_result`, the first of the table with `once`.
+- `$<field>$` is not a field. In `webhook`, `logevent`, `email` or a workspace action, `$dest$` is an empty text.
+- The other names that work are Splunk's own: `$name$`, `$description$`, `$search$`, `$app$`, `$owner$`, `$trigger_time$`, `$trigger_date$`, `$results_link$`, `$view_link$`, `$job.<property>$`, `$server.<property>$`, and the saved search's own settings under their `savedsearches.conf` names (`$cron_schedule$`, `$counttype$`; `$alert_type$` is empty).
+- `$$` is a literal `$`. Text between two single ones is taken for a token: `costs $5 and 100$` arrives as `costs `.
+
+`notable` and `risk` are different. Splunk's own content writes `$dest$` in their parameters, and Enterprise Security fills it from each result. It can only do so from the saved search, because the payload splunkd gives the action has the token emptied already (seen with a stand-in action). How Enterprise Security reads it is **unverified**.
+
 #### Structured parameters
 
 Written as YAML, sent in the form Splunk stores. Nobody writes JSON inside a string.
@@ -300,7 +339,10 @@ Written as YAML, sent in the form Splunk stores. Nobody writes JSON inside a str
 | `notable.investigation_profiles` | a list of profile names | `{"profile://<name>":{}}` |
 | `notable.extract_artifacts` | a map of `asset`, `identity`, `file`, `url` to field lists | the JSON map |
 | `notable.next_steps` | text, with `[[action\|<name>]]` links | `{"version":1,"data":"<text>"}` |
-| `risk._risk` | a list of risk objects (`risk_object_field`, `risk_object_type` such as `system`, `user` or `other`, `risk_score` 1 to 100) and threat objects (`threat_object_field`, `threat_object_type`) | the JSON list |
+| `notable._entities` | a list of one entity: `risk_object_field`, `risk_object_type`, `risk_score` 0 to 100 | the JSON list |
+| `risk._risk` | a list of risk objects (`risk_object_field`, `risk_object_type` such as `system`, `user` or `other`, `risk_score` 0 to 100, optional `risk_message`) and threat objects (`threat_object_field`, `threat_object_type`) | the JSON list |
+
+**Findings and intermediate findings.** Enterprise Security 8 makes a finding with `notable` and intermediate findings with `risk`. From 8.1 each entity goes to one of them: the entity of the finding is `notable._entities`, exactly one, and it adds its `risk_score` to that entity; every other entity is a risk object of `risk._risk`, with its own `risk_message` or, without one, the shared `_risk_message`. An entity written in both is scored twice. A block that leaves `_entities` out sends the placeholder Splunk's own content tool writes, a finding with no entity. The source is Splunk's published schema of its content ([`EventBasedDetection.schema.json`](https://github.com/splunk/security_content/blob/develop/schemas/EventBasedDetection.schema.json), read 2026-12-24); what Enterprise Security shows is **unverified**.
 
 `drilldown_searches` is documented from Enterprise Security 8.3. A rule for an older one writes the single drill-down of `drilldown_name`, `drilldown_search`, `drilldown_earliest_offset` and `drilldown_latest_offset` itself: opentide does not know the Enterprise Security version and converts nothing.
 
@@ -346,7 +388,7 @@ Enterprise Security 8 has event-based detections, which read events, and finding
 
 **Position, unverified.** No Enterprise Security 8 was available, and no Splunk source documents the settings. Two public configuration files that are not Splunk's hold `action.correlationsearch.detection_type = fbd`, and one of them also holds `action.correlationsearch.fbd.finding_group_lookback`, `.finding_group_overlap`, `.input_type`, `.max_append_time`, `.reopen_finding_groups`, `.search_on` and `.tokens`. A saved search sent with `detection_type` alone would therefore probably be an incomplete detection that nothing reports. A later version of this spec adds `finding` once those settings are read from a live tenant.
 
-Two more values are left out for the same reason: `action.notable.param._entities`, which Splunk's content writes only as a placeholder, and the setting behind the editor's "Index time" option. `action.notable.param.investigation_type`, which the same public files hold, is not in the catalog either. A workspace that knows its own tenant MAY declare a `notable` parameter under `[actions.notable.params]`; `action.correlationsearch.*` settings cannot be declared.
+`action.notable.param.investigation_type`, which the same public files hold, is not in the catalog for the same reason. A workspace that knows its own tenant MAY declare a `notable` parameter under `[actions.notable.params]`; `action.correlationsearch.*` settings cannot be declared.
 
 ### Constraints
 
@@ -364,11 +406,15 @@ Errors. A block or configuration that breaks one is refused by `opentide validat
 | `splunk_enterprise_security_required` | `notable`, `risk` or `enterprise_security` on a tenant without `enterprise_security = true` | V4 | [es-required](../../fixtures/platforms/splunk-2.0/invalid/es-required/splunk.toml) |
 | `splunk_detection_type_reserved` | `enterprise_security.type: finding` | [above](#finding-based-detections) | [rule-splunk-2.0-detection-type.yaml](../../fixtures/invalid/rule-splunk-2.0-detection-type.yaml) |
 | `splunk_es_name_too_long` | An `enterprise_security` block whose name, suffix included, is over 99 characters | Splunk documentation | [rule-splunk-2.0-es-name-long.yaml](../../fixtures/invalid/rule-splunk-2.0-es-name-long.yaml) |
-| `splunk_cron_invalid` | `schedule.cron` is not five valid fields | V8 | [rule-splunk-2.0-cron.yaml](../../fixtures/invalid/rule-splunk-2.0-cron.yaml) |
-| `splunk_time_invalid` | `earliest`, `latest`, `expires`, `throttle.period` or `realtime.window` does not read | V8 | [rule-splunk-2.0-time.yaml](../../fixtures/invalid/rule-splunk-2.0-time.yaml) |
+| `splunk_cron_invalid` | `schedule.cron` is not five valid fields, or names a day that never comes | V8, live 2026-12-24 | [rule-splunk-2.0-cron.yaml](../../fixtures/invalid/rule-splunk-2.0-cron.yaml) |
+| `splunk_time_invalid` | `earliest`, `latest`, `index_earliest`, `index_latest`, `expires`, `throttle.period` or `realtime.window` does not read, or a [latest is not after its earliest](#times) | V8, live 2026-12-24 | [rule-splunk-2.0-time.yaml](../../fixtures/invalid/rule-splunk-2.0-time.yaml) |
 | `splunk_schedule_conflict` | Both `schedule` and `realtime` | opentide | [rule-splunk-2.0-schedule-conflict.yaml](../../fixtures/invalid/rule-splunk-2.0-schedule-conflict.yaml) |
 | `splunk_trigger_incomplete` | A `number of` trigger without `comparator` or `threshold`, or `custom` without `condition` | opentide | [rule-splunk-2.0-trigger.yaml](../../fixtures/invalid/rule-splunk-2.0-trigger.yaml) |
 | `splunk_trigger_unused` | `comparator`, `threshold` or `condition` that `when` never reads | opentide | [rule-splunk-2.0-trigger-unused.yaml](../../fixtures/invalid/rule-splunk-2.0-trigger-unused.yaml) |
+| `splunk_trigger_missing` | `schedule` and `actions` without `trigger.when`, unless `mode: each_result`: Splunk would run the actions on every run, results or not | live 2026-12-24 | [rule-splunk-2.0-trigger-missing.yaml](../../fixtures/invalid/rule-splunk-2.0-trigger-missing.yaml) |
+| `splunk_throttle_fields_missing` | A `throttle` without `fields` with `mode: each_result` | live 2026-12-24: a `400` | [rule-splunk-2.0-throttle-fields.yaml](../../fixtures/invalid/rule-splunk-2.0-throttle-fields.yaml) |
+| `splunk_continuous_forced` | `summary_index` with neither `schedule.continuous: true` nor `force_realtime_schedule: true`: Splunk stores `realtime_schedule = 0` whatever is sent | live 2026-12-24 | [rule-splunk-2.0-continuous-forced.yaml](../../fixtures/invalid/rule-splunk-2.0-continuous-forced.yaml) |
+| `splunk_rss_name` | `rss` on a saved search whose name has anything but letters, digits, `.`, `_` and `-`: Splunk's script refuses to write the feed. No ` - Rule` name can have one | live 2026-12-24 | [rule-splunk-2.0-rss-name.yaml](../../fixtures/invalid/rule-splunk-2.0-rss-name.yaml) |
 | `splunk_advanced_key_unknown` | An `advanced` key Splunk's handler does not take | V7 | [rule-splunk-2.0-advanced-unknown.yaml](../../fixtures/invalid/rule-splunk-2.0-advanced-unknown.yaml) |
 | `splunk_advanced_key_owned` | An `advanced` key a field owns, or under `action.` | contract | [rule-splunk-2.0-advanced-owned.yaml](../../fixtures/invalid/rule-splunk-2.0-advanced-owned.yaml) |
 | `splunk_name_collision` | Two rules, of either revision, deploy one saved-search name to one tenant | opentide | [collision](../../fixtures/platforms/splunk-2.0/invalid/collision/splunk.toml) |
@@ -382,13 +428,22 @@ Reported without rejecting the rule. Severities are defaults.
 | Code | Severity | When |
 |------|----------|------|
 | `splunk_all_time` | warning | `schedule` without `earliest`: every run searches all time |
-| `splunk_coverage_gap` | warning | The searched window is shorter than the time between runs, so events between runs are never searched. Computed only for relative times and a cron with one period |
+| `splunk_coverage_gap` | warning | The searched window (the index time window, when the block has one) is shorter than the time between runs, so events between runs are never searched. Computed only for relative times and a cron with one period |
 | `splunk_coverage_overlap` | info | The window is more than twice that time and there is no `throttle` |
 | `splunk_latest_now` | info | `latest` is empty or `now`, so late events are missed |
 | `splunk_window_unsnapped` | info | A relative time without `@` |
 | `splunk_schedule_hotspot` | warning | More than ten rules start on one tenant in one minute |
-| `splunk_throttle_field_not_output` | warning | A `throttle.fields` entry the query is known not to output |
+| `splunk_throttle_field_not_output` | warning | A `throttle.fields` entry the query is known not to output: all results share one throttle, so only the first alert of the period goes out |
 | `splunk_token_field_not_output` | warning | A `$result.<field>$` token of an action parameter names a field the query is known not to output |
+| `splunk_trigger_always` | warning | `when: always` with `mode: once` and an action: it runs on every run, results or not |
+| `splunk_condition_not_filter` | warning | `when: custom` with `mode: each_result`: results that do not meet `condition` get the actions too |
+| `splunk_count_after_transform` | warning | `number of hosts` or `number of sources` after a command that makes a table: the count is 0 |
+| `splunk_token_empty` | warning | A `$token$` Splunk does not know in a parameter of an action other than `notable` and `risk`, such as `$dest$` for `$result.dest$`: it becomes an empty text |
+| `splunk_token_first_result` | info | A `$result.<field>$` token with `mode: once`: it shows the first result only |
+| `splunk_email_text_unused` | warning | An alert text (`subject.alert`, `message.alert`) of a mail Splunk sends as a report, or a report text of one it sends as an alert |
+| `splunk_entity_scored_twice` | warning | One field is the entity of `notable._entities` and a risk object of `risk._risk` |
+| `splunk_app_not_shared` | warning | `opentide doctor --live`: a tenant with `enterprise_security = true` whose `app` does not share its saved searches with every app, so Enterprise Security may not list them |
+| `splunk_search_orphaned` | warning | Deploy and drift: the account that owns the saved search no longer exists, so Splunk does not run it |
 | `splunk_realtime` | info | `realtime` holds a search slot |
 | `splunk_action_deprecated` | warning | `script` |
 | `splunk_es_no_output` | warning | `enterprise_security` with neither `notable` nor `risk` |
@@ -426,7 +481,11 @@ version = "10.6"
 | `allow_skew`, `schedule_offset`, `frequency_scheduling`, `actions_enabled`, `default_actions` | change what is deployed | not read (`splunk_tenant_setting_ignored`) |
 | `correlation_searches` | not read | not read |
 
-One tenant takes rules of both revisions. The token is a Splunk authentication token, sent as `Authorization: Splunk <token>`. Its role needs write access to the app, `schedule_search`, `edit_search_schedule_priority` and `edit_search_schedule_window`, and read access to `saved/searches` across apps; Enterprise Security content also needs `edit_correlationsearches`. This list is from documentation: the live runs used an administrator.
+One tenant takes rules of both revisions. The token is a Splunk authentication token, sent as `Authorization: Splunk <token>`. Its role needs write access to the app, `schedule_search`, `edit_search_schedule_priority` and `edit_search_schedule_window`, and read access to `saved/searches` across apps; Enterprise Security content also needs `edit_correlationsearches`. Each of the three schedule capabilities was needed on 9.4.18 and 10.9.0.3, by a block that leaves its `window` and `priority` out too, because deploy always sends them. Splunk answers a missing one with a `400` such as `Argument "schedule_priority" is not supported by this handler`; deploy SHOULD name the capability beside it. `edit_correlationsearches` is from documentation.
+
+Splunk runs a saved search as the account that created it. When that account is removed, the saved search stays, is still listed as scheduled and is never run again. Use a service account for the token, and move the owner (`POST .../saved/searches/<name>/acl`) before removing one.
+
+A saved search deploy creates is shared as its app shares saved searches. A search in an app that keeps them to itself is not found from another app. Splunk's own Enterprise Security content exports them to every app (`export = system`), and an app of your own needs the same.
 
 ### Exclusions
 
@@ -459,7 +518,7 @@ The body is `application/x-www-form-urlencoded`, and `<name>` is URL-encoded. Th
 
 Splunk keys a saved search by app and name, and REST has no rename. Deploy finds the rule's saved searches on a tenant before it writes:
 
-1. **By UUID.** `GET /servicesNS/-/-/saved/searches?output_mode=json&count=0&search=action.opentide.param.rule_id%3D<uuid>`. The answer is filtered by the client: the entry's `action.opentide.param.rule_id` equals the lower-case uuid exactly, its app is the tenant's `setup.app`, and its owner is `nobody` or the user the token signs in as. An entry of another app belongs to another tenant or person, and one of another owner is a person's copy: neither is the rule's. A copy made in Splunk Web keeps the key: one owned by the token's user or by `nobody` cannot be told from the rule's own, and is cleaned up like one. A copy to keep needs another owner.
+1. **By UUID.** `GET /servicesNS/-/-/saved/searches?output_mode=json&count=0&search=action.opentide.param.rule_id%3D<uuid>`. The answer is filtered by the client: the entry's `action.opentide.param.rule_id` equals the lower-case uuid exactly, its app is the tenant's `setup.app`, it is not private (`acl.sharing` is not `user`), and its owner is `nobody` or the user the token signs in as, or its name is the one the block deploys. An entry of another app belongs to another tenant or person, and a private one or one of another owner under another name is a person's copy: neither is the rule's. One under the block's own name with the rule's key is the rule's whoever owns it: the token's account may have changed since. A copy made in Splunk Web keeps the key: one owned by the token's user or by `nobody` cannot be told from the rule's own, and is cleaned up like one. A copy to keep needs another owner.
 2. **By 1.0's marker**, only when step 1 finds none: the app's saved searches whose description ends with the line `opentide rule <uuid>`, as [splunk-1.0](splunk-1.0.md#deploy) finds them. This adopts what a 1.0 block deployed. The update writes the identity key and a description without the line.
 3. **By name**, when no search found is named as the block deploys: `GET /servicesNS/nobody/<app>/saved/searches/<name>`. Splunk's own not-found answer ([splunk-1.0](splunk-1.0.md#deploy)) means the name is free. A saved search of that name that steps 1 and 2 did not find is not the rule's: `splunk_identity_conflict` (error), and nothing is written.
 
@@ -522,6 +581,7 @@ How [drift](../drift.md) reads a rule back. It only reads.
 - **Endpoint.** [The lookup](#finding-the-saved-search), then the settings of the saved search under the block's name. A rule expected absent is `lingering` when the lookup finds any. When a deploy verifies its own delete, a saved search that run left and reported (`deployment_state_shard_kept`, `splunk_renamed_search_kept`) is not counted ([deployment](../deployment.md#deploy-verification) 1.22).
 - **Verdict.** Every setting the dry run sends equals the held one. Since every owned setting is sent, there is no table of omitted settings, and no `alert_actions` read.
 - **Comparison.** As text, booleans as `1` and `0`, an absent setting as empty. `actions` is a set. Of `action.correlationsearch.metadata`, only the two keys deploy sends are compared, because Enterprise Security adds its own (documented, not seen live). A text setting sent as one of the words Splunk stores as a boolean (`yes`, `True`) equals its `1` or `0`, as in [splunk-1.0](splunk-1.0.md#drift-read-back).
+- **Orphans.** The lookup asks for `add_orphan_field=yes`. An entry with `orphan` true is `splunk_search_orphaned`, whatever its settings.
 - **Left to the tenant.** Settings opentide never sends, an `advanced` key or a tenant-scope parameter the block no longer writes, and the parameters of an action no longer in `actions`, which stay stored and do nothing.
 - **Redaction.** `action.*` is redacted, as for 1.0.
 - **Toward the repository.** Each row of the block tables read backwards is the reverse mapping. The derived values have none.
@@ -530,7 +590,7 @@ There are no parity fixtures for 2.0 yet, and the platform's `drift` capability 
 
 ### Backtest
 
-The schedule is `schedule.cron` with the window `earliest` to `latest`, or streaming for `realtime`. The alert model is `trigger`: `comparator` and `threshold` per run, `mode: once` one alert per run and `each_result` one per result, `throttle` per group. The semantics are 1.0's ([backtest](../backtest.md)).
+The schedule is `schedule.cron` with the window `earliest` to `latest`, and `index_earliest` to `index_latest` where the block has them, both relative to the replayed run, or streaming for `realtime`. The alert model is `trigger`: `comparator` and `threshold` per run, `mode: once` one alert per run and `each_result` one per result, `throttle` per group. The semantics are 1.0's ([backtest](../backtest.md)).
 
 ## Relationships
 
@@ -587,3 +647,4 @@ configurations:
 | 2.2 | 2026-12-23 | Erratum, [pull-request staging](#pull-request-staging) ([opentidehq/opentide#4587](https://github.com/opentidehq/opentide/issues/4587)): a pull-request run's rename cleanup deletes nothing on a tenant that accepts `RELEASE`, and on a `PREVIEW`-only tenant only the name the record binding holds for this change alone, as in splunk-1.0 1.10. |
 | 2.3 | 2026-12-23 | Erratum, [drift read-back](#drift-read-back) ([opentidehq/opentide#4594](https://github.com/opentidehq/opentide/issues/4594)): a deploy that verifies its own delete does not count a saved search it left on purpose and reported, as in splunk-1.0 1.11. |
 | 2.4 | 2026-12-24 | Erratum, [pull-request staging](#pull-request-staging) ([opentidehq/opentide#4694](https://github.com/opentidehq/opentide/issues/4694)): on a `PREVIEW`-only tenant a change the record marks merged does not hold a later change's rename back, as in splunk-1.0 1.13. Before, a rule staged by a merged pull request was never staged under a new name. |
+| 2.5 | 2026-12-24 | Errata from running 2.0 rules on Splunk 9.4.18 and 10.9.0.3 ([opentidehq/opentide#4540](https://github.com/opentidehq/opentide/issues/4540)). **Changed:** a mail's subject takes effect (`useNSSubject`), and its report texts are parameters; a scheduled block with actions writes `trigger.when`; a per-result throttle has fields; cron names, impossible days and reversed times are refused; `drops by` and `rises by` take a percentage; the rule's own saved search is found whoever owns it. **New:** `schedule.index_earliest` and `index_latest`, `notable._entities`, `risk_message` per risk object and a score of 0 (Splunk's published content schema), [tokens](#tokens), four codes and nine advisories. No release implements 2.0, so `schema_id` is unchanged. |
