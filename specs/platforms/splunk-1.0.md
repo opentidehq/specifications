@@ -1,6 +1,6 @@
 ---
 spec: platform-splunk
-version: "1.13"
+version: "1.14"
 schema_id: platform::splunk::1.0
 status: normative
 supersedes: null
@@ -204,6 +204,8 @@ Only `DISABLEMENT` sends `disabled`. A saved search that another strategy deploy
 
 Recorded on Splunk Enterprise 10.6.1.1 ([opentide#3840](https://github.com/opentidehq/opentide/pull/3840), [opentide#3847](https://github.com/opentidehq/opentide/pull/3847)).
 
+**A saved search that is another rule's.** A delete goes by the rule's name, so it reads the saved search first and looks at the last line of its `description`. One that says `opentide rule <uuid>` for another rule MUST NOT be deleted: it is that rule's, such as the rule that took the name in the same push. One with no such line is deleted where the block's own status routes the rule, since it may predate the line, and MUST NOT be deleted on a tenant only the promoted status reaches ([deployment](../deployment.md#retiring-deleted-rules)), where the rule may never have been. A saved search left counts as not there, and is logged as `splunk_saved_search_not_the_rules`, a warning when it has no such line. The rename cleanup runs all the same ([opentidehq/opentide#4709](https://github.com/opentidehq/opentide/issues/4709)).
+
 **A saved search that is not there.** Splunk's own answer for a saved search it does not hold is HTTP 404 with the message `Could not find object id=<name>`. Only that answer is "not there": a read gives none, a `DELETION` of it sends no `DELETE` (a `DELETE` answered the same way counts as done) and is `skipped` ("already gone from the tenant", [deployment](../deployment.md)), unless the rename cleanup deleted a copy, which is a delete. Any other 404 is the route: a wrong `app` answers `Action forbidden.`, a wrong path `Not Found`. The rule fails, and drift reports the tenant `not_reached` (`tenant route not found (HTTP 404)`). Any other failed answer to a delete's read or `DELETE` fails the rule and deletes nothing ([opentide#3857](https://github.com/opentidehq/opentide/pull/3857)).
 
 Tenant modifiers in `splunk.toml` edit the block before it is compiled, as on every platform ([modifiers](../modifiers.md)). Splunk has no overlay of its own: a `savedsearches.conf` key is a path under `advanced`, gap-filling is `fill`, and the 1.2.0 `allowed_actions` is `actions.allowed`.
@@ -321,3 +323,4 @@ Fixtures: [fixtures/platforms/splunk.yaml](../../fixtures/platforms/splunk.yaml)
 | 1.11 | 2026-12-23 | Erratum, [drift read-back](#drift-read-back) ([opentidehq/opentide#4594](https://github.com/opentidehq/opentide/issues/4594)): a deploy that verifies its own delete does not count a saved search it left on purpose and reported. Deployment 1.22 says the same. |
 | 1.12 | 2026-12-24 | Erratum, [pull-request staging](#pull-request-staging) ([opentidehq/opentide#4646](https://github.com/opentidehq/opentide/issues/4646)): a pull or merge request run that wrote the saved search and then failed (a refused update, or a rename whose old search could not be deleted) records the name it wrote. A later run of the change deletes, on a `PREVIEW`-only tenant, an earlier name its record lists under `duplicates` as it does the one the record binds. Deployment state 1.47 says the same. |
 | 1.13 | 2026-12-24 | Erratum, [pull-request staging](#pull-request-staging) ([opentidehq/opentide#4694](https://github.com/opentidehq/opentide/issues/4694)): on a `PREVIEW`-only tenant a change the record marks merged does not hold a later change's rename back. Before, a rule staged by a merged pull request was never staged under a new name. |
+| 1.14 | 2026-12-24 | Erratum, [deploy](#deploy) ([opentidehq/opentide#4709](https://github.com/opentidehq/opentide/issues/4709)): a delete never removes a saved search under the rule's name that carries another rule's marker, nor an unmarked one on a tenant only the promoted status reaches. |

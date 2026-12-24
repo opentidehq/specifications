@@ -2,9 +2,9 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
-## deployment 1.26
+## deployment 1.26, splunk 1.14
 
-- Erratum ([opentidehq/opentide#4709](https://github.com/opentidehq/opentide/issues/4709)): `--prune` retires a deleted rule on the tenants of its promoted status too, where a failed production run may have left it ([specs/deployment.md](specs/deployment.md#retiring-deleted-rules)).
+- Erratum ([opentidehq/opentide#4709](https://github.com/opentidehq/opentide/issues/4709)): `--prune` retires a deleted rule on the tenants of its promoted status too, where a failed production run may have left it ([specs/deployment.md](specs/deployment.md#retiring-deleted-rules)). A Splunk delete never removes a saved search that carries another rule's marker ([specs/platforms/splunk-1.0.md](specs/platforms/splunk-1.0.md#deploy)).
 
 ## deployment 1.25, drift 1.23, platform-splunk 1.13, platform-splunk 2.4, platform-sentinel-one 1.11, platform-crowdstrike 1.9
 
