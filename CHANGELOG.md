@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## mir 1.0
+
+- [Columns by pattern](specs/mir.md#columns-by-pattern): a `map` may say which columns stay or go by pattern, in the new keys `keep_like` and `drop_like`, for ES|QL's `KEEP event.*`, KQL's `project-away x*` and SPL's `fields x*` ([opentidehq/opentide#4520](https://github.com/opentidehq/opentide/issues/4520)). Before, such a stage had to be a box, which hid where every later column came from. Schema, reference evaluator and five fixtures. A module without the keys means what it did.
+
 ## validation 1.60
 
 - The warning `harfanglab_unknown_setting` joins the platform advisories ([Platform advisories](specs/validation.md#platform-advisories)).
