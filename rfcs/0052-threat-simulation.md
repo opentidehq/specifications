@@ -585,8 +585,10 @@ the platform then delivers the alert is not tested.
   1. **The log's own column.** RFC 0051's `columns.<name>.entity` says which column of a dataset holds an identifier
      of the kind. When every source node that the machine's logs can reach has one, the filter stands on each of them.
      It needs no entity map. The rule then runs as if the machine had sent nothing, so a count over all machines
-     no longer includes it. This too needs the lowered query, to find the source nodes.
-  2. **After the output**, where the platform allows that.
+     no longer includes it. It MUST NOT be used unless `grows` holds for the query
+     ([section 10.5](#105-what-this-needs-from-opentide-mir)): a rule that looks for something missing, such as a host
+     that stopped sending logs, would otherwise alert on the test machine for ever. This too needs the lowered query.
+  2. **After the output**, where the platform allows that. There a filter can only remove rows.
 - **Letter case.** Exclusions 1.0 compares without case, and refuses a platform that cannot. A `lab` entry MAY be compiled
   to an exact comparison there, with every spelling that `seen_as` holds. A spelling that is missing excludes too
   little and never too much, so the worst that follows is an alert from the lab.
@@ -639,6 +641,9 @@ was tried on a tenant.
 A name in a filter is enough for most rules. These are the cases where it is not:
 
 - the platforms marked "no" or "not yet" above;
+- **a rule on `rule::1.x`**, which has no entity map. Only the log's own column can help it, and no language lowers yet.
+  So until then `avoid` leaves a machine alone while any enabled 1.x rule sees it. At first this will be the most
+  common case, and moving those rules to `rule::2.0` ends it;
 - a rule that names no machine in its output, on logs that name none either, or that a column of RFC 0051 does not
   describe yet;
 - a log that calls the machine something else, such as a firewall's log that knows only a shared address;
@@ -647,7 +652,7 @@ A name in a filter is enough for most rules. These are the cases where it is not
 Of 2,607 public Sentinel rules, 589 (23%) map no host, address or account. By the tables they declare, most
 of them read posture or product data that a test machine never appears in, or logs such as `Syslog` (228 rules) and
 `CommonSecurityLog` (35) that have a host column of their own. So the entity map alone would block far too often, and two rules of this RFC narrow it: the
-filter on the log's own column, and this one:
+filter on the log's own column, once queries lower, and this one:
 
 - **Only rules that see the machine count.** A rule is left out of the question when RFC 0051 answers `no`, for the
   machine's `asset` and tenant, about every record that the rule reads. Any other answer counts, and so does a machine
@@ -995,7 +1000,7 @@ The same `apart` decides during the night whether a unit may start at the real t
 > **A column is called a copy only when every row holds, in it, the value that each event behind the row has in the
 > source column.**
 
-Sections 4 and 8 rest on two facts about a lowered query. RFC 0045 does not have them. Its `lineage` gives everything
+Sections 4 and 8 rest on three facts about a lowered query. RFC 0045 does not have them. Its `lineage` gives everything
 that a column's values and rows depend on, the columns of a filter included, and not whether a value is unchanged.
 They are therefore requirements on `opentide-mir`, in the terms of [specs/mir.md](../specs/mir.md), to be proved there:
 
@@ -1006,9 +1011,11 @@ pub struct Copied { source: Name, column: Name }        // `source` as the node 
 pub open spec fn copied_from(m: Module, at: At, column: Name) -> Option<Seq<Copied>>;
 /// Whether a filter that reads `columns` over the rows of `main` can stand on those sources instead.
 pub open spec fn filter_moves(m: Module, columns: Set<Name>) -> bool;
+/// Whether events that are left out can only take alerts away.
+pub open spec fn grows(m: Module) -> bool;
 ```
 
-Both are defined node by node, as `lineage` is. The functions that compute them MUST give what the definitions give, and
+All three are defined node by node, as `lineage` is. The functions that compute them MUST give what the definitions give, and
 the definitions MUST be proved right, for every well-formed `m`, trace `t` and run:
 
 - **`copied_from`.** When it gives a list, then for every admitted `Env`, every row at `at` and every event behind that
@@ -1019,6 +1026,11 @@ the definitions MUST be proved right, for every well-formed `m`, trace `t` and r
   `filter` of `p` with that node's own columns in place of `columns`. All of `columns` MUST reach the same nodes. Then for every admitted `Env` of one there is an admitted `Env` of
   the other with the same rows of `main`, and the same stops. It is a filter at those nodes and not fewer events in the
   trace, because another part of the query may read the same source.
+
+- **`grows`.** Let `below` be `m` with a filter over any of its source nodes. Then for every admitted `Env` of `below` there
+  is an admitted `Env` of `m` in which every alert of `below` has an alert of `m`, in the same run, with at least the same
+  events behind it. So no alert is raised only because a machine's logs were left out. Its values, such as a count, may
+  differ.
 
 | Node | `copied_from` | `filter_moves` |
 |------|---------------|----------------|
@@ -1038,7 +1050,20 @@ the definitions MUST be proved right, for every well-formed `m`, trace `t` and r
 - To set or drop a column `a` also changes what `a.b` reads. A `keep` list that names `a.b` does not keep the map `a`.
 - The last line is stricter than it has to be. A later version MAY give more there, once the theorem is proved for it.
 
-**What was tried.** Both definitions, and "wide" of section 4, were compared with the reference evaluator of
+`grows` is a yes only when nothing in the query can be met by less:
+
+- There is no `anti` join, `forbid` step, `fill`, `path`, `apply`, box, or plan inside a predicate or term.
+- There is no `keep`, `window`, `session`, `scan` or `max_groups`, where a row that goes makes room for another.
+- An outer join is refused, because a column of its added side can become missing.
+- An aggregate may be tested in one way only: a `count` or `distinct` that is greater than, or at least, a constant, and
+  not inside a `not` or a `negated` test. The trigger of the alert is held to the same. No other test, key or join reads
+  an aggregate.
+- No term or predicate may stop a run. An alert has no deduplication and no cap.
+
+Whatever opentide cannot tell is a no, and the filter then goes after the output. This refuses more than it has to. A later
+version MAY accept more, once the theorem is proved for it.
+
+**What was tried.** Both definitions of the table, and "wide" of section 4, were compared with the reference evaluator of
 [specifications#347](https://github.com/opentidehq/specifications/pull/347) on 39,511 generated modules with four traces
 each. None of these claims was wrong:
 
@@ -1051,6 +1076,10 @@ Eleven of the conditions were then lifted one at a time, and a wrong claim turne
 in a `keep` list, two columns of one source, a plan named twice, `max_groups` for the filter and for "wide", `keep`,
 `window`, `session`, one pair of `on` for both sides, `missing_key: same`, and a `keep` whose `past` is `fail` or `off`.
 
+`grows` was compared in the same way on modules of its own, with a part of the events filtered out at every source. It said
+yes for 8,194 of 29,816, and no row appeared that the whole trace did not give. Accepting an `anti` join, a `left` join, a
+"less than" test, a `keep` or `max_groups` gave a wrong yes each time.
+
 This is a test and no proof. It used one environment, in which the engine always picks the first row. It did not cover
 terms that stop a run, `hop`, `write`, streaming rules, the alert level, or the nodes of the last line except `join`.
 
@@ -1061,7 +1090,7 @@ The proofs take these as given. They are held by tests, by the lab trial and by 
 - that a command is harmless, and that a cleanup which reports success has cleaned up;
 - that a marker's arrival means that earlier events have arrived ([section 5](#5-when-the-query-runs));
 - that `seen_as` and the rule's entity map name the right things;
-- the two facts of section 10.5, until `opentide-mir` proves them. Nothing uses them before that;
+- the three facts of section 10.5, until `opentide-mir` proves them. Nothing uses them before that;
 - that a platform answers a query as its live rule would, and how each vendor compiles an exclusion;
 - SSH, the shells, and time on the test machine, which is only measured;
 - that a process which was ended is gone, and that the lock is taken in one step on every system.
@@ -1071,7 +1100,7 @@ The proofs take these as given. They are held by tests, by the lab trial and by 
 - `specs/simulation.md`: sections 2 to 9 as normative text, with the JSON report and every code.
 - `specs/objects/threat-2.0.md`: section 1, together with RFC 0049. `specs/sharing.md`: what stays home (RFC 0049).
 - `specs/exclusions.md`: 1.1, the amendment of section 8.
-- `specs/mir.md`: `copied_from` and `filter_moves` of section 10.5, with their theorems.
+- `specs/mir.md`: `copied_from`, `filter_moves` and `grows` of section 10.5, with their theorems.
 - `specs/workspace.md`: the job, the generated file and the record. `specs/configuration.md`: `simulation.toml`.
 - `specs/validation.md` and `specs/linting.md`: the codes and their levels.
 - `specs/backtest.md`: leaving out the entries of one source. `specs/contracts.md`: `lab` entries are left out of `prove`.
