@@ -1,6 +1,6 @@
 ---
 spec: platform-crowdstrike
-version: "1.8"
+version: "1.9"
 schema_id: platform::crowdstrike::1.0
 status: normative
 supersedes: null
@@ -220,7 +220,7 @@ How [drift](../drift.md) reads a rule back. It only reads.
 - **Endpoint.** `GET {api}/correlation-rules/entities/rules/v1?ids=<remote id>`, one id per call.
 - **Answer.** The envelope `{meta, resources: [rule], errors: []}`. The rule is the `resources` item whose `id` or `rule_id` is the bound id: Falcon's `id` names the rule's version, which every `PATCH` changes, while `rule_id` stays ([CrowdStrike's Terraform provider](https://github.com/CrowdStrike/terraform-provider-crowdstrike/blob/main/internal/correlation_rules/correlation_rule_resource.go), 2026-12-17).
 - **Not found.** An id absent from `resources` with `errors` empty or holding only errors of `code` `404` (Falcon's read of a deleted rule answers `200` with a `404` error, [the same source](https://github.com/CrowdStrike/terraform-provider-crowdstrike/blob/main/internal/correlation_rules/correlation_rule_resource.go)), or a `404` naming the id, is `missing`. Any other `404` is `not_reached`. An absent id beside an error of another code is `unreadable`.
-- **Disablement.** A rule that is absent is `missing`, even when expected disabled. Removed `start` and `end` stay on the tenant ([opentide#3580](https://github.com/opentidehq/opentide/issues/3580)) and read `drifted`.
+- **Disablement.** A disable of a rule that is gone creates nothing ([deployment state](../deployment-state.md#deploy-decisions) row 3b), so a rule expected disabled is in sync when absent too. Removed `start` and `end` stay on the tenant ([opentide#3580](https://github.com/opentidehq/opentide/issues/3580)) and read `drifted`.
 - **Unverified.** The not-found signal; the limit on ids; the members Falcon writes beyond those named.
 
 The fixtures of this read-back are synthetic: no recorded CrowdStrike answer exists, and the read-back is implemented but not qualified (the platform's `drift` capability stays `no`).
@@ -278,3 +278,4 @@ Fixture: [fixtures/platforms/crowdstrike.yaml](../../fixtures/platforms/crowdstr
 | 1.6 | 2026-12-23 | `query` is CQL ([specifications#69](https://github.com/opentidehq/specifications/issues/69)): [Query language](#query-language) names the correlation rule and search profiles and the 22 `cql_*` codes, which opentide reports since 1.0.0. [What a rule searches](#what-a-rule-searches): the API has no repository or view setting, the query selects its data with tags, and `search-all` is the position taken. [Query validation](#query-validation): checked offline, a Next-Gen SIEM query job is the reference, `validateQuery` and `analyzeQuery` are not, and `--live` stays `supported: false`; the statement that there is no validator is removed. [Custom IOA rules](#not-covered-custom-ioa-rules) are outside `rule::1.0` and `rule::1.1`. The example and fixture pin the tag `#event_simpleName`. Unverified: the view a rule searches, the answer to a refused job, whether the create compiles the query. Schema id unchanged. |
 | 1.7 | 2026-12-23 | [Exclusions](#exclusions): inline, one negated group after the filter ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |
 | 1.8 | 2026-12-24 | Erratum, [pull-request staging](#pull-request-staging) ([opentidehq/opentide#4678](https://github.com/opentidehq/opentide/issues/4678)): the release guard does not protect a closed change's rule beside another id the shard binds (production's was deleted on the tenant by hand, and the pull request's run created it again): it is deleted, not left. |
+| 1.9 | 2026-12-24 | Erratum, drift read-back ([opentidehq/opentide#4695](https://github.com/opentidehq/opentide/issues/4695)): an absent rule expected disabled is in sync, since a disable creates nothing. Before, it was `missing`, and its fix recreated the rule. |

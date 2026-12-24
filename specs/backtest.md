@@ -1,6 +1,6 @@
 ---
 spec: backtest
-version: "1.14"
+version: "1.15"
 schema_id: backtest.policy::1.0
 status: normative
 supersedes: null
@@ -22,6 +22,7 @@ Measuring:
 
 - An implementation MUST NOT create, update, enable, disable or delete a rule, alert, detection, event, job or notification on a tenant while backtesting. The one exception is a Datadog historical job on a tenant whose `[tenants.backtest]` sets `native_jobs = true` ([Safety and cost](#safety-and-cost)).
 - A backtest of a rule on a tenant MUST use the block and query text the deploy sends that tenant, after its [modifiers](modifiers.md) and exclusions, compiled for the strategy of [Rules and tenants](#rules-and-tenants).
+- The schedule, the read span and the alert model MUST be those of the request the deploy sends that tenant, not a second reading of the block: a value the deploy converts is replayed as converted.
 - A result MUST count alerts as [What counts as an alert](#what-counts-as-an-alert) defines them for its platform, never the rows its query returns.
 - Every result MUST carry its status, its level, its effective window, and, unless it is `skipped`, `unreachable` or `unsupported`, its fidelity.
 - A result whose count may be too low MUST list why in `lower_bound`, and such a result within budget MUST be `incomplete`, never `within`.
@@ -434,7 +435,7 @@ rule includes the run's end instant.
 | Sentinel NRT (`scheduling.nrt`) | 1m | 1m | 2m | ingest |
 | Defender | `schedule.frequency`, `<n>H` or `<n>D` | `schedule.lookback` when set (beta; ≥ frequency, ≤ 30d); else, for a query that reads a Defender XDR table, fixed by frequency (1H→4h, 3H→12h, 12H→48h, 24H→30d); else the frequency | — | ingest prefilter |
 | Defender `NRT` | streaming | — | — | ingest |
-| Splunk (`platform::splunk::1.0`) | `scheduling.schedule.cron` or `frequency` | `scheduling.timerange.earliest`..`latest`, or `scheduling.timerange.lookback`, with the tenant's skew | in the offsets | event (`_time`) |
+| Splunk (`platform::splunk::1.0`) | the `cron_schedule` the deploy sends: `scheduling.schedule.cron`, or the cron of `frequency` (`45m` is `*/45 * * * *`, which runs 48 times a day) | `scheduling.timerange.earliest`..`latest`, or `scheduling.timerange.lookback`, with the tenant's skew | in the offsets | event (`_time`) |
 | Splunk `scheduling.type = "Real Time"` | streaming | — | — | event |
 | Splunk (`platform::splunk::2.0`) | `schedule.cron`; `realtime` is streaming | `schedule.earliest`..`latest`, as written | in the offsets | event (`_time`) |
 | Elastic | `scheduling.interval` | `interval` + `scheduling.lookback` | — | `@timestamp` or the override |
@@ -836,7 +837,7 @@ Per platform, the alert model a backtester reproduces:
 
 - **Sentinel.** `trigger.operator`/`threshold` per run. `grouping.event = SingleAlert`: one alert per triggering run; `AlertPerResult`: one per row, capped at 150 with the 150th a summary (NRT: 30) **(unverified)**. `alert.suppression` stops the whole rule for its duration after an alert. No cross-run dedup: overlapping lookbacks raise duplicates. Incident grouping (`grouping.alert`) is reported, not budgeted.
 - **Microsoft Defender.** One alert per result (`alert.grouping = alert_per_event`); one per run with `single_alert`, which does not merge alerts across runs. A cap of 150 per run and deduplication of runs that see the same entities **(unverified)**. Saving a rule raises real alerts over the past 30 days, so a backtest never creates one.
-- **Splunk** (`platform::splunk::1.0`). `trigger.condition`, `comparator` and `threshold` per run; `trigger.type = once`, or no `trigger.type` (Splunk's default `alert.digest_mode = 1`, which a deploy that sets no type leaves in place): one notable per run that returns a result; any other type: one per result; `trigger.throttling` (`fields`, `duration`) per group, statefully, a result that lacks a throttling field being one group of the empty value **(unverified)**; `trigger.custom_condition` appended to the replayed search. Relative time modifiers are reproduced by `now = t`. A later block revision brings its own extraction with the same semantics.
+- **Splunk** (`platform::splunk::1.0`). `trigger.condition`, `comparator` and `threshold` per run; `trigger.type = once`, or no `trigger.type` (Splunk's default `alert.digest_mode = 1`, which a deploy that sets no type leaves in place): one notable per run that returns a result; any other type: one per result; `trigger.throttling` (`fields`, `duration`) per group, statefully, a result that lacks a throttling field being one group of the empty value **(unverified)**; `trigger.custom_condition` appended to the replayed search. Relative time modifiers are reproduced by `now = t`. A key of `advanced` replaces the setting it names, in the schedule, the read span and the alert model. A block whose `advanced` sets `dispatch.index_earliest` or `dispatch.index_latest`, or leaves the search disabled or unscheduled, is `unsupported`. A later block revision brings its own extraction with the same semantics.
 - **Elastic.** Kibana's own: `scheduling.max_alerts` per run, threshold, new terms, EQL sequences, `suppression`, and document dedup across overlapping runs (none for ES|QL results without `_id`). `building_block` rules, and the building-block alerts of EQL sequences, do not count.
 - **Google SecOps.** The test rule's own, with `options.suppression_window`. Detections count only when the block's `alerting` is on in the measured strategy; otherwise they are reported as `detections` and not budgeted. A day past 10,000 detections for one rule version is `would_deactivate`.
 - **Datadog.** `cases[].condition` on aggregates per `detection.window` and `group_by`; an open signal per `signal.group_by` absorbs matches within `signal.keep_alive` (default 1h), until `signal.max_duration` (default 1d). `new_value` and `sequence` (per entity over `detection.steps[].window` and `within`) are estimated; scheduled rules (`schedule.rrule`) run at their recurrences.
@@ -916,3 +917,4 @@ opentide backtest --calibrate --platform elastic --window 30d
 | 1.12 | 2026-12-15 | From opentide#3825: a cut read under a `<`, `<=`, `==` or `!=` trigger is not a lower bound, since fewer rows can add an alert as well as drop one; such a result is `incomplete` whatever its count, and is never a base for `max_increase` or `grandfathered`. No change to a valid file; a cut result of such a rule that was `over` is `incomplete`. |
 | 1.13 | 2026-12-18 | From the platform tier against Graylog 6.3.5 ([opentide#4043](https://github.com/opentidehq/opentide/pull/4043), opentide#4020): a Graylog 6.3 backtest counts through `POST /api/views/search/sync` where `/api/search/aggregate` refuses a `timeunit` grouping; Graylog 7.x is unchanged. No change to a file or a result. |
 | 1.14 | 2026-12-23 | Splunk: the fields of a `platform::splunk::2.0` block that hold the schedule and the suppression ([splunk-2.0](platforms/splunk-2.0.md#backtest), [RFC 0030](../rfcs/0030-splunk-2.0-saved-searches.md)). Semantics unchanged. |
+| 1.15 | 2026-12-24 | Erratum ([opentide#4687](https://github.com/opentidehq/opentide/issues/4687)): the schedule, the read span and the alert model are those of the request the deploy sends. A Splunk `frequency` runs as the cron it is deployed as, and `advanced` counts; an `advanced` index-time bound, or a search it turns off, is `unsupported`. No change to a valid file; the count of such a Splunk rule can change. |

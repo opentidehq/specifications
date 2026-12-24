@@ -37,8 +37,8 @@ CODES = {
     "sigma_comparison_decimal": "error (`harfanglab` only)",
     "sigma_aggregation": "error; warning under `harfanglab` for an aggregation other than `count()`",
     "sigma_modifier_unsupported": "error (`harfanglab` only)",
-    "sigma_unknown_logsource": "hint / warning; error under `harfanglab` for a service the tenant refuses",
-    "sigma_unknown_field": "hint / warning; error under `harfanglab` for a field the tenant refuses",
+    "sigma_unknown_logsource": "hint / error; warning under `harfanglab` for a log source its tenant is not known to refuse",
+    "sigma_unknown_field": "hint / error; warning under `harfanglab` for a field its tenant is not known to refuse",
     "sigma_unused_identifier": "warning",
     "sigma_all_of_them": "hint",
     "sigma_unknown_attribute": "hint",
@@ -49,13 +49,16 @@ HARFANGLAB_ONLY = {"sigma_modifier_unsupported", "sigma_comparison_decimal"}
 # Codes with a warning form ("error; warning for ..."): a `.warning.sigma` fixture shows it.
 WARNING_FORM = {
     "sigma_missing_attribute", "sigma_attribute_type", "sigma_modifier_combination", "sigma_invalid_regex",
-    "sigma_aggregation",
+    "sigma_aggregation", "sigma_unknown_logsource", "sigma_unknown_field",
 }
 # The pySigma exceptions: fixtures where the engine reports an error and pySigma loads, or the reverse.
 # A modifier outside HarfangLab's list is an error because the tenant refuses the rule; pySigma has no dialect.
 ORACLE_LOADS_BUT_ERROR = {
     "sigma_duplicate_key.standard.sigma",
     "sigma_modifier_unsupported.harfanglab.sigma",
+    # A log source and a field the tenant refuses.
+    "sigma_unknown_logsource.harfanglab.sigma",
+    "sigma_unknown_field.harfanglab.sigma",
     # A search identifier with no value, and an IPv6 zone id in a network: under both dialects.
     "sigma_attribute_type.harfanglab.sigma",
     "sigma_invalid_cidr.harfanglab.sigma",
@@ -125,7 +128,7 @@ def _diagnostic_rows() -> list[list[str]]:
 class SpecShapeTests(unittest.TestCase):
     def test_frontmatter(self) -> None:
         front = _read(SPEC).split("---", 2)[1]
-        for line in ("spec: language-sigma", 'version: "1.13"', "schema_id: null", "status: normative", "supersedes: null"):
+        for line in ("spec: language-sigma", 'version: "1.14"', "schema_id: null", "status: normative", "supersedes: null"):
             self.assertIn(f"\n{line}\n", front)
 
     def test_sections_in_order(self) -> None:
@@ -254,7 +257,7 @@ class OracleExceptionTests(unittest.TestCase):
         # The RFC counts the files at acceptance (1.6); today's are pinned, so that none is lost unseen.
         self.assertIn("11 valid and 27 invalid conformance files at acceptance", rfc)
         self.assertEqual(len(_fixtures("valid")), 11)
-        self.assertEqual(len(_fixtures("invalid")), 30)
+        self.assertEqual(len(_fixtures("invalid")), 32)
 
 
 class HarfangLabCatalogueTests(unittest.TestCase):
@@ -400,12 +403,12 @@ class HarfangLabCatalogueTests(unittest.TestCase):
 
 class IndexTests(unittest.TestCase):
     def test_spec_index_llms_site_and_rfcs(self) -> None:
-        self.assertIn("| Sigma language | 1.13 | — | normative | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |", _read(ROOT / "SPECS.md"))
-        self.assertIn("| HarfangLab platform | 1.39 |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| Sigma language | 1.14 | — | normative | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| HarfangLab platform | 1.40 |", _read(ROOT / "SPECS.md"))
         self.assertIn("specs/languages/sigma-1.0.md", _read(ROOT / "llms.txt"))
         self.assertIn("specs/languages/sigma-1.0", json.loads(_read(ROOT / "site" / "meta.json"))["pages"])
         self.assertIn("| [0036](0036-sigma-language.md) | Sigma language and its HarfangLab dialect | accepted |", _read(ROOT / "rfcs" / "README.md"))
-        self.assertIn('version: "1.39"', _read(HARFANGLAB))
+        self.assertIn('version: "1.40"', _read(HARFANGLAB))
         self.assertIn("| 1.10 | 2026-12-19 |", _read(HARFANGLAB))
         self.assertNotIn("Sigma: not checked.", _read(HARFANGLAB))
 

@@ -14,6 +14,36 @@ Per-spec change history. Breaking changes require a new spec file version and an
 - Errata, found by proving which columns a `join` depends on: a right column that `names` renames to a name the right row has already takes its place, unless its value is missing, and no two columns get one name. Before, the text did not say, and the result turned on the order of the columns. A valid and an invalid fixture hold it.
 - `lineage`, `decides` and `reads` are now defined, as sets of what is taken of the events of each source: that they are there, a column, or the whole row; and what it means that two traces agree on one. They are `None` only when a box reads `outside`. A row of an alert shows a `missing` column as one that is not there.
 - Which texts are times, addresses and networks is now stated: no leap second, at most nine digits of a second, no IPv6 zone, one canonical form for an address. A constant that is none is refused.
+- Errata, found by proving what an alert depends on: what the **alert's own terms** do when they fail. One that fails in `consumes`, `dedup`, `suppression`, `cap` or `payload` fails the run, and is read only for the alerts that get that far; one that `on_failure: drop` stops is `missing` and the alert stays, because there is no row to drop. A later run compares with what an earlier alert's terms gave then. The reference script did so already within a run; three fixtures hold it for `dedup` and `payload`.
+
+## backtest 1.15
+
+- Erratum ([opentidehq/opentide#4687](https://github.com/opentidehq/opentide/issues/4687)): a backtest replays the schedule, the read span and the alert model of the request the deploy sends: a Splunk 1.0 `frequency` as its cron, with the block's `advanced` keys applied ([specs/backtest.md](specs/backtest.md#platforms)).
+
+## deployment 1.26, splunk 1.14
+
+- Erratum ([opentidehq/opentide#4709](https://github.com/opentidehq/opentide/issues/4709)): `--prune` retires a deleted rule on the tenants of its promoted status too, where a failed production run may have left it ([specs/deployment.md](specs/deployment.md#retiring-deleted-rules)). A Splunk delete never removes a saved search that carries another rule's marker ([specs/platforms/splunk-1.0.md](specs/platforms/splunk-1.0.md#deploy)).
+
+## validation 1.55
+
+- [Language diagnostics](specs/validation.md#language-diagnostics) lists the two Sigma codes that platform-harfanglab 1.40 makes errors among the errors too.
+
+## platform-harfanglab 1.40, language-sigma 1.14
+
+- Under the `harfanglab` dialect, `sigma_unknown_logsource` and `sigma_unknown_field` are errors where a HarfangLab 6.3.25 tenant was recorded refusing the name, and stay warnings where that is not known ([opentidehq/opentide#4196](https://github.com/opentidehq/opentide/issues/4196), [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#unknown-log-sources-and-fields)).
+
+## platform-sentinel 1.9
+
+- [Limits](specs/platforms/sentinel-1.0.md#limits): static validation refuses a Sentinel block past a limit Microsoft documents, 10 entity mappings, three identifiers in one mapping (`sentinel_entity_mapping_limit`) or 20 custom details (`sentinel_custom_details_limit`) ([opentidehq/opentide#4693](https://github.com/opentidehq/opentide/issues/4693)). Schema id unchanged.
+
+## validation 1.54
+
+- [Fixture checker](specs/validation.md): it applies `sentinel_entity_mapping_limit` and `sentinel_custom_details_limit` to a rule's `configurations.sentinel` block, with three invalid fixtures ([opentidehq/opentide#4693](https://github.com/opentidehq/opentide/issues/4693)).
+
+## deployment 1.25, drift 1.23, platform-splunk 1.13, platform-splunk 2.4, platform-sentinel-one 1.11, platform-crowdstrike 1.9
+
+- Erratum ([opentidehq/opentide#4694](https://github.com/opentidehq/opentide/issues/4694)): on a tenant only `PREVIEW` reaches, a pull request that renames a rule an earlier, merged pull request staged is staged: only another open change holds the rename back ([specs/platforms/splunk-1.0.md](specs/platforms/splunk-1.0.md#pull-request-staging)).
+- Erratum ([opentidehq/opentide#4695](https://github.com/opentidehq/opentide/issues/4695)): a SentinelOne or CrowdStrike rule expected disabled that is gone from the tenant is in sync, since a disable creates nothing ([specs/drift.md](specs/drift.md#the-expectation)).
 
 ## deployment-state 1.49, platform-sysdig 1.34
 

@@ -1,0 +1,23 @@
+{
+  "about": "the payload of an alert that the cap loses is not read, so it cannot fail",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {"main": {"node": "source", "name": "events"}},
+    "alert": {
+      "schedule": {"every": "1h", "lookback": "2h"},
+      "unit": "event",
+      "cap": {"n": 1, "order": [{"by": {"field": "$time"}, "dir": "asc", "missing": "first"}], "past": "drop"},
+      "payload": [["n", {"call": "cast", "args": [{"field": "n"}], "to": "int", "on_fail": "error"}]]
+    }
+  },
+  "trace": {
+    "now": "2026-01-01T12:00:00Z",
+    "events": [
+      {"id": "a", "source": "events", "time": "2026-01-01T11:00:00Z", "fields": {"n": 1}},
+      {"id": "b", "source": "events", "time": "2026-01-01T11:01:00Z", "fields": {"n": "x"}}
+    ]
+  },
+  "expect": [{"rows": [{"events": ["a"]}, {"events": ["b"]}], "alerts": [{"events": ["a"], "columns": {"n": 1}}]}]
+}

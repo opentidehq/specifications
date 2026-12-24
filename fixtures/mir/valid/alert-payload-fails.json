@@ -1,0 +1,22 @@
+{
+  "about": "a term of the payload that fails fails the run, which then raises none of its alerts",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {"main": {"node": "source", "name": "events"}},
+    "alert": {
+      "schedule": {"every": "1h", "lookback": "2h"},
+      "unit": "event",
+      "payload": [["n", {"call": "cast", "args": [{"field": "n"}], "to": "int", "on_fail": "error"}]]
+    }
+  },
+  "trace": {
+    "now": "2026-01-01T12:00:00Z",
+    "events": [
+      {"id": "a", "source": "events", "time": "2026-01-01T11:00:00Z", "fields": {"n": 1}},
+      {"id": "b", "source": "events", "time": "2026-01-01T11:01:00Z", "fields": {"n": "x"}}
+    ]
+  },
+  "expect": [{"rows": [], "alerts": []}]
+}

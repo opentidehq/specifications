@@ -302,7 +302,7 @@ A table the tenant can list (a lookup, a watchlist) is a `reference`, not a box.
 | `why` | `closed`: known, and not computable; `unresolved`: no definition found; `unsupported`: this implementation does not lower it; `dynamic`: the text is built at run time | required |
 | `reads` | `args`, `group`, `table`, `outside` | `outside` |
 | `same_answer` | `always`, `run`, `never`: whether equal inputs give equal answers | `never` |
-| `on_failure` | `missing`; `drop`, which drops the row the call is evaluated for; `fail`, which fails the run | any of them |
+| `on_failure` | `missing`; `drop`, which drops the row the call is evaluated for, and makes a term of the alert `missing` ([The alert level](#the-alert-level)); `fail`, which fails the run | any of them |
 | `rows` | for a plan: `each` input row gives one row, `some` of them do, `any` table | `any` |
 | `sets` | the columns it adds or changes | any column |
 | `holds` | a predicate on the answer, `{"param": "answer"}`, that is always true. It reads the answer, constants and functions of them, and no row, run, plan, box or open value | nothing |
@@ -376,7 +376,9 @@ A module means a function from a trace and an environment to alerts:
 2. A plan node's table is computed from its inputs' tables as [Plans](#plans) says, and `ref` is the table of the plan it names. A plan listed in `once` is evaluated once per run, and every `ref` reads that table; in any other plan, engine picks and boxes may differ between two `ref`s.
 3. The alert level turns the tables of `main`, run by run, into alerts.
 
-When any part fails the run (`past: fail`, `on_fail: error`), the run gives no rows and raises no alert, also with a trigger that no rows meet (`lt` 1): a query that failed has not found nothing. A part fails the run whatever the parts beside it give, so an `all` with a part that is false and one that fails is a failure. Only what is not evaluated cannot fail: a case of `choose` after the one taken, and the plan of an `apply` with no rows to run for.
+When any part fails the run (`past: fail`, `on_fail: error`), the run gives no rows and raises no alert, also with a trigger that no rows meet (`lt` 1): a query that failed has not found nothing. A part fails the run whatever the parts beside it give, so an `all` with a part that is false and one that fails is a failure. Only what is not evaluated cannot fail: a case of `choose` after the one taken, the plan of an `apply` with no rows to run for, and the alert's own terms where no alert reads them.
+
+The terms of `consumes`, `dedup`, `suppression`, `cap` and `payload` are parts of the run that reads them, so one that fails there fails the run: an alert is never raised without the payload its rule asks for, nor held back or let through by a key nobody could compute. `dedup` and `suppression` read theirs for each alert a run finds and each that waited for it, `cap` its `order` only when there are more alerts than it lets through, `payload` and `consumes` theirs for each alert raised, and `consumes` also for each event the run could read, once the rule has raised an alert. A `suppression` of notifications reads none. What a later run compares with is what the terms gave in the run that raised the alert: it does not evaluate them again. These terms have no row of a plan to drop, so one that a `drop` stops is `missing`, and the alert stays. `group_by` is over the rows of `main`, so there the row is dropped.
 
 ### Three readings
 
