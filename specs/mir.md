@@ -193,7 +193,7 @@ The source is what the language's own grammar names (KQL's and ES|QL's table or 
 | Node | Keys | Table |
 |---|---|---|
 | `filter` | `input`, `where`; `from` when the query does not write it | the rows whose predicate is true |
-| `map` | `input`, `set`: `[name, term]` pairs; `keep`: a list of names, or `drop`: a list of names | each row with the new columns. Every term reads the input row, so a chain that reads its own results is several maps. `keep` lists the only input columns that stay, `drop` those that go; set columns always stay |
+| `map` | `input`, `set`: `[name, term]` pairs; `keep`: a list of names, and `keep_like`: a list of patterns, or `drop` and `drop_like` | each row with the new columns. Every term reads the input row, so a chain that reads its own results is several maps. `keep` lists the only input columns that stay, `drop` those that go, and [`keep_like` and `drop_like`](#columns-by-pattern) name either by pattern; set columns always stay |
 | `expand` | `input`; `columns`: `[column, as]` pairs; `index`: a name; `missing`, `empty`: `drop` or `keep`; `maps`: `one` (default) or `entries` | one row per element of a list column; a value that is no list is one element. Several columns are read in step, the shorter ones padded with `missing` (KQL's `mv-expand a, b`); `index` holds the element's position, from 0. `missing` and `empty` say what happens when every column is missing, or the longest list is empty (`keep`: one row, each `as` missing). With `entries`, a map gives one row per key, each a map of one key |
 | `hop` | `input`, `time`: term; `size` **L**, `step` **L**, `origin`: term, the epoch by default; `as`: two names | one row per window `[start, start + size)`, start on the grid `origin + k·step`, that holds the row's time. `partial`: `keep` (default), or `drop` for a language that does not judge a window that reaches past what the run reads. Only for windows that can overlap: a tumbling window is a `bin` key |
 | `union` | `inputs`; `tag`: a name | every row of every input; the tag column holds the input's number, from 0 |
@@ -219,6 +219,14 @@ The source is what the language's own grammar names (KQL's and ES|QL's table or 
 | `apply` | `input`; `params`: `[name, term]`; `plan`; `kind`: `inner`, `left`; `max` **L**, `past`: `cut`, `fail` | for each input row, the inner plan's rows with that row's parameters, joined to the row; a column on both sides is the inner plan's, or the row's where that is missing. `max` limits how many input rows run. A lookup that gives every match as a list (SPL's) is an `apply`, `kind: left`, of a `group` without keys over the filtered `reference` |
 | `box` | `box`: its name; `inputs`; `args`; signature | [Boxes](#boxes) |
 | `write` | `input`, `target` | the input unchanged; the rows are also sent elsewhere |
+
+#### Columns by pattern
+
+A projection may name columns by a pattern, and nobody can list the ones it matches while the schema is open: ES|QL's `KEEP event.*`, KQL's `project-away x*`, SPL's `fields x*`. In a pattern of `keep_like` or `drop_like`, `*` is any run of characters, none included. Every other character is itself, compared exactly, and there is no escape: a column whose name holds a `*` goes in `keep` or `drop`. A pattern is compared with the whole name of a column, so `a.*` matches a column `a.b` and not a map `a` that has a key `b`.
+
+- With `keep` or `keep_like`, an input column stays when `keep` lists it or a pattern of `keep_like` matches it. With `drop` or `drop_like`, it goes when `drop` lists it or a pattern of `drop_like` matches it. A `map` MUST NOT have keys of both sides; two maps say it.
+- A pattern never matches one of the module's own columns, whose names start with one `$`. So `keep_like` alone loses `$time`, `$id` and the others, also with the pattern `*`, and a lowering that needs one later lists it in `keep`. `drop_like` never takes them away.
+- An empty `keep_like` keeps no column, and an empty `drop_like` takes none away. A `map` with none of the four keys keeps every column, so a `keep_like` left out is not an empty one.
 
 #### Keys, order and frames
 
@@ -683,3 +691,4 @@ Every fixture of [fixtures/mir/valid/](../fixtures/mir/valid/) is a module, a tr
 | 1.0 | 2026-12-23 | [Verification](#verification): opentide's implementation is proved in full in Verus, against one formal definition of a module's meaning; what is proved, the rules, and what is trusted. Errata found while writing it: what the text left open now says so (numbers past 64 bits, white space in a number, a duration's text, sums of times, session numbers, steps alike, a `pending` occurrence that is ruled out, what `holds` reads, typed values, which texts are times, addresses and networks); an empty position is the only one that promises anything, and the input of a `group` without keys that gives a row from no input, or of a box that may, is `optional`; the canonical form keeps names, constants, and the type and value of every number. From the RFC review: one `missing` in a `join` too, where `clash: fill` is gone; a failed run raises nothing; what a term names must be given where it stands. |
 | 1.0 | 2026-12-24 | The arithmetic of `real` is defined: exact, rounded once, half to even; `list_sum` adds as `sum` does. The trusted list no longer holds it. |
 | 1.0 | 2026-12-24 | [Lowering](#lowering): the context holds the exclusions that apply, and what an entry adds names it in `via`. No node, key or meaning changes. |
+| 1.0 | 2026-12-24 | [Columns by pattern](#columns-by-pattern): a `map` may name the columns that stay or go by pattern, in `keep_like` and `drop_like`. A module without the two keys means what it did. |
