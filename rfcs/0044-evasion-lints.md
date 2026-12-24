@@ -87,6 +87,17 @@ samples of its findings were read by hand ([Evidence](#evidence)).
 
 They touch 301 of the Elastic rules, 12%, and 182 of the unseen queries, 5%.
 
+The prototype read text. The lints were then written over the MIR and run on the same unseen queries, lowered
+by opentide's KQL lowering. Following values through the query changed three of them most:
+
+- `exclusion_attacker_controlled` speaks about 46 queries instead of 21. Of the 27 the text had missed, 25 were
+  real. Most name their folder list in a `let`, or test a key inside a map, which only lineage can follow.
+- `threshold_in_fixed_bins` drops 12 queries. In about ten there was nothing to report, for example because the count
+  only builds the list of what is already known. The other two pass a part that does not lower yet.
+- `join_keys_cleaned_differently` was wrong 7 times out of 7 on text. None of those seven is left.
+
+The same lints then ran on Elastic's 450 ES|QL rules. Only the catalog of field names was added.
+
 The notes ask a question that was worth asking in two thirds or more of the findings we read. They touch 197
 of the Elastic rules, 8%, and 184 of those get exactly one. A pull request checks only the rules it changes,
 so an author sees one or two at a time.
@@ -159,6 +170,14 @@ outermost `all` of such a filter, a `not`, also around a `settle`, or a `negated
 `host.os.type == "windows"`. Otherwise it is the system of the source and of the fields it tests, when they agree.
 When neither says, it is unknown, and a lint that is limited to a system stays silent.
 
+**Which table a column comes from.** After a join, a column can be from either side, and the schemas decide.
+When a column could be from either and no schema says, a lint that depends on it stays silent. It MUST NOT guess
+the left side.
+
+**A piece cut out of a text is not the text.** A host name taken from a command line by a pattern has the
+command line in its lineage. A test that such a piece equals or ends in a value says nothing about what else the
+attacker may write, so it is not a test on attacker text. A `contains` or `word` test on it still is.
+
 A `box` or an `open` value gives no finding by itself, and a lint whose answer depends on one stays silent.
 A partly lowered query can therefore miss findings and never invents one.
 
@@ -187,7 +206,7 @@ language.
 | `operations.toml` | audit events with the same effect: AWS, Entra, Azure, Microsoft 365, Google Cloud, Kubernetes, Okta, GitHub, Windows | 107 sets, 591 names |
 | `places.toml` | folders, registry keys, file types and addresses that belong together | 42 sets, 494 names |
 | `spellings.toml` | the ways to write one option or command: PowerShell's options and aliases, and the options of common tools | 517 forms |
-| `fields.toml` | who writes each field: the attacker freely, by renaming, by taking over an account, or not at all | 603 fields |
+| `fields.toml` | who writes each field: the attacker freely, by renaming, by taking over an account, or not at all | 598 fields |
 
 #### How a set is used
 
@@ -291,14 +310,16 @@ join whose two keys come from the same field but went through different function
 2. Follow each one back to the field it came from: its lineage.
 3. Report when the field is the same and only one side was lower-cased, upper-cased or trimmed. Splitting
    and parsing give different values on purpose.
+4. Stay silent on a field the source always writes in one case, such as a file hash in Defender.
 
 **Reports:** Account Created and Deleted in Short Timeframe (KQL); Logon followed by a password reset (SPL);
 The same mistake in ES|QL (ES|QL).
 **Stays silent:** The same rule, as Microsoft ships it today (KQL).
 
-**Limits.** It is a mistake of drafts: Microsoft shipped it once and fixed it. A text version of this lint
-reported 7 of the unseen queries, and all 7 were wrong, because it could not follow a column through the
-query. It ships only once it is right on real lineage.
+**Limits.** It is rare. On 3,928 lowered queries it speaks three times. One is a real fault in a rule Microsoft
+ships today: it lowers the address of an email link, joins it with a threat indicator that keeps its capitals,
+and so misses that indicator. The other two are file hashes, which step 4 now leaves alone. A text version
+reported 7 of the same queries and was wrong about all of them.
 
 #### ADE2-01 Other method or program: warning
 
@@ -412,15 +433,20 @@ short to hold the query's own window.
 1. Find a group whose key is a time rounded down.
 2. Check that a filter after it, or the alert's own trigger, compares a count with a minimum of 2 or more. A
    minimum of 1 loses nothing at the edge, and a count of the bins themselves is not one.
-3. For the schedule, compare its interval with its look-back and the query's own window.
+3. The group may be a `group` or the partition of a `window`: `arg_max(Timestamp, *)` lowers to the second.
+4. Leave out a count that only builds an exclusion, on the right of an `anti` join.
+5. For the schedule, compare its interval with its look-back and the query's own window.
 
 **Reports:** Potential Password Spraying Attack via SSH (ES|QL); AWS Discovery API Calls via CLI from a
 Single Resource (ES|QL); Privileged Accounts Brute Force (ES|QL); Password spray, from the Sentinel
 repository (KQL); Runs hourly, looks back one hour (Rule file).
 **Stays silent:** Outlook opened through COM (DLE-2026-00009) (EQL).
 
-**Limits.** On the unseen queries it found 148, most of them a password spray or a brute force counted per
-hour, and 40 of the 45 we read were real. We say nothing about sequences with a short maxspan. 160 of
+**Limits.** On the lowered queries it speaks about 145, most of them a password spray or a brute force counted
+per hour. Of 45 read on the text version, 40 were real. It misses a threshold inside a `CASE` that gives the
+result a label, which some of Elastic's brute-force rules use.
+
+We say nothing about sequences with a short maxspan. 160 of
 Elastic's 198 allow a minute or less, any of them can be outwaited, and the right length depends on what the
 steps are.
 
@@ -459,7 +485,8 @@ tell, we note a cut the query never mentions.
 
 1. Read the limits on joins, subsearches and groups.
 2. Every limit in the MIR says where it came from: the rule, a default, or the engine.
-3. Report the ones the author did not write, with the number. A cut that only limits the result, with nothing but
+3. Report the ones the author did not write, with the number. `arg_max` keeps one row because the author asked for
+   the latest one, so it is not reported. A cut that only limits the result, with nothing but
    renaming and output after it, is not reported.
 
 **Reports:** Rundll32 with no arguments and network traffic (SPL); Registry queries by reg.exe, from a
@@ -492,9 +519,14 @@ The rule has an exclusion, and the attacker can make it true. We warn when an ex
 or a path that the attacker writes. When it rests on a program's name, or on a field we can't place, we ask.
 
 1. Take each exclusion that every alert has to get past.
-2. Ask who writes the values it tests, from a catalog of fields. A path counts as the attacker's when the
-   test does not fix its beginning: `has "\Symantec\"` accepts any folder of that name.
-3. Report when a combination the attacker controls is enough. One steady field in the same exclusion is
+2. Ask who writes the values it tests, from a catalog of fields. The table is part of the question:
+   `InitiatingProcessFileName` is the parent in `DeviceProcessEvents` and the program itself in
+   `DeviceNetworkEvents`.
+3. Ask whether the test leaves the attacker room. A path does when the test does not fix its beginning:
+   `has "\Symantec\"` accepts any folder of that name, `has "C:\Windows\"` does not. A host name does when the test
+   does not fix its end: `has "microsoft.com"` accepts `microsoft.com.example.net`, and `endswith
+   ".microsoft.com"` does not. A test on the whole command line leaves none.
+4. Report when a combination the attacker controls is enough. One steady field in the same exclusion is
    enough to stay silent.
 
 **Reports:** AWS EC2 Encryption Disabled (Kibana KQL); AWS RDS DB Snapshot Created (Kibana KQL); Ingress
@@ -503,7 +535,8 @@ Port Forwarding via SSH Option (EQL); At Job Created or Modified (EQL); Suspicio
 (EQL); Creation of Hidden Shared Object File (EQL).
 **Stays silent:** At Job Created or Modified (EQL).
 
-**Limits.** The warning was right in 37 of 46 findings, the question about a program's name in 35 of 43. For
+**Limits.** The warning was right in 37 of 46 findings on text, and in 25 of the 27 that only the lowered
+queries showed. The question about a program's name was right in 35 of 43, and in 10 of the 20 new ones. For
 8 of the 20 true findings we read at Elastic, the event had no better field. The author can only accept the
 gap. Exclusions on a parent or a single argument stay out: 256 rules have one, and using it takes another
 trick first.
@@ -940,9 +973,8 @@ Nothing ran on a tenant.
 | `!=` drops events without the field (ES\|QL) | 43 | 4 of 20 | not run | | no lint |
 | Exact letter case on Windows | 27 | 4 of 20 | not run | | no lint |
 
-- The five rows without a lint are kept here with their results so that they can come back. Each is measured
-  again once queries lower, because lineage, a schema that says which fields can be missing, and the source's
-  system may remove the wrong findings. A note that then passes the bar of section 7 is added.
+- The five rows without a lint are kept here with their results so that they can come back. Two were measured
+  again on lowered queries and did no better ([below](#on-lowered-queries)).
 - The unseen queries are 2,546 Sentinel rules and 1,382 hunting queries by four other authors. 160 more did
   not parse. No lint was changed to fit them, except where section 4 says what the reading taught.
 - A missing twin or job member, from the lists, was worth it in 31 of 40 and 29 of 40 on the four rule sets
@@ -958,9 +990,41 @@ Nothing ran on a tenant.
 - An earlier form of the spacing lint, without the limit to Windows and to inner spaces, hit 48 rules and
   was right in 7 of 20. Its misses led to both limits.
 - One reader (Claude) judged all samples from the rule text. With 20 to 25 findings each, a true share can
-  be some 15 points away. No lint has run on a lowered query yet: the first language to lower is KQL, and
-  the unseen queries are kept to repeat this on it.
+  be some 15 points away.
 - Samples were random over findings, and one rule can appear more than once.
+
+### On lowered queries
+
+The lints were written again over the MIR, as scratch code, and run on what opentide's KQL lowering
+([opentidehq/opentide#4965](https://github.com/opentidehq/opentide/pull/4965)) makes of the unseen queries. All
+3,928 that parse also lower. The table compares the same queries, read as text and lowered.
+
+| Finding | Text | Lowered | Only lowered, read | Only text |
+|---|---|---|---|---|
+| Exclusion on text or a path the attacker writes | 21 | 46 | 25 of 27 real | 2 |
+| Exclusion on a program's name | 18 | 34 | 10 of 20 worth asking | 4, of which 2 test a parent |
+| Threshold in fixed time bins | 148 | 145 | 9, not judged | 12, of which about 10 had nothing to report |
+| `powershell.exe` without `pwsh.exe` | 13 | 15 | 2 of 2 real | 0 |
+| Count with an upper bound | 19 | 22 | 4, not judged | 1 |
+| Join keys cleaned differently | 7 | 3 | 1 of 3 real | 7, all wrong |
+| Rests on a program's name, Windows | 33 | 43 | 11 of 20, drawn from all 43 | not compared |
+| A plain contradiction | 0 | 0 | | |
+
+- **The rules in section 2 and class 4-01 were refined on these findings**, so the shares above are not a test
+  on unseen queries. 13 of the 27 new exclusions come from one published hunting document.
+- **Two of the five notes left out were measured again, and stay out.** A first-seen key was worth the question
+  in 3 of 20, because most such joins look for idle accounts and not for first events. A privileged account that
+  is excluded was worth it in 3 of 14. The other three were not run again: a KQL string is never missing, so
+  `!=` drops nothing there, and the parent and letter case are still open.
+- An application's name in a sign-in log was left out of this run. Three queries exclude one, and all three are
+  overviews and not detections.
+- **The same code on ES\|QL.** All 450 of Elastic's ES\|QL rules lower
+  ([opentidehq/opentide#4950](https://github.com/opentidehq/opentide/pull/4950)), and the lints ran on them with
+  nothing added but the fields of ECS. They speak about 48 rules for time bins, 34 for an upper bound and 12 for an
+  exclusion. These findings were not judged. Elastic's EQL and Kibana KQL rules, and SPL, CQL and Sigma, have
+  not been run.
+- A part that does not lower hides what stands before it. `FileProfile` is one in 60 places, and `KEEP` with a
+  pattern in 84.
 
 ## References
 
@@ -1483,12 +1547,16 @@ horizontal bar (U+2015) and a slash. It also accepts every shortened form below.
 
 ### A.6 Who writes a field
 
+A name is read together with its table. In `DeviceProcessEvents`, the `InitiatingProcess` columns describe the
+parent, and an exclusion on a parent is not reported. In the other `Device` tables they describe the program
+itself. `ServiceName` is typed by the attacker in Windows event 7045 and is an account of the directory in 4769.
+
 An exclusion is `exclusion_attacker_controlled` when tests on the first two kinds are enough to satisfy it.
 The third kind gives `exclusion_to_review`.
 
 | Schema | Who | Fields |
 |---|---|---|
-| ECS | The attacker types it | `process.args` `process.command_line` `process.parent.args` `process.parent.command_line` `process.entry_leader.args` `process.env_vars` `process.title` `process.pe.original_file_name` `process.pe.product` `process.pe.company` `process.pe.description` `process.pe.file_version` `file.pe.original_file_name` `dll.pe.original_file_name` `process.Ext.memfd.name` `powershell.file.script_block_text` `registry.data.strings` `registry.value` `user_agent.original` `user_agent.name` `user_agent.version` `user_agent.os.name` `user_agent.device.name` `url.full` `url.original` `url.path` `url.query` `url.domain` `dns.question.name` `dns.question.registered_domain` `destination.domain` `source.domain` `http.request.method` `http.request.referrer` `http.request.body.content` `http.request.headers.authorization` `email.subject` `email.from.address` `email.sender.address` `message` `tls.client.server_name` `winlog.event_data.ServiceName` `winlog.event_data.TaskName` `winlog.event_data.WorkstationName` `aws.cloudtrail.request_parameters` `aws.cloudtrail.flattened.request_parameters.key` `azure.auditlogs.properties.userAgent` `azure.auditlogs.properties.initiated_by.app.displayName` `azure.signinlogs.properties.app_display_name` `azure.signinlogs.properties.device_detail.browser` `azure.signinlogs.properties.device_detail.operating_system` `okta.client.user_agent.raw_user_agent` `okta.actor.display_name` `o365.audit.ClientInfoString` `o365.audit.AffectedItems.Subject` `kubernetes.audit.requestURI` `kubernetes.audit.requestObject.spec.containers.image` `kubernetes.audit.objectRef.name` `kubernetes.audit.userAgent` `aws.eks.audit.requestURI` `aws.eks.audit.requestObject.spec.containers.image` `aws.eks.audit.objectRef.name` `gcp.audit.resource_name` `gcp.audit.labels.command.gke.io/command` `auditd.data.a0` `auditd.data.a1` `auditd.data.a2` `auditd.data.a3` |
+| ECS | The attacker types it | `process.args` `process.command_line` `process.parent.args` `process.parent.command_line` `process.entry_leader.args` `process.env_vars` `process.title` `process.pe.original_file_name` `process.pe.product` `process.pe.company` `process.pe.description` `process.pe.file_version` `file.pe.original_file_name` `dll.pe.original_file_name` `process.Ext.memfd.name` `powershell.file.script_block_text` `registry.data.strings` `registry.value` `user_agent.original` `user_agent.name` `user_agent.version` `user_agent.os.name` `user_agent.device.name` `url.full` `url.original` `url.path` `url.query` `url.domain` `dns.question.name` `dns.question.registered_domain` `destination.domain` `source.domain` `http.request.method` `http.request.referrer` `http.request.body.content` `http.request.headers.authorization` `email.subject` `email.from.address` `email.sender.address` `tls.client.server_name` `winlog.event_data.ServiceName` `winlog.event_data.TaskName` `winlog.event_data.WorkstationName` `aws.cloudtrail.request_parameters` `aws.cloudtrail.flattened.request_parameters.key` `azure.auditlogs.properties.userAgent` `azure.signinlogs.properties.app_display_name` `azure.signinlogs.properties.device_detail.browser` `azure.signinlogs.properties.device_detail.operating_system` `okta.client.user_agent.raw_user_agent` `okta.actor.display_name` `o365.audit.ClientInfoString` `o365.audit.AffectedItems.Subject` `kubernetes.audit.requestURI` `kubernetes.audit.requestObject.spec.containers.image` `kubernetes.audit.userAgent` `aws.eks.audit.requestURI` `aws.eks.audit.requestObject.spec.containers.image` `gcp.audit.labels.command.gke.io/command` `auditd.data.a0` `auditd.data.a1` `auditd.data.a2` `auditd.data.a3` |
 | ECS | The attacker picks it by renaming, copying or choosing a folder | `process.executable` `process.name` `process.working_directory` `process.parent.executable` `process.parent.name` `process.Ext.effective_parent.executable` `process.Ext.effective_parent.name` `Effective_process.executable` `process.entry_leader.executable` `process.entry_leader.name` `process.session_leader.name` `process.session_leader.executable` `process.group_leader.name` `process.group_leader.executable` `file.path` `file.name` `file.extension` `file.directory` `file.target_path` `file.Ext.original.name` `file.Ext.original.path` `file.Ext.original.extension` `file.Ext.windows.zone_identifier` `dll.path` `dll.name` `driver.name` `driver.path` `registry.path` `registry.key` `network.application` `winlog.event_data.ImagePath` `winlog.event_data.ServiceFileName` `winlog.event_data.ProcessName` `winlog.event_data.CallerProcessName` `winlog.event_data.TargetImage` `winlog.event_data.CallTrace` |
 | ECS | The attacker has it after taking over that account, host or address | `user.id` `user.name` `user.email` `user.domain` `user.effective.id` `user.target.domain` `user.Ext.real.id` `group.id` `group.name` `group.Ext.real.id` `process.user.id` `process.group.id` `process.parent.user.id` `process.parent.group.id` `process.real_user.id` `client.user.email` `client.user.id` `client.ip` `source.ip` `source.address` `source.port` `source.mac` `destination.ip` `destination.port` `destination.address` `host.name` `host.id` `host.ip` `aws.cloudtrail.user_identity.arn` `aws.cloudtrail.user_identity.access_key_id` `aws.cloudtrail.user_identity.session_context.session_issuer.arn` `aws.cloudtrail.resources.arn` `cloud.account.id` `azure.signinlogs.properties.app_id` `azure.signinlogs.properties.user_principal_name` `azure.signinlogs.properties.device_detail.device_id` `azure.signinlogs.properties.app_owner_tenant_id` `azure.graphactivitylogs.properties.service_principal_id` `azure.activitylogs.identity.claims.appid` `azure.platformlogs.identity.claim.appid` `azure.platformlogs.properties.log.user.username` `azure.tenant_id` `o365.audit.UserId` `o365.audit.ApplicationId` `o365.audit.AppId` `o365.audit.ClientAppId` `okta.actor.id` `okta.actor.alternate_id` `okta.authentication_context.external_session_id` `google_workspace.token.client.id` `kubernetes.audit.user.username` `kubernetes.audit.user.groups` `kubernetes.audit.impersonatedUser.username` `kubernetes.audit.sourceIPs` `kubernetes.audit.objectRef.namespace` `aws.eks.audit.user.username` `aws.eks.audit.user.groups` `aws.eks.audit.sourceIPs` `aws.eks.audit.objectRef.namespace` `winlog.event_data.SubjectUserName` `winlog.event_data.SubjectUserSid` `winlog.event_data.SubjectLogonId` `winlog.event_data.TargetUserName` `winlog.event_data.TargetUserSid` |
 | ECS | The platform sets it | `event.action` `event.type` `event.category` `event.code` `event.kind` `event.outcome` `event.module` `event.dataset` `event.provider` `event.duration` `data_stream.dataset` `host.os.type` `process.pid` `process.parent.pid` `process.exit_code` `process.args_count` `process.parent.args_count` `process.interactive` `process.parent.interactive` `process.entry_leader.entry_meta.type` `process.hash.sha256` `process.code_signature.trusted` `process.code_signature.status` `process.code_signature.exists` `process.code_signature.subject_name` `process.code_signature.signing_id` `process.code_signature.team_id` `process.parent.code_signature.trusted` `process.parent.code_signature.subject_name` `process.parent.code_signature.team_id` `process.Ext.token.integrity_level_name` `dll.code_signature.trusted` `dll.code_signature.status` `dll.code_signature.subject_name` `dll.hash.sha256` `file.code_signature.status` `file.code_signature.trusted` `file.hash.sha256` `file.size` `source.as.number` `source.as.organization.name` `source.geo.country_iso_code` `source.geo.country_name` `destination.as.number` `destination.as.organization.name` `network.packets` `network.bytes` `network.protocol` `network.transport` `http.response.status_code` `aws.cloudtrail.user_identity.type` `aws.cloudtrail.user_identity.invoked_by` `aws.cloudtrail.event_category` `aws.cloudtrail.session_credential_from_console` `azure.signinlogs.category` `azure.signinlogs.properties.incoming_token_type` `azure.signinlogs.properties.authentication_protocol` `azure.signinlogs.properties.authentication_requirement` `azure.signinlogs.properties.authentication_processing_details` `azure.signinlogs.properties.is_interactive` `azure.signinlogs.properties.resource_id` `azure.signinlogs.properties.risk_state` `azure.signinlogs.properties.risk_level_aggregated` `azure.signinlogs.properties.status.error_code` `azure.signinlogs.properties.device_detail.is_managed` `azure.signinlogs.properties.device_detail.is_compliant` `azure.signinlogs.properties.device_detail.trust_type` `azure.identityprotection.properties.risk_state` `azure.identityprotection.properties.risk_level` `azure.auditlogs.operation_name` `o365.audit.UserType` `okta.outcome.reason` `okta.security_context.is_proxy` `github.actor_is_bot` `gcp.audit.request.metadata.ownerReferences.kind` `kubernetes.audit.verb` `kubernetes.audit.objectRef.resource` `kubernetes.audit.objectRef.subresource` `kubernetes.audit.annotations.authorization_k8s_io/decision` `aws.eks.audit.verb` `aws.eks.audit.objectRef.resource` `aws.eks.audit.objectRef.subresource` `winlog.event_data.IntegrityLevel` `winlog.event_data.Status` `winlog.event_data.GrantedAccess` `winlog.event_data.ObjectClass` `winlog.event_data.TicketOptions` `winlog.event_data.PrivilegeList` `winlog.event_data.CertIssuerName` |
@@ -1496,7 +1564,7 @@ The third kind gives `exclusion_to_review`.
 | Sigma and Sysmon | The attacker picks it by renaming, copying or choosing a folder | `Image` `ParentImage` `SourceImage` `TargetImage` `SourceParentImage` `ImageLoaded` `TargetFilename` `SourceFilename` `CurrentDirectory` `TargetObject` `PipeName` `ProcessName` `ParentProcessName` `NewProcessName` `CallingProcess` `Application` `ApplicationPath` `ModifyingApplication` `ImagePath` `ServiceFileName` `ObjectName` `RelativeTargetName` `ShareName` `FileNameBuffer` `ProcessNameBuffer` `CallTrace` `StartFunction` `StartModule` `exe` `RemoteName` `LocalName` |
 | Sigma and Sysmon | The attacker has it after taking over that account, host or address | `User` `SourceUser` `TargetUser` `ParentUser` `SubjectUserName` `SubjectUserSid` `SubjectDomainName` `SubjectLogonId` `TargetUserName` `TargetUserSid` `TargetLogonId` `TargetServerName` `LogonId` `AccountName` `UserName` `ModifyingUser` `IpAddress` `IpPort` `SourceIp` `SourcePort` `DestinationIp` `DestinationPort` `ClientAddress` `RemoteAddress` `ServerAddress` `Computer` `sourceIPAddress` `userIdentity.arn` `actor.alternateId` |
 | Sigma and Sysmon | The platform sets it | `EventID` `Channel` `Provider_Name` `EventType` `Initiated` `Protocol` `Signed` `Signature` `SignatureStatus` `Hashes` `Imphash` `IntegrityLevel` `GrantedAccess` `AccessMask` `AccessList` `ObjectClass` `ObjectType` `Attributes` `Action` `Status` `SubStatus` `Reason` `LogonType` `AuthenticationPackageName` `TicketEncryptionType` `TicketOptions` `SidHistory` `AllowedToDelegateTo` `CertThumbprint` `PackageFullName` `sc-status` `eventSource` `eventName` `eventType` `errorCode` `userIdentity.type` `responseElements` `QueryResults` `OpNum` |
-| Microsoft tables | The attacker types it | `ProcessCommandLine` `InitiatingProcessCommandLine` `InitiatingProcessParentCommandLine` `ProcessVersionInfoOriginalFileName` `ProcessVersionInfoProductName` `ProcessVersionInfoCompanyName` `InitiatingProcessVersionInfoOriginalFileName` `InitiatingProcessVersionInfoProductName` `InitiatingProcessVersionInfoCompanyName` `UserAgent` `HttpUserAgent` `HttpUserAgentOriginal` `UserAgentOriginal` `RequestURL` `RequestClientApplication` `RemoteUrl` `Url` `DnsQuery` `RegistryValueData` `RegistryValueName` `Subject` `SenderDisplayName` `AppDisplayName` `InitiatedByDisplayName` `EventMessage` `AdditionalFields` `Hostname` `SrcHostname` |
+| Microsoft tables | The attacker types it | `ProcessCommandLine` `CommandLine` `InitiatingProcessCommandLine` `InitiatingProcessParentCommandLine` `ProcessVersionInfoOriginalFileName` `ProcessVersionInfoProductName` `ProcessVersionInfoCompanyName` `InitiatingProcessVersionInfoOriginalFileName` `InitiatingProcessVersionInfoProductName` `InitiatingProcessVersionInfoCompanyName` `UserAgent` `HttpUserAgent` `HttpUserAgentOriginal` `UserAgentOriginal` `RequestURL` `RequestClientApplication` `RemoteUrl` `Url` `DnsQuery` `RegistryValueData` `RegistryValueName` `Subject` `SenderDisplayName` `AppDisplayName` `InitiatedByDisplayName` `AdditionalFields` `Hostname` `SrcHostname` |
 | Microsoft tables | The attacker picks it by renaming, copying or choosing a folder | `FileName` `FolderPath` `PreviousFileName` `PreviousFolderPath` `InitiatingProcessFileName` `InitiatingProcessFolderPath` `InitiatingProcessParentFileName` `RegistryKey` `ActingProcessName` `ParentProcessName` `TargetProcessName` `Process` `NewProcessName` `ObjectName` |
 | Microsoft tables | The attacker has it after taking over that account, host or address | `AccountName` `AccountUpn` `AccountSid` `AccountDomain` `AccountObjectId` `InitiatingProcessAccountName` `InitiatingProcessAccountSid` `InitiatingProcessAccountUpn` `InitiatingUserPrincipalName` `UserPrincipalName` `UserId` `UserIdentityArn` `UserIdentityUserName` `SessionIssuerUserName` `Caller` `CallerIpAddress` `CallerIPAddress` `ActorUsername` `TargetUsername` `TargetUserName` `SubjectUserName` `SubjectUserSid` `Account` `Computer` `DeviceName` `DeviceId` `IPAddress` `IpAddress` `ClientIP` `ClientIp` `SrcIpAddr` `DstIpAddr` `SrcPortNumber` `DstPortNumber` `SourceIP` `DestinationIP` `DestinationPort` `RemoteIP` `RemotePort` `LocalIP` `SourceIpAddress` `AppId` `ApplicationId` `ServicePrincipalId` `SenderFromAddress` `SenderFromDomain` `RecipientEmailAddress` |
 | Microsoft tables | The platform sets it | `ActionType` `OperationName` `OperationNameValue` `Operation` `EventID` `EventName` `EventSource` `EventType` `EventSubType` `ResultType` `ResultDescription` `ResultReason` `Result` `Status` `ActivityStatusValue` `DvcAction` `DeviceAction` `DeliveryAction` `EmailDirection` `LogonType` `AccountType` `UserType` `UserIdentityType` `Category` `Severity` `RiskState` `RiskLevelDuringSignIn` `RiskLevelAggregated` `ConditionalAccessStatus` `AuthenticationRequirement` `IsInteractive` `AutonomousSystemNumber` `Location` `LocationDetails` `Country` `NetworkLocationDetails` `NetworkProtocol` `Protocol` `LoginResult` `SHA1` `SHA256` `MD5` `InitiatingProcessSHA256` `InitiatingProcessSignatureStatus` `InitiatingProcessSignerType` `InitiatingProcessIntegrityLevel` `ProcessIntegrityLevel` `ProcessTokenElevation` `ObjectClass` `ProviderName` `Type` |
