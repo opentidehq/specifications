@@ -1,6 +1,6 @@
 ---
 spec: platform-splunk
-version: "1.14"
+version: "1.15"
 schema_id: platform::splunk::1.0
 status: normative
 supersedes: null
@@ -24,7 +24,8 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 - `schema` MUST be absent or `platform::splunk::1.0`. Any other identifier, `splunk::2.0` and `splunk::3.0` included, MUST fail static validation.
 - Unknown keys MUST fail static validation, inside `scheduling` as anywhere else.
 - Deploy of a block whose `scheduling.schedule` is set, or whose `scheduling.type` is set to anything other than real time, MUST mark the saved search scheduled. A schedule with no `type` MUST still be scheduled.
-- `scheduling.type: Real Time` (any case) MUST deploy a real-time search and MUST NOT require a cron schedule.
+- `scheduling.type: Real Time` (any case) MUST deploy a real-time search that Splunk starts, as [Real-time searches](#real-time-searches) says, and MUST NOT require a cron schedule.
+- Static validation MUST refuse a `frequency` deploy cannot convert or Splunk refuses, and MUST warn about one that does not run every `frequency` ([Frequencies](#frequencies)).
 
 ## Definition
 
@@ -43,7 +44,7 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `type` | string | optional | `Real Time` deploys `dispatch.earliest_time` and `dispatch.latest_time` as `rt`. Any other non-empty value, or a `schedule` with no `type`, deploys `is_scheduled = 1`. |
+| `type` | string | optional | `Real Time` deploys a [real-time search](#real-time-searches). Any other non-empty value, or a `schedule` with no `type`, deploys `is_scheduled = 1`. |
 | `expires` | string | optional | Splunk `alert.expires` (`2h`, `1d`). |
 | `schedule` | [SplunkSchedule](#schedulingschedule-splunkschedule) | optional | When the search runs. |
 | `timerange` | [SplunkTimerange](#schedulingtimerange-splunktimerange) | optional | Window the search covers. |
@@ -54,9 +55,36 @@ Provide `cron`, or `frequency`. `frequency` is converted to cron using the tenan
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `frequency` | string | optional | `Nm`, `Nh`, or `Nd` (`5m`, `1h`, `1d`). Expected ranges are 1–59 minutes, 1–23 hours, 1–30 days. A whole number of 1 or more outside the range still converts, with no warning. |
-| `cron` | string | optional | Cron expression. Wins over `frequency` when both are set. |
+| `frequency` | string | optional | `Nm`, `Nh`, or `Nd` (`5m`, `1h`, `1d`). At most 60 minutes, 24 hours or 30 days ([Frequencies](#frequencies)). |
+| `cron` | string | optional | Cron expression. Wins over `frequency` when both are set: `frequency` is then not read, nor checked. |
 | `custom_time` | string | optional | Anchor for `frequency` when the tenant mode is `custom`. Format `HHhmm` (`09h15`). Required at deploy for that mode. |
+
+##### Frequencies
+
+`Nm` is the cron `*/N * * * *`, `Nh` is `<minute> */N * * *`, and `Nd` is `<minute> <hour> */N * *`. A cron step starts again with each hour, day or month, so only some values run every `N`. What deploy sends for a value it converts does not depend on this section: a schedule changes only when its author changes it.
+
+| Code | Severity | When | Path |
+|------|----------|------|------|
+| `splunk_frequency` | error | `frequency` is not a whole number of 1 or more followed by `m`, `h` or `d`, or is more than `60m`, `24h` or `30d`: Splunk refuses the cron, so the rule never deployed | `scheduling.schedule.frequency` |
+| `splunk_frequency_uneven` | warning | The runs are not `frequency` apart: minutes that do not divide 60, hours that do not divide 24, and days other than `1d` | `scheduling.schedule.frequency` |
+
+Neither is reported when `cron` is set. An empty `frequency` is one left out. The message of `splunk_frequency_uneven` MUST name the nearest frequencies that run evenly, or, for days, say that `cron` sets a weekly or monthly schedule.
+
+No gap between two runs is longer than `frequency`, so a lookback of at least `frequency` still reads every event. The cost is extra runs, and extra alerts from windows that overlap more than the author meant.
+
+Measured on Splunk Enterprise 10.9.0.3 (2026-12-24, `saved/searches/<name>/scheduled_times`):
+
+| `frequency` | Cron | Splunk |
+|---|---|---|
+| `45m` | `*/45 * * * *` | runs at `:00` and `:45` |
+| `60m` | `*/60 * * * *` | runs at `:00`, every hour |
+| `90m` | `*/90 * * * *` | `400`, `Invalid cron_schedule` |
+| `5h` | `5 */5 * * *` | runs at 0, 5, 10, 15 and 20 h |
+| `24h` | `5 */24 * * *` | runs once a day |
+| `30h` | `5 */30 * * *` | `400`, `Invalid cron_schedule` |
+| `7d` | `5 3 */7 * *` | runs on days 1, 8, 15, 22 and 29 |
+| `30d` | `5 3 */30 * *` | runs on days 1 and 31 |
+| `31d` | `5 3 */31 * *` | `400`, `Invalid cron_schedule` |
 
 #### `scheduling.timerange` (SplunkTimerange)
 
@@ -65,6 +93,21 @@ Provide `cron`, or `frequency`. `frequency` is converted to cron using the tenan
 | `lookback` | string | optional | `Nm`, `Nh`, or `Nd`. Deploy converts it to a Splunk earliest time (`-90m@m`), including the tenant skew and offset. |
 | `earliest` | string | optional | Raw Splunk earliest time. Wins over `lookback`. |
 | `latest` | string | optional | Raw Splunk latest time. |
+
+#### Real-time searches
+
+A block with `scheduling.type: Real Time` deploys what Splunk Web saves for a real-time alert, and what [`realtime`](splunk-2.0.md#realtime) sends in 2.0:
+
+| Setting | Value |
+|---|---|
+| `is_scheduled` | `1` |
+| `cron_schedule` | `* * * * *`, or the cron of `scheduling.schedule` when the block sets one: when Splunk starts the search, which then keeps running |
+| `dispatch.earliest_time` | `rt`; with `timerange.lookback`, `rt-<lookback>` |
+| `dispatch.latest_time` | `rt`; with `timerange.lookback`, `rt-0<unit>` |
+
+A `lookback` is then the length of the window that moves with the search. The tenant's skew and offset do not change it: they make room for late runs, and a real-time search has none. `earliest` and `latest` still win as written. Splunk refuses a search where only one of the two starts with `rt`.
+
+Measured on Splunk Enterprise 10.9.0.3 (2026-12-24): with `is_scheduled = 0`, Splunk starts no job and raises no alert for a matching event. With `is_scheduled = 1` and either `* * * * *` or `*/5 * * * *`, it starts one real-time job, and each matching event raises an alert. An earliest time of `-60m@m` beside a latest time of `rt` is refused with `400`, "Earliest and latest times should either both start with "rt" or none can".
 
 ### `trigger` (SplunkTrigger)
 
@@ -324,3 +367,4 @@ Fixtures: [fixtures/platforms/splunk.yaml](../../fixtures/platforms/splunk.yaml)
 | 1.12 | 2026-12-24 | Erratum, [pull-request staging](#pull-request-staging) ([opentidehq/opentide#4646](https://github.com/opentidehq/opentide/issues/4646)): a pull or merge request run that wrote the saved search and then failed (a refused update, or a rename whose old search could not be deleted) records the name it wrote. A later run of the change deletes, on a `PREVIEW`-only tenant, an earlier name its record lists under `duplicates` as it does the one the record binds. Deployment state 1.47 says the same. |
 | 1.13 | 2026-12-24 | Erratum, [pull-request staging](#pull-request-staging) ([opentidehq/opentide#4694](https://github.com/opentidehq/opentide/issues/4694)): on a `PREVIEW`-only tenant a change the record marks merged does not hold a later change's rename back. Before, a rule staged by a merged pull request was never staged under a new name. |
 | 1.14 | 2026-12-24 | Erratum, [deploy](#deploy) ([opentidehq/opentide#4709](https://github.com/opentidehq/opentide/issues/4709)): a delete never removes a saved search under the rule's name that carries another rule's marker, nor an unmarked one on a tenant only the promoted status reaches. |
+| 1.15 | 2026-12-24 | Errata. [Real-time searches](#real-time-searches) ([opentidehq/opentide#4701](https://github.com/opentidehq/opentide/issues/4701)): a `Real Time` block sends `is_scheduled = 1` and a cron, without which Splunk never starts the search, and its `lookback` is the real-time window (`rt-60m`), where the relative time sent before was refused by Splunk. [Frequencies](#frequencies) ([opentidehq/opentide#4689](https://github.com/opentidehq/opentide/issues/4689)): `splunk_frequency` (error) for a frequency Splunk refuses, `splunk_frequency_uneven` (warning) for one that does not run every `frequency`. Measured on Splunk Enterprise 10.9.0.3. |

@@ -2,6 +2,23 @@
 
 Per-spec change history. Breaking changes require a new spec file version and an RFC.
 
+## deployment-state 1.50
+
+- Erratum, [Inflight id record](specs/deployment-state.md#inflight-id-record) ([opentidehq/opentide#4702](https://github.com/opentidehq/opentide/issues/4702)): a run that persists state takes back a Sysdig rule its own rule's record lists under `displaced`, with or without the marker, and `staging_cleanup` keeps the entry while the tip deploys its name and kind. Before, a push that took a merged rename back failed `sysdig_rule_name_taken` until the next cleanup.
+
+## platform-sysdig 1.35
+
+- Erratum, the same: [What is adopted](specs/platforms/sysdig-1.1.md#pull-request-staging) names the `displaced` entry.
+
+## platform-splunk 1.15
+
+- Erratum ([opentidehq/opentide#4701](https://github.com/opentidehq/opentide/issues/4701)): a `scheduling.type: Real Time` block sends `is_scheduled = 1` and a cron, without which Splunk never starts the search, and its `lookback` is the [real-time window](specs/platforms/splunk-1.0.md#real-time-searches).
+- [Frequencies](specs/platforms/splunk-1.0.md#frequencies) ([opentidehq/opentide#4689](https://github.com/opentidehq/opentide/issues/4689)): `splunk_frequency` refuses a `frequency` Splunk refuses (`90m`, `30h`, `31d`), and `splunk_frequency_uneven` warns about one that does not run every `frequency` (`45m`, `5h`, `7d`).
+
+## validation 1.56
+
+- The constraint code `splunk_frequency` and the advisory `splunk_frequency_uneven` of platform-splunk 1.15.
+
 ## platform-harfanglab 1.41, drift 1.24
 
 - Erratum ([opentidehq/opentide#4721](https://github.com/opentidehq/opentide/issues/4721)): deploy escapes every text it writes into a decomposed HarfangLab YARA rule, joined lists included ([specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md#yara-harfanglabyara)).

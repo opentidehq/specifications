@@ -20,7 +20,7 @@ Canonical trackers:
 - Specs, RFCs, and governance: [opentidehq/specifications](https://github.com/opentidehq/specifications)
 - Implementation: [opentidehq/opentide](https://github.com/opentidehq/opentide)
 
-Open a GitHub spec-change issue (see `.github/ISSUE_TEMPLATE/spec-change.yml`) before an RFC. Implementation follow-up belongs in `opentidehq/opentide` issues. Do not mirror opentide tickets into Linear.
+Open a GitHub spec-change issue (see `.github/ISSUE_TEMPLATE/spec-change.yml`) before an RFC. Implementation follow-up belongs in `opentidehq/opentide` issues. Every issue is booked against a milestone when it is filed: here, the opentide release that implements it (`opentide 1.6.0`). Do not mirror opentide tickets into Linear.
 
 ## Authority model
 
