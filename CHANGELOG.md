@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## platform-splunk 1.16
+
+- **Breaking**, [deploy](specs/platforms/splunk-1.0.md#deploy) ([opentidehq/opentide#4653](https://github.com/opentidehq/opentide/issues/4653)): a deploy never replaces or deletes a saved search a person made under the rule's name. A write fails with `splunk_saved_search_name_taken`, a delete leaves the saved search. To do: for a saved search last deployed by opentide 0.28.1 or earlier, or whose first deploy by 1.0.0 to 1.4.1 failed part way, add `opentide rule <uuid>` as the last line of its description in Splunk.
+
 ## deployment-state 1.50
 
 - Erratum, [Inflight id record](specs/deployment-state.md#inflight-id-record) ([opentidehq/opentide#4702](https://github.com/opentidehq/opentide/issues/4702)): a run that persists state takes back a Sysdig rule its own rule's record lists under `displaced`, with or without the marker, and `staging_cleanup` keeps the entry while the tip deploys its name and kind. Before, a push that took a merged rename back failed `sysdig_rule_name_taken` until the next cleanup.
