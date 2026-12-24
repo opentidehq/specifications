@@ -2,6 +2,11 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## platform-rapid7 0.1, language-leql 0.1 (drafts)
+
+- New draft specs ([RFC 0037](rfcs/0037-rapid7-siem-leql.md), [opentidehq/specifications#395](https://github.com/opentidehq/specifications/issues/395)): the platform `rapid7`, custom detection rules of Rapid7 SIEM ([specs/platforms/rapid7-1.0.md](specs/platforms/rapid7-1.0.md)), and the language LEQL ([specs/languages/leql-1.0.md](specs/languages/leql-1.0.md)), with fixtures and request goldens derived from Rapid7's OpenAPI. Not normative until the RFC is accepted. Nothing to do.
+- The platform-RFC check grandfathers the pull-request staging section by a list of RFC numbers instead of "below 0042", so the platform RFCs numbered before RFC 0041 but written after it (0037, 0038) need the section.
+
 ## deployment-state 1.54, platform-carbon-black-cloud 1.16
 
 - Erratum, [Adoption](specs/deployment-state.md#adoption) ([opentidehq/opentide#4825](https://github.com/opentidehq/opentide/issues/4825)): a listed rule whose marker member, or the member that says which site or account it is in, has an unexpected type fails the lookup (`<platform>_rule_lookup_failed`). Before, it was read as someone else's rule, and deploy created a second copy. On Carbon Black Cloud the same holds for a report's title and IOCs, and for the watchlist's `report_ids` ([Deploy](specs/platforms/carbon-black-cloud-1.0.md#deploy)). Nothing to do.
