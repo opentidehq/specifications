@@ -400,6 +400,9 @@ def check(module: Any, what: str = "module") -> list[str]:
                     found.append(f"plans.{name}: no tokenizer {cut!r}")
             if part.get("node") == "sequence" and part["pick"] == "pending":
                 found += [f"plans.{name}: pending needs {k}: {str(not v).lower()}" for k, v in (("in_order", False), ("reuse", True)) if part.get(k) is v]
+            renames = list(part.get("names", {}).values()) if part.get("node") == "join" else []
+            if len(renames) != len(set(renames)):
+                found.append(f"plans.{name}: a name twice in names")
             for pairs in ("set", "keys", "state"):
                 names = [p[0] for p in part.get(pairs) or [] if isinstance(p, list) and len(p) == 2]
                 if len(names) != len(set(names)):
@@ -1324,7 +1327,10 @@ class Run:
     def node_join(self, node: dict, outer: Scope | None) -> list[Tuple]:
         kind, left, right = node["kind"], self.plan(node["left"], outer), self.plan(node["right"], outer)
         names, clash = node.get("names", {}), self.option(node.get("clash"), "left")
-        renamed = [{names.get(k, k): v for k, v in r.items()} for r, _ in right]
+        renamed = [
+            merged({k: v for k, v in r.items() if k not in names}, {names[k]: v for k, v in r.items() if k in names})
+            for r, _ in right
+        ]
         keys = [[self.key_values(node, [on[side] for on in node["on"]], Scope(r, outer)) for r, _ in rows] for side, rows in enumerate((left, right))]
         keys = [[{tuple(map(key, k)) if k is not None else None for k in row} for row in side] for side in keys]
         out, matched = [], set()
