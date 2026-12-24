@@ -1,6 +1,6 @@
 ---
 spec: platforms
-version: "1.33"
+version: "1.34"
 schema_id: null
 status: normative
 supersedes: null
@@ -42,7 +42,7 @@ These specs describe the blocks as the engine accepts them today, including ever
 - A platform's `drift` capability MUST be `yes` only once its read-back and parity fixtures have landed and its deploy defects are fixed ([drift](../drift.md#deploy-defects)).
 - A platform's `backtest` capability MUST be other than `no` only once its backtester, its recorded vendor answers and its semantics fixtures have landed ([backtest](../backtest.md#platforms)). It then names the fidelity the platform delivers: `native`, `replayed` or `estimated`.
 - Deploy and validate capabilities MUST be reported honestly. A platform without a query validator MUST NOT claim query validation support.
-- CrowdStrike, HarfangLab, Sysdig, and Bitdefender MUST NOT advertise query validation (`can_validate: false`), which is the tenant check. CrowdStrike's CQL ([crowdstrike-1.0](crowdstrike-1.0.md#query-validation)), Sysdig's Falco condition ([sysdig-1.1](sysdig-1.1.md#query-validation)) and HarfangLab's YARA and Sigma ([harfanglab-1.0](harfanglab-1.0.md#query-validation), [yara-1.0](../languages/yara-1.0.md), [sigma-1.0](../languages/sigma-1.0.md)) are checked offline by `opentide validate`, which is not query validation.
+- CrowdStrike, Sysdig, and Bitdefender MUST NOT advertise query validation (`can_validate: false`), which is the tenant check. CrowdStrike's CQL ([crowdstrike-1.0](crowdstrike-1.0.md#query-validation)), Sysdig's Falco condition ([sysdig-1.1](sysdig-1.1.md#query-validation)) and YARA, on Bitdefender and HarfangLab ([yara-1.0](../languages/yara-1.0.md)), are checked offline by `opentide validate`, which is not query validation. HarfangLab advertises it for its Sigma rules, and MUST NOT report a YARA file as checked on a tenant ([harfanglab-1.0](harfanglab-1.0.md#tenant-check-of-a-sigma-rule)).
 - A typed block SHOULD set `schema` to `platform::<identifier>::1.0`, or, for Sysdig, `platform::sysdig::1.1` ([sysdig-1.1](sysdig-1.1.md#upgrade-from-10)). A Splunk block MUST set `platform::splunk::2.0` to use that revision, and MUST NOT carry any identifier but the two of Splunk. Implementations MUST accept a missing `schema` and, on every platform but Splunk, MUST accept a legacy identifier (`sentinel::2.4`, `carbon_black_cloud::3.0`, and the same shape for the other platforms). Except on Splunk, the identifier is not a closed enum.
 - Unknown keys on a block MUST fail static validation. The model forbids them.
 - A block MUST NOT carry a vendor-assigned external id. `rule_id`, `rule_id_bundle`, and `rule_id::<tenant>` at the root of any block, on every platform, MUST fail with `external_id_in_rule` ([External rule ids](#external-rule-ids)).
@@ -68,7 +68,7 @@ These specs describe the blocks as the engine accepts them today, including ever
 | `sentinel_one` | SentinelOne | yes* | yes° | no | S1QL 2.0 ([s1ql-1.0](../languages/s1ql-1.0.md)) | [sentinel-one-1.0](sentinel-one-1.0.md) | estimated | inline |
 | `carbon_black_cloud` | VMware Carbon Black Cloud | yes | yes | no | Lucene (process search) | [carbon-black-cloud-1.0](carbon-black-cloud-1.0.md) | estimated | inline |
 | `crowdstrike` | CrowdStrike Falcon | yes* | **no**⁂ | no | CQL (CrowdStrike Query Language) | [crowdstrike-1.0](crowdstrike-1.0.md) | replayed | inline |
-| `harfanglab` | HarfangLab | yes* | **no**§ | no | Sigma or YARA | [harfanglab-1.0](harfanglab-1.0.md) | unsupported | inline (Sigma), unsupported (YARA) |
+| `harfanglab` | HarfangLab | yes* | yes§ | no | Sigma or YARA | [harfanglab-1.0](harfanglab-1.0.md) | unsupported | inline (Sigma), unsupported (YARA) |
 | `elastic` | Elastic Security | yes* | yes† | no | KQL, Lucene, EQL, or ES\|QL, chosen by the block's `type` and `language` | [elastic-1.0](elastic-1.0.md) | native | inline |
 | `sysdig` | Sysdig Secure | yes* | **no**‡ | no | Falco condition | [sysdig-1.1](sysdig-1.1.md) | unsupported | native |
 | `bitdefender` | Bitdefender GravityZone | yes* | **no**¶ | no | GravityZone criteria or YARA | [bitdefender-1.0](bitdefender-1.0.md) | unsupported | unsupported |
@@ -101,7 +101,7 @@ These specs describe the blocks as the engine accepts them today, including ever
 
 ° Live through a PowerQuery run (`POST /web/api/v2.1/dv/events/pq`) over the rule query as an initial filter, which approximates STAR rule creation, the authority. The analysis engine also checks every rule query offline against [S1QL 2.0](../languages/s1ql-1.0.md). A `system: sentinel_one` hunt is PowerQuery, checked offline under the `search` profile of the same language ([sentinel-one-1.0](sentinel-one-1.0.md#query-validation)).
 
-§ HarfangLab has no rule preview. The analysis engine checks YARA offline against the [YARA language](../languages/yara-1.0.md) in `opentide validate` and in editors, and Sigma against the [Sigma language](../languages/sigma-1.0.md) under its `harfanglab` dialect.
+§ Sigma rules only, live through a dry run of the rule's create (`POST SigmaRule/` with `dry_run: true`), which compiles the rule and stores nothing. A YARA file has no tenant check ([harfanglab-1.0](harfanglab-1.0.md#tenant-check-of-a-sigma-rule)). The analysis engine checks YARA offline against the [YARA language](../languages/yara-1.0.md) in `opentide validate` and in editors, and Sigma against the [Sigma language](../languages/sigma-1.0.md) under its `harfanglab` dialect.
 
 ⁂ No documented CrowdStrike API validates a correlation rule or its query without creating the rule or running a search. The analysis engine checks CQL offline in `opentide validate`, `opentide validate query` and editors ([crowdstrike-1.0](crowdstrike-1.0.md#query-validation)).
 
@@ -111,9 +111,11 @@ These specs describe the blocks as the engine accepts them today, including ever
 
 `sentinel`, `microsoft_defender`, `splunk`, `sentinel_one`, `carbon_black_cloud`, `elastic`, `graylog`, `exabeam`, `google_secops`, `datadog`
 
+and, for its Sigma rules alone, `harfanglab`.
+
 This is the `--live` allowlist: a tenant check, `opentide validate query --live`. Without `--live`, `validate query` checks offline with the analysis engine, in each platform's language that the engine parses ([validation](../validation.md#query-validation)).
 
-Excluded from `--live`: `crowdstrike`, `harfanglab`, `sysdig`, `bitdefender`. Implementations MUST report `supported: false` for those four with `--live` and MUST NOT invent a passing result. CrowdStrike CQL, HarfangLab and Bitdefender YARA, HarfangLab Sigma, and the Sysdig Falco condition are still checked offline.
+Excluded from `--live`: `crowdstrike`, `sysdig`, `bitdefender`, and a HarfangLab YARA file. Implementations MUST report `supported: false` for those three platforms with `--live` and MUST NOT invent a passing result. CrowdStrike CQL, HarfangLab and Bitdefender YARA, HarfangLab Sigma, and the Sysdig Falco condition are still checked offline.
 
 ### What a block must contain to validate
 
@@ -341,3 +343,4 @@ Vocabulary files are not platform configuration. See [configuration.md](../confi
 | 1.31 | 2026-12-23 | [Where a rule revision puts each field](#where-a-rule-revision-puts-each-field): the `rule::1.x` paths the specs name, and what each is on [`rule::2.0`](../objects/rule-2.0.md). Payloads and every `schema_id` are unchanged ([RFC 0012](../../rfcs/0012-rule-document-shape.md), [specifications#24](https://github.com/opentidehq/specifications/issues/24)). |
 | 1.32 | 2026-12-23 | Splunk has two live revisions: [splunk-2.0](splunk-2.0.md) beside 1.0, which a block with no `schema` still uses ([RFC 0030](../../rfcs/0030-splunk-2.0-saved-searches.md)). `[actions.<name>]` joins the top-level keys of `splunk.toml`. Errata for Splunk: a legacy identifier, the legacy `search`, and unknown keys inside `scheduling` are refused. |
 | 1.33 | 2026-12-23 | `exclusions` joins the [shared platform block](#shared-platform-block), and the matrix gains the **Exclusions** column ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |
+| 1.34 | 2026-12-24 | HarfangLab validates its Sigma rules on the tenant ([harfanglab-1.0](harfanglab-1.0.md#tenant-check-of-a-sigma-rule) 1.45, [opentidehq/opentide#4608](https://github.com/opentidehq/opentide/issues/4608)): `can_validate` is `true`, and `harfanglab` joins the `--live` allowlist. A YARA file is still checked offline only. |

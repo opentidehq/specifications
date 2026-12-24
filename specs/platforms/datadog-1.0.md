@@ -1,6 +1,6 @@
 ---
 spec: platform-datadog
-version: "1.10"
+version: "1.11"
 schema_id: platform::datadog::1.0
 status: normative
 supersedes: null
@@ -559,6 +559,16 @@ A `PREVIEW` deploy creates or updates the rule **enabled**, with every case's `n
 }
 ```
 
+#### Leaving `third_party`
+
+A stored rule that holds third-party cases and whose block now sets another `method` is updated in place, with `cases` and without `thirdPartyCases`: Datadog refuses a `PUT` that has both ([RFC 0031](../../rfcs/0031-datadog-third-party-sequence-scheduled-rules.md)), and whether an empty list counts as having them is not known. A `PUT` keeps what it leaves out, so the old third-party cases may stay.
+
+- Deploy MUST warn `datadog_third_party_cases_kept` when the rule in the `PUT`'s answer still has a non-empty `thirdPartyCases`. The rule's id stays recorded.
+- When Datadog refuses that `PUT` with a `400`, the rule fails with `datadog_rule_invalid` and deploy MUST give the same warning beside it.
+- The warning says how to replace the rule: a deploy with a `DELETION` status, then one with its own status. Deploy MUST NOT replace it by itself, as that ends the rule's id, and in a pull request it would delete production's rule.
+
+**Unverified:** which of the two Datadog does, or whether it drops the old cases itself. No tenant has answered this update.
+
 ### Unchanged rules
 
 The deployment state keeps only the id, so drift is found by comparing the rule Datadog holds with the compiled body, with the defaults above written in:
@@ -647,6 +657,7 @@ Reasons are joined with `; `. A body of no known shape is reported by its status
 | `datadog_concurrent_modification` | A `409` on a `PUT`: the rule changed since the `GET` |
 | `datadog_rule_missing` | The stored id is gone, under `DISABLEMENT` or `DELETION` (warning) |
 | `datadog_rule_recreated` | The stored id was gone, and deploy created a new rule (warning) |
+| `datadog_third_party_cases_kept` | A rule that leaves `third_party` still holds its third-party cases, or its update was refused with a `400` ([leaving `third_party`](#leaving-third_party)) (warning) |
 | `datadog_rule_default` | The stored id is a Datadog default rule |
 | `datadog_request_failed` | Any other answer Datadog gave a rule's request |
 | `datadog_rule_reference` | A rule named in a query's `rules` has no Datadog id on the tenant ([rule references](#rule-references)); nothing is sent for the rule that names it |
@@ -760,6 +771,7 @@ Invalid fixtures, one per constraint code: [rule-datadog-method-hardcoded.yaml](
 | 1.8 | 2026-12-24 | Erratum, [pull-request staging](#pull-request-staging) ([opentidehq/opentide#4678](https://github.com/opentidehq/opentide/issues/4678)): the release guard does not protect a closed change's rule beside another id the shard binds (production's was deleted on the tenant by hand, and the pull request's run created it again): it is deleted, not left. |
 | 1.9 | 2026-12-24 | Erratum, [the update body](#deploy) ([opentidehq/opentide#4778](https://github.com/opentidehq/opentide/issues/4778)): `calculatedFields: []` is sent for every rule without `calculated_fields`, not only for one without a schedule. A `PUT` keeps what it leaves out, so the removed fields stayed on the tenant and every deploy found the same difference. No golden changes. Schema id unchanged. |
 | 1.10 | 2026-12-24 | Erratum, the listing's end ([opentidehq/opentide#4792](https://github.com/opentidehq/opentide/issues/4792)): distinct rules against the largest total a page gave, as [deployment-state](../deployment-state.md#pull-request-staging) 1.52 says for every platform. A listed rule that does not read, with no `id` or with `tags` that are not a list, fails the lookup. |
+| 1.11 | 2026-12-24 | [Leaving `third_party`](#leaving-third_party) ([opentidehq/opentide#4835](https://github.com/opentidehq/opentide/issues/4835)): an update that changes the method of a stored third-party rule still sends no `thirdPartyCases`, and deploy warns `datadog_third_party_cases_kept` when the rule Datadog answers holds the old ones, or when Datadog refuses the update with a `400`. Unverified: which of these Datadog does. No request changes. Schema id unchanged. |
 | 1.5 | 2026-12-17 | `DELETION` and `DISABLEMENT`: a `404` to the `GET`, the `PUT` or the `DELETE` is the rule gone only when the organisation's custom rules, listed after it (every page, at most 1000), lack its id, as the [drift read-back](#drift-read-back) confirms a `404`; a list that holds the id or fails fails the rule (`datadog_request_failed`) and keeps the binding. A resent `DELETE`'s `404` is a delete on the same confirmation. `isDeleted: true` is gone as read ([opentide#3849](https://github.com/opentidehq/opentide/issues/3849)). Schema id unchanged. |
 | 1.4 | 2026-12-13 | Drift read-back: the endpoint and headers, the not-found signal (a `404` falls back to the organisation's rule list, 100 per page, at most 1000 pages, read once per tenant per run; absent from the complete list is `missing`, in sync under a disablement or a deletion; present despite the `404`, or a failed or over-cap list, is `not_reached`; opentide#3630), the other statuses, `unchanged_check` as the verdict, `isEnabled` alone under a disablement, and the deletion expectation ([drift](../drift.md) 1.4). Unverified: that the list is complete for every custom rule, how `isDefault: true` reads, that `isDeleted` is answered. Fixtures synthetic. Schema id unchanged. |
 | 1.3 | 2026-12-13 | Unchanged rules: what is left to the tenant is stated as a rule (top-level keys outside the compared list, and keys inside a compared object the body does not send), as [drift](../drift.md) 1.3 requires; no behaviour change. Schema id unchanged. |

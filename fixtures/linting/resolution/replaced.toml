@@ -2,7 +2,7 @@
 [config.codes]
 eql_maxspan_window = "off"
 eql_maxspan_lookback = "error"
-kql_where_not_first = "off"
+microsoft_defender_no_entities = "off"
 splunk_coverage_gap = "info"
 
 [[config.overrides]]
@@ -22,6 +22,11 @@ blocks = [
 kinds = "rule"
 paths = "objects/rules/SRoot.yaml"
 blocks = [{ platforms = "sentinel", severity = "High", status = "DEVELOPMENT", tenants = ["soc"], flags = [], uses = [] }]
+
+[rules.defender]
+kinds = "rule"
+paths = "objects/rules/defender.yaml"
+blocks = [{ platforms = "microsoft_defender", severity = "High", status = "PRODUCTION", tenants = ["soc"], flags = [], uses = [] }]
 
 [[case]]
 name = "of several old codes, the most severe level"
@@ -48,18 +53,17 @@ language = "spl"
 expect = { level = "advisory", from = "override both", allow = true }
 
 [[case]]
-name = "an old code reaches its own language"
-rule = "severe"
-code = "filter_late"
-platform = "sentinel"
+name = "an old code reaches its own platform"
+rule = "defender"
+code = "entities_missing"
+platform = "microsoft_defender"
 language = "kql"
-expect = { level = "off", from = "[codes] kql_where_not_first", allow = true }
+expect = { level = "off", from = "[codes] microsoft_defender_no_entities", allow = true }
 
 [[case]]
 name = "and no other"
 rule = "severe"
-code = "filter_late"
-platform = "splunk"
-language = "spl"
-case = "the query is SPL"
-expect = { level = "info", from = "default: the query is SPL", allow = true }
+code = "entities_missing"
+platform = "sentinel"
+language = "kql"
+expect = { level = "advisory", from = "default", allow = true }

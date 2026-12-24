@@ -128,9 +128,9 @@ class Settings(unittest.TestCase):
 
     def test_layers_merge_by_name(self) -> None:
         first = {"codes": {"tests": "off"}, "overrides": [{"name": "a", "conditions": {"status": ["X"]}, "codes": {"tests": "error"}, "allow": False}, {"name": "b", "conditions": {"status": ["Y"]}, "codes": {"tests": "info"}}]}
-        second = {"queries": {"codes": {"filter_late": "off"}}, "overrides": [{"name": "a", "conditions": {"status": ["Z"]}, "codes": {"noise": "off"}}, {"name": "c", "conditions": {"status": ["Y"]}, "codes": {"tests": "off"}}]}
+        second = {"queries": {"codes": {"result_recomputed": "off"}}, "overrides": [{"name": "a", "conditions": {"status": ["Z"]}, "codes": {"noise": "off"}}, {"name": "c", "conditions": {"status": ["Y"]}, "codes": {"tests": "off"}}]}
         merged = ref.merge(first, second)
-        self.assertEqual(merged["codes"], {"tests": "off", "filter_late": "off"})
+        self.assertEqual(merged["codes"], {"tests": "off", "result_recomputed": "off"})
         self.assertEqual([entry["name"] for entry in merged["overrides"]], ["a", "b", "c"])
         self.assertEqual(merged["overrides"][0], second["overrides"][0])
 

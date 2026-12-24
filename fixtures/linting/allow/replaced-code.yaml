@@ -1,1 +1,1 @@
-query: Events  # opentide:allow kql_where_not_first -- the lookup is tiny
+query: Events  # opentide:allow microsoft_defender_no_entities -- the alert is about a service

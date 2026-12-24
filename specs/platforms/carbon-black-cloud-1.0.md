@@ -1,6 +1,6 @@
 ---
 spec: platform-carbon-black-cloud
-version: "1.15"
+version: "1.16"
 schema_id: platform::carbon_black_cloud::1.0
 status: normative
 supersedes: null
@@ -139,6 +139,8 @@ The report description is the Tide rule `description`.
 
 The create is a `POST .../reports`, then a `PUT .../watchlists/{id}` that adds the new report's id to the watchlist's `report_ids`. A report the watchlist does not list is one no later deploy finds, so when the `PUT` fails the deploy deletes the report it created (`DELETE .../reports/{id}`) and fails the rule with the `PUT`'s error. When that delete fails too, the failure names the report's id, which no deployment state keeps.
 
+The lookup reads a report as not the rule's only when its `title`, its `iocs_v2` and each IOC's `id` are absent, `null` or of their type. A report where one of them has another type, a report that is not an object, and a `report_ids` that is not a list of strings can't be read: deploy MUST fail the rule and write nothing. Such a report could be the rule's own, and an id left out would be dropped from the watchlist deploy writes back.
+
 #### Reports of the same title
 
 A title proves nothing: a person can give a report of their own a rule's `name`. A report titled with the rule's `name` that holds no IOC whose id is the rule's `metadata.uuid`, one with no IOC at all included, is not the rule's. It is a person's, another rule's, or this rule's from before its `metadata.uuid` changed, and nothing on the tenant tells which:
@@ -240,6 +242,7 @@ Fixture: [fixtures/platforms/carbon-black-cloud.yaml](../../fixtures/platforms/c
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.16 | 2026-12-24 | Erratum, [Deploy](#deploy) ([opentidehq/opentide#4825](https://github.com/opentidehq/opentide/issues/4825)): a report or a `report_ids` with a member of an unexpected type fails the rule. Read as someone else's report, the rule was created twice. |
 | 1.15 | 2026-12-24 | Errata, for a run that cannot persist state on a tenant that is production's: a rename leaves the report under the old title ([opentidehq/opentide#4748](https://github.com/opentidehq/opentide/issues/4748)), and a `DISABLEMENT` is kept as a `DELETION` is ([opentidehq/opentide#4749](https://github.com/opentidehq/opentide/issues/4749)); each had deleted production's report. |
 | 1.14 | 2026-12-24 | [Reports of the same title](#reports-of-the-same-title) ([opentidehq/opentide#4653](https://github.com/opentidehq/opentide/issues/4653)): a report is the rule's only with the rule's title and its IOC. A deploy never replaces or deletes one that only shares the title; it creates the rule's own beside it and warns `carbon_black_report_name_shared`. Schema id unchanged. |
 | 1.0 | 2026-09-30 | Initial field contract from the Carbon Black configuration model, loader, and deployer. |

@@ -2,7 +2,7 @@
 code = "entities_missing"
 title = "The alert names nobody"
 why = "Without an entity, the platform cannot group the alert with others about the same user or machine, and the analyst starts with a search."
-how = "The platform's block has a field for entities (`sentinel.entities`, `microsoft_defender.entities`), and it is absent or empty. A platform joins this list when its spec gives its block such a field."
+how = "The platform's block has a field for entities (`sentinel.entities`, `microsoft_defender.entities`), and it is absent or empty, while the query's result holds a column that names a user, a host or an address. Without such a column there is nothing to map, and nothing is reported. The columns come from the lowered query, and their meaning from the list of fields of RFC 0044. A platform joins this list when its spec gives its block such a field."
 fix = "Map at least one user, host or address."
 ignore = "The alert is about a service, such as a failed backup job."
 replaces = { microsoft_defender = ["microsoft_defender_no_entities"] }
@@ -38,4 +38,6 @@ sentinel:
 corpus = "Azure/Azure-Sentinel"
 rules = 2567
 hits = 234
-note = "94 are high severity. A lookup: the field is empty or it is not."
+read = 20
+real = 13
+note = "94 are high severity. In the other seven the result held nobody to name, and the lint now leaves those alone."

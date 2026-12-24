@@ -45,10 +45,11 @@ DESIGN_HEADINGS = [
 ]
 HEADER_LINES = ["- **Status:**", "- **Issue:**", "- **Implementation:**"]
 # Pull-request staging became a required section with RFC 0041 (opentidehq/opentide#4229). The
-# platform RFCs accepted before it are grandfathered: their platforms gained the section in their
-# specs through RFC 0041, and their RFCs stay as provenance. Every later platform RFC carries it.
+# platform RFCs accepted before it are grandfathered by number: their platforms gained the section in
+# their specs through RFC 0041, and their RFCs stay as provenance. Every other platform RFC carries it,
+# including 0037 and 0038, which were numbered before RFC 0041 but written after it.
 STAGING = "pull-request staging"
-STAGING_FROM = 42
+STAGING_GRANDFATHERED = frozenset({21, 22, 27, 28, 29, 30, 31, 32, 33, 36})
 STAGING_WORDS = ["inflight id record", "retire-staging"]
 STATUSES = ["PREVIEW", "RELEASE", "UNIVERSAL", "DISABLEMENT", "DELETION", "INERT"]
 
@@ -92,7 +93,7 @@ def staging_problems(text: str) -> list[str]:
 def problems(path: Path) -> list[str]:
     text = path.read_text(encoding="utf-8")
     found: list[str] = []
-    if rfc_number(path) >= STAGING_FROM:
+    if rfc_number(path) not in STAGING_GRANDFATHERED:
         found.extend(staging_problems(text))
     for line in HEADER_LINES:
         if line not in text:
@@ -169,6 +170,14 @@ class PlatformRfcChecklistTests(unittest.TestCase):
             found = problems(new)
         self.assertIn("'inflight id record' under the pull-request staging heading", found)
         self.assertIn("'retire-staging' under the pull-request staging heading", found)
+
+    def test_only_the_listed_rfcs_are_grandfathered(self) -> None:
+        # A platform RFC numbered below 0041 but not accepted before it (0037, 0038) still needs the section.
+        complete = (RFCS / "0022-datadog-cloud-siem-platform.md").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as directory:
+            late = Path(directory) / "0037-late.md"
+            late.write_text(complete, encoding="utf-8")
+            self.assertIn(f"a ### or #### heading containing {STAGING!r}", problems(late))
 
     def test_a_pull_request_staging_section_passes(self) -> None:
         text = "### 9. Pull-request staging\n\nThe marker, the inflight id record, and retire-staging.\n"
