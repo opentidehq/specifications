@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## deployment-state 1.52, platform-datadog 1.10, platform-crowdstrike 1.10, platform-harfanglab 1.44
+
+- Erratum, [the end of a listing](specs/deployment-state.md#pull-request-staging) ([opentidehq/opentide#4792](https://github.com/opentidehq/opentide/issues/4792)): deploy counts each listed rule once by its id, against the largest total any page gave. Before, a rule deleted while Datadog, CrowdStrike or HarfangLab was being listed could hide another one, and deploy created that rule a second time. Such a lookup now fails with `<platform>_rule_lookup_failed`, and the next run settles it. On Datadog, a listed rule with no id, or with tags that are not a list, fails the lookup too. Nothing to do.
+
 ## platform-datadog 1.9
 
 - Erratum, [the update body](specs/platforms/datadog-1.0.md#deploy) ([opentidehq/opentide#4778](https://github.com/opentidehq/opentide/issues/4778)): an update clears the calculated fields of a rule that no longer has any, with or without a schedule. Before, they stayed on the tenant, and every deploy found the same difference. Nothing to do: the next deploy clears them.
