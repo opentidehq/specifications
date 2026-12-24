@@ -1,0 +1,30 @@
+# wiz_filter_operator: configurations.wiz.filters.actor.MFA.is
+name: Wiz Defend event rule block
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000381
+  schema: rule::1.0
+  version: 1
+  created: '2026-12-24'
+  modified: '2026-12-24'
+  tlp: clear
+  author: Detection Engineering
+description: 'Wiz Defend threat detection rule: the smallest block that deploys, an event
+
+  rule with one event name and no filter.
+
+  '
+severity: Medium
+response:
+  alert_severity: Medium
+configurations:
+  wiz:
+    schema: platform::wiz::1.0
+    status: PRODUCTION
+    cloud_providers:
+    - AWS
+    events:
+    - StopLogging
+    filters:
+      actor:
+        MFA:
+          is: false

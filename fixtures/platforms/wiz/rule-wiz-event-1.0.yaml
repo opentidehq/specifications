@@ -1,0 +1,43 @@
+name: AWS console sign-in without MFA from an unexpected country
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000380
+  schema: rule::1.0
+  version: 2
+  created: "2026-12-24"
+  modified: "2026-12-24"
+  tlp: clear
+  author: Detection Engineering
+description: |
+  A successful AWS console sign-in without multi-factor authentication, from
+  an address outside the countries the organisation works from.
+techniques:
+  - T1078.004
+response:
+  alert_severity: High
+configurations:
+  wiz:
+    schema: platform::wiz::1.0
+    enabled: true
+    name: AWS console sign-in without MFA from an unexpected country
+    status: PRODUCTION
+    tenants: [wiz-eu]
+    flags: []
+    contributors: [Detection Engineering]
+    kind: event
+    severity: HIGH
+    cloud_providers: [AWS]
+    origins: [AWS_CLOUDTRAIL]
+    events: [ConsoleLogin]
+    filters:
+      actor:
+        MFA:
+          equals: false
+        IPMetaCountryCode:
+          notEquals: [FR, DE, NL]
+      rawAuditLogRecordPath:
+        path: $.responseElements.ConsoleLogin
+        equals: [Success]
+    issues: true
+    findings: true
+    tags:
+      team: identity

@@ -2,11 +2,30 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
-## deployment-state 1.54, platform-carbon-black-cloud 1.16, platform-sysdig 1.37
+## deployment-state 1.55, platform-carbon-black-cloud 1.17, platform-sysdig 1.37
 
 - Erratum, Carbon Black Cloud ([opentidehq/opentide#4856](https://github.com/opentidehq/opentide/issues/4856)): the staging cleanup deletes every report that holds the rule's IOC alone. Before, a rename cut off halfway left two reports it could never delete ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md#pull-request-staging)).
 - Erratum, Sysdig ([opentidehq/opentide#4855](https://github.com/opentidehq/opentide/issues/4855)): a pull request that gives a rule its former name back takes it out of the policies the block does not name. Before, the rule went on running in a policy another open pull request had put it in ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#reconcile)).
+- Erratum, Sysdig ([opentidehq/opentide#4855](https://github.com/opentidehq/opentide/issues/4855), [opentidehq/opentide#4883](https://github.com/opentidehq/opentide/issues/4883)), while production has not written its state for a rule yet: a pull request that takes production's rule back goes on recording it, with its policies, and one that renames a rule to one it finds by its marker names neither as replaced, since either may be production's ([specs/deployment-state.md](specs/deployment-state.md#deploy-decisions)).
 - Erratum, Sysdig ([opentidehq/opentide#4836](https://github.com/opentidehq/opentide/issues/4836)): production takes its merged tuning again when its earlier job was stopped and another open pull request has renamed the tuning since. Before, it failed `sysdig_rule_name_taken` ([specs/deployment-state.md](specs/deployment-state.md#inflight-id-record)).
+
+## linting 1.1 (draft)
+
+- The lints of the drafts [RFC 0044](rfcs/0044-evasion-lints.md) and [RFC 0048](rfcs/0048-linting.md) were run on about 3,900 public KQL queries they had not seen, and samples of nearly every lint that had none were read. Seven codes left the [catalogue](lints/catalogue.toml) because fewer than half of their findings were worth acting on: `first_seen_key_broad`, `parent_process_only`, `privileged_account_excluded`, `missing_field_drops_event`, `letter_case_exact`, `filter_late`, and opentide's own `kql_where_not_first`. That share is now the bar for any new code. Nothing here is implemented yet, so nobody has to act.
+- The names copied from LOLBAS, GTFOBins and LOOBins are out of RFC 0044: they are GPL-3.0, and the RFC links to the projects instead.
+
+## platform-wiz 1.0 (draft)
+
+- New draft, [RFC 0038](rfcs/0038-wiz-defend-platform.md) ([#396](https://github.com/opentidehq/specifications/issues/396)): Wiz Defend threat detection rules as the platform `wiz` (`platform::wiz::1.0`), event rules written in Wiz's own filter tree and runtime sensor rules, with pull-request staging by the tag `opentide_uuid`. Nothing in it has been sent to a Wiz tenant yet, and nothing in opentide changes until the RFC is accepted.
+
+## platform-rapid7 0.1, language-leql 0.1 (drafts)
+
+- New draft specs ([RFC 0037](rfcs/0037-rapid7-siem-leql.md), [opentidehq/specifications#395](https://github.com/opentidehq/specifications/issues/395)): the platform `rapid7`, custom detection rules of Rapid7 SIEM ([specs/platforms/rapid7-1.0.md](specs/platforms/rapid7-1.0.md)), and the language LEQL ([specs/languages/leql-1.0.md](specs/languages/leql-1.0.md)), with fixtures and request goldens derived from Rapid7's OpenAPI. Not normative until the RFC is accepted. Nothing to do.
+- The platform-RFC check grandfathers the pull-request staging section by a list of RFC numbers instead of "below 0042", so the platform RFCs numbered before RFC 0041 but written after it (0037, 0038) need the section.
+
+## deployment-state 1.54, platform-carbon-black-cloud 1.16
+
+- Erratum, [Adoption](specs/deployment-state.md#adoption) ([opentidehq/opentide#4825](https://github.com/opentidehq/opentide/issues/4825)): a listed rule whose marker member, or the member that says which site or account it is in, has an unexpected type fails the lookup (`<platform>_rule_lookup_failed`). Before, it was read as someone else's rule, and deploy created a second copy. On Carbon Black Cloud the same holds for a report's title and IOCs, and for the watchlist's `report_ids` ([Deploy](specs/platforms/carbon-black-cloud-1.0.md#deploy)). Nothing to do.
 
 ## deployment-state 1.53, deployment 1.30, platform-sysdig 1.36
 

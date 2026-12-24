@@ -415,16 +415,6 @@ rfc = "0044"
 summary = "A program is recognised by its file name alone."
 
 [[lints]]
-code = "first_seen_key_broad"
-group = "evasion"
-check = "queries"
-level = "info"
-judged = "block"
-needs = ["mir"]
-rfc = "0044"
-summary = "A first-seen test is keyed on something a harmless event can use up."
-
-[[lints]]
 code = "one_event_needs_two_programs"
 group = "evasion"
 check = "queries"
@@ -433,16 +423,6 @@ judged = "block"
 needs = ["mir"]
 rfc = "0044"
 summary = "One event has to name two programs that start separately."
-
-[[lints]]
-code = "parent_process_only"
-group = "evasion"
-check = "queries"
-level = "info"
-judged = "block"
-needs = ["mir"]
-rfc = "0044"
-summary = "The rule rests on a parent process the starting process can set."
 
 [[lints]]
 code = "count_has_upper_bound"
@@ -455,45 +435,14 @@ rfc = "0044"
 summary = "Sending more events than an upper bound stops the alert."
 
 [[lints]]
-code = "privileged_account_excluded"
-group = "evasion"
-check = "queries"
-level = "info"
-judged = "block"
-needs = ["mir"]
-rfc = "0044"
-summary = "An exclusion removes accounts an attacker would want."
-
-[[lints]]
-code = "missing_field_drops_event"
-group = "evasion"
-check = "queries"
-level = "info"
-judged = "block"
-needs = ["mir"]
-rfc = "0044"
-summary = "An event without the field is dropped by a negated test."
-
-[[lints]]
 code = "eql_case_sensitive"
 group = "evasion"
 check = "queries"
-level = "warning"
+level = "info"
 judged = "block"
 needs = ["query"]
 rfc = "shipped"
 summary = "EQL: the comparison heeds letter case, and the form that ignores it may be meant."
-
-[[lints]]
-code = "letter_case_exact"
-group = "evasion"
-check = "queries"
-level = "info"
-judged = "block"
-needs = ["mir"]
-rfc = "0044"
-summary = "A comparison is case-sensitive on a value whose case the sender chooses."
-yields_to = ["eql_case_sensitive"]
 
 # --- performance ---
 
@@ -506,17 +455,6 @@ judged = "block"
 needs = ["mir"]
 rfc = "0048"
 summary = "The same part of the query is computed more than once."
-
-[[lints]]
-code = "filter_late"
-group = "performance"
-check = "queries"
-level = "advisory"
-judged = "block"
-needs = ["mir"]
-rfc = "0048"
-summary = "A filter comes after work it could have reduced."
-cases = [{ when = "the query is SPL", level = "info" }]
 
 [[lints]]
 code = "case_folded_compare"
@@ -537,16 +475,6 @@ judged = "block"
 needs = ["tenant"]
 rfc = "0048"
 summary = "The platform measured a run longer than the budget."
-
-[[lints]]
-code = "kql_where_not_first"
-group = "performance"
-check = "queries"
-level = "warning"
-judged = "block"
-needs = ["query"]
-rfc = "shipped"
-summary = "KQL: a filter comes after a more expensive operator."
 
 [[lints]]
 code = "kql_join_summarize_before_project"
@@ -738,9 +666,9 @@ group = "triage"
 check = "rules"
 level = "advisory"
 judged = "block"
-needs = ["rule"]
+needs = ["rule", "mir"]
 rfc = "0048"
-summary = "The alert names no user, host or address."
+summary = "The alert names no user, host or address, and the query returns one."
 
 [[lints]]
 code = "false_positives_empty"
