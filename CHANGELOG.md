@@ -2,9 +2,14 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
-## deployment-state 1.51, platform-datadog 1.9, platform-crowdstrike 1.10, platform-harfanglab 1.44
+## deployment-state 1.52, platform-datadog 1.9, platform-crowdstrike 1.10, platform-harfanglab 1.44
 
 - Erratum, [the end of a listing](specs/deployment-state.md#pull-request-staging) ([opentidehq/opentide#4792](https://github.com/opentidehq/opentide/issues/4792)): deploy counts each listed rule once by its id, against the largest total any page gave. Before, a rule deleted while Datadog, CrowdStrike or HarfangLab was being listed could hide another one, and deploy created that rule a second time. Such a lookup now fails with `<platform>_rule_lookup_failed`, and the next run settles it. On Datadog, a listed rule with no id, or with tags that are not a list, fails the lookup too. Nothing to do.
+
+## deployment-state 1.51, deployment 1.29, platform-carbon-black-cloud 1.15
+
+- Errata ([opentidehq/opentide#4750](https://github.com/opentidehq/opentide/issues/4750), [opentidehq/opentide#4751](https://github.com/opentidehq/opentide/issues/4751), [opentidehq/opentide#4752](https://github.com/opentidehq/opentide/issues/4752), [opentidehq/opentide#4763](https://github.com/opentidehq/opentide/issues/4763)): when production created a rule and its state has not reached the default branch yet, a pull request on the same tenant, and its staging cleanup, keep that rule. The target branch says whose it is, also under the status `[promotion]` moves the rule to. Before, a cleanup, a Sysdig rename, a removed CrowdStrike stop bound, a removal or `--prune` could delete production's rule ([specs/deployment-state.md](specs/deployment-state.md#deploy-decisions)).
+- Errata ([opentidehq/opentide#4748](https://github.com/opentidehq/opentide/issues/4748), [opentidehq/opentide#4749](https://github.com/opentidehq/opentide/issues/4749)): on a tenant that is production's, a pull request that renames or disables a Carbon Black Cloud rule leaves production's report; the production run after the merge renames or deletes it ([specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md#pull-request-staging)).
 
 ## platform-harfanglab 1.43
 
