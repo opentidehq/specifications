@@ -300,6 +300,11 @@ user. It is not in the system's temporary folder, because many rules look at pro
 - Before the first command, opentide writes into the folder on the main machine the unit's id, each procedure's
   UUID, its `{{run}}` and its cleanup. On the other machines it writes the id and the name of the main machine.
   When a folder cannot be written, nothing is sent.
+- **How a command is sent.** opentide MUST pass it to the shell through standard input, never as an argument. The machine
+  logs a shell's arguments, so a rule that searches for text would match opentide instead of the attack.
+- **A reset waits for the logs.** It destroys what has not left the machine yet. opentide MUST send a marker
+  ([section 5](#5-when-the-query-runs)) and wait for it, for `wait` at most, before it resets a machine that was attacked. When the marker
+  does not arrive, the unit's results are "Cannot check", never "Missed", "Trace not seen" or "No logs".
 - After a cleanup or reset that succeeded, the folders are deleted. A folder that remains is a debt of the
   machine ([section 10.1](#101-the-gate-gaters)), and needs no record elsewhere.
 - **When the job is killed**, the next run finds the folder and pays first: it runs the cleanup from there, on
@@ -327,7 +332,8 @@ wants a fresh machine sets `reset`.
 #### Before the first attack
 
 opentide MUST check each machine: it answers, the host key matches, the lock is free or taken over, every debt is paid, and its
-range exclusion is deployed. It reads the machine's clock and keeps the difference from the runner's. It then
+range exclusion is deployed. It reads the machine's clock over a connection that is already open, since opening one can take seconds, and
+keeps the difference from the runner's. It reads the clock again after a reset, which can move it. It then
 makes the quiet run ([section 6](#6-which-matches-count)).
 
 **Dead logs.** opentide runs the check of RFC 0047 itself, in the same run, for the datasets that the claiming
@@ -460,8 +466,9 @@ Where there is no time of arrival, the report MUST say that this was not checked
 A query reads all of a tenant's data. A match counts only when both hold:
 
 1. **It belongs to the attack's minutes.** They run from the start of the procedure's first step to the start of
-   the unit's next procedure, or of the first cleanup. They are times of the test machine, widened at both ends
-   by the difference between its clock and the runner's.
+   the unit's next procedure, or of the first cleanup. Each machine
+   writes by its own clock, so opentide converts the minutes to the time of every machine that the unit touches, also
+   for the traces. For a match that may come from any of them, the minutes cover all of these times.
    - A match with the time of its event counts when that time lies in the minutes.
    - Any other match, such as a count per hour, counts when the same query over only the records of those minutes
      also returns a match with the same tie. Where a query cannot be limited to them, the match is untied.
@@ -519,7 +526,7 @@ One result for each procedure, rule and tenant. The table says what each means, 
 |-----:|------|------|
 | `0` | | None of the below. What was left out and is not overdue does not count |
 | `1` | `simulation_failed` | At least one `missed`, `excluded`, `too_late` or `trace_not_seen`, also when another rule caught the procedure: a rule that claims it and misses it makes a false claim |
-| `1` | `simulation_incomplete` | No failure, but a `not_proven`, `no_logs`, `unclear`, `did_not_run` or `cannot_check`, or an overdue procedure |
+| `1` | `simulation_incomplete` | No failure, but a `not_proven`, `no_logs`, `unclear`, `did_not_run` or `cannot_check`, an overdue procedure, or a machine that still owes a cleanup |
 | `2` | `usage_*` and configuration codes | The run could not start |
 
 Five things MUST NOT change the exit code, because they would be the same every night: `not_covered`,
@@ -943,10 +950,11 @@ case, so an implementation has no freedom left. It follows, and is proved:
 of four classes by the lists of [section 7](#7-results), and `known` marks its two standing reasons:
 
 ```rust
-fn outcome(r: &Vec<Said>, overdue: bool) -> (o: Outcome)
+/// `owes`: a machine still owes a cleanup when the run ends.
+fn outcome(r: &Vec<Said>, overdue: bool, owes: bool) -> (o: Outcome)
     ensures
         o == Outcome::Failed <==> holds(r@, Class::Failure),
-        o == Outcome::Passed <==> !holds(r@, Class::Failure) && !holds(r@, Class::Gap) && !overdue;
+        o == Outcome::Passed <==> !holds(r@, Class::Failure) && !holds(r@, Class::Gap) && !overdue && !owes;
 ```
 
 #### 10.4 The night's plan (`night.rs`)
@@ -1168,7 +1176,11 @@ alerts. Exclusions 1.0 is not in a release yet, and is needed before the first r
 2. **The record.** Whether the nightly job may commit its record, or must open a pull request as RFC 0047
    lets a team choose. Position: commit. The record holds no judgement that needs a review.
 3. **Windows and cloud logs.** What they call a machine, how late they arrive, and whether markers keep their
-   order there. Position: the lab trial decides, and section 5 changes with it.
+   order there. Position: the lab trial decides, and section 5 changes with it. [A first trial](https://github.com/opentidehq/opentide/pull/4765)
+   covers Linux and Elastic only: its results agreed with the alerts that the same rules raised.
+4. **Accepting one rule.** In that trial, one rule that maps no host kept every machine out under `avoid`, and the only
+   way round was to accept every such alert on a machine. Position: let `simulation.toml` also accept a single rule by
+   its UUID, and keep `avoid` as the default.
 4. **Kinds in `seen_as`.** Whether telling a host from an account by its form is enough. Position: yes, with
    an explicit table by kind if the trial finds a name that is read wrongly.
 5. **The limits** `2m` and `30m`. Position: first guesses, to be set after the trial.
