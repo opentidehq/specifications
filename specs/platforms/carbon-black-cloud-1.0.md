@@ -25,7 +25,7 @@ Shared fields are defined in [platforms](index.md#shared-platform-block).
 - Registry load MUST accept `organization` as an alias of `organizations`.
 - Deploy MUST collapse newlines in `query` to spaces.
 - The report a deploy writes MUST be titled with the rule's trimmed `name` and MUST hold exactly one IOC: `{"id": <metadata.uuid>, "match_type": "query", "values": [<query>]}`. An update replaces the report's `iocs_v2`, `description`, `tags`, and `severity`; it never merges them with what the tenant holds.
-- A report is the rule's only when it is titled with the rule's trimmed `name` and holds an IOC whose id is the rule's `metadata.uuid`. Deploy MUST NOT write or delete a report that has the title without that IOC (see [Reports of the same title](#reports-of-the-same-title)).
+- A report is the rule's only when it is titled with the rule's trimmed `name` and holds an IOC whose id is the rule's `metadata.uuid`, compared without case (opentide 0.28 and earlier wrote the uuid as the rule file spells it). Deploy MUST NOT write or delete a report that has the title without that IOC (see [Reports of the same title](#reports-of-the-same-title)).
 - Deploy MUST take the rule's IOC out of every other report of the watchlist that holds it (see [Reports shared before 1.4](#reports-shared-before-14)).
 - When the watchlist refuses a report the deploy just created, deploy MUST delete that report, best effort, and fail the rule. If the delete fails too, the failure MUST name the report's id.
 - Deploy MUST refuse to create a report on a watchlist that does not already exist.
@@ -141,13 +141,13 @@ The create is a `POST .../reports`, then a `PUT .../watchlists/{id}` that adds t
 
 #### Reports of the same title
 
-A title proves nothing: a person can give a report of their own a rule's `name`. A report titled with the rule's `name` that holds no IOC whose id is the rule's `metadata.uuid`, one with no IOC at all included, is not the rule's:
+A title proves nothing: a person can give a report of their own a rule's `name`. A report titled with the rule's `name` that holds no IOC whose id is the rule's `metadata.uuid`, one with no IOC at all included, is not the rule's. It is a person's, another rule's, or this rule's from before its `metadata.uuid` changed, and nothing on the tenant tells which:
 
 - a write leaves it and creates the rule's own report beside it, as when the watchlist holds none;
 - a `DISABLEMENT` or `DELETION` leaves it;
-- [drift](../drift.md) does not compare the rule with it: a rule expected present is `missing`.
+- [drift](../drift.md) does not compare the rule with it: a rule expected present is `missing`. A report of the title whose `iocs_v2` does not read as a list is `unreadable` when the watchlist holds no report of the rule.
 
-A deploy that creates a report beside one, or finds only such a report to delete, warns `carbon_black_report_name_shared`, naming the title and the other report's id. Later deploys, which find the rule's own report, do not repeat it. When several reports are the rule's, the last one the watchlist lists is its own, and the others are [cleaned](#reports-shared-before-14).
+A deploy that creates a report beside one, or finds only such a report to delete, warns `carbon_black_report_name_shared`, naming the title and the other report's id. Later deploys that find the rule's own report do not repeat it. When several reports are the rule's, the last one the watchlist lists is its own, and the others are [cleaned](#reports-shared-before-14).
 
 Not verified on a live console: that a watchlist accepts two reports of one title, and whether an edit of a report in the console keeps its IOCs' ids. If it does not, the next deploy creates the rule's report again beside the edited one, with the warning.
 
