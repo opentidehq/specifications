@@ -1,5 +1,5 @@
 {
-  "about": "a row of a reference has the columns the node names and no other; one the table lacks is missing",
+  "about": "a row of a reference has every column of its table, also one that \"columns\" does not name; one the table lacks is missing",
   "module": {
     "mir": "1.0",
     "language": "test",
@@ -64,6 +64,8 @@
           "columns": {
             "ip": "1",
             "owner": "ann",
+            "site": "x",
+            "other": "x",
             "has_owner": true
           }
         },
@@ -71,6 +73,8 @@
           "events": [],
           "columns": {
             "ip": "2",
+            "site": "y",
+            "other": "y",
             "has_owner": false
           }
         }

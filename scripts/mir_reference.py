@@ -1061,8 +1061,7 @@ class Run:
     def node_reference(self, node: dict, _: Scope | None) -> list[Tuple]:
         if node["name"] not in self.references:
             raise NoAnswer(f"reference table {node['name']!r}")
-        rows = [there(row) for row in self.references[node["name"]]]
-        return [({c: row[c] for c in node["columns"] if c in row}, frozenset()) for row in rows]
+        return [(there(row), frozenset()) for row in self.references[node["name"]]]
 
     def node_values(self, node: dict, outer: Scope | None) -> list[Tuple]:
         scope = outer or Scope({})
