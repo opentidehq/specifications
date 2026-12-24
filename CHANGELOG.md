@@ -16,9 +16,22 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 - [Frequencies](specs/platforms/splunk-1.0.md#frequencies) ([opentidehq/opentide#4689](https://github.com/opentidehq/opentide/issues/4689)): `splunk_frequency` refuses a `frequency` Splunk refuses (`90m`, `30h`, `31d`), and `splunk_frequency_uneven` warns about one that does not run every `frequency` (`45m`, `5h`, `7d`).
 - `splunk_real_time_bounds` warns about a `Real Time` block whose `earliest` or `latest` is not a real-time one: it never runs.
 
-## validation 1.57
+## validation 1.58
 
 - The constraint code `splunk_frequency` and the advisories `splunk_frequency_uneven` and `splunk_real_time_bounds` of platform-splunk 1.15.
+
+## platform-splunk 2.5, backtest 1.16
+
+Rules in the `platform::splunk::2.0` format ran on Splunk 9.4.18 and 10.9.0.3 ([opentidehq/opentide#4540](https://github.com/opentidehq/opentide/issues/4540)). No release implements 2.0 yet, so nobody has to change a rule.
+
+- Errata: what the spec had wrong. The **subject of a mail** was stored and never used. A scheduled block with actions and **no `trigger.when`** ran them on every run, results or not, and is now refused (`splunk_trigger_missing`). A per-result throttle needs fields (`splunk_throttle_fields_missing`). `summary_index` changes the schedule by itself (`splunk_continuous_forced`), and `rss` does nothing for a name with a space (`splunk_rss_name`). Month and day names, days that never come, and a latest before its earliest are refused, as Splunk does.
+- Errata: a rule whose saved search **another account created** is still the rule's, so a new deploy token no longer ends in `splunk_identity_conflict` ([finding the saved search](specs/platforms/splunk-2.0.md#finding-the-saved-search)).
+- New: `schedule.index_earliest` and `schedule.index_latest`; a percentage as the threshold of `drops by` and `rises by`; `notable._entities`, the entity of a finding, and a `risk_message` for each risk object, from Splunk's published content schema ([structured parameters](specs/platforms/splunk-2.0.md#structured-parameters)); how [tokens](specs/platforms/splunk-2.0.md#tokens) are filled, and nine advisories.
+- A backtest of a block with an index time window reads inside both windows ([specs/backtest.md](specs/backtest.md)).
+
+## validation 1.57
+
+- [Fixture checker](specs/validation.md): it applies `splunk_trigger_missing`, `splunk_throttle_fields_missing`, `splunk_continuous_forced` and `splunk_rss_name` to a `platform::splunk::2.0` block, with four invalid fixtures ([opentidehq/opentide#4540](https://github.com/opentidehq/opentide/issues/4540)).
 
 ## versioning 1.5
 
@@ -64,6 +77,11 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 - Which texts are times, addresses and networks is now stated: no leap second, at most nine digits of a second, no IPv6 zone, one canonical form for an address. A constant that is none is refused.
 - Errata, found by proving what an alert depends on: what the **alert's own terms** do when they fail. One that fails in `consumes`, `dedup`, `suppression` or `cap` fails the run. One that fails in `payload` is `missing`, because what an alert shows does not decide whether it is raised, which is what `decides` promises; the reference script failed the run there. One that `on_failure: drop` stops is `missing` and the alert stays, because there is no row to drop. A later run compares with what an earlier alert's terms gave then, so a key that holds the day of the run tells two days apart. Three fixtures hold what one run can show.
 - Errata: how a **`real` reads as text**. The MIR spec said the shortest decimal form, but not where an exponent starts, and the reference script followed Python (`1e+16`, `1e-05`). It is now the canonical form's writing without a trailing `.0`, and a zero is `0` whatever its sign. One fixture.
+
+## deployment 1.27
+
+- Erratum ([opentidehq/opentide#4719](https://github.com/opentidehq/opentide/issues/4719)): `--prune` also retires a rule on the tenants its file no longer selects, and sends again the delete of a deleted file whose status was `DELETION`. A rule whose file a sparse checkout leaves out is not a deleted one ([opentidehq/opentide#4729](https://github.com/opentidehq/opentide/issues/4729)) ([specs/deployment.md](specs/deployment.md#tenants-a-rule-file-no-longer-selects)).
+- Erratum ([opentidehq/opentide#4728](https://github.com/opentidehq/opentide/issues/4728)): a rule file moved to where deploy does not read it is not a deleted one ([specs/deployment.md](specs/deployment.md#retiring-deleted-rules)).
 
 ## platform-harfanglab 1.41, drift 1.24
 
