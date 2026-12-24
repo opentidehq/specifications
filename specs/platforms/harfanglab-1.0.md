@@ -637,7 +637,7 @@ What the answer means:
 **A tenant that ignores `dry_run`.** Only version 6.3.25 is recorded, and a tenant that does not know the member would store the rule. An implementation MUST find that out on the first rule, not trust the version:
 
 1. Until a tenant has shown that it honours `dry_run`, a check first reads `GET SigmaRule/{check id}/`. A `404` with a string `detail` means it is free. A `200` with a JSON object means an earlier check was stored there. Any other answer leaves the rule unverified. The `POST` is sent only when the id is free.
-2. After the `POST`, unless it was answered with a `4xx`, the check reads the same address again, also when no answer came. The tenant has shown that it honours `dry_run` once a rule was accepted and this read answers `404` with a string `detail`. Its later rules then need the `POST` alone.
+2. After the `POST`, whatever it was answered but `401` or `403`, and also when no answer came, the check reads the same address again. A refusal is read back too: it may be the answer to a repeated request whose first copy was stored. The tenant has shown that it honours `dry_run` once a rule was accepted and this read answers `404` with a string `detail`. Its later rules then need the `POST` alone.
 3. When either read finds the rule, the run MUST fail and stop checking, with a message that names the tenant and the check id and says to delete that rule. The tenant kept a disabled copy of the rule under an id nothing else uses. The implementation MUST NOT delete it.
 4. When the second read answers anything else, or nothing, the implementation MUST send that tenant no further `POST` in the run. The rule and the tenant's remaining rules are unverified, unless the `POST` refused the rule.
 

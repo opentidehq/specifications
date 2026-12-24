@@ -288,8 +288,6 @@ def check_first_rule(answers: list[dict[str, Any] | None]) -> dict[str, Any]:
     verdict, reason = _judge(sent)
     if verdict == "tenant_refused":
         return out(verdict, more=False)
-    if sent is not None and 400 <= sent["status"] < 500:
-        return out(verdict, reason)
     after = next(asked)
     if held(after):
         return out("stored", more=False)
