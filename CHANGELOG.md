@@ -49,7 +49,7 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 
 ## deployment 1.27
 
-- Erratum ([opentidehq/opentide#4719](https://github.com/opentidehq/opentide/issues/4719)): `--prune` also retires a rule on the tenants its file no longer selects, and sends again the delete of a deleted file whose status was `DELETION` ([specs/deployment.md](specs/deployment.md#tenants-a-rule-file-no-longer-selects)).
+- Erratum ([opentidehq/opentide#4719](https://github.com/opentidehq/opentide/issues/4719)): `--prune` also retires a rule on the tenants its file no longer selects, and sends again the delete of a deleted file whose status was `DELETION`. A rule whose file a sparse checkout leaves out is not a deleted one ([opentidehq/opentide#4729](https://github.com/opentidehq/opentide/issues/4729)) ([specs/deployment.md](specs/deployment.md#tenants-a-rule-file-no-longer-selects)).
 - Erratum ([opentidehq/opentide#4728](https://github.com/opentidehq/opentide/issues/4728)): a rule file moved to where deploy does not read it is not a deleted one ([specs/deployment.md](specs/deployment.md#retiring-deleted-rules)).
 
 ## platform-harfanglab 1.41, drift 1.24
