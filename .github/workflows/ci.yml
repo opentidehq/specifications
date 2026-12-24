@@ -53,3 +53,50 @@ jobs:
 
       - name: Tag this state of main
         run: python3 scripts/tag_release.py --push
+
+  # opentidehq/opentide bundles the vocabularies and the schema pins, and holds its models to the
+  # platform specs. This starts its specifications.yml, which opens or updates one pull request
+  # there. After `tag`: opentide records the tag of the state it takes.
+  opentide:
+    name: opentide
+    needs: tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HAS_APP: ${{ secrets.GH_APP_ID != '' && secrets.GH_APP_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Since the commit opentide recorded, not since the last push: a start that failed is made
+      # up for by the next merge.
+      - name: Has what opentide reads changed?
+        id: read
+        run: |
+          set -euo pipefail
+          recorded="$(curl -fsSL --retry 3 https://raw.githubusercontent.com/opentidehq/opentide/development/data/specifications.lock.json | jq -er .specifications_git_sha)"
+          if git diff --quiet "$recorded" HEAD -- vocabularies schemas/pins specs/platforms; then
+            echo "Nothing since $recorded."
+          elif [ "$HAS_APP" != true ]; then
+            echo "::warning title=opentide was not told::Add the secrets GH_APP_ID and GH_APP_KEY to this repository, or run opentide's workflow Specifications by hand."
+          else
+            echo "start=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Generate GitHub App token
+        id: app
+        if: steps.read.outputs.start == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.GH_APP_ID }}
+          private-key: ${{ secrets.GH_APP_KEY }}
+          owner: opentidehq
+          repositories: opentide
+          permission-contents: write
+
+      - name: Start opentide's sync
+        if: steps.read.outputs.start == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: gh api repos/opentidehq/opentide/dispatches -f event_type=specifications-changed
