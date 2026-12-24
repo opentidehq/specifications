@@ -1,0 +1,35 @@
+{
+  "about": "SQL's wildcard for any run",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "filter",
+        "input": {
+          "node": "source",
+          "name": "events"
+        },
+        "where": {
+          "test": {
+            "field": "cmd"
+          },
+          "op": "glob",
+          "values": [
+            {
+              "const": "%"
+            }
+          ],
+          "case": "simple",
+          "missing": false,
+          "wildcards": "%_"
+        }
+      }
+    },
+    "alert": null
+  },
+  "expect": [
+    "test_always_true"
+  ]
+}

@@ -58,6 +58,7 @@ CODES = {
     "splunk_macro_name_taken", "splunk_macro_unconfirmed", "splunk_macro_failed", "splunk_macro_changed",
     "splunk_macro_overwritten", "splunk_macro_recreated", "splunk_macro_retirable", "splunk_macro_retire_skipped",
     "splunk_macro_unverified", "splunk_macro_in_use", "splunk_macro_managed", "splunk_snapshot_drift",
+    "splunk_macro_adopted", "splunk_macro_lookup_failed",
 }
 CODE = re.compile(r"`(splunk_macro_[a-z_]+|splunk_snapshot_drift)`")
 
@@ -436,7 +437,7 @@ def update_body(entry: dict[str, Any]) -> dict[str, str]:
 class SpecTests(unittest.TestCase):
     def test_frontmatter_and_sections(self) -> None:
         text = _read(SPEC)
-        for line in ("spec: splunk-macros", 'version: "1.0"', "schema_id: splunk.macros::1.0", "status: normative", "supersedes: null"):
+        for line in ("spec: splunk-macros", 'version: "1.4"', "schema_id: splunk.macros::1.0", "status: normative", "supersedes: null"):
             self.assertIn(line, text)
         self.assertEqual(re.findall(r"^## (.+)$", text, flags=re.MULTILINE), SECTIONS)
 

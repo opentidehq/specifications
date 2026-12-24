@@ -1,0 +1,1 @@
+query: Events  # opentide:allow kql_where_not_first -- the lookup is tiny

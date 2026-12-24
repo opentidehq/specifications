@@ -1,0 +1,25 @@
+{
+  "about": "a built-in delay pays for late events, never for a short window: four of five minutes are never read",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "source",
+        "name": "events"
+      }
+    },
+    "alert": {
+      "schedule": {
+        "every": "5m",
+        "lookback": "1m",
+        "delay": "1h"
+      },
+      "unit": "run"
+    }
+  },
+  "expect": [
+    "schedule_gap"
+  ]
+}

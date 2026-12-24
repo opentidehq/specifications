@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   validate:
@@ -23,3 +27,29 @@ jobs:
 
       - name: Unit tests
         run: python -m unittest discover -s scripts -p 'test_*.py' -v
+
+  # Names the state of main an implementation can pin (GOVERNANCE.md, "Tags").
+  # Here rather than in a workflow of its own, so that only a state that passed
+  # `validate` is tagged. A run by hand on main tags what a failed run left out.
+  tag:
+    name: tag
+    needs: validate
+    if: >-
+      github.repository == 'opentidehq/specifications' &&
+      github.event_name != 'pull_request' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: spec-tag
+      cancel-in-progress: false
+    steps:
+      # The whole history: the rule reads the earlier tags.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Tag this state of main
+        run: python3 scripts/tag_release.py --push

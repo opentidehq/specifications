@@ -1,6 +1,6 @@
 ---
 spec: platform-sentinel
-version: "1.5"
+version: "1.8"
 schema_id: platform::sentinel::1.0
 status: normative
 supersedes: null
@@ -39,12 +39,12 @@ Shared fields (`enabled`, `name`, `schema`, `status`, `flags`, `tenants`, `contr
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `query` | string | yes | — | KQL. Multiline. Compiled with matching `exclusions` before deploy. |
+| `query` | string | yes | — | KQL. Multiline. Compiled with the applicable [exclusions](#exclusions) before deploy. |
 | `scheduling` | [SentinelScheduling](#scheduling-sentinelscheduling) | yes | — | Run cadence, or NRT. |
 | `alert` | [SentinelAlert](#alert-sentinelalert) | yes | — | Alert and incident presentation. |
 | `grouping` | [SentinelGrouping](#grouping-sentinelgrouping) | optional | null | Event grouping and incident grouping. Required at deploy. |
 | `entities` | list[[SentinelEntityMapping](#entities-sentinelentitymapping)] | optional | null | Entity mappings from result columns. |
-| `exclusions` | list[[SentinelExclusion](#exclusions-sentinelexclusion)] | optional | null | Per-tenant KQL fragments appended to `query`. |
+| `exclusions` | list[[entry](../exclusions.md#the-entry)] | optional | null | What is expected and not alerted on ([Exclusions](#exclusions)). |
 | `template` | [SentinelTemplate](#template-sentineltemplate) | optional | null | Analytics-rule template this rule was built from. |
 | `trigger` | [SentinelTrigger](#trigger-sentineltrigger) | optional | null | Result threshold. Ignored when `scheduling.nrt` is true. |
 
@@ -119,16 +119,17 @@ Deploy sends `frequency` as Sentinel `queryFrequency` and `lookback` as `queryPe
 | `identifier` | string | yes | Entity identifier (`Name`, `Address`, …). |
 | `column` | string | yes | Result column. |
 
-### `exclusions[]` (SentinelExclusion)
+### Exclusions
 
-Applied at deploy for the target tenant. An exclusion with no `tenant`, or with `tenant` equal to the target, is included. Others are skipped.
+The entry, the file, the dates and the codes are in [exclusions](../exclusions.md). This section is what the platform adds.
 
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `query` | string | yes | — | KQL fragment appended after the base query. The key is required. An empty string is accepted (this field is not the non-blank rule `query`). |
-| `reason` | string | yes | — | Why the exclusion exists. Not sent to Sentinel. |
-| `tenant` | string | optional | null | Limit the exclusion to one tenant name. |
-| `let` | map[string, scalar] | optional | null | KQL `let` bindings prepended to the query. Values may be string, number, or boolean. Other types are skipped. The last definition of a name wins. |
+- **Mode:** inline.
+- **Target:** KQL, after `query`: one `| where not((E1) or (E2))`.
+- **Operators:** all five. `=~`, `in~`, `contains`, `startswith` and `endswith` ignore case in KQL.
+- **`raw`:** stages that keep rows (`| where …`), with `let`. The form before this version (`query`, `tenant`) is `exclusion_invalid`: see [Upgrade](../exclusions.md#upgrade).
+- **Missing fields:** a missing string is empty and matches no condition. A number or an address can be null, and `not(null)` is null, which `where` drops: the comparison is in `coalesce(…, false)`, so the row stays. `ipv4_is_in_any_range` returns null for text that is not an IPv4 address. Sources: Microsoft Learn, [null values](https://learn.microsoft.com/en-us/kusto/query/scalar-data-types/null-values) and [ipv4_is_in_any_range()](https://learn.microsoft.com/en-us/kusto/query/ipv4-is-in-any-range-function).
+- **Fields:** a column of the query's result. `a.b` reads a property of a dynamic column, compared as text through `tostring()`.
+- **Goldens:** [sentinel.yaml](../../fixtures/exclusions/compiled/sentinel.yaml).
 
 ### `template` (SentinelTemplate)
 
@@ -193,6 +194,22 @@ The Sent column is the duration. An implementation MAY zero-pad the time fields 
 ARM's answer for a rule the workspace does not hold is a `404` whose `error.code` is `ResourceNotFound` or `NotFound` and whose `error.message` contains `not found` and the rule id as a token of its own, `'<id>'` or `/<id>'` (ARM's `The Resource '…/alertRules/<id>' under resource group '<group>' was not found.`, Sentinel's `Alert rule with id '<id>' was not found.`), each compared without regard to case. Any other `404` is the route's: a parent's code (`ResourceGroupNotFound`, `SubscriptionNotFound`, `ParentResourceNotFound`, `WorkspaceNotFound`), a body that is not an ARM error, a message that names another resource or none, or one that only quotes the request's path. Those words under another status are not a missing rule either. A `DELETION` and the [drift read-back](#drift-read-back) read the same signal.
 
 The rule display name is the Tide rule `name`. The description is the Tide rule `description`. Severity prefers `alert.severity`, then `response.alert_severity`.
+
+### Pull-request staging
+
+A pull or merge request deploys to a staging tenant like any run. Sentinel needs no lookup and no adoption: the address of the rule is derived from the rule, the analytics rule id, `metadata.uuid` in lower case, which deploy already sends in the `PUT` path and the `GET` before it ([Deploy](#deploy)). A rerun, or a second open change that deploys the same rule to the tenant, therefore addresses the same remote rule and never creates a second one. Deploy MUST NOT list the tenant's rules to find a rule it created earlier. The [deploy decisions](../deployment-state.md#deploy-decisions) that need a marker lookup (adoption, row 3b) do not apply: there is no binding that can go stale.
+
+**The inflight id record.** A pull or merge request run that created or updated the rule on a tenant records the derived address, the analytics rule id (the lower-case `metadata.uuid`), in `.opentide/inflight/deployment/<uuid>.json` under `platforms.sentinel.<tenant>`, and under `changes.sentinel.<tenant>` the change that holds it ([inflight id record](../deployment-state.md#inflight-id-record)). It does so, so that `opentide deploy retire-staging` can remove the staging copy of a change that closed, under this rule: on a tenant that only a `PREVIEW` run reaches, the address is always recorded, because the record is that tenant's state; on a tenant that accepts `RELEASE`, it is recorded only when production does not deploy that address there (a new rule, or a renamed address until the change merges). A run with no change metadata, and a dry run, write no record. The platform keeps no shard binding, so the record is never read to find the rule: it is read only by retire.
+
+**Retiring a closed pull request.** `retire-staging` removes the closed (unmerged) change from every list that names it. When no open change and no merged change holds the binding, the rule is deleted on the tenant, whether or not the default branch holds it, after the ownership check below, and never when a shard, or another record's binding or `displaced` or `duplicates` entry, binds the address; the binding is then removed. On a tenant that accepts `RELEASE`, retire also never deletes an address the fetched default-branch tip would deploy there (a rule on the tip that targets this platform and tenant with the same address). A failed ownership check leaves, it never fails: when a shard or another record binds the address, when the platform's own check below fails, or when the tip would deploy the address, retire leaves the rule, removes this record's binding, and logs `staging_retired` as left. `staging_retire_failed` is only for a delete the vendor refused or an answer retire cannot read. Limitation: unmerged content left on a tenant that deploys by both strategies is overwritten at that rule's next production deploy, as on any both-strategies tenant today. A binding that still lists a merged change is kept ([deployment state](../deployment-state.md#closed-without-merging)); on a tenant that accepts `RELEASE` the production fold removes it, because production deploys that address. A binding still held by another open or merged change deletes nothing. Retire never writes a shard. The scheduled run is a sweep over every record: it also retires a `PREVIEW`-only tenant's binding whose rule the default branch tip no longer holds, or no longer targets at that platform or tenant, and that no open change lists. For a binding that qualifies, per tenant:
+
+1. `GET https://management.azure.com/subscriptions/<subscription>/resourceGroups/<group>/providers/Microsoft.OperationalInsights/workspaces/<workspace>/providers/Microsoft.SecurityInsights/alertRules/<id>?api-version=2025-10-01-preview`, the read a `DELETION` makes first, because ARM answers the `DELETE` of a rule the workspace does not hold with `204`.
+2. ARM's [not-found](#not-found) for the rule: nothing is sent and the rule counts as deleted. A `2xx` read must be that rule: a JSON object with a string `kind`, whose `name` (the ARM resource name, which is the rule id), when it is answered, equals the recorded id exactly. Any other `2xx`, or one that does not read, is `staging_retire_failed` (error, exit 1): nothing is deleted and the binding is kept. A `2xx` that is that rule goes to the ownership check. Any other read failure (including any other `404`) is `staging_retire_failed` (error, exit 1) and keeps the binding, with the closed change in its list, so the next run retries ([deployment state](../deployment-state.md#closed-without-merging)).
+3. When the check passes, `DELETE` on the same URL. A `200` or `204` is deleted; an ARM not-found answer to the `DELETE` counts as deleted too. Any other answer is `staging_retire_failed` (error, exit 1) and keeps the binding, with the closed change in its list, so the next run retries ([deployment state](../deployment-state.md#closed-without-merging)).
+
+**Ownership before delete.** Retire MUST NOT delete a rule it cannot prove opentide wrote. The Sentinel rule carries no opentide marker: deploy writes the rule `name` as the display name and the rule `description` as the description, and nothing else that names opentide, so no field can be matched as a marker. The id is not namespaced either: it is the bare uuid. The strongest check this spec supports is: the id comes from a record binding that only an opentide run wrote, the id equals the record's `object_uuid`, and the read in step 1 answers a rule of `kind` `Scheduled` or `NRT`, the only kinds deploy writes. A rule that answers another `kind`, or an id that differs from the record's `object_uuid`, is never deleted: retire leaves the rule, removes this record's binding, and logs `staging_retired` as left, with a message that the object was not proven opentide's. This is weaker than a marker and it is stated as such. One hole remains: a rule left orphaned on the tenant by a `--no-prune` pipeline and re-added by a pull request that then closes unmerged could be deleted, because Sentinel carries no marker beyond the id; a fixed last line of the description, as Splunk has, is the way to a real marker and is open.
+
+**Not verified.** Against ARM's reference and not a recording: the `kind` values `Scheduled` and `NRT` as the read answers them, that the `DELETE` path is the `GET` path (as the `PUT` is), the `200` or `204` the `DELETE` answers, and what a workspace that is missing or not onboarded answers (the open point of [Not found](#not-found)). No live workspace has been run through a retire.
 
 ### Drift read-back
 
@@ -280,3 +297,6 @@ Fixture: [fixtures/platforms/sentinel.yaml](../../fixtures/platforms/sentinel.ya
 | 1.3 | 2026-11-23 | [ATT&CK techniques](#attck-techniques): `alert.techniques` and `alert.tactics` are sent when set, and the rule's objective's techniques otherwise; they used to be replaced by the objective's. A resolved id newer than v18 is sent as its v18 replacement or parent instead of being left out, and deploy warns for each id it maps or leaves out (opentide#1801, opentide#1810). Schema id unchanged. |
 | 1.4 | 2026-12-13 | Drift read-back: the ARM `GET` by the recorded id, the not-found signal (a `404` with ARM's `ResourceNotFound` or `NotFound` naming the rule id; any other `404` is `not_reached`, opentide#3630), the other statuses, `holds` as the verdict with the members ARM writes and its default trigger, durations by their seconds, and the disablement and deletion expectations ([drift](../drift.md) 1.4). Unverified: that a missing workspace never answers `ResourceNotFound` naming the rule id, ARM's exact code, the answer's shape against a recorded answer, the members ARM writes, the default trigger of other kinds. Fixtures synthetic. Schema id unchanged. |
 | 1.5 | 2026-12-16 | `DELETION` reads the rule first (the `GET` a write makes), as ARM answers the `DELETE` of a rule the workspace does not hold with `204`: ARM's [not-found](#not-found) sends no `DELETE` and is `skipped`, already gone; any other failed read fails the rule ([opentide#3849](https://github.com/opentidehq/opentide/issues/3849)). The not-found signal, of drift and deploy, also needs `not found` in the message and the rule id as a token (`'<id>'` or `/<id>'`), so a `NotFound` that only quotes the request's path is the route's. Unverified, as in 1.4: what a missing or un-onboarded workspace answers. Schema id unchanged. |
+| 1.6 | 2026-12-21 | Pull-request staging: no lookup, the analytics rule id is `metadata.uuid`; a pull or merge request run records it in the inflight id record, and `retire-staging` deletes a closed change's rule (`GET` then `DELETE` of the `alertRules` id, ARM not-found counted as deleted, a failure kept as `staging_retire_failed`), only when the read answers a Scheduled or NRT rule, since the rule carries no marker. ([RFC 0041](../../rfcs/0041-pull-request-staging.md), [opentide#4228](https://github.com/opentidehq/opentide/issues/4228)). The record is kept for a `PREVIEW`-only tenant's address always, and for a tenant that accepts `RELEASE` only for an address production does not deploy there; retire deletes a binding with no open and no merged holder whether or not the default branch holds the rule, after the ownership check and never when a shard or another record binds it. Schema id unchanged. Retire never deletes an address the fetched default-branch tip would deploy on a tenant that accepts `RELEASE`; a failed ownership check, a shard or other record binding the address, or that guard leaves the rule, removes the binding, and logs `staging_retired` as left (`staging_retire_failed` stays for a refused delete or an unreadable answer); limitation: unmerged content on a both-strategies tenant is overwritten at the rule's next production deploy. |
+| 1.7 | 2026-12-23 | Erratum, [retiring a closed pull request](#pull-request-staging) ([opentidehq/opentide#4434](https://github.com/opentidehq/opentide/issues/4434)): a `2xx` read must be that rule (a JSON object with a string `kind`, and a `name` equal to the recorded id when answered); any other `2xx`, or one that does not read, is `staging_retire_failed` with the binding kept. |
+| 1.8 | 2026-12-23 | **Breaking.** `exclusions[]` takes the shared entry of [exclusions](../exclusions.md) 1.0: `name` and `owner`, `tenants`, `expires`, and `match` or `raw`. The old form (`query`, `tenant`) is `exclusion_invalid`; `opentide migrate` rewrites it ([RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |

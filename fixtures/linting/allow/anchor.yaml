@@ -1,0 +1,4 @@
+query: &shared |
+  Events  # opentide:allow filter_late -- text of the query
+  | take 1
+other: *shared

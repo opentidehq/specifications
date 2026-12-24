@@ -1,0 +1,8 @@
+# A quoted formula has escapes of its own: `\s` would be a YAML error, `\t` a tab.
+rule:
+  contract:
+    spec:
+      shell(e): "e.process.name.ends_with('.exe')"
+    ensures:
+      - >
+        exact(shell)

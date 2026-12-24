@@ -1,0 +1,31 @@
+# So has every entry of the file.
+codes: [exclusion_missing_expiry]
+today: 2026-12-23
+tenants:
+  sentinel: [contoso, fabrikam]
+  splunk: [contoso]
+  google_secops: [contoso]
+  carbon_black_cloud: [contoso]
+  bitdefender: [contoso]
+rules:
+  - uuid: 00000000-0000-4000-8003-000000000010
+    configurations:
+      sentinel:
+        flags: [network-scan]
+        query: |
+          DeviceProcessEvents
+          | where ProcessCommandLine has "-EncodedCommand"
+exclusions_toml: |
+  [[exclusions]]
+  name = "fabrikam-qualys-scanner"
+  reason = "The Qualys scanner probes every host weekly from 10.20.0.0/24."
+  owner = "fabrikam-soc"
+  ticket = "FAB-3121"
+
+  [exclusions.conditions]
+  tenants = ["fabrikam"]
+  flags = ["network-scan"]
+
+  [[exclusions.match.sentinel]]
+  field = "SourceIP"
+  cidr = "10.20.0.0/24"

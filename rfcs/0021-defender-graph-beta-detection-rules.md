@@ -12,6 +12,7 @@
   - [specs/deployment-state.md](../specs/deployment-state.md) 1.10, [specs/deployment.md](../specs/deployment.md) 1.5, [specs/workspace.md](../specs/workspace.md) 1.6;
   - [specs/platforms/index.md](../specs/platforms/index.md) 1.11, [specs/validation.md](../specs/validation.md) 1.16, [specs/visibility.md](../specs/visibility.md) 1.2.
 - **Revised:** 2026-11-25. The RFC was brought to the standard of the other platform RFCs ([0007](0007-elastic-security-platform.md), [0016](0016-bitdefender-gravityzone-platform.md), [0017](0017-graylog-platform.md), [0018](0018-exabeam-platform.md), [0019](0019-google-secops-yara-l.md)): research, the full YAML shape, a field table, the Graph request for the complete example, the deploy lifecycle, tenant setup, every code, the upgrade, and the tenant test plan. No decision changed. The spec, at 1.1, gained the tenant setup, errors and retries, the deploy outputs, and a minimal example.
+- **Amended:** 2026-12-23, with [specs/platforms/microsoft-defender-1.0.md](../specs/platforms/microsoft-defender-1.0.md) 1.11 ([opentide#4435](https://github.com/opentidehq/opentide/issues/4435), [#4436](https://github.com/opentidehq/opentide/issues/4436)). A `404` is the rule missing only when its body is JSON whose `error.message` contains the rule id and not `/<id>`, case-insensitively; a route `404` that echoes the path, or an HTML or non-JSON body, never is. `DELETION` reads "already gone" only on that `404`, and `DISABLEMENT` reads `microsoft_defender_rule_absent` only on it: any other `404` there fails with `microsoft_defender_route_not_found`. The spec is canonical.
 - **Amended:** 2026-12-11, with [specs/platforms/microsoft-defender-1.0.md](../specs/platforms/microsoft-defender-1.0.md) 1.6, to what write probes of benign disabled rules on a production tenant showed Graph enforces when it enables a rule ([opentide#3500](https://github.com/opentidehq/opentide/issues/3500)). `microsoft_defender_entity_identifier` is a mapping of more than four fields, and a `registry_values` mapping no longer needs `key`; `microsoft_defender_custom_details_limit` and `microsoft_defender_placeholder_limit` are errors; `microsoft_defender_lookback` is also an error over 30 days; `microsoft_defender_xdr_schedule` is retired. Where the amendment of 2026-12-01 says otherwise, the spec is normative; questions 6, 7, and 9 record what was learned.
 - **Amended:** 2026-12-10, with [specs/platforms/microsoft-defender-1.0.md](../specs/platforms/microsoft-defender-1.0.md) 1.5: a dry run with the tenant's credentials reads each rule it would write (`GET {base}/{id}`, never a write) and reports `create`, `update` or `disable` with `changed`, `unchanged`, or `absent`; a read that fails warns `microsoft_defender_rule_unread` ([opentide#3437](https://github.com/opentidehq/opentide/issues/3437)). Where section 8.3 says a dry run makes no call, that holds only without credentials; the spec's Dry run section is normative.
 - **Amended:** 2026-12-10, with [specs/platforms/microsoft-defender-1.0.md](../specs/platforms/microsoft-defender-1.0.md) 1.3: deploy reads the stored rule (`GET {base}/{id}`) before it writes, skips a rule the tenant already holds as sent, and names the paths a write changes ([opentide#3404](https://github.com/opentidehq/opentide/issues/3404)). Where this RFC's deploy sections start with the `PATCH`, the spec's Deploy section supersedes them.
@@ -290,9 +291,14 @@ configurations:
     incident:  # beta-only
       exclude_from_correlation: true      # true: each alert opens its own incident
     exclusions:                           # appended to query, per tenant; not sent as such
-      - query: '| where DeviceName != BuildAgent'
+      - name: build-agent
         reason: The build agent runs encoded PowerShell on purpose.
-        tenant: fabrikam
+        owner: detection-engineering
+        expires: 2027-06-30
+        ticket: SOC-2417
+        enabled: true
+        tenants: [fabrikam]
+        raw: '| where DeviceName != BuildAgent'
         let:
           BuildAgent: build-agent-01
 ```
@@ -350,10 +356,7 @@ Paths are under `configurations.microsoft_defender`. "Not sent" means the Graph 
 | `actions.allow_files[].device_groups`, `actions.block_files[].device_groups` | list[string] | no | not sent | non-empty, non-blank names | `deviceGroupNames` | Not sent: every device group. |
 | `scope.device_groups` | list[string] | yes, in `scope` | — | non-empty, non-blank names | `detectionAction.organizationalScope.deviceGroups` | No `scope`: every device. |
 | `incident.exclude_from_correlation` | boolean | yes, in `incident` | — | `true`, `false` | `detectionAction.incidentConfiguration.isExcludedFromIncidentCorrelation` | **Beta-only.** No `incident`: not sent, Defender's default (correlated). |
-| `exclusions[].query` | string | yes | — | KQL fragment, may be empty | part of `queryText` | Appended after `query`. |
-| `exclusions[].reason` | string | yes | — | — | — | Not sent. |
-| `exclusions[].tenant` | string | no | null | a tenant name | — | Limits the exclusion to one tenant. |
-| `exclusions[].let` | map[string, scalar] | no | null | string, number, boolean | part of `queryText` | KQL `let` bindings before the query. |
+| `exclusions[]` | list of entries | no | null | [exclusions](../specs/exclusions.md#the-entry) | part of `queryText` | The form this RFC defined (`query`, `reason`, `tenant`, `let`) was replaced by [RFC 0025](0025-exclusions-on-every-platform.md). |
 
 Any other key fails `unknown_field`, at any depth. `rule_id`, `rule_id_bundle`, and `rule_id::<tenant>` fail `external_id_in_rule`.
 
@@ -435,6 +438,7 @@ Advisory and deploy diagnostics:
 | `technique_not_enterprise_left_out` | warning | deploy, dry run | an id is outside Enterprise ATT&CK or unknown to the vocabulary | names the rule and the id left out of `tactics` |
 | `microsoft_defender_rule_absent` | warning | deploy | a `DISABLEMENT` `PATCH` answered `404` | `rule <id> is not on tenant '<tenant>': nothing to disable` |
 | `microsoft_defender_rule_unread` | warning | deploy `--dry-run` | a dry run with credentials could not read the rule: a refused sign-in, no connection, or a `GET` answered other than `200` or `404` (amended 2026-12-10) | `could not read rule <id> on tenant <tenant>: <Graph's status and message>`; the rule's plan keeps its write |
+| `microsoft_defender_route_not_found` | error | deploy | under `DISABLEMENT`, the `GET` or the `PATCH` answered a `404` that is not the rule's not-found (JSON `error.message` naming the rule id, not after a `/`): a route's, or not JSON (amended 2026-12-23) | `rule <id> on tenant '<tenant>': HTTP 404 does not name the rule (route not found); nothing written` |
 | `microsoft_defender_rule_conflict` | error | deploy | a create answered `409`, and the `PATCH` after it `404`: another rule holds the display name or alert title (amended 2026-12-01) | `Graph refused to create detection rule <id> on tenant <tenant>: HTTP 409 (<Graph message>)`, then which rule most likely holds the name and how to free it |
 | `tenant_refused` | error | deploy | any other non-2xx answer to a rule call | `Graph refused to <verb> detection rule <id> on tenant <tenant>: HTTP <status> (<Graph message>)` |
 
@@ -450,7 +454,7 @@ The invalid fixtures each declare their expected code in their first line, and a
 | `displayName` | block `name`, else rule `name` |
 | `description` | rule `description`, as written |
 | `status` | `enabled` for `PREVIEW`, `RELEASE`, `UNIVERSAL`; `disabled` for `DISABLEMENT` |
-| `queryCondition.queryText` | `query`, then each `exclusions[]` entry whose `tenant` is unset or names this tenant, with its `let` bindings ([sentinel-1.0](../specs/platforms/sentinel-1.0.md#exclusions-sentinelexclusion)) |
+| `queryCondition.queryText` | `query`, then the `exclusions` that apply to this tenant, with their `let` bindings ([sentinel-1.0](../specs/platforms/sentinel-1.0.md#exclusions)) |
 | `schedule.frequency`, `schedule.lookback` | `NRT` → `PT0S`; `<n>H` → `PT<n>H`; `<n>D` → `P<n>D` |
 | `alertTemplate.title`, `.description` | `alert.title`, `alert.description`, else the rule's `name` and `description` |
 | `alertTemplate.severity` | `alert.severity`, else `response.alert_severity`, else `Medium`; lower-cased; `Critical` → `high` |
@@ -894,10 +898,11 @@ Per rule and per tenant the run selected, with `{base}` = `https://graph.microso
 | | | `404`, then `409` on the `POST` | one more `PATCH {base}/{id}` | 2xx: `updated`; `404`: failed, `microsoft_defender_rule_conflict`; otherwise failed |
 | | | any other | — | failed, `tenant_refused` |
 | `DISABLEMENT` | `PATCH {base}/{id}`, body with `status: disabled` | 2xx | — | `disabled` |
-| | | `404` | none: nothing is created | skipped, `microsoft_defender_rule_absent` ("not on the tenant: nothing to disable") |
+| | | `404`, the rule's not-found (amended 2026-12-23) | none: nothing is created | skipped, `microsoft_defender_rule_absent` ("not on the tenant: nothing to disable") |
+| | | any other `404` (amended 2026-12-23) | — | failed, `microsoft_defender_route_not_found` |
 | | | any other | — | failed, `tenant_refused` |
 | `DELETION` (and `--prune`) | `DELETE {base}/{id}` | 2xx (`204`) | — | `deleted` |
-| | | `404` | — | skipped ("already gone from the tenant") |
+| | | `404`, the rule's not-found (amended 2026-12-23) | — | skipped ("already gone from the tenant"); any other `404` fails, nothing removed |
 | | | any other | — | failed, `tenant_refused` |
 | `INERT` | none | — | — | not deployed |
 

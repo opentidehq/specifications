@@ -8,7 +8,7 @@
   "createdAt": "2026-11-02T09:14:07.123456Z",
   "creator": "opentide",
   "creatorId": "1900000000000000555",
-  "description": "PowerShell started with an encoded command.",
+  "description": "PowerShell started with an encoded command.\nopentide: 00000000-0000-4000-8003-000000000015",
   "expiration": null,
   "expirationMode": "Permanent",
   "generatedAlerts": 0,

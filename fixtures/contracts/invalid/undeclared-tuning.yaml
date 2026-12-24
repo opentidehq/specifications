@@ -1,0 +1,13 @@
+# An exclusion names the false positive it tunes, in the words of `fidelity`.
+rule:
+  fidelity:
+    false_positives:
+      - name: Purple team replays
+  contract:
+    ensures:
+      - alerts.all(|a| a.severity == "high")
+  detection:
+    sentinel:
+      query: |
+        SecurityEvent
+        | where not(Computer startswith "lab-ws")   // @tuning: purple team

@@ -1,0 +1,27 @@
+# harfanglab_yara_score: an integer meta.score above 100.
+# Expected constraint code: harfanglab_yara_score.
+name: HarfangLab YARA rule with a score out of range
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000436
+  schema: rule::1.0
+  version: 1
+  created: "2026-12-22"
+  modified: "2026-12-22"
+  tlp: clear
+description: |
+  A HarfangLab YARA rule whose score is above 100.
+status: STAGING
+configurations:
+  harfanglab:
+    schema: platform::harfanglab::1.0
+    status: STAGING
+    yara:
+      meta:
+        context:
+          - file
+        os: Windows
+        score: 101
+      strings: |
+        $a = "cmd.exe" ascii
+      condition: |
+        $a

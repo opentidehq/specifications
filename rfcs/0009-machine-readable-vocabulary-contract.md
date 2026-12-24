@@ -3,10 +3,11 @@
 - **RFC:** 0009
 - **Title:** A machine-readable vocabulary contract
 - **Author:** @behemothsecurity
-- **Status:** draft
+- **Status:** accepted
 - **Created:** 2026-10-14
 - **Amended:** 2026-12-18: re-baselined against specifications `main` (c7f5c36) and opentide `development` after [RFC 0003](0003-per-key-vocabulary-versioning.md) was accepted. `malapi` is gone ([opentide#1753](https://github.com/opentidehq/opentide/issues/1753)), so there are 33 vocabulary files and four with `[[stages]]` tables; pins name `att&ck::1.2`; opentide's implementation is Rust (`crates/opentide-schema/src/vocab/`). The design changed: scoping is declared once, on the vocabulary file, instead of on each pin entry (see [Alternatives](#alternatives) for why the pin-table form was dropped), and `threat.chaining` is resolved as unscoped (reversed by the next entry). Earlier drafts are in this file's git history.
 - **Amended:** 2026-12-18: the project owner settled that chaining relations are **scoped**: written `<stage>::<relation>`, canonical `sequence::precedes`. The scoped `prefix::verb` model of [format.md](../specs/vocabularies/format.md) stands, so `chaining_relations` sets `scoped = true` like `actors`, `signal.entities` and `surface`; the bare relation is an optional shorthand, not the canonical form. The key `preceeds` was a misspelling and is renamed `precedes` ([RFC 0003](0003-per-key-vocabulary-versioning.md): `chaining_relations::2.0`, pinned by the new schema revision `threat::1.1`). This reverses the 2026-12-18 amendment above on `threat.chaining`.
+- **Accepted:** 2026-12-23. The normative text is [specs/vocabularies/format.md](../specs/vocabularies/format.md) 1.2, [specs/metaschema-keywords.md](../specs/metaschema-keywords.md) 1.5, [specs/vocabularies/catalog.md](../specs/vocabularies/catalog.md) 1.1 and [specs/versioning.md](../specs/versioning.md) 1.2. The open questions are settled under [Resolved questions](#resolved-questions).
 - **Issue:** [#39](https://github.com/opentidehq/specifications/issues/39)
 
 ## Summary
@@ -95,7 +96,7 @@ the 1.3 MB `att&ck.vocab.toml`, and reimplement scoping and stage expansion.
 ### 1. Scoping is declared by the vocabulary
 
 Affected paths: `schemas/vocabulary.schema.json`, `specs/vocabularies/format.md`,
-`specs/metaschema-keywords.md`, `vocabularies/{actors,signal.entities,surface}.vocab.toml`.
+`specs/metaschema-keywords.md`, `vocabularies/{actors,chaining_relations,signal.entities,surface}.vocab.toml`.
 
 A vocabulary file MAY declare a top-level `scoped` boolean, default `false`.
 
@@ -116,7 +117,7 @@ Requirements:
   terms, replacing "staged".
 - A consumer MUST NOT infer scoping from the shape of `stages`.
 
-The three vocabularies whose values are prefixed today declare it:
+The four scoped vocabularies declare it, for example:
 
 ```toml
 name = "Signal Entities"
@@ -132,8 +133,8 @@ settles `threat.chaining` as `format.md` reads, and opentide's editor already fo
 validation and documentation, which wrote bare relations, must follow
 (see [Implementation](#implementation) and [opentide#4073](https://github.com/opentidehq/opentide/issues/4073)).
 
-Because chaining relation names are unique across stages, an implementation MAY also accept the
-bare relation as a shorthand and resolve it to its one stage (`precedes` is `sequence::precedes`).
+Because chaining relation names are unique across stages, and the threat specs allow it, an
+implementation MAY also accept the bare relation as a shorthand and resolve it to its one stage (`precedes` is `sequence::precedes`).
 The shorthand is a convenience only: the scoped form is canonical, a formatter or fix SHOULD
 rewrite to it, and a completion or suggestion MUST offer it. A bare key that is not unique in a
 scoped vocabulary is never accepted (`surface`, `signal.entities`).
@@ -198,7 +199,7 @@ deterministic and an unrelated commit does not change it.
 
 ### 3. CI holds the catalogue, the index and the pins together
 
-Affected paths: `scripts/validate.py`, `specs/vocabularies/catalog.md`.
+Affected paths: `scripts/validate.py`, new `scripts/vocabulary_format.py`, `specs/vocabularies/catalog.md`.
 
 `validate.py` MUST additionally fail when:
 
@@ -214,7 +215,7 @@ Seventeen vocabularies are bound by no pin today (`att&ck.groups`, `collection`,
 `efforts`, `feasibility`, `level`, `maturity`, `mitigations`, `objectives`, `pap`, `resources`,
 `rsit`, `scheduling`, `sectors`, `sophistication`, `tier`, `violation`). That is not an error:
 the index shows it (a vocabulary with no `bindings` entry), and whether each should be pinned or
-deprecated is tracked separately.
+deprecated is decided one at a time ([Resolved questions](#resolved-questions)).
 
 ### 4. File-level deprecation, with a sunset
 
@@ -241,7 +242,8 @@ sunset = "2027-04-13"
 reason = "Shipped with keys = [] while the rule schema pinned a field to it. Now a deployment.toml configuration enum."
 ```
 
-- A vocabulary MUST NOT be deleted before its `sunset`, mirroring "never deleted" for object specs.
+- A vocabulary MUST NOT be deleted before its `sunset`, nor while a schema revision pins it,
+  mirroring "never deleted" for object specs.
 - `sunset` MUST be at least 180 days after `since`.
 - A new object schema revision MUST NOT pin a deprecated vocabulary; existing revisions keep theirs.
 - An empty `keys` list is allowed only on a deprecated vocabulary (the `responders` failure mode).
@@ -281,9 +283,12 @@ Under `fixtures/`:
 - `valid/vocabulary-staged-unscoped.vocab.toml`: `[[stages]]` tables, `scoped` unset, unique keys
 - `invalid/vocabulary-scoped-no-stages.vocab.toml`
 - `invalid/vocabulary-scoped-key-unstaged.vocab.toml`
+- `invalid/vocabulary-scoped-key-undeclared-stage.vocab.toml`
 - `invalid/vocabulary-unscoped-duplicate-key.vocab.toml`
 - `valid/vocabulary-deprecated.vocab.toml`
 - `invalid/vocabulary-deprecated-short-sunset.vocab.toml`
+- `invalid/vocabulary-deprecated-unknown-replacement.vocab.toml`
+- `invalid/vocabulary-deprecated-after-keys.vocab.toml`
 - `invalid/vocabulary-empty-keys.vocab.toml`
 - `valid/threat-1.1.yaml`: `relation: sequence::precedes` and `sequence::succeeds`, the canonical scoped form
 - `valid/threat-chaining-bare.yaml`: `relation: precedes`, the bare shorthand
@@ -298,9 +303,16 @@ change is the rename in [Schema ID impact](#schema-id-impact).
 
 ### Implementation
 
-opentide reads vocabulary files with unknown top-level keys preserved
-(`VocabMetadata.extra`), and the pin files only gain a section, so the specification change cannot
-break the vocabulary sync (`vocab-upstream.yml`). opentide then:
+opentide reads vocabulary files with unknown top-level keys preserved (`Metadata.extra`), its editor
+already prefers `scoped` over the shape of `stages`, and the ingest keeps both new keys when it
+rewrites a file. Two things need a companion change in opentide:
+
+- its CI compares the bundled vocabularies with this repository's `main` byte for byte, so the four
+  files that gain `scoped` MUST be synced (`cargo xtask vocab sync`) when this change merges;
+- the weekly ingest (`vocab-upstream.yml`) writes vocabularies here, so it MUST run
+  `scripts/vocabulary_index.py` before it opens its pull request, or the index is stale in it.
+
+opentide then:
 
 - derives `tide.vocab.scoped` from the bound vocabulary's `scoped`, or fails a test when the
   model's attribute disagrees with it;
@@ -349,18 +361,48 @@ bare shorthand an implementation MAY accept, not as a reason to drop the prefix.
 **Publish scoping from opentide.** Rejected: it inverts the authority model of
 [RFC 0001](0001-authority-model.md).
 
-**Put the resolved enums in the index.** Deferred: the most useful artifact, but megabytes for
-`att&ck`, `actors` and `surface`, churning on every content change. See below.
+**Put the resolved enums in the index.** Rejected: the most useful artifact, but megabytes for
+`att&ck`, `actors` and `surface`, churning on every content change. See
+[Resolved questions](#resolved-questions).
 
-## Unresolved questions
+## Resolved questions
 
-- **Resolved enums.** A file per contract revision, built at release rather than committed, is the
-  likely shape. It needs release tags first.
-- **Tags and releases.** This repository has no tags and no releases; the website pins a submodule
-  commit. Separable from this RFC and the cheapest fix on the list.
-- **Sunset enforcement.** Should CI fail once a deprecated vocabulary is past its `sunset`?
-- **Unpinned vocabularies.** Should each of the seventeen be pinned to a field, deprecated, or left
-  as reference data?
+The draft left four questions open. They are settled as follows.
+
+- **Resolved enums: not published here.** No file holds a contract's resolved key set, in the tree or
+  beside it. A committed one would repeat megabytes of `att&ck`, `actors` and `surface` and change
+  with every content edit. Resolution is a filter over one file ([format.md](../specs/vocabularies/format.md#contract-resolution)),
+  and the index now supplies the two facts that could not be computed safely: which contract a field
+  pins, and whether its values are scoped. If a consumer turns out to need the enums, they are built
+  per contract from a release tag ([#46](https://github.com/opentidehq/specifications/issues/46)),
+  never committed.
+- **Tags and releases: [#46](https://github.com/opentidehq/specifications/issues/46).** Separable, and
+  settled there. Nothing in this RFC depends on a tag.
+- **Sunset enforcement: a notice, not a failure.** `sunset` is the first day a file MAY be removed, so
+  a file still present after it breaks no rule. A check that fails because a date passed would turn
+  red on a change that did nothing wrong, and on an old commit that was green. `validate.py` prints a
+  notice instead. What is checked is what a change controls: the 180 days, the dates, the replacement,
+  the catalogue mark.
+- **Unpinned vocabularies: reference data, decided one at a time.** All seventeen stay. No schema
+  revision names them, but that is not disuse: `metadata.pap` MUST be a `pap` name
+  ([metadata.md](../specs/metadata.md)) and sharing reads it, and the weekly ingest maintains
+  `att&ck.groups`, `mitigations` and `datasources`. Pinning one changes what a revision accepts, and
+  deprecating one starts a clock for its readers, so each needs its own reason and its own change.
+  The first candidates are `pap`, to be pinned by the next revision that carries it, and `efforts`, to
+  be deprecated, since [#42](https://github.com/opentidehq/specifications/issues/42) removed its only
+  pin.
+
+Three rules were tightened on acceptance:
+
+- The `[deprecated]` table comes before the first array of tables. opentide reads its bundled files
+  item by item and refuses a table after `[[keys]]`.
+- A vocabulary that any schema revision pins is not removed even after its sunset. A published
+  revision stays valid and its pins never move ([RFC 0003](0003-per-key-vocabulary-versioning.md)), so
+  removing the file would make that revision unresolvable; `validate.py` already fails on a pin
+  without a file.
+- The bare shorthand of a scoped value is allowed only where the object spec allows it, as
+  `threat.chaining` does. `actors` ids are unique across stages too, and
+  [threat-1.0](../specs/objects/threat-1.0.md) refuses them bare.
 
 ## References
 

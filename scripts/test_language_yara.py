@@ -50,6 +50,7 @@ WARNINGS = [
     "yara_slow_pattern",
     "yara_entrypoint_deprecated",
     "yara_suspicious_expression",
+    "yara_engine_version",
     "yara_module_unconfirmed",
     "yara_meta_missing",
 ]
@@ -79,7 +80,7 @@ class SpecShapeTests(unittest.TestCase):
     def test_frontmatter_and_sections(self) -> None:
         text = _read(SPEC)
         self.assertIn("spec: language-yara", text)
-        self.assertIn('version: "1.6"', text)
+        self.assertIn('version: "1.7"', text)
         self.assertIn("status: normative", text)
         self.assertEqual(re.findall(r"^## (.+)$", text, flags=re.MULTILINE), SECTIONS)
 
@@ -119,16 +120,42 @@ class SpecShapeTests(unittest.TestCase):
         self.assertIn("`console`, `crx`, `cuckoo`, `dex`, `dotnet`, `elf`, `hash`, `lnk`, `macho`, `math`, `pe`, `string`, `time`, and `zip`", modules)
         self.assertEqual(sorted(YARA_MODULES), MODULES)
         self.assertIn("| `yara_x_syntax` | `refused` | `refused` |", text)
-        self.assertIn("| Confirmed modules | `pe`, `elf`, `math`, `hash`, `time` | `pe`, `elf`, `math`, `hash`, `time` |", text)
+        self.assertIn("| Confirmed modules | `pe`, `elf`, `math`, `hash`, `time` | `pe`, `elf`, `math`, `hash`, `time`, `dotnet`, `string`, `macho` |", text)
 
 
 class HarfangLabSpecTests(unittest.TestCase):
+    def test_request_bodies_and_the_writes_answer(self) -> None:
+        text = _read(HARFANGLAB)
+        bodies = text.split("#### Request bodies", 1)[1].split("#### The write's answer", 1)[0]
+        # opentide#4192: a create with `overwrite` ignored the requested settings.
+        self.assertIn("A body MUST NOT carry `overwrite`.", bodies)
+        # opentide#4195: a YARA file sends the agent flags; opentide#4297: an unset override is
+        # sent `null`, which clears it, never `""`.
+        self.assertIn("| `global_state`, `block_on_agent`, `quarantine_on_agent` | ✓ | ✓ |", bodies)
+        self.assertIn("| `rule_confidence_override` | ✓ | ✓ | The block's `confidence`, else `null` |", bodies)
+        self.assertIn("| `rule_level_override` | ✓ | ✓ | The rule's `response.alert_severity`, else `null` |", bodies)
+        self.assertIn("MUST NOT send an empty string", text)
+        drift = text.split("### Drift read-back", 1)[1].split("#### Write-back", 1)[0]
+        self.assertNotIn("never a difference when the body leaves them out", drift)
+        self.assertIn("| `enabled` | ✓ | — |", bodies)
+        self.assertIn("for a Sigma rule and a YARA file alike, `global_state: disabled` and both flags `false`", text)
+        self.assertNotIn("does not consult the status strategy", text)
+        answer = text.split("#### The write's answer", 1)[1].split("###", 1)[0]
+        # opentide#4193: a 200 whose first status entry is false is not deployed.
+        self.assertIn("An entry whose `status` is `false`, or no entry, fails the rule", answer)
+        self.assertIn("| 1.14 | 2026-12-22 |", text)
+
     def test_version_and_constraints(self) -> None:
         text = _read(HARFANGLAB)
-        self.assertIn('version: "1.9"', text)
-        deploy = text.split("### Deploy", 1)[1].split("###", 1)[0]
-        # opentide#3574: both kinds are written at one address, so a YARA file is created under its uuid.
-        self.assertIn("a `PUT` the tenant answers 404 is followed by a `POST` to `<endpoint>` whose body carries the uuid as `id`", deploy)
+        self.assertIn('version: "1.38"', text)
+        deploy = text.split("### Deploy\n", 1)[1].split("\n#### Request bodies", 1)[0]
+        # A Sigma rule is written at its uuid (a PUT answered 404 is a POST); a YARA file is adopted (opentide#4194).
+        self.assertIn("a `PUT` the tenant answers 404 is followed by a `POST` to `<endpoint>`", deploy)
+        self.assertIn("Deploy MUST record the `id` the create answer gives", deploy)
+        # opentide#4604: a HarfangLab 6.3.25 create answers its id at status[0].id, with no top-level id.
+        self.assertIn("its id is `status[0].id`", deploy)
+        # opentide#4598: the id holds the file's name, so retire-staging percent-encodes it.
+        self.assertIn("written into the URL as one percent-encoded path segment", text)
         self.assertNotIn("tenant `type`", deploy)
         self.assertIn("A HarfangLab tenant takes both kinds of rule", deploy)
         profile = text.split("### YARA profile", 1)[1].split("###", 1)[0]
@@ -141,11 +168,50 @@ class HarfangLabSpecTests(unittest.TestCase):
                 "harfanglab_yara_form",
                 "harfanglab_yara_section_header",
                 "harfanglab_yara_import",
+                "harfanglab_sigma_name",
+                "harfanglab_sigma_group_mixed",
+                "harfanglab_sigma_empty",
+                "harfanglab_yara_os",
+                "harfanglab_yara_score",
                 "harfanglab_yara_rule_name",
             ],
         )
         self.assertNotIn("- When both are present, deploy MUST publish `sigma`", text)
         self.assertIn("| `signature` | string | yes |", text)
+
+    def test_the_yara_questions_of_issue_68_are_answered(self) -> None:
+        """One table answers the engine, the modules, and empty `strings`, and agrees with yara-1.0's profile."""
+        profile = _read(HARFANGLAB).split("### YARA profile", 1)[1].split("\n### ", 1)[0]
+        rows = dict(re.findall(r"^\| ([^|`]*(?:`\w+`[^|`]*)*) \| (.+) \|$", profile, flags=re.MULTILINE))
+        engine = rows["The engine and version HarfangLab agents run"]
+        modules = rows["The modules `imports` may take"]
+        strings = rows["Whether `strings` may be empty"]
+        for version in ("4.5", "4.3", "4.2"):
+            self.assertIn(version, engine)
+        self.assertIn("`yara_engine_version`", engine)
+        self.assertIn("`yara_module_unconfirmed`", modules)
+        self.assertIn("`harfanglab_yara_import`", modules)
+        self.assertIn("`yara_parse_error`", strings)
+        self.assertIn("`can_validate` stays `false`", profile)
+        self.assertNotIn("does not document its YARA engine", _read(HARFANGLAB))
+        table = _read(SPEC).split("### Platform profiles", 1)[1]
+        (cell,) = re.findall(r"^\| Confirmed modules \| [^|]+ \| ([^|]+) \|$", table, flags=re.MULTILINE)
+        confirmed = re.findall(r"`(\w+)`", cell)
+        self.assertLessEqual(set(confirmed), set(YARA_MODULES))
+        for text, start, end in ((modules, "Eight are confirmed: ", ", the last three"), (profile, "and confirmed modules ", ".")):
+            listed = text.split(start, 1)[1].split(end, 1)[0]
+            self.assertEqual(re.findall(r"`(\w+)`", listed), confirmed)
+        for module in set(YARA_MODULES) - set(confirmed):
+            self.assertNotIn(f"`{module}`", modules)
+
+    def test_contexts_agree(self) -> None:
+        """validation's advisory lists the contexts the profile lists."""
+        profile = _read(HARFANGLAB).split("### YARA profile", 1)[1].split("\n### ", 1)[0]
+        listed = profile.split("a comma-joined list, without blanks, of ", 1)[1].split(" is the `harfanglab_yara_context`", 1)[0]
+        (row,) = [line for line in _read(ROOT / "specs" / "validation.md").splitlines() if line.startswith("| `harfanglab_yara_context` |")]
+        contexts = set(re.findall(r"`([\w.]+)`", listed))
+        self.assertEqual(contexts, {"file", "memory", "process", "thread", "file.pe", "file.elf", "file.macho", "file.pdf"})
+        self.assertEqual(set(re.findall(r"`([\w.]+)`", row.split("list of", 1)[1])), contexts)
 
     def test_platform_index(self) -> None:
         text = _read(ROOT / "specs" / "platforms" / "index.md")
@@ -159,11 +225,11 @@ class HarfangLabSpecTests(unittest.TestCase):
         self.assertIn("## language-yara 1.0", _read(ROOT / "CHANGELOG.md"))
         self.assertIn("## language-yara 1.6", _read(ROOT / "CHANGELOG.md"))
         self.assertIn("[0020](0020-yara-x-reference-language.md)", _read(ROOT / "rfcs" / "README.md"))
-        self.assertIn("| YARA language | 1.6 |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| YARA language | 1.7 |", _read(ROOT / "SPECS.md"))
 
     def test_bitdefender_profile(self) -> None:
         text = _read(BITDEFENDER)
-        self.assertIn('version: "1.6"', text)
+        self.assertIn('version: "1.9"', text)
         profile = text.split("### YARA profile", 1)[1].split("###", 1)[0]
         self.assertIn("`yara_x_syntax: refused`", profile)
         self.assertNotIn("libyara4", profile)
@@ -173,6 +239,36 @@ class CheckerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.vocabs = load_vocabularies(ROOT / "vocabularies")
+
+    def test_harfanglab_yara_os_values(self) -> None:
+        """harfanglab-1.0 1.21 (opentidehq/opentide#4372): every `meta.os` value is one of the three."""
+
+        def block(os_value: object) -> dict:
+            return {"yara": {"meta": {"context": ["file"], "os": os_value}, "strings": "$a = \"x\"", "condition": "$a"}}
+
+        for good in ["Windows", "MacOS", "Linux", ["Windows", "Linux"], ["MacOS", "Windows", "Linux"]]:
+            self.assertEqual(validate_harfanglab_block(block(good)), [], good)
+        for bad in ["Plan9", "", "windows", "WINDOWS", "macos", ["Windows", "Plan9"], [""]]:
+            errors = validate_harfanglab_block(block(bad))
+            self.assertEqual(_codes(errors), {"harfanglab_yara_os"}, bad)
+            self.assertNotIn("no blanks", errors[0].message, bad)
+        # harfanglab-1.0 1.33: the tenant reads a comma-joined value as the systems it joins.
+        for good in ["Windows,Linux", "Linux,MacOS,Windows", ["Windows,Linux", "MacOS"]]:
+            self.assertEqual(validate_harfanglab_block(block(good)), [], good)
+        errors = validate_harfanglab_block(block("Windows,Plan9"))
+        self.assertEqual([error.message for error in errors], ["meta.os 'Plan9' is not Windows, MacOS, or Linux"])
+        errors = validate_harfanglab_block(block("Windows, Linux"))
+        self.assertEqual(
+            [error.message for error in errors],
+            ["meta.os ' Linux' is not Windows, MacOS, or Linux: join systems with commas and no blanks"],
+        )
+        for bad in ["Windows,", ",Linux"]:
+            self.assertEqual(_codes(validate_harfanglab_block(block(bad))), {"harfanglab_yara_os"}, bad)
+        for twice in ["Windows,Windows", ["Windows,Linux", "Linux"]]:
+            errors = validate_harfanglab_block(block(twice))
+            self.assertEqual([error.message for error in errors], ["meta.os is empty or names an OS twice"], twice)
+        # A repeated unknown value is reported for the repetition and for each unknown value.
+        self.assertEqual(len(validate_harfanglab_block(block(["Plan9", "Plan9"]))), 3)
 
     def test_valid_fixtures_pass(self) -> None:
         for path in (

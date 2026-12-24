@@ -1,0 +1,38 @@
+{
+  "about": "the same in a language with no such operator",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "filter",
+        "input": {
+          "node": "source",
+          "name": "events"
+        },
+        "where": {
+          "test": {
+            "call": "lower",
+            "case": "simple",
+            "args": [
+              {
+                "field": "severity"
+              }
+            ]
+          },
+          "op": "eq",
+          "values": [
+            {
+              "const": "high"
+            }
+          ],
+          "missing": false
+        }
+      }
+    },
+    "alert": null
+  },
+  "folds": [],
+  "expect": []
+}

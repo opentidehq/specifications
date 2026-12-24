@@ -6,7 +6,7 @@ API reference is served behind a sign-in, and no repository cassette records a r
 
 Copied from [opentidehq/opentide](https://github.com/opentidehq/opentide) at commit `70f2bac1e76e2501d309f8ef69046e3b59bd001b` (`development`), `crates/opentide-connectors/tests/fixtures/drift/sentinel_one/`. The only change is in `expected/`: each file is rewritten to the `state` form of [drift 1.6](../../../specs/drift.md#fixtures) (`state` replaces `in_sync`; `differences` is non-empty exactly when `state` is `drifted`). No case is added or changed.
 
-- `compiled.json`, `compiled/*.json`: the `{data, filter}` body `opentide deploy --dry-run` compiles
+- `compiled.json`, `compiled/*.json` (their `description` ends in the marker line `opentide: <uuid>`, [platform spec 1.6](../../../specs/platforms/sentinel-one-1.0.md#pull-request-staging); the held files carry it too): the `{data, filter}` body `opentide deploy --dry-run` compiles
   for a rule (`opentide_compile::sentinel_one::body`), written by hand in that shape.
   `compiled.json` is a single-event rule on a site; `compiled/no-cool-off.json` sets no cool-off;
   `compiled/disable.json` is a DISABLEMENT (`status: Disabled`); `compiled/correlation.json` is a
@@ -29,3 +29,5 @@ only when it is added here with its origin named in this file. See the platform 
 The reverse fixtures in `reverse/` are synthetic too, copied from opentide `crates/opentide-compile/tests/fixtures/drift/sentinel_one/reverse/` at commit `71e1961c31ed947073ef578691924520da53b921`.
 
 Variants: `single_event`. In `single_event` the block is a single-event rule (without a variant, it is a correlation rule with sub-queries, written at `index`).
+
+The query text of `reverse/query_single_event.json` and `reverse/sub_query.json` is S1QL 2.0 here (`event.type = ...`, `contains:anycase`), where the copied files held S1QL 1.0 (`EventType = ...`, `ContainsCIS`): the queries are opaque to the read-back, and the platform spec names S1QL 2.0 as the language of the rule queries ([sentinel-one-1.0](../../../specs/platforms/sentinel-one-1.0.md) 1.5, [RFC 0035](../../../rfcs/0035-sentinelone-s1ql-language.md)). opentide's copy follows.

@@ -1,0 +1,17 @@
+# A rule::1.x search on Elastic may leave its language out. rule::2.0 needs it.
+name: Certutil downloads a file
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000512
+  schema: rule::1.0
+  version: 1
+  created: "2026-01-12"
+  modified: "2026-01-12"
+  tlp: clear
+  author: Detection Engineering
+description: Certutil downloads a file.
+response:
+  procedure:
+    searches:
+      - purpose: Where else did it run?
+        system: elastic
+        query: "process.name : certutil.exe"

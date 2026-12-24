@@ -1,6 +1,6 @@
 ---
 spec: workspace
-version: "1.17"
+version: "1.21"
 schema_id: null
 status: normative
 supersedes: null
@@ -55,6 +55,20 @@ The `drift` job that `opentide setup ci --drift` generates ([drift](drift.md), o
 
 When a GitLab pipeline has the `drift` job, every other job MUST start with a rule that excludes scheduled pipelines and any pipeline with `OPENTIDE_DRIFT == "true"`, so that neither a drift schedule nor a drift pipeline run by hand on the default branch runs the production deploy. That rule SHOULD be emitted whether or not drift is on.
 
+#### Exclusions hygiene job
+
+The `opentide-exclusions` job that `opentide setup ci --exclusions` generates ([exclusions](exclusions.md#the-hygiene-job), options in [configuration](configuration.md#exclusions-options)) redeploys the rules whose applied exclusions are out of date, chiefly the expired ones. It is a production deploy job on a schedule. It MUST:
+
+1. run on a schedule and by hand, on the default branch only, never on a push, a pull request or a merge request;
+2. use the production environment's credentials and approvals, and queue as the production deploy job does ([deployment-state](deployment-state.md#continuous-integration) requirement 1): on GitLab the same `resource_group`, on Azure Pipelines the same Exclusive Lock, and on GitHub Actions, where the production job is in no `concurrency` group, the drift job's wait until no deploy job is queued or in progress. An environment with a required reviewer makes a person approve each run: `setup ci` says so, since an unapproved run re-arms nothing;
+3. check out the default branch's tip, overlay the state from it, and fold, as the production job does (requirement 2 there);
+4. run `opentide --json exclusions hygiene --rearm --format markdown --output opentide-reports/exclusions.md`, without `--rearm` under `--no-exclusions-rearm`. The command MUST NOT create, delete, retire or promote a rule. After an exit 0 or 1, the job writes the Markdown to the job summary and keeps the reports; an exit 1 also fails the job at its end;
+5. write the state back as the production job does (requirements 3, 5 and 6 there), and nothing else, to the default branch;
+6. open, update or close one issue labelled `opentide-exclusions`, unless `--no-exclusions-issue`. Azure Pipelines has no issue: the run fails and keeps its report;
+7. run `opentide exclusions hygiene --remove-expired` in a clean checkout of the tip, unless `--no-exclusions-pr`, and open or update one pull request, labelled `opentide-exclusions`, from the branch `opentide/exclusions-expired`. It is closed when nothing is expired.
+
+On GitHub the job has `contents: write`, `issues: write` and `pull-requests: write`, each only with the step that needs it. On GitLab, every other job excludes a scheduled pipeline and one with `OPENTIDE_EXCLUSIONS == "true"`, as it does for the drift job.
+
 ### `.opentide/` layout
 
 | Path | Purpose | Client may override config? |
@@ -62,9 +76,11 @@ When a GitLab pipeline has the `drift` job, every other job MUST start with a ru
 | `.opentide/configurations/` | TOML overrides (paths, deployment, schema, platforms) | Yes |
 | `.opentide/configurations/platforms/` | Per-platform TOML; `sysdig.toml` also holds the organisation's Falco macros and lists per Sysdig tenant ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md)), and `splunk.toml` its Splunk search macros per Splunk tenant ([splunk-macros-1.0](platforms/splunk-macros-1.0.md)). A `sysdig-falco.toml` here is refused (`sysdig_falco_file_moved`) | Yes |
 | `.opentide/configurations/drift.toml` | The drift policy: the direction in which each kind of finding is resolved ([drift](drift.md#the-drift-policy), contract `drift.policy::1.0`) | Yes |
+| `.opentide/configurations/exclusions.toml` | Workspace exclusions ([exclusions](exclusions.md#the-file), contract `exclusions.policy::1.0`) | Yes |
 | `.opentide/configurations/sharing.toml` | Every sharing integration block (`[[misp]]`) | Yes |
 | `.opentide/states/sharing.jsonl` | Current sharing synchronization ledger. One JSON object per line. Regenerable cache; SHOULD be gitignored. | No |
 | `.opentide/states/deployment/` | Deployment state: one `<uuid>.json` shard (`deployment.state::1.0`) per rule holding the vendor-assigned rule ids per platform and tenant (SentinelOne, CrowdStrike, Sysdig, Bitdefender, Graylog, Exabeam, Google SecOps). Authoritative; MUST be committed. | No |
+| `.opentide/states/exclusions/` | One `<uuid>.json` (`exclusions.state::1.0`) per rule with an applied exclusion: name, source, expiry and digest per platform and tenant ([exclusions](exclusions.md#the-record)). Written by a deploy that persists state; MUST be committed. | No |
 | `.opentide/states/sysdig-falco/` | One `<tenant>.json` (`sysdig.falco.state::1.0`) per Sysdig tenant, holding the Sysdig ids of its Falco macro and list entries ([deployment-state](deployment-state.md#sysdig-falco-definitions-state)). Authoritative; MUST be committed. | No |
 | `.opentide/states/splunk-macros/` | One `<tenant>.json` (`splunk.macros.state::1.0`) per Splunk tenant, recording the search macros opentide deployed there ([deployment-state](deployment-state.md#splunk-search-macros-state)). Authoritative; MUST be committed. | No |
 | `.opentide/catalogs/sysdig/<tenant>/` | Read-only snapshot of a Sysdig tenant's policies, rule names, macros, and lists, written by `opentide sync sysdig` and read by validation ([sysdig-1.1](platforms/sysdig-1.1.md#tenant-snapshot)). SHOULD be committed. | No |
@@ -72,7 +88,7 @@ When a GitLab pipeline has the `drift` job, every other job MUST start with a ru
 | `.opentide/schemas/` | Generated JSON Schema | No |
 | `.opentide/templates/` | Generated YAML templates | No |
 | `.opentide/exports/` | Generated exports | No |
-| `.opentide/inflight/` | CI preview shards for open PR/MR object changes | No |
+| `.opentide/inflight/` | What open pull and merge requests propose and have on staging: CI preview shards, and the [inflight id records](#inflight-id-records). MUST be committed, and MUST NOT move under `.opentide/states/` ([deployment-state](deployment-state.md#git-policy)). | No |
 
 ### Documentation mirror paths
 
@@ -178,8 +194,14 @@ A shard has a second consumer, [drift](drift.md#inflight): on a tenant that acce
 |----------|---------------|------------------|
 | GitHub Actions | `GITHUB_ACTIONS` set | `GITHUB_EVENT_PATH` (pull_request payload), `GITHUB_HEAD_REF`, `GITHUB_BASE_REF`, `GITHUB_SHA` |
 | GitLab CI | `CI` set (and not GitHub/Azure) | `CI_MERGE_REQUEST_IID`, `CI_PROJECT_URL`, `CI_MERGE_REQUEST_TITLE`, `CI_MERGE_REQUEST_SOURCE_BRANCH_NAME`, `CI_MERGE_REQUEST_TARGET_BRANCH_NAME`, `CI_COMMIT_SHA` |
-| Azure Pipelines | `TF_BUILD` set | `SYSTEM_PULLREQUEST_PULLREQUESTNUMBER` or `SYSTEM_PULLREQUEST_PULLREQUESTID`, `SYSTEM_PULLREQUEST_PULLREQUESTURI`, `SYSTEM_PULLREQUEST_PULLREQUESTTITLE`, `SYSTEM_PULLREQUEST_SOURCEBRANCH`, `SYSTEM_PULLREQUEST_TARGETBRANCH`, `BUILD_SOURCEVERSION` |
+| Azure Pipelines | `TF_BUILD` set | `SYSTEM_PULLREQUEST_PULLREQUESTNUMBER` or `SYSTEM_PULLREQUEST_PULLREQUESTID`, `BUILD_REPOSITORY_PROVIDER`, `SYSTEM_PULLREQUEST_PULLREQUESTURI` when the pipeline sets it, else `SYSTEM_COLLECTIONURI`, `SYSTEM_TEAMPROJECT` and `BUILD_REPOSITORY_NAME`, `SYSTEM_PULLREQUEST_PULLREQUESTTITLE`, `SYSTEM_PULLREQUEST_SOURCEBRANCH`, `SYSTEM_PULLREQUEST_TARGETBRANCH`, `BUILD_SOURCEVERSION` |
 | Local | none of the above | `INFLIGHT_CHANGE_JSON` optional override |
+
+`change.platform` is the forge that hosts the repository (`github`, `gitlab` or `azure`; `local` outside CI), which on Azure Pipelines `BUILD_REPOSITORY_PROVIDER` decides:
+
+- **`GitHub`:** `platform` MUST be `github`. `number` is `SYSTEM_PULLREQUEST_PULLREQUESTNUMBER`, never `SYSTEM_PULLREQUEST_PULLREQUESTID`, which is GitHub's internal id. `url` is `https://github.com/<BUILD_REPOSITORY_NAME>/pull/<number>`, with `BUILD_REPOSITORY_NAME` as `owner/name`. A value the run does not give is null.
+- **`TfsGit`** (Azure Repos): `platform` is `azure`, and `url` is the pull request's address on Azure Repos.
+- **Any other value, or none:** `platform` is `azure` and `url` is null, so the run names no pull request.
 
 `change.source_path` is the object YAML path relative to the workspace root (`OPENTIDE_REPO_ROOT`).
 
@@ -191,10 +213,20 @@ A shard has a second consumer, [drift](drift.md#inflight): on a tenant that acce
 | `inflight_prune` | push to default branch | `opentide generate inflight prune` |
 | `share` | push to the default branch only, and only when setup selected the sharing stage | `opentide share push --changed` |
 | `drift` | schedule and manual run, on the default branch only; never a push, a pull request or a merge request | `opentide --json drift --strategy <scope> --format markdown --output opentide-reports/drift.md` ([Drift job](#drift-job)) |
+| `opentide-exclusions` | schedule and manual run, on the default branch only | `opentide --json exclusions hygiene --rearm --format markdown --output opentide-reports/exclusions.md` ([Exclusions hygiene job](#exclusions-hygiene-job)) |
 | `deploy_staging` | pull request / merge request | `opentide deploy --strategy PREVIEW`, in the same workflow or pipeline file as `deploy_production`; GitHub `environment: staging`; GitLab `resource_group: opentide-staging` (`opentide-deploy` where the jobs share one lock, [below](#tenants-that-accept-both-strategies)) and an environment under `staging/` (e.g. `staging/mr-$CI_MERGE_REQUEST_IID`), its variables scoped `staging/*`; Azure a deployment job on the `staging` environment |
 | `deploy_production` | push to the default branch | `opentide deploy --strategy RELEASE`, then the deployment-state write-back whenever the deploy started ([below](#production-deployment-state)); GitLab `resource_group: opentide-production` (`opentide-deploy` where the jobs share one lock) |
 
 `share` is the production release. Setup defaults the stage off (`--no-sharing`; the wizard checkbox is unchecked). `opentide setup` MUST NOT emit it, or any other `opentide share` command, on a pull request or merge request. The trigger, the setup choice, and the diff are specified in [sharing.md](sharing.md#setup).
+
+#### Inflight id records
+
+Beside the shards, `.opentide/inflight/deployment/<uuid>.json` (`inflight.deployment::1.0`) records what pull or merge request runs created or adopted on staging tenants, and `.opentide/inflight/sysdig-falco/<tenant>.json` and `.opentide/inflight/splunk-macros/<tenant>.json` do the same for the name-keyed state ([deployment-state.md](deployment-state.md#inflight-id-record)). They are not shards: a reader of shards reads only the `*.json` files directly under `.opentide/inflight/`, and `generate inflight prune` never removes a record. `deploy_staging` publishes them to the default branch. The shard is the state of the tenants production deploys and the record the state of the tenants only `PREVIEW` reaches: the production deploy folds into deployment state only bindings a merged change held on a tenant that accepts `RELEASE`, a `PREVIEW`-only tenant's bindings stay in the record, and `staging_cleanup` deletes every binding no open or merged change holds.
+
+| Job id | Trigger | Command |
+|--------|---------|---------|
+| `deploy_staging` | pull request / merge request | as above, then commits `.opentide/inflight/deployment/`, `.opentide/inflight/sysdig-falco/` and `.opentide/inflight/splunk-macros/` to the default branch whenever the deploy started ([deployment-state.md](deployment-state.md#continuous-integration) requirement 9); GitHub `permissions: contents: write, pull-requests: read`, its single `concurrency` group kept, skipped for a pull request from a fork (`if: github.event.pull_request.head.repo.full_name == github.repository`), never `pull_request_target` ([Forks](deployment-state.md#forks-and-the-jobs-write-access)) |
+| `staging_cleanup` | GitHub: `pull_request` closed without merging, for a change from the repository itself (`if: github.event.pull_request.head.repo.full_name == github.repository`), and a schedule; GitLab CI and Azure Pipelines: a schedule | `opentide deploy retire-staging` with the staging environment's credentials, then the same commit, of `.opentide/inflight/` only ([deployment-state.md](deployment-state.md#continuous-integration) requirement 10). It deletes every binding no open or merged change holds, whether or not the default branch holds the rule, after the ownership check and, on a tenant that accepts `RELEASE`, never what the default-branch tip deploys there; and the record's `displaced` and `duplicates`; the scheduled run sweeps every record, including stacked pull requests merged into another base, which fire no `closed` event. It holds the same lock as `deploy_staging` (GitHub `opentide-deploy-staging`; GitLab `resource_group: opentide-staging`, `opentide-deploy` where a tenant accepts both strategies; Azure the environment lock). It never folds into a shard; GitHub `permissions: contents: write, pull-requests: read` |
 
 ### Tenants that accept both strategies
 
@@ -214,14 +246,14 @@ When a workspace has such a tenant and the race exists, `opentide setup` and `op
 The production deploy job (`opentide deploy --strategy RELEASE` on a push to the default branch) is the only generated job that commits deployment state. `opentide setup` and `opentide setup ci` MUST generate it to meet [deployment-state.md CI requirements 1–7](deployment-state.md#continuous-integration):
 
 1. Queue production jobs without dropping runs (no GitHub `concurrency` group, GitLab `resource_group`, Azure the strongest available lock, documented). GitLab's group is shared with the staging deploy and a `PREVIEW` drift job where a tenant accepts both strategies ([above](#tenants-that-accept-both-strategies)).
-2. Before the dry run and the deploy, overlay `.opentide/states/deployment/` from the default-branch tip.
+2. Before the dry run and the deploy, overlay `.opentide/states/deployment/`, `.opentide/inflight/deployment/` and the name-keyed state and inflight record directories from the default-branch tip, then fold: mark merged changes, and move into the shard only bindings a merged change held on a tenant that accepts `RELEASE` ([deployment-state.md](deployment-state.md#on-merge-fold)).
 3. Run the write-back whenever the deploy started, including after a failure, a cancellation, or a timeout.
-4. Stage shards independently of rule files; commit rule files only when `opentide validate --strict` passes on exactly those files, read NUL-delimited.
-5. On a rebase conflict, replay this run's state delta per platform and tenant (`opentide deploy replay-state`); a concurrent change to the same binding is `deployment_state_conflict` and fails the job.
+4. Stage shards and the inflight records the fold changed independently of rule files; commit rule files only when `opentide validate --strict` passes on exactly those files, read NUL-delimited.
+5. On a rebase conflict, replay this run's state delta per platform and tenant, in shards and inflight records (`opentide deploy replay-state`); a concurrent change to the same binding is `deployment_state_conflict` and fails the job.
 6. On every terminal write-back failure, print the state diff and push the commit to `refs/opentide/deployment-state/<commit>` before failing.
 7. Log every recorded id as `external_id_recorded` at `WARNING`.
 
-Staging, pull-request, and merge-request deploy jobs MUST NOT commit deployment state. A create on a state-backed platform (SentinelOne, CrowdStrike, and the others in [deployment-state.md](deployment-state.md#platforms-and-identity)) in those jobs is refused with `deployment_state_unpersisted` before the vendor call ([deployment-state.md](deployment-state.md#the-run-cannot-persist-state)).
+Staging, pull-request, and merge-request deploy jobs MUST NOT commit `.opentide/states/`. They deploy to staging tenants on every platform: a create on a state-backed platform first looks the rule up by its marker and adopts it when found ([deployment-state.md](deployment-state.md#adoption)), and the ids they get go to the inflight id record ([below](#inflight-id-records)). Only a platform that does not adopt (a deployer plugin) has its creates refused with `deployment_state_unpersisted` ([deployment-state.md](deployment-state.md#the-run-cannot-persist-state)).
 
 ## Relationships
 
@@ -229,6 +261,7 @@ Staging, pull-request, and merge-request deploy jobs MUST NOT commit deployment 
 - [deployment-state.md](deployment-state.md) — `.opentide/states/deployment/` and the production write-back
 - [versioning.md](versioning.md) — schema artifact naming
 - [drift.md](drift.md) — the second consumer of `.opentide/inflight/`, and `drift.toml`
+- [exclusions.md](exclusions.md): `exclusions.toml`, the applied-exclusions record and the hygiene job
 - Object specs — where instances are stored
 
 ## Defaults & overrides
@@ -243,6 +276,9 @@ Object fixtures assume the default layout: rules under `objects/rules/`, etc.
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.20 | 2026-12-23 | `.opentide/inflight/` stays its own root ([deployment-state](deployment-state.md#git-policy) 1.32, [specifications#31](https://github.com/opentidehq/specifications/issues/31)). No path changes. |
+| 1.19 | 2026-12-23 | [CI metadata sources](#ci-metadata-sources), erratum: `change.platform` is the forge that hosts the repository, so an Azure Pipelines run that builds a GitHub repository names GitHub's pull request, by its number and never its id; the Azure Repos URL's variables are listed ([opentide#4355](https://github.com/opentidehq/opentide/issues/4355)). |
+| 1.18 | 2026-12-21 | [Inflight id records](#inflight-id-records): `.opentide/inflight/deployment/<uuid>.json` and the name-keyed records beside the inflight shards; `deploy_staging` publishes them (contents write), and a new `staging_cleanup` job retires a closed, unmerged change's staging copies. Staging jobs create on every platform that adopts; `deployment_state_unpersisted` remains only for a platform that does not ([RFC 0041](../rfcs/0041-pull-request-staging.md), opentidehq/opentide#4228). `deploy_staging` runs only for same-repository changes (no `pull_request_target`) with `pull-requests: read`; `staging_cleanup` commits only `.opentide/inflight/`, never folds, and deletes the record's `duplicates`. Second review round: the production fold moves only bindings a merged change held on a tenant that accepts `RELEASE`; a `PREVIEW`-only tenant's bindings stay in the record; `staging_cleanup` deletes any binding no open or merged change holds, runs on `closed` only for same-repository changes, and its schedule sweeps every record. Third review round: `staging_cleanup` holds the staging lock and never deletes, on a tenant that accepts `RELEASE`, what the default-branch tip deploys there. |
 | 1.17 | 2026-12-18 | The generated artifacts of `threat::1.1` (`threat.1.1.schema.json`, `threat.1.1.template.yaml`), as `objective::1.1` has ([threat-1.1](objects/threat-1.1.md)). |
 | 1.16 | 2026-12-17 | `platforms/splunk.toml` holds the organisation's Splunk search macros (`[[macros]]`, [splunk-macros-1.0](platforms/splunk-macros-1.0.md)); `.opentide/states/splunk-macros/<tenant>.json` and `.opentide/catalogs/splunk/<tenant>/` join the layout ([RFC 0033](../rfcs/0033-splunk-search-macros.md)). |
 | 1.15 | 2026-12-17 | [Tenants that accept both strategies](#tenants-that-accept-both-strategies): where such a tenant is written by the staging and the production deploy, GitLab's deploy jobs and drift job share `resource_group: opentide-deploy`; GitHub keeps each deploy job's own `concurrency` group and Azure one lock per environment, and `setup ci` warns on both, naming each tenant. The drift job's gap is closed on GitLab and stated on GitHub and Azure ([opentide#3680](https://github.com/opentidehq/opentide/issues/3680), [deployment-state](deployment-state.md) 1.18, [configuration](configuration.md) 1.5). |
@@ -263,3 +299,4 @@ Object fixtures assume the default layout: rules under `objects/rules/`, etc.
 | 1.0 | 2026-09-28 | Optional CI stage `share` runs `opentide share push --changed` on a push to the default branch. |
 | 1.0 | 2026-09-28 | Sharing uses one client file, `sharing.toml`, and one generated ledger, `.opentide/states/sharing.jsonl`. |
 | 1.0 | 2026-06-25 | Initial spec from opentide `paths.toml` |
+| 1.21 | 2026-12-23 | The [exclusions hygiene job](#exclusions-hygiene-job); `.opentide/configurations/exclusions.toml` and `.opentide/states/exclusions/` join the layout ([exclusions](exclusions.md) 1.0, [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md)). |

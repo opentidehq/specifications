@@ -1,0 +1,21 @@
+# A language with no comments says the same in the block, by a clause's exact text.
+rule:
+  fidelity:
+    false_positives:
+      - name: Echo health checks
+        when: e.process.args.contains("echo")
+  contract:
+    spec:
+      shell(e): e is Process && e.process.name.to_lowercase() == "cmd.exe"
+    ensures:
+      - exact(shell)
+  detection:
+    elastic:
+      query: process.name:cmd.exe and not process.args:(/c and echo)
+      contract:
+        labels:
+          health_checks: "not process.args:(/c and echo)"
+        tuning:
+          Echo health checks: "not process.args:(/c and echo)"
+        asserts:
+          health_checks: rows.all(|r| r.process.name == "cmd.exe")

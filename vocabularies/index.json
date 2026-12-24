@@ -1,0 +1,769 @@
+{
+  "generated_by": "scripts/vocabulary_index.py",
+  "count": 33,
+  "vocabularies": [
+    {
+      "field": "actors",
+      "file": "actors.vocab.toml",
+      "name": "Threat Actors",
+      "key": "id",
+      "scoped": true,
+      "stages": [
+        "misp",
+        "att&ck"
+      ],
+      "contracts": [
+        "1.0",
+        "1.1",
+        "1.2",
+        "1.3"
+      ],
+      "key_count": 1323,
+      "value_count": 1323,
+      "deprecated": null
+    },
+    {
+      "field": "alert_severity",
+      "file": "alert_severity.vocab.toml",
+      "name": "Alert Severity",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 5,
+      "value_count": 5,
+      "deprecated": null
+    },
+    {
+      "field": "att&ck",
+      "file": "att&ck.vocab.toml",
+      "name": "MITRE ATT&CK",
+      "key": "id",
+      "scoped": false,
+      "stages": [
+        "Reconnaissance",
+        "Resource Development",
+        "Initial Access",
+        "Execution",
+        "Persistence",
+        "Privilege Escalation",
+        "Stealth",
+        "Defense Impairment",
+        "Credential Access",
+        "Discovery",
+        "Lateral Movement",
+        "Collection",
+        "Command and Control",
+        "Exfiltration",
+        "Impact"
+      ],
+      "contracts": [
+        "1.0",
+        "1.1",
+        "1.2",
+        "2.0"
+      ],
+      "key_count": 962,
+      "value_count": 962,
+      "deprecated": null
+    },
+    {
+      "field": "att&ck.groups",
+      "file": "att&ck.groups.vocab.toml",
+      "name": "MITRE ATT&CK Groups",
+      "key": "id",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0",
+        "1.1",
+        "1.2"
+      ],
+      "key_count": 191,
+      "value_count": 191,
+      "deprecated": null
+    },
+    {
+      "field": "chaining_relations",
+      "file": "chaining_relations.vocab.toml",
+      "name": "Vector Chaining Relationship",
+      "key": "name",
+      "scoped": true,
+      "stages": [
+        "sequence",
+        "atomicity",
+        "support"
+      ],
+      "contracts": [
+        "1.0",
+        "2.0"
+      ],
+      "key_count": 8,
+      "value_count": 8,
+      "deprecated": null
+    },
+    {
+      "field": "collection",
+      "file": "collection.vocab.toml",
+      "name": "Data Collection",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 75,
+      "value_count": 75,
+      "deprecated": null
+    },
+    {
+      "field": "criticality",
+      "file": "criticality.vocab.toml",
+      "name": "Criticality",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 7,
+      "value_count": 7,
+      "deprecated": null
+    },
+    {
+      "field": "datasources",
+      "file": "datasources.vocab.toml",
+      "name": "MITRE ATT&CK Data Sources",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0",
+        "1.1"
+      ],
+      "key_count": 147,
+      "value_count": 147,
+      "deprecated": null
+    },
+    {
+      "field": "detection.composition",
+      "file": "detection.composition.vocab.toml",
+      "name": "Detection Composition Strategy",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 6,
+      "value_count": 6,
+      "deprecated": null
+    },
+    {
+      "field": "detection.methodology",
+      "file": "detection.methodology.vocab.toml",
+      "name": "Detection Methodology",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 10,
+      "value_count": 10,
+      "deprecated": null
+    },
+    {
+      "field": "detection.types",
+      "file": "detection.types.vocab.toml",
+      "name": "Detection Types",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 4,
+      "value_count": 4,
+      "deprecated": null
+    },
+    {
+      "field": "efforts",
+      "file": "efforts.vocab.toml",
+      "name": "NIST 800-61 Recoverability Efforts",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 4,
+      "value_count": 4,
+      "deprecated": null
+    },
+    {
+      "field": "feasibility",
+      "file": "feasibility.vocab.toml",
+      "name": "Difficulty to Detect",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 7,
+      "value_count": 7,
+      "deprecated": null
+    },
+    {
+      "field": "impact",
+      "file": "impact.vocab.toml",
+      "name": "Impact",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 19,
+      "value_count": 19,
+      "deprecated": null
+    },
+    {
+      "field": "killchain",
+      "file": "killchain.vocab.toml",
+      "name": "Unified Kill Chain",
+      "key": "name",
+      "scoped": false,
+      "stages": [
+        "Initial Foothold",
+        "Network Propagation",
+        "Action on Objectives"
+      ],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 18,
+      "value_count": 18,
+      "deprecated": null
+    },
+    {
+      "field": "level",
+      "file": "level.vocab.toml",
+      "name": "Threat Level to Organization",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 6,
+      "value_count": 6,
+      "deprecated": null
+    },
+    {
+      "field": "leverage",
+      "file": "leverage.vocab.toml",
+      "name": "Leverage",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 20,
+      "value_count": 20,
+      "deprecated": null
+    },
+    {
+      "field": "maturity",
+      "file": "maturity.vocab.toml",
+      "name": "Detection Maturity Level (DML-8)",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 9,
+      "value_count": 9,
+      "deprecated": null
+    },
+    {
+      "field": "mitigations",
+      "file": "mitigations.vocab.toml",
+      "name": "MITRE ATT&CK Mitigations",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0",
+        "1.1"
+      ],
+      "key_count": 110,
+      "value_count": 110,
+      "deprecated": null
+    },
+    {
+      "field": "objectives",
+      "file": "objectives.vocab.toml",
+      "name": "Strategic Objectives",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 14,
+      "value_count": 14,
+      "deprecated": null
+    },
+    {
+      "field": "pap",
+      "file": "pap.vocab.toml",
+      "name": "Permissible Action Protocol",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 4,
+      "value_count": 4,
+      "deprecated": null
+    },
+    {
+      "field": "resources",
+      "file": "resources.vocab.toml",
+      "name": "Adversary Resource Level",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 7,
+      "value_count": 7,
+      "deprecated": null
+    },
+    {
+      "field": "rsit",
+      "file": "rsit.vocab.toml",
+      "name": "Reference Security Incident Classification Taxonomy",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 39,
+      "value_count": 39,
+      "deprecated": null
+    },
+    {
+      "field": "scheduling",
+      "file": "scheduling.vocab.toml",
+      "name": "Rule Scheduling",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 22,
+      "value_count": 22,
+      "deprecated": null
+    },
+    {
+      "field": "sectors",
+      "file": "sectors.vocab.toml",
+      "name": "Victim Industry Sector",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 36,
+      "value_count": 36,
+      "deprecated": null
+    },
+    {
+      "field": "severity",
+      "file": "severity.vocab.toml",
+      "name": "Threat Severity",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 6,
+      "value_count": 6,
+      "deprecated": null
+    },
+    {
+      "field": "signal.entities",
+      "file": "signal.entities.vocab.toml",
+      "name": "Signal Entities",
+      "key": "name",
+      "scoped": true,
+      "stages": [
+        "Host",
+        "Network",
+        "Cloud"
+      ],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 28,
+      "value_count": 35,
+      "deprecated": null
+    },
+    {
+      "field": "sophistication",
+      "file": "sophistication.vocab.toml",
+      "name": "Adversary Sophistication",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 7,
+      "value_count": 7,
+      "deprecated": null
+    },
+    {
+      "field": "surface",
+      "file": "surface.vocab.toml",
+      "name": "Threat Surface",
+      "key": "name",
+      "scoped": true,
+      "stages": [
+        "OS",
+        "Application",
+        "Authentication",
+        "Cloud",
+        "Infrastructure",
+        "Security",
+        "IoT",
+        "Protocol"
+      ],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 895,
+      "value_count": 900,
+      "deprecated": null
+    },
+    {
+      "field": "tier",
+      "file": "tier.vocab.toml",
+      "name": "Threat Actor Tier",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 7,
+      "value_count": 7,
+      "deprecated": null
+    },
+    {
+      "field": "tlp",
+      "file": "tlp.vocab.toml",
+      "name": "Traffic Light Protocol",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 5,
+      "value_count": 5,
+      "deprecated": null
+    },
+    {
+      "field": "viability",
+      "file": "viability.vocab.toml",
+      "name": "Vector Viability",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 8,
+      "value_count": 8,
+      "deprecated": null
+    },
+    {
+      "field": "violation",
+      "file": "violation.vocab.toml",
+      "name": "Policy, mandate or governance violations",
+      "key": "name",
+      "scoped": false,
+      "stages": [],
+      "contracts": [
+        "1.0"
+      ],
+      "key_count": 9,
+      "value_count": 9,
+      "deprecated": null
+    }
+  ],
+  "bindings": {
+    "objective::1.0": {
+      "composition.strategy": {
+        "contract": "detection.composition::1.0",
+        "scoped": false
+      },
+      "metadata.tlp": {
+        "contract": "tlp::1.0",
+        "scoped": false
+      },
+      "objective.composition.strategy": {
+        "contract": "detection.composition::1.0",
+        "scoped": false
+      },
+      "objective.mitre_attack": {
+        "contract": "att&ck::1.2",
+        "scoped": false
+      },
+      "objective.signals.entities": {
+        "contract": "signal.entities::1.0",
+        "scoped": true
+      },
+      "objective.signals.methodology": {
+        "contract": "detection.methodology::1.0",
+        "scoped": false
+      },
+      "objective.signals.severity": {
+        "contract": "alert_severity::1.0",
+        "scoped": false
+      },
+      "objective.type": {
+        "contract": "detection.types::1.0",
+        "scoped": false
+      }
+    },
+    "objective::1.1": {
+      "composition.strategy": {
+        "contract": "detection.composition::1.0",
+        "scoped": false
+      },
+      "metadata.tlp": {
+        "contract": "tlp::1.0",
+        "scoped": false
+      },
+      "objective.composition.strategy": {
+        "contract": "detection.composition::1.0",
+        "scoped": false
+      },
+      "objective.mitre_attack": {
+        "contract": "att&ck::1.2",
+        "scoped": false
+      },
+      "objective.signals.entities": {
+        "contract": "signal.entities::1.0",
+        "scoped": true
+      },
+      "objective.signals.methodology": {
+        "contract": "detection.methodology::1.0",
+        "scoped": false
+      },
+      "objective.signals.severity": {
+        "contract": "alert_severity::1.0",
+        "scoped": false
+      },
+      "objective.type": {
+        "contract": "detection.types::1.0",
+        "scoped": false
+      }
+    },
+    "objective::2.0": {
+      "metadata.tlp": {
+        "contract": "tlp::1.0",
+        "scoped": false
+      },
+      "objective.composition.strategy": {
+        "contract": "detection.composition::1.0",
+        "scoped": false
+      },
+      "objective.mitre_attack": {
+        "contract": "att&ck::1.2",
+        "scoped": false
+      },
+      "objective.requirements.methodology": {
+        "contract": "detection.methodology::1.0",
+        "scoped": false
+      },
+      "objective.requirements.signal.entities": {
+        "contract": "signal.entities::1.0",
+        "scoped": true
+      },
+      "objective.requirements.signal.severity": {
+        "contract": "alert_severity::1.0",
+        "scoped": false
+      },
+      "objective.type": {
+        "contract": "detection.types::1.0",
+        "scoped": false
+      }
+    },
+    "rule::1.0": {
+      "metadata.tlp": {
+        "contract": "tlp::1.0",
+        "scoped": false
+      },
+      "response.alert_severity": {
+        "contract": "alert_severity::1.0",
+        "scoped": false
+      },
+      "severity": {
+        "contract": "alert_severity::1.0",
+        "scoped": false
+      },
+      "techniques": {
+        "contract": "att&ck::1.2",
+        "scoped": false
+      }
+    },
+    "rule::1.1": {
+      "metadata.tlp": {
+        "contract": "tlp::1.0",
+        "scoped": false
+      },
+      "response.alert_severity": {
+        "contract": "alert_severity::1.0",
+        "scoped": false
+      },
+      "severity": {
+        "contract": "alert_severity::1.0",
+        "scoped": false
+      },
+      "techniques": {
+        "contract": "att&ck::1.2",
+        "scoped": false
+      }
+    },
+    "rule::2.0": {
+      "metadata.tlp": {
+        "contract": "tlp::1.0",
+        "scoped": false
+      },
+      "rule.analysis.steps.searches.parameters.*": {
+        "contract": "signal.entities::1.0",
+        "scoped": true
+      },
+      "rule.detection.*.alert_severity": {
+        "contract": "alert_severity::1.0",
+        "scoped": false
+      },
+      "rule.fidelity.blind_spots.mitigations": {
+        "contract": "mitigations::1.0",
+        "scoped": false
+      },
+      "rule.mitre_attack": {
+        "contract": "att&ck::1.2",
+        "scoped": false
+      }
+    },
+    "threat::1.0": {
+      "criticality": {
+        "contract": "criticality::1.0",
+        "scoped": false
+      },
+      "metadata.tlp": {
+        "contract": "tlp::1.0",
+        "scoped": false
+      },
+      "threat.actors.name": {
+        "contract": "actors::1.1",
+        "scoped": true
+      },
+      "threat.chaining": {
+        "contract": "chaining_relations::1.0",
+        "scoped": true
+      },
+      "threat.impact": {
+        "contract": "impact::1.0",
+        "scoped": false
+      },
+      "threat.killchain": {
+        "contract": "killchain::1.0",
+        "scoped": false
+      },
+      "threat.leverage": {
+        "contract": "leverage::1.0",
+        "scoped": false
+      },
+      "threat.mitre_attack": {
+        "contract": "att&ck::1.2",
+        "scoped": false
+      },
+      "threat.severity": {
+        "contract": "severity::1.0",
+        "scoped": false
+      },
+      "threat.surface": {
+        "contract": "surface::1.0",
+        "scoped": true
+      },
+      "threat.viability": {
+        "contract": "viability::1.0",
+        "scoped": false
+      }
+    },
+    "threat::1.1": {
+      "criticality": {
+        "contract": "criticality::1.0",
+        "scoped": false
+      },
+      "metadata.tlp": {
+        "contract": "tlp::1.0",
+        "scoped": false
+      },
+      "threat.actors.name": {
+        "contract": "actors::1.1",
+        "scoped": true
+      },
+      "threat.chaining": {
+        "contract": "chaining_relations::2.0",
+        "scoped": true
+      },
+      "threat.impact": {
+        "contract": "impact::1.0",
+        "scoped": false
+      },
+      "threat.killchain": {
+        "contract": "killchain::1.0",
+        "scoped": false
+      },
+      "threat.leverage": {
+        "contract": "leverage::1.0",
+        "scoped": false
+      },
+      "threat.mitre_attack": {
+        "contract": "att&ck::1.2",
+        "scoped": false
+      },
+      "threat.severity": {
+        "contract": "severity::1.0",
+        "scoped": false
+      },
+      "threat.surface": {
+        "contract": "surface::1.0",
+        "scoped": true
+      },
+      "threat.viability": {
+        "contract": "viability::1.0",
+        "scoped": false
+      }
+    }
+  }
+}

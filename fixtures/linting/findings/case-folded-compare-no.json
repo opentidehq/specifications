@@ -1,0 +1,32 @@
+{
+  "about": "an operator that ignores case",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "filter",
+        "input": {
+          "node": "source",
+          "name": "events"
+        },
+        "where": {
+          "test": {
+            "field": "severity"
+          },
+          "op": "eq",
+          "values": [
+            {
+              "const": "high"
+            }
+          ],
+          "missing": false,
+          "case": "simple"
+        }
+      }
+    },
+    "alert": null
+  },
+  "expect": []
+}

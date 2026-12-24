@@ -19,6 +19,7 @@ from typing import Any
 
 import yaml
 
+import exclusion_fixtures
 from object_fixtures import (
     DEFENDER_ACTIONS,
     DEFENDER_ENTITIES,
@@ -78,7 +79,7 @@ QUERY_CHECKS = [
     ("microsoft_defender_unprojected_output", "note"),
     ("microsoft_defender_nrt_query", "warning"),
 ]
-DIAGNOSTICS = ["microsoft_defender_rule_absent", "microsoft_defender_rule_unread", "microsoft_defender_rule_conflict"]
+DIAGNOSTICS = ["microsoft_defender_rule_absent", "microsoft_defender_rule_unread", "microsoft_defender_route_not_found", "microsoft_defender_rule_conflict"]
 
 STATUS = {"PREVIEW": "enabled", "RELEASE": "enabled", "UNIVERSAL": "enabled", "DISABLEMENT": "disabled"}
 TACTICS = [
@@ -229,7 +230,7 @@ def body(
     """
     update = not create
     block = rule["configurations"]["microsoft_defender"]
-    applied = [e for e in block.get("exclusions") or [] if e.get("tenant") in (None, tenant)]
+    applied = [e for e in block.get("exclusions") or [] if tenant in e.get("tenants", [tenant])]
     assert not applied, "a golden may not apply an exclusion"
     alert = block.get("alert") or {}
     out: dict[str, Any] = {}
@@ -315,7 +316,7 @@ class SpecShapeTests(unittest.TestCase):
         self.assertEqual(meta["spec"], "platform-microsoft-defender")
         self.assertEqual(meta["schema_id"], SCHEMA)
         self.assertEqual(meta["status"], "normative")
-        self.assertEqual(meta["version"], "1.8")
+        self.assertEqual(meta["version"], "1.12")
         self.assertEqual(meta["supersedes"], "null")
         for needle in ("defender_for_endpoint", "defender-for-endpoint", "legacy binding", "opentide migrate"):
             self.assertNotIn(needle, text)
@@ -327,7 +328,7 @@ class SpecShapeTests(unittest.TestCase):
         text = _read(SPEC_OLD)
         meta = _frontmatter(text)
         self.assertEqual(meta["status"], "deprecated")
-        self.assertEqual(meta["version"], "1.4")
+        self.assertEqual(meta["version"], "1.5")
         self.assertIn("**Removed.** opentide 1.0 does not have this platform, and this spec defines no behaviour for it.", text)
         self.assertNotIn("### Deprecation", text)
         for code in ("defender_platform_", "defender_migrate_unmapped", "defender_schema_"):
@@ -837,8 +838,7 @@ class CompleteBlockTests(unittest.TestCase):
             fields = self._table_keys(heading)
             self.assertTrue(fields, heading)
             missing += [f"{key}.{f}" for f in fields if f not in (self.block.get(key) or {})]
-        exclusion_fields = self._table_keys("`exclusions[]` (DefenderExclusion)")
-        self.assertEqual(exclusion_fields, ["query", "reason", "tenant", "let"])
+        exclusion_fields = sorted(exclusion_fixtures.RULE_KEYS - {"match"})  # `raw` stands in for `match`
         exclusions = self.block.get("exclusions") or [{}]
         missing += [f"exclusions.{f}" for f in exclusion_fields if not any(f in e for e in exclusions)]
         for kind, (_, fields) in DEFENDER_ENTITIES.items():
@@ -942,8 +942,8 @@ class CheckerTests(unittest.TestCase):
 class IndexTests(unittest.TestCase):
     def test_rows(self) -> None:
         specs = _read(ROOT / "SPECS.md")
-        self.assertIn("| Microsoft Defender platform | 1.8 | `platform::microsoft_defender::1.0` | normative | [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md) |", specs)
-        self.assertIn("| Defender for Endpoint platform (removed) | 1.4 | `platform::defender_for_endpoint::1.0` | deprecated | [specs/platforms/defender-for-endpoint-1.0.md](specs/platforms/defender-for-endpoint-1.0.md) |", specs)
+        self.assertIn("| Microsoft Defender platform | 1.12 | `platform::microsoft_defender::1.0` | normative | [specs/platforms/microsoft-defender-1.0.md](specs/platforms/microsoft-defender-1.0.md) |", specs)
+        self.assertIn("| Defender for Endpoint platform (removed) | 1.5 | `platform::defender_for_endpoint::1.0` | deprecated | [specs/platforms/defender-for-endpoint-1.0.md](specs/platforms/defender-for-endpoint-1.0.md) |", specs)
         index = _read(PLATFORMS / "index.md")
         self.assertIn("| `microsoft_defender` | `platform::microsoft_defender::1.0` | [microsoft-defender-1.0.md](microsoft-defender-1.0.md) |", index)
         self.assertIn("| `microsoft_defender` | Microsoft Defender | yes* | yes | no | KQL |", index)

@@ -11,6 +11,23 @@
     "icon": { "type": "string" },
     "key": { "type": "string", "enum": ["name", "id"] },
     "model": { "type": "boolean" },
+    "scoped": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether authored values are <stage>::<key> for every field bound to this vocabulary (RFC 0009). Never inferred from the shape of stages."
+    },
+    "deprecated": {
+      "type": "object",
+      "description": "The vocabulary is going away; the file stays until its sunset (RFC 0009).",
+      "required": ["since", "sunset", "reason"],
+      "properties": {
+        "since": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "sunset": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "reason": { "type": "string", "minLength": 1 },
+        "replacement": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
     "keys": {
       "type": "array",
       "items": {

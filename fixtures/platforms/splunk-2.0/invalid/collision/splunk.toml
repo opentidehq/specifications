@@ -1,0 +1,25 @@
+# Expected code: splunk_name_collision
+# Two rules deploy one saved-search name to one tenant.
+[platform]
+enabled = true
+
+[[tenants]]
+name = "soc-es"
+[tenants.setup]
+ssl = true
+url = "$SPLUNK_URL"
+port = 8089
+app = "SplunkEnterpriseSecuritySuite"
+token = "$SPLUNK_TOKEN"
+enterprise_security = true
+version = "10.6"
+
+[[tenants]]
+name = "core"
+[tenants.setup]
+ssl = true
+url = "$SPLUNK_CORE_URL"
+port = 8089
+app = "search"
+token = "$SPLUNK_CORE_TOKEN"
+version = "9.4"

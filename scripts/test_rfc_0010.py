@@ -14,16 +14,34 @@ PLATFORMS = ROOT / "specs" / "platforms"
 
 CATALOGUE = {
     "external_id_in_rule": "error",
+    "exclusion_state_unreadable": "warning",
     "external_id_missing": "warning",
     "external_id_shape": "error",
     "external_id_conflict": "error",
     "external_id_unused": "warning",
     "deployment_state_ignored": "error before a create",
     "deployment_state_unpersisted": "error",
+    "staging_retired": "log record",
+    "staging_retire_failed": "error",
+    "staging_tip_unread": "error",
+    "change_forge_unknown": "error",
+    "change_merged": "error",
+    "change_open": "error",
+    "deployment_state_shard_kept": "warning",
+    "staging_record_unpublished": "error",
+    "inflight_record_ignored": "error",
     "deployment_state_write_failed": "error",
     "deployment_state_uuid_mismatch": "error",
     "deployment_state_platform": "error",
     "deployment_state_shape": "error",
+    "change_states_invalid": "error",
+    "inflight_fold_failed": "error",
+    "derived_address_tip_unread": "warning",
+    "derived_address_production_unread": "warning",
+    "sysdig_production_name_unread": "warning",
+    "inflight_folded": "log record",
+    "inflight_displaced": "log record",
+    "inflight_duplicate": "log record",
     "deployment_state_conflict": "CI replay diagnostic",
     "yaml_parse": "error",
     "invalid_uuid": "error",
@@ -162,10 +180,10 @@ class DeploymentStateSpecTests(unittest.TestCase):
         self.assertEqual(order, sorted(order))
 
     def test_ci_requirements_one_to_eight(self) -> None:
-        # 1-7 from RFC 0010; 8 (retire deleted rules) from opentide#1855.
+        # 1-7 from RFC 0010; 8 (retire deleted rules) from opentide#1855; 9 and 10 (staging) from RFC 0041.
         section = _section(_read(STATE), "Continuous integration")
-        numbers = re.findall(r"^(\d)\. \*\*", section, flags=re.MULTILINE)
-        self.assertEqual(numbers, [str(n) for n in range(1, 9)])
+        numbers = re.findall(r"^(\d+)\. \*\*", section, flags=re.MULTILINE)
+        self.assertEqual(numbers, [str(n) for n in range(1, 11)])
         self.assertIn("8. **Retire deleted rules.**", section)
         self.assertIn("--no-prune", section)
 

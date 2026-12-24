@@ -26,13 +26,15 @@ UUID_V4 = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
 )
 REGISTERED_SCHEMAS = frozenset(
-    {"threat::1.0", "threat::1.1", "objective::1.0", "objective::1.1", "rule::1.0", "rule::1.1"}
+    {"threat::1.0", "threat::1.1", "objective::1.0", "objective::1.1", "objective::2.0", "rule::1.0", "rule::1.1", "rule::2.0"}
 )
 THREAT_SCHEMAS = frozenset({"threat::1.0", "threat::1.1"})
 # The chaining_relations contract each threat schema pins (schemas/pins/threat.toml).
 THREAT_CHAINING_CONTRACT = {"threat::1.0": (1, 0), "threat::1.1": (2, 0)}
-RULE_SCHEMAS = frozenset({"rule::1.0", "rule::1.1"})
-OBJECTIVE_SCHEMAS = frozenset({"objective::1.0", "objective::1.1"})
+RULE_SCHEMAS = frozenset({"rule::1.0", "rule::1.1", "rule::2.0"})
+# The rule schemas that accept metadata.reviewed (specs/metadata.md).
+REVIEWED_SCHEMAS = frozenset({"rule::1.1", "rule::2.0"})
+OBJECTIVE_SCHEMAS = frozenset({"objective::1.0", "objective::1.1", "objective::2.0"})
 SIGNAL_DEFINITION_FIELDS = (
     "name",
     "uuid",
@@ -46,6 +48,49 @@ SIGNAL_DEFINITION_FIELDS = (
     "examples",
     "parent",
 )
+
+
+@dataclass(frozen=True)
+class ObjectiveShape:
+    """The names one objective revision gives its entries and their codes."""
+
+    entries: str  # the list under `objective`
+    entry: str  # one item of it, in messages
+    fields: tuple[str, ...]  # the fields of a definition
+    required: tuple[str, ...]
+
+    @property
+    def path(self) -> str:
+        return f"objective.{self.entries}"
+
+    @property
+    def mixed(self) -> str:
+        return f"{self.entry}_entry_mixed"
+
+
+_SIGNAL_SHAPE = ObjectiveShape(
+    entries="signals",
+    entry="signal",
+    fields=SIGNAL_DEFINITION_FIELDS,
+    required=("name", "uuid", "description", "severity", "methodology", "entities", "data"),
+)
+OBJECTIVE_SHAPES = {
+    "objective::1.0": _SIGNAL_SHAPE,
+    "objective::1.1": _SIGNAL_SHAPE,
+    # severity and entities describe the alert, so they are under `signal`.
+    "objective::2.0": ObjectiveShape(
+        entries="requirements",
+        entry="requirement",
+        fields=("name", "uuid", "description", "methodology", "data", "signal", "effort", "detectors", "examples", "parent"),
+        required=("name", "uuid", "description", "methodology", "data", "signal"),
+    ),
+}
+# The keys objective::2.0 defines where 1.x has others: a leftover 1.x key is unknown.
+OBJECTIVE_2_0_BODY = frozenset(
+    {"priority", "type", "description", "requirements", "composition", "investment", "threats", "mitre_attack"}
+)
+OBJECTIVE_2_0_DATA = frozenset({"availability", "description", "logsources"})
+OBJECTIVE_2_0_SIGNAL = frozenset({"severity", "entities"})
 THREAT_REQUIRED_BODY = (
     "description",
     "severity",
@@ -72,12 +117,15 @@ class Vocab:
     field: str
     key_mode: str
     keys: list[VocabKey] = field(default_factory=list)
+    scoped: bool = False  # the file's own `scoped`, never read off the shape of its stages
 
     def identities(self) -> set[str]:
         return {item.identity for item in self.keys}
 
     def scoped_identities(self) -> set[str]:
         scoped: set[str] = set()
+        if not self.scoped:
+            return scoped
         for item in self.keys:
             if not item.stages:
                 continue
@@ -96,6 +144,7 @@ class Vocab:
         return Vocab(
             field=self.field,
             key_mode=self.key_mode,
+            scoped=self.scoped,
             keys=[
                 item
                 for item in self.keys
@@ -142,7 +191,7 @@ def load_vocabularies(vocab_dir: Path) -> dict[str, Vocab]:
         doc = tomllib.loads(path.read_text(encoding="utf-8"))
         field_name = str(doc.get("field") or "")
         key_mode = str(doc.get("key") or "name")
-        vocab = Vocab(field=field_name, key_mode=key_mode)
+        vocab = Vocab(field=field_name, key_mode=key_mode, scoped=doc.get("scoped") is True)
         for entry in doc.get("keys") or []:
             identity = entry.get("id") if key_mode == "id" else entry.get("name")
             if identity is None:
@@ -169,7 +218,7 @@ def _require_non_empty_string(value: Any, *, code: str, path: str, errors: list[
 
 
 def _require_uuid_v4(value: Any, *, path: str, errors: list[CheckError]) -> None:
-    if not isinstance(value, str) or not UUID_V4.match(value):
+    if not isinstance(value, str) or not UUID_V4.fullmatch(value):
         errors.append(CheckError("invalid_uuid", "must be a UUIDv4 string", path))
         return
     try:
@@ -179,6 +228,23 @@ def _require_uuid_v4(value: Any, *, path: str, errors: list[CheckError]) -> None
         return
     if parsed.version != 4:
         errors.append(CheckError("invalid_uuid", "must be UUID version 4", path))
+
+
+UUID_HYPHENATED = re.compile(
+    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+)
+
+
+def _require_rule_uuid(value: Any, *, path: str, errors: list[CheckError]) -> None:
+    """A rule's metadata.uuid: a UUID of a version from 1 to 8 written 8-4-4-4-12 (metadata 1.3)."""
+    if not isinstance(value, str) or not UUID_HYPHENATED.fullmatch(value):
+        errors.append(CheckError("invalid_uuid", "must be a UUID string", path))
+        return
+    # The version field as written, the 13th hexadecimal digit: `uuid.UUID.version` is None for
+    # a UUID of another variant (the nil and the max UUID among them), and on a rule the variant
+    # is not checked. `fullmatch`, since `$` also matches before a trailing newline.
+    if not 1 <= int(value[14], 16) <= 8:
+        errors.append(CheckError("invalid_uuid", "must be a UUID of a version from 1 to 8", path))
 
 
 def _require_vocab_name(
@@ -351,7 +417,7 @@ def _validate_reviewed(metadata: Any, *, allowed: bool, errors: list[CheckError]
         errors.append(
             CheckError(
                 "reviewed_not_in_schema",
-                "metadata.reviewed is defined only on rule::1.1",
+                "metadata.reviewed is defined only on rule::1.1 and rule::2.0",
                 "metadata.reviewed",
             )
         )
@@ -379,7 +445,10 @@ def _validate_metadata(metadata: Any, errors: list[CheckError]) -> str | None:
                 "metadata.schema",
             )
         )
-    _require_uuid_v4(metadata.get("uuid"), path="metadata.uuid", errors=errors)
+    if isinstance(schema, str) and schema.startswith("rule::"):
+        _require_rule_uuid(metadata.get("uuid"), path="metadata.uuid", errors=errors)
+    else:
+        _require_uuid_v4(metadata.get("uuid"), path="metadata.uuid", errors=errors)
     if "version" not in metadata:
         errors.append(CheckError("missing_field", "metadata.version is required", "metadata.version"))
     for key in ("created", "modified"):
@@ -587,78 +656,86 @@ def validate_objective(doc: dict[str, Any], vocabs: dict[str, Vocab]) -> list[Ch
     if not isinstance(body, dict):
         errors.append(CheckError("missing_field", "objective body is required", "objective"))
         return errors
-    signals = body.get("signals")
-    if not isinstance(signals, list) or len(signals) < 1:
+    shape = OBJECTIVE_SHAPES.get(schema or "", _SIGNAL_SHAPE)
+    if schema == "objective::2.0":
+        errors.extend(_unknown_object_keys(body, OBJECTIVE_2_0_BODY, "objective"))
+    entries = body.get(shape.entries)
+    if not isinstance(entries, list) or len(entries) < 1:
         errors.append(
-            CheckError("empty_signals", "objective.signals MUST contain at least one signal", "objective.signals")
+            CheckError(f"empty_{shape.entries}", f"{shape.path} MUST contain at least one {shape.entry}", shape.path)
         )
         return errors
-    for index, signal in enumerate(signals):
-        if not isinstance(signal, dict):
-            errors.append(
-                CheckError("invalid_signal", "each signal MUST be a mapping", f"objective.signals[{index}]")
-            )
+    for index, entry in enumerate(entries):
+        at = f"{shape.path}[{index}]"
+        if not isinstance(entry, dict):
+            errors.append(CheckError(f"invalid_{shape.entry}", f"each {shape.entry} MUST be a mapping", at))
             continue
-        has_reuse = "reuse" in signal
-        definition_fields = [key for key in SIGNAL_DEFINITION_FIELDS if key in signal]
+        has_reuse = "reuse" in entry
+        definition_fields = [key for key in shape.fields if key in entry]
         # One code per binding entry, in the order of RFC 0011's "Validation
         # codes": binding_requires_1_1, signal_entry_mixed, invalid_uuid.
         if has_reuse and schema == "objective::1.0":
-            errors.append(
-                CheckError(
-                    "binding_requires_1_1",
-                    "reuse is valid only on objective::1.1",
-                    f"objective.signals[{index}].reuse",
-                )
-            )
+            errors.append(CheckError("binding_requires_1_1", "reuse is valid only on objective::1.1", f"{at}.reuse"))
             continue
         if has_reuse and definition_fields:
-            errors.append(
-                CheckError(
-                    "signal_entry_mixed",
-                    "reuse cannot be combined with definition fields",
-                    f"objective.signals[{index}]",
-                )
-            )
+            errors.append(CheckError(shape.mixed, "reuse cannot be combined with definition fields", at))
             continue
         if not has_reuse and not definition_fields:
             errors.append(
-                CheckError(
-                    "signal_entry_mixed",
-                    "an entry is a definition or a reuse binding; this one is neither",
-                    f"objective.signals[{index}]",
-                )
+                CheckError(shape.mixed, "an entry is a definition or a reuse binding; this one is neither", at)
             )
             continue
-        unknown = sorted(set(signal) - {"reuse"}) if has_reuse else []
+        unknown = sorted(set(entry) - {"reuse"}) if has_reuse else []
         if unknown:
-            errors.append(
-                CheckError("unknown_key", f"unknown keys on a binding: {unknown}", f"objective.signals[{index}]")
-            )
+            errors.append(CheckError("unknown_key", f"unknown keys on a binding: {unknown}", at))
             continue
         if has_reuse:
-            _require_uuid_v4(signal.get("reuse"), path=f"objective.signals[{index}].reuse", errors=errors)
+            _require_uuid_v4(entry.get("reuse"), path=f"{at}.reuse", errors=errors)
             continue
-        for required in ("name", "uuid", "description", "severity", "methodology", "entities", "data"):
-            if required not in signal:
+        for required in shape.required:
+            if required not in entry:
                 errors.append(
-                    CheckError(
-                        "missing_field",
-                        f"signal.{required} is required",
-                        f"objective.signals[{index}].{required}",
-                    )
+                    CheckError("missing_field", f"{shape.entry}.{required} is required", f"{at}.{required}")
                 )
+        if schema == "objective::2.0":
+            errors.extend(_requirement_shape(entry, shape, at))
         if schema != "objective::1.0":  # 1.0 definition uuids are not checked (RFC 0011, decision 11)
-            _require_uuid_v4(signal.get("uuid"), path=f"objective.signals[{index}].uuid", errors=errors)
-        effort = signal.get("effort")
+            _require_uuid_v4(entry.get("uuid"), path=f"{at}.uuid", errors=errors)
+        effort = entry.get("effort")
         if effort is not None and (isinstance(effort, bool) or not isinstance(effort, int)):
             errors.append(
                 CheckError(
                     "invalid_effort",
-                    "signal.effort MUST be an integer score, not a string or a vocabulary term",
-                    f"objective.signals[{index}].effort",
+                    f"{shape.entry}.effort MUST be an integer score, not a string or a vocabulary term",
+                    f"{at}.effort",
                 )
             )
+    return errors
+
+
+def _unknown_object_keys(mapping: dict[str, Any], allowed: frozenset[str], path: str) -> list[CheckError]:
+    return [
+        CheckError("unknown_key", f"{key!r} is not a key of this revision", f"{path}.{key}")
+        for key in sorted(set(mapping) - allowed, key=str)
+    ]
+
+
+def _requirement_shape(entry: dict[str, Any], shape: ObjectiveShape, at: str) -> list[CheckError]:
+    """What objective::2.0 moved: the alert under `signal`, and `data.description`."""
+    errors = _unknown_object_keys(entry, frozenset(shape.fields), at)
+    for name, allowed, needed in (
+        ("signal", OBJECTIVE_2_0_SIGNAL, ("severity", "entities")),
+        ("data", OBJECTIVE_2_0_DATA, ("availability", "description")),
+    ):
+        value = entry.get(name)
+        if not isinstance(value, dict):
+            continue
+        errors.extend(_unknown_object_keys(value, allowed, f"{at}.{name}"))
+        errors.extend(
+            CheckError("missing_field", f"requirement.{name}.{key} is required", f"{at}.{name}.{key}")
+            for key in needed
+            if key not in value
+        )
     return errors
 
 
@@ -932,19 +1009,100 @@ def validate_yara_signature(signature: Any, path: str) -> list[CheckError]:
     return errors
 
 
-def validate_harfanglab_block(block: dict[str, Any]) -> list[CheckError]:
+HARFANGLAB_SIGMA_NAME_MAX = 100
+HARFANGLAB_OS = ("Windows", "MacOS", "Linux")
+
+
+def _validate_harfanglab_sigma(sigma: dict[str, Any], rule_name: Any, base: str) -> list[CheckError]:
+    """`harfanglab_sigma_name`, `harfanglab_sigma_group_mixed` and `harfanglab_sigma_empty` (harfanglab-1.0 1.14)."""
+    errors: list[CheckError] = []
+    if isinstance(rule_name, str) and len(rule_name) > HARFANGLAB_SIGMA_NAME_MAX:
+        errors.append(
+            CheckError(
+                "harfanglab_sigma_name",
+                f"the Sigma rule name has {len(rule_name)} characters, more than {HARFANGLAB_SIGMA_NAME_MAX}",
+                "name",
+            )
+        )
+    logsource = sigma.get("logsource")
+    if isinstance(logsource, dict) and logsource.get("service") == "":
+        errors.append(CheckError("harfanglab_sigma_empty", "logsource.service is empty", f"{base}.sigma.logsource.service"))
+    selections = sigma.get("selections")
+    if not isinstance(selections, list):
+        return errors
+    grouped: dict[str, bool] = {}
+    for index, entry in enumerate(selections):
+        if not isinstance(entry, dict) or not isinstance(entry.get("name"), str):
+            continue
+        has_group = "group" in entry
+        if entry.get("group") == "":
+            errors.append(
+                CheckError("harfanglab_sigma_empty", f"selection {entry['name']!r} has an empty group", f"{base}.sigma.selections.{index}.group")
+            )
+        first = grouped.setdefault(entry["name"], has_group)
+        if first != has_group:
+            errors.append(
+                CheckError(
+                    "harfanglab_sigma_group_mixed",
+                    f"selection {entry['name']!r} mixes entries with and without group",
+                    f"{base}.sigma.selections.{index}.group",
+                )
+            )
+    return errors
+
+
+HARFANGLAB_YARA_OS = ("Windows", "MacOS", "Linux")
+"""The `meta.os` systems of a decomposed HarfangLab YARA block (harfanglab-1.0 1.21)."""
+
+
+def harfanglab_yara_systems(os_value: Any) -> list[str]:
+    """The systems a `meta.os` names, in order: each string value, alone or in a list, split at
+    its commas, as the tenant reads a comma-joined meta `os` (harfanglab-1.0 1.33)."""
+    values = os_value if isinstance(os_value, list) else [os_value]
+    return [system for value in values if isinstance(value, str) for system in value.split(",")]
+
+
+def _validate_harfanglab_yara_meta(meta: dict[str, Any], base: str) -> list[CheckError]:
+    """`harfanglab_yara_os` (harfanglab-1.0 1.21, 1.33) and `harfanglab_yara_score` (1.14)."""
+    errors: list[CheckError] = []
+    os_value = meta.get("os")
+    systems = harfanglab_yara_systems(os_value)
+    if (isinstance(os_value, list) and not os_value) or len(set(systems)) != len(systems):
+        errors.append(CheckError("harfanglab_yara_os", "meta.os is empty or names an OS twice", f"{base}.yara.meta.os"))
+    for system in systems:
+        if system not in HARFANGLAB_YARA_OS:
+            hint = ": join systems with commas and no blanks" if system != system.strip() else ""
+            errors.append(
+                CheckError(
+                    "harfanglab_yara_os",
+                    f"meta.os {system!r} is not Windows, MacOS, or Linux{hint}",
+                    f"{base}.yara.meta.os",
+                )
+            )
+    score = meta.get("score")
+    if isinstance(score, int) and not isinstance(score, bool) and not 0 <= score <= 100:
+        errors.append(CheckError("harfanglab_yara_score", f"meta.score {score} is not from 0 to 100", f"{base}.yara.meta.score"))
+    return errors
+
+
+def validate_harfanglab_block(block: dict[str, Any], rule_name: Any = None) -> list[CheckError]:
     """The platform::harfanglab::1.0 constraint codes that need no YARA parser.
 
     specs/platforms/harfanglab-1.0.md#constraints. `harfanglab_yara_import` and
     `harfanglab_yara_rule_name` need the module catalogue and are left to opentide.
+    `harfanglab_sigma_name` needs the rule's `name`, passed as *rule_name*.
     """
     base = "configurations.harfanglab"
     errors: list[CheckError] = []
     sigma, yara_block = block.get("sigma"), block.get("yara")
     if sigma is not None and yara_block is not None:
         errors.append(CheckError("harfanglab_rule_kind", "a block carries sigma or yara, not both", base))
+    if isinstance(sigma, dict):
+        errors.extend(_validate_harfanglab_sigma(sigma, rule_name, base))
     if not isinstance(yara_block, dict):
         return errors
+    if isinstance(yara_block.get("meta"), dict):
+        errors.extend(_validate_harfanglab_yara_meta(yara_block["meta"], base))
     decomposed = [key for key in ("meta", "strings", "condition", "imports") if key in yara_block]
     if "signature" in yara_block:
         if decomposed:
@@ -1653,7 +1811,7 @@ def validate_google_secops_block(block: dict[str, Any]) -> list[CheckError]:
 
 EXABEAM_BLOCK_KEYS = frozenset(
     {
-        "enabled", "name", "schema", "status", "flags", "tenants", "contributors",
+        "enabled", "name", "schema", "status", "flags", "tenants", "contributors", "exclusions",
         "sequences", "correlation", "severity", "outcome", "email", "suppression", "delay", "schedule", "test_mode",
     }
 )
@@ -1921,7 +2079,7 @@ def exabeam_advisories(block: dict[str, Any]) -> list[CheckError]:
 
 DATADOG_BLOCK_KEYS = frozenset(
     {
-        "enabled", "name", "schema", "status", "flags", "tenants", "contributors",
+        "enabled", "name", "schema", "status", "flags", "tenants", "contributors", "exclusions",
         "queries", "detection", "cases", "signal", "message", "tags", "schedule", "calculated_fields",
     }
 )
@@ -2598,8 +2756,8 @@ def validate_searches(doc: dict[str, Any]) -> list[CheckError]:
 MICROSOFT_DEFENDER_SCHEMA = "platform::microsoft_defender::1.0"
 DEFENDER_BLOCK_KEYS = frozenset(
     {
-        "enabled", "name", "schema", "status", "flags", "tenants", "contributors",
-        "query", "schedule", "alert", "entities", "actions", "scope", "incident", "exclusions",
+        "enabled", "name", "schema", "status", "flags", "tenants", "contributors", "exclusions",
+        "query", "schedule", "alert", "entities", "actions", "scope", "incident",
     }
 )
 DEFENDER_SEVERITIES = ("Informational", "Low", "Medium", "High", "Critical")
@@ -2688,8 +2846,9 @@ def _defender_column(value: Any, path: str) -> list[CheckError]:
 def validate_carbon_black_block(block: dict[str, Any]) -> list[CheckError]:
     """The platform::carbon_black_cloud::1.0 constraint code a block alone shows (specs/platforms/carbon-black-cloud-1.0.md#constraints).
 
-    `report` was removed in 1.4: each rule is its own report, titled with its `name`. The workspace check
-    `carbon_black_report_collision` is left to opentide.
+    `report` was removed in 1.4: each rule is its own report, titled with its `name`. The workspace checks
+    `carbon_black_report_collision` and `carbon_black_tenant_watchlist_shared` (1.10) need the tenants and are
+    left to opentide.
     """
     if "report" in block:
         return [CheckError("carbon_black_report_removed", "report was removed: the report's title is the rule's name", "configurations.carbon_black_cloud.report")]
@@ -2828,6 +2987,54 @@ def validate_microsoft_defender_block(block: dict[str, Any]) -> list[CheckError]
     return errors
 
 
+def validate_splunk_block(block: dict[str, Any], rule_name: Any = None) -> list[CheckError]:
+    """A Splunk block, under the revision its `schema` names (specs/versioning.md#platform-block-revisions).
+
+    No `schema` is 1.0. The checks of 2.0 are in splunk_saved_search.py; 1.0's are its root keys.
+    """
+    import splunk_saved_search as splunk  # local import: that module calls this one
+
+    if splunk.is_v2(block):
+        return splunk.validate_block(block, rule_name)
+    base = "configurations.splunk"
+    errors = []
+    if block.get("schema") not in (None, splunk.SCHEMA_1):
+        errors.append(CheckError("schema_validation", f"{block['schema']!r} is not a revision of the Splunk block", f"{base}.schema"))
+    keys = splunk.SHARED_KEYS | {"query", "scheduling", "trigger", "actions", "correlation_search", "advanced"}
+    for key in sorted(block.keys() - keys):
+        errors.append(CheckError("unknown_field", f"{key!r} is not a {splunk.SCHEMA_1} key", f"{base}.{key}"))
+    return errors
+
+
+def validate_platform_blocks(blocks: Any, rule_name: Any = None) -> list[CheckError]:
+    """The payload codes of the platform specs, for the blocks of one rule keyed by platform.
+
+    Paths start at `configurations.`, as `rule::1.x` has them; rule_2_0.py rewrites them.
+    """
+    if not isinstance(blocks, dict):
+        return []
+    named = {"harfanglab": validate_harfanglab_block, "exabeam": validate_exabeam_block, "splunk": validate_splunk_block}
+    checks = {
+        "elastic": validate_elastic_block,
+        "sysdig": validate_sysdig_block,
+        "bitdefender": validate_bitdefender_block,
+        "graylog": validate_graylog_block,
+        "google_secops": validate_google_secops_block,
+        "microsoft_defender": validate_microsoft_defender_block,
+        "carbon_black_cloud": validate_carbon_black_block,
+        "datadog": validate_datadog_block,
+    }
+    errors: list[CheckError] = []
+    for platform, block in blocks.items():
+        if not isinstance(block, dict):
+            continue
+        if platform in named:
+            errors.extend(named[platform](block, rule_name))
+        elif platform in checks:
+            errors.extend(checks[platform](block))
+    return errors
+
+
 def validate_rule(doc: dict[str, Any], vocabs: dict[str, Vocab]) -> list[CheckError]:
     errors: list[CheckError] = []
     _require_non_empty_string(doc.get("name"), code="missing_field", path="name", errors=errors)
@@ -2839,31 +3046,18 @@ def validate_rule(doc: dict[str, Any], vocabs: dict[str, Vocab]) -> list[CheckEr
         errors.append(CheckError("unknown_schema", f"rule fixture has schema {schema!r}", "metadata.schema"))
     tlp = (doc.get("metadata") or {}).get("tlp") if isinstance(doc.get("metadata"), dict) else None
     _require_vocab_name(tlp, vocabs.get("tlp"), path="metadata.tlp", errors=errors)
-    _validate_reviewed(doc.get("metadata"), allowed=schema == "rule::1.1", errors=errors)
+    _validate_reviewed(doc.get("metadata"), allowed=schema in REVIEWED_SCHEMAS, errors=errors)
+    if schema == "rule::2.0":
+        from rule_2_0 import validate_body
+
+        errors.extend(validate_body(doc, vocabs))
+        return errors
+    if "rule" in doc:
+        errors.append(CheckError("rule_body_requires_2_0", f"a rule block needs metadata.schema rule::2.0, not {schema}", "rule"))
     _require_non_empty_string(
         doc.get("description"), code="missing_field", path="description", errors=errors
     )
-    configurations = doc.get("configurations")
-    if isinstance(configurations, dict) and isinstance(configurations.get("elastic"), dict):
-        errors.extend(validate_elastic_block(configurations["elastic"]))
-    if isinstance(configurations, dict) and isinstance(configurations.get("sysdig"), dict):
-        errors.extend(validate_sysdig_block(configurations["sysdig"]))
-    if isinstance(configurations, dict) and isinstance(configurations.get("harfanglab"), dict):
-        errors.extend(validate_harfanglab_block(configurations["harfanglab"]))
-    if isinstance(configurations, dict) and isinstance(configurations.get("bitdefender"), dict):
-        errors.extend(validate_bitdefender_block(configurations["bitdefender"]))
-    if isinstance(configurations, dict) and isinstance(configurations.get("graylog"), dict):
-        errors.extend(validate_graylog_block(configurations["graylog"]))
-    if isinstance(configurations, dict) and isinstance(configurations.get("google_secops"), dict):
-        errors.extend(validate_google_secops_block(configurations["google_secops"]))
-    if isinstance(configurations, dict) and isinstance(configurations.get("microsoft_defender"), dict):
-        errors.extend(validate_microsoft_defender_block(configurations["microsoft_defender"]))
-    if isinstance(configurations, dict) and isinstance(configurations.get("carbon_black_cloud"), dict):
-        errors.extend(validate_carbon_black_block(configurations["carbon_black_cloud"]))
-    if isinstance(configurations, dict) and isinstance(configurations.get("exabeam"), dict):
-        errors.extend(validate_exabeam_block(configurations["exabeam"], doc.get("name")))
-    if isinstance(configurations, dict) and isinstance(configurations.get("datadog"), dict):
-        errors.extend(validate_datadog_block(configurations["datadog"]))
+    errors.extend(validate_platform_blocks(doc.get("configurations"), doc.get("name")))
     errors.extend(validate_searches(doc))
     errors.extend(validate_exabeam_searches(doc))
     return errors
@@ -2895,9 +3089,16 @@ def validate_fixture_file(path: Path, vocabs: dict[str, Vocab]) -> list[CheckErr
     errors = validate_document(doc, vocabs)
     for dotted in aliased_paths(path.read_text(encoding="utf-8")):
         parts = dotted.split(".")
-        if len(parts) == 4 and parts[0] == "configurations" and parts[2:] == ["yara", "signature"]:
+        # rule::1.x holds the blocks in `configurations`, rule::2.0 in `rule.detection`.
+        if parts[0] == "configurations":
+            block = parts[1:]
+        elif parts[:2] == ["rule", "detection"]:
+            block = parts[2:]
+        else:
+            continue
+        if len(block) == 3 and block[1:] == ["yara", "signature"]:
             errors.append(CheckError("yara_signature_alias", "signature MUST be written in the block, not aliased", dotted))
-        if parts[:2] == ["configurations", "google_secops"] and len(parts) == 3 and parts[2] in YARAL_SECTION_KEYS:
+        if len(block) == 2 and block[0] == "google_secops" and block[1] in YARAL_SECTION_KEYS:
             errors.append(CheckError("yaral_section_alias", "a YARA-L section MUST be written in the block, not aliased", dotted))
     return errors
 
@@ -2920,6 +3121,10 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "threat-chaining-preceeds-1.1.yaml": "chaining_relation_unknown",
     "threat-chaining-wrong-stage.yaml": "chaining_relation_unknown",
     "rule-bad-uuid.yaml": "invalid_uuid",
+    "rule-nil-uuid.yaml": "invalid_uuid",
+    "rule-max-uuid.yaml": "invalid_uuid",
+    "rule-v9-uuid.yaml": "invalid_uuid",
+    "objective-v1-uuid.yaml": "invalid_uuid",
     "rule-unknown-schema.yaml": "unknown_schema",
     "rule-missing-metadata.yaml": "missing_metadata",
     "rule-reviewed-bad-date.yaml": "invalid_reviewed",
@@ -2928,6 +3133,9 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "objective-signal-entry-mixed.yaml": "signal_entry_mixed",
     "objective-signal-bad-uuid.yaml": "invalid_uuid",
     "objective-1.0-signal-binding.yaml": "binding_requires_1_1",
+    "objective-2.0-no-requirements.yaml": "empty_requirements",
+    "objective-2.0-legacy-keys.yaml": "unknown_key",
+    "objective-2.0-requirement-entry-mixed.yaml": "requirement_entry_mixed",
     "objective-effort-string.yaml": "invalid_effort",
     "objective-root-composition.yaml": "unknown_key",
     "objective-signal-unknown-key.yaml": "unknown_key",
@@ -2941,6 +3149,12 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "rule-sysdig-source-observation.yaml": "sysdig_source_managed_only",
     "rule-harfanglab-sigma-and-yara.yaml": "harfanglab_rule_kind",
     "rule-harfanglab-yara-both-forms.yaml": "harfanglab_yara_form",
+    "rule-harfanglab-sigma-name-length.yaml": "harfanglab_sigma_name",
+    "rule-harfanglab-sigma-group-empty.yaml": "harfanglab_sigma_empty",
+    "rule-harfanglab-sigma-group-mixed.yaml": "harfanglab_sigma_group_mixed",
+    "rule-harfanglab-yara-os-duplicate.yaml": "harfanglab_yara_os",
+    "rule-harfanglab-yara-os-unknown.yaml": "harfanglab_yara_os",
+    "rule-harfanglab-yara-score-range.yaml": "harfanglab_yara_score",
     "rule-harfanglab-yara-include.yaml": "yara_include",
     "rule-yara-signature-alias.yaml": "yara_signature_alias",
     "rule-yara-unknown-module.yaml": "yara_unknown_module",
@@ -2988,4 +3202,39 @@ EXPECTED_INVALID_CODES: dict[str, str] = {
     "rule-datadog-schedule-timezone.yaml": "datadog_schedule",
     "rule-datadog-calculated-field-unscheduled.yaml": "datadog_calculated_field",
     "rule-datadog-rules-not-signals.yaml": "datadog_rule_reference",
+    "rule-2.0-configurations.yaml": "rule_legacy_key",
+    "rule-2.0-platforms.yaml": "rule_legacy_key",
+    "rule-2.0-root-keys.yaml": "rule_legacy_key",
+    "rule-2.0-legacy-body.yaml": "rule_legacy_key",
+    "rule-2.0-missing-body.yaml": "missing_field",
+    "rule-1.1-rule-body.yaml": "rule_body_requires_2_0",
+    "rule-2.0-platform-unknown.yaml": "rule_platform_unknown",
+    "rule-2.0-platform-on-rule.yaml": "unknown_key",
+    "rule-2.0-block-no-status.yaml": "missing_field",
+    "rule-2.0-block-no-alert-severity.yaml": "missing_field",
+    "rule-2.0-block-contributors.yaml": "rule_legacy_key",
+    "rule-2.0-block-schema.yaml": "rule_block_schema",
+    "rule-2.0-contract.yaml": "unknown_key",
+    "rule-2.0-requirements.yaml": "rule_requirement_duplicate",
+    "rule-2.0-fidelity.yaml": "false_positive_duplicate",
+    "rule-2.0-analysis.yaml": "empty_analysis_step",
+    "rule-2.0-empty-analysis.yaml": "empty_analysis",
+    "rule-2.0-searches.yaml": "search_language",
+    "rule-2.0-search-query.yaml": "exabeam_parse_error",
+    "rule-splunk-2.0-bad-enum.yaml": "schema_validation",
+    "rule-splunk-2.0-unknown-key.yaml": "unknown_field",
+    "rule-splunk-2.0-action-unknown.yaml": "splunk_action_unknown",
+    "rule-splunk-2.0-param-unknown.yaml": "splunk_action_param_unknown",
+    "rule-splunk-2.0-param-missing.yaml": "splunk_action_param_missing",
+    "rule-splunk-2.0-param-invalid.yaml": "splunk_action_param_invalid",
+    "rule-splunk-2.0-detection-type.yaml": "splunk_detection_type_reserved",
+    "rule-splunk-2.0-es-name-long.yaml": "splunk_es_name_too_long",
+    "rule-splunk-2.0-cron.yaml": "splunk_cron_invalid",
+    "rule-splunk-2.0-time.yaml": "splunk_time_invalid",
+    "rule-splunk-2.0-schedule-conflict.yaml": "splunk_schedule_conflict",
+    "rule-splunk-2.0-trigger.yaml": "splunk_trigger_incomplete",
+    "rule-splunk-2.0-trigger-unused.yaml": "splunk_trigger_unused",
+    "rule-splunk-2.0-advanced-unknown.yaml": "splunk_advanced_key_unknown",
+    "rule-splunk-2.0-advanced-owned.yaml": "splunk_advanced_key_owned",
+    "rule-splunk-legacy.yaml": "unknown_field",
 }

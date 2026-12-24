@@ -1,0 +1,11 @@
+# scoped = true with the string list form of stages: no [[stages]] tables to prefix with.
+name = "Scoped without stage tables"
+field = "vocabulary-scoped-no-stages"
+key = "name"
+scoped = true
+stages = ["Host", "Cloud"]
+
+[[keys]]
+name = "Process"
+version = "1.0"
+"tide.vocab.stages" = "Host"

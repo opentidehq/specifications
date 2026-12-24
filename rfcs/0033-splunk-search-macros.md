@@ -220,6 +220,8 @@ configurations:
 | `splunk_macro_not_visible` | error | rule | the file or snapshot holds it only app-shared in another app | `soc_private_helper is shared in app corp_soc only` | `` `soc_private_helper` `` from `search` | resolution.json |
 | `splunk_macro_depth` | error | rule | an expansion nested deeper than 16 | `macro expansion deeper than 16` | a chain of 17 macros | test |
 | `splunk_macro_expansion` | error | rule (engine) | the SPL engine's error inside an expansion | `in corp_x (expanded): <engine message>` | a definition ending in a stray pipe, called before `\| stats` | engine |
+| `splunk_macro_adopted` | log record at WARNING | preflight, [RFC 0041](0041-pull-request-staging.md) | a pull-request run binds a macro the inflight record names and the tenant holds | `corp_x adopted on splunk-staging` | a rerun of a pull request | added by RFC 0041 |
+| `splunk_macro_lookup_failed` | error | preflight, [RFC 0041](0041-pull-request-staging.md) | the read of the stanza fails; nothing is written, never a create | `could not read corp_x on splunk-staging` | a `500` on the stanza `GET` | added by RFC 0041 |
 | `splunk_macro_name_taken` | error; offline only with a snapshot | preflight, snapshot | the identity is on the tenant, unrecorded | `corp_x already exists in app search on splunk-prod and opentide did not create it` | an ESCU macro's name | live |
 | `splunk_macro_unconfirmed` | error | deploy | a create with no answer or a `5xx`, and a read that does not show it | `create of corp_x unconfirmed` | a timeout on create | live |
 | `splunk_macro_failed` | error | deploy | a write refused (`400`); callers held back | Splunk's message | a rejected definition | live |

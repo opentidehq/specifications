@@ -3,15 +3,15 @@
 - **RFC:** 0030
 - **Title:** Splunk 2.0: the saved search as Splunk shows it, with no hidden rewriting
 - **Author:** opentide maintainers
-- **Status:** draft
+- **Status:** accepted
 - **Created:** 2026-12-09
+- **Accepted:** 2026-12-23. The normative text is [specs/platforms/splunk-2.0.md](../specs/platforms/splunk-2.0.md) and the amendments of [Affected specs](#1-affected-specs). Where this RFC and that spec differ, the spec wins. Accepted without a live Enterprise Security 8: the three [unresolved questions](#unresolved-questions) stay out of the normative text.
 - **Type:** platform
 - **Issue:** [#151](https://github.com/opentidehq/specifications/issues/151)
-- **Related:** [RFC 0026](0026-typed-tenant-modifiers.md) (typed tenant modifiers: the `unset`, `set` and `fill` this RFC's per-tenant differences use, and `splunk-1.0.md` 1.1), [RFC 0010](0010-deployment-external-ids.md) (deployment identity), [RFC 0024](0024-drift-detection.md) (drift: 2.0 makes Splunk's read-back exact), [RFC 0007](0007-elastic-security-platform.md) and [RFC 0017](0017-graylog-platform.md) (the live-verified platform RFC pattern this follows)
-- **Implementation:** not started. Research only, on opentidehq/opentide branch `claude/compassionate-goldberg-7k09ev` (no PR; `scripts/splunk_lab/`, `docs/internal/splunk-2.0/`). No spec, schema or engine change.
-- **Status note (2026-12-18):** still open. Since this draft, [splunk-1.0.md](../specs/platforms/splunk-1.0.md) 1.1 ([RFC 0026](0026-typed-tenant-modifiers.md)) corrected Appendix A rows 8 and 9; 1.2 to 1.4 ([RFC 0024](0024-drift-detection.md) drift) made the read-back exact and reset omitted settings to Splunk's defaults; 1.5 ([RFC 0033](0033-splunk-search-macros.md)) added macros, independently. The 2.0 block, identity by `action.opentide.param.rule_id`, the action catalog and the remaining errata are not addressed.
+- **Related:** [RFC 0026](0026-typed-tenant-modifiers.md) (typed tenant modifiers: the `unset`, `set` and `fill` this RFC's per-tenant differences use, and `splunk-1.0.md` 1.1), [RFC 0010](0010-deployment-external-ids.md) (deployment identity), [RFC 0024](0024-drift-detection.md) (drift), [RFC 0025](0025-exclusions-on-every-platform.md) (exclusions, draft: the seam is in [What 2.0 takes from the other specs](#18-what-20-takes-from-the-other-specs)), [RFC 0033](0033-splunk-search-macros.md) (search macros), [RFC 0034](0034-deploy-verification.md) (deploy verification), [RFC 0041](0041-pull-request-staging.md) (pull-request staging), [RFC 0007](0007-elastic-security-platform.md) and [RFC 0017](0017-graylog-platform.md) (the live-verified platform RFC pattern this follows)
+- **Implementation:** not started. The research is on opentidehq/opentide branch `claude/compassionate-goldberg-7k09ev` (no pull request; `scripts/splunk_lab/`, `docs/internal/splunk-2.0/`).
 
-This RFC is a **draft**. It changes no spec, fixture or schema. On acceptance, the specs it names in [Affected specs](#1-affected-specs) land with their fixtures, request goldens, `SPECS.md` and `CHANGELOG.md`. `platform::splunk::1.0` is unchanged and stays fully supported until it is formally deprecated ([Upgrade](#17-upgrade)).
+`platform::splunk::1.0` stays normative and fully supported until it is formally deprecated, which this RFC does not do ([Upgrade](#17-upgrade)).
 
 ## Summary
 
@@ -22,7 +22,8 @@ What changes is the contract between the block and the saved search:
 - **What you see is what you get.** Every field of a 2.0 block sets exactly one saved-search setting, or one alert-action parameter, and the value Splunk stores is the value written. Deploy computes nothing from the tenant, the clock or other rule fields. A field left out is Splunk's own default, and deploy writes that default, so a field removed from a rule is reset on the tenant instead of left behind.
 - **The block reads like Splunk Web.** Its sections follow the alert dialog (schedule, trigger, throttle, actions) and the field names are Splunk Web's labels. Anything else in `savedsearches.conf` goes under `advanced`, Splunk Web's own name for the raw editor.
 - **Actions are a catalog.** Splunk's built-in alert actions and Enterprise Security's (`notable`, `risk`) are codified with their parameters. A workspace declares any other action, such as a Splunkbase add-on's or its own, in `splunk.toml` under `[actions.<name>]`, and the block's schema gains that action's keys. `opentide` can import the declarations from a live tenant.
-- **Enterprise Security is a tenant switch for validation.** `enterprise_security = true` allows the ES actions and the `enterprise_security` section, and turns on the ES checks. It no longer changes what deploy writes.
+- **Enterprise Security is a tenant switch for validation.** `enterprise_security = true` allows the ES actions and the `enterprise_security` section, and turns on the ES checks. It changes no value a block writes; it only adds the five correlation-search settings, at their defaults, to what a deploy resets.
+- **Event-based detections only.** ES 8's finding-based type is reserved, not offered: what it needs is not confirmed ([Unresolved questions](#unresolved-questions), 1).
 - **Checks catch what Splunk accepts silently.** Splunk stores an unknown action or a misspelled parameter without an error, verified live. 2.0 validates both, plus a set of lint advisories (coverage gaps, all-time searches, schedule hotspots, throttle fields the search never outputs).
 
 The change is **additive**: a block without `schema`, or with `platform::splunk::1.0`, is read and deployed exactly as today.
@@ -47,7 +48,7 @@ None of this is visible in the rule. Reviewers approve YAML that is not what lan
 
 ### The 1.0 implementation and its spec disagree
 
-The implementation diverged from `specs/platforms/splunk-1.0.md` in eleven places, two of which `splunk-1.0.md` 1.1 has since corrected ([Appendix A](#appendix-a-splunk-10-spec-and-code-divergences)), among them `correlation_search` defaulting to `enterprise_security` rather than to the tenant's `correlation_searches` (a key that is now read nowhere), `response.responders` never reaching `alert.managedBy`, and the legacy `splunk::2.x` keys the spec says MUST be accepted being refused. A design whose behaviour is spread over tenant knobs drifts from its spec this way; 2.0 removes the knobs.
+The implementation diverged from `specs/platforms/splunk-1.0.md` in twelve places, two of which `splunk-1.0.md` 1.1 has since corrected ([Appendix A](#appendix-a-splunk-10-spec-and-code-divergences)), among them `correlation_search` defaulting to `enterprise_security` rather than to the tenant's `correlation_searches` (a key that is now read nowhere), `response.responders` never reaching `alert.managedBy`, and the legacy `splunk::2.x` keys the spec says MUST be accepted being refused. A design whose behaviour is spread over tenant knobs drifts from its spec this way; 2.0 removes the knobs.
 
 ### Actions cannot be extended
 
@@ -72,6 +73,8 @@ The implementation diverged from `specs/platforms/splunk-1.0.md` in eleven place
 | `[es-docs]` | Splunk Enterprise Security documentation, help.splunk.com: *Upgrade correlation searches* (ES 7.3); *Create finding-based detections* (8.4); *Use detections to search for threats*, *Create event-based detections*, *Guidelines to create a custom finding-based detection*, *Use detection versioning*, *Add annotations to detections* (8.5); *Investigate findings using drill-down searches* (8.6) | 2026-12-10 |
 | `[ansible-es]` | `ansible-collections/splunk.es` `main`, `plugins/action/splunk_adaptive_response_notable_events.py` and `splunk_correlation_searches.py`: how a third party writes each notable parameter and correlation-search key. Not Splunk's code: used only where Splunk's own sources are silent, and marked | 2026-12-10 |
 | `[opentide]` | opentide 1.2.0 (`crates/opentide-compile/src/splunk.rs`, `crates/opentide-connectors/src/splunk.rs`) and its dry run | 2026-12-09 |
+| `[opentide-live]` | opentide's later work on 1.0 against Splunk Enterprise 10.6.1.1, as `splunk-1.0.md` 1.4 and its pull requests record it ([#3840](https://github.com/opentidehq/opentide/pull/3840), [#3847](https://github.com/opentidehq/opentide/pull/3847), [#3859](https://github.com/opentidehq/opentide/pull/3859)) | read 2026-12-23 |
+| `[public-conf]` | Two public `savedsearches.conf` files of ES detections, neither one Splunk's: [Unfold-Security/CVE-2026-41940-Detection](https://github.com/Unfold-Security/CVE-2026-41940-Detection) (`Splunk_Detections/`) and [Ericcobbs1/cyber-defense-command-center](https://github.com/Ericcobbs1/cyber-defense-command-center) (`savedsearches.template.conf`). Leads, not evidence: nothing here rests on them | read 2026-12-23 |
 
 Enterprise Security is a licensed premium app and could not be installed. Its two actions were stood in for by an app declaring `[notable]` and `[risk]` the way ES declares them (`is_custom = 1`, `param.*`), so the requests could be stored and read back; what ES itself does with each parameter is from `[contentctl]` and is marked as unverified where it matters.
 
@@ -110,6 +113,14 @@ Every row was run on both versions with the same result unless the row says othe
 | V16 | `GET /servicesNS/-/-/saved/searches?count=0&search=action.opentide.param.rule_id%3D<uuid>` returns exactly the saved searches carrying that UUID, in every app. | Deploy finds a rule's saved search by UUID in one call, whatever its name or app. |
 | V17 | REST has no rename: `name` sent to an existing saved search creates a second one with only the settings sent, and leaves the first, its search and its UUID unchanged. Sending the key empty clears it: 10.6 stores `""`, 9.4 removes the key. | A rename is create the new name, then delete the old one found by UUID ([Deploy lifecycle](#12-deploy-lifecycle)). |
 
+Three findings of `[opentide-live]` bear on 2.0:
+
+- Splunk refuses to clear `alert.suppress.period` while `alert.suppress` is on, unless the same request turns it off. 2.0's one request does both (V13's strip step).
+- Splunk answers `actions` sorted, so the read-back compares them as a set.
+- Some words sent to a text setting (`yes`, `True`) are stored as `1` or `0`, so the read-back treats them as equal.
+
+No Splunk was run for this update: Docker was not available. The live evidence is that of 2026-12-09 and `[opentide-live]`.
+
 How to reproduce: [Appendix B](#appendix-b-reproducing-the-research).
 
 ### Enterprise Security naming, from the sources
@@ -123,8 +134,8 @@ ES could not be installed ([Sources](#sources)), so these rows come from Splunk'
 | E3 | When ES's editor saves or clones a correlation search it names the stanza `<Security domain> - <name> - Rule`, and ES cannot edit a search whose stanza is longer than 99 characters; a cloned ESCU search becomes `Endpoint - ESCU - <name> - Rule - Rule`. | `[contentctl]` `constants.py` | The suffix is ES's convention, not the author's choice: 2.0 appends it, as ES's own editor does, so nobody types it. |
 | E4 | Splunk's own content (ESCU) names stanzas `<app label> - <name> - Rule` and sets the label to the same string. | `[contentctl]` | Two forms are in use; both end in ` - Rule`. 2.0 appends the suffix and no prefix: a domain or app prefix is part of `name` when wanted. |
 | E5 | Splunk without ES stores a saved search under any name (every live run of this RFC). | `[live-10.6]`, `[live-9.4]` | The suffix is ES's alone: a block without `enterprise_security` deploys its `name` unchanged. |
-| E6 | ES 8 has two kinds of detection: "event-based detections evaluate raw events to generate findings or intermediate findings"; "finding-based detections review findings to create finding groups", reading the risk and notable indexes. Every finding-based detection starts from a base search over `datamodel=Risk.All_Risk`. | `[es-docs]` 8.5 | `enterprise_security.type`: `event` or `finding`. A `finding` block's query is checked for that base search. |
-| E7 | Splunk's content writes `action.correlationsearch.detection_type = ebd` on every detection; no Splunk source shows the value for a finding-based one. Finding-based detections are edited with the same fields as the `notable` action (finding group message, description, severity, owner, status, drill-downs). | `[contentctl]`, `[es-docs]` 8.5 | `event` writes `ebd`. `finding` writes `fbd`, the one value of this RFC no source confirms ([Unresolved questions](#unresolved-questions), 1). |
+| E6 | ES 8 has two kinds of detection: "event-based detections evaluate raw events to generate findings or intermediate findings"; "finding-based detections review findings to create finding groups", reading the risk and notable indexes. Every finding-based detection starts from a base search over `datamodel=Risk.All_Risk`. | `[es-docs]` 8.5 | Two kinds need two types. 2.0 offers `event` and reserves `finding`. |
+| E7 | Splunk's content writes `action.correlationsearch.detection_type = ebd` on every detection; no Splunk source shows the value for a finding-based one. Both `[public-conf]` files hold `fbd`, with further settings a finding-based detection needs, whose key names they disagree on: one has `action.correlationsearch.fbd.finding_group_lookback`, `.finding_group_overlap`, `.input_type`, `.max_append_time`, `.reopen_finding_groups`, `.search_on` and `.tokens`, the other has `action.correlationsearch.input_type`, `.reopen_finding_groups` and `.search_on`. | `[contentctl]`, `[es-docs]` 8.5, `[public-conf]` | `event` writes `ebd`. `finding` is refused: `fbd` alone would be an incomplete detection that Splunk stores without an error ([Unresolved questions](#unresolved-questions), 1). |
 | E8 | ES 8.4 and later version detections by `action.correlationsearch.metadata.detection_id` and add any missing metadata keys themselves; Splunk's content writes `detection_id` (the content's UUID), `detection_version`, `deprecated` and `publish_time`. | `[es-docs]` 8.5, `[contentctl]` | 2.0 writes `detection_id` (the rule's UUID) and `detection_version`: ES versions the rule under the same id opentide finds it by. |
 | E9 | The notable's structured parameters: `drilldown_searches` is a JSON list of `{name, search, earliest_offset, latest_offset}` from ES 8.3 (before, four fields `drilldown_name`, `_search`, `_earliest_offset`, `_latest_offset`); `investigation_profiles` is `{"profile://<name>": {}}`; `next_steps` is `{"version": 1, "data": "<text with [[action\|name]]>"}`; `extract_artifacts` is `{"asset": [...], "identity": [...]}`; `default_status` is a code, 0 unassigned to 5 closed. | `[es-docs]` 8.6, `[contentctl]`; the last four `[ansible-es]` | Each is a typed YAML value in the block, written as Splunk's JSON or code by deploy ([Enterprise Security](#7-enterprise-security)). |
 | E10 | `action.risk.param._risk` is a JSON list of risk objects `{risk_object_field, risk_object_type, risk_score}` (types `system`, `user`, `other`; score 1 to 100) and threat objects `{threat_object_field, threat_object_type}` (26 types, from `certificate_common_name` to `url`). | `[contentctl]` `rba.py`, ESCU | `_risk` is a typed list, its types checked. |
@@ -133,7 +144,7 @@ ES could not be installed ([Sources](#sources)), so these rows come from Splunk'
 
 ### What the sources leave open
 
-- The `detection_type` value of a finding-based detection, and whether finding groups come from the `notable` action ([Unresolved questions](#unresolved-questions), 1).
+- The settings of a finding-based detection, and whether finding groups come from the `notable` action ([Unresolved questions](#unresolved-questions), 1).
 - `action.notable.param._entities`, which ES 8.1 added and Splunk's content writes only as a placeholder (2).
 - The settings behind ES 8's scheduling fields "Index time" and "Max append time" (3).
 
@@ -144,23 +155,25 @@ ES could not be installed ([Sources](#sources)), so these rows come from Splunk'
 | Path | Change |
 |---|---|
 | `specs/platforms/splunk-2.0.md` | **New**, `status: normative`, `schema_id: platform::splunk::2.0` |
-| `specs/platforms/splunk-1.0.md` | Errata only, behaviour unchanged: the spec is corrected to what opentide does for the nine divergences 1.1 left ([Appendix A](#appendix-a-splunk-10-spec-and-code-divergences)); a History row |
-| `specs/platforms/index.md` | The `splunk` row names both revisions and which one a block without `schema` uses (1.0) |
-| `specs/configuration.md` | `splunk.toml`: the `[actions.<name>]` tables, `[[tenants]].setup.version`, and which setup keys each revision reads |
-| `specs/validation.md` | The `splunk_*` codes of [Validation](#8-validation) |
-| `specs/versioning.md` | A platform family may have two live revisions; a block's `schema` selects one; the absent `schema` rule |
-| `schemas/` | `platform-splunk-2.0.schema.json` |
-| `fixtures/platforms/` | `splunk-2.0-complete.yaml`, `splunk-2.0-minimal.yaml`, invalid fixtures, and `splunk-2.0/` request goldens ([Fixtures](#15-fixtures)) |
-| `vocabularies/` | None |
-| `SPECS.md`, `CHANGELOG.md` | One row each |
+| `specs/platforms/splunk-1.0.md` | 1.8, errata only: the spec is corrected to what opentide does ([Appendix A](#appendix-a-splunk-10-spec-and-code-divergences)). No behaviour changes |
+| `specs/platforms/index.md` | 1.31: the `splunk` rows name both revisions and the default (1.0) |
+| `specs/configuration.md` | 1.8: the `[actions.<name>]` tables and `setup.version` of `splunk.toml` |
+| `specs/validation.md` | 1.49: the `splunk_*` codes, advisories and checker fixtures |
+| `specs/versioning.md` | 1.4: platform block revisions |
+| `specs/modifiers.md` | 1.2: `conditions.schema` |
+| `specs/deployment.md`, `specs/drift.md`, `specs/backtest.md` | 1.17, 1.21, 1.14: Splunk's rows |
+| `specs/objects/rule-1.0.md`, `rule-1.1.md` | `configurations.splunk` takes either revision |
+| `fixtures/`, `scripts/` | [Fixtures](#15-fixtures) and their check |
+| `schemas/`, `vocabularies/` | None: a platform block's JSON Schema is generated by opentide, as for every platform |
+| `SPECS.md`, `CHANGELOG.md` | Rows and an entry |
 
 ### 2. The contract
 
-A 2.0 block follows five rules. The spec states them as MUST requirements; every later section is an application of them.
+A 2.0 block follows five rules. The spec states them as MUST requirements, with every exception listed.
 
 1. **One field, one setting.** Each field maps to exactly one `savedsearches.conf` setting or one alert-action parameter ([Request](#10-request) has the table). Two fields never write one setting, and `advanced` may not repeat a setting a field owns.
-2. **Values as written.** A value is sent as the text Splunk stores: strings as written, booleans `1`/`0`, lists joined with commas, JSON parameters as compact JSON. No unit conversion, no offset, no rounding, no case change.
-3. **Absent is Splunk's default, and is written.** Deploy sends every setting the block owns. One the block leaves out is sent at Splunk's default (V2, V3, V9).
+2. **Values as written.** A value is sent as the text Splunk stores: strings as written (`query`, `name` and `description` trimmed), booleans `1`/`0`, lists joined with commas, JSON parameters as compact JSON. No unit conversion, no offset, no rounding, no case change.
+3. **Absent is Splunk's default, and is written.** Deploy sends every setting the block owns. One the block leaves out is sent at Splunk's default (V2, V3, V9). Two things are not owned and so not reset: a key removed from `advanced`, and a tenant-scope action parameter removed from a block. Deploy does not know what it once sent, and Splunk has no call to delete a key; writing Splunk's default for one deploy resets it.
 4. **Nothing from outside the block.** No tenant setting, clock, random draw or other rule field changes a value. The exceptions are fixed and listed in [Derived fields](#9-derived-fields): the saved-search name and description when the block leaves them empty, the ` - Rule` suffix of a block with `enterprise_security`, the identity key (and, with `enterprise_security`, ES's detection metadata), and `disabled` from the status strategy.
 5. **Per-tenant differences are modifiers.** `[[modifiers]]` remain the only way one rule deploys differently on two tenants; they edit block fields before compile, and the dry run shows the result per tenant.
 
@@ -261,13 +274,13 @@ configurations:
         sendpdf: false
       webhook:                             # action.webhook.param.*
         url: https://soar.example.com/hooks/splunk
-      soar_ticket:                         # declared in splunk.toml [[actions]]: action.soar_ticket.param.*
+      soar_ticket:                         # declared in splunk.toml [actions.soar_ticket]: action.soar_ticket.param.*
         queue: tier2
         priority: high
     enterprise_security:                   # present: action.correlationsearch.enabled = 1 (ES only)
       label: "LSASS Memory Read"           # action.correlationsearch.label, the name ES lists; else name
-      type: event                          # event | finding: action.correlationsearch.detection_type ebd | fbd (ES 8)
-      annotations:                         # action.correlationsearch.annotations, JSON
+      type: event                          # action.correlationsearch.detection_type = ebd; `finding` is reserved, refused
+      annotations:                         # action.correlationsearch.annotations, compact JSON
         mitre_attack: [T1003.001]
         kill_chain_phases: [Exploitation]
         cis20: [CIS 10]
@@ -301,8 +314,8 @@ Splunk setting names are the REST names deploy sends; the conf name follows wher
 |---|---|---|---|---|---|---|
 | `schema` | string | yes | none | `platform::splunk::2.0` | none | absent means 1.0 |
 | `enabled`, `status`, `flags`, `tenants`, `contributors` | shared | no | shared | shared | none | [shared block](../specs/platforms/index.md#shared-platform-block) |
-| `name` | string | no | the rule `name` | not blank once trimmed | the saved-search name | sent as written: no suffix |
-| `description` | string | no | the rule `description` | any | `description` | sent as written: nothing is added |
+| `name` | string | no | the rule `name` | not blank once trimmed | the saved-search name | trimmed; ` - Rule` appended with `enterprise_security` |
+| `description` | string | no | the rule `description` | any | `description` | trimmed; nothing is added |
 | `query` | string | yes | none | SPL, not blank | `search` | trimmed, otherwise as written |
 | `run_as` | string | no | `owner` | `owner`, `user` | `dispatchAs` | Splunk Web: Run as |
 | `schedule` | object | no | absent: not scheduled | | `is_scheduled` | present: `1`; excludes `realtime` |
@@ -331,7 +344,7 @@ Splunk setting names are the REST names deploy sends; the conf name follows wher
 | `actions.<action>.<param>` | per catalog | per catalog | the catalog default | per catalog | `action.<action>.<param>`, or `action.<action>.param.<param>` for a custom action | nested maps join with `.`: `include: {search: true}` is `include.search` |
 | `enterprise_security` | object | no | absent | | `action.correlationsearch.enabled` | present: `1`; ES tenants only |
 | `enterprise_security.label` | string | no | `name` as written, without the suffix | not blank | `action.correlationsearch.label` | the name ES lists |
-| `enterprise_security.type` | string | no | `event` | `event`, `finding` | `action.correlationsearch.detection_type` | `event` writes `ebd`, `finding` `fbd` (E6, E7); ES 8's event-based and finding-based detections |
+| `enterprise_security.type` | string | no | `event` | `event` | `action.correlationsearch.detection_type` | `event` writes `ebd` (E7); `finding` is reserved (`splunk_detection_type_reserved`) |
 | `enterprise_security.annotations` | map of lists | no | `""` | frameworks: `mitre_attack`, `kill_chain_phases`, `cis20`, `nist`, `analytic_story`, any other key | `action.correlationsearch.annotations` | compact JSON |
 | `advanced` | map | no | `{}` | `savedsearches.conf` settings no field owns, not under `action.` | the key itself | scalar values; booleans `1`/`0`; Splunk Web: Advanced edit |
 
@@ -349,7 +362,7 @@ The owned settings and the default deploy writes for each, from `GET saved/searc
 
 ### 6. Action catalog and extensions
 
-An action is usable in a block when the catalog knows it. The catalog has three layers, read in this order; a later layer may add parameters to an earlier action but not change one.
+An action is usable in a block when the catalog knows it. The catalog has three layers, read in this order; a later layer may add parameters to an earlier action but not change one. The spec calls the first two bundled; their data is `fixtures/platforms/splunk-2.0/catalog.json`.
 
 | Layer | Where | Content |
 |---|---|---|
@@ -377,6 +390,8 @@ priority = { type = "string", allowed = ["low", "medium", "high"], required = tr
 assignee = { type = "string" }
 ```
 
+The names `opentide`, `correlationsearch` and `triggered_alerts` are reserved: a declaration under one could write a setting deploy owns. Any other fault in a declaration is `splunk_action_config`.
+
 Adding a parameter to a core action uses the core name, with only the new parameter (`[actions.email.params]`, one line); redefining a parameter the catalog already has is `splunk_action_redefined`.
 
 **Where an action is installed.** `tenants` on the declaration lists the tenants that have the action; absent, every tenant has it. A rule routed to a tenant outside the list fails with `splunk_action_unavailable`. The core actions are on every tenant, the ES actions on every tenant with `enterprise_security = true`. This replaces a per-tenant list of actions: an installation is a fact about the action, stated once beside its parameters.
@@ -400,26 +415,19 @@ The workspace grows by one table per non-built-in action and one line per parame
 
 ### 7. Enterprise Security
 
-`[[tenants]].setup.enterprise_security` keeps its name and meaning ("this tenant runs ES"), and changes role for 2.0 blocks: it decides what **validates**, never what **deploys**.
+`[[tenants]].setup.enterprise_security` keeps its name and meaning ("this tenant runs ES"), and changes role for 2.0 blocks: it decides what **validates**, never a value that **deploys**.
 
 | A 2.0 block routed to a tenant | `enterprise_security = true` | `false` or unset |
 |---|---|---|
 | `actions.notable`, `actions.risk` | allowed | `splunk_enterprise_security_required` (error): Splunk would store the action and nothing would run it (V4) |
 | `enterprise_security:` section | allowed | `splunk_enterprise_security_required` (error) |
 | `name`, for a block with `enterprise_security` | deployed as `<name> - Rule`, at most 99 characters (`splunk_es_name_too_long`, error) | not checked: the section is already refused |
-| ES lint advisories (`splunk_es_no_output`, `splunk_annotations_differ`, `splunk_fbd_base_search`, `splunk_fbd_risk`) | run | do not run |
-| saved-search name, `action.correlationsearch.*` when the block has no section | not added | not added |
+| ES lint advisories (`splunk_es_no_output`, `splunk_annotations_differ`) | run | do not run |
+| the five `action.correlationsearch.*` settings when the block has no section | sent at their defaults, so a removed section is turned off | not sent |
 
-**Detection types (ES 8).** `enterprise_security.type` is ES 8's choice between an event-based detection (`event`, the default: raw events to findings or intermediate findings) and a finding-based one (`finding`: findings to finding groups) (E6). Both deploy through the same request and the same fields; what differs is checked:
+**Detection types (ES 8).** ES 8 has event-based detections (raw events to findings or intermediate findings) and finding-based ones (findings to finding groups) (E6). 2.0 deploys the first. `type: finding` is a reserved value, refused with `splunk_detection_type_reserved`. An earlier draft sent `fbd` and nothing else; the public files of E7 show that a finding-based detection has settings of its own, so that request would have made a detection that looks right in the file and does not work, which is what this RFC exists to prevent.
 
-| | `type: event` | `type: finding` |
-|---|---|---|
-| `action.correlationsearch.detection_type` | `ebd` | `fbd` (unconfirmed, E7) |
-| query | any SPL | must start from the base search over `datamodel=Risk.All_Risk` (`splunk_fbd_base_search`, warning) |
-| `actions.notable` | the finding (ES 8's Finding name, description, severity, owner, status, drill-downs) | the finding group, with the same parameters: ES's Finding group message is `rule_title` |
-| `actions.risk` | intermediate findings | `splunk_fbd_risk` (warning): a finding-based detection reads intermediate findings, and writing them back feeds it its own output |
-
-**What ES 8's editor shows, and where it is in the block.** Every field of ES 8's detection editor sets a setting the block already has; nothing in ES needs a field of its own beyond `enterprise_security`:
+**What ES 8's editor shows, and where it is in the block.** Every field of ES 8's event-based editor known from the documentation sets a setting the block already has, except the two time options of [Unresolved questions](#unresolved-questions), 3:
 
 | ES 8 editor | Block field | Setting |
 |---|---|---|
@@ -427,23 +435,24 @@ The workspace grows by one table per non-built-in action and one line per parame
 | App | the tenant's `app` | the REST path |
 | UI dispatch context | `advanced."request.ui_dispatch_app"` | `request.ui_dispatch_app` |
 | Description, Search | `description`, `query` | `description`, `search` |
-| Detection type | `enterprise_security.type` | `action.correlationsearch.detection_type` |
+| Detection type | `enterprise_security.type` (event-based only) | `action.correlationsearch.detection_type` |
 | Annotations | `enterprise_security.annotations` | `action.correlationsearch.annotations` |
-| Security domain, Severity, Finding name or Finding group message, Finding description, Default owner, Default status, Investigation type, Next steps, Recommended actions, Drill-down searches | `actions.notable.security_domain`, `.severity`, `.rule_title`, `.rule_description`, `.default_owner`, `.default_status`, `.investigation_profiles`, `.next_steps`, `.recommended_actions`, `.drilldown_searches` | `action.notable.param.*` |
+| Security domain, Severity, Finding name, Finding description, Default owner, Default status, Next steps, Recommended actions, Drill-down searches | `actions.notable.security_domain`, `.severity`, `.rule_title`, `.rule_description`, `.default_owner`, `.default_status`, `.next_steps`, `.recommended_actions`, `.drilldown_searches` | `action.notable.param.*` |
+| Investigation type (the SLA and response plan of an investigation) | none; a workspace may declare it | `action.notable.param.investigation_type`, seen only in `[public-conf]` |
 | Risk message; entities and threat objects | `actions.risk._risk_message`, `actions.risk._risk` | `action.risk.param.*` |
 | Cron schedule, Time range, Schedule window, Schedule priority, Scheduling | `schedule.cron`, `.earliest`/`.latest`, `.window`, `.priority`, `.continuous` | as [Block fields](#5-block-fields) |
 | Create when, Window duration, Fields to group by | `trigger.when`/`.comparator`/`.threshold`, `trigger.throttle.period`, `.fields` | as [Block fields](#5-block-fields) |
 
 Editor-to-setting pairs are from `[es-docs]` 8.5 and `[ansible-es]`; they are part of what the live ES check confirms ([Test plan](#test-plan), 4).
 
-**Metadata.** A block with `enterprise_security` also sends `action.correlationsearch.metadata` = `{"detection_id": "<rule uuid>", "detection_version": "<rule metadata.version>"}` (E8). ES 8.4 and later version the detection under that id, so ES's history and opentide's identity are the same UUID. ES adds its own metadata keys (`publish_time`, `version_hash`, …); the unchanged check compares the two keys sent, not the whole JSON.
+**Metadata.** A block with `enterprise_security` also sends `action.correlationsearch.metadata` = `{"detection_id": "<rule uuid>", "detection_version": "<rule metadata.version>"}` (E8). ES 8.4 and later version the detection under that id, so ES's history and opentide's identity are the same UUID. ES is documented to add its own metadata keys (`publish_time`, `version_hash`, …; not seen live); the unchanged check compares the two keys sent, not the whole JSON.
 
 **Typed notable and risk values.** The parameters Splunk stores as JSON or codes are written in the block as YAML with a closed shape, and deploy writes Splunk's form (E9, E10). Nobody writes JSON inside a string:
 
 | Parameter | In the block | Sent |
 |---|---|---|
 | `notable.default_status` | `unassigned`, `new`, `in progress`, `pending`, `resolved`, `closed` | `0` to `5` |
-| `notable.drilldown_searches` | a list of `{name, search, earliest_offset, latest_offset}`; the offsets may be omitted | the JSON list (ES 8.3 and later; before 8.3 the four `drilldown_*` fields, one drill-down) |
+| `notable.drilldown_searches` | a list of `{name, search, earliest_offset, latest_offset}`; the offsets may be omitted | the JSON list (ES 8.3 and later; for an older ES the author writes the four `drilldown_*` fields, since opentide does not know the ES version) |
 | `notable.investigation_profiles` | a list of profile names: `[lateral_movement]` | `{"profile://lateral_movement":{}}` |
 | `notable.extract_artifacts` | a map of `asset`, `identity`, `file`, `url` to field lists | the JSON map |
 | `notable.next_steps` | text, with `[[action\|<name>]]` links to response actions | `{"version":1,"data":"<text>"}` |
@@ -456,7 +465,7 @@ A rule routed to both kinds of tenant uses a modifier to drop its ES parts on th
 
 **Names.** Enterprise Security has a naming rule of its own (E2, E3): it supports only correlation searches named `... - Rule`, and its editor appends the suffix itself. 2.0 does the same, from the block alone: a block with an `enterprise_security` section deploys as `<name> - Rule`, and a name that already ends in ` - Rule` is not doubled. A block without the section deploys `name` unchanged. The result must fit ES's 99 characters (`splunk_es_name_too_long`). `enterprise_security.label`, the name ES lists, defaults to `name` as written, without the suffix. The deployed name is in the dry run and in the language server's hover on `name`. Changing `name`, or adding or removing the section, renames the saved search ([Deploy lifecycle](#12-deploy-lifecycle)).
 
-Why append, when 2.0 otherwise sends values as written: the suffix carries no choice. Every ES correlation search has it, the author would type the same eleven characters on every rule, and leaving them out has no valid meaning. What made 1.0's suffix a problem was its source, the tenant, which gave one rule two names; here the source is the block's own section, so the name is the same everywhere and predictable from the file. Nothing else is appended: a domain or app prefix, as ES's editor and ESCU write (E3, E4), stays part of `name` when wanted.
+Why append, when 2.0 otherwise sends values as written: the suffix carries no choice. Every ES correlation search has it, the author would type the same characters on every rule, and leaving them out has no valid meaning. What made 1.0's suffix a problem was its source, the tenant, which gave one rule two names; here the source is the block's own section, so the name is the same everywhere and predictable from the file. Nothing else is appended: a domain or app prefix, as ES's editor and ESCU write (E3, E4), stays part of `name` when wanted.
 
 ### 8. Validation
 
@@ -464,25 +473,30 @@ Why append, when 2.0 otherwise sends values as written: the suffix carries no ch
 
 | Code | Source | Trigger | Message gist | Failing example | Invalid fixture |
 |---|---|---|---|---|---|
-| `schema_validation` | opentide | a field's type, an enum value, a missing required field | generic | `trigger.mode: twice` | `splunk-2.0-bad-enum.yaml` |
-| `unknown_key` | opentide | a key the model does not define | generic | `trigger.severity: 3` | `splunk-2.0-unknown-key.yaml` |
-| `splunk_action_unknown` | V4 | an `actions` key no catalog layer defines | `soar_tiket` is not a Splunk action this workspace knows; declare it under `[actions.soar_tiket]` | `actions: {soar_tiket: {}}` | `splunk-2.0-action-unknown.yaml` |
-| `splunk_action_param_unknown` | V5 | a parameter the action does not define | `email` has no parameter `subjet` | `email: {to: a@b.c, subjet: x}` | `splunk-2.0-param-unknown.yaml` |
-| `splunk_action_param_missing` | V8, catalog | a `required` parameter absent | `email` needs `to` | `email: {}` | `splunk-2.0-param-missing.yaml` |
-| `splunk_action_param_invalid` | catalog | wrong type, or outside `allowed` | `soar_ticket.priority` must be low, medium or high | `priority: urgent` | `splunk-2.0-param-invalid.yaml` |
-| `splunk_action_unavailable` | opentide | a routed tenant outside the action's `tenants`, or a Splunk older than the action's `since` | tenant `core` does not have `soar_ticket` | | `splunk-2.0-action-unavailable/` |
-| `splunk_action_redefined` | opentide | `[actions.<name>]` redefines a catalog parameter | configuration error | | `splunk-2.0-redefined.toml` |
-| `splunk_enterprise_security_required` | V4 | `notable`, `risk` or `enterprise_security` on a tenant without ES | tenant `core` does not run Enterprise Security | | `splunk-2.0-es-required/` |
-| `splunk_es_name_too_long` | E2, E3 | `enterprise_security` present and the deployed name, suffix included, over 99 characters | ES cannot edit a correlation search with a longer name | | `splunk-2.0-es-name-long.yaml` |
-| `splunk_cron_invalid` | V8 | `schedule.cron` not five valid fields | Splunk refuses `0 0 * * * *` | `cron: "0 0 * * * *"` | `splunk-2.0-cron.yaml` |
-| `splunk_time_invalid` | V8 | `earliest`, `latest`, `expires`, `throttle.period`, `realtime.window` not parsable | Splunk refuses `-5x` | `earliest: -5x` | `splunk-2.0-time.yaml` |
-| `splunk_schedule_conflict` | opentide | `schedule` and `realtime` both present | a search is scheduled or real-time | | `splunk-2.0-schedule-conflict.yaml` |
-| `splunk_trigger_incomplete` | V8 | a `number of` trigger without `comparator` and `threshold`; `custom` without `condition` | | `when: number of events` alone | `splunk-2.0-trigger.yaml` |
-| `splunk_trigger_unused` | opentide | `comparator`, `threshold` or `condition` that `when` never reads | `condition` is only read when `when` is `custom` | | `splunk-2.0-trigger-unused.yaml` |
-| `splunk_advanced_key_unknown` | V7 | an `advanced` key outside the setting catalog | Splunk refuses `alert.whatever` | | `splunk-2.0-advanced-unknown.yaml` |
-| `splunk_advanced_key_owned` | contract | an `advanced` key a field owns, or under `action.` | `cron_schedule` is `schedule.cron` | `advanced: {cron_schedule: ...}` | `splunk-2.0-advanced-owned.yaml` |
-| `splunk_name_collision` | opentide | two rules routed to one tenant and app with the same saved-search name | the second would overwrite the first | | `splunk-2.0-collision/` |
-| `splunk_identity_conflict` | deploy | the tenant holds two saved searches with the rule's UUID, or the name is taken by a saved search with another UUID | `Endpoint - LSASS Memory Read - Rule` belongs to rule `…0031`; rename one | | none (live) |
+| `schema_validation` | opentide | a field's type, an enum value, a missing required field | generic | `trigger.mode: twice` | `rule-splunk-2.0-bad-enum.yaml` |
+| `unknown_field` | opentide | a key the model does not define | generic | `trigger.severity: 3` | `rule-splunk-2.0-unknown-key.yaml` |
+| `splunk_action_unknown` | V4 | an `actions` key no catalog layer defines | `soar_tiket` is not a Splunk action this workspace knows; declare it under `[actions.soar_tiket]` | `actions: {soar_tiket: {}}` | `rule-splunk-2.0-action-unknown.yaml` |
+| `splunk_action_param_unknown` | V5 | a parameter the action does not define | `email` has no parameter `subjet` | `email: {to: a@b.c, subjet: x}` | `rule-splunk-2.0-param-unknown.yaml` |
+| `splunk_action_param_missing` | V8, catalog | a `required` parameter absent | `email` needs `to` | `email: {}` | `rule-splunk-2.0-param-missing.yaml` |
+| `splunk_action_param_invalid` | catalog | wrong type, or outside `allowed` | `soar_ticket.priority` must be low, medium or high | `priority: urgent` | `rule-splunk-2.0-param-invalid.yaml` |
+| `splunk_action_unavailable` | opentide | a routed tenant outside the action's `tenants`, or a Splunk older than the action's `since` | tenant `core` does not have `soar_ticket` | | `action-unavailable/`, `action-too-new/` |
+| `splunk_action_config` | opentide | an `[actions.<name>]` table that does not hold together: a reserved or malformed name, an unknown key, type or tenant, a default outside `allowed` | configuration error | `[actions.opentide]` | `action-config/` |
+| `splunk_action_redefined` | opentide | `[actions.<name>]` redefines a catalog parameter | configuration error | | `action-redefined/` |
+| `splunk_enterprise_security_required` | V4 | `notable`, `risk` or `enterprise_security` on a tenant without ES | tenant `core` does not run Enterprise Security | | `es-required/` |
+| `splunk_detection_type_reserved` | E7 | `enterprise_security.type: finding` | finding-based detections are not deployed by this revision | `type: finding` | `rule-splunk-2.0-detection-type.yaml` |
+| `splunk_es_name_too_long` | E2, E3 | `enterprise_security` present and the deployed name, suffix included, over 99 characters | ES cannot edit a correlation search with a longer name | | `rule-splunk-2.0-es-name-long.yaml` |
+| `splunk_cron_invalid` | V8 | `schedule.cron` not five valid fields | Splunk refuses `0 0 * * * *` | `cron: "0 0 * * * *"` | `rule-splunk-2.0-cron.yaml` |
+| `splunk_time_invalid` | V8 | `earliest`, `latest`, `expires`, `throttle.period`, `realtime.window` not parsable | Splunk refuses `-5x` | `earliest: -5x` | `rule-splunk-2.0-time.yaml` |
+| `splunk_schedule_conflict` | opentide | `schedule` and `realtime` both present | a search is scheduled or real-time | | `rule-splunk-2.0-schedule-conflict.yaml` |
+| `splunk_trigger_incomplete` | V8 | a `number of` trigger without `comparator` and `threshold`; `custom` without `condition` | | `when: number of events` alone | `rule-splunk-2.0-trigger.yaml` |
+| `splunk_trigger_unused` | opentide | `comparator`, `threshold` or `condition` that `when` never reads | `condition` is only read when `when` is `custom` | | `rule-splunk-2.0-trigger-unused.yaml` |
+| `splunk_advanced_key_unknown` | V7 | an `advanced` key outside the setting catalog | Splunk refuses `alert.whatever` | | `rule-splunk-2.0-advanced-unknown.yaml` |
+| `splunk_advanced_key_owned` | contract | an `advanced` key a field owns, or under `action.` | `cron_schedule` is `schedule.cron` | `advanced: {cron_schedule: ...}` | `rule-splunk-2.0-advanced-owned.yaml` |
+| `splunk_name_collision` | opentide | two rules routed to one tenant and app with the same saved-search name | the second would overwrite the first | | `collision/` |
+| `splunk_identity_conflict` | deploy | the block's name is held by a saved search that is not the rule's | `Endpoint - LSASS Memory Read - Rule` is not this rule's; rename one | | none (live) |
+| `splunk_rule_lookup_failed` | deploy | the lookup of the rule's saved search failed or did not read | nothing was written | | none (live) |
+
+Fixtures ending in `/` are directories under `fixtures/platforms/splunk-2.0/invalid/`; the others are in `fixtures/invalid/`.
 
 Lint advisories:
 
@@ -500,9 +514,7 @@ Lint advisories:
 | `splunk_action_deprecated` | warning | `script` |
 | `splunk_es_no_output` | warning | an ES tenant, `enterprise_security` present, neither `notable` nor `risk`: the correlation search produces nothing in ES |
 | `splunk_annotations_differ` | info | `annotations.mitre_attack` differs from the rule's resolved techniques; the quick fix writes them |
-| `splunk_fbd_base_search` | warning | `type: finding` and a query that does not read `datamodel=Risk.All_Risk` (E6) |
-| `splunk_fbd_risk` | warning | `type: finding` with `actions.risk`: the detection would write the intermediate findings it reads |
-| `splunk_tenant_setting_ignored` | warning | a 2.0 rule routed to a tenant whose setup sets a 1.0-only key ([Tenant setup](#11-tenant-setup)) |
+| `splunk_tenant_setting_ignored` | warning | a 2.0 rule routed to a tenant whose setup sets a 1.0-only key ([Tenant setup](#11-tenant-setup)), or that a modifier without `conditions.schema` would have edited |
 | `splunk_tenant_default_differs` | warning (`doctor --live`) | the tenant's `_new` defaults differ from the codified ones for an owned setting (a site `[default]` stanza): deploy still writes the codified value |
 | `splunk_action_not_installed` | warning (`validate --live`) | an action the block uses is absent from the tenant's `alerts/alert_actions` |
 | `splunk_param_unavailable` | warning (deploy, dry run) | a parameter newer than the tenant's Splunk was skipped ([Action catalog](#6-action-catalog-and-extensions)) |
@@ -514,10 +526,10 @@ The complete list of values deploy computes:
 | Value | Derived from | Rule |
 |---|---|---|
 | Saved-search name | `name`, else the rule `name` | trimmed; with `enterprise_security`, ` - Rule` appended unless already there (E2, E3) |
-| `description` | `description`, else the rule `description` | as written |
+| `description` | `description`, else the rule `description` | trimmed |
 | `action.opentide.param.rule_id` | the rule's `metadata.uuid` | how deploy finds the saved search ([Deploy lifecycle](#12-deploy-lifecycle)); stored, never run (V15) |
 | `action.correlationsearch.metadata` | the rule's `metadata.uuid` and `metadata.version`, with `enterprise_security` | `{"detection_id", "detection_version"}` (E8) |
-| `action.correlationsearch.detection_type` | `enterprise_security.type` | `event` `ebd`, `finding` `fbd` |
+| `action.correlationsearch.detection_type` | `enterprise_security.type` | `event` writes `ebd` |
 | `disabled` | the block status's strategy | `1` for `DISABLEMENT`, else `0` |
 | `is_scheduled`, `alert.suppress`, `alert.track`, `action.correlationsearch.enabled` | presence of `schedule` or `realtime`, `throttle`, `triggered_alerts`, `enterprise_security` | Splunk Web's switches (V11) |
 | `realtime` settings | `realtime.window` | as Splunk Web writes them (V11) |
@@ -702,7 +714,7 @@ assignee = { type = "string" }
 | Setup key | 1.0 | 2.0 | Notes |
 |---|---|---|---|
 | `ssl`, `url`, `port`, `app`, `token` | read | read | unchanged |
-| `enterprise_security` | changes deploy | changes validation only | [Enterprise Security](#7-enterprise-security) |
+| `enterprise_security` | changes deploy | decides validation, and whether the correlation-search settings are reset | [Enterprise Security](#7-enterprise-security) |
 | `version` | none | read | new, optional: the tenant's Splunk version (`9.4`, `10.6`). Deploy reads it from `server/info` and prefers that; offline it decides `splunk_param_unavailable` and `splunk_action_unavailable` |
 | `correlation_searches` | modelled, read nowhere | not read | already dead in 1.2.0 |
 | `allow_skew`, `schedule_offset`, `frequency_scheduling` | change deploy | not read | `splunk_tenant_setting_ignored` |
@@ -712,15 +724,15 @@ The tenant check is unchanged (`opentide doctor --live`: `server/info` with the 
 
 ### 12. Deploy lifecycle
 
-A 2.0 rule is deployed with one call per tenant, in the same order and with the same retries as 1.0 (the connector's standard retry policy on 429, 5xx and transport errors).
+A 2.0 rule is written with one request per tenant, with 1.0's retries (the connector's standard policy on 429, 5xx and transport errors). The normative text is [splunk-2.0](../specs/platforms/splunk-2.0.md#finding-the-saved-search).
 
-| Status strategy | No saved search has the UUID | One has it, under the block's name | One has it, under another name (renamed rule) |
+| Status strategy | No saved search is the rule's | One is, under the block's name | One is, only under another name (renamed rule) |
 |---|---|---|---|
-| `PREVIEW` | create | update, unless the tenant already holds every value (`unchanged`) | create or update the new name, then delete the old one |
+| `PREVIEW` | create | update, or `unchanged` when the tenant holds every value | create the new name, then delete the old one |
 | `RELEASE` | create | update, or `unchanged` | as `PREVIEW` |
 | `UNIVERSAL` | create | update, or `unchanged` | as `PREVIEW` |
 | `DISABLEMENT` | create disabled | update with `disabled = 1` | as `PREVIEW`, disabled |
-| `DELETION` | nothing | delete | delete both |
+| `DELETION` | nothing | delete | delete |
 | `INERT` | nothing | nothing | nothing |
 
 ```mermaid
@@ -728,26 +740,45 @@ sequenceDiagram
   participant D as opentide deploy
   participant S as Splunk management port
   D->>S: GET /servicesNS/-/-/saved/searches?search=action.opentide.param.rule_id={uuid}
-  alt none
-    D->>S: POST saved/searches (name + every setting)
-  else found under the block's name, every sent value already held
+  D->>D: keep the tenant's app and opentide's owner
+  opt none found
+    D->>S: list the app's searches, keep those with 1.0's description line
+  end
+  alt found under the block's name, every sent value already held
     D-->>D: unchanged, nothing sent
   else found under the block's name
     D->>S: POST saved/searches/{name} (every setting)
-  else found under another name
-    D->>S: POST saved/searches (new name + every setting)
+  else not found under the block's name
+    D->>S: GET saved/searches/{name}
+    alt the name is held by another search
+      D-->>D: splunk_identity_conflict, nothing sent
+    else free
+      D->>S: POST saved/searches (name and every setting)
+    end
+  end
+  opt others of the rule's were found
     D->>S: DELETE saved/searches/{old name}
   end
 ```
 
-- **Identity.** One search by UUID (V16) answers every question deploy has: absent, present, renamed, or moved to another app. The name is still checked: if it is taken by a saved search without the UUID, or with another one, deploy stops with `splunk_identity_conflict` instead of overwriting it. Two saved searches with the same UUID (a copy made outside opentide that kept the key) are the same error, naming both.
-- **Upgrade from 1.0.** The first 2.0 deploy of a rule also looks for 1.0's description line (`opentide rule <uuid>`) when the UUID search finds nothing, and adopts that saved search: the update writes the key and the description without the line. After that the line is never read.
-- **Unchanged.** Because 2.0 sends the whole owned state, comparing it with the read-back (`SavedSearch::holds`, as today) is exact: a saved search reported unchanged is the block. This is also what drift ([RFC 0024](0024-drift-detection.md)) reads.
-- **Parameters of a removed action** stay stored, inert, since `actions` no longer lists the action (V6); there is no REST call to delete one key.
-- **Failure.** A 400 fails that rule on that tenant with Splunk's message; the run goes on.
-- **Plan and dry run.** The plan rows are unchanged. The dry run's `payloads` show, per tenant, the one request each rule sends, after modifiers, with every owned setting: what the reviewer reads is what Splunk stores.
-- **`--json`.** `payloads.splunk[].api_request` holds that one request (1.0 shows three); `bodies` per tenant as today.
-- **`--prune`.** A deleted rule's saved search is found by its UUID and deleted on a `RELEASE` run; any saved search carrying `action.opentide.param.rule_id` whose UUID no rule has is a prune candidate.
+- **Identity.** The query by UUID (V16) searches every app, and its answer is filtered: the key equals the UUID exactly, the app is the tenant's `setup.app`, the owner is `nobody` or the token's user. An earlier draft followed a saved search into another app. That is unsafe: two tenants may be two apps of one Splunk, and each would then claim the other's copy.
+- **Several saved searches of one rule** are repaired, not refused. An earlier draft made it an error. A rename whose delete failed leaves exactly that state, and an error there would lock the rule out of every later deploy. Deploy writes the block's name and deletes the others.
+- **A name held by something else** is `splunk_identity_conflict`; 1.0 overwrites it.
+- **Upgrade from 1.0.** When the UUID query finds nothing, deploy looks for 1.0's description line and adopts what it finds: the update writes the key, and the description without the line.
+- **Moving back to 1.0** is by name only: 1.0 does not read the key, so a differently named 2.0 saved search is left and removed by hand.
+- **Unchanged** is exact: 2.0 sends the whole owned state and compares it with the read-back. Drift reads the same.
+- **Parameters of a removed action** stay stored, inert, since `actions` no longer lists the action (V6).
+- **Failure.** A 400 fails that rule on that tenant with Splunk's message; the run goes on. A failed lookup is `splunk_rule_lookup_failed`: nothing is written, and a failure is never read as "none".
+- **Plan and dry run.** The dry run's `payloads` show, per tenant, the one request each rule sends, after modifiers, with every owned setting.
+- **`--json`.** `payloads.splunk[].api_request` holds that one request; `bodies` per tenant as today.
+- **`--prune`.** As [deployment](../specs/deployment.md#retiring-deleted-rules) defines it: a deleted rule file's saved searches, found by UUID. An earlier draft also pruned any saved search whose UUID no rule has. Another repository or an open pull request may own it, so that is dropped.
+- **Verification** after each write is that of [RFC 0034](0034-deploy-verification.md), with 1.0's 30 s window.
+
+#### Pull-request staging
+
+Under [RFC 0041](0041-pull-request-staging.md)'s rules, as `splunk-1.0.md` applies them. A pull-request run creates, updates, disables and deletes on a staging tenant. The lookup above finds an earlier run's copy with no shard. The run writes the saved-search name into the inflight id record, whose format does not change. On a tenant that accepts `RELEASE`, a pull-request run leaves production's saved search alone: it does not delete one, and a rename keeps the old name.
+
+`opentide deploy retire-staging` deletes a closed change's saved search by the recorded name, after an ownership check. The record does not say which revision wrote the search, and the closed change is not on the default branch, so the check reads both marks: the identity key decides when it is there, and 1.0's description line only when it is not. No retire has run against a live Splunk.
 
 ### 13. Query validation
 
@@ -768,20 +799,22 @@ Unchanged from 1.0: offline, the SPL engine checks `query` (and, new, `trigger.c
 |---|---|
 | `fixtures/platforms/splunk-2.0-complete.yaml` | every key; equals [Complete block](#3-complete-block) |
 | `fixtures/platforms/splunk-2.0-minimal.yaml` | the smallest valid block |
-| `fixtures/platforms/splunk-2.0/tenant.toml` | the tenant and `[actions.soar_ticket]` of [Tenant setup](#11-tenant-setup) |
+| `fixtures/platforms/splunk-2.0/tenant.toml` | the two tenants and `[actions.soar_ticket]` of [Tenant setup](#11-tenant-setup) |
 | `fixtures/platforms/splunk-2.0/rule-splunk-2.0-complete.{create,update,disable,delete}.api.json` | the four calls for the complete block; `create` equals [Request](#10-request) |
 | `fixtures/platforms/splunk-2.0/rule-splunk-2.0-minimal.{create,update}.api.json` | every default written |
-| `fixtures/invalid/splunk-2.0-*.yaml` | one per error code of [Validation](#8-validation), the code on the first line |
+| `fixtures/invalid/rule-splunk-2.0-*.yaml` | one per error code a block alone can show, the code on the first line |
+| `fixtures/platforms/splunk-2.0/invalid/<case>/` | the codes that need the tenants or `[actions.<name>]`: a `splunk.toml`, with its rules |
+| `fixtures/platforms/splunk-2.0/catalog.json` | the action catalog and the defaults of the owned settings |
 
-Tests: `scripts/test_platform_splunk.py` (new) checks that the RFC's blocks equal the fixtures, that each golden equals the reference mapping of its fixture, and that each invalid fixture fails with its code; opentide's `payload_corpus` and CLI snapshots compare its compiler with the goldens.
+Tests: `scripts/test_platform_splunk.py` (new) checks that the RFC's blocks equal the fixtures, that each golden equals the reference mapping of its fixture, and that each invalid fixture fails with its code; `scripts/splunk_saved_search.py` is that mapping, and derives the goldens; opentide's `payload_corpus` and CLI snapshots compare its compiler with the goldens.
 
 ### 16. Engineering plan
 
 | Work package | Repository | Content |
 |---|---|---|
-| WP1 Two live revisions | opentide | `REVISIONS` and `PLATFORM_CONFIG_MODELS` keyed by `(platform, revision)`; `RuleConfigurations.splunk` becomes a union chosen by `schema`; templates, editor schemas, `fields.json` and Python models per revision (`SplunkConfigV2_0`); modifiers checked against the block's revision |
+| WP1 Two live revisions | opentide | `REVISIONS` and `PLATFORM_CONFIG_MODELS` keyed by `(platform, revision)`; `RuleConfigurations.splunk` becomes a union chosen by `schema`; templates, editor schemas, `fields.json` and Python models per revision (`SplunkConfigV2_0`); modifiers with `conditions.schema`, checked against the revision they hold for |
 | WP2 Model and checks | opentide | `SplunkConfigV2_0`; the catalog (generated from the reference versions' spec files by `cargo xtask codegen`, with `since` per parameter); `[actions.<name>]` and `setup.version` in `SplunkConfiguration`; the `splunk_*` validate codes and explain pages |
-| WP3 Compiler and connector | opentide | `compile_v2` beside today's; one request per deploy; lookup by UUID, renames and `splunk_identity_conflict`; version-gated parameters; the connector stops re-deriving the name; drift read-back |
+| WP3 Compiler and connector | opentide | `compile_v2` beside today's; one request per deploy; lookup by UUID, renames, `splunk_identity_conflict` and `splunk_rule_lookup_failed`; `retire-staging`'s ownership check on either mark; version-gated parameters; the connector stops re-deriving the name; drift read-back |
 | WP4 Lint and editor | opentide | the `[splunk]` lint check; completions, hovers (each field's Splunk setting), presets and quick fixes |
 | WP5 Migration | opentide | `opentide migrate splunk-2.0` ([Upgrade](#17-upgrade)) |
 | WP6 Spec | specifications | the files of [Affected specs](#1-affected-specs), fixtures, goldens and the test |
@@ -793,7 +826,7 @@ Tests: `scripts/test_platform_splunk.py` (new) checks that the RFC's blocks equa
 
 To move a rule, `opentide migrate splunk-2.0 [--tenant <name>] [--write]` rewrites its block with the values 1.0 would send to that tenant, so nothing on the tenant changes:
 
-1. It compiles the 1.0 block for the tenant with today's compiler (skew, offset, `random` minute, default actions, severity mapping, ` - Rule`, ATT&CK annotations, notable title) and maps each sent setting back to its 2.0 field. The mapping is one to one, so this is exact. A `current` schedule has no fixed minute; the tenant's live saved search supplies it (`--live`), or the rule's `random` minute is written and reported.
+1. It compiles the 1.0 block for the tenant with today's compiler (skew, offset, `random` minute, default actions, severity mapping, ` - Rule`, ATT&CK annotations, notable title) and maps each sent setting back to its 2.0 field. Each setting has one 2.0 field, so this is exact, except for a parameter 1.0 leaves to the tenant and 2.0 sends at its default: step 3 reports those. A `current` schedule has no fixed minute; the tenant's live saved search supplies it (`--live`), or the rule's `random` minute is written and reported.
 2. Where two routed tenants would receive different values (one has `allow_skew`, the other not), it writes the values of `--tenant` and prints the `[[modifiers]]` that reproduce the others, or refuses without `--tenant`.
 3. It proves the result: the 2.0 dry run must send, for every routed tenant, every setting the 1.0 dry run sent, with the same value. A rule that fails is left on 1.0 and reported.
 
@@ -801,12 +834,28 @@ The same mapping read the other way imports any existing saved search into a 2.0
 
 **Deprecation of 1.0** is a separate decision, not taken here: when made, `specs/platforms/splunk-1.0.md` becomes `status: deprecated`, validate warns `schema_deprecated` on 1.0 blocks for at least one minor release, and 1.0 is removed only in a major release.
 
+### 18. What 2.0 takes from the other specs
+
+Since the first draft, 1.0 gained behaviour of its own. How each applies to 2.0:
+
+| Spec | In 2.0 |
+|---|---|
+| [Modifiers](../specs/modifiers.md) ([RFC 0026](0026-typed-tenant-modifiers.md)) | Unchanged, and the only per-tenant difference. A path belongs to one revision's model, so a modifier now names it with `conditions.schema`; one that does not holds for 1.0 only, and existing files keep their meaning |
+| [Macros](../specs/platforms/splunk-macros-1.0.md) ([RFC 0033](0033-splunk-search-macros.md)) | Unchanged: `query` is sent as written, its macros are checked and deployed first |
+| [Drift](../specs/drift.md) ([RFC 0024](0024-drift-detection.md)) | 1.0 reached "omitted settings are reset" with a table of defaults and a read of `alert_actions`. 2.0 sends every owned setting, so the comparison is of what is sent and needs neither |
+| [Deploy verification](../specs/deployment.md#deploy-verification) ([RFC 0034](0034-deploy-verification.md)) | Unchanged, on the 2.0 read-back |
+| [Backtest](../specs/backtest.md) ([RFC 0023](0023-backtesting-and-alert-budgets.md)) | Unchanged semantics on the 2.0 field names |
+| Exclusions ([RFC 0025](0025-exclusions-on-every-platform.md), draft) | **Seam.** 2.0 compiles none. That RFC adds compiled SPL after `query`, which is an exception to rule 4 of [the contract](#2-the-contract). The text that accepts it adds the exception to the spec, by name, with the place in `search` and its line in the dry run |
+| Environments (RFC 0039, an open draft at the time of writing) | It would replace the block's `status`. 2.0 reads the status in one place only, `disabled` and the lifecycle table, so that is the one place it would change. 2.0 does not depend on it |
+
 ## Drawbacks
 
 - **Two live revisions** of one platform is new for opentide: about fifteen places assume one model per platform (WP1). The work is a one-off and is what every later platform revision needs.
 - **Longer requests and dry runs.** The minimal block sends 26 settings, most at their default. That is the price of rule 3; the dry run can fold settings at their default behind a count.
 - **Authors write more.** A 1.0 rule got a schedule, a notable title and ATT&CK annotations for free; a 2.0 rule states them, helped by presets and quick fixes.
 - **The catalog follows Splunk.** New parameters in a Splunk release are unknown until opentide regenerates the catalog; `[actions.<name>]` covers the gap meanwhile. ES's parameters are unverified until tested on an ES tenant.
+- **No finding-based detections** until a live ES 8 shows what they need.
+- **`advanced` is not reset.** A key removed from it stays on the tenant.
 - **Stale action parameters** stay stored (inert) after an action is removed, since REST cannot delete a key; a tenant-scope parameter removed from a block also stays, since deploy does not know the tenant's default.
 
 ## Alternatives
@@ -831,22 +880,24 @@ The questions the first draft left open, as the review settled them:
 |---|---|---|
 | 1 | The identifier, beside 1.0's legacy flat `splunk::2.0` | `platform::splunk::2.0`. Only the full form selects 2.0. |
 | 2 | Identity: description line or deployment state | Neither: `action.opentide.param.rule_id`, a setting on the saved search, found by one query (V15 to V17); ES blocks also send `metadata.detection_id` (E8). [Deploy lifecycle](#12-deploy-lifecycle). |
-| 3 | ES 8 finding-based detections | Supported as a first-class type, `enterprise_security.type: finding`, with its own checks ([Enterprise Security](#7-enterprise-security)). Its `detection_type` value is the open point below. |
+| 3 | ES 8 finding-based detections | Reserved, not offered ([Enterprise Security](#7-enterprise-security)). The review first chose to support them with `fbd`; that was reversed on acceptance, on the evidence of E7. |
 | 4 | JSON shapes of the notable's structured parameters | Typed YAML in the block, Splunk's JSON on the wire (E9, E10). |
 | 5 | `alert.severity = 6` | Not offered. The names and values are Splunk Web's: `info` 1 to `critical` 5 (V12). |
 | 6 | Permissions (`.../acl`) | Out of scope: the saved search keeps the app's sharing, as in 1.0. |
 | 7 | Catalog version against older tenants | Each parameter records `since`; deploy skips one newer than the tenant and warns `splunk_param_unavailable` ([Action catalog](#6-action-catalog-and-extensions)). |
 | 8 | ` - Rule` and prefixes in ES names | Deploy appends ` - Rule` to a block with `enterprise_security`; a prefix is part of `name` when wanted ([Enterprise Security](#7-enterprise-security)). |
 
+Changed on acceptance, each explained where it applies: the lookup is limited to the tenant's app; several saved searches of one rule are repaired; `--prune` does not touch unknown UUIDs; modifiers name their revision; `[actions.<name>]` faults have a code and three names are reserved.
+
 Also from review: `trigger` keeps its name, `expires` moves under `actions.triggered_alerts`, and `advanced` keeps Splunk Web's name ([Block fields](#5-block-fields)); custom actions are keyed tables with a `tenants` list ([Action catalog](#6-action-catalog-and-extensions)).
 
 ## Unresolved questions
 
-Each needs a Splunk with ES 8 ([Test plan](#test-plan), 4); until then the position holds and the RFC says where it is unverified.
+Each needs a Splunk with ES 8 ([Test plan](#test-plan), 4). None is confirmed. Each is kept out of the normative text, with the position taken:
 
-1. **The finding-based `detection_type` value**, and whether ES makes finding groups from the `notable` action. Position: `fbd`, by symmetry with `ebd`; finding groups from `notable`, whose parameters match ES's finding-based editor (E7). The spec is not normative for `type: finding` until a live ES confirms both.
-2. **`action.notable.param._entities`** (ES 8.1). Position: not in the catalog; `advanced` cannot set it (an `action.` key), so it waits for its shape.
-3. **"Index time" and "Max append time"**, two scheduling fields of ES 8's editor. Position: their settings are found on a live ES and mapped then.
+1. **Finding-based detections**: the `detection_type` value, the settings beside it, and whether ES makes finding groups from the `notable` action. Position: `finding` is reserved and refused. `fbd` and the keys of E7 are candidates.
+2. **`action.notable.param._entities`** (ES 8.1). Position: not in the catalog. A workspace that knows its shape may declare it under `[actions.notable.params]`.
+3. **"Index time" and "Max append time"**, two time options of ES 8's editor. Position: no field. "Max append time" is about grouping findings, and `action.correlationsearch.fbd.max_append_time` (E7) is a candidate for it; nothing is known for "Index time".
 
 ## Test plan
 
@@ -855,7 +906,7 @@ The research ran on a laptop-sized container and is reproducible end to end ([Ap
 1. Start Splunk 10.6.2.5 (tarball, `splunk start --accept-license`) and 9.4.18 (`docker run splunk/splunk:9.4`, port 8089 mapped elsewhere).
 2. Install the two lab apps: `opentide_lab_actions` (a custom action `soar_ticket` with three parameters) and `es_stub` (`notable` and `risk` declared as ES declares them). Restart.
 3. Run `scripts/splunk_lab/experiments.py` (V1 to V10) and `verify.py` (V13) against each instance; every check must print `ok` and every step `mismatches=[]`.
-4. For the unresolved questions, and to verify the ES rows (E1 to E10): on a Splunk with ES 8, deploy the complete block, open it in ES Content Management, and confirm that every field shows where expected; then trigger it and confirm a finding with the drilldown, risk objects and annotations. Confirm that Content Management lists it by its label and can edit it.
+4. **Not run.** For the unresolved questions, and to verify the ES rows (E1 to E10): on a Splunk with ES 8, deploy the complete block, open it in ES Content Management, and confirm that every field shows where expected; then trigger it and confirm a finding with the drilldown, risk objects and annotations. Confirm that Content Management lists it by its label and can edit it, and that an update keeps the metadata keys ES adds. Then create a finding-based detection in ES's own editor and read its settings back: that answers question 1.
 5. After implementation: CLI snapshots of `deploy --dry-run --json` for both fixtures, `payload_corpus` against the goldens, and the nightly `live` job against a Splunk container.
 
 ## References
@@ -869,7 +920,7 @@ The research ran on a laptop-sized container and is reproducible end to end ([Ap
 
 ## Appendix A: Splunk 1.0 spec and code divergences
 
-The errata to `splunk-1.0.md` correct the spec to opentide 1.2.0's behaviour; no 1.0 behaviour changes. Rows 8 and 9 were corrected by `splunk-1.0.md` 1.1 ([RFC 0026](0026-typed-tenant-modifiers.md)) after this research; they stay for the record.
+The errata to `splunk-1.0.md` correct the spec to opentide 1.2.0's behaviour; no 1.0 behaviour changes. Rows 1 to 7 and 10 to 12 are corrected by `splunk-1.0.md` 1.8, after a check that opentide still does so on 2026-12-23. Rows 8 and 9 were corrected by `splunk-1.0.md` 1.1 ([RFC 0026](0026-typed-tenant-modifiers.md)) after this research; they stay for the record.
 
 | # | Spec says | opentide 1.2.0 does |
 |---|---|---|
@@ -884,6 +935,7 @@ The errata to `splunk-1.0.md` correct the spec to opentide 1.2.0's behaviour; no
 | 9 | (absent) | `actions.allowed` exists (corrected in 1.1) |
 | 10 | (absent) | an action is "triggered" when any key *contains* `action.<name>`, so `risk_custom` would trigger `risk` |
 | 11 | `alert.severity` Informational 2 to Critical 6 | as the spec; Splunk Web shows each one level higher (V12) |
+| 12 | (staging section) the saved search takes the block's own `name` | takes the rule `name` only; found on 2026-12-23 |
 
 ## Appendix B: reproducing the research
 
@@ -893,7 +945,7 @@ On opentidehq/opentide, branch `claude/compassionate-goldberg-7k09ev`:
 - `scripts/splunk_lab/mapping.py`: the reference mapping of this RFC (block to request) and its action catalog
 - `scripts/splunk_lab/verify.py <base-url> [--container <name>]`: V13, the create, update, strip, disable and delete round trip, diffing every sent setting with the read-back after each step
 - `scripts/splunk_lab/identity.py <base-url> [--container <name>]`: V15 to V17, the rule's UUID as a saved-search setting: stored, kept, found, and how a rename behaves
-- `scripts/splunk_lab/goldens.py [--check]`: writes (or checks) the request goldens from the fixtures with the reference mapping
+- `scripts/splunk_lab/goldens.py [--check]`: writes (or checks) the request goldens from the fixtures with the reference mapping. This repository's `scripts/splunk_saved_search.py` derives the same bodies in CI; only the delete golden differs, which no longer names a `Content-Type` for a request without a body
 - `scripts/splunk_lab/catalog_doc.py [--json]`: prints [Appendix C](#appendix-c-built-in-action-catalog) from the reference mapping's catalog
 - `scripts/splunk_lab/splunk_rest.py`: the lab client (TLS verification off: lab only)
 - `docs/internal/splunk-2.0/apps/`: the two lab apps, `opentide_lab_actions` and `es_stub`
@@ -904,24 +956,4 @@ V11 and V12 are read from Splunk Web's bundle (`search.js`: `transposeToSavedsea
 
 ## Appendix C: built-in action catalog
 
-Generated from the reference mapping (`scripts/splunk_lab/catalog_doc.py`), which holds the live `alerts/alert_actions` of 10.6.2.5 and 9.4.18 and the ES parameters of [Enterprise Security](#7-enterprise-security). A version after a default is the first one that has the parameter; without one, both versions have it. Tenant-scope parameters are written only when a block sets them.
-
-| Action | Splunk Web label | Settings | Parameters (`*` required, default in parentheses) | Tenant-scope parameters |
-|---|---|---|---|---|
-| `triggered_alerts` | Add to Triggered Alerts | `alert.track = 1` | `severity` (medium), `expires` (24h) | none |
-| `email` | Send email | `action.email.*` | `to`* (""), `cc` (""), `bcc` (""), `priority` (3), `subject.alert` (Splunk Alert: $name$), `message.alert` (The alert condition for '$name$' was triggered.), `content_type` (html), `include.results_link` (true), `include.search` (false), `include.trigger` (false), `include.trigger_time` (false), `include.view_link` (true), `inline` (false), `sendcsv` (false), `sendpdf` (false), `sendpng` (false), `sendresults` (false), `allow_empty_attachment` (true), `format` (table) | `from` (splunk), `mailserver` (localhost), `use_ssl` (false), `use_tls` (false), `auth_username` (""), `oauth_client_id` ("", 10.6+), `oauth_scope` ("", 10.6+), `oauth_url` ("", 10.6+) |
-| `webhook` | Webhook | `action.webhook.param.*` | `url`* ("") | `user_agent` (Splunk/$server.guid$) |
-| `logevent` | Log Event | `action.logevent.param.*` | `event`* (""), `host` (""), `source` (alert:$name$), `sourcetype` (generic_single_line), `index` (main) | none |
-| `lookup` | Output results to lookup | `action.lookup.*` | `filename`* (""), `append` (false) | none |
-| `summary_index` | Log to summary index | `action.summary_index.*` | `_name` (summary), `_type` (event), `inline` (true), `_metric_dims` (""), `force_realtime_schedule` (false) | none |
-| `summary_metric_index` | Log to metrics index | `action.summary_metric_index.*` | `_name` (summary), `inline` (true) | none |
-| `populate_lookup` | Populate a lookup table | `action.populate_lookup.*` | `dest`* ("") | none |
-| `rss` | Add to RSS | `action.rss.*` | none | none |
-| `outputtelemetry` | Output results to telemetry endpoint | `action.outputtelemetry.param.*` | `input`* (""), `component`* (""), `type` (event), `anonymous` (true), `license` (false), `support` (true), `optinrequired` (1) | none |
-| `ssg_mobile_alert` | Send to Splunk Mobile | `action.ssg_mobile_alert.param.*` | `alert_description` ($description$), `alert_severity` (0), `recipient_users` (""), `notification_type` (""), `alert_id` ($id$), `alert_time` ($trigger_time$), `app_name` ($app$), `owner` ($owner$), `results_link` ($results_link$), `previous_subscribers` ("") | none |
-| `studio_snapshot`, 10.6+ | Dashboard Studio Snapshot | `action.studio_snapshot.param.*` | none | none |
-| `script` | Run a script (deprecated) | `action.script.*` | `filename`* ("") | none |
-| `notable` (ES) | Notable / finding | `action.notable.param.*` | `rule_title` (""), `rule_description` (""), `security_domain` (threat), `severity` (high), `default_owner` (""), `default_status` (""), `nes_fields` (""), `drilldown_searches` ("", ES 8.3+), `drilldown_name` (""), `drilldown_search` (""), `drilldown_earliest_offset` (""), `drilldown_latest_offset` (""), `investigation_profiles` (""), `extract_artifacts` (""), `next_steps` (""), `recommended_actions` ("") | none |
-| `risk` (ES) | Risk analysis | `action.risk.param.*` | `_risk_message` (""), `_risk` (""), `_risk_score` (0), `verbose` (false) | none |
-
-Every action except `triggered_alerts` also takes `maxresults`, `maxtime`, `ttl`, `track_alert` at `action.<name>.<key>`; they are tenant-scope.
+The table is in [splunk-2.0](../specs/platforms/splunk-2.0.md#action-catalog), and its data in [catalog.json](../fixtures/platforms/splunk-2.0/catalog.json): the live `alerts/alert_actions` of 10.6.2.5 and 9.4.18, and the ES parameters of [Enterprise Security](#7-enterprise-security).

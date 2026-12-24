@@ -1,0 +1,5 @@
+# YAML reads `!present(...)` as a tag, and hands over an empty value.
+rule:
+  contract:
+    ensures:
+      - !present(alerts)

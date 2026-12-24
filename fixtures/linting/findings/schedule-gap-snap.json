@@ -1,0 +1,25 @@
+{
+  "about": "Splunk's -30m@m to @m every hour: every edge moves by the same part of a minute",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "source",
+        "name": "events"
+      }
+    },
+    "alert": {
+      "schedule": {
+        "every": "1h",
+        "lookback": "30m",
+        "snap": "1m"
+      },
+      "unit": "run"
+    }
+  },
+  "expect": [
+    "schedule_gap"
+  ]
+}

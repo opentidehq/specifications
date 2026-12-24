@@ -18,6 +18,8 @@ from object_fixtures import (
     validate_elastic_block,
     validate_rule,
     validate_searches,
+    _require_rule_uuid,
+    _require_uuid_v4,
     validate_threat,
 )
 
@@ -252,6 +254,39 @@ class ThreatFixtureTests(unittest.TestCase):
         self.assertIn("invalid_yaml", _codes(errors))
 
 
+class UuidCheckTests(unittest.TestCase):
+    """The UUID checks read the whole value: `$` alone also matches before a trailing newline."""
+
+    @staticmethod
+    def _rule(value: str) -> set[str]:
+        errors: list[CheckError] = []
+        _require_rule_uuid(value, path="metadata.uuid", errors=errors)
+        return _codes(errors)
+
+    @staticmethod
+    def _v4(value: str) -> set[str]:
+        errors: list[CheckError] = []
+        _require_uuid_v4(value, path="metadata.uuid", errors=errors)
+        return _codes(errors)
+
+    def test_rule_uuid_versions(self) -> None:
+        for digit in "12345678":
+            self.assertEqual(self._rule(f"6ba7b810-9dad-{digit}1d1-80b4-00c04fd430c8"), set())
+        for value in (
+            "6ba7b810-9dad-91d1-80b4-00c04fd430c8",
+            "00000000-0000-0000-0000-000000000000",
+            "ffffffff-ffff-ffff-ffff-ffffffffffff",
+            "{6ba7b810-9dad-11d1-80b4-00c04fd430c8}",
+            "6ba7b8109dad11d180b400c04fd430c8",
+        ):
+            self.assertEqual(self._rule(value), {"invalid_uuid"}, value)
+
+    def test_a_trailing_newline_is_refused(self) -> None:
+        self.assertEqual(self._rule("6ba7b810-9dad-11d1-80b4-00c04fd430c8\n"), {"invalid_uuid"})
+        self.assertEqual(self._v4("1b4e28ba-2fa1-41d2-883f-0016d3cca427\n"), {"invalid_uuid"})
+        self.assertEqual(self._v4("1b4e28ba-2fa1-41d2-883f-0016d3cca427"), set())
+
+
 class RuleReviewedTests(unittest.TestCase):
     vocabs = None
 
@@ -320,6 +355,18 @@ class SearchLanguageTests(unittest.TestCase):
         self.assertEqual(doc["metadata"]["schema"], "rule::1.0")
         self.assertEqual(validate_rule(doc, self.vocabs), [])
 
+    def test_single_language_hunts_are_in_the_fixtures_and_the_rule_specs(self) -> None:
+        """A CrowdStrike and a Carbon Black Cloud hunt take no language (specifications#69, #70)."""
+        for revision in ("1.0", "1.1"):
+            doc = load_yaml(FIXTURES / "valid" / f"rule-{revision}-search-language.yaml")
+            searches = {s["system"]: s for s in doc["response"]["procedure"]["searches"]}
+            spec = (ROOT / "specs" / "objects" / f"rule-{revision}.md").read_text(encoding="utf-8")
+            for system, language in (("crowdstrike", "CrowdStrike Query Language"), ("carbon_black_cloud", "Lucene")):
+                with self.subTest(revision=revision, system=system):
+                    self.assertTrue(searches[system]["query"].strip())
+                    self.assertNotIn("language", searches[system])
+                    self.assertRegex(spec, rf"`{system}` is (the )?{language}")
+
     def test_null_language_is_omitted(self) -> None:
         for system in ("elastic", "sentinel"):
             with self.subTest(system=system):
@@ -336,15 +383,17 @@ class SearchLanguageTests(unittest.TestCase):
                 self.assertEqual(_codes(validate_searches(self._search(system="elastic", language=language))), {"search_language"})
 
     def test_language_on_another_system_is_rejected(self) -> None:
-        for system in ("sentinel", "splunk", "Elastic"):
+        for system in ("sentinel", "splunk", "crowdstrike", "carbon_black_cloud", "Elastic"):
             with self.subTest(system=system):
                 self.assertEqual(_codes(validate_searches(self._search(system=system, language="kuery"))), {"search_language"})
 
-    def test_invalid_fixture_reports_both_searches(self) -> None:
+    def test_invalid_fixture_reports_every_search(self) -> None:
         errors = validate_rule(self.invalid, self.vocabs)
         self.assertEqual([e.path for e in errors if e.code == "search_language"], [
             "response.procedure.searches[0].language",
             "response.procedure.searches[1].language",
+            "response.procedure.searches[2].language",
+            "response.procedure.searches[3].language",
         ])
         self.assertEqual(self.invalid["metadata"]["schema"], "rule::1.0")
 

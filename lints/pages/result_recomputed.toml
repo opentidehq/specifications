@@ -1,0 +1,37 @@
+# The documentation page of result_recomputed (specs/linting.md, "Pages").
+code = "result_recomputed"
+title = "The same work done twice"
+why = "In KQL a `let` names a query and does not store its result. Used twice, the logs are read twice."
+how = "One plan that several `ref`s read, that is not in `once`, and that reads a source, itself or through another `ref`. Report the outermost such plan only. Not reported: a plan that only a `scalar` reads, and one with an engine pick, a box or a parameter, where two reads can differ on purpose."
+fix = "Wrap it in `materialize()`, or read the source once with one filter that covers both uses."
+ignore = "The table is small, or the two uses read different time ranges the engine narrows on its own."
+
+[[finds]]
+language = "kql"
+note = "Two passes over the activity log."
+text = '''
+let Changes = AzureActivity
+| where OperationNameValue in~ (Sensitive);
+Changes
+| where TimeGenerated > ago(1d)
+| join kind=leftanti (Changes | where TimeGenerated < ago(1d)) on Caller
+'''
+
+[[accepts]]
+language = "kql"
+note = "One pass, read twice."
+text = '''
+let Changes = materialize(AzureActivity
+| where OperationNameValue in~ (Sensitive));
+Changes
+| where TimeGenerated > ago(1d)
+| join kind=leftanti (Changes | where TimeGenerated < ago(1d)) on Caller
+'''
+
+[[evidence]]
+corpus = "Azure/Azure-Sentinel"
+rules = 2567
+hits = 196
+read = 20
+real = 16
+note = "Four were small lists or already narrowed."

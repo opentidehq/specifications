@@ -22,11 +22,16 @@
 - specs/deployment-state.md (schema_id: deployment.state::1.0)
 - specs/drift.md (schema_id: drift.policy::1.0)
 - specs/backtest.md (schema_id: backtest.policy::1.0)
+- specs/exclusions.md (schema_id: exclusions.policy::1.0; applied-exclusions record exclusions.state::1.0)
+- specs/linting.md (schema_id: lint.policy::1.0; draft: lint levels, groups, settings and allow comments)
+- specs/mir.md (schema_id: mir::1.0; the detection MIR, which every query lowers to)
+- specs/contracts.md (the contract language of `rule.contract`, RFC 0040)
 - specs/metaschema-keywords.md
 - specs/platforms/index.md
 - specs/platforms/sentinel-1.0.md (schema_id: platform::sentinel::1.0)
 - specs/platforms/microsoft-defender-1.0.md (schema_id: platform::microsoft_defender::1.0)
 - specs/platforms/splunk-1.0.md (schema_id: platform::splunk::1.0)
+- specs/platforms/splunk-2.0.md (schema_id: platform::splunk::2.0)
 - specs/platforms/splunk-macros-1.0.md (Splunk search macros per tenant)
 - specs/platforms/sentinel-one-1.0.md (schema_id: platform::sentinel_one::1.0)
 - specs/platforms/carbon-black-cloud-1.0.md (schema_id: platform::carbon_black_cloud::1.0)
@@ -45,6 +50,8 @@
 - specs/languages/exabeam-1.0.md (Exabeam Query Language: filter and advanced grammars, rule and search profiles, highlighting, diagnostics)
 - specs/languages/yara-l-1.0.md (YARA-L 2.0 language: YaraLRule, YaraLSections, YaraLMatch, YaraLOptions, YaraLSearch, rule and search profiles, diagnostics, highlighting)
 - specs/languages/datadog-1.0.md (Datadog search syntax 1.1: grammar with AND before OR, rule and search profiles that follow the rule API and Logs Search, diagnostics, highlighting, catalogues)
+- specs/languages/s1ql-1.0.md (S1QL 2.0, the language of a SentinelOne STAR rule body and, with a pipeline, of a hunt (PowerQuery): grammar, the rule and search profiles, diagnostics with SentinelOne's evidence, highlighting, catalogues, the pq_lint.py oracle)
+- specs/languages/sigma-1.0.md (Sigma language: Sigma 2.1.0 detection rules, correlation rules and filters, the condition grammar, the standard and harfanglab dialects, diagnostics, highlighting, catalogues, the pySigma oracle)
 - specs/validation.md
 - specs/sharing.md
 - specs/sharing/misp-1.0.md (schema_id: sharing::misp::1.0)
@@ -55,8 +62,10 @@
 - specs/objects/threat-1.1.md (schema_id: threat::1.1)
 - specs/objects/objective-1.0.md (schema_id: objective::1.0)
 - specs/objects/objective-1.1.md (schema_id: objective::1.1)
+- specs/objects/objective-2.0.md (schema_id: objective::2.0; draft)
 - specs/objects/rule-1.0.md (schema_id: rule::1.0)
 - specs/objects/rule-1.1.md (schema_id: rule::1.1)
+- specs/objects/rule-2.0.md (schema_id: rule::2.0; not registered by an opentide release yet)
 - specs/objects/falco-1.0.md (schema_id: falco::1.0, deprecated: withdrawn, see specs/platforms/sysdig-falco-1.0.md)
 
 ## Vocabulary specs (specs/vocabularies/)
@@ -67,13 +76,24 @@
 ## Data
 
 - vocabularies/*.vocab.toml: Canonical vocabulary TOML (33 files)
+- vocabularies/index.json: Generated index: scoping, stages, contracts and counts per vocabulary, contract and scoping per pinned field
 - schemas/vocabulary.schema.json: Vocabulary file JSON Schema
 - schemas/inflight.shard.1.0.schema.json: Inflight preview shard envelope JSON Schema
+- schemas/sysdig.falco.inflight.1.0.schema.json: Sysdig Falco definitions inflight record JSON Schema
+- schemas/splunk.macros.inflight.1.0.schema.json: Splunk search macros inflight record JSON Schema
 - schemas/deployment.state.1.0.schema.json: Deployment-state shard JSON Schema
+- schemas/exclusions.state.1.0.schema.json: Applied-exclusions record JSON Schema
+- schemas/mir.1.0.schema.json: Detection MIR module, trace and environment JSON Schema
 - schemas/misp/opentide.definition.json: Pinned upstream MISP opentide object template (version 5)
 - fixtures/sharing/: Sharing TOML and golden MISP Event JSON
 - fixtures/drift/: Drift policy fixtures (valid and invalid drift.toml) and read-back conformance fixtures
 - fixtures/backtest/: backtest.toml fixtures (valid, invalid, warning), budget resolution and status cases, and their catalogue
+- fixtures/exclusions/: Exclusions: compiled goldens per platform, valid, invalid and warning workspaces per code, applied-exclusions records
+- lints/catalogue.toml: every lint with its group, level and what it needs
+- lints/pages/: one documentation page per lint, with examples and evidence
+- fixtures/linting/: lint.toml files, level resolution cases, allow comments, and MIR modules with the lints they raise
+- fixtures/mir/: Detection MIR modules with a log and the rows or alerts they give, and modules a reader refuses
+- fixtures/contracts/: Query contracts a reader accepts, and ones it refuses
 - fixtures/deployment/: Deployment-state conformance fixtures (shards and rules with legacy external-id keys)
 - fixtures/valid/: Valid conformance YAML
 - fixtures/platforms/: Per-platform rule-block examples
@@ -96,6 +116,11 @@
 - rfcs/0012-rule-document-shape.md
 - rfcs/0023-backtesting-and-alert-budgets.md
 - rfcs/0024-drift-detection.md
+- rfcs/0025-exclusions-on-every-platform.md
+- rfcs/0036-sigma-language.md
+- rfcs/0040-query-contracts.md
+- rfcs/0045-detection-mir.md
+- rfcs/0048-linting.md
 
 ## Agent skills
 
