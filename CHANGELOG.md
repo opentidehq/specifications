@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## deployment-state 1.54, platform-carbon-black-cloud 1.16
+
+- Erratum, [Adoption](specs/deployment-state.md#adoption) ([opentidehq/opentide#4825](https://github.com/opentidehq/opentide/issues/4825)): a listed rule whose marker member, or the member that says which site or account it is in, has an unexpected type fails the lookup (`<platform>_rule_lookup_failed`). Before, it was read as someone else's rule, and deploy created a second copy. On Carbon Black Cloud the same holds for a report's title and IOCs, and for the watchlist's `report_ids` ([Deploy](specs/platforms/carbon-black-cloud-1.0.md#deploy)). Nothing to do.
+
 ## deployment-state 1.53, deployment 1.30, platform-sysdig 1.36
 
 - Errata, Sysdig ([opentidehq/opentide#4780](https://github.com/opentidehq/opentide/issues/4780), [opentidehq/opentide#4781](https://github.com/opentidehq/opentide/issues/4781), [opentidehq/opentide#4783](https://github.com/opentidehq/opentide/issues/4783)): deploy takes a rule out of every policy an earlier run put it in, also one a closed pull request joined it to, or one it had no answer about. Before, a disabled rule could go on running. The inflight id record has a new optional section, `joined`, for the policies a pull request adds to production's rule ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#reconcile)).
