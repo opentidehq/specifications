@@ -20,7 +20,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install validators
-        run: pip install jsonschema pyyaml
+        run: pip install jsonschema==4.26.0 pyyaml==6.0.5
 
       - name: Validate vocabularies and fixtures
         run: python scripts/validate.py
