@@ -495,7 +495,7 @@ pub open spec fn rows(m: Module, p: Plan, e: Env, run: Run) -> Multiset<Tuple>; 
 pub open spec fn meaning(m: Module, t: Trace, e: Env) -> Multiset<Alert>;                 // an alert holds its run's time, not its run
 
 pub open spec fn position(m: Module, at: At)    -> ISet<Seq<Role>>;                       // one for each way from `main`
-// These three are named, and not defined yet: see below. `None` when a box reads more than its arguments.
+// These three are `None` when a box reads `outside`.
 pub open spec fn lineage(m: Module, column: Name) -> Option<ISet<Source>>;
 pub open spec fn decides(m: Module) -> Option<ISet<Source>>;                              // what the number and times of the alerts, and their rows, depend on
 pub open spec fn reads(m: Module) -> Option<ISet<Source>>;                                // `decides`, and the lineage of every value an alert shows
@@ -514,9 +514,12 @@ pub open spec fn json_text(j: Json) -> Text;
 - The arithmetic of `real` is IEEE 754's, as named functions without a definition. No theorem depends on what they give.
 - `admits` MUST be proved to hold for some `Env`, for every well-formed module. A `holds` that no value meets says nothing. Otherwise "for every admitted environment" could be true of nothing.
 
-An **alert** of `meaning` is what a consumer sees: the time of its run, its rows without the module's own columns, the identities of the events behind each, and its payload. It does not hold the run, which has every event it saw, so two alerts are equal when they show the same. A run that an event starts goes by that event and not by a number, so an event that nothing reads changes no other run.
+An **alert** of `meaning` is what a consumer sees: the time of its run, its rows without the module's own columns, the identities of the events behind each, and its payload. A column of a row that is `missing` is one that is not there, and the order of the columns says nothing. It does not hold the run, which has every event it saw, so two alerts are equal when they show the same. A run that an event starts goes by that event and not by a number, so an event that nothing reads changes no other run.
 
-`lineage`, `decides` and `reads` have no definition yet. A `Source` will say at least which source, which of its events (where a `filter` directly above it says so) and which column. Until they do, no function MAY claim M6, and a spec that rests on them (RFCs 0046, 0047 and 0052) states what it needs of them as a requirement, not as something proved.
+`lineage`, `decides` and `reads` are sets of `Source`s. A **`Source`** is the name of a source, and what is taken of its events: that they are there (their identities, number and times), one column, or the whole row. Two traces **agree** on such a set when they have the same times, and the same events, in one order, of each source it names, with the same identity, source, `time` and `arrived`, and the same in every column it names of that source, or in the whole row. A set MUST name every source that a `source` or `alerts` node of the module names, with its events: how many there are may decide, also when no column does.
+
+- They hold what is asked of a source, node by node, from `main` down: a `filter` asks for what is asked of it and what its predicate reads, a `map` for what its terms read and not for the columns it sets, a `group` for what its keys and aggregates read. `decides` starts from no column but those the parts of the alert read, `lineage` of a column from that column, and `reads` from every column and the payload. So the lineage of a column holds what decides that its row is there.
+- They MAY hold more than is needed, and a definition that holds less may replace this one once M6 is proved of it. Today a `box`, `path`, `scan`, `session`, `sequence`, `expand` and `fill` ask for the whole row of their inputs, and a `filter` does not yet say which events of a source are left out. What needs that (RFC 0047's kinds) states it as a requirement, not as something proved.
 
 ### What is proved
 
