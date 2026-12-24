@@ -54,7 +54,7 @@ A **spec update** makes an existing spec more correct, more complete or sounder.
 Ask these three questions. One yes means an RFC:
 
 1. **Does it add something opentide does not have?** A platform, a query language, an object type, a subsystem or command, a workspace file, or a new kind of thing that deploy manages.
-2. **Does it open a new revision of an object schema, or a new major revision of a platform's block?** `rule::1.1`, `objective::2.0`, `platform::splunk::2.0`.
+2. **Does it open a new revision of an object schema, or a new major revision of a platform's block or a workspace file?** `rule::1.1`, `objective::2.0`, `platform::splunk::2.0`, `visibility::2.0`.
 3. **Does it set or replace a rule that every platform or every object follows?** Authority, versioning, vocabularies, deployment state, what a deploy decides. Repairing a shared rule so that it does what it was meant to do is a spec update.
 
 Three times no, or not sure: it is a spec update. Say in the issue what made you unsure.

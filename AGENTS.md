@@ -44,7 +44,7 @@ When answering questions or implementing spec changes:
 
 ## RFC or spec update
 
-**Decide this first, and expect the answer to be a spec update.** An RFC extends or changes the framework: a new platform, language, object type, subsystem or workspace file; a new object schema revision or a new major revision of a platform's block; or a new rule that every platform or object follows. Making an existing spec more correct, complete or sound is a spec update, even when it is breaking, large, or closes many issues. The test, with examples, is [GOVERNANCE.md](GOVERNANCE.md#when-a-change-needs-an-rfc).
+**Decide this first, and expect the answer to be a spec update.** An RFC extends or changes the framework: a new platform, language, object type, subsystem or workspace file; a new object schema revision or a new major revision of a platform's block or a workspace file; or a new rule that every platform or object follows. Making an existing spec more correct, complete or sound is a spec update, even when it is breaking, large, or closes many issues. The test, with examples, is [GOVERNANCE.md](GOVERNANCE.md#when-a-change-needs-an-rfc).
 
 A fix to one platform's spec is never an RFC. RFCs 0042 and 0043 made that mistake for HarfangLab and were retired.
 

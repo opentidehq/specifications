@@ -12,9 +12,10 @@ Draft a Request for Comments (RFC) for the opentide specifications repository.
 Run the test in [GOVERNANCE.md](../../../GOVERNANCE.md#when-a-change-needs-an-rfc) first, also when the issue or the brief says "RFC". If every answer is no, stop here: make a spec update as [AGENTS.md](../../../AGENTS.md#rfc-or-spec-update) says, and tell the user why. Otherwise:
 
 - A new platform, query language, object type, subsystem, command or workspace file
-- A new object schema revision, or a new major revision of a platform's block
+- A new object schema revision, or a new major revision of a platform's block or a workspace file
 - A new rule that every platform or every object follows
-- Maintainer asked for an RFC together with the spec change. "Draft RFC for me" on an issue, with no schema or object bump, is the RFC-only case.
+
+When the request is only for a draft, with no schema or object change, write the RFC file alone.
 
 ## Workflow
 
