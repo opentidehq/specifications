@@ -24,9 +24,9 @@ The keys of most event types, their types and their closed lists of values come 
 - In profile `rule`, a query MUST be `from(event_type = <type>)` then one `where(…)` with a condition on at least one key (`leql_rule_needs_from`, `leql_rule_needs_where`), and MUST NOT use any other clause (`leql_clause_in_rule`): "subqueries, groupby clauses, and calculate functions are not supported in custom detection rules".
 - In profile `rule`, a query MUST NOT search by keyword (`leql_keyword_in_rule`), and conditions MUST be joined by an explicit `AND` or `OR` (`leql_implicit_and`). Both are the FAQ's rules for rule logic.
 - `AND` MUST bind tighter than `OR`, as the reference states.
-- A value outside a key's closed list MUST be an error (`leql_unknown_value`): a JSON Schema `enum` is closed. A prefix or substring operator is an error only when it matches none of the list's values.
+- A value outside a key's closed list MUST be an error (`leql_unknown_value`): a JSON Schema `enum` is closed. A value in the list only in another letter case is a warning (`leql_value_case`), since the case rule of `=` is not documented. A prefix or substring operator is an error only when it matches none of the list's values.
 - An event type with no published schema, or a key its schema does not list, MUST NOT be an error: the schemas leave their properties open and Rapid7 has event types without one ([Catalogues](#catalogues)). They are warnings.
-- `select` MUST be the first clause and MUST NOT be used with `groupby` or `calculate` (`leql_select`), and `having` MUST name a function its query calculates (`leql_having`), as the reference requires.
+- `select` MUST be the first clause and MUST NOT be used with `groupby` or `calculate` (`leql_select`), and a `having` on a function with a key MUST name one its query calculates (`leql_having`), as the reference requires. `having(count > 15)` needs no `calculate`: it is the reference's own example.
 - Every function this spec calls proved MUST be proved as [Verification](#verification) says.
 
 ## Definition
@@ -79,7 +79,7 @@ function   = "count" | "bytes" | ( "sum" | "average" | "unique" | "min" | "max"
 having     = "having" "(" function op number ")"
 sort       = "sort" "(" ( "asc" | "desc" ) ")"
 limit      = "limit" "(" number { "," number } ")"
-timeslice  = "timeslice" "(" ( number | duration ) ")"            (1 to 200, or s, m, h, d)
+timeslice  = "timeslice" "(" ( number | duration ) ")"            (1 to 200, or s, m, h, d, in lower case as documented)
 select     = "select" "(" key [ "as" word ] { "," key [ "as" word ] } ")"
 ```
 
@@ -91,7 +91,7 @@ select     = "select" "(" key [ "as" word ] { "," key [ "as" word ] } ")"
 
 ### Catalogues
 
-Rapid7 publishes one JSON Schema (draft 2020-12) per event type at `log-entry-schema.idr.insight.rapid7.com/schemas/<type>/latest/<type>.schema.json`: 31 event types and 1,007 keys on 2026-12-24, 47 of them with a closed list (`enum`). For each event type the catalogue holds its keys with their type, format, description and aliases (`x-aliases`), and the closed lists.
+Rapid7 publishes one JSON Schema (draft 2020-12) per event type at `log-entry-schema.idr.insight.rapid7.com/schemas/<type>/latest/<type>.schema.json`: 31 event types on 2026-12-24. Their keys are the paths of each schema's properties, through `$ref` and array items; some keys have a closed list (`enum`). For each event type the catalogue holds its keys with their type, format, description and aliases (`x-aliases`), and the closed lists.
 
 - **Not bundled.** The schemas carry no licence. `opentide catalogs sync rapid7` fetches them on the user's machine and records the fetch date and a SHA-256 per schema. Without a synced catalogue the key and value checks report that they did not run; they never pass in silence.
 - **Open by default.** No schema sets `additionalProperties`, so each leaves its properties open, and `source_json` and `custom_data` hold vendor fields by design. A key a schema does not list is `leql_unknown_key` at warning.
@@ -114,8 +114,10 @@ Rapid7 publishes one JSON Schema (draft 2020-12) per event type at `log-entry-sc
 | `leql_groupby_keys` | error | more than 5 `groupby` keys | reference |
 | `leql_timeslice` | error | `timeslice` outside 1 to 200, or a unit other than s, m, h, d | reference |
 | `leql_select` | error | `select` not first, or with `groupby` or `calculate` | reference |
-| `leql_having` | error | `having` names a function the query does not calculate | reference |
-| `leql_unknown_value` | error | a value outside a closed list, or a prefix or substring that matches none of it | the schema's `enum` |
+| `leql_having` | error | `having` names a function with a key (`unique:k`) that the query does not calculate; `count` needs none | reference |
+| `leql_unknown_value` | error | a value outside a closed list in any letter case, or a prefix or substring that matches none of it | the schema's `enum` |
+| `leql_value_case` | warning | `=` or `IN` with a value that is in a closed list only in another letter case: whether `=` folds case is not documented **(unverified)** | the schema's `enum` |
+| `leql_catalogue_not_synced` | info | no synced catalogue, so the key and value checks did not run | the catalogue |
 | `leql_unknown_event_type` | warning | `from(event_type = …)` names no event type of the catalogue; the nearest is suggested | the catalogue |
 | `leql_unknown_key` | warning | a key the event type's schema does not list, outside `source_json` and `custom_data` | the catalogue |
 | `leql_type_mismatch` | warning | `>` or `<` on a text key, `IP()` on a key that is not an address | the catalogue |
