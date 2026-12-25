@@ -4,7 +4,9 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 
 ## mir 1.0
 
-- Errata, found by running the fixtures on opentide's proved evaluator ([opentidehq/opentide#4516](https://github.com/opentidehq/opentide/issues/4516)). The engine picks which partition a [`session`](specs/mir.md#plans) counts first, and which of several equal alerts of one run [`dedup` or `suppression`](specs/mir.md#the-alert-level) lets through. The text did not say so, and the reference evaluator always took the order of the trace. No module changes.
+- Errata, found by running the fixtures on opentide's proved evaluator ([opentidehq/opentide#4516](https://github.com/opentidehq/opentide/issues/4516)). The engine picks which partition a [`session`](specs/mir.md#plans) counts first, and which of several equal alerts of one run [`dedup` or `suppression`](specs/mir.md#the-alert-level) lets through. The text did not say so, and the reference evaluator always took the order of the trace.
+- The engine also picks the order in which [`any`, `list` and `set`](specs/mir.md#aggregates) with `"elements": "each"` read values out of lists, and a `set` keeps the first of equal values, where it stands: a, b, a gives a, b. The reference evaluator gave b, a.
+- Four fixtures. No module changes.
 
 ## deployment-state 1.58, platform-sysdig 1.39
 

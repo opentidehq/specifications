@@ -289,7 +289,7 @@ The output row has each step's columns as `name.column`, lists in order when `ti
 
 #### Aggregates
 
-`{"name": …, "agg": …, "of": term, "where": predicate, …}`, with `where` limiting the rows it reads. Rows where `of` is `missing` are skipped, except by `first`, `last`, `lag` and `lead` with `"skip_missing": false`. A list counts as one value unless `"elements": "each"`.
+`{"name": …, "agg": …, "of": term, "where": predicate, …}`, with `where` limiting the rows it reads. Rows where `of` is `missing` are skipped, except by `first`, `last`, `lag` and `lead` with `"skip_missing": false`. A list counts as one value unless `"elements": "each"`. What the engine then picks for `any`, `list` and `set` is an order of these values, for each aggregate on its own, which need not keep the values of one row together.
 
 | `agg` | Value | With no value to read |
 |---|---|---|
@@ -300,7 +300,7 @@ The output row has each step's columns as `name.column`, lists in order when `ti
 | `percentile` | `p`, and `method`: `nearest`, `linear` | `missing` |
 | `first`, `last` | `of` at the first or last row in `order`. Aggregates of one node with the same `order` and `where` read the same row | `missing` |
 | `any` | a value the engine picks | `missing` |
-| `list`, `set` | the values, all or without repeats; `max` **L**; `order`, in which `{"element": "value"}` is the value itself, or else the engine's | `empty`: `"list"` (default) or `"missing"` |
+| `list`, `set` | the values, all or without repeats; `max` **L**; `order`, in which `{"element": "value"}` is the value itself; with no `order`, an empty one, or a tie, the engine picks. In a `set` the first of the values that are the same [key](#keys-order-and-frames) stays, where it stands | `empty`: `"list"` (default) or `"missing"` |
 | `row_number`, `rank`, `lag`, `lead` | in a `window` only, in its `order`; `lag` and `lead` with `offset` | `missing` |
 
 An aggregate the engine estimates has `"estimate"`, what its vendor says of it: `{"exact_up_to": n}`, `{"close_up_to": n}` when it is close up to n and nothing says how close, `{"rank_within": percent}`, `{"side": "low"}` or `"high"` when it can only be too low, or too high, `{"typical": percent}` for an error that is usual and not guaranteed, or `{}`. The value is any that a guarantee allows, and any at all without one. An evaluator gives the exact value, and says that it is an estimate.
@@ -722,4 +722,4 @@ Every fixture of [fixtures/mir/valid/](../fixtures/mir/valid/) is a module, a tr
 | 1.0 | 2026-12-24 | [The alert level](#the-alert-level): corrects the entry above. Exabeam's `schedule` is hours of the day, which is `active`, so `times` never stands beside `every`. An `active` item may name days of the month in `dates`, a schedule may have `begins` and `ends`, and the text says what the hours mean. |
 | 1.0 | 2026-12-24 | [A key that repeats a value](#a-key-that-repeats-a-value): `list_key: every` on a `group` counts a row once per element, repeats included. Errata: `list_distinct` keeps the first of equal elements; the SPL examples of "some value is not a" and of a two-valued `not` say what Splunk does. A module without `every` means what it did. |
 | 1.0 | 2026-12-25 | Errata, where the text was silent or the reference evaluator went against it: the [operators on texts](#predicates) never match a value of another type without `as`, and read both sides as text under `auto`; a [`zone`](#traces-rows-and-environments) is an IANA name or a fixed offset; a `reference` row has every column of its table, whatever `columns` names; a `fill` without a grid adds no row. The schema refused an open value for the `missing` of a `concat`, against [Open values](#open-values). |
-| 1.0 | 2026-12-25 | Errata, found by running the fixtures on opentide's proved evaluator: the engine picks which partition a [`session`](#plans) counts first, and which of several equal alerts of one run [`dedup` or `suppression`](#the-alert-level) lets through. The reference evaluator took the order of the trace whatever the engine was said to pick. |
+| 1.0 | 2026-12-25 | Errata, found by running the fixtures on opentide's proved evaluator: the engine picks which partition a [`session`](#plans) counts first, and which of several equal alerts of one run [`dedup` or `suppression`](#the-alert-level) lets through, and in which order [`any`, `list` and `set`](#aggregates) read values out of lists. A `set` keeps the first of equal values. The reference evaluator took the order of the trace whatever the engine was said to pick, and placed a repeated value of a `set` where it stood last. |

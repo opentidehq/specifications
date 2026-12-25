@@ -1217,13 +1217,14 @@ class Run:
         if agg.get("elements") == "each":
             pairs = [(v, r) for value, r in pairs for v in listed(value)]
         pairs = [(v, r) for v, r in pairs if v is not MISSING]
-        if "order" in agg:
-            place = lambda pair: self.sort_key(agg["order"], Scope(pair[1], outer, elements={"value": pair[0]}))  # noqa: E731
-            pairs = sorted(pairs, key=place)
-        elif kind in ("list", "set") and self.pick_by == "last":
-            pairs = pairs[::-1]
+        if kind in ("list", "set"):
+            place = lambda pair: self.sort_key(agg.get("order", []), Scope(pair[1], outer, elements={"value": pair[0]}))  # noqa: E731
+            pairs = sorted(self.in_turn(pairs), key=place)
         values = [v for v, _ in pairs]
-        different = list({key(v): v for v in reversed(values)}.values())[::-1]
+        once: dict = {}
+        for v in values:
+            once.setdefault(key(v), v)  # the first of each stands for it, where it stands
+        different = list(once.values())
         if kind in ("count", "distinct"):
             return len(values if kind == "count" else different)
         if kind in ("list", "set"):
