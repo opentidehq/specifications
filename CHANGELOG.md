@@ -6,6 +6,11 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 
 - Exclusions on a tuning of a rule Sysdig manages compile with the event source the tenant's committed snapshot gives the rule, so `is`, `starts_with` and `ends_with` work there; before, such a tuning took `contains` alone. A `windows` rule, and a tenant without a snapshot, still take `contains` alone. A commit that changes the source in the snapshot deploys the tuning again, and deploy reads the rule on the tenant before it writes a `glob` exclusion. No released opentide compiles these exclusions, so nobody has to act ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#exclusions), [opentidehq/opentide#5070](https://github.com/opentidehq/opentide/issues/5070)).
 
+## language-sigma 1.15
+
+- `and`, `or`, and `not` are reserved in a Sigma condition: a search identifier with one of these names cannot be named there, as opentide already reports. pySigma reads it ([specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md#condition-grammar)). One fixture. Nothing to do, unless a search is called `and`, `or`, or `not`: rename it.
+- The grammar of a Sigma 1 aggregation is written out (`| count(field) by group > 5`, `| near a and b`). Other text after the pipe is `sigma_parse_error`, not `sigma_aggregation`, as opentide already reports; both are errors under `standard`.
+
 ## exclusions 1.8, platform-elastic 1.13, platform-datadog 1.12
 
 - Corrections, as opentide implements them for 1.6.0 ([opentidehq/opentide#5016](https://github.com/opentidehq/opentide/issues/5016)). On KQL and ES|QL, an entry on a column the query removed is `exclusion_field`, also without a schema, because the platform fails the whole query on it; the text said it excluded nothing. In ES|QL, a value the field's ECS type cannot hold is refused. On Datadog, a negative number is escaped (`@f:\-1`), with a new golden. No released opentide compiles these exclusions, so nobody has to act.
