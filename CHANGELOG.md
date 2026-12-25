@@ -6,6 +6,14 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 
 - Exclusions on a HarfangLab Sigma rule, as opentide implements them for 1.6.0 ([opentidehq/opentide#5080](https://github.com/opentidehq/opentide/issues/5080)): an entry on a rule whose condition asks for every selection (`all of them`) is `exclusion_query`, because the added selection would be asked for too and the rule would never alert; name the selections instead (`all of selection_*`). A boolean in a list is refused, and an address without a prefix is its network. The goldens name the host by `AgentHostname`: a tenant refuses `Computer` on every log source. Five new goldens. No released opentide compiles these exclusions, so there is nothing to do.
 
+## mir 1.0
+
+- Errata, where the text was silent or could be read two ways: in a `stream` rule a `guardrail` on a plan counts the rows with the new event behind them, `cap` ranks an alert that waits together with the run's own, `dedup` acts within a run before the parts after it, and the order of a payload's values says nothing. The reference evaluator now applies `reruns` and the `delay` of a `stream`, which it ignored. No module changes, and none becomes invalid. Six fixtures show it ([specs/mir.md](specs/mir.md#the-alert-level), [opentidehq/opentide#5079](https://github.com/opentidehq/opentide/pull/5079)).
+
+## mir 1.0
+
+- Errata, where the text was silent: what each `unit` of the alert level is, and which rows its `trigger` counts. With `event`, the rows that the same events stand behind are one alert, and the `trigger` counts all rows of the run. Only the reference evaluator changes: no module does, and none becomes invalid. Two fixtures show it ([specs/mir.md](specs/mir.md#the-alert-level), [opentidehq/opentide#5064](https://github.com/opentidehq/opentide/issues/5064)).
+
 ## exclusions 1.9, platform-sysdig 1.41
 
 - Exclusions on a tuning of a rule Sysdig manages compile with the event source the tenant's committed snapshot gives the rule, so `is`, `starts_with` and `ends_with` work there; before, such a tuning took `contains` alone. A `windows` rule, and a tenant without a snapshot, still take `contains` alone. A commit that changes the source in the snapshot deploys the tuning again, and deploy reads the rule on the tenant before it writes a `glob` exclusion. No released opentide compiles these exclusions, so nobody has to act ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#exclusions), [opentidehq/opentide#5070](https://github.com/opentidehq/opentide/issues/5070)).
