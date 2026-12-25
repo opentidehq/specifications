@@ -1,6 +1,6 @@
 ---
 spec: linting
-version: "1.7"
+version: "1.8"
 schema_id: lint.policy::1.0
 status: normative
 supersedes: null
@@ -324,3 +324,4 @@ The bundled `lint.toml` sets no level: the defaults are the catalogue's. A file 
 | 1.5 | 2026-12-25 | Normative: [RFC 0048](../rfcs/0048-linting.md) is accepted. The pages of the [evasion](evasion.md) lints. |
 | 1.6 | 2026-12-25 | The page key `credit`, for a lint whose idea comes from other people's work. |
 | 1.7 | 2026-12-25 | `lint_unknown_selector` no longer covers `objective_priority`: a priority is free text, so no list says which exist. |
+| 1.8 | 2026-12-25 | The page of `false_positives_empty` names the fields rule 1.x has, and a rule with no such field gets no finding. `query_copied` is measured again. |

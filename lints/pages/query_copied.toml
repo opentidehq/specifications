@@ -34,8 +34,8 @@ Paths
 
 [[evidence]]
 corpus = "Azure/Azure-Sentinel and splunk/security_content"
-rules = 4828
-hits = 33
-read = 33
-real = 33
-note = "Groups of rules. 29 are renamed products, new versions or near-real-time twins. Two are copy mistakes, and two need the author."
+rules = 4977
+hits = 32
+read = 32
+real = 32
+note = "Groups of rules, 76 in all. 30 are renamed products, new versions or near-real-time twins. Two are copy mistakes."
