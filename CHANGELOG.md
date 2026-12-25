@@ -4,6 +4,10 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 
 ## mir 1.0
 
+- Errata: the limits of an evaluation are stated. A budget counts steps and what is made, a caller may set it, and plans, terms and tests that nest too deep are refused by name. Neither limit changes a result ([specs/mir.md](specs/mir.md#in-full), [opentidehq/opentide#5065](https://github.com/opentidehq/opentide/issues/5065)).
+
+## mir 1.0
+
 - Errata, where the text was silent or could be read two ways: in a `stream` rule a `guardrail` on a plan counts the rows with the new event behind them, `cap` ranks an alert that waits together with the run's own, `dedup` acts within a run before the parts after it, and the order of a payload's values says nothing. The reference evaluator now applies `reruns` and the `delay` of a `stream`, which it ignored. No module changes, and none becomes invalid. Six fixtures show it ([specs/mir.md](specs/mir.md#the-alert-level), [opentidehq/opentide#5079](https://github.com/opentidehq/opentide/pull/5079)).
 
 ## mir 1.0
