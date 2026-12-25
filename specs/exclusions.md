@@ -1,6 +1,6 @@
 ---
 spec: exclusions
-version: "1.10"
+version: "1.11"
 schema_id: exclusions.policy::1.0
 status: normative
 supersedes: null
@@ -274,6 +274,14 @@ Someone who meets `exclusion_adds_alerts` asked for fewer alerts and is told no,
 | `learned` | `anomaly`, `new_value`, `impossible_travel` | what is normal is learned without the excluded events, so normal events can look new | write the condition in the query, if the rule is not to learn from those events at all |
 | `unjudged` | a form it cannot judge | opentide cannot show that the entry only removes alerts | use a form of the first table |
 
+**When no field qualifies.** The advice of `missing` (on `eql` and on `google_secops`) and of `new_terms` names a field of the rule: a key, an event variable or a field of `new_terms.fields`. It MUST name one only when an entry on it would be taken. Where the rule has none (each step has its own key, the key is not a field of the platform's schema, every field of `new_terms.fields` takes lists, or every event variable of the condition is negated or bounded), the finding gives the rest of the row's advice and says that no field of the rule qualifies:
+
+| Row | What to do instead, when no field qualifies |
+|-----|---------------------------------------------|
+| `missing`, `eql` | write the exception in the query, on a step that has to happen, not on the missing event or `until` |
+| `missing`, `google_secops` | take the source out of the rule's query, if the rule is not to watch it at all |
+| `new_terms` | write the condition in the query, if the rule is not to learn from those events at all |
+
 "Write it in the query" is not a way around the check. It changes what the rule detects, for every tenant, and is reviewed as that. The message MUST NOT suggest `raw` or turning the check off: both leave the rule as unsafe as before.
 
 The same finding is shown wherever the entry is met:
@@ -354,6 +362,8 @@ Without `--rearm` and `--remove-expired` the command only reports.
 | 2 | `error` | Usage, configuration, or an unreadable record. No re-arm is made |
 
 What this guarantees: on a tenant that accepts `RELEASE`, an expired exclusion stops applying within one run of the job after its last day, or the job fails and names the rule, the tenant and the error. It relies on the record. [Drift](drift.md) is the second net: it compiles the tip on its own date, so an expired exclusion still on a tenant is `drifted`, noted `exclusion_expired`.
+
+A target is `left` when the record holds an expired entry that no `RELEASE` deploy reaches: its rule is now deployed by another strategy, is deleted from the repository, or no longer names the tenant. The job cannot change that tenant, so it reports the target in every run. Once a person has removed the exclusion on the tenant, `opentide exclusions hygiene --forget <platform>/<tenant>/<rule uuid>` drops that target's expired entries from the [record](#the-record), and the file when nothing is left. It changes the record only, never a tenant, and is committed as any change. `--forget` on a target a deploy reaches, or one that holds no expired entry, is a usage error (exit 2): `--rearm` brings it up to date.
 
 A rule deployed before this spec has no record, so its exclusions are stale until its next deploy: the first run re-arms them all, bounded by `max_changed_rules` (`deploy_bulk_refused`). `opentide exclusions hygiene --rearm --allow-bulk` is run by hand once.
 
@@ -484,6 +494,7 @@ A rule and the file together: [fixtures/exclusions/cases/valid/rule-and-file.yam
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.11 | 2026-12-25 | Correction: the advice of `missing` and `new_terms` names a field of the rule only where an entry on it would be taken, and says so where none qualifies ([what the finding says](#what-the-finding-says)); [the hygiene job](#the-hygiene-job) names `--forget` for a `left` target no deploy reaches. Both as opentide does ([specifications#413](https://github.com/opentidehq/specifications/issues/413)). |
 | 1.10 | 2026-12-25 | Correction: [`exclusion_lifetime`](#expiry) counts an entry as changed when any of it differs, `match` included, and a push to the default branch takes the commit before the push as its base; before, the text was silent on both ([opentidehq/opentide#5015](https://github.com/opentidehq/opentide/issues/5015)). |
 | 1.9 | 2026-12-25 | [The language server](#the-language-server): on Sysdig, tenants whose snapshots give a tuned rule different sources are different variants, with [sysdig 1.41](platforms/sysdig-1.1.md#exclusions). |
 | 1.8 | 2026-12-25 | Correction: on KQL and ES|QL, an entry on a column the query removed is `exclusion_field`, also without a schema, because the platform fails the whole query on it; before, the text said the entry excluded nothing ([the compiled filter](#the-compiled-filter), [opentidehq/opentide#5016](https://github.com/opentidehq/opentide/issues/5016)). |

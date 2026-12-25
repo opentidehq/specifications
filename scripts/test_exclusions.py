@@ -96,6 +96,10 @@ class FixtureTests(unittest.TestCase):
         found = self._broken("forms.yaml", "trigger: {operator: Equal,", "trigger: {operator: GreaterThan,")
         self.assertTrue(any("exactly so many results: is taken" in e for e in found), found)
 
+    def test_no_qualifying_field_only_on_rows_that_name_one(self) -> None:
+        found = self._broken("forms.yaml", "instead: missing, qualifies: none", "instead: pipe, qualifies: none")
+        self.assertTrue(any("a key of one step only: `qualifies: none`" in e for e in found), found)
+
     def test_a_code_without_a_case_fails(self) -> None:
         with mock.patch.object(model, "declared_codes", return_value={**model.declared_codes(), "exclusion_new": "error"}):
             self.assertIn("`exclusion_new` has no case under fixtures/exclusions/cases/", model.check_exclusion_fixtures())

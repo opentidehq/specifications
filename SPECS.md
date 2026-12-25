@@ -32,10 +32,10 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Vocabulary catalog | 1.1 | — | normative | [specs/vocabularies/catalog.md](specs/vocabularies/catalog.md) |
 | Deployment lifecycle | 1.30 | — | normative | [specs/deployment.md](specs/deployment.md) |
 | Release management (RFC 0039) | 1.0 | `deployment.state::2.0` | draft | [specs/release.md](specs/release.md) |
-| Deployment state | 1.58 | `deployment.state::1.0` | normative | [specs/deployment-state.md](specs/deployment-state.md) |
+| Deployment state | 1.59 | `deployment.state::1.0` | normative | [specs/deployment-state.md](specs/deployment-state.md) |
 | Drift detection | 1.24 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |
 | Backtesting and alert budgets | 1.18 | `backtest.policy::1.0` | normative | [specs/backtest.md](specs/backtest.md) |
-| Exclusions | 1.10 | `exclusions.policy::1.0` | normative | [specs/exclusions.md](specs/exclusions.md) |
+| Exclusions | 1.11 | `exclusions.policy::1.0` | normative | [specs/exclusions.md](specs/exclusions.md) |
 | Applied exclusions state | 1.0 | `exclusions.state::1.0` | normative | [specs/exclusions.md](specs/exclusions.md#the-record) |
 | Linting | 1.5 | `lint.policy::1.0` | normative | [specs/linting.md](specs/linting.md) |
 | Evasion lints | 1.0 | — | normative | [specs/evasion.md](specs/evasion.md) |

@@ -1,6 +1,7 @@
 # What `exclusion_adds_alerts` takes and refuses (specs/exclusions.md#what-an-exclusion-reaches).
 # `names`: the text of the rule a refusal's message has to name. `instead`: the row of
-# "What the finding says" whose advice it gives. A form with neither is taken.
+# "What the finding says" whose advice it gives. `qualifies: none`: no field of the rule
+# qualifies, so the advice is that row's "when no field qualifies". A form with neither is taken.
 forms:
   - {name: a sequence, platform: elastic, field: source.ip, block: {type: eql, query: 'sequence by user.name [any where true] [any where true]'}}
   - {name: a word in a string, platform: elastic, field: source.ip, block: {type: eql, query: 'any where message == "until ![ |"'}}
@@ -8,11 +9,11 @@ forms:
   - {name: until, platform: elastic, field: source.ip, block: {type: eql, query: 'sequence by user.name [any where true] [any where true] until [any where true]'}, names: 'until [any where true]', instead: missing}
   - {name: a pipe, platform: elastic, field: source.ip, block: {type: eql, query: 'any where true | tail 1'}, names: '| tail 1', instead: pipe}
   - {name: a missing event and an entry on the key, platform: elastic, field: user.name, block: {type: eql, query: 'sequence by user.name with maxspan=1h [any where true] ![any where true]'}}
-  - {name: a key of one step only, platform: elastic, field: user.name, block: {type: eql, query: 'sequence [any where true] by user.name ![any where true] by user.id'}, names: '![any where true]', instead: missing}
-  - {name: a key ECS does not define, platform: elastic, field: okta.target.id, block: {type: eql, query: 'sequence by okta.target.id [any where true] ![any where true]'}, names: '![any where true]', instead: missing}
+  - {name: a key of one step only, platform: elastic, field: user.name, block: {type: eql, query: 'sequence [any where true] by user.name ![any where true] by user.id'}, names: '![any where true]', instead: missing, qualifies: none}
+  - {name: a key ECS does not define, platform: elastic, field: okta.target.id, block: {type: eql, query: 'sequence by okta.target.id [any where true] ![any where true]'}, names: '![any where true]', instead: missing, qualifies: none}
   - {name: new terms and another field, platform: elastic, field: source.ip, block: {type: new_terms, query: '*', new_terms: {fields: [host.name]}}, names: 'type: new_terms', instead: new_terms}
   - {name: new terms and its own field, platform: elastic, field: host.name, block: {type: new_terms, query: '*', new_terms: {fields: [host.name, user.name]}}}
-  - {name: new terms and a list, platform: elastic, field: host.ip, block: {type: new_terms, query: '*', new_terms: {fields: [host.ip]}}, names: 'type: new_terms', instead: new_terms}
+  - {name: new terms and a list, platform: elastic, field: host.ip, block: {type: new_terms, query: '*', new_terms: {fields: [host.ip]}}, names: 'type: new_terms', instead: new_terms, qualifies: none}
   - {name: a threshold, platform: elastic, field: source.ip, block: {type: threshold, query: '*', threshold: {field: [user.name], value: 5}}}
   - {name: more results than, platform: sentinel, field: Account, block: {query: T, trigger: {operator: GreaterThan, threshold: 5}}}
   - {name: no trigger, platform: sentinel, field: Account, block: {query: T}}
@@ -26,7 +27,7 @@ forms:
   - {name: another event than the negated, platform: google_secops, field: $a.principal.ip, block: {events: '$a.x = "1" $b.x = "2"', condition: $a and not $b}}
   - {name: a negated group, platform: google_secops, field: $a.principal.ip, block: {events: '$a.x = "1" $b.x = "2"', condition: '!($a and $b)'}, names: '!(', instead: unjudged}
   - {name: at least so many, platform: google_secops, field: $a.principal.ip, block: {events: '$a.x = "1"', match: {u: 1h}, condition: '#a >= 5'}}
-  - {name: at most so many, platform: google_secops, field: $a.principal.ip, block: {events: '$a.x = "1"', match: {u: 1h}, condition: '$a and #a <= 5'}, names: '#a <= 5', instead: missing}
+  - {name: at most so many, platform: google_secops, field: $a.principal.ip, block: {events: '$a.x = "1"', match: {u: 1h}, condition: '$a and #a <= 5'}, names: '#a <= 5', instead: missing, qualifies: none}
   - {name: a counted outcome, platform: google_secops, field: $a.principal.ip, block: {events: '$a.x = "1"', match: {u: 1h}, outcome: '$n = count_distinct($a.target.ip)', condition: '$a and $n > 5'}}
   - {name: a summed outcome, platform: google_secops, field: $a.principal.ip, block: {events: '$a.x = "1"', match: {u: 1h}, outcome: '$n = sum($a.network.sent_bytes)', condition: '$a and $n > 5'}, names: '$n > 5', instead: statistic}
   - {name: any match, platform: exabeam, field: user, block: {sequences: [{query: a}]}}

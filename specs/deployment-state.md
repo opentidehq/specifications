@@ -1,6 +1,6 @@
 ---
 spec: deployment-state
-version: "1.58"
+version: "1.59"
 schema_id: deployment.state::1.0
 status: normative
 supersedes: null
@@ -203,6 +203,7 @@ It follows the shard's [canonical form](#canonical-form), its durable writes, it
 - an ignored directory does not refuse a deploy either: `deployment_state_ignored`, as a warning;
 - on a replay, this run's list for a (platform, tenant) replaces the tip's, with no conflict: the later deploy is what the tenant holds;
 - the staging job never writes or commits it, and a retired or pruned rule's list is removed.
+- an expired entry of a target no `RELEASE` deploy reaches is dropped only by `opentide exclusions hygiene --forget`, once a person has removed it on the tenant ([exclusions](exclusions.md#the-hygiene-job)).
 
 ### Drift
 
@@ -845,6 +846,7 @@ Fixtures: [fixtures/deployment/valid/](../fixtures/deployment/valid/) and [fixtu
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.59 | 2026-12-25 | [Applied exclusions state](#applied-exclusions-state) names `opentide exclusions hygiene --forget`, the one way an expired entry of a target no deploy reaches leaves the record ([exclusions](exclusions.md#the-hygiene-job) 1.11, [specifications#413](https://github.com/opentidehq/specifications/issues/413)). Schema id unchanged. |
 | 1.58 | 2026-12-24 | Errata. [Inflight id record](#inflight-id-record) ([opentidehq/opentide#4943](https://github.com/opentidehq/opentide/issues/4943)): while no shard binds a Sysdig rule that production deploys, a block with another name or kind than the record binding's rule waits (`sysdig_rule_shared`) when another open change also lists that rule; before, one of the two rules left the binding, and closing a change deleted the other's copy. [Deploy decisions](#deploy-decisions) row 3c ([opentidehq/opentide#4942](https://github.com/opentidehq/opentide/issues/4942)): a record binding whose rule a run retired goes when only merged changes are left on it; before, it went on naming a deleted rule. One whose rule the run left stays until its last change leaves it. As in sysdig 1.39. No schema change. |
 | 1.30 | 2026-12-22 | Erratum, `opentide deploy retire-staging`: `change_open` (error, exit 1, nothing read or sent) when the `--change-states` file answers `open` for a change named with `--closed-unmerged`; a `merged` answer for such a change is `change_merged`. Added to the retire-staging Exit semantics row. |
 | 1.31 | 2026-12-23 | Erratum: Graylog's listing is read until the distinct definitions reach the largest `pagination.total`, not the answer's top-level `total`, which 6.3.5 answers as `0` ([graylog-1.0](platforms/graylog-1.0.md#pull-request-staging) 1.8, [opentide#4417](https://github.com/opentidehq/opentide/issues/4417)). |

@@ -1114,6 +1114,8 @@ def form_errors(path: Path) -> list[str]:
         refused = adds_alerts(form["platform"], form["block"], {"match": [{"field": form["field"], "is": "x"}]})
         if refused != ("instead" in form):
             errors.append(f"{where}: is {'refused' if refused else 'taken'}")
+        if "qualifies" in form and (form["qualifies"] != "none" or form.get("instead") not in ("missing", "new_terms")):
+            errors.append(f"{where}: `qualifies: none` is only for a refusal of the rows `missing` and `new_terms`")
         if "instead" in form:
             used.add(form["instead"])
             if form["names"] not in yaml.safe_dump(form["block"], width=10**6).replace("'", ""):
