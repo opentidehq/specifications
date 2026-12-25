@@ -1,6 +1,6 @@
 ---
 spec: platform-harfanglab
-version: "1.47"
+version: "1.48"
 schema_id: platform::harfanglab::1.0
 status: normative
 supersedes: null
@@ -369,10 +369,11 @@ The entry, the file, the dates and the codes are in [exclusions](../exclusions.m
 
 - **Mode:** inline for `sigma`; unsupported for `yara`, where an applicable entry is `exclusion_unsupported`.
 - **Target:** the [assembled document](#the-assembled-document): each entry is a selection `opentide_exclusion_<name>` (`-` written `_`), and `condition` becomes `(<condition>) and not 1 of opentide_exclusion_*`. A selection of the rule MUST NOT start with `opentide_exclusion_` (`exclusion_duplicate`).
-- **Operators:** all five: no modifier, `contains`, `startswith`, `endswith`, `cidr`, all in the tenant's [modifiers](#modifiers). Sigma compares without case by default ([Sigma modifiers](https://sigmahq.io/docs/basics/modifiers.html)). In a value `\`, `*` and `?` are escaped. One entry holds a field with one operator once; a second is `exclusion_invalid`.
+- **Operators:** all five: no modifier, `contains`, `startswith`, `endswith`, `cidr`, all in the tenant's [modifiers](#modifiers). Sigma compares without case by default ([Sigma modifiers](https://sigmahq.io/docs/basics/modifiers.html)). In a value `\`, `*` and `?` are escaped, and an address with no prefix in `cidr` is written as its network (`/32`, `/128`). One entry holds a field with one operator once; a second is `exclusion_invalid`. A boolean in a list of values is `exclusion_operator_unsupported`: Sigma's lists hold text and numbers.
 - **Missing fields:** a selection on an absent field does not match, so the event stays.
 - **`raw`:** unsupported: the condition is over selections, not text.
-- **Diagnostics** on an added selection or on the added part of the condition are reported on the entry as `exclusion_query`.
+- **Conditions that ask for every selection:** when the rule's `condition` has an `all of` whose target takes an added selection (`all of them`, or a pattern such as `all of *`), the entry is `exclusion_query`: the rule would alert only on what the entry excludes, which the added part then removes, so it would never alert; and under a `not` it could alert more. The message SHOULD say to name the selections (`all of selection_*`). `1 of them` takes entries: an event an added selection matches is excluded whatever it says.
+- **Diagnostics** on an added selection or on the added part of the condition are reported on the entry as `exclusion_query`. That includes a field that is an error for the rule's [log source](#unknown-log-sources-and-fields): `Computer` is none of any, and the name of the host is `AgentHostname`.
 - **Not used:** HarfangLab's own whitelists. Whether one can be limited to one rule through the API is **(unverified)**, and the selection needs none.
 - **Goldens:** [harfanglab.yaml](../../fixtures/exclusions/compiled/harfanglab.yaml).
 
@@ -920,3 +921,4 @@ Fixtures: [fixtures/platforms/harfanglab-sigma.yaml](../../fixtures/platforms/ha
 | 1.45 | 2026-12-24 | [Tenant check of a Sigma rule](#tenant-check-of-a-sigma-rule) ([opentidehq/opentide#4608](https://github.com/opentidehq/opentide/issues/4608)): `opentide validate query --live` sends each Sigma rule to the tenant as a dry run of its create, disabled and under an id of its own, and finds out on the first rule whether the tenant honours `dry_run`. A YARA file is never sent. Schema id unchanged. |
 | 1.46 | 2026-12-24 | The [advisory](#advisories) `harfanglab_unknown_setting` ([opentidehq/opentide#4824](https://github.com/opentidehq/opentide/issues/4824)): an `action`, `maturity`, or `confidence` outside its words still deploys as `alert`, `experimental`, or `moderate`, and validation now says so. Schema id unchanged. |
 | 1.47 | 2026-12-24 | Errata, a change of kind ([YARA files](#yara-files), [deployment-state](../deployment-state.md#inflight-id-record) 1.56): a rule that turns from `sigma` to `yara` in a pull request leaves its Sigma rule to the staging cleanup ([opentidehq/opentide#4851](https://github.com/opentidehq/opentide/issues/4851)), and the retirement of that address does not take a file the state names by its own id for it; one turned to `sigma` and back takes its own file back ([opentidehq/opentide#4852](https://github.com/opentidehq/opentide/issues/4852)). [A rule of the other kind left on the tenant](#a-rule-of-the-other-kind-left-on-the-tenant) is checked after a retirement too ([opentidehq/opentide#4894](https://github.com/opentidehq/opentide/issues/4894)). Schema id unchanged. |
+| 1.48 | 2026-12-25 | [Exclusions](#exclusions) ([opentidehq/opentide#5080](https://github.com/opentidehq/opentide/issues/5080)): an entry on a rule whose condition asks for every selection (`all of them`) is `exclusion_query`, a boolean in a list is `exclusion_operator_unsupported`, and an address with no prefix is its network. The goldens name the host by `AgentHostname`: a tenant refuses `Computer`. Schema id unchanged. |
