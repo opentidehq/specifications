@@ -1,6 +1,6 @@
 ---
 spec: platform-graylog
-version: "1.11"
+version: "1.12"
 schema_id: platform::graylog::1.0
 status: normative
 supersedes: null
@@ -238,9 +238,10 @@ The entry, the file, the dates and the codes are in [exclusions](../exclusions.m
 - **Mode:** inline.
 - **Target:** Graylog search syntax, around `query`: `(<query>) AND NOT ((E1) OR (E2))`.
 - **Operators:** `is`, `contains`, `starts_with`, `ends_with`. A string field is a keyword compared with case and the syntax has no flag ([Query dialect](#query-dialect)), so a value compiles to a regular expression with both cases of each letter (`source:/[sS][vV][cC]_.*/`). Refused with `exclusion_operator_unsupported`: `cidr`; the analysed fields `message` and `full_message`; an expression longer than 1,000 characters, the default limit of the search back end ([regexp query](https://www.elastic.co/docs/reference/query-languages/query-dsl/query-dsl-regexp-query)); a letter whose other case is not one letter.
-- **`cidr` (unverified):** Graylog's documentation states no network syntax, and community answers tie it to a custom `ip` mapping. Probe: `source_ip:"10.20.0.0/24"` on a default index set.
+- **`cidr`:** Graylog reads a network (`source_ip:"10.20.0.0/24"`) only on a field that a custom mapping of the index set types as `ip`. On the default mapping an address is a keyword: the same term matches no message, with no error, so an exclusion written that way would exclude nothing. The block does not say how a field is mapped, so opentide refuses the operator. Measured on 6.3.5, 7.0.16, 7.1.13 and 7.2.2.
+- **Ranges of addresses:** on the default mapping a range compares text. `source_ip:[10.20.0.0 TO 10.20.0.255]` matches `10.20.0.200` and not `10.20.0.5`. Write a regular expression, or, on a field mapped as `ip`, the network. Measured on the same versions.
 - **Missing fields:** a message without the field does not match the term, so `NOT` keeps it.
-- **`raw`:** an expression that is removed (`source_ip:[10.20.0.0 TO 10.20.0.255]`).
+- **`raw`:** an expression that is removed (`source_ip:/10\.20\.0\.[0-9]+/`).
 - **Goldens:** [graylog.yaml](../../fixtures/exclusions/compiled/graylog.yaml).
 
 ### Versions
@@ -482,7 +483,7 @@ Dry run never calls Graylog. The plan shows `create or adopt` for a rule with no
 
 **Verified on 6.3.5 and 7.2.2** ([opentide#4447](https://github.com/opentidehq/opentide/pull/4447)): the answer's members as the listing table reads them, that each definition is listed with its `description` and, on 7.2.2, its `tags`, that a description's last paragraph is kept as sent on 6.3.5, and that a deploy whose state was lost adopts its rules, each by its own version's marker (the description line on 6.3.5, the tag on 7.2.2). Recorded on the same two versions ([opentide#4494](https://github.com/opentidehq/opentide/pull/4494)), and seen on 6.3.0, 7.0.16, 7.1.13, and 7.2.3: what the three tokens of the permission read's table are answered.
 
-**Not verified.** The recorded runs of Graylog 7.2.2 show that `query=tags:opentide` returns exact matches (V18 of [RFC 0017](../../rfcs/0017-graylog-platform.md)). Not verified against a tenant or vendor documentation: that `query=tags:opentide.<uuid>` filters by one marker (no filter is used), the largest `per_page` Graylog accepts, that Graylog's search on `description` could replace the unfiltered listing before 7.2, and the whole lookup on 7.0 and 7.1 (only the answers above were seen there). The 50-page cap is opentide's, not Graylog's.
+**Verified on 6.3.5, 7.0.16, 7.1.13 and 7.2.2** (containers, 2026-12-25): the whole lookup, 7.0 and 7.1 included, where a deploy whose state was lost adopts its rules by the description line. `per_page` has no maximum of its own: every value up to 2147483647 is accepted, and `0` answers every definition on one page; opentide keeps 100. The listing's `query` could filter by one marker: `query=tags:opentide.<uuid>` on 7.2.2, `query=description:<uuid>` on all four. Below 7.2 a `query` on `tags` finds nothing. No filter is used, for the reason the table gives. The 50-page cap is opentide's, not Graylog's.
 
 ### Query validation
 
@@ -504,7 +505,7 @@ How [drift](../drift.md) reads a rule back. It only reads.
 - **Versions.** A tenant below 7.2 reads `drifted`.
 - **Defaults Graylog writes.** An aggregation is answered with `config.event_limit: 0`, and each provider of `field_spec` (template or lookup) with `exclude_empty_fields: true`. For an aggregation a deploy sends no `event_limit` (a filter sends the block's), and no deploy sends `exclude_empty_fields`. Each is in sync only when the deploy does not send it and the tenant holds that default (`event_limit` `0` or `0.0`; `exclude_empty_fields` `true`); any other value (`event_limit: 7`, `exclude_empty_fields: false`) is a difference ([opentide#3838](https://github.com/opentidehq/opentide/pull/3838)). A definition made through the API answers `scheduler: null` and no `_entity_source`, and a filter's `config.type` is `aggregation-v1` too.
 - **Sets and series defaults.** Graylog keeps `config.streams` and `config.stream_categories` as sets and answers them sorted, so drift compares each as a set, whatever order the deploy sent ([opentide#4040](https://github.com/opentidehq/opentide/pull/4040)). Only those two lists of `config` are sets: any other list, `tags` included, is compared in order. A series carries the members Graylog writes by default, and a held member the deploy left out is in sync only for the two functions that write one: `avg` writes `whole_number: false` and `percentage` writes `strategy: COUNT`. Every other function (`count`, `card`, `sum`, `min`, `max`, `stddev`, `variance`, `sumofsquares`, `latest`, `percentile`) is answered as sent and writes no member. A deploy that sends the member with another value (`whole_number: true`), a held member with another value (`strategy: SUM`), or either member on another function is a difference.
-- **Unverified.** The `404` text, which comes from the source and not from a recording.
+- **The `404` text** is answered as written above by 6.3.5, 7.0.16, 7.1.13 and 7.2.2.
 
 The fixtures named `recorded_*`, and the cases built from them, are recorded from Graylog 7.2.2 (OpenSearch 2.19.1, MongoDB 7); the rest are synthetic. The read-back is implemented but not qualified (the platform's `drift` capability stays `no`).
 
@@ -597,3 +598,4 @@ Fixtures:
 | 1.9 | 2026-12-23 | A token that may not read every definition ([opentide#4472](https://github.com/opentidehq/opentide/issues/4472)): Graylog leaves the definitions it may not read out of the listing and its total, so a rule could be created twice. Before the listing, deploy reads an id no definition has, and only Graylog's own `404` lets the lookup go on; any other answer is `graylog_rule_lookup_failed`. `doctor --live` makes the same read in place of the listing. `eventdefinitions:read` must be held on every definition. Schema id unchanged. |
 | 1.10 | 2026-12-23 | [Exclusions](#exclusions): inline, a negated group with case-insensitive regular expressions ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |
 | 1.11 | 2026-12-24 | Erratum, [pull-request staging](#pull-request-staging) ([opentidehq/opentide#4678](https://github.com/opentidehq/opentide/issues/4678)): the release guard does not protect a closed change's rule beside another id the shard binds (production's was deleted on the tenant by hand, and the pull request's run created it again): it is deleted, not left. |
+| 1.12 | 2026-12-25 | What was unverified, measured on 6.3.5, 7.0.16, 7.1.13 and 7.2.2: a network matches only a field mapped as `ip`, so [`cidr`](#exclusions) stays refused; the lookup by marker on 7.0 and 7.1, the listing's page size and filters ([pull-request staging](#pull-request-staging)); the `404` text of [drift](#drift-read-back). Erratum: the example of a `raw` exclusion was a range of addresses, which compares text on the default mapping and misses most of the network; it is a regular expression. No requirement changes. |
