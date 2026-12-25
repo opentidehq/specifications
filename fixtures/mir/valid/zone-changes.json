@@ -115,7 +115,7 @@
           ],
           [
             "an_alias",
-            {"call": "format_time", "args": [{"const": "2026-07-01T00:00:00Z", "type": "time"}], "format": "%F %T %z", "zone": "US/Eastern"}
+            {"call": "format_time", "args": [{"const": "2026-07-01T00:00:00Z", "type": "time"}], "format": "%F %T %z", "zone": "America/New_York"}
           ],
           ["read_twice", {"call": "parse_time", "args": [{"const": "2026-10-25 02:30:00"}], "format": "%F %T", "zone": "Europe/Paris"}],
           ["read_skipped", {"call": "parse_time", "args": [{"const": "2026-03-29 02:30:00"}], "format": "%F %T", "zone": "Europe/Paris"}],
