@@ -15,6 +15,10 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 - Correction. The advice of `exclusion_adds_alerts` for a missing event or `new_terms` names a key, an event variable or a field of `new_terms.fields` only where an entry on it would be taken; where none qualifies it gives the rest of the advice and says so ([what the finding says](specs/exclusions.md#what-the-finding-says)). `fixtures/exclusions/forms.yaml` marks those four forms `qualifies: none`.
 - The hygiene job and the applied exclusions state name `opentide exclusions hygiene --forget <platform>/<tenant>/<rule uuid>`, which drops the expired entries of a target no `RELEASE` deploy reaches once a person removed them on the tenant ([specifications#413](https://github.com/opentidehq/specifications/issues/413)).
 
+## evasion 1.1, linting 1.6
+
+- The evasion lints credit the Adversarial Detection Engineering framework and its authors, Nikolas Bielski and Daniel Koifman. A lint's page has a new optional key, `credit`, and an implementation of the evasion lints must show it and name the framework in its notices.
+
 ## evasion 1.0, linting 1.5, validation 1.62, configuration 1.11, backtest 1.18
 
 - [RFC 0044](rfcs/0044-evasion-lints.md) and [RFC 0048](rfcs/0048-linting.md) are accepted. opentide 1.7.0 implements them, and nobody has to act before that.

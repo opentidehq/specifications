@@ -5,6 +5,7 @@ why = "An exclusion says what to leave alone. When it rests only on text or a pa
 how = "Take each exclusion that every alert has to pass, and give every test on a field the attacker writes the outcome true and every other test all three outcomes. Report when the exclusion then always holds. The fields come from the list of who writes a field, read for the event's table. A path counts only when the test does not fix its beginning, a host name when it does not fix its end. A folder that needs administrator rights, an option alone, a correction of the match and a requested address leave no room and are not reported. The full steps are in specs/evasion.md, class 4-01."
 fix = "Add something the attacker does not write to the same exclusion: the role, the signer, the account, or the full path from the drive on."
 ignore = "The event holds no better field. Allow the finding and write down what is given up."
+credit = "From the class Gate inversion (ADE4-01) of the [Adversarial Detection Engineering framework](https://github.com/Adversarial-Detection-Engineering/Adversarial-Detection-Engineering-Framework) by Nikolas Bielski and Daniel Koifman (MIT licence)."
 
 [[finds]]
 language = "kql"

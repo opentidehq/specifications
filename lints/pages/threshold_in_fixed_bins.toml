@@ -5,6 +5,7 @@ why = "A count per five minutes starts again on the clock. A burst that crosses 
 how = "A group, or the partition of a window, has a key that is a time rounded down. A filter after it, or the alert's own trigger, compares a count or the size of a collected list with a minimum of 2 or more, also behind a label. Not reported: a minimum of 1, a count of the bins, and a count that only builds an exclusion."
 fix = "Count over windows that overlap, or in the rule's own window without a bin."
 ignore = "The threshold is so far below any real burst that half of one still reaches it."
+credit = "From the class Timing and scheduling (ADE3-03) of the [Adversarial Detection Engineering framework](https://github.com/Adversarial-Detection-Engineering/Adversarial-Detection-Engineering-Framework) by Nikolas Bielski and Daniel Koifman (MIT licence)."
 
 [[finds]]
 language = "kql"

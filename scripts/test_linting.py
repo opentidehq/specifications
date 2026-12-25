@@ -63,6 +63,18 @@ class Catalogue(unittest.TestCase):
                 for old in [old for codes in page.get("replaces", {}).values() for old in codes]:
                     self.assertEqual(ref.CATALOGUE[old]["group"], ref.CATALOGUE[code]["group"])
 
+    def test_a_lint_from_an_ade_class_credits_the_framework(self) -> None:
+        evasion = (ROOT / "specs" / "evasion.md").read_text(encoding="utf-8")
+        classes = re.findall(r"^\| (\d-\d\d) \| ([^|]+) \| ([^|]+) \|", evasion, re.M)
+        self.assertEqual(len(classes), 17)
+        for code, page in PAGES.items():
+            own = [(number, name) for number, name, codes in classes if f"`{code}`" in codes]
+            if ref.CATALOGUE[code]["group"] != "evasion" and code != "query_never_matches":
+                continue
+            self.assertTrue(own, f"{code}: no ADE class")
+            for text in ("Adversarial-Detection-Engineering-Framework)", "Nikolas Bielski", "Daniel Koifman", "MIT licence", *(f"{name} (ADE{number})" for number, name in own)):
+                self.assertIn(text, page.get("credit", ""), code)
+
     def test_a_warning_rests_on_evidence(self) -> None:
         for code, page in PAGES.items():
             if ref.CATALOGUE[code]["level"] in ("warning", "error"):

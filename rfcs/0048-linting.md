@@ -322,6 +322,7 @@ None. `schedule_gap` assumes no delay for a source that declares none, which mis
 - [specs/linting.md](../specs/linting.md), [lints/catalogue.toml](../lints/catalogue.toml) and [lints/pages/](../lints/pages)
 - [Microsoft: scheduled analytics rules](https://learn.microsoft.com/en-us/azure/sentinel/scheduled-rules-overview), [Kusto best practices](https://learn.microsoft.com/en-us/kusto/query/best-practices), [Kusto join](https://learn.microsoft.com/en-us/kusto/query/join-operator)
 - [Google: YARA-L best practices](https://docs.cloud.google.com/chronicle/docs/detection/yara-l-best-practices)
+- [Adversarial Detection Engineering framework](https://github.com/Adversarial-Detection-Engineering/Adversarial-Detection-Engineering-Framework), Nikolas Bielski and Daniel Koifman, MIT licence: the classes behind the group `evasion` ([RFC 0044](0044-evasion-lints.md#credit))
 - [Summiting the Pyramid](https://center-for-threat-informed-defense.github.io/summiting-the-pyramid)
 
 ## Appendix A: The contracts of section 6.1 in full

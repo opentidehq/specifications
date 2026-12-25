@@ -5,6 +5,7 @@ why = "The exclusion names a program, and a copy with that name passes it. Or it
 how = "As exclusion_attacker_controlled, where what makes the exclusion true is a program's name, or a field that is in no list. Not reported when the rule finds the program by its original name, when the exclusion names what is acted on and not who acts, or on a written file's path when the rule fixes the program that writes."
 fix = "Exclude the full path, the signer or the original file name instead of the name."
 ignore = "The event holds nothing steadier, or a renamed copy would raise another rule."
+credit = "From the class Gate inversion (ADE4-01) of the [Adversarial Detection Engineering framework](https://github.com/Adversarial-Detection-Engineering/Adversarial-Detection-Engineering-Framework) by Nikolas Bielski and Daniel Koifman (MIT licence)."
 
 [[finds]]
 language = "eql"

@@ -1,6 +1,6 @@
 ---
 spec: evasion
-version: "1.0"
+version: "1.1"
 schema_id: null
 status: normative
 supersedes: null
@@ -10,7 +10,7 @@ supersedes: null
 
 ## Summary
 
-A detection rule can be correct, tested and still easy to walk around. The [Adversarial Detection Engineering framework](https://github.com/Adversarial-Detection-Engineering/Adversarial-Detection-Engineering-Framework) (ADE) sorts the ways into 17 classes. This spec says for each class what opentide reports, how it is found, and at which level.
+A detection rule can be correct, tested and still easy to walk around. The [Adversarial Detection Engineering framework](https://github.com/Adversarial-Detection-Engineering/Adversarial-Detection-Engineering-Framework) (ADE), by Nikolas Bielski and Daniel Koifman, sorts the ways into 17 classes. This spec says for each class what opentide reports, how it is found, and at which level.
 
 Each lint is written once, over the [detection MIR](mir.md), so it works in every query language that lowers. Levels, settings, allow comments and pages are those of [linting](linting.md). The reasons, the measurements on public rules and the lists in full are in [RFC 0044](../rfcs/0044-evasion-lints.md).
 
@@ -25,6 +25,7 @@ Each lint is written once, over the [detection MIR](mir.md), so it works in ever
 - An `info` message MUST ask one question and name the place. A finding's `assumes` MUST carry what the lint assumed, such as "`user_agent.original` is written by the caller".
 - Each row of the lists MUST have a source whose licence allows the use made of it. LOLBAS, GTFOBins and LOOBins are GPL-3.0: opentide MUST link to them and MUST NOT ship a copy.
 - What a finding claims MUST be proved in Verus, with the contracts of [RFC 0044, section 6](../rfcs/0044-evasion-lints.md#6-what-verus-proves-about-the-lints): no `assume`, no `external_body`.
+- The framework MUST be credited wherever these lints are documented: the [page](linting.md#pages) of each lint that comes from an ADE class carries `credit`, which names the class, the framework with a link, its authors and its licence. An implementation MUST also credit it in its own third-party notices.
 - A finding explains how to evade a rule. It MUST NOT be sent anywhere the rule itself is not.
 - Each lint MUST be measured again on the public corpora of RFC 0044 before it ships, and MUST meet the bar for its level in [linting](linting.md#requirements). One that misses it ships at a lower level, or not at all.
 
@@ -51,6 +52,8 @@ Each lint is written once, over the [detection MIR](mir.md), so it works in ever
 | 4-02 | Conjunction inversion | `count_has_upper_bound` | info |
 | 4-03 | Incorrect expression | `query_never_matches`, `one_event_needs_two_programs` | error |
 | 4-04 | Field mismapping and semantics | `kql_unknown_column`, `sigma_unknown_field`, both in opentide today | warning |
+
+The classes, their numbers and their names, some shortened, are ADE's: [Adversarial Detection Engineering framework](https://github.com/Adversarial-Detection-Engineering/Adversarial-Detection-Engineering-Framework), Copyright (c) 2026 Nikolas Bielski, MIT licence, maintained by Nikolas Bielski and Daniel Koifman, read at commit `af5eb64` (2026-12-16). The codes, levels, lists and the way each class is found are opentide's, and the framework's authors have not reviewed them.
 
 The highest level is that of the class's strongest code. The defaults are in [lints/catalogue.toml](../lints/catalogue.toml), and [lints/pages/](../lints/pages) holds a page for each code of this spec.
 
@@ -389,3 +392,4 @@ Every code is in the group `evasion`, except `query_never_matches` and `schedule
 | Version | Date | Notes |
 |---------|------|-------|
 | 1.0 | 2026-12-25 | Initial spec from accepted [RFC 0044](../rfcs/0044-evasion-lints.md). |
+| 1.1 | 2026-12-25 | Credit for the ADE framework and its authors, on each lint's page and in an implementation's notices. |

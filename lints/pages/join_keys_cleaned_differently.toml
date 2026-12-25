@@ -5,6 +5,7 @@ why = "One side of the join lower-cases a value and the other keeps it as it cam
 how = "Follow both keys of a join to the field they came from. Report when it is the same field and only one side was lower-cased, upper-cased or trimmed. Not reported: a field that the source always writes in one case, and keys that were split or parsed."
 fix = "Clean both sides in the same way."
 ignore = "The other side is known to hold the cleaned form."
+credit = "From the class Normalization asymmetry (ADE1-02) of the [Adversarial Detection Engineering framework](https://github.com/Adversarial-Detection-Engineering/Adversarial-Detection-Engineering-Framework) by Nikolas Bielski and Daniel Koifman (MIT licence)."
 
 [[finds]]
 language = "kql"
