@@ -2,14 +2,14 @@
 spec: platform-wiz
 version: "1.0"
 schema_id: platform::wiz::1.0
-status: draft
+status: normative
 supersedes: null
 ---
 
 # Wiz Defend (`platform::wiz::1.0`)
 
 <Callout type="warn">
-**Draft, from [RFC 0038](../../rfcs/0038-wiz-defend-platform.md). The platform ships as a beta.** Wiz publishes its API reference only to customers, and no tenant is available. Every vendor fact here comes from Wiz's public Terraform provider (`wizsec/wiz` 1.28.19776, the newest on 2026-12-25): its GraphQL documents, its generated input types and the code that fills them. Deploy sends only the request shapes that provider sends, and every point it cannot settle is resolved so that a wrong guess fails loudly rather than deploying the wrong rule ([Not verified on a tenant](#not-verified-on-a-tenant)). A tenant run removes the beta by a spec update, with no new RFC.
+**Maturity: beta.** Accepted with [RFC 0038](../../rfcs/0038-wiz-defend-platform.md), which opentide implements from 1.7.0. Wiz publishes its API reference only to customers, and no tenant is available. Every vendor fact here comes from Wiz's public Terraform provider (`wizsec/wiz` 1.28.19776, the newest on 2026-12-25): its GraphQL documents, its generated input types and the code that fills them. Deploy sends only the request shapes that provider sends, and every point it cannot settle is resolved so that a wrong guess fails loudly rather than deploying the wrong rule ([Not verified on a tenant](#not-verified-on-a-tenant)). A tenant run removes the beta by a spec update, with no new RFC.
 </Callout>
 
 ## Summary
@@ -184,7 +184,7 @@ A pull or merge request deploys to a staging tenant like any run, and a rule it 
 
 **The marker.** The last line of the description, `opentide: <uuid>`, the rule's lower-case `metadata.uuid`, written on every create and update and compared by drift. Wiz's tags would serve too, but the provider never sends them, so the beta does not rely on them.
 
-**The listing.** One full listing of the tenant per run, `cloudEventRules(first: 100, after)` paged by `pageInfo.endCursor`, serves every rule of the run that has no binding; the match is made in opentide, never by a server-side search. The decision is V2's:
+**The listing.** One full listing of the tenant per run, `cloudEventRules(first: 100, after)` paged by `pageInfo.endCursor`, at most 1000 pages (past that, the listing fails), serves every rule of the run that has no binding; the match is made in opentide, never by a server-side search. The decision is V2's:
 
 | Listing | Result | Code |
 |---------|--------|------|
@@ -200,6 +200,10 @@ A rule bound to another uuid in a shard or an inflight record is not a candidate
 **Retiring a closed pull request.** `opentide deploy retire-staging` deletes, with `deleteCloudEventRule`, a binding no open or merged change holds any more, after the ownership check (no shard and no other record binds the id) and a read that finds the marker on the rule.
 
 A staging tenant is a Wiz project: `project_id` on a `PREVIEW` tenant puts every pull-request rule there, and `generateIssues: false` keeps them from raising issues.
+
+### Drift read-back
+
+The read-back is `cloudEventRule(id)`, the provider's own read ([golden](../../fixtures/platforms/wiz/rule-wiz-event-1.0.read.api.json)). A `null` rule, or one with `deletedAt` set, is `missing`. The comparison (V6) covers the fields deploy owns: `name`, `description` with its marker line, `severity`, `enabled`, `generateIssues`, `generateFindings`, `cloudProviders`, and `params` for the rule's kind (`targetEventNames` and `filters` of an event rule, the engine params of a runtime rule). Everything else on the rule is the tenant's.
 
 ### Exclusions
 
@@ -258,5 +262,6 @@ The complete event block is [rule-wiz-event-1.0.yaml](../../fixtures/platforms/w
 
 | Version | Date | Change |
 |---------|------|--------|
+| 1.0 | 2026-12-25 | Accepted as a beta ([RFC 0038](../../rfcs/0038-wiz-defend-platform.md)): normative, with the drift read-back and a listing cap of 1000 pages. |
 | 1.0 | 2026-12-25 | Draft, beta. Stress-tested against the provider's code: requests in its shapes (`cloudEventRuleParams`), the marker moved from a tag to the description, `origins` and `tags` removed (`origin` is a filter key), a typed filter catalogue, the guarded `cidr` exclusion, the Verification section ([RFC 0038](../../rfcs/0038-wiz-defend-platform.md)) |
 | 1.0 | 2026-12-24 | Draft, from [RFC 0038](../../rfcs/0038-wiz-defend-platform.md) |
