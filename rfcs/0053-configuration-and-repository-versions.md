@@ -1,7 +1,7 @@
 # RFC 0053: Configuration and repository versions
 
 - **RFC:** 0053
-- **Title:** Configuration and repository versions: every configuration file names its schema, and `.opentide/opentide.lock` names the opentide a repository uses
+- **Title:** Configuration and repository versions: every configuration file names its schema, and `opentide.lock` names the opentide a repository uses
 - **Author:** opentide maintainers
 - **Status:** draft
 - **Created:** 2026-12-25
@@ -17,7 +17,7 @@ A rule says which schema it follows. A configuration file does not, and nothing 
 opentide it is meant for. This RFC adds both markers:
 
 1. Every file in `.opentide/configurations/` starts with `schema`, such as `schema = "visibility::1.0"`.
-2. `.opentide/opentide.lock` holds one exact opentide version. The pipeline installs it, the editor follows
+2. `opentide.lock`, at the root of the workspace, holds one exact opentide version. The pipeline installs it, the editor follows
    it, and an older opentide refuses to work on the repository.
 
 opentide 1.7.0 reads and writes both, and warns. opentide 2.0.0 enforces them.
@@ -116,7 +116,7 @@ not end in `.toml` are ignored.
 ### 3. The lock
 
 ```toml
-# .opentide/opentide.lock
+# opentide.lock
 # Written by `opentide lock`. Commit it.
 schema = "opentide.lock::1.0"
 version = "2.0.1"
@@ -124,15 +124,50 @@ version = "2.0.1"
 
 - `version` is one exact released version, `X.Y.Z` or `X.Y.ZrcN`. A range MUST be refused: two releases can
   give two verdicts on one rule, so "2.0 or later" does not say what was tested.
-- The lock holds nothing else. Which schemas are in use is in the files, and which specifications a release
-  implements is in the release.
+- The lock holds nothing else ([why](#what-else-it-could-hold)). An unknown key is an error. `version` MUST be read
+  first, so that an older opentide that meets a key added later says that it is too old, and not that the lock is
+  invalid.
 - A malformed lock is `opentide_lock_invalid`, an error for every command that needs it.
 - Every workspace has its own. A nested workspace does not read the lock of its parent folder.
 
-**Why in `.opentide/`.** That folder is how opentide finds a workspace, and it already holds everything
-opentide reads and writes. The lock moves with it when a repository holds two workspaces, or when the workspace
-is not at the root. It is not in `configurations/`, because that folder holds what a team decides and its
-layers merge, and a version must not come from a parent folder.
+**Where it is.** In the root of the workspace, the folder that holds `.opentide/`. In a repository with two
+workspaces each has its own, such as `teams/soc/opentide.lock`. The lock does not make a folder a workspace:
+`.opentide/` and `objects/` do that, as today.
+
+#### The root, or `.opentide/`
+
+| | Root of the workspace | `.opentide/` |
+|---|---|---|
+| Who has to find it | People, agents, CI and update bots need it before opentide is installed. It is in the first listing of the folder | Hidden by `ls` and by many file pickers, in a folder that is mostly generated |
+| What others do | `uv.lock`, `Cargo.lock`, `flake.lock`, `.terraform.lock.hcl`, `rust-toolchain.toml`, `.nvmrc` | Gradle's and Maven's wrappers keep their version in a subfolder |
+| Tidiness | One more file in the root | None. Everything opentide owns stays in one folder |
+| Copying or moving a workspace | Can be left behind, and then `opentide_lock_missing` says so | Moves with the folder |
+| Several workspaces in one repository | One in each workspace | The same |
+| Renovate | Works with a custom manager | The same |
+| Dependabot | No custom files | The same |
+| Diffs on GitHub | Shown. Only known lock files are collapsed | The same |
+
+The root wins on the first row, and that row is what the file is for: it answers "which opentide do I install?"
+for someone who has none yet. `.opentide/` wins on tidiness, which is worth less than being found. The other rows
+are equal or end in a clear error.
+
+Renovate was run on all three places, `.opentide/opentide.lock`, `opentide.lock` and `teams/soc/opentide.lock`, with
+one custom manager and the version 1.5.0. It proposed 1.5.2 in each.
+
+#### What else it could hold
+
+A fact belongs in the lock when opentide or its installer needs it before it reads the rest, and when it is not
+written elsewhere. Only the version passes:
+
+| Candidate | Why not |
+|-----------|---------|
+| Platform plugins and their versions | The nearest to a yes. A plugin that is not installed fails `validate`, but `deploy` skips its rules with a warning and exits 0. The generated pipeline installs no plugin, though, and private packages need an index and credentials. That is a design of its own. `[plugins]` can be added then without a new revision |
+| Hashes of the release | One per system and Python version. pip checks hashes only when every package has one, and PyPI does not let a file be replaced. A team that wants them has `uv.lock` |
+| The specifications' tag, or the schemas in use | Each release has its specifications, and each file names its schema. A copy could disagree |
+| The version of the agent skills | The skills are copied into the repository, so Git has the exact text |
+| Options of the generated pipeline | They are in the header of the generated file |
+| When it was changed, and by whom | Git says so, and a date makes merge conflicts |
+| Which opentide last deployed to a tenant | It changes with a run and not with a decision. It would belong in deployment state |
 
 **`opentide lock`** writes the version that is running.
 
@@ -162,8 +197,8 @@ The running version is compared with the lock, patch and release candidate inclu
 **CI.** The generated pipeline reads the lock in place of `OPENTIDE_VERSION`:
 
 ```bash
-version="$(sed -n 's/^version = "\([0-9]*\.[0-9]*\.[0-9]*\(rc[0-9]*\)\{0,1\}\)"$/\1/p' .opentide/opentide.lock)"
-pip install "opentide==${version:?.opentide/opentide.lock has no valid version}"
+version="$(sed -n 's/^version = "\([0-9]*\.[0-9]*\.[0-9]*\(rc[0-9]*\)\{0,1\}\)"$/\1/p' "$OPENTIDE_REPO_ROOT/opentide.lock")"
+pip install "opentide==${version:?opentide.lock has no valid version}"
 ```
 
 - An upgrade is then a change of one line, and the pull request that makes it is tested with the new version.
@@ -215,7 +250,7 @@ therefore refuses while a generated pipeline still pins an earlier version, and 
 
 ```bash
 uv tool upgrade opentide
-opentide lock                           # writes .opentide/opentide.lock
+opentide lock                           # writes opentide.lock
 opentide setup ci github --yes          # the pipeline reads the lock from now on
 opentide migrate configuration          # shows what would change
 opentide migrate configuration --apply  # adds `schema` to each file
@@ -250,7 +285,7 @@ statuses are RFC 0039's.
   its table of files leaves out today.
 - `specs/versioning.md`: configuration files join objects and platform blocks. A missing marker is an error for
   them too.
-- `specs/workspace.md`: the lock in the `.opentide/` layout, and the install step of the CI jobs.
+- `specs/workspace.md`: the lock in the layout of a workspace, and the install step of the CI jobs.
 - `specs/validation.md`: the codes.
 - `specs/exclusions.md`: `schema` is no longer optional in `exclusions.toml`.
 - `specs/visibility.md`, `specs/drift.md`, `specs/backtest.md`, `specs/linting.md`, `specs/sharing.md`: the key in
@@ -272,9 +307,7 @@ statuses are RFC 0039's.
 
 ## Alternatives
 
-- **`opentide.lock` at the root.** It is easier to notice, and other lock files are there. It would be the only
-  opentide file outside `.opentide/`, `objects/` and `docs/`, and it would be ambiguous in a repository with two
-  workspaces. The person who proposed the lock left the place open, and moving it later is cheap until 1.7.0 ships.
+- **The lock in `.opentide/`.** Tidier, and harder to find ([the comparison](#the-root-or-opentide)).
 - **One version for all configuration**, such as `configuration::1.0`. One number is simpler. But one redesigned
   file would then raise the version of all the others, and five files have a contract of their own
   already.
