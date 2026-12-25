@@ -2,14 +2,23 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## visibility 1.4
+
+- Correction. Under `sentinel`, a name that is a near miss of a table (`kql_table_misspelt`) is a warning while the workspace declares no `sentinel` log source, and an error only once it declares one. A function saved in the workspace, such as `ADOAuditLogs`, can be that close to a table, and without declarations nothing tells it from a typo. To keep the error, declare the workspace's tables and functions in `visibility.toml`. A table's name in another case stays an error. A function's scalar parameter in a set (`X in (names)`) is not looked up as a table ([opentide#5200](https://github.com/opentidehq/opentide/issues/5200)).
+
 ## mir 1.0
 
+- Errata: which of Unicode's functions the letter case of a test, `lower`, `upper`, `trim` and the word tokenizers use, from version 17.0.0 of its tables. The text named them without saying so ([specs/mir.md](specs/mir.md#predicates), [opentidehq/opentide#5234](https://github.com/opentidehq/opentide/issues/5234)). Nobody has to act.
 - **Breaking** for a module written by hand: a date's `format` takes the letters of [a closed list](specs/mir.md#dates-in-a-format), `parse_time` reads what `format_time` writes, at full width (`%-d` for a day of one or two digits), and `charset` is `UTF-8`, `UTF-16LE`, `UTF-16BE` or `ISO-8859-1`. Errata, where the text was silent: what fails in a [coded text](specs/mir.md#coded-texts), the standards each digest follows, and which time a clock time is that a zone's clocks show twice or skip. Nobody who writes queries has to act; opentide writes these modules itself. Eight fixtures show it ([opentidehq/opentide#5234](https://github.com/opentidehq/opentide/issues/5234)).
 
 ## language-yara-l 1.2
 
 - Corrections from a comparison of the grammar with Google's current pages. The events of a search may say `left join <a> = <b>` and `right join <a> = <b>` ([opentide#5218](https://github.com/opentidehq/opentide/issues/5218)); `condition` may count a data table that `events` or `setup` reads, as `#table >= 0` ([opentide#5220](https://github.com/opentidehq/opentide/issues/5220)). opentide 1.5 refused both.
 - **Breaking** for a query that was wrong already: `+`, `*`, `/` or `%` after `nocase`, or after the list of an `in`, is `yaral_parse_error` ([opentide#5219](https://github.com/opentidehq/opentide/issues/5219)), and so is a `cross join` outside the events of a search. opentide 1.5 accepted both. Put the arithmetic before the comparison, or the join in the events.
+
+## language-exabeam 1.4
+
+- A correction of the reference checker: a keyword is in any case of its ASCII letters, so `ın` (a dotless i) and `ſelect` (a long s) are words, not [`IN` and `SELECT`](specs/languages/exabeam-1.0.md). opentide already read them so. Nobody has to act.
 
 ## language-exabeam 1.3
 

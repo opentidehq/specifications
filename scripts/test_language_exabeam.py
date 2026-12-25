@@ -397,6 +397,14 @@ class SemanticsTests(unittest.TestCase):
             with self.subTest(query=query):
                 self.assertEqual([d.code for d in analyze(query, search).errors], codes)
 
+    def test_a_keyword_is_in_ascii_letters(self) -> None:
+        # Python folds a dotless i and a long s into `I` and `S`: no keyword has either.
+        for query in ("a:\u0131n", "WHERE a:\u017felect", "\u0131n", "a l\u0131m\u0131t 5"):
+            with self.subTest(query=query):
+                self.assertNotIn("exabeam_parse_error", [d.code for d in analyze(query, "search").errors])
+        self.assertNotIn("exabeam_advanced_in_rule", [d.code for d in analyze("a l\u0131m\u0131t 5", "rule").errors])
+        self.assertIn("exabeam_parse_error", [d.code for d in analyze("a:In", "search").errors])
+
     def test_context_tables_are_reported(self) -> None:
         self.assertEqual(len(analyze('user IN "A" AND src_ip IN "B"."IP"', "rule").context_tables), 2)
         self.assertEqual(analyze('message:"user signed in \'admin\'"', "rule").context_tables, [])
