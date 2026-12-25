@@ -1898,8 +1898,13 @@ def left(run: Run, alert: dict, history: History) -> None:
 def alerts(module: dict, run: Run, rows: list[Tuple], history: History) -> list[Tuple]:
     """The alerts one run raises, and what it leaves for the next in *history*."""
     alert = module["alert"]
-    if alert["unit"] in ("event", "row"):
+    if alert["unit"] == "row":
         units = [([r], {}) for r in rows]
+    elif alert["unit"] == "event":  # the rows that the same events stand behind are one alert
+        behind: dict[frozenset, list[Tuple]] = {}
+        for row in rows:
+            behind.setdefault(frozenset(row[1]), []).append(row)
+        units = [(table, {}) for table in behind.values()]
     elif alert["unit"] == "group":
         groups, _ = run.keyed({}, rows, alert["group_by"], None)
         units = [(table, {}) for _, table in groups.values()]
@@ -1908,7 +1913,7 @@ def alerts(module: dict, run: Run, rows: list[Tuple], history: History) -> list[
     trigger = alert.get("trigger", {"op": "gt", "count": 0})
     most = run.limit(trigger["count"])
     compare = {"gt": int.__gt__, "ge": int.__ge__, "lt": int.__lt__, "le": int.__le__, "eq": int.__eq__, "ne": int.__ne__}[trigger["op"]]
-    found = [Known(run, table, first) for table, first in units if compare(len(rows if alert["unit"] == "row" else table), most)]
+    found = [Known(run, table, first) for table, first in units if compare(len(table if alert["unit"] == "group" else rows), most)]
     dedup, held, cap = alert.get("dedup"), alert.get("suppression"), alert.get("cap")
     for one in history.waiting + found:
         one.read(run, alert)
