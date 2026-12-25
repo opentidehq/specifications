@@ -5,6 +5,7 @@ why = "PowerShell 7 is another program with the same commands. A rule that names
 how = "A test that every alert has to pass accepts powershell.exe in a field that holds the program that starts, tried on the name and on a full path that ends in it. No test of the filter accepts pwsh.exe. Not reported: a full path that only Windows PowerShell has, a rule on `-version 2`, and a rule limited to named machines."
 fix = "Add pwsh.exe, or match on the original file names PowerShell.EXE and pwsh.dll."
 ignore = "The rule describes one known malware campaign, which runs what it runs."
+credit = "From the class Other method or program (ADE2-01) of the [Adversarial Detection Engineering framework](https://github.com/Adversarial-Detection-Engineering/Adversarial-Detection-Engineering-Framework) by Nikolas Bielski and Daniel Koifman (MIT licence)."
 
 [[finds]]
 language = "kql"

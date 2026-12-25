@@ -5,6 +5,7 @@ why = "Two conditions rule each other out, so no event passes and the rule never
 how = "Combine the tests that every alert has to pass on one column and ask whether a value is left. Only on a column known to hold one value, since a list can equal two things at once. Report only when no logs at all raise an alert, so a rule that alerts when nothing arrives is not reported."
 fix = "Write `or` where the two are alternatives, or remove the one that is wrong."
 ignore = "Never. A rule that cannot alert is not a rule."
+credit = "From the class Incorrect expression (ADE4-03) of the [Adversarial Detection Engineering framework](https://github.com/Adversarial-Detection-Engineering/Adversarial-Detection-Engineering-Framework) by Nikolas Bielski and Daniel Koifman (MIT licence)."
 
 [[finds]]
 language = "kql"

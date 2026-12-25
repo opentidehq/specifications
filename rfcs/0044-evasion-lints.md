@@ -15,7 +15,7 @@
 A detection rule can be correct, tested and still easy to walk around. The [Adversarial Detection
 Engineering
 framework](https://github.com/Adversarial-Detection-Engineering/Adversarial-Detection-Engineering-Framework)
-(ADE) sorts the ways into 17 classes. This RFC goes through all of them and says, for each, what opentide
+(ADE), by Nikolas Bielski and Daniel Koifman, sorts the ways into 17 classes. This RFC goes through all of them and says, for each, what opentide
 reports, how it finds it, and at which level.
 
 - **Each lint is written once, over the detection MIR.** No language has its own copy. The MIR is accepted and
@@ -123,6 +123,20 @@ points at the words the author wrote.
 
 The cost was time: no lint could be built before the MIR was. It is built now, for every language of the table in
 [Evidence](#evidence).
+
+### Credit
+
+The idea behind these lints is not ours. The [Adversarial Detection Engineering framework](https://github.com/Adversarial-Detection-Engineering/Adversarial-Detection-Engineering-Framework)
+describes how correct detection rules are evaded, sorts the bypasses into classes, and documents published rules
+that have them. Nikolas Bielski wrote it, and maintains it with Daniel Koifman. It is Copyright (c) 2026 Nikolas
+Bielski, under the MIT licence, and asks for attribution. We read it at commit `af5eb64` (2026-12-16).
+
+From ADE we take the 17 classes with their numbers and names, some of them shortened, and the published bypasses that
+we tested the lints on. The codes, levels, lists, measurements and the way each class is found on the MIR are opentide's.
+The framework's authors have not reviewed them.
+
+The credit stays with the lints: in [specs/evasion.md](../specs/evasion.md), on the page of each lint that comes from an
+ADE class, and in the third-party notices of opentide.
 
 ## Detailed design
 
@@ -1193,7 +1207,7 @@ The lints were written again over the MIR, as scratch code, and run on what open
 
 - [Adversarial Detection Engineering
   framework](https://github.com/Adversarial-Detection-Engineering/Adversarial-Detection-Engineering-Framework),
-  Nikolas Bielski and Daniel Koifman, MIT licence, read at commit `af5eb64` (2026-12-16)
+  Nikolas Bielski and Daniel Koifman, Copyright (c) 2026 Nikolas Bielski, MIT licence, read at commit `af5eb64` (2026-12-16)
 - [Elastic prebuilt detection rules](https://github.com/elastic/detection-rules), Elastic License 2.0
 - [RFC 0045](0045-detection-mir.md) and [specs/mir.md](../specs/mir.md): predicates, open values, lineage
   and position

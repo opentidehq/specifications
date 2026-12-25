@@ -5,6 +5,7 @@ why = "A join or a group keeps only so many rows, and the engine drops the rest 
 how = "Every limit in the MIR says where it came from. Report one that the query did not write when it can lose an alert: rows cut before an inner join, one row kept per key when a later test reads a column of it, and a capped list that a later test reads. Not reported: a cut that only limits the result, and one that only adds detail."
 fix = "Narrow what goes into the join, or write the limit."
 ignore = "What goes in is known to stay small, such as a lookup."
+credit = "From the class Limit saturation (ADE3-06) of the [Adversarial Detection Engineering framework](https://github.com/Adversarial-Detection-Engineering/Adversarial-Detection-Engineering-Framework) by Nikolas Bielski and Daniel Koifman (MIT licence)."
 
 [[finds]]
 language = "spl"

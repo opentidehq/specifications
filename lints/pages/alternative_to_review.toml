@@ -5,6 +5,7 @@ why = "The rule lists some programs, calls, folders or file types for a job, and
 how = "Compare the values that every alert has to match with the sets of programs, operations and places. How many members a rule must name before the lint speaks depends on the set's relation (specs/evasion.md, The lists). Only a missing `core` member gives a finding, and it lists the others the set knows. A list of parents with powershell.exe and another name, but not pwsh.exe, gives this code too."
 fix = "Add the missing one, or cover the job with a second rule."
 ignore = "The missing one belongs to another rule, or cannot do what this rule is about."
+credit = "From the classes Other method or program (ADE2-01), Other version (ADE2-02), Other location (ADE2-03) and Other file type (ADE2-04) of the [Adversarial Detection Engineering framework](https://github.com/Adversarial-Detection-Engineering/Adversarial-Detection-Engineering-Framework) by Nikolas Bielski and Daniel Koifman (MIT licence)."
 
 [[finds]]
 language = "eql"
