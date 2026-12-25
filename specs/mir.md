@@ -74,6 +74,8 @@ A query's own name for one of them, which its profile lists, is read as that col
 
 **Time zones.** Every `zone` of a module is a name of the IANA time zone database (`Europe/Paris`, `UTC`) or a fixed offset from UTC, written `+hh:mm` or `-hh:mm` with at most 23 hours and 59 minutes. In `-08:00` the clocks are 8 hours behind UTC the whole year. No other spelling is a zone: a lowering writes a vendor's `-8`, `GMT-8` or `PST` as one of the two. An evaluator that does not know a name MUST refuse it by name.
 
+How far a named zone's clocks are ahead of UTC at a time is what the database's file for the zone says (TZif, [RFC 9636](https://www.rfc-editor.org/rfc/rfc9636)): the last change at or before the time, the file's first kind of time before every change, and after the last one the rule in its footer. Where a time is read from a text without an offset, the zone's clocks decide which time it is: one that they show twice is the first of the two, and one that they skip is read with the offset from before the change (in `Europe/Paris`, 02:30 on 2026-03-29 is 03:30, 01:30 UTC).
+
 **Dots** are part of a name. When a row has no column `a.b.c`, the name reads into a map: the longest existing column that is a prefix of it, then key by key, and into each map of a list, which gives the list of what they have there. Two columns `a.b` and `a` may both exist.
 
 An **environment** fixes what neither the query nor the trace does: the contents of each reference table, one candidate for each open value, the answers of each box, and the engine's pick wherever a node leaves one. A module's result is therefore a set, one result per environment. A module with no open value, box or pick has exactly one. [JSON form](#json-form) gives the file a trace and an environment are written in.
@@ -361,7 +363,7 @@ A function gives `missing` when an argument is `missing`, and a function of one 
 | `bin` (value) | `width` **L**; `origin`: a term of the same type; 0 or the epoch by default | the greatest `origin + k·width` that is at most the value |
 | `date_diff` (from, to) | `unit`: `second`, `minute`, `hour`, `day`, `week`, `month`, `year`; `count`: `elapsed`, `boundaries`; `zone` | an `int`: whole units passed, or unit boundaries crossed |
 | `date_part` | `part`: `year`, `month`, `day`, `hour`, `minute`, `second`, `weekday` (1 is Monday), `yearday`; `zone` | |
-| `format_time`, `parse_time` | `format` in strftime's letters, with `%3f`, `%6f` and `%9f` for the fraction; `zone`; `on_fail` | |
+| `format_time`, `parse_time` | `format`, in the letters of [dates in a format](#dates-in-a-format); `zone`; `on_fail` of `parse_time` | `parse_time` takes a text |
 | `format_number` | `base`: 2, 8, 10, 16; `width`: padded with zeros; `decimals`; `separator` of thousands; `case`; `negative`: `sign`, `complement_32`, `complement_64` | |
 | `parse_json`, `to_json` | `on_fail` | |
 | `get` (map or list, key) | | `missing` when there is none. A number is a list's index, from 0, negative from the end; a text on a list gives that key of each element |
@@ -369,8 +371,49 @@ A function gives `missing` when an argument is `missing`, and a function of one 
 | `type_of` | | the name of the value's [type](#values) |
 | `index_of` (list or text, value), `slice` (list, start, count) | | from 0; `missing` when the value is not there. A negative start counts from the end, and `slice` cuts at the ends |
 | `list_map`, `list_filter` (list) | `as`, and `do`: a term, or `where`: a predicate | |
-| `url_decode`, `base64_decode`, `hex_decode` | `on_fail`; `charset`; for `url_decode`, `plus`: `keep`, `space`, and `on_fail` may be `keep` | `plus` is REQUIRED: what a `+` becomes. `keep` gives a text with a broken escape back unchanged |
-| `hash` | `algorithm`: `md5`, `sha1`, `sha256`, `sha512` | of the text's UTF-8 bytes, in lower-case hexadecimal |
+| `url_decode`, `base64_decode`, `hex_decode` | `on_fail`; `charset`: `UTF-8` (default), `UTF-16LE`, `UTF-16BE`, `ISO-8859-1`; for `url_decode`, `plus`: `keep`, `space`, and `on_fail` may be `keep` | `plus` is REQUIRED: what a `+` becomes. `on_fail: keep` gives a text that fails back unchanged. What fails is in [coded texts](#coded-texts) |
+| `hash` | `algorithm`: `md5`, `sha1`, `sha256`, `sha512` | of the text's UTF-8 bytes, in lower-case hexadecimal: [RFC 1321](https://www.rfc-editor.org/rfc/rfc1321) for `md5`, [FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final) for the others |
+
+#### Dates in a format
+
+A `format` is made of these letters. Every other character stands for itself, white space and letter case included. A module whose format has another letter after a `%`, or ends in a single `%`, is refused, and so is a `parse_time` with a letter that only `format_time` takes. A lowering puts a vendor's other letters in a `box`, or builds them from other functions.
+
+| Letters | What `format_time` writes | `parse_time` |
+|---|---|---|
+| `%Y`, `%y` | the year in four digits; its last two | yes. `%y` is 1969 to 2068, as in POSIX |
+| `%m`, `%d`, `%H`, `%M`, `%S` | month, day, hour, minute, second, in two digits | yes |
+| `%I`, `%p` | the hour from 01 to 12; `AM` or `PM` | yes |
+| `%-m`, `%-d`, `%-H`, `%-I` | the same without a zero before it | yes: one digit, or two where two stand there |
+| `%b`, `%B` | the month in English: `Jan`, `January` | yes |
+| `%3f`, `%6f`, `%9f` | the fraction of the second in so many digits, the rest cut off | yes |
+| `%z` | the offset from UTC, `+hhmm` or `-hhmm`; its seconds are cut off | yes, and `zone` then says nothing |
+| `%F`, `%T`, `%R` | `%Y-%m-%d`, `%H:%M:%S`, `%H:%M` | yes |
+| `%%` | `%` | yes |
+| `%D` | `%m/%d/%y` | no |
+| `%e` | the day in two characters, a space before a single digit | no |
+| `%a`, `%A` | the day of the week in English: `Mon`, `Monday` | no |
+| `%j` | the day of the year in three digits, from 001 | no |
+| `%u`, `%w` | the day of the week: 1 to 7 from Monday; 0 to 6 from Sunday | no |
+| `%U`, `%W` | the week of the year in two digits, from the first Sunday or the first Monday; the days before it are in week 00 | no |
+
+`parse_time` reads a text the way `format_time` writes one, from its first character to its last: each number has its full width in the digits 0 to 9, and each name is written as in the table. It does not go back: `%-d` takes a second digit wherever there is one. It fails
+
+- where the text has something else, or more, or less;
+- where a part has no such value: month 13, day 31 of a month with 30, second 60, hour 0 for `%I`, an offset of 24 hours or 60 minutes;
+- where two parts disagree: a letter that stands twice with two values, `%y` beside another `%Y`, `%I` or `%p` beside another `%H`;
+- where the time does not fit 64 bits of nanoseconds.
+
+A part that the format does not have is that of 1970-01-01T00:00:00, `%I` without `%p` is before noon, and `%p` without an hour is midnight or noon. A lowering MUST NOT rest on this where its vendor fills in something else, such as this year.
+
+A language that reads more loosely (one digit for two, any letter case, white space left out) reads texts that `parse_time` does not. Its lowering writes the looser letters (`%-d`), or says that the rest is open.
+
+#### Coded texts
+
+- **`base64_decode`** reads [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 4: its 64 characters, in groups of four, the last one filled with `=`. The bits that the last character has beyond the last byte are ignored. Missing `=`, white space, a line break, and the `-` and `_` of the URL alphabet fail. A language that takes them removes or replaces them first.
+- **`hex_decode`** reads two hexadecimal digits for each byte, in either letter case, and nothing between them.
+- **`url_decode`** reads `%` and two hexadecimal digits, in either letter case, as one byte ([RFC 3986](https://www.rfc-editor.org/rfc/rfc3986) section 2.1), and every other character as its own bytes in UTF-8. A `%` without two such digits after it fails.
+
+The bytes are then read in `charset`. No bytes are dropped or replaced: what is no text in the charset fails. That is an ill-formed sequence in `UTF-8` ([RFC 3629](https://www.rfc-editor.org/rfc/rfc3629)), and an odd number of bytes or a surrogate without its other half in `UTF-16LE` and `UTF-16BE`. In `ISO-8859-1` each byte is the character with its number, so nothing fails. A byte order mark is a character like any other. A charset with another name is refused: a lowering puts it in a `box`.
 
 ### The alert level
 
@@ -563,7 +606,7 @@ pub open spec fn json_text(j: Json) -> Text;
 ```
 
 - A `Module` holds what has a meaning: no `at`, `via`, `written` or `reason`, and no key left out. So two modules with one canonical form are one `Module`, and that the canonical form keeps the meaning is a theorem about `module_of`.
-- A function whose kernel nobody has defined yet (a regex dialect, a time zone, a hash) is a named function without a definition. `evaluate` MUST refuse it by name, so no answer rests on one.
+- A function whose kernel nobody has defined yet (a regex dialect, a root or a logarithm) is a named function without a definition. `evaluate` MUST refuse it by name, so no answer rests on one.
 - An `Env` is total: it answers every reference table, box, open value and pick, so `meaning` always has a value. What an environment file leaves out is a `PartialEnv`, and a claim made with one MUST hold for every `Env` that `admits` allows and that `extends` it.
 - Each `spec` function MUST quote the sentences of this spec that it writes down. Where the two differ, this text wins, and the function has a bug.
 - The arithmetic of `real` is IEEE 754's: a sum, a difference, a product or a quotient is computed exactly and rounded once to the nearest double, half to even, and one beyond the greatest double is `missing`. So is the total of an aggregate, which therefore does not depend on the order of its rows. An `int` among `real`s counts with its exact value. The functions no fraction gives (`sqrt`, `log`, `sin` and so on) are named functions without a definition, and no theorem depends on what they give.
@@ -622,7 +665,7 @@ proof fn position_is_strict(m: Module, at: At, e: Env, run: Run)
 2. **No escape.** No `assume`, `admit`, `external_body`, `external` or `assume_specification`, and no `unsafe`. Its dependencies are Verus's library, crates that meet these same rules, and the modules that hold what is trusted ([below](#what-is-trusted)).
 3. **Always an answer.** Every function ends and none panics, overflows or exhausts the stack, for any input. An evaluation takes a budget of steps, which a caller MAY set and which has a default, and says when it is spent; what it makes counts as steps too, so a small module can't fill the memory. What an evaluation makes, copies and compares counts by its size, and the memory it holds at one time has a limit too, which is the budget's: past either, the budget is spent. Plans, terms and tests that nest deeper than the stack holds, through a `ref` too, are refused by name, and so is a list or a map that does: a `scan` can put a list inside another for each event. Neither limit changes a result: there is the `meaning`, or there is none.
 4. **One answer.** The same input gives the same output, byte for byte.
-5. **From the first commit.** Code whose proof is not done does not merge. A function of this spec whose proved kernel does not exist yet (a regex dialect, a time zone, a hash) is refused by `evaluate` by name, and MUST NOT be answered by unproved code.
+5. **From the first commit.** Code whose proof is not done does not merge. A function of this spec whose proved kernel does not exist yet (a regex dialect, a root or a logarithm) is refused by `evaluate` by name, and MUST NOT be answered by unproved code.
 
 CI MUST check rules 1 and 2 on every change, and MUST check on a schedule that a changed operator in proved code makes a proof or a test fail.
 
@@ -633,6 +676,7 @@ A proof is worth what it stands on. This list is complete, and a verified implem
 - **the tools:** Verus, the solver it runs, the Rust compiler, and Verus's specifications of the standard library. A function of the standard library that Verus does not specify (`char::from_u32`) MAY be given one that says what its documentation says, in one module outside the crate;
 - **real numbers:** that the standard library reads and prints doubles as IEEE 754 says. Adding, multiplying, dividing and comparing them is proved with whole numbers. The calls are in one module, outside the crate;
 - **Unicode's tables:** that they are the files of the Unicode Character Database. They are data, in one crate outside this one; what looks a character up in them is proved;
+- **the time zone database:** that the file embedded for a name is the one the IANA database publishes for it. It is handed out by one module outside the crate. Reading it is proved;
 - **the definition itself:** that `opentide-semantics` says what this text says. It is held by the sentences it quotes, by review, and by its tests: `evaluate` is proved equal to `meaning`, so running it on every fixture, and against `mir_reference.py` on generated modules, tests the definition. Where they differ this text decides, and the difference becomes a fixture;
 - **the vendors:** that a language's profile says what its engine does. That is measured, never proved.
 
@@ -744,3 +788,4 @@ Every fixture of [fixtures/mir/valid/](../fixtures/mir/valid/) is a module, a tr
 | 1.0 | 2026-12-25 | Errata: the text said how the parts of [the alert level](#the-alert-level) act in a run and left open what one run leaves for the next. [From run to run](#the-alert-level) now says it: an alert counts as an earlier one, and opens one for `open_for`, only once it is raised; what the one more alert past a `cap` holds was raised; an alert of several rows is known by one of them, the engine's pick. A trace may name several `runs`, the reference evaluator keeps their history, and 17 fixtures run a rule more than once ([opentidehq/opentide#5064](https://github.com/opentidehq/opentide/issues/5064)). What a `guardrail` counts in a `stream` rule, how `cap` ranks an alert that waits, and that the order of a payload's values says nothing are now stated, and the reference evaluator applies `reruns` and the `delay` of a `stream`. [In full](#in-full) says what a budget counts, that depth has a limit too, of values as of plans, and that neither changes a result ([opentidehq/opentide#5065](https://github.com/opentidehq/opentide/issues/5065)). |
 | 1.0 | 2026-12-25 | Errata, where the text was silent: [the alert level](#the-alert-level) now says what each `unit` is, and which rows a `trigger` counts. An `event` is the rows that the same events stand behind, so an `expand` of one event is one alert, and its `trigger` counts all rows of the run, as with `row`. The reference evaluator made an alert of each row and counted one row for each; opentide's proved evaluator did neither. |
 | 1.0 | 2026-12-25 | Errata, where the text named a function of Unicode without saying which: [Unicode](#predicates) fixes the version, the letter case of a test, letters, digits, white space and `uax29`, and `lower` and `upper` say their mappings. The reference evaluator took U+001C to U+001F for white space and `½` for a digit, and lowered `ſ` to `s` ([opentidehq/opentide#5234](https://github.com/opentidehq/opentide/issues/5234)). |
+| 1.0 | 2026-12-25 | Errata, where the text was silent, found while defining the functions that the proved evaluator refused ([opentidehq/opentide#5234](https://github.com/opentidehq/opentide/issues/5234)): the letters of a date's [format](#dates-in-a-format) are a closed list, and `parse_time` reads what `format_time` writes, at full width (`%-d` takes one digit too); [coded texts](#coded-texts) says what fails, and `charset` is one of four; a [time zone](#traces-rows-and-environments) says which time a clock time is that is shown twice or skipped. The schema refuses another letter or charset. The reference evaluator read dates more loosely, let white space stand between hexadecimal digits, and began a date without a year in 1900. |
