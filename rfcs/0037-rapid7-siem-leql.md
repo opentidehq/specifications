@@ -5,12 +5,13 @@
 - **Type:** platform
 - **Extends:** question 1, adds `specs/platforms/rapid7-1.0.md` (the platform `rapid7`) and `specs/languages/leql-1.0.md` (the language `leql`)
 - **Author:** opentide maintainers
-- **Status:** draft
+- **Status:** accepted
 - **Created:** 2026-12-24 (number reserved 2026-12-19)
-- **Normative text (draft):** [specs/platforms/rapid7-1.0.md](../specs/platforms/rapid7-1.0.md) and [specs/languages/leql-1.0.md](../specs/languages/leql-1.0.md), both 0.1, `status: draft`. Where this RFC and a spec differ, the spec wins.
+- **Accepted:** 2026-12-25, with the normative text in [specs/platforms/rapid7-1.0.md](../specs/platforms/rapid7-1.0.md) 1.0 and [specs/languages/leql-1.0.md](../specs/languages/leql-1.0.md) 1.0, both at maturity **beta**, after the draft was read again against every source ([revisions](#revisions-before-acceptance)). Where this RFC and a spec differ, the spec wins.
+- **Maturity:** beta. No Rapid7 organisation is available: the maintainer chose to build from the published documentation for opentide 1.7.0 and to mark the platform beta. What that leaves open is each spec's list *Not verified on a tenant*.
 - **Issue:** [opentidehq/specifications#395](https://github.com/opentidehq/specifications/issues/395), milestone opentide 1.7.0
 - **Related:** [RFC 0022](0022-datadog-cloud-siem-platform.md) and [RFC 0018](0018-exabeam-platform.md) (state-backed SIEMs with their own language, whose shape this follows), [RFC 0041](0041-pull-request-staging.md) (pull-request staging), [RFC 0025](0025-exclusions-on-every-platform.md) (exclusions), [RFC 0045](0045-detection-mir.md) (the MIR), [RFC 0048](0048-linting.md) (linting, draft), [RFC 0040](0040-query-contracts.md) (query contracts), [RFC 0046](0046-rule-unit-tests.md) (rule unit tests, draft)
-- **Implementation:** none yet. Proposed for opentide 1.7.0, once a Rapid7 organisation has recorded the calls of [Unresolved questions](#unresolved-questions).
+- **Implementation:** opentide 1.7.0, epic [opentidehq/opentide#5155](https://github.com/opentidehq/opentide/issues/5155), as a beta platform ([opentidehq/opentide#5156](https://github.com/opentidehq/opentide/issues/5156)). It does not wait for a tenant.
 
 ## Summary
 
@@ -58,7 +59,7 @@ Read on 2026-12-19, 2026-12-20 and again on 2026-12-24: on the 24th the two Open
 | `POST /rules/update` | `[{rrn, events}]`: `SET`, `ADD`, `REMOVE` on `name`, `description`, `recommendation`, `match_value`, `threshold`, `rule_action`, `priority_level`, `technique` |
 | `DELETE /rules/{rrn}`, `POST /rules/{rrn}/restore` | obsolete, and restore a bound rule that comes back |
 | `GET /rules?size=100&position=…` | the staging lookup by marker |
-| `POST /rules/counts` | the quota of custom rules (`cdr.limit`, `used`, `remaining`), 200 by default |
+| `POST /rules/counts` | not used: it answers counts by rule set and action, not the quota, which is in every listing's `metadata.cdr` ([revisions](#revisions-before-acceptance)) |
 | `POST /query/logs`, `GET /query/{id}` (Log Search) | `validate query --live`, `opentide query`, backtest |
 
 ### Limits
@@ -127,7 +128,7 @@ configurations:
 |-------|------|----------|---------|-----------------|
 | `query` | string | yes | — | `match_value` |
 | `action` | `alert`, `investigation`, `notable`, `assess` | no | `alert` | `rule_action` |
-| `priority` | `info`, `low`, `medium`, `high`, `critical` | no | from `response.alert_severity`, else `medium` | `priority_level` |
+| `priority` | `info`, `low`, `medium`, `high`, `critical` | no | from `response.alert_severity`, else `info` | `priority_level` |
 | `recommendation` | string | no | — | `recommendation` |
 | `threshold.min`, `threshold.max` | integer, 1 to 5,000 | one of them | — | `threshold.condition` |
 | `threshold.within` | `<n>m` or `<n>h`, at most 24 hours | with a threshold | — | `threshold.timespan` |
@@ -149,7 +150,7 @@ The shared keys are those of every block. There is no key for the techniques: th
 | `leql_rule_needs_from` | the provider: a rule has a `from` with an `event_type` | no `from(event_type = …)` | `where(…)` alone | [leql_rule_needs_from.yaml](../fixtures/platforms/rapid7/invalid/leql_rule_needs_from.yaml) |
 | `leql_unknown_key` | the event type's schema | a key, in the query or in `group_by` and `count_by`, the event type lacks | `group_by: [src_ip]` on `ingress_auth` | the LEQL corpus |
 | `rapid7_assess_expires` | Rapid7's assessment | `action: assess` (warning) | — | — |
-| `rapid7_rule_quota` | `POST /rules/counts` | no custom rules left; nothing is sent (deploy) | — | — |
+| `rapid7_rule_quota` | the listing's `metadata.cdr` | no custom rules left; nothing is sent (deploy) | — | — |
 | `rapid7_rule_stopped` | the rule's `state` | Rapid7 suspended the rule (deploy warning) | — | — |
 | `rapid7_rule_adopted`, `rapid7_rule_duplicated`, `rapid7_rule_lookup_failed` | [RFC 0041](0041-pull-request-staging.md) | the staging lookup | — | — |
 
@@ -160,7 +161,7 @@ Every code of the language is in [the LEQL spec](../specs/languages/leql-1.0.md#
 - `name`: the block's `name`, else the rule's.
 - `description`: the rule's description, white space collapsed, a blank line, then `opentide: <uuid>`. The last line is the staging marker.
 - `techniques`: the rule's `techniques`, duplicates removed.
-- `priority_level`: `Informational` `INFO`, `Low` `LOW`, `Medium` `MEDIUM`, `High` `HIGH`, `Critical` `CRITICAL`, no severity `MEDIUM`; a derived `INFO` is `LOW` on an investigation; none with `notable` or `assess`.
+- `priority_level`: `Informational` `INFO`, `Low` `LOW`, `Medium` `MEDIUM`, `High` `HIGH`, `Critical` `CRITICAL`, no severity `INFO`; a derived `INFO` on an investigation is `rapid7_priority`; none with `notable` or `assess`.
 
 ### 7. Request
 
@@ -251,7 +252,7 @@ Rapid7 assigns the RRN, so the platform adopts by marker, as [RFC 0041](0041-pul
 
 ### 11. Exclusions
 
-Inline, in the `where` clause: `where(<W>)` becomes `where((<W>) AND NOT ((E1) OR (E2)))`, so the filter lands before a threshold counts events, as on Exabeam and Datadog. `is` compiles to `F = NOCASE("v")`, a list to `F IIN [...]`, `contains` and `starts_with` to `ICONTAINS` and `ISTARTS-WITH`, `ends_with` to a case-insensitive RE2 expression, `cidr` to `IP()`. Each condition is guarded with the presence test `F/` until a recording shows how `NOT` treats a missing key. Rapid7's own rule exceptions are not used: they are separate objects with their own RRN, and [exclusions](../specs/exclusions.md#modes-per-platform) keeps everything in the rule's body.
+Inline, in the `where` clause: `where(<W>)` becomes `where((<W>) AND NOT ((E1) OR (E2)))`, so the filter lands before a threshold counts events, as on Exabeam and Datadog. `is` compiles to `F IIN ["v"]`, a list to `F IIN [...]`, `contains` and `starts_with` to `ICONTAINS` and `ISTARTS-WITH`, `ends_with` to a case-insensitive RE2 expression, `cidr` to `IP()`. Each condition is guarded with the presence test `F/` until a recording shows how `NOT` treats a missing key. Rapid7's own rule exceptions are not used: they are separate objects with their own RRN, and [exclusions](../specs/exclusions.md#modes-per-platform) keeps everything in the rule's body.
 
 ### 12. Query validation
 
@@ -307,14 +308,27 @@ None: a new platform and a new language. A workspace without a `rapid7` block is
 
 ## Unresolved questions
 
-Each needs a Rapid7 organisation (a trial or a partner one) and one recorded run:
+The list is kept in the specs, where it is normative: [rapid7-1.0, Not verified on a tenant](../specs/platforms/rapid7-1.0.md#not-verified-on-a-tenant), and the **(unverified)** readings of [leql-1.0](../specs/languages/leql-1.0.md). Each is settled by a Rapid7 organisation (a trial or a partner one) and one recorded run, for instance with the provider's `TF_PROVIDER_RAPID7_HAR_DIR`. Two more need Rapid7 itself:
 
-1. How `POST /rules/update` encodes a threshold (object or text), and whether it refuses a stale `old_value`.
-2. Whether `POST /rules/_search` on `description` and `rule_set` finds every custom rule the unfiltered listing finds.
-3. The endpoint of the rule test cases the Terraform provider evaluates.
-4. Whether `NOT` keeps an event without the key, and whether `ICONTAINS` and `NOCASE` fold case as documented for every key type.
-5. Whether an obsoleted rule leaves the quota, and how long it stays restorable.
-6. The licence of the event-type schemas, which only Rapid7 can answer.
+1. The endpoint of the rule test cases the Terraform provider evaluates.
+2. The licence of the event-type schemas.
+
+## Revisions before acceptance
+
+On 2026-12-25 the maintainer asked for a strict review of everything this RFC asserts, since nothing can be tried on a tenant, and left the decision to accept it with that review. Every claim was read again against the Detection Rules OpenAPI, the Log Search OpenAPI, the pages *Custom Detection Rules*, *Custom Detection Rules FAQ*, *Manage detections as code*, *Components for Building a Query*, the 31 schemas and the provider's documentation. The specs were corrected; what changed:
+
+- **A read is not the create body.** `GET /rules/{rrn}` answers a `RuleResource`: the query is `rule.condition.value` (typed `LEQL`, or `COMPOSITE`, `IDS`, `UNAVAILABLE`), the techniques are objects with a `code` and `sub_techniques`. The draft's read fixture had the create's shape, so its update golden compared fields that are never read.
+- **The stored query may be rewritten.** Rapid7's own example answers the event type quoted and the white space gone. Deploy compares queries by their LEQL tokens, or every deploy would re-send the query.
+- **The quota is in the listing.** `POST /rules/counts` has no `cdr` member; every listing's required `metadata.cdr` has it. Rules that are off do not count, so a restore and a switch from `OFF` consume it too.
+- **States.** `STOPPED`, `DEPRECATED` and `OBSOLETE` (also `obsolete: true`) are told apart, and a rule read back `invalid: true` fails its deploy.
+- **Priority.** A derived `INFO` on an investigation is refused rather than raised to `LOW` in silence, and a rule with no severity derives `INFO`, the rule's own default (`Informational`), not `MEDIUM`.
+- **The staging listing** reads `CDR` rules only, reads a rule listed without its description (the listing's example leaves it out), and is counted against a reported total.
+- **Authentication.** The rules OpenAPI declares no security scheme; `X-Api-Key` rests on the Log Search OpenAPI and the provider. A user key across organisations is not supported.
+- **Regions.** `aps2` and `me1` come from the provider only and have no documented Log Search host: their Log Search checks are `supported: false`.
+- **The tenant check** scopes Log Search by its documented `event_type` filter after listing the logs, so "no logs of that type" is never read as a pass or a refusal.
+- **Exclusions.** LEQL has no escapes inside quotes, so a value takes the quote style it does not contain, or is unsupported; `is` uses the documented `IIN` rather than `NOCASE` on a quoted value; IPv4 only.
+- **LEQL.** Added `!==` and the `!>` family, quoted keys, binary `NOT`, `AND` before `OR`, `loose`, `limit` with several counts, `pctl` and `standarddeviation`, the `select` and `having` rules, and `leql_keyword_in_rule` (the FAQ refuses keyword search in rules). A value in a closed list only in another letter case is `leql_value_case` (warning), and a missing catalogue `leql_catalogue_not_synced` (info). `timeslice` is 1 to 200, not 1,000. Only `select` first is a documented order. The catalogue is synced, not bundled, and an unknown event type or key is a warning: the schemas leave their properties open and do not cover every event type.
+- **Verification.** Both specs gain a Verification section: the decisions that can be proved for every input (the marker, the threshold condition, priority, the update events, the listing, the quota, quoting, addresses, lexing) are, through the shared kernels where they exist.
 
 ## References
 
