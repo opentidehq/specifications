@@ -4,7 +4,8 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 
 ## language-sigma 1.15
 
-- `and`, `or`, and `not` are reserved in a Sigma condition: a search identifier with one of these names cannot be named there, as opentide already reports. pySigma reads it ([specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md#condition-grammar)). One fixture. Nothing to do, unless a search is called `not`: rename it.
+- `and`, `or`, and `not` are reserved in a Sigma condition: a search identifier with one of these names cannot be named there, as opentide already reports. pySigma reads it ([specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md#condition-grammar)). One fixture. Nothing to do, unless a search is called `and`, `or`, or `not`: rename it.
+- The grammar of a Sigma 1 aggregation is written out (`| count(field) by group > 5`, `| near a and b`). Other text after the pipe is `sigma_parse_error`, not `sigma_aggregation`, as opentide already reports; both are errors under `standard`.
 
 ## deployment-state 1.58, platform-sysdig 1.39
 
