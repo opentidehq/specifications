@@ -104,6 +104,30 @@ class MirTests(unittest.TestCase):
             test.clear()
             test.update(test_before)
 
+    def test_a_pattern_that_is_not_read_is_refused_also_where_no_row_reaches_it(self) -> None:
+        def regex(pattern: str, dialect: str) -> dict:
+            return {"test": {"field": "x"}, "op": "regex", "dialect": dialect, "case": "exact", "span": "part", "values": [{"const": pattern}], "missing": False}
+
+        source = {"node": "source", "name": "events"}
+        capture = {"call": "capture", "args": [{"field": "x"}], "pattern": "a**", "dialect": "re2", "case": "exact"}
+        mains = [{"node": "filter", "input": source, "where": regex(p, d)} for p, d in (("a**", "re2"), ("[[:alpha:]]", "java"), ("[[:alpha:]]", "oniguruma"))]
+        mains.append({"node": "map", "input": source, "set": [["y", {"choose": [[{"lit": False}, capture]]}]]})
+        for main in mains:
+            module = {"mir": "1.0", "language": "test", "profile": "test/1", "plans": {"main": main}, "alert": None}
+            self.assertEqual(mir.check(module), [])
+            with self.subTest(main=main), self.assertRaisesRegex(mir.BadModule, "is not read"):
+                mir.evaluate(module, {"now": "2026-01-01T12:00:00Z", "events": []})
+
+    def test_what_does_not_fit_is_refused_in_a_trace_and_an_environment(self) -> None:
+        def event(**more: object) -> dict:
+            return {"now": "2026-01-01T12:00:00Z", "events": [{"id": "a", "source": "events", "time": "2026-01-01T11:00:00Z", "fields": {}, **more}]}
+
+        self.assertEqual(mir.check(event(), "trace"), [])
+        for trace in (event(fields={"n": float("inf")}), event(fields={"n": 10**400}), event(time="9999-12-31T23:59:59Z")):
+            with self.subTest(trace=trace):
+                self.assertNotEqual(mir.check(trace, "trace"), [])
+        self.assertNotEqual(mir.check({"references": {"t": [{"n": float("inf")}]}}, "environment"), [])
+
     def test_invalid_fixtures_are_refused_for_their_reason(self) -> None:
         for name, case in fixtures("invalid"):
             with self.subTest(fixture=name):

@@ -1372,7 +1372,10 @@
                     "via": {"$ref": "#/$defs/via"},
                     "written": {"type": "string"}
                   },
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "dependentSchemas": {"width": {"not": {"required": ["separator"]}}},
+                  "if": {"required": ["negative"], "properties": {"negative": {"enum": ["complement_32", "complement_64"]}}},
+                  "then": {"required": ["base"], "properties": {"base": {"enum": [2, 8, 16]}}}
                 }
               },
               {
