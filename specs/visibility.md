@@ -1,6 +1,6 @@
 ---
 spec: visibility
-version: "1.3"
+version: "1.4"
 schema_id: visibility::1.0
 status: normative
 supersedes: null
@@ -40,14 +40,16 @@ These requirements apply to every query check an implementation runs offline (`v
 - **What is declared.** `sentinel`, `microsoft_defender`: each `name` is a declared KQL table (or workspace function). `splunk`: a declared sourcetype. `elastic`: a declared index pattern or data stream. Other systems declare nothing. Splunk indexes and macros and Elastic data views are not declarable.
 - **Opt-in.** Checking is opt-in per system: a system with at least one log source is checked against its names; a system with none MUST be checked as if nothing were declared.
 - **Matching.** A name matches exactly, or as a glob where `*` matches any run of characters. KQL and Elastic names are case-sensitive; Splunk names are not.
-- **KQL source names.** Every name a KQL query reads from (a pipeline's first source, a `union` leg, a `join` or `lookup` right side) that is not a `let` binding, a query parameter, or a function the engine knows MUST be resolved as below. Under opt-in, a name is checked whatever its case. Without opt-in, a name that starts with a lowercase letter is checked only when it ends in `_CL`.
+- **KQL source names.** Every name a KQL query reads from (a pipeline's first source, a `union` leg, a `join` or `lookup` right side) that is not a `let` binding, a query parameter, a parameter of a function definition around it, or a function the engine knows MUST be resolved as below. A scalar parameter is one of these inside a set (`X in (names)`), where a table may stand too. Under opt-in, a name is checked whatever its case. Without opt-in, a name that starts with a lowercase letter is checked only when it ends in `_CL`.
 
 | The name is | Opted in | Report |
 |---|---|---|
 | declared | yes | nothing |
 | known to the implementation's catalog, not declared | yes | `kql_table_not_declared`, warning |
 | known to the implementation's catalog | no | nothing |
-| unknown to the catalog, not declared, under the `sentinel` profile, not ending in `_CL`, and a near miss of a declared or catalog table written as a bare KQL identifier (`[A-Za-z_][A-Za-z0-9_]*`): equal to it once ASCII case, `_`, `-` and whitespace are ignored, or within one edit, or two edits when the name is eight characters or longer | either | `kql_table_misspelt`, error, suggesting the nearest such table, a declared table before a catalog one |
+| unknown to the catalog, not declared, and a catalog table's or ASIM parser's name in another ASCII case (KQL names are case-sensitive), whatever its first letter and under every KQL profile | either | `kql_table_misspelt`, error, suggesting that name |
+| unknown to the catalog, not declared, under the `sentinel` profile, not ending in `_CL`, and a near miss of a declared or catalog table whose name is letters, digits and `_` and starts with no digit (`[A-Za-z_][A-Za-z0-9_]*`): equal to it once ASCII case, `_`, `-` and whitespace are ignored, or within one edit, or two edits when the name is eight characters or longer | yes | `kql_table_misspelt`, error, suggesting the nearest such table, a declared table before a catalog one |
+| the same near miss | no | `kql_table_misspelt`, warning, with the same suggestion: a function the workspace saved can have such a name (`ADOAuditLogs`, near the table `AEWAuditLogs`), and nothing says that it did not |
 | any other name unknown to the catalog, not declared | either | `kql_unknown_table`, at the platform profile's severity: warning under `sentinel`, error under `microsoft_defender` |
 
 - **Splunk and Elastic.** Under opt-in, a sourcetype that is not declared is `spl_dataset_not_declared`, and an index pattern that is not declared is `elastic_dataset_not_declared`, both warnings. Neither has an unknown-dataset error.
@@ -176,6 +178,7 @@ data:
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.4 | 2026-12-25 | [Query checks](#query-checks): a near miss of a table is a `kql_table_misspelt` warning while the workspace declares no log source for the system, and an error only once it does. The error rejected queries of Microsoft's own Sentinel solutions that read a function saved beside them (opentide#5200). A table's name in another case is stated on its own, still an error. A function's scalar parameter in a set is not a source. `schema_id` stays `visibility::1.0`. |
 | 1.0 | 2026-11-03 | First normative spec ([RFC 0013](../rfcs/0013-visibility-logsource-is-a-dataset.md), [#63](https://github.com/opentidehq/specifications/issues/63)). A log source's `name` is its dataset; optional `columns` keyed by column name; query-check semantics. The opentide 0.20.0 plural keys and `ecs` fail validation. `schema_id` stays `visibility::1.0`. Corrected before any implementation released the 2026-11-02 draft of this spec (singular dataset keys, `[[logsources.columns]]`). |
 | 1.2 | 2026-11-25 | The Defender KQL system is `microsoft_defender`, the platform that replaces the removed `defender_for_endpoint` ([RFC 0021](../rfcs/0021-defender-graph-beta-detection-rules.md)). `schema_id` stays `visibility::1.0`. |
 | 1.3 | 2026-12-23 | [Column types](#column-types) records the decision on `carbon_black_cloud`: no dataset and no column types, because the vendor defines the whole process search schema ([specifications#70](https://github.com/opentidehq/specifications/issues/70)). No behaviour change: `columns` on it already fails. `schema_id` stays `visibility::1.0`. |

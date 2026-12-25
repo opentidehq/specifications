@@ -27,7 +27,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Inflight Splunk macros record | 1.0 | `splunk.macros.inflight::1.0` | normative | [specs/platforms/splunk-macros-1.0.md](specs/platforms/splunk-macros-1.0.md#the-inflight-record) |
 | Configuration | 1.11 | — | normative | [specs/configuration.md](specs/configuration.md) |
 | Tenant modifiers | 1.3 | — | normative | [specs/modifiers.md](specs/modifiers.md) |
-| Visibility | 1.3 | `visibility::1.0` | normative | [specs/visibility.md](specs/visibility.md) |
+| Visibility | 1.4 | `visibility::1.0` | normative | [specs/visibility.md](specs/visibility.md) |
 | Vocabulary format | 1.3 | — | normative | [specs/vocabularies/format.md](specs/vocabularies/format.md) |
 | Vocabulary catalog | 1.1 | — | normative | [specs/vocabularies/catalog.md](specs/vocabularies/catalog.md) |
 | Deployment lifecycle | 1.30 | — | normative | [specs/deployment.md](specs/deployment.md) |
