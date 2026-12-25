@@ -7,6 +7,17 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 - A lint's page has an optional key `platforms`, the ids it can report on. The site's list of lints filters by platform, and nothing said where a page's platforms come from. A page without the key is for every platform ([opentide#5139](https://github.com/opentidehq/opentide/issues/5139)).
 - `help` of a finding in `lint --json` holds the address of the lint's page after what to do, instead of the address alone: a finding such as `filename_mismatch` already says there what to do. Nobody has to act.
 
+## mir 1.0
+
+- Erratum: the box that stands for a [regular expression that is not read](specs/mir.md#regular-expressions) is named for its part (`regex`, `capture` or `replace`) and has the part's options as named arguments, so that parts which differ in one are different boxes ([opentidehq/opentide#5372](https://github.com/opentidehq/opentide/issues/5372)). Nobody has to act.
+- Erratum, where the text was silent: `from` and `to` of an alert level's `active` are times of day, `HH:MM` from `00:00` to `23:59`, and the schema refuses any other text ([opentidehq/opentide#5066](https://github.com/opentidehq/opentide/issues/5066)). No lowering writes another one, so nobody has to act.
+
+## platform-rapid7 1.0, language-leql 1.0
+
+- [RFC 0037](rfcs/0037-rapid7-siem-leql.md) is accepted, and both specs are normative at maturity **beta**: opentide 1.7.0 implements them from Rapid7's published documentation, without a tenant ([opentidehq/opentide#5155](https://github.com/opentidehq/opentide/issues/5155)). No released opentide has the platform, so nobody has to act.
+- Corrected against the sources before acceptance ([revisions](rfcs/0037-rapid7-siem-leql.md#revisions-before-acceptance)): a read is a `RuleResource` compared by LEQL tokens; the quota comes from the listing's `metadata.cdr`; a derived `INFO` on an investigation is `rapid7_priority`; exclusions pick a quote style and use `IIN`; the tenant check scopes Log Search by event type; LEQL gains the reference's missing operators and rules, `leql_keyword_in_rule`, `leql_timeslice`, `leql_select` and `leql_having`, and its unknown event types and keys are warnings.
+- Each spec lists what no tenant has confirmed (*Not verified on a tenant*) and what is proved (*Verification*).
+
 ## platform-graylog 1.12
 
 - Erratum: the example of a `raw` exclusion, `source_ip:[10.20.0.0 TO 10.20.0.255]`, compares text on Graylog's default mapping: it matches `10.20.0.200` and not `10.20.0.5`. It is now a regular expression. Whoever copied it should write `source_ip:/10\.20\.0\.[0-9]+/`, or `source_ip:"10.20.0.0/24"` where the index set maps the field as `ip`.
