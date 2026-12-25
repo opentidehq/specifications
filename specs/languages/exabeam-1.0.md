@@ -1,6 +1,6 @@
 ---
 spec: language-exabeam
-version: "1.1"
+version: "1.2"
 schema_id: null
 status: normative
 supersedes: null
@@ -55,7 +55,7 @@ A query is in the **advanced form** when it starts with `SELECT`, `WHERE`, `FROM
 | Boolean | `true` and `false`, in any case. |
 | Null | `null`, in any case and unquoted. `field:null` matches a missing field; `field:"null"` is the string `null`. There is no `exists`. `NOT field:null` is the exists check. `NOT ip:[cidr]` keeps events whose `ip` is null; add `AND NOT ip:null` to drop them. |
 | IPv4 / IPv6 address | Unquoted (`10.0.0.1`). |
-| Datetime | `YYYY-MM-DDThh:mm:ss[.sss][Z\|±hh:mm]` (UTC when no zone), or, on a [time field](#filter-semantics), epoch milliseconds (10 or more digits). Inside a range only. Datetimes compare as instants. |
+| Datetime | `YYYY-MM-DDThh:mm:ss[.sss][Z\|±hh:mm]` (UTC when no zone), or, on a [time field](#filter-semantics), epoch milliseconds (10 or more digits). Inside a range only. It MUST be a real date and time: a month from 01 to 12, a day that month has in that year, an hour up to 23, minutes and seconds up to 59, and a zone up to `±23:59`. Datetimes compare as instants. |
 | Filter operators | `AND`, `OR`, `NOT`, `TO`, `IN`, in any case. Exabeam recommends upper case. None of them is ever free text: where a term should be, one is a missing operand (`exabeam_parse_error`). Quote it to search for the word. |
 | Filter functions | `RGX`, `RGXi`, `WLD`, `WLDi`, in any case (`rgx`, `Wld`). A word followed by `(`, with or without spaces between, is always a call: `failed (a OR b)` calls the unknown function `failed`. |
 | Clause keywords | `SELECT`, `DISTINCT`, `FROM`, `WHERE`, `AS`, `GROUP-BY`, `ORDER-BY`, `ASC`, `DESC`, `LIMIT`, `FOREACH`, and the names `COUNT`, `MIN`, `MAX`, `SUM`, `AVG`, `RGX_EXTRACT`. Each is written all upper case or all lower case. Mixed case is `exabeam_keyword_case`. `GROUP-BY` and `ORDER-BY` are one word. |
@@ -98,7 +98,7 @@ number        = [ "+" | "-" ] , digit , { digit } , [ "." , digit , { digit } ] 
 ip_address    = ipv4_address | ipv6_address ;
 ipv4_address  = ? a dotted-quad IPv4 address ? ;
 ipv6_address  = ? an IPv6 address in RFC 5952 text form ? ;
-datetime      = ? YYYY-MM-DDThh:mm:ss[.sss][Z|±hh:mm], or epoch milliseconds on a time field ? ;
+datetime      = ? a real YYYY-MM-DDThh:mm:ss[.sss][Z|±hh:mm], or epoch milliseconds on a time field ? ;
 positive_integer = digit , { digit } ;                                 (* at least 1 *)
 digit         = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
 letter        = ? A to Z or a to z ? ;
@@ -205,7 +205,7 @@ Codes are stable, and the engine reports each with a range. Every code that need
 | `exabeam_unknown_function` | A call that is not `RGX`, `RGXi`, `WLD`, `WLDi` in a filter, or not an aggregation or `RGX_EXTRACT` in `SELECT`. The message gives the Exabeam form for `contains`, `startswith`, `endswith`, `cidr`, `exists` |
 | `exabeam_function_arity` | A filter function without exactly one string argument; an aggregation without one field (`*` for `COUNT` only); `RGX_EXTRACT` without `[field,] "pattern"` |
 | `exabeam_regex` | A pattern RE2 refuses: a syntax error, a back-reference, look-around, an atomic group, a possessive quantifier, `\Z`, a repeat count over 1000, an escaped non-ASCII character, a flag other than `i`, `m`, `s`, `U`, an ASCII class RE2 lacks (`[[:foo:]]`), an invalid or repeated capture name, groups nested deeper than 1,000. `\0` and `\1`–`\7` before another octal digit are octal escapes, not back-references |
-| `exabeam_range` | A range bound that is not a number, an IPv4 address, a datetime, or `*`; bounds of different kinds; low > high (datetimes as instants); both bounds `*`; mismatched brackets; an invalid CIDR block |
+| `exabeam_range` | A range bound that is not a number, an IPv4 address, a datetime, or `*` (a date or time that does not exist, such as `2026-02-30T00:00:00Z` or hour 25, is no datetime); bounds of different kinds; low > high (datetimes as instants); both bounds `*`; mismatched brackets; an invalid CIDR block |
 | `exabeam_ipv6_range` | An IPv6 range or CIDR block. Exabeam ranges are IPv4 only |
 | `exabeam_time_exact` | A time field (`time`, `approxLogTime`, `ingest_time`, `raw_log_time`) with an exact value, quoted or not, instead of a range or `null` |
 | `exabeam_context_table_or` | A context table lookup under `OR` |
@@ -312,5 +312,6 @@ Fixtures: [fixtures/languages/exabeam/valid/](../../fixtures/languages/exabeam/v
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.2 | 2026-12-25 | A datetime bound is a real date and time: a month 13, a 30 February, an hour 25 or a zone of `+99:00` is `exabeam_range`. Before, any two digits counted, and the later day they were read as decided the order of the bounds. What Exabeam answers to such a bound is **Unverified**: its [documentation](https://docs.exabeam.com/search/performing-searches/advanced-search/query-by-field-and-value) gives the four forms only. |
 | 1.1 | 2026-11-12 | Add the catalogue warning `exabeam_unknown_value` for `activity_type`, `subject`, and `outcome` values the CIM does not list, and use the CIM's `network-session` in the hunt example and fixtures, which named `network-connection`. Additive. |
 | 1.0 | 2026-11-12 | Initial normative spec ([RFC 0018](../../rfcs/0018-exabeam-platform.md)): language id `exabeam`, the filter and advanced grammars, `rule` and `search` profiles, CIM field catalogue, highlighting on the existing HighlightSpec, stable `exabeam_*` diagnostics. Checked against Exabeam's 2,371 published correlation rules: every error it reports there is a defect in the rule. |

@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## language-exabeam 1.2
+
+- **Breaking** for a query with a date or time that does not exist as a range bound (`time:[2026-02-30T00:00:00Z TO *]`, hour 25, a zone of `+99:00`): it is `exabeam_range`. Write a real one. What Exabeam answers to such a bound is Unverified ([specs/languages/exabeam-1.0.md](specs/languages/exabeam-1.0.md), [opentidehq/opentide#5024](https://github.com/opentidehq/opentide/issues/5024)).
+
 ## backtest 1.17, exclusions 1.5, configuration 1.10
 
 - `opentide backtest --exclusions` reports what each exclusion removed: `removes`, `removes_nothing`, `overlaps` or `unknown`, and when `removes_nothing` may be said ([specs/backtest.md](specs/backtest.md#what-each-exclusion-removes), [opentidehq/opentide#4467](https://github.com/opentidehq/opentide/issues/4467)). A replay that cannot carry a rule's filters is `unsupported`, never a higher count.
