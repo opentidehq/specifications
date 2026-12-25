@@ -1,30 +1,49 @@
 # The documentation page of join_drops_rows (specs/linting.md, "Pages").
 code = "join_drops_rows"
 title = "Join keeps one row per key"
-why = "KQL's join without a kind keeps one left row per key. Five sign-ins by one user become one, and a count after the join is wrong."
-how = "A `join` whose left input is a `keep` of one row (`n` is 1, with `from: default`) per the join's own left keys. The query did not write that, the language did. Nothing is reported when the `keep` reads a `group` whose keys are among those keys, or another `keep` of one row per those keys, because the left side is already unique. Nor when no column of the left side is read after the join except its keys, because then the join only asks whether a match exists."
-fix = "Write the kind you mean, usually `kind=inner`."
-ignore = "One row per key is what you want. Then write `kind=innerunique`, which also says so."
+why = "KQL's join without a kind keeps one left row per key, and nobody knows which. An email with five links keeps one link. A test after the join looks at that one, and misses the bad link among the other four."
+how = "A `join` whose left input is a `keep` of one row (`n` is 1, with `from: default`) per the join's own left keys. The query did not write that, the language did. Reported when a filter after the join tests a column of the left side that is not one of the keys. Nothing is reported when the left side is already unique: the `keep` reads a `group` whose keys are among those keys, or another `keep` of one row per those keys. Nor when nobody knows which side the tested column is from. A key that is the same constant on every row (`extend k = 1`) keeps a single row of the whole table, and the finding says so."
+fix = "Write the kind you mean, usually `kind=inner`. Or test the column before the join."
+ignore = "Every left row with one key has the same value in the tested column. Then write `kind=innerunique`, which also says so."
 sources = ["https://learn.microsoft.com/en-us/kusto/query/join-operator"]
 
 [[finds]]
 language = "kql"
-note = "Repeated logins by one user count once."
+note = "One link of each email is tested."
 text = '''
-Logins
-| where Action == "Log in"
-| join (Failures) on User
-| summarize count() by User
+EmailUrlInfo
+| join EmailEvents on NetworkMessageId
+| where UrlDomain has "deepseek"
+'''
+
+[[finds]]
+language = "kql"
+note = "The key is 1 on every row, so one row of the whole table is tested."
+text = '''
+VMwareESXi
+| where SyslogMessage has "VmPoweredOnEvent"
+| extend DstHostname = extract(@"\[\d+\]\s+\[(.*?)\s+on", 1, SyslogMessage)
+| extend k = 1
+| join (known_vms) on k
+| where vm_l !has DstHostname
 '''
 
 [[accepts]]
 language = "kql"
-note = "Every login is kept."
+note = "The links are tested before the join."
 text = '''
-Logins
-| where Action == "Log in"
-| join kind=inner (Failures) on User
-| summarize count() by User
+EmailUrlInfo
+| where UrlDomain has "deepseek"
+| join EmailEvents on NetworkMessageId
+'''
+
+[[accepts]]
+language = "kql"
+note = "Every link is kept."
+text = '''
+EmailUrlInfo
+| join kind=inner EmailEvents on NetworkMessageId
+| where UrlDomain has "deepseek"
 '''
 
 [[accepts]]
@@ -34,6 +53,7 @@ text = '''
 Logins
 | summarize n = count() by User
 | join (Failures) on User
+| where n > 5
 '''
 
 [[evidence]]
@@ -51,3 +71,11 @@ hits = 81
 read = 15
 real = 7
 note = "Not seen when the lint was made. Four of the eight misses read only the keys after the join, and are now left alone."
+
+[[evidence]]
+corpus = "Azure/Azure-Sentinel and four public KQL hunting collections, lowered to the MIR"
+rules = 3928
+hits = 28
+read = 28
+real = 20
+note = "The lint as it is described here. Eight of the 20 are one pattern by one author."

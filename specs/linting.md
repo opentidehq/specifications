@@ -1,6 +1,6 @@
 ---
 spec: linting
-version: "1.1"
+version: "1.2"
 schema_id: lint.policy::1.0
 status: draft
 supersedes: null
@@ -316,3 +316,4 @@ The bundled `lint.toml` sets no level: the defaults are the catalogue's. A file 
 |---------|------|-------|
 | 1.0 | 2026-12-24 | Draft ([RFC 0048](../rfcs/0048-linting.md)). |
 | 1.1 | 2026-12-24 | Draft. The bar for a new `info` code, a code that is retired without a replacement, and 91 lints: seven that were right too rarely are gone. |
+| 1.2 | 2026-12-24 | Draft. `join_drops_rows` speaks only when a test after the join reads a left column that is not a key. |

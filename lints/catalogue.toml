@@ -74,7 +74,7 @@ level = "info"
 judged = "block"
 needs = ["mir"]
 rfc = "0048"
-summary = "A join keeps one left row per key, and the left side can hold several."
+summary = "A join keeps one left row per key, and a later test needs the ones it dropped."
 
 [[lints]]
 code = "name_unused"

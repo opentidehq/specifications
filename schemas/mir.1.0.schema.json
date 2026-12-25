@@ -824,7 +824,17 @@
                     "call": {"const": "concat"},
                     "args": {"type": "array", "items": {"$ref": "#/$defs/term"}, "minItems": 0},
                     "lists": {"enum": ["each"]},
-                    "missing": {"type": "string"},
+                    "missing": {
+                      "anyOf": [
+                        {"type": "string"},
+                        {
+                          "allOf": [
+                            {"$ref": "#/$defs/open"},
+                            {"properties": {"open": {"anyOf": [{"const": "any"}, {"items": {"type": "string"}}]}}}
+                          ]
+                        }
+                      ]
+                    },
                     "at": {"$ref": "#/$defs/at"},
                     "via": {"$ref": "#/$defs/via"},
                     "written": {"type": "string"}

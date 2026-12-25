@@ -1,6 +1,6 @@
 ---
 spec: exclusions
-version: "1.2"
+version: "1.3"
 schema_id: exclusions.policy::1.0
 status: normative
 supersedes: null
@@ -204,7 +204,7 @@ A platform has one mode, never a tenant's choice. Everything an exclusion adds i
 | S1QL | `F = * AND F in:anycase ('v')` | `… in:anycase ('v', …)` | `F = * AND F contains 'v'`, `… starts_with 'v'`, `… ends_with 'v'` | `F = * AND net_ipsubnet(F, 'v')`, IPv4 |
 | CQL | `F=/^v$/i` | `(F=/^v$/i or …)` | `F=/v/i`, `F=/^v/i`, `F=/v$/i` | `\| !cidr(F, subnet=["v", …])`, only as the entry's one condition |
 | Lucene (Graylog) | `F:/[vV]/` | `(F:/…/ OR …)` | `F:/.*[vV].*/`, `F:/[vV].*/`, `F:/.*[vV]/` | unsupported |
-| Lucene (Carbon Black Cloud) | numbers and booleans only | the same | unsupported | unsupported |
+| Lucene (Carbon Black Cloud) | numbers and booleans only | the same | unsupported | `F:v` on a netconn IPv4 field, `F:"v"` on a netconn IPv6 field |
 | ES\|QL | `TO_LOWER(TO_STRING(F)) == "v"` | `… IN ("v", …)` | `LOCATE(TO_LOWER(TO_STRING(F)), "v") > 0`, `STARTS_WITH(…)`, `ENDS_WITH(…)` | `CIDR_MATCH(F, "v", …)` |
 | Exabeam | `F:RGXi("^v$")` | `(F:RGXi("^v$") OR …)` | `F:RGXi("v")`, `F:RGXi("^v")`, `F:RGXi("v$")` | `F:[v]`, IPv4 |
 | YARA-L | `F = "v" nocase` | `(F = "v" nocase or …)` | `strings.contains(strings.to_lower(F), "v")`, `strings.starts_with`, `strings.ends_with` | `net.ip_in_range_cidr(F, "v")` |
@@ -468,5 +468,6 @@ A rule and the file together: [fixtures/exclusions/cases/valid/rule-and-file.yam
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.3 | 2026-12-24 | Carbon Black Cloud compiles `cidr` on its netconn address fields, in the form Carbon Black documents (`netconn_ipv4:192.168.0.0/24`, `netconn_ipv6:"2001:db8::/127"`), instead of refusing it; the goldens had compiled an escaped `\/` form that no source documents. `cidr` on another field stays `exclusion_operator_unsupported`. Goldens list entries in name order, the order they compose in, and the checker says so (the Datadog `letterless` golden is reordered). |
 | 1.2 | 2026-12-24 | [What an exclusion reaches](#what-an-exclusion-reaches): rows or events, by platform. `exclusion_adds_alerts` refuses an entry unless the form of the rule shows that it can only remove alerts, and [what the finding says](#what-the-finding-says), in the command line and the editor, is part of the contract. The optional key `false_positive`, which [RFC 0040](../rfcs/0040-query-contracts.md) section 14 asked for. No release reads 1.0 yet. |
 | 1.0 | 2026-12-23 | Initial spec ([RFC 0025](../rfcs/0025-exclusions-on-every-platform.md), [specifications#120](https://github.com/opentidehq/specifications/issues/120)). Replaces the Sentinel and Defender `exclusions` form (`query`, `tenant`), which is no longer read. |
