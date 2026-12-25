@@ -195,7 +195,12 @@ def read_remote(resource: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("rapid7_rule_unreadable")
     threshold = rule.get("threshold")
     if threshold is not None:
-        threshold = {k: v for k, v in threshold.items() if k != "dynamic_priority_levels"}
+        threshold = {
+            "condition": threshold.get("condition"),
+            "timespan": threshold.get("timespan"),
+            "group_by": list(threshold.get("group_by") or []),
+            "count_by": list(threshold.get("count_by") or []),
+        }
     codes: list[str] = []
     for technique in rule.get("techniques") or []:
         codes.append(technique["code"])
@@ -217,14 +222,16 @@ def update_events(compiled: dict[str, Any], resource: dict[str, Any]) -> list[di
     remote = read_remote(resource)
     events: list[dict[str, Any]] = []
     want, have = owned(compiled), owned(remote)
+    want["recommendation"] = want["recommendation"] or ""
     for field in OWNED:
-        if want[field] is None:
+        if want[field] is None and (field == "priority_level" or have[field] is None):
             continue
         equal = same_query(want[field], have[field]) if field == "match_value" else want[field] == have[field]
         if not equal:
             events.append({"type": "SET", "field": field, "old_value": have[field], "new_value": want[field]})
+    parents = {t.split(".", 1)[0] for t in compiled["techniques"]}
     for technique in remote["techniques"]:
-        if technique not in compiled["techniques"]:
+        if technique not in compiled["techniques"] and technique not in parents:
             events.append({"type": "REMOVE", "field": "technique", "old_value": technique})
     for technique in compiled["techniques"]:
         if technique not in remote["techniques"]:

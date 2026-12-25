@@ -72,7 +72,7 @@ When `priority` is absent it comes from the rule's `response.alert_severity`: `I
 | `rapid7_action` | `action` is not one of the four values |
 | `rapid7_priority` | an unknown priority; any priority with `notable` or `assess`; `info` with `investigation`, written or derived |
 | `rapid7_threshold` | neither `min` nor `max`; a count outside 1 to 5,000; `min` above `max` |
-| `rapid7_window` | `within` is not whole minutes or hours, or is over 24 hours |
+| `rapid7_window` | `within` is absent, not whole minutes or hours, or over 24 hours |
 | `rapid7_group_by` | more than 3 keys |
 | `rapid7_count_by` | more than 1 key |
 
@@ -95,7 +95,7 @@ Keys in `group_by` and `count_by` are checked against the event type's catalogue
 | `rule_action` | from `action`; `OFF` under `DISABLEMENT`; `TRACKS_NOTABLE_EVENTS` under `PREVIEW` for `alert` and `investigation` |
 | `priority_level` | [priority](#priority); left out where no priority applies |
 | `recommendation` | the block's `recommendation`, white space collapsed |
-| `techniques` | the rule's `techniques`, duplicates removed, in order, as T-codes (`T1110`, `T1110.003`) |
+| `techniques` | the rule's `techniques`, then those inherited through `detection_model`, as [datadog-1.0](datadog-1.0.md) reads them; duplicates removed, in order, as T-codes (`T1110`, `T1110.003`) |
 | `match_value` | `query`, trimmed, with the [exclusions](#exclusions) filter when one applies |
 | `threshold` | `{condition, timespan, group_by, count_by}` |
 
@@ -109,8 +109,8 @@ The answer is the rule resource (`RuleResource`); its `rrn` is recorded. A rule 
 |-------------|-----------|
 | `name`, `description`, `recommendation`, `rule_action`, `priority_level` | `rule.<key>`; an absent `description` or `recommendation` is empty |
 | `match_value` | `rule.condition.value`, only when `rule.condition.type` is `LEQL` |
-| `threshold` | `rule.threshold` without `dynamic_priority_levels`, which opentide does not own |
-| techniques | the `code` of each `rule.techniques[]` and of each of its `sub_techniques[]` |
+| `threshold` | `rule.threshold`: only `condition`, `timespan`, `group_by` and `count_by`, an absent list read as `[]`; `dynamic_priority_levels` and any other key are not opentide's |
+| techniques | the `code` of each `rule.techniques[]` and of each of its `sub_techniques[]`. A parent whose sub-technique the compiled body holds counts as held: Rapid7 may answer `T1110.003` nested under `T1110` **(unverified)**, and deploy never removes the parent of a technique it sends |
 | state | `obsolete`, `invalid`, `state.value` and `state.reason` |
 
 A rule whose `condition.type` is not `LEQL` (`COMPOSITE`, `IDS`, `UNAVAILABLE`), or whose answer lacks `rrn` or `rule`, is `rapid7_rule_unreadable`: the rule fails and nothing is written to it.
@@ -119,7 +119,7 @@ A rule whose `condition.type` is not `LEQL` (`COMPOSITE`, `IDS`, `UNAVAILABLE`),
 
 ### Update
 
-There is no call that replaces a rule. Deploy reads the rule, compares the owned fields and the techniques with the compiled body, and sends one `POST /idr/v1/rules/update` with `[{rrn, events}]`: a `SET` per owned field that differs, in the order of the compiled body, with `old_value` the value it read and `new_value` the compiled one, then a `REMOVE` per technique the rule has and the body does not, then an `ADD` per technique the body has and the rule does not. Nothing differs: no call, `rule_unchanged`. Golden: [rule-rapid7-complete-1.0.update.api.json](../../fixtures/platforms/rapid7/rule-rapid7-complete-1.0.update.api.json), from the read [rule-rapid7-complete-1.0.remote.json](../../fixtures/platforms/rapid7/rule-rapid7-complete-1.0.remote.json), whose query differs from the compiled one only in form and so is not sent.
+There is no call that replaces a rule. Deploy reads the rule, compares the owned fields and the techniques with the compiled body, and sends one `POST /idr/v1/rules/update` with `[{rrn, events}]`: a `SET` per owned field that differs, in the order of the compiled body, with `old_value` the value it read and `new_value` the compiled one, then a `REMOVE` per technique the rule has and the body does not, then an `ADD` per technique the body has and the rule does not. Nothing differs: no call, `rule_unchanged`. A field the block no longer sets is compared too: a removed `recommendation` is `SET` to `""`, and a removed `threshold` is `SET` with `new_value` `null` **(unverified)**; a priority that no longer applies (`notable`, `assess`) is left as read, since Rapid7 does not apply it. Golden: [rule-rapid7-complete-1.0.update.api.json](../../fixtures/platforms/rapid7/rule-rapid7-complete-1.0.update.api.json), from the read [rule-rapid7-complete-1.0.remote.json](../../fixtures/platforms/rapid7/rule-rapid7-complete-1.0.remote.json), whose query differs from the compiled one only in form and so is not sent.
 
 - `threshold` is sent as a JSON object, as the Terraform provider sends it; the OpenAPI types `new_value` and `old_value` as strings **(unverified)**.
 - Whether Rapid7 rejects an update whose `old_value` no longer matches is **(unverified)**; deploy sends it so that it can.
@@ -163,7 +163,7 @@ The client keeps to 100 requests a minute (the OpenAPI's rate limit) and waits o
 
 A pull or merge request deploys to a staging tenant like any run, and a rule it created is never created a second time. Rapid7 assigns the rule id, so the platform **adopts by marker**.
 
-**The marker.** The last line of the rule's description, `opentide: <uuid>`, which every create and update sends. A match is that whole line, exact, lower case, after the last line break.
+**The marker.** The last line of the rule's description, `opentide: <uuid>`, which every create and update sends. A match is the last line that is not blank, with white space trimmed, exact and lower case, as opentide's shared marker reader reads every platform's description marker.
 
 **The listing.** `GET /idr/v1/rules?size=100`, then `&position=<position>` from each answer, until an answer's `position` is null or absent (OpenAPI). Only rules with `rule_set` `CDR` are read: a library rule (`DR`) is never opentide's. The listing's own example leaves `rule.description` out, so a `CDR` rule listed without a description is read with `GET /rules/{rrn}` before its marker is matched. When an answer carries `metadata.rule_counts.total`, the listing is counted as [deployment state](../deployment-state.md#adoption) counts a listing that reports a total: every RRN once, against the largest total seen. Requests per tenant: `ceil(n / 100)` for `n` rules, plus one per `CDR` rule listed without a description, made when the first rule without a binding needs it and cached for the run. Rapid7's search (`POST /rules/_search`, filter `rule_set IN [CDR]`) is used only once a recording shows that it finds every rule the listing finds **(unverified)**. Golden: [rule-rapid7-complete-1.0.lookup.api.json](../../fixtures/platforms/rapid7/rule-rapid7-complete-1.0.lookup.api.json).
 
@@ -225,14 +225,15 @@ Held by fixtures and tests, not proved, because they mirror the vendor (rule 5):
 The statements this spec marks **(unverified)**, in one place, each settled by one recorded call:
 
 1. Whether Rapid7 stores and answers the query in another form than it was sent.
-2. Whether `POST /rules/update` takes `threshold` as an object.
-3. Whether an update with a stale `old_value` is refused.
-4. Whether a rule created through the API reads every log of its event type.
-5. Whether obsoleted rules are listed, and whether they count against the quota.
-6. Whether `POST /rules/_search` with `rule_set IN [CDR]` finds every custom rule.
-7. Whether a log's `event_type` in Log Search uses the rule's event-type names.
-8. Whether Log Search answers a statement it cannot parse with `400`.
-9. What `NOT` does with an event that lacks the key.
+2. Whether `POST /rules/update` takes `threshold` as an object, and clears it with `null`.
+3. Whether a sub-technique reads back nested under its parent.
+4. Whether an update with a stale `old_value` is refused.
+5. Whether a rule created through the API reads every log of its event type.
+6. Whether obsoleted rules are listed, and whether they count against the quota.
+7. Whether `POST /rules/_search` with `rule_set IN [CDR]` finds every custom rule.
+8. Whether a log's `event_type` in Log Search uses the rule's event-type names.
+9. Whether Log Search answers a statement it cannot parse with `400`.
+10. What `NOT` does with an event that lacks the key.
 
 ## Relationships
 
@@ -280,5 +281,5 @@ configurations:
 
 | Version | Date | Change |
 |---------|------|--------|
-| 1.0 | 2026-12-25 | Normative, maturity beta, with [RFC 0037](../../rfcs/0037-rapid7-siem-leql.md) accepted. Corrected against the sources at acceptance: a read is a `RuleResource` (`rule.condition.value`, technique objects), compared by LEQL tokens; the quota is in the listing's `metadata.cdr`, not `/rules/counts`, and is checked before restores and switch-ons too; `STOPPED`, `DEPRECATED`, `OBSOLETE` and `invalid` are told apart; a derived `INFO` on an investigation is refused rather than raised, and no severity derives `INFO` (the rule's default) rather than `MEDIUM`; the staging listing reads `CDR` rules only, fetches a missing description, and counts against a reported total; exclusions use `IIN` and a quote style that needs no escape; the tenant check scopes Log Search by event type; aps2 and me1 have no Log Search host; Verification and Not verified on a tenant. |
+| 1.0 | 2026-12-25 | Normative, maturity beta, with [RFC 0037](../../rfcs/0037-rapid7-siem-leql.md) accepted. Corrected against the sources at acceptance: a read is a `RuleResource` (`rule.condition.value`, technique objects), compared by LEQL tokens; the quota is in the listing's `metadata.cdr`, not `/rules/counts`, and is checked before restores and switch-ons too; `STOPPED`, `DEPRECATED`, `OBSOLETE` and `invalid` are told apart; a derived `INFO` on an investigation is refused rather than raised, and no severity derives `INFO` (the rule's default) rather than `MEDIUM`; the staging listing reads `CDR` rules only, fetches a missing description, and counts against a reported total; exclusions use `IIN` and a quote style that needs no escape; the tenant check scopes Log Search by event type; aps2 and me1 have no Log Search host; a threshold is compared by its four keys, a removed `threshold` or `recommendation` is cleared, the parent of a sent sub-technique is never removed, and techniques include the detection model's; Verification and Not verified on a tenant. |
 | 0.1 | 2026-12-24 | Draft with [RFC 0037](../../rfcs/0037-rapid7-siem-leql.md). |

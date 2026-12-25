@@ -84,6 +84,15 @@ class ReadTests(unittest.TestCase):
         self.assertTrue(same_query("from(event_type = x) where(a = 1)", 'from(event_type="x")where(a = 1)'))
         self.assertFalse(same_query("from(event_type = x) where(a = 1)", "from(event_type = x) where(a = 2)"))
 
+    def test_a_field_the_block_no_longer_sets_is_cleared(self) -> None:
+        complete = yaml.safe_load(_read(VALID / "rule-rapid7-complete-1.0.yaml"))
+        del complete["configurations"]["rapid7"]["threshold"]
+        del complete["configurations"]["rapid7"]["recommendation"]
+        remote = json.loads(_read(GOLDEN / "rule-rapid7-complete-1.0.remote.json"))
+        sets = {e["field"]: e["new_value"] for e in update_events(build_body(complete), remote) if e["type"] == "SET"}
+        self.assertEqual(sets["recommendation"], "")
+        self.assertIsNone(sets["threshold"])
+
     def test_a_condition_that_is_not_leql_is_unreadable(self) -> None:
         remote = json.loads(_read(GOLDEN / "rule-rapid7-complete-1.0.remote.json"))
         remote["rule"]["condition"] = {"type": "COMPOSITE", "legs": [], "timespan": "5m"}
@@ -105,7 +114,9 @@ class ReadTests(unittest.TestCase):
         for field in ("name", "description", "rule_action", "priority_level", "recommendation", "threshold"):
             self.assertEqual(state[field], body.get(field), field)
         self.assertTrue(same_query(state["match_value"], body["match_value"]))
-        self.assertEqual(sorted(state["techniques"]), sorted(body["techniques"]))
+        parents = {t.split(".", 1)[0] for t in body["techniques"]}
+        self.assertTrue(set(body["techniques"]) <= set(state["techniques"]))
+        self.assertTrue(set(state["techniques"]) - set(body["techniques"]) <= parents)
         state_resource = {"rule": {**remote["rule"], "name": state["name"], "description": state["description"],
                                    "rule_action": state["rule_action"], "priority_level": state["priority_level"],
                                    "recommendation": state["recommendation"], "threshold": state["threshold"],
