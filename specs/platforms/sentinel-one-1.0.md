@@ -105,7 +105,7 @@ The entry, the file, the dates and the codes are in [exclusions](../exclusions.m
 - **Mode:** inline.
 - **Target:** S1QL: `condition`'s single-event query, or every sub-query of a correlation: `(<query>` newline `) AND !((E1) OR (E2))`. The bracket is on its own line because S1QL has `//` comments.
 - **Operators:** all five. `is` compiles to `in:anycase`, since `=` and `in` compare with case; `contains`, `starts_with` and `ends_with` ignore case by default ([s1ql-1.0](../languages/s1ql-1.0.md)). `cidr` is `net_ipsubnet`, IPv4 only.
-- **Field types:** where SentinelOne's schema types a field as a number or a boolean, a string MUST be refused (`exclusion_operator_unsupported`), since the text operators do not read numbers and the entry would remove nothing: write `is: 443`, without quotes. `cidr` is refused on a field that is not text.
+- **Field types:** where SentinelOne's schema types a field as a number or a boolean, a string MUST be refused (`exclusion_operator_unsupported`), since `contains` does not read numbers and nothing documents that `in:anycase` converts a quoted one (**Unverified** on a tenant): write `is: 443`, without quotes. `cidr` is refused on a field that is not text.
 - **Missing fields:** each condition starts with `F = *`, which is false on an absent field ([s1ql-1.0](../languages/s1ql-1.0.md)). The entry is then false whatever the comparison itself answers on null, and the event stays.
 - **`raw`:** an expression that is removed (`src.process.name matches '^tmp[0-9]+'`). The bracket after one that ends in a `//` comment is on its own line.
 - **Limits:** a sub-query is held to its 8,192 characters with its exclusions; past them the entry fails with `exclusion_query`. No limit is documented for a single event's query.
