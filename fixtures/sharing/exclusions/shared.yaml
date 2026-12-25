@@ -1,0 +1,29 @@
+name: Remote service creation
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000301
+  schema: rule::1.0
+  version: 1
+  created: "2026-12-25"
+  modified: "2026-12-25"
+  tlp: green
+description: A service is created from the network.
+status: PRODUCTION
+severity: High
+configurations:
+  sentinel:
+    enabled: true
+    status: PRODUCTION
+    tenants: [contoso, fabrikam]
+    exclusions:
+      # Backups, on every tenant.
+      - name: backups
+        reason: The backup agent installs its service every night.
+        owner: detection-engineering
+        match:
+          - field: ServiceName
+            is: BackupAgent
+    query: SecurityEvent | where EventID == 4697
+  splunk:
+    enabled: true
+    status: PRODUCTION
+    search: index=wineventlog EventCode=4697

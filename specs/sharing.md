@@ -1,6 +1,6 @@
 ---
 spec: sharing
-version: "1.5"
+version: "1.6"
 schema_id: null
 status: normative
 supersedes: null
@@ -26,7 +26,7 @@ Sharing publishes Tide objects (threat, objective, rule) to external intelligenc
 - Scope filters and target selection that match nothing MUST fail with `scope_no_match`. A `--changed` run whose diff is empty, and a `--changed` run with no enabled block, MUST exit 0 instead.
 - Secrets MUST NOT appear in logs, reports, preview payloads, or share state. API keys, authorization header values, and values substituted from `${ENV_VAR}` MUST be replaced with a fixed redaction marker. URLs and organisation UUIDs are not credentials and MUST be emitted unredacted.
 - `opentide setup` and `opentide setup ci` MUST offer a sharing stage. The stage defaults off. When selected, it MUST run only on a push to the default branch, and its command MUST be `opentide share push --changed`. The generated pipeline MUST NOT run `opentide share` on a pull request or a merge request.
-- A shared rule MUST NOT carry a rule [exclusion](exclusions.md) that sets `tenants`: it is removed from every platform block before the object is rendered, hashed or compared. A rule exclusion without `tenants` is part of the detection and is shared, without its `ticket`. `exclusions.toml` is configuration and MUST NOT be read by sharing, nor its entries exported.
+- A shared rule MUST NOT carry a rule [exclusion](exclusions.md) that sets `tenants`: it is removed from every platform block before the object is rendered, hashed or compared. A rule exclusion without `tenants` is part of the detection and is shared, without its `ticket`. `exclusions.toml` is configuration: its entries MUST NOT be exported. [Exclusions in a shared rule](#exclusions-in-a-shared-rule) says how the text is edited.
 - Connectors without `pull` MUST NOT advertise import.
 
 ## Definition
@@ -150,6 +150,17 @@ Stdout SHOULD be a share report (human table by default; `--json` MAY be offered
 
 Every in-scope object MUST pass the default [validation](validation.md) checks before it is shared. An object that raises `error` is `failed` / `validation_error`. Warnings do not block.
 
+### Exclusions in a shared rule
+
+The shared document is the source file, edited. Everything the edit does not name stays byte for byte: key order, comments, line endings.
+
+- An entry with `tenants` goes with the comment lines directly above it, which usually say whose it was. A list left empty goes with its key.
+- `ticket` goes from each entry that stays.
+- A list in flow style (`exclusions: [{name: a}]`) MAY be written again, an empty one as `[]`.
+- The edited text MUST be read again before it is used, and MUST hold the source's values without those entries and tickets, and nothing else. A rule that cannot be edited so, such as one whose list another block repeats through a YAML anchor, is `failed` / `private_exclusions` and MUST NOT be sent.
+
+The source file on disk does not change. An object shared before this rule applied has another content hash, so the next push that selects it is an update.
+
 ### Setup
 
 Setup decides whether the pipeline contains the sharing stage. It does not publish.
@@ -263,6 +274,7 @@ Bundled `sharing.toml` ships with no enabled block. A block MUST set `max_tlp`. 
 ## Examples
 
 - Two MISP instances with different selections: [fixtures/sharing/valid/sharing.toml](../fixtures/sharing/valid/sharing.toml)
+- A rule with exclusions and its shared form: [source.yaml](../fixtures/sharing/exclusions/source.yaml), [shared.yaml](../fixtures/sharing/exclusions/shared.yaml)
 - Merge by `name`: [override.toml](../fixtures/sharing/valid/override.toml) applied to that file yields [merged.toml](../fixtures/sharing/valid/merged.toml)
 - The `[targets.<id>]` layout from RFC drafts, rejected: [fixtures/sharing/invalid/legacy-targets-table.toml](../fixtures/sharing/invalid/legacy-targets-table.toml)
 
@@ -270,6 +282,7 @@ Bundled `sharing.toml` ships with no enabled block. A block MUST set `max_tlp`. 
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.6 | 2026-12-25 | [Exclusions in a shared rule](#exclusions-in-a-shared-rule): how the text is edited, the comments above a removed entry, and `private_exclusions` for a rule that cannot be ([opentide#4466](https://github.com/opentidehq/opentide/issues/4466)). |
 | 1.4 | 2026-12-23 | `rule_statuses` on [`rule::2.0`](objects/rule-2.0.md): the enabled blocks of `rule.detection`, with no root `status` to fall back to ([RFC 0012](../rfcs/0012-rule-document-shape.md), [specifications#24](https://github.com/opentidehq/specifications/issues/24)). |
 | 1.5 | 2026-12-23 | Rule exclusions scoped to tenants are removed from a shared rule; `exclusions.toml` is never exported ([exclusions](exclusions.md) 1.0, [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md)). |
 | 1.3 | 2026-10-20 | Names the production deploy by its run strategy; opentide 0.17.0 removed `--plan`. |
