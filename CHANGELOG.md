@@ -10,6 +10,7 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 
 - Errata: which of Unicode's functions the letter case of a test, `lower`, `upper`, `trim` and the word tokenizers use, from version 17.0.0 of its tables. The text named them without saying so ([specs/mir.md](specs/mir.md#predicates), [opentidehq/opentide#5234](https://github.com/opentidehq/opentide/issues/5234)). Nobody has to act.
 - **Breaking** for a module written by hand: a date's `format` takes the letters of [a closed list](specs/mir.md#dates-in-a-format), `parse_time` reads what `format_time` writes, at full width (`%-d` for a day of one or two digits), and `charset` is `UTF-8`, `UTF-16LE`, `UTF-16BE` or `ISO-8859-1`. Errata, where the text was silent: what fails in a [coded text](specs/mir.md#coded-texts), the standards each digest follows, and which time a clock time is that a zone's clocks show twice or skip. Nobody who writes queries has to act; opentide writes these modules itself. Eight fixtures show it ([opentidehq/opentide#5234](https://github.com/opentidehq/opentide/issues/5234)).
+- Erratum: the `boundaries` of `date_diff` are those that the zone's clocks show, so clocks put back can make the count negative ([specs/mir.md](specs/mir.md#functions), [opentidehq/opentide#5234](https://github.com/opentidehq/opentide/issues/5234)). Nobody has to act.
 
 ## language-yara-l 1.2
 
