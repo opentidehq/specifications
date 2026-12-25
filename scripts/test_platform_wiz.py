@@ -25,12 +25,20 @@ SPEC = ROOT / "specs" / "platforms" / "wiz-1.0.md"
 RFC = ROOT / "rfcs" / "0038-wiz-defend-platform.md"
 GOLDEN = wiz.GOLDEN
 INVALID = GOLDEN / "invalid"
-SECTIONS = ["Summary", "Requirements", "Definition", "Relationships", "Defaults & overrides", "Examples", "History"]
+SECTIONS = ["Summary", "Requirements", "Definition", "Verification", "Relationships", "Defaults & overrides", "Examples", "History"]
 # Codes only a tenant's answers or the generated catalogue can raise: no static fixture shows them.
 DEPLOY_CODES = {
     "wiz_rule_adopted", "wiz_rule_duplicated", "wiz_rule_lookup_failed", "wiz_rule_recreated",
     "wiz_create_unconfirmed", "wiz_request_failed", "wiz_tenant_unauthorized", "wiz_rule_builtin",
+    "wiz_field_not_clearable", "wiz_filter_value_open",
 }
+# The fields Wiz's provider (1.28.19776) fills in each input, read from its code: nothing else is sent.
+PROVIDER_CREATE = {
+    "name", "description", "severity", "enabled", "generateFindings", "generateIssues", "securitySubCategories",
+    "projectId", "cloudProviders", "cloudEventRuleParams", "workloadRuntimeRuleParams", "fileIntegrityMonitoringRuleParams",
+}
+PROVIDER_PATCH = (PROVIDER_CREATE - {"projectId", "securitySubCategories"}) | {"securitySubCategory", "targetEventNames", "opaMatcher", "filters"}
+PROVIDER_PARAMS = {"cloudProviders", "targetEventNames", "opaMatcher", "filters"}
 
 
 def _text(path: Path) -> str:
@@ -75,7 +83,7 @@ class WizSpecTests(unittest.TestCase):
 
     def test_the_spec_has_pull_request_staging(self) -> None:
         staging = _section(_text(SPEC), "pull-request staging").lower()
-        for words in ("marker", "inflight id record", "retire-staging", "opentide_uuid"):
+        for words in ("marker", "inflight id record", "retire-staging", "opentide: <uuid>"):
             self.assertIn(words, staging)
 
 
@@ -106,21 +114,83 @@ class WizFixtureTests(unittest.TestCase):
             with self.subTest(name):
                 self.assertIn(json.loads(_text(GOLDEN / name)), shown)
 
-    def test_marker_is_on_every_write_and_the_lookup(self) -> None:
+    def test_marker_is_on_every_write(self) -> None:
         uuid = _rules()["rule-wiz-event-1.0.yaml"]["metadata"]["uuid"]
-        marker = {"key": wiz.MARKER, "value": uuid}
         for name in ("create", "preview", "update"):
             with self.subTest(name):
                 body = json.loads(_text(GOLDEN / f"rule-wiz-event-1.0.{name}.api.json"))["body"]["variables"]["input"]
-                tags = (body.get("patch") or body)["tags"]
-                self.assertEqual(tags[0], marker)
-        lookup = json.loads(_text(GOLDEN / "rule-wiz-event-1.0.lookup.api.json"))["body"]["variables"]
-        self.assertEqual(lookup["filterBy"], {"tags": {"equals": [marker]}})
+                self.assertTrue(wiz.has_marker((body.get("patch") or body)["description"], f"opentide: {uuid}"))
+        lookup = json.loads(_text(GOLDEN / "rule-wiz-event-1.0.lookup.api.json"))["body"]
+        self.assertNotIn("filterBy", lookup["variables"])
+        for field in ("builtin", "deletedAt", "description", "hasNextPage", "endCursor"):
+            self.assertIn(field, lookup["query"])
 
     def test_a_preview_raises_no_issue(self) -> None:
         body = json.loads(_text(GOLDEN / "rule-wiz-event-1.0.preview.api.json"))["body"]["variables"]["input"]
         self.assertFalse(body["generateIssues"])
-        self.assertIn({"key": "opentide_strategy", "value": "preview"}, body["tags"])
+
+    def test_requests_have_only_the_providers_fields(self) -> None:
+        for path in sorted(GOLDEN.glob("*.api.json")):
+            body = json.loads(_text(path))["body"]
+            given = body["variables"].get("input") or {}
+            with self.subTest(path.name):
+                self.assertIn(body["operationName"], ("createCloudEventRule", "updateCloudEventRule", "deleteCloudEventRule", "CloudEventRule", "CloudEventRulesTable"))
+                fields = set(given["patch"]) if "patch" in given else set(given) - {"id"}
+                self.assertLessEqual(fields, PROVIDER_PATCH if "patch" in given else PROVIDER_CREATE | {"id"})
+                params = (given.get("patch") or given).get("cloudEventRuleParams")
+                if params is not None:
+                    self.assertLessEqual(set(params), PROVIDER_PARAMS)
+                for never in ("tags", "origin", "origins", "releaseStage"):
+                    self.assertNotIn(never, json.dumps(given.get("patch") or given).replace('"origin": {', ""))
+
+
+class WizDecisionTests(unittest.TestCase):
+    """The reference functions the Verification section proves (V1 to V3, V4 is the fixtures' check)."""
+
+    UUID = "opentide: 00000000-0000-4000-8003-000000000380"
+
+    def _page(self, nodes: list[dict[str, Any]], more: bool) -> dict[str, Any]:
+        return {"nodes": nodes, "pageInfo": {"hasNextPage": more, "endCursor": "c"}}
+
+    def _node(self, i: str, text: str | None = None, builtin: bool = False, deleted: bool = False) -> dict[str, Any]:
+        return {"id": i, "builtin": builtin, "deletedAt": "2026-12-01T00:00:00Z" if deleted else None, "description": text}
+
+    def test_has_marker_is_the_last_line_only(self) -> None:
+        for text, want in (
+            (f"text\n\n{self.UUID}", True), (f"text\n\n{self.UUID}  \n\n", True), (self.UUID, True),
+            (f"{self.UUID}\nmore", False), (f"text {self.UUID}", False), (self.UUID.upper(), False),
+            (self.UUID + "0", False), ("", False), (None, False),
+        ):
+            with self.subTest(text):
+                self.assertEqual(wiz.has_marker(text, self.UUID), want)
+
+    def test_decide(self) -> None:
+        mine, other = self._node("a", f"x\n\n{self.UUID}"), self._node("b", "x")
+        cases = (
+            ([self._page([other], False)], ("create", [])),
+            ([self._page([other], True), self._page([mine], False)], ("adopt", ["a"])),
+            ([self._page([mine, self._node("c", self.UUID)], False)], ("duplicate", ["a", "c"])),
+            ([self._page([mine], True)], ("failed", [])),
+            ([self._page([other], False), self._page([mine], False)], ("failed", [])),
+            ([self._page([mine], True), self._page([mine], False)], ("failed", [])),
+            ([], ("failed", [])),
+            ([self._page([self._node("a", self.UUID, builtin=True)], False)], ("create", [])),
+            ([self._page([self._node("a", self.UUID, deleted=True)], False)], ("create", [])),
+        )
+        for pages, want in cases:
+            with self.subTest(want):
+                self.assertEqual(wiz.decide(pages, self.UUID), want)
+
+    def test_exclude_guards_an_absent_address(self) -> None:
+        out = wiz.exclude({"actor": {"MFA": {"equals": False}}}, [["10.0.0.0/8"]])
+        self.assertEqual(out["and"][1], {"or": [{"actor": {"IP": {"isSet": False}}}, {"actor": {"IPCIDR": {"isNotInRange": ["10.0.0.0/8"]}}}]})
+        self.assertEqual(wiz.filter_problems(out), [])
+
+    def test_catalogue_records_its_provider(self) -> None:
+        self.assertEqual(wiz.CATALOGUE["provider"], "wizsec/wiz 1.28.19776")
+        self.assertEqual(len(wiz.CATALOGUE["keys"]), 373)
+        self.assertEqual(len(wiz.CATALOGUE["enums"]["CloudEventOrigin"]), 79)
+        self.assertIn("AzureDevOps", wiz.CATALOGUE["enums"]["CloudProvider"])
 
 
 class WizInvalidTests(unittest.TestCase):

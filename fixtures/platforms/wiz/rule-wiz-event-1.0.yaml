@@ -26,9 +26,10 @@ configurations:
     kind: event
     severity: HIGH
     cloud_providers: [AWS]
-    origins: [AWS_CLOUDTRAIL]
     events: [ConsoleLogin]
     filters:
+      origin:
+        equals: [AWS_CLOUDTRAIL]
       actor:
         MFA:
           equals: false
@@ -39,5 +40,3 @@ configurations:
         equals: [Success]
     issues: true
     findings: true
-    tags:
-      team: identity
