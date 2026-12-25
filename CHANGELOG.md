@@ -4,7 +4,8 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 
 ## linting 1.8
 
-- Correction: the page of [`false_positives_empty`](lints/pages/false_positives_empty.toml) named `response.false_positives`, which rule 1.x does not have. The fields are the block's own, on Elastic and on HarfangLab's Sigma rules. A rule 1.x with neither block has nowhere to write its false alarms, so the lint says nothing about it. The measurement of [`query_copied`](lints/pages/query_copied.toml) is 32 groups in 4,977 rules: a pair whose thresholds differ no longer counts ([opentide#5137](https://github.com/opentidehq/opentide/issues/5137)). Nobody has to act.
+- `false_positives_empty` is removed before it ships, so nobody has to act. The bar for an `info` lint is that half of the findings read are worth acting on, and its findings had been counted and never read. On Elastic's rules, 1,247 of the 1,259 it reported name their false positives in the investigation guide. On Sigma's, 10 of 20 findings read were worth acting on. Without those guides, and without the rules that call a false positive unlikely, 27 of 57 were ([opentide#5137](https://github.com/opentidehq/opentide/issues/5137)).
+- The measurement of [`query_copied`](lints/pages/query_copied.toml) is 32 groups in 4,977 rules: a pair whose thresholds differ no longer counts.
 
 ## visibility 1.4
 
