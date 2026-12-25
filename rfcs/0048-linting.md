@@ -102,7 +102,7 @@ The pages in [lints/pages/](../lints/pages) define each: why, how it is found, t
 
 `join_drops_rows` was right in 15 of 35 findings as a text search, too few to ship. It then ran on lowered queries, and only where the left side can hold several rows per key and a later test reads a column of it that is not a key. That gives 28 findings on 3,928 queries, and 20 are real, so it ships as `info`. Eight of the 20 are one pattern by one author.
 
-`test_always_true` and `case_folded_compare` ran on every public corpus, lowered: 19,435 queries in 12 languages ([RFC 0044, Evidence](0044-evasion-lints.md#on-every-public-corpus)). The first run called 1,165 queries always true, because a lone wildcard is how CrowdStrike and Sigma ask that a field exists. That is now left alone, and the two findings that remain are real.
+`test_always_true` and `case_folded_compare` ran on every public corpus, lowered: 19,435 queries in 12 languages ([RFC 0044, Evidence](0044-evasion-lints.md#on-every-public-corpus-before-tuning)). The first run called 1,165 queries always true, because a lone wildcard is how CrowdStrike and Sigma ask that a field exists. That is now left alone, and the two findings that remain are real.
 
 **How they fit the lints that exist:**
 
@@ -116,9 +116,9 @@ The pages in [lints/pages/](../lints/pages) define each: why, how it is found, t
 
 - **One mistake, one finding.** Where two lints see the same mistake, the catalogue's `yields_to` says which one is silent. The platform's own code wins over a general one: `spl_dataset_not_declared` over `logsource_undeclared`.
 
-**A lint that cannot run says so.** Until a language lowers, `lint --json` lists its MIR lints under `skipped`, with the number of blocks. Silence is never shown as a pass.
+**A lint that cannot run says so.** For a query that does not lower, `lint --json` lists the MIR lints under `skipped`, with the number of blocks. Today that is every YARA rule, and the few queries the lowering refuses. Silence is never shown as a pass.
 
-**Built once.** Ten of the 15 read the MIR, so they work for a language as soon as it lowers. Four read the rule file or the syntax tree and need no MIR: `technique_removed`, `query_copied`, `false_positives_empty` and `name_unused`. `query_slow_measured` reads what a tenant reports.
+**Built once.** Ten of the 15 read the MIR, so they work in every language that lowers. Since opentide 1.6.0 that is all of them except YARA. Four read the rule file or the syntax tree and need no MIR: `technique_removed`, `query_copied`, `false_positives_empty` and `name_unused`. `query_slow_measured` reads what a tenant reports.
 
 ### 5. What is left out
 
@@ -293,13 +293,13 @@ The site gets a section "Lint rules": a list with filters for group, level and p
 1. The catalogue, the settings, the levels and allow comments, with the proofs of 6.1; `lint`, `validate`, the language server and MCP read one resolver. The unknown-table change of section 3.
 2. The lints that need no MIR, and RFC 0046's two.
 3. The documentation section, starting with the lints of today.
-4. On the MIR, as languages lower: reliability first, then the rest, with the proofs of 6.2. The three definitions a page needs from a language's profile come with its lowering: the operators that ignore case, how it asks that a field exists, and which columns hold one value.
+4. On the MIR: reliability first, then the rest, with the proofs of 6.2. A page needs three definitions from a language's profile, and this step adds the ones a profile lacks: the operators that ignore case, how it asks that a field exists, and which columns hold one value.
 
-Steps 1 to 3 wait for nothing else. Step 4 follows the crates `opentide-semantics` and `opentide-mir`.
+No step waits for anything else. The crates `opentide-semantics`, `opentide-mir` and `opentide-lower` that step 4 needs are in opentide 1.6.0.
 
 ## Drawbacks
 
-- Ninety-one codes, each with a level, is a lot to know. Groups and defaults are there so that most teams never open the file.
+- Ninety codes, each with a level, is a lot to know. Groups and defaults are there so that most teams never open the file.
 - A finding can be accepted with a poor reason. The reason is in the diff, where a reviewer sees it.
 - Proving the lints on the MIR costs more than writing them, and holds only as far as the lowering is right.
 

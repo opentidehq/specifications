@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## linting 1.4
+
+- Draft. `alternative_missing` goes from `warning` to `info`: on a larger sample, 47 of 65 findings were worth a change, and a warning needs 80%. [RFC 0044](rfcs/0044-evasion-lints.md) has the tuned lints and their results. A lint on the MIR is skipped for a query that does not lower, now that every language except YARA does.
+
 ## language-s1ql 1.6
 
 - Errata of the grammar. A method follows a field with an accessor in a rule body too (`resources[*].name.len() > 40`), as it does in a hunt; opentide 1.5 refuses it there, and that SentinelOne takes it is unverified ([opentidehq/opentide#5101](https://github.com/opentidehq/opentide/issues/5101)). After a word operator a `(` always opens a list of literals: a number may be negative, `null` is none, and no arithmetic or comparison operator follows the list ([specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md#grammar)).
