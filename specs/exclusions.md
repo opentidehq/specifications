@@ -1,6 +1,6 @@
 ---
 spec: exclusions
-version: "1.8"
+version: "1.9"
 schema_id: exclusions.policy::1.0
 status: normative
 supersedes: null
@@ -288,7 +288,7 @@ Every other `exclusion_*` error MUST also name the entry, the text at fault and 
 ### Applying at deploy
 
 - The plan, the dry run and `--json` give, per (rule, tenant), `exclusions: [{name, source, mode, status, expires, reason, owner}]`, sorted as composed. `source` is `rule` or `workspace`; `status` is `applied`, `expired` or `disabled`. A dry run shows the compiled query, or the body part, of each tenant where it differs from the base.
-- **Change selection.** A run that deploys the rules its change touched MUST also select every rule whose applicable entries, for a tenant of the run, differ between the two ends of the change because `exclusions.toml` changed, on those tenants. Without this, an edit to the file reaches no tenant. `max_changed_rules` counts them.
+- **Change selection.** A run that deploys the rules its change touched MUST also select every rule whose applicable entries, for a tenant of the run, differ between the two ends of the change because `exclusions.toml` changed, on those tenants. Without this, an edit to the file reaches no tenant. `max_changed_rules` counts them. A change of a Sysdig tenant's snapshot that gives a tuned rule another source [selects its tuning](platforms/sysdig-1.1.md#exclusions) the same way.
 - **Trust.** `deploy` reads `exclusions.toml` from the checkout it deploys, as it reads every configuration file: a pull request's own entry is therefore tried on staging. `backtest` and `validate query --live` in CI read the trusted configuration, and say `config_changed` ([backtest](backtest.md#layers-and-trust)).
 - `DISABLEMENT` compiles exclusions as any update does. `DELETION` compiles nothing.
 
@@ -380,12 +380,12 @@ All take `--json`. The MCP tools `list_exclusions` and `explain_exclusions` answ
 The editor checks what deploy will send, not only what the author wrote.
 
 - **One compiler, one configuration.** The server compiles with the compiler of `deploy`, over the merged configuration, open buffers first. It MUST NOT have a compiler of its own.
-- **Variants.** For each enabled block the server groups the tenants by their set of applicable entries and compiles one variant per distinct set. Each variant passes the offline check of the platform's language; for Elastic's filters, HarfangLab's Sigma document and Sysdig's exceptions, the check of that document.
+- **Variants.** For each enabled block the server groups the tenants by their set of applicable entries and compiles one variant per distinct set, and on Sysdig per distinct source of the rule a block tunes ([sysdig-1.1](platforms/sysdig-1.1.md#exclusions)). Each variant passes the offline check of the platform's language; for Elastic's filters, HarfangLab's Sigma document and Sysdig's exceptions, the check of that document.
 - **Findings land on the exclusion.** A fault that only a variant has is `exclusion_query`, on the entry that causes it, naming the variant's tenants: in a rule, on `match` or `raw`; for a workspace exclusion, on the block's query with related information at the entry. With several entries in the variant, the server tries them one by one to name the cause. A refused operator or field is reported on its condition.
 - **An entry that would add alerts.** `exclusion_adds_alerts` is on the entry's `match` or `raw`, with related information on the text of the rule that makes it unsafe, and a link to the code's page. For an `eql` rule the server SHOULD offer a quick fix on a rule entry without `tenants`: it writes `and not (…)`, compiled as deploy compiles it, into the first step that has to happen, and removes the entry. It offers no fix that it has not compiled and checked, and none that turns the finding off.
 - **Help before the error.** Where a new entry starts, completion for `field` MUST offer only fields the rule takes: the keys, on a rule that takes only those; the columns of the result where the filter lands after the query and they are known. On a rule that takes no entry, the hover of `exclusions` says so, and why.
 - **The file is checked against what it reaches.** In `exclusions.toml` the server reports each entry's codes, then compiles the variants of the blocks it targets and reports a failure on the entry, with related information naming the rule and tenant. Past 200 targeted rules it does so in the background.
-- **Invalidation.** A change to `exclusions.toml`, to a platform file's tenants, or to a rule's `flags`, `status`, `tenants` or uuid checks again the open rules and the open `exclusions.toml`.
+- **Invalidation.** A change to `exclusions.toml`, to a platform file's tenants, to a Sysdig tenant's [snapshot](platforms/sysdig-1.1.md#tenant-snapshot), or to a rule's `flags`, `status`, `tenants` or uuid checks again the open rules and the open `exclusions.toml`.
 - **Dates.** Applicability uses the current UTC date. An expired entry is in no variant and is reported `exclusion_expired` with the unnecessary tag.
 - **Seeing it.** The request `opentide/compiledExclusions` (`{uri, platform, tenant?}`) answers `{variants: [{tenants, exclusions: [{name, source, status, expires}], compiled}]}`.
 - **Parity.** The server and `opentide validate` MUST report the same codes on the same entries over [fixtures/exclusions/](../fixtures/exclusions/).
@@ -484,6 +484,7 @@ A rule and the file together: [fixtures/exclusions/cases/valid/rule-and-file.yam
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.9 | 2026-12-25 | [The language server](#the-language-server): on Sysdig, tenants whose snapshots give a tuned rule different sources are different variants, with [sysdig 1.41](platforms/sysdig-1.1.md#exclusions). |
 | 1.8 | 2026-12-25 | Correction: on KQL and ES|QL, an entry on a column the query removed is `exclusion_field`, also without a schema, because the platform fails the whole query on it; before, the text said the entry excluded nothing ([the compiled filter](#the-compiled-filter), [opentidehq/opentide#5016](https://github.com/opentidehq/opentide/issues/5016)). |
 | 1.7 | 2026-12-25 | On Exabeam, a `raw` that reads a context table is a negated group of its own, since a lookup takes no `OR` beside it ([opentidehq/opentide#4463](https://github.com/opentidehq/opentide/issues/4463)). |
 | 1.6 | 2026-12-25 | Sysdig compiles text and IP addresses ([opentidehq/opentide#4464](https://github.com/opentidehq/opentide/issues/4464)), with [sysdig 1.40](platforms/sysdig-1.1.md#exclusions); before, its text operators were unsupported. |

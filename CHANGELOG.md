@@ -6,6 +6,10 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 
 - Errata, where the text was silent: what each `unit` of the alert level is, and which rows its `trigger` counts. With `event`, the rows that the same events stand behind are one alert, and the `trigger` counts all rows of the run. Only the reference evaluator changes: no module does, and none becomes invalid. Two fixtures show it ([specs/mir.md](specs/mir.md#the-alert-level), [opentidehq/opentide#5064](https://github.com/opentidehq/opentide/issues/5064)).
 
+## exclusions 1.9, platform-sysdig 1.41
+
+- Exclusions on a tuning of a rule Sysdig manages compile with the event source the tenant's committed snapshot gives the rule, so `is`, `starts_with` and `ends_with` work there; before, such a tuning took `contains` alone. A `windows` rule, and a tenant without a snapshot, still take `contains` alone. A commit that changes the source in the snapshot deploys the tuning again, and deploy reads the rule on the tenant before it writes a `glob` exclusion. No released opentide compiles these exclusions, so nobody has to act ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#exclusions), [opentidehq/opentide#5070](https://github.com/opentidehq/opentide/issues/5070)).
+
 ## language-sigma 1.15
 
 - `and`, `or`, and `not` are reserved in a Sigma condition: a search identifier with one of these names cannot be named there, as opentide already reports. pySigma reads it ([specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md#condition-grammar)). One fixture. Nothing to do, unless a search is called `and`, `or`, or `not`: rename it.

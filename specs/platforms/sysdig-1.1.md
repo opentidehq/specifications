@@ -1,6 +1,6 @@
 ---
 spec: platform-sysdig
-version: "1.40"
+version: "1.41"
 schema_id: platform::sysdig::1.1
 status: normative
 supersedes: sysdig-1.0.md
@@ -117,8 +117,10 @@ The entry, the file, the dates and the codes are in [exclusions](../exclusions.m
   - a comparison on a list or on a byte buffer;
   - a letter with two cases outside a to z: Falco compares bytes, and `[éÉ]` also matches `è`;
   - `is` with a letter, `starts_with` and `ends_with` on a `windows` rule: `glob` there is the `PathMatchSpec` of Windows, which reads `[bB]` as four characters. `contains` is `icontains`, with the value in capitals and in quotes, so that no word of it is a list's name;
-  - the same on a [tuning](#tuning-an-existing-rule) of a rule that is not a Falco default rule, whose event source the block does not say and which may be `windows`. `contains` is `icontains` there too, written the same way;
+  - the same on a [tuning](#tuning-an-existing-rule) whose event source is not known (**Source of a tuning**, below), since it may be `windows`. `contains` is `icontains` there too, written the same way, and the message SHOULD say that `opentide sync sysdig` writes the tenant's rules;
   - an `icontains` value in which Falco would still replace the name of one of the block's or its own default lists ([Expansion](#expansion), step 2), which takes a list named in capitals. One that only the tenant knows is not seen.
+- **Source of a tuning:** the block's `source` when it has one. Else, for each tenant, the `source` its [snapshot](#tenant-snapshot) (`rules.json`) gives the rule that `append_to_rule` names, and where opentide has no field list of that source (`observation`, or one the [registry](#source-registry) lacks), it is not known. Else, with no snapshot of the tenant or one that lacks the rule, the source of the Falco default rule of that name. Else it is not known. An entry MUST be compiled with the source of the tenant it is sent to, so one entry can compile for one tenant and be refused for another. A snapshot that cannot be read counts as none. A compile for no tenant (a dry run without one) takes a source some tenant's snapshot gives, and not `windows` where they differ.
+- **A source that changes:** a run that deploys what its change touched MUST also deploy, on the tenant, each tuning with an applicable entry whose source there differs between the two ends of the change, as it does for [`exclusions.toml`](../exclusions.md#applying-at-deploy). Before it writes a tuning with a `glob` exclusion, deploy MUST read the rules of the name (`GET /api/secure/rules/groups?name=<name>`) and fail the rule (`exclusion_operator_unsupported`) when the tuned one is a `windows` rule: the snapshot is out of date, and the exclusion would exclude nothing.
 - **Fields:** a field that is not one of the rule's event source is `exclusion_field`. On a source whose fields Sysdig does not check, a field the catalogue lacks is a text.
 - **Quoting:** an `icontains` value and a text under `=` are in double quotes, with `\` and `"` escaped by `\`. A `glob` of the letters a to z in either case, digits and `_ - . / : * [ ] \` that does not start with `-` is written as it is. Any other is in the same quotes. Numbers, booleans, addresses, networks and names of events are bare.
 - **Evidence:** a capture replayed on Falco 0.45.2 and on 0.40.0 gave the forms of the table, with values that must match and values that must not. On 0.40.0 `fd.name` loses the bytes outside ASCII, so a value that has some excludes nothing there. Sysdig's own managed rules, read from its API on 2026-12-25, use `glob` (with bracket classes) and `icontains` in the exceptions of `syscall` rules, and `icontains` in those of `windows` rules; none uses `iglob`, which this section therefore does not. **Not proven:** no managed rule has a `glob` exception on an agentless source (`awscloudtrail`, `okta` and the others), and none was run on a Sysdig agent for this section. Sysdig checks a rule when it is created, so a comparison it does not take fails the deploy.
@@ -387,7 +389,7 @@ The snapshot is the source of the offline policy and name checks:
 | Rule name is free | not checked | `sysdig_rule_name_taken`, warning, when `rules.json` holds the name with an id that is neither in `tunings` nor the one bound in state (a tuning shares its base rule's name and is no clash) |
 | `append_to_rule` names a rule | Falco default rules only (`falco_unknown_rule`, warning, otherwise) | the snapshot's rules only (`falco_unknown_rule`, error, otherwise, naming each tenant whose snapshot lacks it) |
 
-Deploy never trusts the snapshot for a write: the [preflight](#preflight) reads the tenant.
+Deploy never trusts the snapshot for a write: the [preflight](#preflight) reads the tenant, also for the source of a rule whose [tuning has exclusions](#exclusions).
 
 ### Deploy
 
@@ -443,7 +445,9 @@ Before the first rule write on a tenant, deploy checks every policy of `tenants.
 
 Before a create, a recreate, or the create of a replacement, deploy also checks that the rule name is free: `GET /api/secure/rules/groups?name=<name>` holds no rule that is not a tuning and is not the rule bound in deployment state (`sysdig_rule_name_taken`). A tuning skips this check: it shares its base rule's name, which is no clash. The same call is the [lookup by name](#pull-request-staging) of a rule with no binding, and of the new rule of a replacement: a rule it finds there that deploy adopts or [takes back](../deployment-state.md#inflight-id-record) is no clash.
 
-A failed check (1 to 3, or the name check) fails the rule on that tenant before any write.
+Before it writes a tuning with a `glob` exclusion, deploy checks by the same call that the tuned rule is not a `windows` one (`exclusion_operator_unsupported`, [Exclusions](#exclusions)).
+
+A failed check (1 to 3, the name check, or the source of a tuned rule) fails the rule on that tenant before any write.
 
 #### Lifecycle
 
@@ -882,6 +886,7 @@ The 1.0 fixtures ([rule-sysdig-1.0.yaml](../../fixtures/valid/rule-sysdig-1.0.ya
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.41 | 2026-12-25 | [Exclusions](#exclusions): a tuning's entries compile with the event source the tenant's [snapshot](#tenant-snapshot) gives the rule, so every operator that source takes compiles on a rule Sysdig manages, deploy checks that source on the tenant before it writes, and a change of it selects the tuning ([opentidehq/opentide#5070](https://github.com/opentidehq/opentide/issues/5070)); before, only a Falco default rule's source was known, and the others took `contains` alone. |
 | 1.40 | 2026-12-25 | [Exclusions](#exclusions) ([opentidehq/opentide#4464](https://github.com/opentidehq/opentide/issues/4464)): text compiles, as a `glob` that spells each letter in both cases; before, every text operator was unsupported, as unproven. `is` on an IP address compiles. Numbers a field cannot hold, letters outside a to z and list names are refused, and so is what a `windows` rule cannot take. |
 | 1.39 | 2026-12-24 | Errata, with [deployment-state 1.58](../deployment-state.md). [Replacement](#replacement): while no shard binds the rule and production deploys it, a block with another name or kind than the record binding's rule is not deployed when another open change also lists that rule (`sysdig_rule_shared`) ([opentidehq/opentide#4943](https://github.com/opentidehq/opentide/issues/4943)); a rename back that retires the change's own rule leaves no record binding for merged changes when it retired the rule ([opentidehq/opentide#4942](https://github.com/opentidehq/opentide/issues/4942)). Schema id unchanged. |
 | 1.38 | 2026-12-24 | Errata, with [deployment-state 1.57](../deployment-state.md). [Reconcile](#reconcile) ([opentidehq/opentide#4855](https://github.com/opentidehq/opentide/issues/4855)): a pull or merge request run that takes the shard's rule back under its former name leaves the recorded policies the block does not name; before, it left none, so the rule went on running in a policy another open change had joined it to. [What is adopted](#pull-request-staging) ([opentidehq/opentide#4836](https://github.com/opentidehq/opentide/issues/4836)): a run that persists state takes the tuning its own rule's record says the binding `replaces`; before, it failed `sysdig_rule_name_taken` until the change that renamed the tuning merged. [Lifecycle](#lifecycle) ([opentidehq/opentide#4941](https://github.com/opentidehq/opentide/issues/4941)): such a run joins a rule it is about to replace to no policy; the binding of the new rule could not say where the old one was put. |
