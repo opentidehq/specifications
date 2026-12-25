@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## mir 1.0
+
+- Errata, found by running the fixtures on opentide's proved evaluator ([opentidehq/opentide#4516](https://github.com/opentidehq/opentide/issues/4516)). The engine picks which partition a [`session`](specs/mir.md#plans) counts first, and which of several equal alerts of one run [`dedup` or `suppression`](specs/mir.md#the-alert-level) lets through. The text did not say so, and the reference evaluator always took the order of the trace. No module changes.
+
 ## deployment-state 1.58, platform-sysdig 1.39
 
 - Erratum, [Inflight id record](specs/deployment-state.md#inflight-id-record) and [Sysdig replacement](specs/platforms/sysdig-1.1.md#replacement) ([opentidehq/opentide#4943](https://github.com/opentidehq/opentide/issues/4943)): while no shard binds a Sysdig rule that production deploys, a pull request's block with another name or kind than the rule the record binds waits (`sysdig_rule_shared`) when another open change also lists that rule. Closing one change could delete the other's copy.
