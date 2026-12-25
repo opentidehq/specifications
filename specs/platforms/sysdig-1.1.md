@@ -101,7 +101,7 @@ Falco compiles each exception into the condition, `(<condition>) and not (<excep
 The entry, the file, the dates and the codes are in [exclusions](../exclusions.md). This section is what the platform adds.
 
 - **Mode:** native.
-- **Target:** the rule's Falco `exceptions`: one per entry, after the block's, named `opentide_<name>` (`-` written `_`), with `fields`, `comps` and `values`. A list in `is` or `cidr` is one row per value, the cartesian product when an entry has several. A block's own exception MUST NOT start with `opentide_` (`exclusion_duplicate`). In a [tuning](#tuning-an-existing-rule) they are appended with the block's.
+- **Target:** the rule's Falco `exceptions`: one per entry, after the block's, named `opentide_<name>` (`-` written `_`), with `fields`, `comps` and `values`. A list in `is` or `cidr` is one row per value, the cartesian product when an entry has several. Beside an entry that applies, a block's own exception MUST NOT have a name that starts with `opentide_` (`exclusion_duplicate`, on `exceptions`). In a [tuning](#tuning-an-existing-rule) they are appended with the block's.
 - **Operators:** by the type of the field, in the table below. **Text without case:** Falco has no comparison for `is`, `starts_with` or `ends_with` that ignores case and that Sysdig shows in use, so each is a `glob` that spells every ASCII letter in both cases (`[bB][uU]`), with `*` after it, before it, or, for `contains`, on both sides. A `*`, a `?` or a `[` of the value is written in brackets (`[*]`), and a `\` twice. Such a pattern also never holds the name of a list, which Falco would replace inside quotes too ([Expansion](#expansion)).
 
 | Field type | Operators | Written as |
