@@ -56,6 +56,8 @@ WARNING_FORM = {
 ORACLE_LOADS_BUT_ERROR = {
     "sigma_duplicate_key.standard.sigma",
     "sigma_modifier_unsupported.harfanglab.sigma",
+    # pySigma reads a reserved word as the identifier it names where no operator fits.
+    "sigma_parse_error.harfanglab.sigma",
     # A log source and a field the tenant refuses.
     "sigma_unknown_logsource.harfanglab.sigma",
     "sigma_unknown_field.harfanglab.sigma",
@@ -128,7 +130,7 @@ def _diagnostic_rows() -> list[list[str]]:
 class SpecShapeTests(unittest.TestCase):
     def test_frontmatter(self) -> None:
         front = _read(SPEC).split("---", 2)[1]
-        for line in ("spec: language-sigma", 'version: "1.14"', "schema_id: null", "status: normative", "supersedes: null"):
+        for line in ("spec: language-sigma", 'version: "1.15"', "schema_id: null", "status: normative", "supersedes: null"):
             self.assertIn(f"\n{line}\n", front)
 
     def test_sections_in_order(self) -> None:
@@ -257,7 +259,7 @@ class OracleExceptionTests(unittest.TestCase):
         # The RFC counts the files at acceptance (1.6); today's are pinned, so that none is lost unseen.
         self.assertIn("11 valid and 27 invalid conformance files at acceptance", rfc)
         self.assertEqual(len(_fixtures("valid")), 11)
-        self.assertEqual(len(_fixtures("invalid")), 32)
+        self.assertEqual(len(_fixtures("invalid")), 33)
 
 
 class HarfangLabCatalogueTests(unittest.TestCase):
@@ -403,7 +405,7 @@ class HarfangLabCatalogueTests(unittest.TestCase):
 
 class IndexTests(unittest.TestCase):
     def test_spec_index_llms_site_and_rfcs(self) -> None:
-        self.assertIn("| Sigma language | 1.14 | — | normative | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |", _read(ROOT / "SPECS.md"))
+        self.assertIn("| Sigma language | 1.15 | — | normative | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |", _read(ROOT / "SPECS.md"))
         self.assertIn("| HarfangLab platform | 1.47 |", _read(ROOT / "SPECS.md"))
         self.assertIn("specs/languages/sigma-1.0.md", _read(ROOT / "llms.txt"))
         self.assertIn("specs/languages/sigma-1.0", json.loads(_read(ROOT / "site" / "meta.json"))["pages"])

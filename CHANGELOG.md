@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## language-sigma 1.15
+
+- `and`, `or`, and `not` are reserved in a Sigma condition: a search identifier with one of these names cannot be named there, as opentide already reports. pySigma reads it ([specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md#condition-grammar)). One fixture. Nothing to do, unless a search is called `not`: rename it.
+
 ## sharing 1.6, sharing-misp 1.1, exclusions 1.4
 
 - Sharing says how a rule's exclusions are taken out of its text: an entry with `tenants` goes with the comments above it, a `ticket` goes, the rest stays byte for byte, and a rule that cannot be edited so is `failed` / `private_exclusions` ([specs/sharing.md](specs/sharing.md#exclusions-in-a-shared-rule)). The MISP page said the source document is sent verbatim; it is the shared document ([specs/sharing/misp-1.0.md](specs/sharing/misp-1.0.md)). To replace events sent before, run `opentide share push` once without `--changed`.
