@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## language-s1ql 1.7
+
+- Corrections of the grammar of a hunt's pipeline ([language-s1ql](specs/languages/s1ql-1.0.md), [opentide#5196](https://github.com/opentidehq/opentide/issues/5196)): `parse … from` takes arithmetic, a `lookup` names columns, `by` right after `group` is the clause word, and the body of an unknown command respects parentheses, not square brackets. The engine already read these so. A subquery may start with a literal (`a in (5 > 3 | group 1 by a)`), which opentide 1.5 refused. The forms the engine reads leniently are listed. Nobody has to act.
+
 ## platform-wiz 1.0 (beta)
 
 - Normative, maturity beta: [RFC 0038](rfcs/0038-wiz-defend-platform.md) is accepted, for opentide 1.7.0. The spec gains its drift read-back (`cloudEventRule(id)`; `null` or `deletedAt` is `missing`) and caps the staging listing at 1000 pages. The shared tables (platforms, rule, deployment state, exclusions, validation, drift) gain their `wiz` rows in the spec update that ships the build, as for Rapid7.
