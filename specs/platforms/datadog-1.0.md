@@ -1,6 +1,6 @@
 ---
 spec: platform-datadog
-version: "1.11"
+version: "1.12"
 schema_id: platform::datadog::1.0
 status: normative
 supersedes: null
@@ -287,7 +287,7 @@ The entry, the file, the dates and the codes are in [exclusions](../exclusions.m
 
 - **Mode:** inline.
 - **Target:** every `queries[].query`: `(<query>) -((E1) OR (E2))`.
-- **Operators:** `cidr` on an `@` attribute (IPv4 and IPv6), `is` with numbers and booleans, and the string operators for a value that has no letter (`"123456789012"`, `10.20.`). A value with a letter is `exclusion_operator_unsupported`: Datadog documents attribute search as case-sensitive ([search syntax](https://docs.datadoghq.com/logs/explorer/search_syntax/)) and has no flag. Tags are not documented either way and are refused the same.
+- **Operators:** `cidr` on an `@` attribute (IPv4 and IPv6), `is` with numbers and booleans (a negative number is escaped, `@f:\-1`, since a leading `-` negates a term; [datadog 1.0](../languages/datadog-1.0.md)), and the string operators for a value that has no letter (`"123456789012"`, `10.20.`). A value with a letter is `exclusion_operator_unsupported`: Datadog documents attribute search as case-sensitive ([search syntax](https://docs.datadoghq.com/logs/explorer/search_syntax/)) and has no flag. Tags are not documented either way and are refused the same.
 - **Consequence:** most user, host and process names cannot be excluded with `match` here. `raw` does it, with the case written by its author (`@usr.name:svc_scanner`), in the rule.
 - **Missing fields:** an event without the attribute does not match the term, so the negation keeps it.
 - **Not used:** Datadog's own suppressions, a separate object with its own expiry: two mechanisms would need two behaviours for one entry.
@@ -772,6 +772,7 @@ Invalid fixtures, one per constraint code: [rule-datadog-method-hardcoded.yaml](
 | 1.9 | 2026-12-24 | Erratum, [the update body](#deploy) ([opentidehq/opentide#4778](https://github.com/opentidehq/opentide/issues/4778)): `calculatedFields: []` is sent for every rule without `calculated_fields`, not only for one without a schedule. A `PUT` keeps what it leaves out, so the removed fields stayed on the tenant and every deploy found the same difference. No golden changes. Schema id unchanged. |
 | 1.10 | 2026-12-24 | Erratum, the listing's end ([opentidehq/opentide#4792](https://github.com/opentidehq/opentide/issues/4792)): distinct rules against the largest total a page gave, as [deployment-state](../deployment-state.md#pull-request-staging) 1.52 says for every platform. A listed rule that does not read, with no `id` or with `tags` that are not a list, fails the lookup. |
 | 1.11 | 2026-12-24 | [Leaving `third_party`](#leaving-third_party) ([opentidehq/opentide#4835](https://github.com/opentidehq/opentide/issues/4835)): an update that changes the method of a stored third-party rule still sends no `thirdPartyCases`, and deploy warns `datadog_third_party_cases_kept` when the rule Datadog answers holds the old ones, or when Datadog refuses the update with a `400`. Unverified: which of these Datadog does. No request changes. Schema id unchanged. |
+| 1.12 | 2026-12-25 | [Exclusions](#exclusions): a negative number is escaped, `@f:\-1`; written bare it negated the term ([opentidehq/opentide#5016](https://github.com/opentidehq/opentide/issues/5016)). |
 | 1.5 | 2026-12-17 | `DELETION` and `DISABLEMENT`: a `404` to the `GET`, the `PUT` or the `DELETE` is the rule gone only when the organisation's custom rules, listed after it (every page, at most 1000), lack its id, as the [drift read-back](#drift-read-back) confirms a `404`; a list that holds the id or fails fails the rule (`datadog_request_failed`) and keeps the binding. A resent `DELETE`'s `404` is a delete on the same confirmation. `isDeleted: true` is gone as read ([opentide#3849](https://github.com/opentidehq/opentide/issues/3849)). Schema id unchanged. |
 | 1.4 | 2026-12-13 | Drift read-back: the endpoint and headers, the not-found signal (a `404` falls back to the organisation's rule list, 100 per page, at most 1000 pages, read once per tenant per run; absent from the complete list is `missing`, in sync under a disablement or a deletion; present despite the `404`, or a failed or over-cap list, is `not_reached`; opentide#3630), the other statuses, `unchanged_check` as the verdict, `isEnabled` alone under a disablement, and the deletion expectation ([drift](../drift.md) 1.4). Unverified: that the list is complete for every custom rule, how `isDefault: true` reads, that `isDeleted` is answered. Fixtures synthetic. Schema id unchanged. |
 | 1.3 | 2026-12-13 | Unchanged rules: what is left to the tenant is stated as a rule (top-level keys outside the compared list, and keys inside a compared object the body does not send), as [drift](../drift.md) 1.3 requires; no behaviour change. Schema id unchanged. |

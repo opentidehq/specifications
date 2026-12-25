@@ -1,6 +1,6 @@
 ---
 spec: exclusions
-version: "1.7"
+version: "1.8"
 schema_id: exclusions.policy::1.0
 status: normative
 supersedes: null
@@ -86,7 +86,7 @@ A condition is a `field` and exactly one operator.
 | `ends_with` | string | ends with the value |
 | `cidr` | an IPv4 or IPv6 network, or a non-empty list of them | is an address in one of the networks |
 
-- `field` is a field name of the platform's language (`DeviceName`, `src_ip`, `@usr.name`, `$e.principal.hostname`). Text that is not one is `exclusion_field`.
+- `field` is a field name of the platform's language (`DeviceName`, `src_ip`, `@usr.name`, `$e.principal.hostname`). Text that is not one is `exclusion_field`, and so is a column the query no longer returns where the language fails on it ([the compiled filter](#the-compiled-filter)).
 - A string value is literal: `*`, `?` and `\` have no meaning. It is not empty and holds no control character. An empty string would match everything.
 - A network has no host bits set (`10.20.0.0/24`, not `10.20.0.7/24`) and is never `/0`, which would match everything.
 
@@ -216,7 +216,10 @@ Sysdig has no compiled text: each entry is a Falco exception. Text compares thro
 
 The platform spec gives the reason for each choice and its source. The exact text, per operator, list, conjunction, disjunction and escape, is the goldens under [fixtures/exclusions/compiled/](../fixtures/exclusions/compiled/): an implementation MUST reproduce them.
 
-On a pipeline language (KQL, SPL, CQL, ES|QL) the filter acts on the rows the query returns: a field the query aggregated or projected away cannot be excluded on. Where the query runs offline checks with a schema, that is `exclusion_query` or `exclusion_field_unknown`; elsewhere the entry excludes nothing.
+On a pipeline language (KQL, SPL, CQL, ES|QL) the filter acts on the rows the query returns: a field the query aggregated or projected away cannot be excluded on.
+
+- **KQL and ES|QL** fail the whole query on a column it does not have, so the deployed rule would stop running. An entry on a column that an operator of the query removed (KQL `summarize`, `project`, `project-away`, `project-keep`, `project-rename`, `distinct`, `count`; ES|QL `STATS`, `KEEP`, `DROP`, `RENAME`) is `exclusion_field`, with or without a schema, and its message names the operator. So is a `raw` stage that reads one, where the implementation can tell. The check MUST NOT refuse a column the query still has: where the query may write the name again and the implementation cannot be sure (a `join`, a `union`, an `evaluate`, a later `extend`), it leaves the entry to the offline checks.
+- **SPL and CQL** read a missing field as absent, so the entry excludes nothing. Where the query runs offline checks with a schema, that is `exclusion_query` or `exclusion_field_unknown`.
 
 ### What an exclusion reaches
 
@@ -481,6 +484,7 @@ A rule and the file together: [fixtures/exclusions/cases/valid/rule-and-file.yam
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.8 | 2026-12-25 | Correction: on KQL and ES|QL, an entry on a column the query removed is `exclusion_field`, also without a schema, because the platform fails the whole query on it; before, the text said the entry excluded nothing ([the compiled filter](#the-compiled-filter), [opentidehq/opentide#5016](https://github.com/opentidehq/opentide/issues/5016)). |
 | 1.7 | 2026-12-25 | On Exabeam, a `raw` that reads a context table is a negated group of its own, since a lookup takes no `OR` beside it ([opentidehq/opentide#4463](https://github.com/opentidehq/opentide/issues/4463)). |
 | 1.6 | 2026-12-25 | Sysdig compiles text and IP addresses ([opentidehq/opentide#4464](https://github.com/opentidehq/opentide/issues/4464)), with [sysdig 1.40](platforms/sysdig-1.1.md#exclusions); before, its text operators were unsupported. |
 | 1.5 | 2026-12-25 | [The hygiene job](#the-hygiene-job) lists the exclusions that removed nothing (`--unused`), as [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md) asked for ([opentide#4467](https://github.com/opentidehq/opentide/issues/4467)). Off unless asked for. |

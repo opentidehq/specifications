@@ -24,6 +24,13 @@ cases:
     - field: '@http.status_code'
       is: 443
   compiled: (source:cloudtrail @evt.name:ConsoleLogin) -((@http.status_code:443))
+- name: is-negative-number
+  exclusions:
+  - name: killed-by-signal
+    match:
+    - field: '@process.exit_code'
+      is: -1
+  compiled: (source:cloudtrail @evt.name:ConsoleLogin) -((@process.exit_code:\-1))
 - name: contains
   exclusions:
   - name: qualys-agent
