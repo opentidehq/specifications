@@ -4,6 +4,7 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 
 ## mir 1.0
 
+- Erratum: the box that stands for a [regular expression that is not read](specs/mir.md#regular-expressions) is named for its part (`regex`, `capture` or `replace`) and has the part's options as named arguments, so that parts which differ in one are different boxes ([opentidehq/opentide#5372](https://github.com/opentidehq/opentide/issues/5372)). Nobody has to act.
 - Erratum, where the text was silent: `from` and `to` of an alert level's `active` are times of day, `HH:MM` from `00:00` to `23:59`, and the schema refuses any other text ([opentidehq/opentide#5066](https://github.com/opentidehq/opentide/issues/5066)). No lowering writes another one, so nobody has to act.
 
 ## platform-rapid7 1.0, language-leql 1.0
