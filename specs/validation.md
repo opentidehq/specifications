@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.60"
+version: "1.61"
 schema_id: null
 status: normative
 supersedes: null
@@ -188,7 +188,7 @@ Validation MUST check every rule's `exclusions` and `.opentide/configurations/ex
 | `exclusion_let` | error | A `let` bound twice to different values, declared by the query, or not a scalar |
 | `exclusion_query` | error | The compiled query, or body part, fails the platform's offline check, and the base does not |
 | `exclusion_missing_expiry` | error | No `expires` on a rule exclusion with `tenants`, or on an entry of the file |
-| `exclusion_lifetime` | error | An `expires` added or changed beyond `max_lifetime`; a warning when there is no base to compare with |
+| `exclusion_lifetime` | error | An entry added or changed whose `expires` is beyond `max_lifetime` ([exclusions](exclusions.md#expiry)); a warning when there is no base to compare with |
 | `exclusion_field_unknown` | warning | A field the platform's catalogue does not have. A warning on every platform: tenants add fields. Where the language's own check makes it an error (Falco), that is `exclusion_query` |
 | `exclusion_unused` | warning | An entry of the file that targets no block |
 | `exclusion_expiring` | warning | `expires` is within `warn_before` |
@@ -563,6 +563,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.61 | 2026-12-25 | `exclusion_lifetime` checks an entry added or changed, in any part, not only its `expires` ([opentidehq/opentide#5015](https://github.com/opentidehq/opentide/issues/5015)). |
 | 1.60 | 2026-12-24 | The advisory `harfanglab_unknown_setting` ([harfanglab-1.0](platforms/harfanglab-1.0.md#advisories) 1.46, [opentidehq/opentide#4824](https://github.com/opentidehq/opentide/issues/4824)). |
 | 1.59 | 2026-12-24 | `harfanglab` joins the `--live` allowlist for its Sigma rules ([harfanglab-1.0](platforms/harfanglab-1.0.md#tenant-check-of-a-sigma-rule) 1.45, [opentidehq/opentide#4608](https://github.com/opentidehq/opentide/issues/4608)). |
 | 1.58 | 2026-12-24 | Splunk 1.15 ([splunk-1.0](platforms/splunk-1.0.md#frequencies)): the constraint code `splunk_frequency`, which the fixture checker applies, and the advisories `splunk_frequency_uneven` and `splunk_real_time_bounds` ([opentidehq/opentide#4689](https://github.com/opentidehq/opentide/issues/4689), [opentidehq/opentide#4701](https://github.com/opentidehq/opentide/issues/4701)). |
