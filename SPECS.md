@@ -37,7 +37,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Backtesting and alert budgets | 1.17 | `backtest.policy::1.0` | normative | [specs/backtest.md](specs/backtest.md) |
 | Exclusions | 1.10 | `exclusions.policy::1.0` | normative | [specs/exclusions.md](specs/exclusions.md) |
 | Applied exclusions state | 1.0 | `exclusions.state::1.0` | normative | [specs/exclusions.md](specs/exclusions.md#the-record) |
-| Linting | 1.3 | `lint.policy::1.0` | draft | [specs/linting.md](specs/linting.md) |
+| Linting | 1.4 | `lint.policy::1.0` | draft | [specs/linting.md](specs/linting.md) |
 | Detection MIR | 1.0 | `mir::1.0` | normative | [specs/mir.md](specs/mir.md) |
 | Query contracts | 1.0 | — | normative | [specs/contracts.md](specs/contracts.md) |
 | Metaschema keywords | 1.7 | — | normative | [specs/metaschema-keywords.md](specs/metaschema-keywords.md) |

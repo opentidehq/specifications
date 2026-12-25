@@ -17,8 +17,8 @@ framework](https://github.com/Adversarial-Detection-Engineering/Adversarial-Dete
 (ADE) sorts the ways into 17 classes. This RFC goes through all of them and says, for each, what opentide
 reports, how it finds it, and at which level.
 
-- **Each lint is written once, over the detection MIR.** No language has its own copy. A language gets the
-  lints when its queries lower.
+- **Each lint is written once, over the detection MIR.** No language has its own copy. The MIR is accepted and
+  built ([RFC 0045](0045-detection-mir.md), in opentide 1.6.0), and all of opentide's query languages except YARA lower to it.
 - **The level says how sure we are.** `error`: the rule cannot work. `warning`: the gap was real in most
   findings we read, and there is something to change. `info`: a question the query cannot answer, for the
   author or their coding agent to think through. It was worth asking in at least half of the findings we
@@ -36,7 +36,7 @@ reports, how it finds it, and at which level.
 |---|---|---|---|
 | 1-01 | Substring manipulation | `command_text_exact_spacing` | info |
 | 1-02 | Normalization asymmetry | `join_keys_cleaned_differently` | info |
-| 2-01 | Other method or program | `alternative_missing`, `alternative_to_review` | warning |
+| 2-01 | Other method or program | `alternative_missing`, `alternative_to_review` | info |
 | 2-02 | Other version | `alternative_to_review` | info |
 | 2-03 | Other location | `alternative_to_review` | info |
 | 2-04 | Other file type | `alternative_to_review` | info |
@@ -52,7 +52,7 @@ reports, how it finds it, and at which level.
 | 4-03 | Incorrect expression | `query_never_matches`, `one_event_needs_two_programs` | error |
 | 4-04 | Field mismapping and semantics | `kql_unknown_column`, `sigma_unknown_field`, both in opentide today | warning |
 
-A companion page shows every class with its MIR and 93 examples: [Evasion lints for detection
+A companion page shows every class with its MIR and 108 examples: [Evasion lints for detection
 rules](https://claude.ai/artifact/JBzEcf14cbZGPpPmspH5MJ).
 
 ## Motivation
@@ -79,21 +79,23 @@ The lints ran, as a prototype over the MIR, on every public corpus we have: 19,4
 They come from Elastic, Sigma, Splunk, Microsoft Sentinel, CrowdStrike, Google SecOps, Falco, Datadog and five
 smaller collections. Random samples of the findings were read for each language ([Evidence](#evidence)).
 
-| Warning | Read, in all rounds | Worth changing |
-|---|---|---|
-| `threshold_in_fixed_bins` | 105 | 96 (91%) |
-| `exclusion_attacker_controlled` | 241 | 201 (83%) |
-| `alternative_missing`: `powershell.exe` without `pwsh.exe` | 95 | 76 (80%) |
+| Warning | Public queries it reports | Read last | Worth changing |
+|---|---|---|---|
+| `threshold_in_fixed_bins` | 326 | 47 | 43 (91%) |
+| `exclusion_attacker_controlled` | 667 | 125 | 105 (84%) |
 
-Warnings touch 11% of Elastic's rules, 9% of Splunk's, 7% of Sigma's and 5% of the KQL queries. Another
-3% to 7% get only a note. A pull request checks only the rules it changes, so an author sees one or two at a time.
+Warnings touch 12% of Elastic's rules, 8% of Splunk's, 7% of Sigma's and 5% of the KQL queries. A pull request
+checks only the rules it changes, so an author sees one or two at a time.
+
+`alternative_missing`, a rule that lists `powershell.exe` without `pwsh.exe`, is a note. It was worth changing in 47
+of the last 65, or 72%, and a warning needs 80%.
 
 `query_never_matches`, the one error, found six rules that can never alert, all in Google's archive of
 deprecated rules. One of them, for renamed copies of PowerShell, asks that one field is `Windows PowerShell` and
 also `Microsoft Corporation`. It raised no false alarm.
 
-The notes ask a question that was worth asking in about two thirds or more of the findings we read, except
-`limit_not_written`, where it was half.
+The other notes were worth asking in 73% to 86% of the findings we read last, except the looser lists of
+alternatives and `limit_not_written`, where it was about half.
 
 Five ideas for a note were worth it in 20% to 38% of the findings. They are not built.
 
@@ -118,7 +120,8 @@ say:
 No class was found that needs the syntax tree. The MIR keeps the span of each part, so a finding still
 points at the words the author wrote.
 
-The cost is time. Until a language lowers, it has none of these lints.
+The cost was time: no lint could be built before the MIR was. It is built now, for every language of the table in
+[Evidence](#evidence).
 
 ## Detailed design
 
@@ -195,8 +198,13 @@ of every question about text.
 command line in its lineage. A test that such a piece equals or ends in a value says nothing about what else the
 attacker may write, so it is not a test on attacker text. A `contains` or `word` test on it still is.
 
-A `box` or an `open` value gives no finding by itself, and a lint whose answer depends on one stays silent.
-A partly lowered query can therefore miss findings and never invents one.
+A `box` gives no finding by itself, and a lint whose answer depends on one stays silent. A partly lowered query can
+therefore miss findings and never invents one.
+
+**An `open` condition is read every way.** The MIR writes one when the query's meaning hangs on something nobody gave,
+such as whether an Elastic index keeps `user_agent.original` whole or cuts it into words. A lint MUST
+count what every candidate can give, so a finding holds whichever one is true. Staying silent on every open condition would miss
+*AWS EC2 Encryption Disabled* itself: 600 of Elastic's Kibana KQL rules hold one.
 
 One exclusion in three languages gives the same test, up to `case` and `missing`:
 
@@ -244,7 +252,11 @@ rule about dumping LSASS. So a set has two columns and a relation.
 | `job` | different programs or calls for one job | at least two members and half of `core`, and at least 60% of the values in that condition belong to the set. Two names of one program count as one |
 
 - A set applies only to the operating system or log it names.
-- A set marked `warning` gives `alternative_missing`. Every other set gives `alternative_to_review`.
+- The PowerShell set gives `alternative_missing`, so that a team can raise it alone. Every other set gives
+  `alternative_to_review`.
+- The names of the program that starts and of its parent are compared apart. A list of parents gives `alternative_to_review` when it
+  holds `powershell.exe` and another name, but not `pwsh.exe`, and no test fixes the parent's command.
+- A name behind a longer fixed path, such as `TeamCity\jre\bin\java.exe`, is one product's own copy, and causes no finding.
 - A condition on the original file name that covers a member counts as naming it.
 - A set with `level = "lookup"` never gives a finding. An agent or the editor can ask for it, for example
   "which other shells does this system have?". 23 sets are of this kind.
@@ -307,7 +319,9 @@ second space breaks the match and the command still runs.
 1. Find a text test on a raw command line that every alert has to pass.
 2. Look for a space between two other characters in its value. A space inside quotes, a folder, a registry key
    or a fixed name such as `Remote Desktop Users` is part of the name, and is left out.
-3. Stay silent when the same rule also tests the split arguments, or when the platform rebuilds the text
+3. Stay silent when the text holds three spaces or more. It is then a whole command copied from one report.
+4. Stay silent on `-k` with the name of a service group, and on `accepteula`: Windows and the tools write those themselves.
+5. Stay silent when the same rule also tests the split arguments, or when the platform rebuilds the text
    from them, as Linux agents do.
 
 **Reports:** Suspicious Child Process via Azure VM CustomScript Extension (EQL).
@@ -315,7 +329,7 @@ second space breaks the match and the command still runs.
 Execution Attempt (EQL); Suspicious PowerShell Download (DLE-2026-00002) (Sigma).
 
 **Limits.** It does not see string building, carets or encodings: every script-text rule would get the same
-note. It speaks about 61 of Sigma's 3,779 rules and 13 of Splunk's. 40 of the 56 findings read were worth it.
+note. It speaks about 66 public queries, most of them Sigma's. 24 of the last 30 findings read were worth it.
 The proofs of RFC 0040 can show one exact command that slips past, and that is a better finding than a
 guess.
 
@@ -338,9 +352,9 @@ The same mistake in ES|QL (ES|QL).
 ships today: it lowers the address of an email link, joins it with a threat indicator that keeps its capitals,
 and so misses that indicator. Before step 4 it also reported two file hashes.
 
-#### ADE2-01 Other method or program: warning
+#### ADE2-01 Other method or program: info
 
-The rule names one tool, and another tool does the same job. We warn when a rule lists powershell.exe and
+The rule names one tool, and another tool does the same job. We ask when a rule lists powershell.exe and
 never pwsh.exe, because the two are the same shell. For looser pairs, such as wscript and cscript or curl
 and wget, we only ask.
 
@@ -350,15 +364,17 @@ and wget, we only ask.
 2. Compare them with the program lists. One name is enough for twins such as powershell.exe and pwsh.exe.
 3. For tools that only share a job, ask when the rule already lists two or more of them and most of its list
    is about that job. One name alone says nothing about what the author wants covered.
+4. Stay silent when the rule is limited to machines the author typed in, or that another query found. It is then a
+   hunt on known machines.
 
 **Reports:** Windows Script Executing PowerShell (EQL); Symbolic Link to Shadow Copy Created (EQL);
 Suspicious Explorer Child Process (EQL); Suspicious Microsoft HTML Application Child Process (EQL).
 **Stays silent:** Docker Socket Enumeration (EQL); Csc.EXE Execution Form Potentially Suspicious Parent
 (Sigma).
 
-**Limits.** PowerShell was right in 76 of 95 findings, the other sets in 130 of 193, so only the first is a
-warning. It is weakest on a rule that describes one known malware campaign: that malware runs what it runs, and
-a wider list adds nothing. 8 of 13 were right on Sigma, which has many such rules. It only knows the names in its lists. Deleting shadow copies through COM instead of vssadmin leaves
+**Limits.** PowerShell was worth changing in 47 of the last 65 findings, below the 80% a warning needs, and the other sets in 16 of 31.
+Both are weakest on a rule that describes one known malware campaign or exploit: that malware runs what it runs, and
+a wider list adds nothing. The MIR cannot see that, so the author answers with an allow comment. It only knows the names in its lists. Deleting shadow copies through COM instead of vssadmin leaves
 no process at all, and no lint on the query can tell you that.
 
 #### ADE2-02 Other version: info
@@ -421,14 +437,16 @@ something a rename doesn't change, such as the original file name on Windows.
    nothing for an attacker.
 3. Stay silent when the rule also requires a particular parent. The program's name is then one half of the
    pattern, and renaming the child is not the easy way out.
-4. Look up which steadier field this log source has, and name it.
+4. Stay silent when the name is part of a full path from the drive on, and when the rule is limited to given machines. In
+   Defender, `InitiatingProcessFileName` in `DeviceProcessEvents` is the parent, and only that table records a start.
+5. Look up which steadier field this log source has, and name it.
 
 **Reports:** Disable Windows Firewall Rules via Netsh (EQL); Enumerating Domain Trusts via NLTEST.EXE (EQL);
 Account Discovery Command via SYSTEM Account (EQL).
 **Stays silent:** ETW Trace Evasion Activity (Sigma); Unusual Print Spooler Child Process (EQL); Potential
 data transfer with cat (DLE-2026-00011) (EQL).
 
-**Limits.** It speaks about 39 Elastic rules, 116 of Sigma's and 109 of Splunk's. 88 of the 121 findings we read
+**Limits.** It speaks about 305 public queries, most of them Sigma's and Splunk's. 43 of the last 59 findings we read
 were worth it. On Linux there is no original name to suggest, so it is limited to Windows.
 
 #### ADE3-02 Aggregation hijacking: no lint
@@ -454,7 +472,7 @@ short to hold the query's own window.
 
 1. Find a group whose key is a time rounded down.
 2. Check that a filter after it, or the alert's own trigger, compares a count with a minimum of 2 or more, also
-   behind a label or an `if`. A minimum of 1 loses nothing at the edge, and a count of the bins themselves is not one.
+   behind a label or an `if`. The size of a collected list counts too, such as `array_length(make_set(IP)) > 10`. A minimum of 1 loses nothing at the edge, and a count of the bins themselves is not one.
 3. The group may be a `group` or the partition of a `window`: `arg_max(Timestamp, *)` lowers to the second.
 4. Leave out a count that only builds an exclusion, on the right of an `anti` join.
 5. For the schedule, compare its interval with its look-back and the query's own window.
@@ -464,8 +482,8 @@ Single Resource (ES|QL); Privileged Accounts Brute Force (ES|QL); Password spray
 repository (KQL); Runs hourly, looks back one hour (Rule file).
 **Stays silent:** Outlook opened through COM (DLE-2026-00009) (EQL).
 
-**Limits.** It speaks about 145 KQL queries, 96 of Splunk's rules and 52 of Elastic's, most of them a password spray
-or a brute force. 96 of the 105 read were real. A threshold behind a label is found too: of 12 read, 12 were
+**Limits.** It speaks about 326 public queries, most of them a password spray
+or a brute force. 43 of the last 47 read were real, with all 21 on the size of a list. A threshold behind a label is found too: of 12 read, 12 were
 real, most of them brute-force and enumeration rules of Splunk and Elastic.
 
 We say nothing about sequences with a short maxspan. 160 of
@@ -559,9 +577,15 @@ or a path that the attacker writes. When it rests on a program's name, or on a f
 5. An exclusion of an option alone, such as `--version` or `-verifystore`, is not reported. Who adds it runs a different
    command.
 6. An exclusion of a program's name is not reported when the rule itself finds the program by its original name.
-   "PowerShell, renamed" has to exclude `powershell.exe`.
-7. Report when a combination the attacker controls is enough. One steady field in the same exclusion is
-   enough to stay silent.
+   "PowerShell, renamed" has to exclude `powershell.exe`. An import hash counts as an original name.
+7. An exclusion that names what is acted on, such as a file, a registry key or an extension, is not reported as a program's
+   name. Nor is one on a written file's path when the rule already fixes the program that writes, unless that program writes
+   what someone else asks: a shell, a script host, or `svchost.exe`, which writes for BITS.
+8. An exclusion that only corrects the match is not reported: `product` is searched and `csproduct` is left out. The
+   excluded word contains the searched one inside a longer word, and holds no path.
+9. A requested address that must equal or start with a value is not reported. Who changes it asks for something else.
+10. Report when a combination the attacker controls is enough. One steady field in the same exclusion is
+    enough to stay silent.
 
 **Reports:** AWS EC2 Encryption Disabled (Kibana KQL); AWS RDS DB Snapshot Created (Kibana KQL); Ingress
 Transfer via Windows BITS (EQL); Remote File Download via PowerShell (EQL); Potential Linux Tunneling and/or
@@ -569,8 +593,8 @@ Port Forwarding via SSH Option (EQL); At Job Created or Modified (EQL); Suspicio
 (EQL); Creation of Hidden Shared Object File (EQL).
 **Stays silent:** At Job Created or Modified (EQL).
 
-**Limits.** The warning was right in 201 of 241 findings, and in 47 of the last 52, read after steps 4 to 6 were
-added. The question about a program's name was right in 81 of 108. For
+**Limits.** The warning was right in 105 of the last 125 findings. The question about a program's name was right in 62 of 76,
+up from 52 of 78 before steps 6 and 7 were complete. For
 8 of the 20 true findings we read at Elastic, the event had no better field. The author can only accept the
 gap. Exclusions on a parent or a single argument stay out: 256 rules have one, and using it takes another
 trick first.
@@ -650,7 +674,7 @@ both. The 17 classes fall into three groups:
 | A proof settles it if asked | 1-01, 3-01 | The contract has to name the evasion, with `robust_to(...)` |
 | A proof cannot know | 2-01, 2-02, 2-03, 2-04, 3-02, 3-05, 3-07, 4-01 | The answer is not in the query or the contract: which programs do the same job, who writes a field, what an event leaves out |
 
-Two of the three measured warnings, exclusions the attacker controls and `pwsh.exe`, are in the last group.
+Two of the most useful lints, on exclusions the attacker controls and on `pwsh.exe`, are in the last group.
 So are 3-02, 3-05 and 3-07, which get no lint either: their questions go to the coding agent that writes the
 rule.
 
@@ -717,7 +741,7 @@ What a finding **claims** is proved. Whether it is **worth having** is not somet
 | Computed columns | The test that replaces one has the same outcome on every row, unknown included |
 | `query_never_matches` | Reported only if no logs at all raise an alert. It is the one `error`, so it needs the strongest claim |
 | Position and lineage | A condition said to stand before every alert does. A column's sources are all of its sources. Both are proved in `opentide-mir` and used here |
-| Boxes and open values | They are unknown to every question, so no finding rests on what one of them does |
+| Boxes and open values | A box is unknown to every question, and a finding holds in every reading of an `open` condition |
 | Places | A finding's span is a span of the module, and lies inside the query |
 | Allow comments | A comment removes findings of its own code at its own place, and no other (RFC 0048) |
 | Proofs before lints | A finding is dropped for a proof exactly when rule 2 of section 5 says so |
@@ -735,13 +759,14 @@ A lint whose claim is a shape and not a fact about rows, such as a group keyed o
 smaller theorem: the shape it reports is in the module. Showing that the shape loses an attack is the
 prover's work.
 
-**The contracts.** `Filter` is the shape of a condition: a test, `not`, `settle`, `all` or `any`. `row` gives each
-test its outcome, and `may` says which outcomes each test can have under the lint's assumption, for example "every
+**The contracts.** `Filter` is the shape of a condition: a test, `not`, `settle`, `all`, `any`, or an `open` one with its
+candidates. A `World` gives each test its outcome and each open question its answer, and `may` says which outcomes each test can have under the lint's assumption, for example "every
 field the attacker writes is as they like".
 
 ```rust
 pub enum Outcome { False, Unknown, True }
-pub enum Filter { Test(usize), Not(Box<Filter>), Settle(Box<Filter>), All(Vec<Filter>), Any(Vec<Filter>) }
+pub enum Filter { Test(usize), Not(Box<Filter>), Settle(Box<Filter>), All(Vec<Filter>), Any(Vec<Filter>), Open(usize, Vec<Filter>) }
+pub ghost struct World { pub test: spec_fn(int) -> Outcome, pub answer: spec_fn(int) -> int }
 pub struct May { pub f: bool, pub u: bool, pub t: bool }
 
 /// The outcomes the filter can have, read off its shape.
@@ -752,6 +777,7 @@ pub open spec fn possible(p: Filter, may: Seq<May>) -> May decreases p, 0int {
         Filter::Settle(q) => may_settle(possible(*q, may)),                 // unknown becomes false
         Filter::All(v) => possible_all(v, v@.len() as int, may),            // folds may_and, from true
         Filter::Any(v) => possible_any(v, v@.len() as int, may),            // folds may_or, from false
+        Filter::Open(_, v) => if v@.len() == 0 { every() } else { possible_open(v, v@.len() as int, may) }, // every candidate's outcomes together
     }
 }
 /// An outcome of the pair is possible when some outcome of each side gives it.
@@ -770,18 +796,18 @@ pub fn resolved(m: &Module, at: Place, cols: &Columns) -> (r: Option<(Place, Fil
         ==> eval_at(m@, w, below, e, run, row) == outcome_at(m@, at, e, run, row);
 
 /// `possible` leaves nothing out. `eval` is the MIR's three-valued logic.
-pub proof fn nothing_left_out(p: Filter, may: Seq<May>, row: spec_fn(int) -> Outcome)
+pub proof fn nothing_left_out(p: Filter, may: Seq<May>, row: World)
     requires agrees(row, may), ensures has(possible(p, may), eval(p, row));
 
 /// query_dead_branch, program_name_only.
 pub fn nothing_passes(p: &Filter, may: &Vec<May>) -> (r: bool)
     ensures r == !possible(*p, may@).t,
-        r ==> forall|row: spec_fn(int) -> Outcome| agrees(row, may@) ==> !(eval(*p, row) is True);
+        r ==> forall|row: World| agrees(row, may@) ==> !(eval(*p, row) is True);
 
 /// exclusion_attacker_controlled, exclusion_to_review: the exclusion holds, whatever the other tests give.
 pub fn always_holds(p: &Filter, may: &Vec<May>) -> (r: bool)
     ensures r == (!possible(*p, may@).f && !possible(*p, may@).u),
-        r ==> forall|row: spec_fn(int) -> Outcome| agrees(row, may@) ==> eval(*p, row) is True;
+        r ==> forall|row: World| agrees(row, may@) ==> eval(*p, row) is True;
 
 /// The bounds on one column that holds one whole number leave no value.
 pub fn no_value(lo: &Vec<i64>, hi: &Vec<i64>) -> (r: bool)
@@ -883,8 +909,8 @@ Allow comments and levels are proved once for all lints, in [RFC 0048](0048-lint
 
 The planted mistakes were all refused, among them a missing field treated as false, a `bounded` proof that silences a
 finding, one tenant's proof used for another, a name the rule already lists, and a `choose` rewritten as a plain `not`, which
-loses the rows where its condition is unknown. With RFC 0048's functions, the
-trial has 149 verified items and 62 mistakes refused.
+loses the rows where its condition is unknown, and an `open` condition of which only the last candidate is read. With RFC 0048's functions, the
+trial has 152 verified items and 66 mistakes refused.
 
 `outcomes` treats two tests as independent, also when they read one field. It may then allow an outcome that cannot
 happen. That can only lose a finding, never add one, which is the side to be wrong on.
@@ -908,8 +934,8 @@ codes = { evasion = "warning" }
 A code starts as a `warning` only when at least 20 random findings on public rules have been read, at least
 80% were real, and its message says what to change. It starts as `info` when at least half of 20 were worth
 the question, or of all of them where there are fewer. Below that there is no lint. A code that finds
-nothing in public rules is `info` too, when a published mistake shows the need. No code ships unread:
-`limit_not_written` has no sample yet, because we had no public CrowdStrike queries to run it on. `error` is
+nothing in public rules is `info` too, when a published mistake shows the need. A share is taken on findings the
+lint was not tuned on, where there are any. A lint that falls below its bar moves down, as `alternative_missing` did. `error` is
 for a rule that cannot work. `--strict` does not fail on `advisory` or `info`.
 
 An `info` message asks one question and names the place. For a coding agent, the finding's `assumes` carries
@@ -940,18 +966,17 @@ two languages MUST give the same codes, unless the languages mean different thin
 
 1. `opentide-lint` with the shared questions of section 2, proved from its first commit, and the lists of
    Appendix A. The fixtures are hand-written modules. This needs only `opentide-semantics` and `opentide-mir`.
-2. The three warnings with evidence, on the first language that lowers.
-3. The notes. Each is measured again on the MIR, against the bar of section 7, before it ships.
+2. The two warnings with evidence, and the error, in every language at once.
+3. The notes. The prototype's findings on the public corpora are the list to compare with, and a difference is explained
+   before a lint ships.
 4. The questions of 3-02, 3-05 and 3-07 in the skills for coding agents
    ([opentidehq/skills](https://github.com/opentidehq/skills)).
-5. Each further language as it lowers. The lints do not change. The prototype's results on the public rules
-   are the list to compare with.
-6. What needs RFC 0040's prover: `limit_fillable`, the harder contradictions, and commands that slip past a
+5. What needs RFC 0040's prover: `limit_fillable`, the harder contradictions, and commands that slip past a
    text test.
-7. When contracts arrive: the lints on their behaviours, and the rules of section 5 for dropping a finding.
+6. When contracts arrive: the lints on their behaviours, and the rules of section 5 for dropping a finding.
 
-Filters are enough for most of section 4, so lowering filters first in the most used languages brings the
-lints forward.
+Steps 1 to 4 wait for nothing: the MIR, its formal definition (`opentide-semantics`) and the lowerings are in opentide
+1.6.0. They are booked for 1.7.0.
 
 ### 11. Security and confidentiality
 
@@ -960,8 +985,8 @@ appears in the job's log and annotations, which a public repository shows to eve
 
 ## Drawbacks
 
-- **Nothing works until a language lowers.** Reading the syntax trees would bring a few lints sooner, at the
-  price of code for each language that the MIR then makes useless.
+- **A language that opentide does not lower has no lints.** Today that is YARA. A query that lowers only in part can
+  miss findings.
 - **Some notes have no fix.** For 8 of the 20 real exclusion findings, the event held no better field. The
   allow comment is the only answer there.
 - **The lists need care.** They age, and someone has to review each night's difference. Whether an attacker
@@ -998,7 +1023,34 @@ appears in the job's log and annotations, which a public repository shows to eve
 The prototype is scratch code and is not part of opentide. Nothing ran on a tenant, and one reader (Claude) judged
 every sample from the rule text.
 
-### On every public corpus
+### After tuning
+
+The lints of the round below were tuned, on the same 19,435 queries and the MIR as built today. The findings were split in
+two halves by rule. The first tuning used one half. Then 284 findings of the other were read, a second tuning followed, and 171 more were read. One step
+came from that last read, the import hash, and it removes one finding. While reading, it was not shown whether the old version, the new one or both had reported a finding.
+
+| Finding | Queries before | After | Worth it before | After | Of these, read after the second tuning | Level |
+|---|---|---|---|---|---|---|
+| Threshold in fixed time bins | 305 | 326 | 31 of 35 | 43 of 47 | none | warning |
+| Exclusion on text or a path the attacker writes | 628 | 667 | 66 of 84 | 105 of 125 | 31 of 39 | warning |
+| `powershell.exe` without `pwsh.exe` | 140 | 139 | 49 of 67 | 47 of 65 | 21 of 29 | info, was a warning |
+| A list of parents without `pwsh.exe` | 0 | 12 | | 4 of 5 | none | info, new |
+| Exclusion on a program's name | 357 | 322 | 52 of 78 | 62 of 76 | 20 of 25 | info |
+| Rests on a program's name, Windows | 322 | 305 | 43 of 64 | 43 of 59 | 21 of 29 | info |
+| Other members of a set | 103 | 89 | 19 of 48 | 16 of 31 | 0 of 1 | info |
+| Command text with an inner space | 85 | 66 | 25 of 39 | 24 of 30 | 10 of 12 | info |
+| Count with an upper bound | 113 | 113 | 19 of 22 | 19 of 22 | 19 of 22 | info |
+
+- **What reading every `open` condition added.** 45 Kibana KQL rules with the warning and 15 with the note on a program's
+  name. All 60 were read: 40 and 14 were worth it. They are in the table's fifth column. Most of the 40 are one pattern, an AWS
+  rule that excludes the word "Terraform" in the user agent.
+- **What the tuning lost.** Among the 455 read, 11 findings that were worth it are no longer reported, against 44 that were not.
+- **What did not improve.** The share of the exclusion warning on the findings it had before, and the note on a program's name, were already near what a query can tell. The
+  wrong ones left are mostly rules on one named campaign, and exclusions whose reason is written only in a comment.
+- **Weakest.** The looser sets stand just above half. They are the first to go if a later sample falls below it.
+- `alternative_missing` was measured at 80% in the round below, on fewer findings. The larger sample did not hold that.
+
+### On every public corpus, before tuning
 
 Every public corpus we hold was lowered with opentide's own lowerings (`development` at `68b012de2`) and linted. 19,435
 different queries: 170 more were refused by the lowering, and 18 lowered to a module that it could not finish.
@@ -1039,12 +1091,12 @@ that the lints stay silent and not that they find anything.
 - **Three findings were read again on fresh samples after the change:** the exclusion warning (47 of 52), and on Sigma the
   program's name (13 of 16) and the inner space (12 of 14). The other shares come partly from findings that led to a
   change.
-- `powershell.exe` stands right at the bar of 80%. If a later sample falls below it, it becomes a note.
 
 #### Trying to get past the lints
 
-83 small queries were written in ten languages: one fault per query, then the same fault written another way, and
-harmless queries that look alike. The prototype got 22 of them wrong. It now gets 80 right.
+99 small queries were written in ten languages: one fault per query, then the same fault written another way, and
+harmless queries that look alike. The prototype got 22 of the first 83 wrong. The other 16 came with the tuning. One has no expected
+answer, and of the other 98 it now gets 95 right.
 
 | Tried | Result |
 |---|---|
@@ -1165,14 +1217,14 @@ before the lint speaks. "Look up" marks a set that never gives a finding.
 
 | Set | System | When | Core | Also known |
 |---|---|---|---|---|
-| [PowerShell 5 and PowerShell 7](https://learn.microsoft.com/powershell/scripting/whats-new/migrating-from-windows-powershell-51-to-powershell-7). PowerShell 7 reports pwsh.dll as its original file name. ISE is the editor | Windows | swap, warning, 1 | `powershell.exe` `pwsh.exe` | `powershell_ise.exe` `pwsh.dll` |
+| [PowerShell 5 and PowerShell 7](https://learn.microsoft.com/powershell/scripting/whats-new/migrating-from-windows-powershell-51-to-powershell-7). PowerShell 7 reports pwsh.dll as its original file name. ISE is the editor | Windows | swap, its own code, 1 | `powershell.exe` `pwsh.exe` | `powershell_ise.exe` `pwsh.dll` |
 | [Windows Script Host, with and without a window](https://learn.microsoft.com/windows-server/administration/windows-commands/cscript) | Windows | same, 1 | `wscript.exe` `cscript.exe` | none |
 | [net and the program it starts](https://learn.microsoft.com/troubleshoot/windows-server/networking/net-commands-on-operating-systems). net.exe starts net1.exe for most commands, and net1.exe can be called alone | Windows | starts, 1 | `net.exe` `net1.exe` | none |
 | [Python on Windows](https://docs.python.org/3/using/windows.html) | Windows | same, 1 | `python.exe` `pythonw.exe` | `python3.exe` `py.exe` `pyw.exe` |
 | [Python](https://docs.python.org/3/using/unix.html). A pattern such as python* covers them all | Linux | link, 1 | `python` `python3` | `python2` `python2.7` `python3.8` `python3.9` `python3.10` `python3.11` `python3.12` `python3.13` `python3.14` `pypy` `pypy3` |
 | [Java, with and without a console](https://docs.oracle.com/en/java/javase/21/docs/specs/man/java.html) | Windows | same, 1 | `java.exe` `javaw.exe` | `javaws.exe` |
 | [Node.js](https://packages.debian.org/stable/nodejs). Debian installs both names | Linux | Look up | `node` `nodejs` | none |
-| [JavaScript runtimes](https://bun.sh/docs) | any system | job, 2 | `node` `bun` `deno` | `nodejs` `node.exe` `bun.exe` `deno.exe` |
+| [JavaScript runtimes](https://bun.sh/docs) | any system | job, 2 | `node` `bun` | `nodejs` `node.exe` `bun.exe` `deno.exe` `deno` |
 | [App-V injector](https://lolbas-project.github.io/lolbas/Binaries/Mavinject/) | Windows | same, 1 | `mavinject.exe` | `mavinject32.exe` `mavinject64.exe` |
 | [7-Zip](https://7-zip.org/download.html) | Windows | same, 1 | `7z.exe` `7za.exe` `7zr.exe` | `7zg.exe` `7zfm.exe` |
 | [7-Zip](https://7-zip.org/download.html) | Linux | same, 1 | `7z` `7za` `7zr` | `7zz` `p7zip` |
@@ -1213,7 +1265,7 @@ before the lint speaks. "Look up" marks a set that never gives a finding.
 | [Who am I](https://www.gnu.org/software/coreutils/manual/) | Linux | job, 2 | `whoami` `id` `groups` | `who` `w` `logname` `users` |
 | [List processes](https://man7.org/linux/man-pages/man1/ps.1.html) | Linux | job, 2 | `ps` `top` `pgrep` | `htop` `pstree` `pidof` `lsof` `btop` |
 | [Scan a network](https://nmap.org/) | any system | job, 2 | `nmap` `masscan` `zmap` | `nc` `ncat` `rustscan` `fping` `hping3` `naabu` `arp-scan` `nbtscan` `ipscan` |
-| [Change file attributes or rights](https://man7.org/linux/man-pages/man1/chattr.1.html) | Linux | job, 2 | `chmod` `chown` `chattr` | `setfacl` `setcap` `chgrp` `install` |
+| [Change file attributes or rights](https://man7.org/linux/man-pages/man1/chattr.1.html) | Linux | job, 2 | `chmod` `chown` | `setfacl` `setcap` `chgrp` `install` `chattr` |
 | [Trace or read another process](https://gtfobins.github.io/gtfobins/gdb/) | Linux | job, 2 | `gdb` `strace` | `ltrace` `gcore` `lldb` `bpftrace` `rr` |
 | [Web server processes](https://github.com/elastic/detection-rules). From the longest lists in Elastic's web shell rules | Linux | job, 3 | `nginx` `httpd` `apache2` `caddy` `lighttpd` `php-fpm` | `php-cgi` `php-fcgi` `lsphp` `litespeed` `uwsgi` `gunicorn` `uvicorn` `hypercorn` `daphne` `waitress-serve` `unicorn` `puma` `frankenphp` `node` `java` `tomcat` `catalina.sh` `varnishd` `haproxy` `traefik` `apache` `openresty` `lswsctrl` `httpd.worker` `starman` `mongrel` `mongrel_rails` `rails` `thin` `resin` `yaws` `webfsd` `hiawatha` `cherokee` `h2o` `tornado` `twistd` `sw-engine-fpm` `boa` `jetty` `flask` `php-cgi.cagefs` `roadrunner` `unitd` |
 | [Web server processes](https://github.com/elastic/detection-rules) | Windows | job, 2 | `w3wp.exe` `httpd.exe` `nginx.exe` `php-cgi.exe` `tomcat.exe` | `php.exe` `php-win.exe` `caddy.exe` `java.exe` `javaw.exe` `node.exe` `tomcat8.exe` `tomcat9.exe` `tomcat10.exe` `iisexpress.exe` `ws_tomcatservice.exe` `umworkerprocess.exe` `lighttpd.exe` `frankenphp.exe` `phpdbg.exe` `roadrunner.exe` `unitd.exe` `openresty.exe` `traefik.exe` `arcsoc.exe` |
@@ -1249,7 +1301,7 @@ before the lint speaks. "Look up" marks a set that never gives a finding.
 | [Run a script file](https://lolbas-project.github.io/#/execute) | Windows | job, 2 | `wscript.exe` `cscript.exe` `mshta.exe` `powershell.exe` `cmd.exe` | `pwsh.exe` `regsvr32.exe` `msxsl.exe` `wmic.exe` `cmstp.exe` `scriptrunner.exe` `hh.exe` `bash.exe` `wsl.exe` `python.exe` `node.exe` |
 | [.NET tools that run code](https://lolbas-project.github.io/#/awl%20bypass). regasm and regsvcs take the same assembly | Windows | swap, 1 | `regasm.exe` `regsvcs.exe` | `installutil.exe` `msbuild.exe` `csi.exe` `rcsi.exe` `dnx.exe` `aspnet_compiler.exe` `microsoft.workflow.compiler.exe` `addinprocess.exe` `addinprocess32.exe` |
 | [Compile code](https://lolbas-project.github.io/#/compile) | Windows | job, 2 | `csc.exe` `vbc.exe` `jsc.exe` | `ilasm.exe` `msbuild.exe` `cvtres.exe` `fsi.exe` `dotnet.exe` |
-| [Start a program through another one](https://lolbas-project.github.io/#/execute) | Windows | job, 2 | `forfiles.exe` `pcalua.exe` `conhost.exe` | `scriptrunner.exe` `wmic.exe` `explorer.exe` `cmd.exe` `bash.exe` `wsl.exe` `syncappvpublishingserver.exe` `appvlp.exe` `ssh.exe` `wt.exe` `runscripthelper.exe` `waitfor.exe` `openconsole.exe` |
+| [Start a program through another one](https://lolbas-project.github.io/#/execute) | Windows | job, 2 | `forfiles.exe` `pcalua.exe` | `scriptrunner.exe` `wmic.exe` `explorer.exe` `cmd.exe` `bash.exe` `wsl.exe` `syncappvpublishingserver.exe` `appvlp.exe` `ssh.exe` `wt.exe` `runscripthelper.exe` `waitfor.exe` `openconsole.exe` `conhost.exe` |
 | [Schedule a task](https://learn.microsoft.com/windows-server/administration/windows-commands/schtasks). at.exe is refused since Windows 8 and Server 2012. The COM interface starts neither | Windows | job, 2 | `schtasks.exe` `at.exe` | `powershell.exe` `pwsh.exe` `wmic.exe` `taskeng.exe` |
 | [Create or change a service](https://learn.microsoft.com/windows-server/administration/windows-commands/sc-create) | Windows | job, 2 | `sc.exe` | `net.exe` `net1.exe` `powershell.exe` `pwsh.exe` `wmic.exe` `reg.exe` `psservice.exe` `nssm.exe` `instsrv.exe` |
 | [Change the registry](https://lolbas-project.github.io/#/ads) | Windows | job, 2 | `reg.exe` `regedit.exe` | `regini.exe` `powershell.exe` `pwsh.exe` `wmic.exe` `regedt32.exe` |
@@ -1258,7 +1310,7 @@ before the lint speaks. "Look up" marks a set that never gives a finding.
 | [Copy the Active Directory database](https://lolbas-project.github.io/#/dump) | Windows | job, 2 | `ntdsutil.exe` `vssadmin.exe` | `dsdbutil.exe` `diskshadow.exe` `esentutl.exe` `wbadmin.exe` `vshadow.exe` `wmic.exe` |
 | [Copy a file that is in use](https://lolbas-project.github.io/#/copy) | Windows | job, 2 | `esentutl.exe` | `diskshadow.exe` `vssadmin.exe` `extrac32.exe` `expand.exe` `print.exe` `robocopy.exe` `rawcopy.exe` `rawcopy64.exe` |
 | [Copy files](https://lolbas-project.github.io/#/copy) | Windows | job, 2 | `robocopy.exe` `xcopy.exe` | `cmd.exe` `esentutl.exe` `expand.exe` `extrac32.exe` `replace.exe` `print.exe` `colorcpl.exe` `makecab.exe` `bitsadmin.exe` `tar.exe` |
-| [Pack files](https://attack.mitre.org/techniques/T1560/001/) | Windows | job, 2 | `rar.exe` `7z.exe` `winrar.exe` | `7za.exe` `7zr.exe` `tar.exe` `makecab.exe` `diantz.exe` `zip.exe` `winzip32.exe` `winzip64.exe` `wzzip.exe` `powershell.exe` `compact.exe` `peazip.exe` |
+| [Pack files](https://attack.mitre.org/techniques/T1560/001/) | Windows | job, 2 | `rar.exe` `7z.exe` | `7za.exe` `7zr.exe` `tar.exe` `makecab.exe` `diantz.exe` `zip.exe` `winzip32.exe` `winzip64.exe` `wzzip.exe` `powershell.exe` `compact.exe` `peazip.exe` `winrar.exe` |
 | [Change file rights](https://learn.microsoft.com/windows-server/administration/windows-commands/icacls) | Windows | swap, 1 | `icacls.exe` `cacls.exe` | `xcacls.exe` `takeown.exe` `subinacl.exe` `setacl.exe` `powershell.exe` |
 | [Run on another host](https://attack.mitre.org/techniques/T1569/002/) | Windows | job, 2 | `psexec.exe` `wmic.exe` `winrs.exe` | `psexec64.exe` `psexesvc.exe` `paexec.exe` `schtasks.exe` `sc.exe` `at.exe` `powershell.exe` `pwsh.exe` `mstsc.exe` `ssh.exe` `csexec.exe` `remcom.exe` |
 | [Who and where am I](https://attack.mitre.org/techniques/T1033/) | Windows | job, 3 | `whoami.exe` `systeminfo.exe` `hostname.exe` `ipconfig.exe` | `net.exe` `net1.exe` `quser.exe` `qwinsta.exe` `query.exe` `tasklist.exe` `netstat.exe` `route.exe` `arp.exe` `wmic.exe` `klist.exe` `cmdkey.exe` |
@@ -1272,7 +1324,7 @@ before the lint speaks. "Look up" marks a set that never gives a finding.
 | [Programs that raise themselves](https://lolbas-project.github.io/#/uac%20bypass) | Windows | job, 2 | `fodhelper.exe` `computerdefaults.exe` `eventvwr.exe` `sdclt.exe` `wsreset.exe` | `slui.exe` `cmstp.exe` `iscsicpl.exe` `odbcad32.exe` `eudcedit.exe` `mmc.exe` `changepk.exe` `silentcleanup.exe` `msconfig.exe` `perfmon.exe` `colorcpl.exe` |
 | [Tunnels](https://attack.mitre.org/techniques/T1572/) | any system | job, 2 | `ngrok.exe` `plink.exe` `ssh.exe` | `cloudflared.exe` `chisel.exe` `ligolo.exe` `devtunnel.exe` `code-tunnel.exe` `tailscale.exe` `frpc.exe` `gost.exe` `rclone.exe` `netsh.exe` `zerotier-one.exe` `localtonet.exe` `pinggy.exe` |
 | [Copy to cloud storage](https://attack.mitre.org/techniques/T1567/002/) | any system | job, 2 | `rclone.exe` | `azcopy.exe` `megacmd.exe` `megasync.exe` `megacmdserver.exe` `winscp.exe` `winscp.com` `s3browser-con.exe` `aws.exe` `gsutil` `restic.exe` `filezilla.exe` `pscp.exe` `psftp.exe` `s5cmd.exe` `cyberduck.exe` `duck.exe` |
-| [Office programs that start others](https://github.com/SigmaHQ/sigma) | Windows | job, 2 | `winword.exe` `excel.exe` `powerpnt.exe` `outlook.exe` | `mspub.exe` `visio.exe` `msaccess.exe` `onenote.exe` `onenotem.exe` `onenoteim.exe` `winproj.exe` `graph.exe` `eqnedt32.exe` `wordpad.exe` `wordview.exe` `olk.exe` `fltldr.exe` |
+| [Office programs that start others](https://github.com/SigmaHQ/sigma) | Windows | job, 2 | `winword.exe` `excel.exe` `powerpnt.exe` | `mspub.exe` `visio.exe` `msaccess.exe` `onenote.exe` `onenotem.exe` `onenoteim.exe` `winproj.exe` `graph.exe` `eqnedt32.exe` `wordpad.exe` `wordview.exe` `olk.exe` `fltldr.exe` `outlook.exe` |
 | [PDF readers that start others](https://github.com/elastic/detection-rules) | Windows | job, 2 | `acrord32.exe` `acrobat.exe` | `foxitpdfreader.exe` `foxitreader.exe` `rdrcef.exe` `acrocef.exe` `sumatrapdf.exe` `pdfxedit.exe` `nitropdf.exe` |
 | [Browsers](https://github.com/elastic/detection-rules) | any system | job, 2 | `chrome.exe` `msedge.exe` `firefox.exe` | `brave.exe` `opera.exe` `vivaldi.exe` `iexplore.exe` `whale.exe` `dragon.exe` `msedgewebview2.exe` `browser.exe` `safari` `chromium.exe` `arc.exe` `tor.exe` `waterfox.exe` `librewolf.exe` `microsoftedge.exe` `comet.exe` |
 | [Archivers that start a file](https://github.com/elastic/detection-rules) | Windows | job, 2 | `winrar.exe` `7zfm.exe` | `7zg.exe` `winzip32.exe` `winzip64.exe` `peazip.exe` `bandizip.exe` `explorer.exe` |

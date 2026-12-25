@@ -1,6 +1,6 @@
 ---
 spec: linting
-version: "1.3"
+version: "1.4"
 schema_id: lint.policy::1.0
 status: draft
 supersedes: null
@@ -22,7 +22,7 @@ Lints:
 
 - Every code that `opentide lint` can report MUST be in the catalogue, with exactly one group and one default level.
 - A lint MUST NOT change the rule model, and MUST NOT write to an object, except under `--fix`.
-- A lint that lacks what it needs (a language that does not lower to the [MIR](mir.md) yet, a `visibility.toml`, a tenant) MUST NOT report a finding or a pass. It MUST be listed as [skipped](#findings).
+- A lint that lacks what it needs (a query that does not lower to the [MIR](mir.md), a `visibility.toml`, a tenant) MUST NOT report a finding or a pass. It MUST be listed as [skipped](#findings).
 - A finding whose only source is a synced snapshot of the platform MUST start at `advisory` or `info`, whatever the lint's own level.
 - Two lints MUST NOT report one mistake twice: the one whose entry names the other in `yields_to` is silent there.
 - A new code MAY start at `warning` only when at least 20 findings on public rules were read, or all of them where there are fewer, and at least 80% were real, or when the finding is a lookup or arithmetic. `error` is only for a rule that cannot work. Every other new code starts at `advisory` or `info`, and only when at least half of the findings that were read were worth acting on or asking about. A code that finds nothing on public rules MAY start at `info` when a published mistake shows the need.
@@ -318,3 +318,4 @@ The bundled `lint.toml` sets no level: the defaults are the catalogue's. A file 
 | 1.1 | 2026-12-24 | Draft. The bar for a new `info` code, a code that is retired without a replacement, and 91 lints: seven that were right too rarely are gone. |
 | 1.2 | 2026-12-24 | Draft. `join_drops_rows` speaks only when a test after the join reads a left column that is not a key. |
 | 1.3 | 2026-12-25 | Draft. 90 lints: `value_covered` is gone. `test_always_true` leaves a lone wildcard alone, and `query_dead_branch` leaves out values in a list. |
+| 1.4 | 2026-12-25 | Draft. `alternative_missing` starts as `info`. A lint on the MIR is skipped for a query that does not lower. |
