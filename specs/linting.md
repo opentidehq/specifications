@@ -1,6 +1,6 @@
 ---
 spec: linting
-version: "1.7"
+version: "1.8"
 schema_id: lint.policy::1.0
 status: normative
 supersedes: null
@@ -12,7 +12,7 @@ supersedes: null
 
 A lint is a finding about an object that is valid and still worth a second look: a rule that can never alert, a subquery that runs twice, a removed ATT&CK technique. This spec says what every lint has in common: a group, a default level, the file a team changes levels with (`.opentide/configurations/lint.toml`), the comment that accepts one finding, and the documentation page each lint must have.
 
-The lints are data. [lints/catalogue.toml](../lints/catalogue.toml) lists 90 lints with their group and level, and [lints/pages/](../lints/pages) holds 27 pages: the lints that [RFC 0048](../rfcs/0048-linting.md) adds, and those of [evasion](evasion.md). What a lint finds is defined by its page, and by the RFC or spec its catalogue entry names. Every other RFC that adds lints adds their entries and pages when it is accepted.
+The lints are data. [lints/catalogue.toml](../lints/catalogue.toml) lists 89 lints with their group and level, and [lints/pages/](../lints/pages) holds 26 pages: the lints that [RFC 0048](../rfcs/0048-linting.md) adds, and those of [evasion](evasion.md). What a lint finds is defined by its page, and by the RFC or spec its catalogue entry names. Every other RFC that adds lints adds their entries and pages when it is accepted.
 
 opentide does not implement it yet: it is booked for 1.7.0 ([opentidehq/opentide#4889](https://github.com/opentidehq/opentide/issues/4889)).
 
@@ -164,7 +164,7 @@ Encoded PowerShell on sentinel (High, PRODUCTION)
 # .opentide/configurations/lint.toml
 [codes]
 performance = "advisory"          # a group
-false_positives_empty = "off"     # one code
+recommended_field_missing = "off" # one code
 
 [queries]
 max_runtime = "60s"
@@ -182,7 +182,7 @@ codes = { performance = "off", tests = "off" }
 [[overrides]]
 name = "severe-in-production"
 conditions = { severity = ["High", "Critical"], status = ["PRODUCTION"] }
-codes = { rule_tests_missing = "error", evasion = "warning", false_positives_empty = "warning" }
+codes = { rule_tests_missing = "error", evasion = "warning", recommended_field_missing = "warning" }
 allow = false
 ```
 
@@ -324,3 +324,4 @@ The bundled `lint.toml` sets no level: the defaults are the catalogue's. A file 
 | 1.5 | 2026-12-25 | Normative: [RFC 0048](../rfcs/0048-linting.md) is accepted. The pages of the [evasion](evasion.md) lints. |
 | 1.6 | 2026-12-25 | The page key `credit`, for a lint whose idea comes from other people's work. |
 | 1.7 | 2026-12-25 | `lint_unknown_selector` no longer covers `objective_priority`: a priority is free text, so no list says which exist. |
+| 1.8 | 2026-12-25 | 89 lints: `false_positives_empty` is gone, as fewer than half of its findings were worth acting on. `query_copied` is measured again. |

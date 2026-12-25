@@ -2,6 +2,11 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## linting 1.8
+
+- `false_positives_empty` is removed before it ships, so nobody has to act. The bar for an `info` lint is that half of the findings read are worth acting on, and its findings had been counted and never read. On Elastic's rules, 1,247 of the 1,259 it reported name their false positives in the investigation guide. On Sigma's, 10 of 20 findings read were worth acting on. Without those guides, and without the rules that call a false positive unlikely, 27 of 57 were ([opentide#5137](https://github.com/opentidehq/opentide/issues/5137)).
+- The measurement of [`query_copied`](lints/pages/query_copied.toml) is 32 groups in 4,977 rules: a pair whose thresholds differ no longer counts.
+
 ## visibility 1.4
 
 - Correction. Under `sentinel`, a name that is a near miss of a table (`kql_table_misspelt`) is a warning while the workspace declares no `sentinel` log source, and an error only once it declares one. A function saved in the workspace, such as `ADOAuditLogs`, can be that close to a table, and without declarations nothing tells it from a typo. To keep the error, declare the workspace's tables and functions in `visibility.toml`. A table's name in another case stays an error. A function's scalar parameter in a set (`X in (names)`) is not looked up as a table ([opentide#5200](https://github.com/opentidehq/opentide/issues/5200)).

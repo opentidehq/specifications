@@ -14,7 +14,7 @@
 
 opentide gets one design for all of its lints: five levels, eight groups, conditions in `lint.toml`, a comment that accepts one finding with a reason, and a documentation page per lint. The lists of lints become data.
 
-On top of it come 15 lints that public rules show a need for. The most useful ones find rules that deploy without an error and can never alert.
+On top of it come 14 lints that public rules show a need for. The most useful ones find rules that deploy without an error and can never alert.
 
 The normative text is [specs/linting.md](../specs/linting.md). The companion page, with more examples from public rules, is [What else could opentide lint?](https://claude.ai/artifact/T6RjHzBwS5gw9PptBAzwyr).
 
@@ -37,7 +37,7 @@ Eight proposals add lints at once. Without one design, each would bring its own 
 | Spec | Change |
 |---|---|
 | [specs/linting.md](../specs/linting.md) (new) | Levels, groups, the file, conditions, allow comments, pages |
-| [lints/](../lints) (new) | The catalogue of 90 lints, and a page for each of the 15 of this RFC |
+| [lints/](../lints) (new) | The catalogue of 89 lints, and a page for each of the 14 of this RFC |
 | [specs/configuration.md](../specs/configuration.md) | `lint.toml` in the table of files |
 | [specs/validation.md](../specs/validation.md) | The level `advisory`, which `--strict` does not fail on, beside error, warning and info; the `lint_*` codes; and a pointer for the platform advisories |
 | [specs/backtest.md](../specs/backtest.md) | Its conditions mean what those of `specs/linting.md` do, and are read by the same code |
@@ -93,7 +93,6 @@ The pages in [lints/pages/](../lints/pages) define each: why, how it is found, t
 | Triage | Level | Finds | On public rules |
 |---|---|---|---|
 | [`entities_missing`](../lints/pages/entities_missing.toml) | `advisory` | The alert names no user, host or address, and the query returns one. | Sentinel: 234 of 2,567, read 20, real 13 |
-| [`false_positives_empty`](../lints/pages/false_positives_empty.toml) | `info` | The rule says nothing about its false alarms. | Sigma: 1,953 of 3,779. Elastic: 1,259 of 2,349. It stays at `info`, because it speaks about half of all rules. A team raises it where it matters, such as on critical rules |
 
 | Hygiene | Level | Finds | On public rules |
 |---|---|---|---|
@@ -120,7 +119,7 @@ The pages in [lints/pages/](../lints/pages) define each: why, how it is found, t
 
 **A lint that cannot run says so.** For a query that does not lower, `lint --json` lists the MIR lints under `skipped`, with the number of blocks. Today that is every YARA rule, and the few queries the lowering refuses. Silence is never shown as a pass.
 
-**Built once.** Ten of the 15 read the MIR, so they work in every language that lowers. Since opentide 1.6.0 that is all of them except YARA. Four read the rule file or the syntax tree and need no MIR: `technique_removed`, `query_copied`, `false_positives_empty` and `name_unused`. `query_slow_measured` reads what a tenant reports.
+**Built once.** Ten of the 14 read the MIR, so they work in every language that lowers. Since opentide 1.6.0 that is all of them except YARA. Three read the rule file or the syntax tree and need no MIR: `technique_removed`, `query_copied` and `name_unused`. `query_slow_measured` reads what a tenant reports.
 
 ### 5. What is left out
 
@@ -133,6 +132,7 @@ The pages in [lints/pages/](../lints/pages) define each: why, how it is found, t
 | A tactic that does not fit its technique | 177 rules, 162 of them only because ATT&CK split a tactic. |
 | A filter that could stand earlier | 42 Sentinel rules, 20 read, one worth changing. The rest follow an `extend`, a `project` or a `union`. Of Splunk's 345 text matches, 22 were read and none could move: the filter reads the column computed before it. |
 | A value in a list that another covers | 97 Sigma rules on lowered queries, always true and mostly harmless. Where the short value starts inside another word (`iex` in `msiexec`), 28 are left, and 6 of them were worth a change. |
+| A rule that says nothing about its false alarms | 1,992 of 3,807 Sigma rules and 1,259 of 2,349 Elastic ones. 1,247 of the Elastic rules say it in their investigation guide. Of 57 Sigma rules read that say only "Unknown", 27 were worth a change. |
 | Title wording | Taste. A team can set a filename pattern. |
 
 ### 6. What Verus proves
