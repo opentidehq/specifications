@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## exclusions 1.7, platform-exabeam 1.7, platform-crowdstrike 1.11, platform-sentinel-one 1.12
+
+- Exclusions, as opentide implements them for 1.6.0 ([opentidehq/opentide#4463](https://github.com/opentidehq/opentide/issues/4463)). Exabeam: a `raw` that reads a context table is a negated group of its own, and a value the field's type does not hold is refused. CrowdStrike: which functions a `raw` may call, and a query that ends with `|`. SentinelOne: a string on a number or boolean field is refused, and a `raw` may end in a `//` comment. No released opentide compiles these exclusions, so nobody has to act.
+
 ## language-exabeam 1.2
 
 - **Breaking** for a query with a date or time that does not exist as a range bound (`time:[2026-02-30T00:00:00Z TO *]`, hour 25, a zone of `+99:00`): it is `exabeam_range`. Write a real one. What Exabeam answers to such a bound is Unverified ([specs/languages/exabeam-1.0.md](specs/languages/exabeam-1.0.md), [opentidehq/opentide#5024](https://github.com/opentidehq/opentide/issues/5024)).

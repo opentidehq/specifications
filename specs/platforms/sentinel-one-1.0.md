@@ -1,6 +1,6 @@
 ---
 spec: platform-sentinel-one
-version: "1.11"
+version: "1.12"
 schema_id: platform::sentinel_one::1.0
 status: normative
 supersedes: null
@@ -105,9 +105,10 @@ The entry, the file, the dates and the codes are in [exclusions](../exclusions.m
 - **Mode:** inline.
 - **Target:** S1QL: `condition`'s single-event query, or every sub-query of a correlation: `(<query>` newline `) AND !((E1) OR (E2))`. The bracket is on its own line because S1QL has `//` comments.
 - **Operators:** all five. `is` compiles to `in:anycase`, since `=` and `in` compare with case; `contains`, `starts_with` and `ends_with` ignore case by default ([s1ql-1.0](../languages/s1ql-1.0.md)). `cidr` is `net_ipsubnet`, IPv4 only.
+- **Field types:** where SentinelOne's schema types a field as a number or a boolean, a string MUST be refused (`exclusion_operator_unsupported`), since the text operators do not read numbers and the entry would remove nothing: write `is: 443`, without quotes. `cidr` is refused on a field that is not text.
 - **Missing fields:** each condition starts with `F = *`, which is false on an absent field ([s1ql-1.0](../languages/s1ql-1.0.md)). The entry is then false whatever the comparison itself answers on null, and the event stays.
-- **`raw`:** an expression that is removed (`src.process.name matches '^tmp[0-9]+'`).
-- **Limits:** the compiled query is held to the platform's own length limit; past it the entry fails with `exclusion_query`.
+- **`raw`:** an expression that is removed (`src.process.name matches '^tmp[0-9]+'`). The bracket after one that ends in a `//` comment is on its own line.
+- **Limits:** a sub-query is held to its 8,192 characters with its exclusions; past them the entry fails with `exclusion_query`. No limit is documented for a single event's query.
 - **Goldens:** [sentinel_one.yaml](../../fixtures/exclusions/compiled/sentinel_one.yaml).
 
 ### Deploy
@@ -250,3 +251,4 @@ Fixture: [fixtures/platforms/sentinel-one.yaml](../../fixtures/platforms/sentine
 | 1.9 | 2026-12-23 | [Exclusions](#exclusions): inline, a negated group in every query ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |
 | 1.10 | 2026-12-24 | Erratum, [pull-request staging](#pull-request-staging) ([opentidehq/opentide#4678](https://github.com/opentidehq/opentide/issues/4678)): the release guard does not protect a closed change's rule beside another id the shard binds (production's was deleted on the tenant by hand, and the pull request's run created it again): it is deleted, not left. |
 | 1.11 | 2026-12-24 | Erratum, drift read-back ([opentidehq/opentide#4695](https://github.com/opentidehq/opentide/issues/4695)): an absent rule expected disabled is in sync, since a disable creates nothing. Before, it was `missing`, and its fix recreated the rule. |
+| 1.12 | 2026-12-25 | [Exclusions](#exclusions), found while opentide implemented them ([opentidehq/opentide#4463](https://github.com/opentidehq/opentide/issues/4463)): a string on a number or boolean field, and `cidr` on one, are refused; a `raw` that ends in a comment; which length limit applies. |

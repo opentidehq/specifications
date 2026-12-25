@@ -62,7 +62,7 @@ NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
 FIELD = {
     "kql": re.compile(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)*", re.A),
     "spl": re.compile(r"[A-Za-z_][\w.:]*(\{\}[\w.:]*)*", re.A),
-    "s1ql": re.compile(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)*", re.A),
+    "s1ql": re.compile(r"[A-Za-z_][\w.:-]*(\[\*\][\w.:-]*)*", re.A),
     "cql": re.compile(r"[@#]?[A-Za-z_][\w.]*(\[\d+\][\w.]*)*", re.A),
     "lucene": re.compile(r"[A-Za-z_][\w.@-]*", re.A),
     "esql": re.compile(r"[A-Za-z_@][\w@]*(\.[A-Za-z_@][\w@]*)*", re.A),
@@ -89,6 +89,15 @@ FALCO_TYPES = {
     "proc.cmdline": "CHARBUF",
     "proc.pid": "INT64",
     "user.uid": "UINT32",
+}
+# The field types the goldens use on two more platforms; an implementation reads them from its catalogues.
+S1QL_TYPES = {"dst.port.number": "number", "event.login.loginIsSuccessful": "boolean"}
+EXABEAM_TYPES = {"dest_port": "number", "src_ip": "ip", "user": "string"}
+# LogScale's filter functions, less the two it does not negate (`sample` and `array:filter`).
+CQL_FILTERS = {
+    "array:contains", "array:exists", "array:regex", "cidr", "hashMatch", "in", "match", "matchAsArray",
+    "objectArray:exists", "regex", "selfJoinFilter", "test", "text:contains", "text:endsWith", "text:startsWith",
+    "wildcard",
 }
 # The events the goldens use, of the many Falco knows.
 FALCO_EVENTS = {"execve", "open", "openat"}
@@ -224,9 +233,14 @@ def _s1ql(field: str, op: str, value: Any) -> str:
 
 
 def _s1ql_test(field: str, op: str, value: Any) -> str:
+    held = S1QL_TYPES.get(field, "string")
     if op == "cidr":
         _ipv4_only("sentinel_one", _values(value))
+        if held != "string":
+            raise _unsupported("sentinel_one", f"`cidr` on a {held} field")
         return _group([f"net_ipsubnet({field}, '{v}')" for v in _values(value)], "OR")
+    if held != "string" and any(isinstance(v, str) for v in _values(value)):
+        raise _unsupported("sentinel_one", f"a string on a {held} field")
     if op == "is":
         strings = [_single_quoted(v) for v in _values(value) if isinstance(v, str)]
         parts = [f"{field} in:anycase ({', '.join(strings)})"] if strings else []
@@ -247,9 +261,16 @@ def _cql(field: str, op: str, value: Any) -> str:
 
 
 def _exabeam(field: str, op: str, value: Any) -> str:
+    held = EXABEAM_TYPES.get(field)
     if op == "cidr":
         _ipv4_only("exabeam", _values(value))
+        if held not in (None, "ip"):
+            raise _unsupported("exabeam", f"`cidr` on a {held} field")
         return _group([f"{field}:[{v}]" for v in _values(value)], "OR")
+    for v in _values(value):
+        own = {str: ("string", "ip"), bool: ("boolean",)}.get(type(v), ("number",))
+        if held not in (None, *own):
+            raise _unsupported("exabeam", f"{v!r} on a {held} field")
     if op == "is":
         parts = [
             f'{field}:RGXi("^{_exabeam_regex(v)}$")' if isinstance(v, str) else f"{field}:{_scalar(v)}"
@@ -391,6 +412,10 @@ def _raw(platform: str, entry: dict[str, Any]) -> str:
                 stage[0] not in verbs or (stage[0] == "join" and "kind=leftanti" not in stage[1].replace(" ", ""))
             ):
                 raise Refused("exclusion_not_a_filter", f"`{stage[0]}` does more than remove rows")
+        if platform == "crowdstrike":
+            for name in re.findall(r"([\w:]+)\(", re.sub(r'"[^"]*"|/[^/]*/', "", text)):
+                if name not in CQL_FILTERS and name.lower() not in {"and", "or", "not"}:
+                    raise Refused("exclusion_not_a_filter", f"`{name}` does more than remove events")
     elif platform in RAW_EXPRESSION:
         if text.startswith("|"):
             raise Refused("exclusion_not_a_filter", "an expression `raw` has no pipeline")
@@ -435,16 +460,30 @@ def _pipeline(platform: str, base: str, entries: list[dict[str, Any]]) -> str:
         stages.append(f"{head}{groups})")
     stages += separate
     stages += [_raw(platform, e) for e in entries if "raw" in e]
+    if platform == "crowdstrike" and base.rstrip().endswith("|"):
+        # The query's last `|` is the one of the stage that follows.
+        stages[0] = stages[0].removeprefix("|").lstrip()
     lets = _lets(base, entries) if platform in KQL else []
     return "\n".join([*lets, base.rstrip(), *stages])
 
 
 def _expression(platform: str, base: str, entries: list[dict[str, Any]]) -> str:
-    groups = [_conjunction(platform, e, "AND") if "match" in e else f"({_raw(platform, e)})" for e in entries]
+    # Exabeam joins a context table lookup by `AND` or `AND NOT` only, never by `OR`.
+    lookups = [e for e in entries if platform == "exabeam" and re.search(r"\bIN\s+\"", e.get("raw", ""))]
+    entries = [e for e in entries if e not in lookups]
+    groups = [_conjunction(platform, e, "AND") if "match" in e else _bracketed(platform, e) for e in entries]
     negated = {"sentinel_one": "AND !(", "datadog": "-("}.get(platform, "AND NOT (")
     # S1QL has `//` comments: the bracket goes on its own line, out of reach of one that ends the query.
     close = "\n)" if platform == "sentinel_one" else ")"
-    return f"({base.strip()}{close} {negated}{' OR '.join(groups)})"
+    joined = [f"{negated}{' OR '.join(groups)})"] if groups else []
+    joined += [f"{negated}({_raw(platform, e)}))" for e in lookups]
+    return " ".join([f"({base.strip()}{close}", *joined])
+
+
+def _bracketed(platform: str, entry: dict[str, Any]) -> str:
+    raw = _raw(platform, entry)
+    comment = platform == "sentinel_one" and "//" in re.sub(r"'[^']*'", "", raw.splitlines()[-1])
+    return f"({raw}\n)" if comment else f"({raw})"
 
 
 def _events(base: str, entries: list[dict[str, Any]]) -> str:
