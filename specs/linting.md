@@ -1,6 +1,6 @@
 ---
 spec: linting
-version: "1.6"
+version: "1.7"
 schema_id: lint.policy::1.0
 status: normative
 supersedes: null
@@ -272,13 +272,14 @@ An `info` message asks one question. `assumes` lets a coding agent check the pre
 | `why` | What goes wrong, in at most three sentences |
 | `how` | How it is found, precise enough to build |
 | `fix`, `ignore` | What to do, and when a finding is safe to allow |
+| `platforms` | Optional: a list of the [platforms](platforms/index.md) the lint can report on, by id. Without it, every platform |
 | `replaces` | A table of the codes this lint takes over, by language or platform, once that language lowers |
 | `sources` | Vendor documentation the lint rests on |
 | `credit` | Who the idea comes from, when it is not ours: the work with a link, its authors and its licence. Shown wherever the page is |
 | `[[finds]]`, `[[accepts]]` | At least one each: `language`, `text`, `note`. The implementation runs every example as a test |
 | `[[evidence]]` | `corpus`, `rules`, `hits`, `read`, `real` and a `note`: what was measured on public rules. A lookup or plain arithmetic says so in the `note` |
 
-The documentation site has a section "Lint rules": a list that filters by group, level and platform, and one page per lint at a stable address. The address is `help` in the finding.
+The documentation site has a section "Lint rules": a list that filters by group, level and platform, and one page per lint at a stable address. The `help` of a finding in `lint --json` holds that address, after what to do when the finding says so. The text output MAY leave the address out where `help` already says what to do: one address under each finding is noise.
 
 ## Relationships
 
@@ -323,3 +324,4 @@ The bundled `lint.toml` sets no level: the defaults are the catalogue's. A file 
 | 1.4 | 2026-12-25 | Draft. `alternative_missing` starts as `info`. A lint on the MIR is skipped for a query that does not lower. |
 | 1.5 | 2026-12-25 | Normative: [RFC 0048](../rfcs/0048-linting.md) is accepted. The pages of the [evasion](evasion.md) lints. |
 | 1.6 | 2026-12-25 | The page key `credit`, for a lint whose idea comes from other people's work. |
+| 1.7 | 2026-12-25 | The page key `platforms`, which the site's list filters by. `help` holds the page's address after what to do. |

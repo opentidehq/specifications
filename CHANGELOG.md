@@ -2,6 +2,11 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## linting 1.7
+
+- A lint's page has an optional key `platforms`, the ids it can report on. The site's list of lints filters by platform, and nothing said where a page's platforms come from. A page without the key is for every platform ([opentide#5139](https://github.com/opentidehq/opentide/issues/5139)).
+- `help` of a finding in `lint --json` holds the address of the lint's page after what to do, instead of the address alone: a finding such as `filename_mismatch` already says there what to do. Nobody has to act.
+
 ## mir 1.0
 
 - Erratum: the box that stands for a [regular expression that is not read](specs/mir.md#regular-expressions) is named for its part (`regex`, `capture` or `replace`) and has the part's options as named arguments, so that parts which differ in one are different boxes ([opentidehq/opentide#5372](https://github.com/opentidehq/opentide/issues/5372)). Nobody has to act.
