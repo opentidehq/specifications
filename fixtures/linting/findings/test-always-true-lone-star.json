@@ -1,5 +1,5 @@
 {
-  "about": "with match all, the longer value is the one that counts",
+  "about": "a lone star asks that the field exists",
   "module": {
     "mir": "1.0",
     "language": "test",
@@ -15,18 +15,14 @@
           "test": {
             "field": "cmd"
           },
-          "op": "contains",
+          "op": "glob",
           "values": [
             {
-              "const": "open"
-            },
-            {
-              "const": "openprocess"
+              "const": "*"
             }
           ],
-          "case": "simple",
           "missing": false,
-          "match": "all"
+          "case": "ascii"
         }
       }
     },

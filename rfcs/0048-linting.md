@@ -12,7 +12,7 @@
 
 opentide gets one design for all of its lints: five levels, eight groups, conditions in `lint.toml`, a comment that accepts one finding with a reason, and a documentation page per lint. The lists of lints become data.
 
-On top of it come 16 lints that public rules show a need for. The most useful ones find rules that deploy without an error and can never alert.
+On top of it come 15 lints that public rules show a need for. The most useful ones find rules that deploy without an error and can never alert.
 
 The normative text is [specs/linting.md](../specs/linting.md). The companion page, with more examples from public rules, is [What else could opentide lint?](https://claude.ai/artifact/T6RjHzBwS5gw9PptBAzwyr).
 
@@ -35,7 +35,7 @@ Eight proposals add lints at once. Without one design, each would bring its own 
 | Spec | Change |
 |---|---|
 | [specs/linting.md](../specs/linting.md) (new, draft) | Levels, groups, the file, conditions, allow comments, pages |
-| [lints/](../lints) (new) | The catalogue of 91 lints and 16 pages |
+| [lints/](../lints) (new) | The catalogue of 90 lints and 15 pages |
 | `specs/configuration.md` | On acceptance: `lint.toml` in the table of files |
 | `specs/validation.md` | On acceptance: the level `advisory`, which `--strict` does not fail on, beside error, warning and info; the `lint_*` codes; and a pointer for the platform advisories |
 | `specs/backtest.md` | On acceptance: its conditions and path patterns are those of `specs/linting.md`, read by the same code |
@@ -72,9 +72,9 @@ The pages in [lints/pages/](../lints/pages) define each: why, how it is found, t
 |---|---|---|---|
 | [`baseline_includes_row`](../lints/pages/baseline_includes_row.toml) | `warning` | The set of known values already holds the event it is compared with. | Sentinel: 7 of 2,567, read 7, real 7 |
 | [`schedule_gap`](../lints/pages/schedule_gap.toml) | `warning` | The look-back is shorter than the interval plus the query's window and the arrival delay, so events between runs are missed. | Elastic: 26 of 193, read 26, real 26. Sentinel: 1,039 of 2,567 have no overlap between runs, and are reported only once a source declares a delay |
-| [`test_always_true`](../lints/pages/test_always_true.toml) | `warning` | A test holds for every event that has the field. | Sigma: 1 of 3,779, read 1, real 1 |
+| [`test_always_true`](../lints/pages/test_always_true.toml) | `warning` | A test holds for every event that has the field. | Lowered queries: 2 of 19,435, read 2, real 2 |
 | [`window_past_lookback`](../lints/pages/window_past_lookback.toml) | `warning` | The query asks for more time than the rule's schedule lets it read. | Sentinel: 39 of 2,567, read 39, real 39 |
-| [`query_dead_branch`](../lints/pages/query_dead_branch.toml) | `info` | A branch, list value or search never changes the result. | Sentinel: not counted, read 1, real 1 |
+| [`query_dead_branch`](../lints/pages/query_dead_branch.toml) | `info` | A branch or search never changes the result. | Sentinel: not counted, read 1, real 1 |
 | [`join_drops_rows`](../lints/pages/join_drops_rows.toml) | `info` | A join keeps one left row per key, and a later test needs the ones it dropped. | Lowered queries: 28 of 3,928, read 28, real 20 |
 | [`name_unused`](../lints/pages/name_unused.toml) | `info` | The query defines a name that nothing reads. | Sentinel: 32 of 2,567, read 20, real 20 |
 
@@ -82,12 +82,11 @@ The pages in [lints/pages/](../lints/pages) define each: why, how it is found, t
 |---|---|---|---|
 | [`query_slow_measured`](../lints/pages/query_slow_measured.toml) | `advisory` | The platform measured a run longer than the budget. | Not measured |
 | [`result_recomputed`](../lints/pages/result_recomputed.toml) | `advisory` | The same part of the query is computed more than once. | Sentinel: 196 of 2,567, read 20, real 16 |
-| [`case_folded_compare`](../lints/pages/case_folded_compare.toml) | `info` | A column is lower-cased only to compare it. | Sentinel: 26 of 2,567, read 20, real 20 |
+| [`case_folded_compare`](../lints/pages/case_folded_compare.toml) | `info` | A column is lower-cased only to compare it. | Sentinel: 26 of 2,567, read 20, real 20. Lowered queries: 9, read 9, real 9 |
 
 | Noise | Level | Finds | On public rules |
 |---|---|---|---|
 | [`indicators_undated`](../lints/pages/indicators_undated.toml) | `info` | Hashes or addresses are written into the query with no review date. | Sentinel: 6 of 2,567, read 7, real 6 |
-| [`value_covered`](../lints/pages/value_covered.toml) | `info` | A value in a list is already matched by another. | Sigma: 97 of 3,779, read 20, real 20 |
 
 | Triage | Level | Finds | On public rules |
 |---|---|---|---|
@@ -103,6 +102,8 @@ The pages in [lints/pages/](../lints/pages) define each: why, how it is found, t
 
 `join_drops_rows` was right in 15 of 35 findings as a text search, too few to ship. It then ran on lowered queries, and only where the left side can hold several rows per key and a later test reads a column of it that is not a key. That gives 28 findings on 3,928 queries, and 20 are real, so it ships as `info`. Eight of the 20 are one pattern by one author.
 
+`test_always_true` and `case_folded_compare` ran on every public corpus, lowered: 19,435 queries in 12 languages ([RFC 0044, Evidence](0044-evasion-lints.md#on-every-public-corpus)). The first run called 1,165 queries always true, because a lone wildcard is how CrowdStrike and Sigma ask that a field exists. That is now left alone, and the two findings that remain are real.
+
 **How they fit the lints that exist:**
 
 - `schedule_gap` (RFC 0040) covers a window, a sequence and late logs in one number. It replaces Elastic's `eql_maxspan_lookback` and `eql_maxspan_window`, and Splunk's `splunk_coverage_gap`. Late logs count only for a source whose delay a person declared. `lookback_zero` and `splunk_latest_now` are about late logs alone, so they stay until question 1 is settled.
@@ -117,7 +118,7 @@ The pages in [lints/pages/](../lints/pages) define each: why, how it is found, t
 
 **A lint that cannot run says so.** Until a language lowers, `lint --json` lists its MIR lints under `skipped`, with the number of blocks. Silence is never shown as a pass.
 
-**Built once.** Eleven of the 16 read the MIR, so they work for a language as soon as it lowers. Four read the rule file or the syntax tree and need no MIR: `technique_removed`, `query_copied`, `false_positives_empty` and `name_unused`. `query_slow_measured` reads what a tenant reports.
+**Built once.** Ten of the 15 read the MIR, so they work for a language as soon as it lowers. Four read the rule file or the syntax tree and need no MIR: `technique_removed`, `query_copied`, `false_positives_empty` and `name_unused`. `query_slow_measured` reads what a tenant reports.
 
 ### 5. What is left out
 
@@ -129,6 +130,7 @@ The pages in [lints/pages/](../lints/pages) define each: why, how it is found, t
 | A sort at the end of a query | 111 rules. Wasted work that nobody would notice. |
 | A tactic that does not fit its technique | 177 rules, 162 of them only because ATT&CK split a tactic. |
 | A filter that could stand earlier | 42 Sentinel rules, 20 read, one worth changing. The rest follow an `extend`, a `project` or a `union`. Of Splunk's 345 text matches, 22 were read and none could move: the filter reads the column computed before it. |
+| A value in a list that another covers | 97 Sigma rules on lowered queries, always true and mostly harmless. Where the short value starts inside another word (`iex` in `msiexec`), 28 are left, and 6 of them were worth a change. |
 | Title wording | Taste. A team can set a filename pattern. |
 
 ### 6. What Verus proves

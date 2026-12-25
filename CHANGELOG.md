@@ -8,6 +8,14 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 - **Breaking** for a rule that opentide 1.5 misread: `tags[*].contains('x')` was a field and a string, and is `s1ql_unknown_function`, because `contains` is a method of arrays, which a rule body does not have. Write `tags[*] contains 'x'`.
 - **Breaking** for a rule that was wrong already: a second comparison operator is `s1ql_parse_error` wherever it stands, as the grammar said. opentide 1.5 accepted `x and a = 1 = 2` ([opentidehq/opentide#5073](https://github.com/opentidehq/opentide/issues/5073)). Remove the second operator, or put the comparison it belongs to in parentheses.
 
+## linting 1.3
+
+- Draft, after a run on 19,435 public queries in 12 languages. `value_covered` is removed: it was true and rarely worth a change. `test_always_true` no longer reports a lone wildcard, which asks that a field exists, and `query_dead_branch` leaves out values in a list. RFC 0044's lints follow computed columns and filters in a row, and its lists cover ten schemas. No released opentide has these lints, so nobody has to act.
+
+## exclusions 1.10, validation 1.61
+
+- Corrections, as opentide implements them for 1.6.0 ([opentidehq/opentide#5015](https://github.com/opentidehq/opentide/issues/5015)). `exclusion_lifetime` counts an entry as changed when any of it differs from the base's entry of that name, `match` included, so widening an entry is checked again. On the default branch, a push run takes the commit before the push as its base, so a direct push no longer escapes the check. No released opentide checks this, so nobody has to act.
+
 ## platform-harfanglab 1.48
 
 - Exclusions on a HarfangLab Sigma rule, as opentide implements them for 1.6.0 ([opentidehq/opentide#5080](https://github.com/opentidehq/opentide/issues/5080)): an entry on a rule whose condition asks for every selection (`all of them`) is `exclusion_query`, because the added selection would be asked for too and the rule would never alert; name the selections instead (`all of selection_*`). A boolean in a list is refused, and an address without a prefix is its network. The goldens name the host by `AgentHostname`: a tenant refuses `Computer` on every log source. Five new goldens. No released opentide compiles these exclusions, so there is nothing to do.

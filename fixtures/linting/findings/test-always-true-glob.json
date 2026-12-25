@@ -1,5 +1,5 @@
 {
-  "about": "a pattern of stars",
+  "about": "a pattern of stars, beside another value",
   "module": {
     "mir": "1.0",
     "language": "test",
@@ -17,6 +17,9 @@
           },
           "op": "glob",
           "values": [
+            {
+              "const": "qfe list*"
+            },
             {
               "const": "*"
             }

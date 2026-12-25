@@ -1,6 +1,6 @@
 ---
 spec: exclusions
-version: "1.9"
+version: "1.10"
 schema_id: exclusions.policy::1.0
 status: normative
 supersedes: null
@@ -296,7 +296,7 @@ Every other `exclusion_*` error MUST also name the entry, the text at fault and 
 
 `expires` is the last day, inclusive, in UTC. Deploy is the only place where the date decides anything.
 
-`validate` helps, and never blocks on the calendar: `exclusion_expiring` (warning) from `warn_before` days before `expires`, `exclusion_expired` (warning) after it. `max_lifetime` bounds an `expires` that is added or changed: it is compared with the date of the head commit, so that a commit's result does not change with time, and is `exclusion_lifetime` (error) beyond it. The base is the merge base with the default branch; with no base to compare, every entry is held to it by the run's date and the finding is a warning. An unchanged entry is not checked again.
+`validate` helps, and never blocks on the calendar: `exclusion_expiring` (warning) from `warn_before` days before `expires`, `exclusion_expired` (warning) after it. `max_lifetime` bounds an `expires` that is added or changed: it is compared with the date of the head commit, so that a commit's result does not change with time, and is `exclusion_lifetime` (error) beyond it. The base is the merge base with the default branch. On the default branch itself, where that is the head, a push run takes the commit before the push as the base, so that entries a direct push adds are checked. With no base to compare, every entry is held to it by the run's date and the finding is a warning. An entry is changed when any of it differs from the base's entry of that name, `match` included; layout and position do not count, and a renamed entry is a new one. An unchanged entry is not checked again.
 
 Renewing is a pull request that edits `expires`. Ending early is one that deletes the entry.
 
@@ -484,6 +484,7 @@ A rule and the file together: [fixtures/exclusions/cases/valid/rule-and-file.yam
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.10 | 2026-12-25 | Correction: [`exclusion_lifetime`](#expiry) counts an entry as changed when any of it differs, `match` included, and a push to the default branch takes the commit before the push as its base; before, the text was silent on both ([opentidehq/opentide#5015](https://github.com/opentidehq/opentide/issues/5015)). |
 | 1.9 | 2026-12-25 | [The language server](#the-language-server): on Sysdig, tenants whose snapshots give a tuned rule different sources are different variants, with [sysdig 1.41](platforms/sysdig-1.1.md#exclusions). |
 | 1.8 | 2026-12-25 | Correction: on KQL and ES|QL, an entry on a column the query removed is `exclusion_field`, also without a schema, because the platform fails the whole query on it; before, the text said the entry excluded nothing ([the compiled filter](#the-compiled-filter), [opentidehq/opentide#5016](https://github.com/opentidehq/opentide/issues/5016)). |
 | 1.7 | 2026-12-25 | On Exabeam, a `raw` that reads a context table is a negated group of its own, since a lookup takes no `OR` beside it ([opentidehq/opentide#4463](https://github.com/opentidehq/opentide/issues/4463)). |
