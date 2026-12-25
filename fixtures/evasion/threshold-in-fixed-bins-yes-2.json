@@ -1,0 +1,167 @@
+{
+ "about": "The same shape in ES|QL.",
+ "language": "esql",
+ "platform": "elastic",
+ "query": "FROM logs-system.auth-*\n| WHERE event.outcome == \"failure\"\n| EVAL slot = DATE_TRUNC(5 minutes, @timestamp)\n| STATS failures = COUNT(*) BY source.ip, slot\n| WHERE failures >= 10\n",
+ "module": {
+  "alert": null,
+  "language": "esql",
+  "mir": "1.0",
+  "plans": {
+   "main": {
+    "input": {
+     "at": [
+      156,
+      176
+     ],
+     "input": {
+      "aggs": [
+       {
+        "agg": "count",
+        "at": [
+         126,
+         134
+        ],
+        "name": "failures"
+       }
+      ],
+      "at": [
+       109,
+       153
+      ],
+      "input": {
+       "at": [
+        61,
+        106
+       ],
+       "input": {
+        "at": [
+         26,
+         58
+        ],
+        "input": {
+         "at": [
+          0,
+          23
+         ],
+         "name": "logs-system.auth-*",
+         "node": "source"
+        },
+        "node": "filter",
+        "where": {
+         "at": [
+          32,
+          58
+         ],
+         "elements": "single",
+         "missing": "unknown",
+         "op": "eq",
+         "test": {
+          "at": [
+           32,
+           45
+          ],
+          "field": "event.outcome"
+         },
+         "values": [
+          {
+           "at": [
+            49,
+            58
+           ],
+           "const": "failure"
+          }
+         ]
+        }
+       },
+       "node": "map",
+       "set": [
+        [
+         "slot",
+         {
+          "args": [
+           {
+            "at": [
+             95,
+             105
+            ],
+            "field": "$time"
+           }
+          ],
+          "at": [
+           73,
+           106
+          ],
+          "call": "bin",
+          "width": "5m"
+         }
+        ]
+       ]
+      },
+      "keys": [
+       [
+        "source.ip",
+        {
+         "at": [
+          138,
+          147
+         ],
+         "field": "source.ip"
+        }
+       ],
+       [
+        "slot",
+        {
+         "at": [
+          149,
+          153
+         ],
+         "field": "slot"
+        }
+       ]
+      ],
+      "list_key": "each",
+      "missing_key": "same",
+      "node": "group"
+     },
+     "node": "filter",
+     "where": {
+      "at": [
+       162,
+       176
+      ],
+      "missing": "unknown",
+      "op": "ge",
+      "test": {
+       "at": [
+        162,
+        170
+       ],
+       "field": "failures"
+      },
+      "values": [
+       {
+        "at": [
+         174,
+         176
+        ],
+        "const": 10
+       }
+      ]
+     }
+    },
+    "n": {
+     "from": "default",
+     "value": 1000
+    },
+    "node": "keep",
+    "order": [],
+    "per": []
+   }
+  },
+  "profile": "esql/1"
+ },
+ "expect": [
+  "threshold_in_fixed_bins"
+ ]
+}

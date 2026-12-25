@@ -1,0 +1,222 @@
+{
+ "about": "All network traffic goes on the side that is cut at 50,000 rows.",
+ "language": "spl",
+ "platform": "splunk",
+ "query": "index=proc process_name=rundll32.exe\n| join host [ search index=network | fields host, dest_ip ]\n",
+ "module": {
+  "alert": null,
+  "bounds": [
+   {
+    "max": {
+     "from": "engine",
+     "value": 60
+    },
+    "name": "seconds of a subsearch",
+    "reason": "A subsearch that runs longer is stopped, and the search goes on with the rows it had (limits.conf, maxtime)."
+   }
+  ],
+  "language": "spl",
+  "mir": "1.0",
+  "plans": {
+   "main": {
+    "at": [
+     39,
+     96
+    ],
+    "clash": "right",
+    "kind": "inner",
+    "left": {
+     "at": [
+      0,
+      36
+     ],
+     "input": {
+      "name": "events",
+      "node": "source"
+     },
+     "node": "filter",
+     "where": {
+      "all": [
+       {
+        "as": "string",
+        "at": [
+         0,
+         10
+        ],
+        "case": "ascii",
+        "missing": false,
+        "op": "eq",
+        "test": {
+         "field": "index"
+        },
+        "values": [
+         {
+          "const": "proc"
+         }
+        ],
+        "written": "="
+       },
+       {
+        "as": "string",
+        "at": [
+         11,
+         36
+        ],
+        "case": "ascii",
+        "missing": false,
+        "op": "eq",
+        "test": {
+         "field": "process_name"
+        },
+        "values": [
+         {
+          "const": "rundll32.exe"
+         }
+        ],
+        "written": "="
+       }
+      ],
+      "at": [
+       0,
+       36
+      ]
+     }
+    },
+    "missing_key": "same",
+    "node": "join",
+    "on": [
+     [
+      {
+       "args": [
+        {
+         "field": "host"
+        },
+        {
+         "const": ""
+        }
+       ],
+       "call": "coalesce"
+      },
+      {
+       "args": [
+        {
+         "field": "host"
+        },
+        {
+         "const": ""
+        }
+       ],
+       "call": "coalesce"
+      }
+     ]
+    ],
+    "right": {
+     "drop": [
+      "$arrived",
+      "$time",
+      "_indextime",
+      "_raw",
+      "_time"
+     ],
+     "input": {
+      "input": {
+       "input": {
+        "at": [
+         74,
+         94
+        ],
+        "input": {
+         "at": [
+          51,
+          71
+         ],
+         "input": {
+          "name": "events",
+          "node": "source"
+         },
+         "node": "filter",
+         "where": {
+          "as": "string",
+          "at": [
+           58,
+           71
+          ],
+          "case": "ascii",
+          "missing": false,
+          "op": "eq",
+          "test": {
+           "field": "index"
+          },
+          "values": [
+           {
+            "const": "network"
+           }
+          ],
+          "written": "="
+         }
+        },
+        "keep": [
+         "host",
+         "dest_ip",
+         "_raw",
+         "$time"
+        ],
+        "node": "map",
+        "set": []
+       },
+       "n": {
+        "from": "default",
+        "value": 50000
+       },
+       "node": "keep",
+       "order": [
+        {
+         "by": {
+          "field": "$time"
+         },
+         "dir": "desc",
+         "missing": "last"
+        }
+       ],
+       "per": []
+      },
+      "missing_key": "same",
+      "n": {
+       "from": "default",
+       "value": 1
+      },
+      "node": "keep",
+      "order": [
+       {
+        "by": {
+         "field": "$time"
+        },
+        "dir": "desc",
+        "missing": "last"
+       }
+      ],
+      "per": [
+       {
+        "args": [
+         {
+          "field": "host"
+         },
+         {
+          "const": ""
+         }
+        ],
+        "call": "coalesce"
+       }
+      ]
+     },
+     "node": "map",
+     "set": []
+    }
+   }
+  },
+  "profile": "spl/1"
+ },
+ "expect": [
+  "limit_not_written"
+ ]
+}

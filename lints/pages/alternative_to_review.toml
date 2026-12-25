@@ -1,0 +1,31 @@
+# The documentation page of alternative_to_review (specs/linting.md, "Pages").
+code = "alternative_to_review"
+title = "Another way to do the same"
+why = "The rule lists some programs, calls, folders or file types for a job, and a well-known one is missing."
+how = "Compare the values that every alert has to match with the sets of programs, operations and places. How many members a rule must name before the lint speaks depends on the set's relation (specs/evasion.md, The lists). Only a missing `core` member gives a finding, and it lists the others the set knows. A list of parents with powershell.exe and another name, but not pwsh.exe, gives this code too."
+fix = "Add the missing one, or cover the job with a second rule."
+ignore = "The missing one belongs to another rule, or cannot do what this rule is about."
+
+[[finds]]
+language = "eql"
+note = "cscript.exe runs the same scripts in a console."
+text = '''
+process where event.type == "start" and process.parent.name : "mshta.exe" and
+  process.name : "wscript.exe"
+'''
+
+[[accepts]]
+language = "eql"
+note = "Both script hosts are named."
+text = '''
+process where event.type == "start" and process.parent.name : "mshta.exe" and
+  process.name : ("wscript.exe", "cscript.exe")
+'''
+
+[[evidence]]
+corpus = "Public rules and hunting queries in 12 languages, lowered to the MIR"
+rules = 19435
+hits = 101
+read = 36
+real = 20
+note = "89 on the sets, 12 on lists of parents. The weakest of the notes on names."

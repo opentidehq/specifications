@@ -9,7 +9,7 @@
 - **Spec:** on acceptance: `specs/simulation.md` (new), and the files of [section 11](#11-affected-files-on-acceptance)
 - **Issue:** [specifications#334](https://github.com/opentidehq/specifications/issues/334)
 - **Depends on:** [RFC 0049](0049-threat-model-2.0.md) (`threat::2.0`, procedures), [RFC 0050](0050-objective-model-2.0.md) (approaches, the entity map, what a rule claims) and [RFC 0051](0051-visibility-2.0.md) (datasets, assets, `delay`), all drafts, [RFC 0045](0045-detection-mir.md) (the lowered query) and [RFC 0025](0025-exclusions-on-every-platform.md) (exclusions). This RFC cannot be accepted before the first three.
-- **Related:** [RFC 0046](0046-rule-unit-tests.md) (rule unit tests), [RFC 0047](0047-visibility-check-and-sync.md) (visibility check) and [RFC 0048](0048-linting.md) (levels of findings), all drafts, [RFC 0023](0023-backtesting-and-alert-budgets.md) (schedules and what counts as an alert), [RFC 0024](0024-drift-detection.md) (drift)
+- **Related:** [RFC 0046](0046-rule-unit-tests.md) (rule unit tests) and [RFC 0047](0047-visibility-check-and-sync.md) (visibility check), both drafts, [RFC 0048](0048-linting.md) (levels of findings), [RFC 0023](0023-backtesting-and-alert-budgets.md) (schedules and what counts as an alert), [RFC 0024](0024-drift-detection.md) (drift)
 
 ## Summary
 

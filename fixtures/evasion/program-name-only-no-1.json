@@ -1,0 +1,164 @@
+{
+ "about": "Either field is enough, so a rename changes nothing.",
+ "language": "eql",
+ "platform": "elastic",
+ "query": "process where host.os.type == \"windows\" and event.type == \"start\" and\n  (process.name : \"netsh.exe\" or process.pe.original_file_name : \"netsh.exe\") and process.args : \"advfirewall\"\n",
+ "module": {
+  "alert": null,
+  "language": "eql",
+  "mir": "1.0",
+  "plans": {
+   "main": {
+    "at": [
+     0,
+     180
+    ],
+    "input": {
+     "input": {
+      "name": "events",
+      "node": "source"
+     },
+     "node": "filter",
+     "where": {
+      "at": [
+       0,
+       7
+      ],
+      "missing": false,
+      "op": "eq",
+      "test": {
+       "field": "event.category"
+      },
+      "values": [
+       {
+        "const": "process"
+       }
+      ]
+     }
+    },
+    "node": "filter",
+    "where": {
+     "all": [
+      {
+       "at": [
+        14,
+        39
+       ],
+       "missing": false,
+       "op": "eq",
+       "test": {
+        "at": [
+         14,
+         26
+        ],
+        "field": "host.os.type"
+       },
+       "values": [
+        {
+         "const": "windows"
+        }
+       ]
+      },
+      {
+       "at": [
+        44,
+        65
+       ],
+       "missing": false,
+       "op": "eq",
+       "test": {
+        "at": [
+         44,
+         54
+        ],
+        "field": "event.type"
+       },
+       "values": [
+        {
+         "const": "start"
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "at": [
+          73,
+          99
+         ],
+         "case": "ascii",
+         "missing": false,
+         "op": "eq",
+         "test": {
+          "at": [
+           73,
+           85
+          ],
+          "field": "process.name"
+         },
+         "values": [
+          {
+           "const": "netsh.exe"
+          }
+         ]
+        },
+        {
+         "at": [
+          103,
+          146
+         ],
+         "case": "ascii",
+         "missing": false,
+         "op": "eq",
+         "test": {
+          "at": [
+           103,
+           132
+          ],
+          "field": "process.pe.original_file_name"
+         },
+         "values": [
+          {
+           "const": "netsh.exe"
+          }
+         ]
+        }
+       ],
+       "at": [
+        73,
+        146
+       ]
+      },
+      {
+       "at": [
+        152,
+        180
+       ],
+       "case": "ascii",
+       "missing": false,
+       "op": "eq",
+       "test": {
+        "at": [
+         152,
+         164
+        ],
+        "field": "process.args"
+       },
+       "values": [
+        {
+         "const": "advfirewall"
+        }
+       ]
+      }
+     ],
+     "at": [
+      14,
+      180
+     ]
+    }
+   }
+  },
+  "profile": "eql/1"
+ },
+ "expect": []
+}

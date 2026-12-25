@@ -1,0 +1,140 @@
+{
+ "about": "The shell's own command line holds both.",
+ "language": "eql",
+ "platform": "elastic",
+ "query": "process where event.type == \"start\" and process.name : \"cmd.exe\" and\n  process.command_line : \"*tasklist*\" and process.command_line : \"*findstr*\"\n",
+ "module": {
+  "alert": null,
+  "language": "eql",
+  "mir": "1.0",
+  "plans": {
+   "main": {
+    "at": [
+     0,
+     145
+    ],
+    "input": {
+     "input": {
+      "name": "events",
+      "node": "source"
+     },
+     "node": "filter",
+     "where": {
+      "at": [
+       0,
+       7
+      ],
+      "missing": false,
+      "op": "eq",
+      "test": {
+       "field": "event.category"
+      },
+      "values": [
+       {
+        "const": "process"
+       }
+      ]
+     }
+    },
+    "node": "filter",
+    "where": {
+     "all": [
+      {
+       "at": [
+        14,
+        35
+       ],
+       "missing": false,
+       "op": "eq",
+       "test": {
+        "at": [
+         14,
+         24
+        ],
+        "field": "event.type"
+       },
+       "values": [
+        {
+         "const": "start"
+        }
+       ]
+      },
+      {
+       "at": [
+        40,
+        64
+       ],
+       "case": "ascii",
+       "missing": false,
+       "op": "eq",
+       "test": {
+        "at": [
+         40,
+         52
+        ],
+        "field": "process.name"
+       },
+       "values": [
+        {
+         "const": "cmd.exe"
+        }
+       ]
+      },
+      {
+       "at": [
+        71,
+        106
+       ],
+       "case": "ascii",
+       "missing": false,
+       "op": "glob",
+       "test": {
+        "at": [
+         71,
+         91
+        ],
+        "field": "process.command_line"
+       },
+       "values": [
+        {
+         "const": "*tasklist*"
+        }
+       ],
+       "wildcards": "*?"
+      },
+      {
+       "at": [
+        111,
+        145
+       ],
+       "case": "ascii",
+       "missing": false,
+       "op": "glob",
+       "test": {
+        "at": [
+         111,
+         131
+        ],
+        "field": "process.command_line"
+       },
+       "values": [
+        {
+         "const": "*findstr*"
+        }
+       ],
+       "wildcards": "*?"
+      }
+     ],
+     "at": [
+      14,
+      145
+     ]
+    }
+   }
+  },
+  "profile": "eql/1"
+ },
+ "expect": [
+  "program_name_only"
+ ]
+}

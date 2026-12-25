@@ -1,0 +1,172 @@
+{
+ "about": "Writing there takes administrator rights.",
+ "language": "kql",
+ "platform": "microsoft_defender",
+ "query": "DeviceFileEvents\n| where ActionType == \"FileCreated\" and FileName endswith \".dll\"\n| where FolderPath !startswith @\"C:\\Windows\\System32\\\"\n",
+ "module": {
+  "alert": null,
+  "language": "kql",
+  "mir": "1.0",
+  "plans": {
+   "main": {
+    "at": [
+     84,
+     136
+    ],
+    "input": {
+     "at": [
+      19,
+      81
+     ],
+     "input": {
+      "at": [
+       0,
+       16
+      ],
+      "input": {
+       "name": "DeviceFileEvents",
+       "node": "source"
+      },
+      "node": "map",
+      "set": [
+       [
+        "ActionType",
+        {
+         "args": [
+          {
+           "field": "ActionType"
+          },
+          {
+           "const": ""
+          }
+         ],
+         "call": "coalesce"
+        }
+       ],
+       [
+        "FileName",
+        {
+         "args": [
+          {
+           "field": "FileName"
+          },
+          {
+           "const": ""
+          }
+         ],
+         "call": "coalesce"
+        }
+       ],
+       [
+        "FolderPath",
+        {
+         "args": [
+          {
+           "field": "FolderPath"
+          },
+          {
+           "const": ""
+          }
+         ],
+         "call": "coalesce"
+        }
+       ]
+      ]
+     },
+     "node": "filter",
+     "where": {
+      "all": [
+       {
+        "at": [
+         25,
+         52
+        ],
+        "missing": false,
+        "op": "eq",
+        "test": {
+         "at": [
+          25,
+          35
+         ],
+         "field": "ActionType"
+        },
+        "values": [
+         {
+          "at": [
+           39,
+           52
+          ],
+          "const": "FileCreated"
+         }
+        ],
+        "written": "=="
+       },
+       {
+        "at": [
+         57,
+         81
+        ],
+        "case": "ascii",
+        "match": "any",
+        "missing": false,
+        "op": "suffix",
+        "test": {
+         "at": [
+          57,
+          65
+         ],
+         "field": "FileName"
+        },
+        "values": [
+         {
+          "at": [
+           75,
+           81
+          ],
+          "const": ".dll"
+         }
+        ],
+        "written": "endswith"
+       }
+      ],
+      "at": [
+       25,
+       81
+      ]
+     }
+    },
+    "node": "filter",
+    "where": {
+     "at": [
+      90,
+      136
+     ],
+     "case": "ascii",
+     "match": "any",
+     "missing": true,
+     "negated": true,
+     "op": "prefix",
+     "test": {
+      "at": [
+       90,
+       100
+      ],
+      "field": "FolderPath"
+     },
+     "values": [
+      {
+       "at": [
+        113,
+        136
+       ],
+       "const": "C:\\Windows\\System32\\"
+      }
+     ],
+     "written": "!startswith"
+    }
+   }
+  },
+  "profile": "kql/1"
+ },
+ "expect": []
+}

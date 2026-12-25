@@ -11,7 +11,7 @@
 - **Updated:** 2026-12-23
 - **Depends on:** [RFC 0051](0051-visibility-2.0.md), the next revision of the visibility configuration (draft; [section 1](#1-what-this-rfc-takes-from-rfc-0051)). This RFC cannot be accepted before it.
 - **Builds on:** [RFC 0013](0013-visibility-logsource-is-a-dataset.md) (a log source is a dataset), [RFC 0045](0045-detection-mir.md) (the detection MIR)
-- **Related:** [RFC 0024](0024-drift-detection.md) (drift), [RFC 0028](0028-sysdig-live-tenant-corrections.md) and [RFC 0033](0033-splunk-search-macros.md) (tenant snapshots); and the drafts [RFC 0046](0046-rule-unit-tests.md) (rule unit tests), [RFC 0048](0048-linting.md) (linting) and [RFC 0052](0052-threat-simulation.md) (threat simulation)
+- **Related:** [RFC 0024](0024-drift-detection.md) (drift), [RFC 0028](0028-sysdig-live-tenant-corrections.md) and [RFC 0033](0033-splunk-search-macros.md) (tenant snapshots), [RFC 0048](0048-linting.md) (linting); and the drafts [RFC 0046](0046-rule-unit-tests.md) (rule unit tests) and [RFC 0052](0052-threat-simulation.md) (threat simulation)
 
 ## Summary
 

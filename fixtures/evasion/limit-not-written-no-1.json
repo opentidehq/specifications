@@ -1,0 +1,182 @@
+{
+ "about": "Nothing is cut before the test.",
+ "language": "spl",
+ "platform": "splunk",
+ "query": "(index=proc process_name=rundll32.exe) OR index=network\n| stats values(process_name) as names, values(dest_ip) as dest_ip by host\n| where isnotnull(names)\n",
+ "module": {
+  "alert": null,
+  "language": "spl",
+  "mir": "1.0",
+  "plans": {
+   "main": {
+    "at": [
+     132,
+     154
+    ],
+    "input": {
+     "aggs": [
+      {
+       "agg": "set",
+       "elements": "each",
+       "empty": "missing",
+       "name": "names",
+       "of": {
+        "at": [
+         71,
+         83
+        ],
+        "field": "process_name"
+       },
+       "order": [
+        {
+         "by": {
+          "element": "value"
+         },
+         "dir": "asc",
+         "missing": "last"
+        }
+       ]
+      },
+      {
+       "agg": "set",
+       "elements": "each",
+       "empty": "missing",
+       "name": "dest_ip",
+       "of": {
+        "at": [
+         102,
+         109
+        ],
+        "field": "dest_ip"
+       },
+       "order": [
+        {
+         "by": {
+          "element": "value"
+         },
+         "dir": "asc",
+         "missing": "last"
+        }
+       ]
+      }
+     ],
+     "at": [
+      58,
+      129
+     ],
+     "input": {
+      "at": [
+       0,
+       55
+      ],
+      "input": {
+       "name": "events",
+       "node": "source"
+      },
+      "node": "filter",
+      "where": {
+       "any": [
+        {
+         "all": [
+          {
+           "as": "string",
+           "at": [
+            1,
+            11
+           ],
+           "case": "ascii",
+           "missing": false,
+           "op": "eq",
+           "test": {
+            "field": "index"
+           },
+           "values": [
+            {
+             "const": "proc"
+            }
+           ],
+           "written": "="
+          },
+          {
+           "as": "string",
+           "at": [
+            12,
+            37
+           ],
+           "case": "ascii",
+           "missing": false,
+           "op": "eq",
+           "test": {
+            "field": "process_name"
+           },
+           "values": [
+            {
+             "const": "rundll32.exe"
+            }
+           ],
+           "written": "="
+          }
+         ],
+         "at": [
+          1,
+          37
+         ]
+        },
+        {
+         "as": "string",
+         "at": [
+          42,
+          55
+         ],
+         "case": "ascii",
+         "missing": false,
+         "op": "eq",
+         "test": {
+          "field": "index"
+         },
+         "values": [
+          {
+           "const": "network"
+          }
+         ],
+         "written": "="
+        }
+       ],
+       "at": [
+        1,
+        55
+       ]
+      }
+     },
+     "keys": [
+      [
+       "host",
+       {
+        "field": "host"
+       }
+      ]
+     ],
+     "list_key": "every",
+     "missing_key": "drop",
+     "node": "group"
+    },
+    "node": "filter",
+    "where": {
+     "at": [
+      138,
+      154
+     ],
+     "present": {
+      "at": [
+       148,
+       153
+      ],
+      "field": "names"
+     }
+    }
+   }
+  },
+  "profile": "spl/1"
+ },
+ "expect": []
+}

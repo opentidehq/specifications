@@ -1,0 +1,31 @@
+# The documentation page of command_text_exact_spacing (specs/linting.md, "Pages").
+code = "command_text_exact_spacing"
+title = "Command matched with exact spacing"
+why = "Windows logs a command as it was typed. With a second space between two words the text no longer matches, and the command still runs."
+how = "A text test on a raw Windows command line, which every alert has to pass, has a value with a space between two other characters. Not reported: a space inside quotes, a folder, a registry key or a fixed name, a text with three spaces or more, `-k` with a service group, `accepteula`, and a rule that also tests the split arguments."
+fix = "Test the words or the arguments one by one, or allow any run of spaces."
+ignore = "The text is written by Windows or by a tool, not typed."
+
+[[finds]]
+language = "kql"
+note = "`firewall  add` with two spaces does the same."
+text = '''
+DeviceProcessEvents
+| where FileName =~ "netsh.exe" and ProcessCommandLine contains "firewall add"
+'''
+
+[[accepts]]
+language = "kql"
+note = "The words are tested one by one."
+text = '''
+DeviceProcessEvents
+| where FileName =~ "netsh.exe" and ProcessCommandLine has "firewall" and ProcessCommandLine has "add"
+'''
+
+[[evidence]]
+corpus = "Public rules and hunting queries in 12 languages, lowered to the MIR"
+rules = 19435
+hits = 66
+read = 30
+real = 24
+note = "Most are Sigma rules."

@@ -1,0 +1,86 @@
+{
+ "about": "A lower-cased value has no capital.",
+ "language": "kql",
+ "platform": "sentinel",
+ "query": "SigninLogs\n| where tolower(UserPrincipalName) == \"Admin\"\n",
+ "module": {
+  "alert": null,
+  "language": "kql",
+  "mir": "1.0",
+  "plans": {
+   "main": {
+    "at": [
+     13,
+     56
+    ],
+    "input": {
+     "at": [
+      0,
+      10
+     ],
+     "input": {
+      "name": "SigninLogs",
+      "node": "source"
+     },
+     "node": "map",
+     "set": [
+      [
+       "UserPrincipalName",
+       {
+        "args": [
+         {
+          "field": "UserPrincipalName"
+         },
+         {
+          "const": ""
+         }
+        ],
+        "call": "coalesce"
+       }
+      ]
+     ]
+    },
+    "node": "filter",
+    "where": {
+     "at": [
+      19,
+      56
+     ],
+     "missing": false,
+     "op": "eq",
+     "test": {
+      "args": [
+       {
+        "at": [
+         27,
+         44
+        ],
+        "field": "UserPrincipalName"
+       }
+      ],
+      "at": [
+       19,
+       45
+      ],
+      "call": "lower",
+      "case": "simple"
+     },
+     "values": [
+      {
+       "at": [
+        49,
+        56
+       ],
+       "const": "Admin"
+      }
+     ],
+     "written": "=="
+    }
+   }
+  },
+  "profile": "kql/1"
+ },
+ "expect": [
+  "query_never_matches"
+ ]
+}

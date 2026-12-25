@@ -1,6 +1,6 @@
 ---
 spec: backtest
-version: "1.17"
+version: "1.18"
 schema_id: backtest.policy::1.0
 status: normative
 supersedes: null
@@ -201,6 +201,8 @@ result, after every override and the exception. Durations are a positive whole n
 | `flags` | list of flags | Any one of the listed flags on the block. |
 
 A condition matches when every key it sets matches, and a key matches when any of its values does.
+The five keys mean what they mean in [linting](linting.md#the-file), and an implementation MUST read both files
+with the same code.
 A `conditions` table with no key is an error, not a match-all: `[budget]` is the match-all. There is
 no `rules` condition: a budget for one rule is an exception, with its reason, owner and expiry.
 
@@ -920,6 +922,7 @@ opentide backtest --calibrate --platform elastic --window 30d
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.18 | 2026-12-25 | The keys of `conditions` are read by the same code as those of `lint.toml` ([linting](linting.md) 1.5). No result changes. |
 | 1.0 | 2026-12-13 | Initial normative spec from accepted [RFC 0023](../rfcs/0023-backtesting-and-alert-budgets.md), revision 3: `backtest.toml` (`backtest.policy::1.0`) with `[backtest]`, `[budget]`, `[[overrides]]` in file order and `[[exceptions]]`; the window, schedules, alert models, what counts, execution plans, fidelity and completeness; statuses, levels and exit codes; `opentide backtest`, its output, MCP and SDK; the CI step; safety and cost; calibration; each platform's target fidelity, `no` everywhere until its backtester lands. |
 | 1.1 | 2026-12-13 | Clarifications from the implementation review of opentide#3686: a base with no counts (`unreachable` or `unsupported`) is no base, for `max_increase` as for grandfathering; a lower-bound base still feeds `max_increase`, whose rise it can only overstate; the base is measured over the head's window. No change to a valid file or to any fixture's expected result. |
 | 1.2 | 2026-12-13 | Clarifications from the implementation review of opentide#3687 (the simulator): `daily` holds UTC days, the first partial, also in a clipped window; the trigger compares raw rows, per group for a per-group unit; whole-rule suppression is per run, per-group suppression per alert, and a window's end is exact; a folded alert passes the next run's suppression; a document dropped by a per-run cap may alert later; a Splunk result without a throttling field is one group (unverified). No change to a valid file or to any fixture's expected result. |

@@ -1,6 +1,6 @@
 ---
 spec: configuration
-version: "1.10"
+version: "1.11"
 schema_id: null
 status: normative
 supersedes: null
@@ -48,6 +48,7 @@ If bundled config lacks `global`, `paths` is aliased to `global`. If `platforms`
 | `platforms/*.toml` | Yes | Per-platform connection and behavior, tenants, and [`[[modifiers]]`](modifiers.md); `sysdig.toml` also holds Falco `[[macros]]` and `[[lists]]` ([sysdig-falco-1.0](platforms/sysdig-falco-1.0.md)), and `splunk.toml` the organisation's Splunk search `[[macros]]` ([splunk-macros-1.0](platforms/splunk-macros-1.0.md)) and its alert actions, `[actions.<name>]` ([Splunk](#splunk)) |
 | `drift.toml` | Yes | The drift policy: the direction per object kind, platform, tenant or field ([drift](drift.md#the-drift-policy), `drift.policy::1.0`) |
 | `backtest.toml` | Yes | Alert budgets: `[backtest]`, `[budget]`, `[[overrides]]` and `[[exceptions]]` ([backtest](backtest.md#the-budget-file), `backtest.policy::1.0`) |
+| `lint.toml` | Yes | Lint levels: `[codes]`, `[<check>]` and `[[overrides]]` ([linting](linting.md#the-file), `lint.policy::1.0`) |
 | `exclusions.toml` | Yes | Workspace exclusions: `[settings]` and `[[exclusions]]` ([exclusions](exclusions.md#the-file), `exclusions.policy::1.0`) |
 | `sharing.toml` | Yes | Every sharing integration block (`[[misp]]`), in one file |
 | `sharing/*` | **No** | Not a configuration location. Sharing blocks live in `sharing.toml`. |
@@ -92,6 +93,10 @@ A tenant in a platform file may carry `[tenants.backtest]`: `native_jobs` (Datad
 
 One tenant serves blocks of both revisions. The setup keys that rewrite a 1.0 block (`allow_skew`, `schedule_offset`, `frequency_scheduling`, `actions_enabled`, `default_actions`) are not read for a 2.0 block ([splunk-2.0](platforms/splunk-2.0.md#tenant-setup)).
 
+### Lint settings
+
+The lint settings, `lint.toml`, are read from `.opentide/configurations/lint.toml`. Its tables merge key by key; its `[[overrides]]` merge entry by entry on `name`, a later layer's entry replacing an earlier one whole, in place. Its keys and codes are in [linting](linting.md#the-file).
+
 ### Exclusions options
 
 The exclusions file, `exclusions.toml`, is read from `.opentide/configurations/exclusions.toml`. Its `[settings]` merge key by key; its `[[exclusions]]` merge entry by entry on `name`, a later layer's entry replacing an earlier one whole, in place, as `backtest.toml`'s `[[overrides]]` do. An inherited entry cannot be removed, only replaced (`enabled = false` turns it off). Its keys and codes are in [exclusions](exclusions.md#the-file).
@@ -132,6 +137,7 @@ Path values in merged configuration MUST resolve to absolute paths, including le
 - [visibility.md](visibility.md) — `visibility.toml`, `visibility::1.0`
 - [drift.md](drift.md) — `drift.toml`, `drift.policy::1.0`, and the drift job's options
 - [backtest.md](backtest.md) — `backtest.toml`, `backtest.policy::1.0`, and `[tenants.backtest]`
+- [linting.md](linting.md): `lint.toml`, `lint.policy::1.0`
 - [exclusions.md](exclusions.md): `exclusions.toml`, `exclusions.policy::1.0`, and the hygiene job's options
 
 ## Defaults & overrides
@@ -146,6 +152,7 @@ Platform override pattern: `.opentide/configurations/platforms/sentinel.toml` wi
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.11 | 2026-12-25 | `lint.toml` joins the overridable files, its `[[overrides]]` merged whole on `name` ([linting](linting.md) 1.5, [RFC 0048](../rfcs/0048-linting.md)). |
 | 1.10 | 2026-12-25 | `--exclusions-unused` joins the [exclusions options](#exclusions-options) ([exclusions](exclusions.md) 1.5). |
 | 1.8 | 2026-12-23 | [Splunk](#splunk): `[actions.<name>]` tables and the tenant's `setup.version` in `platforms/splunk.toml`, read for `platform::splunk::2.0` blocks ([RFC 0030](../rfcs/0030-splunk-2.0-saved-searches.md)). |
 | 1.9 | 2026-12-23 | `exclusions.toml` joins the overridable files, its `[[exclusions]]` merged whole on `name`; the [exclusions options](#exclusions-options) of `opentide setup ci --exclusions` ([exclusions](exclusions.md) 1.0, [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md)). |

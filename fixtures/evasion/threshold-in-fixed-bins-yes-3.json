@@ -1,0 +1,158 @@
+{
+ "about": "The same shape in SPL.",
+ "language": "spl",
+ "platform": "splunk",
+ "query": "index=auth action=failure\n| bin _time span=5m\n| stats count as failures by src, _time\n| where failures >= 10\n",
+ "module": {
+  "alert": null,
+  "language": "spl",
+  "mir": "1.0",
+  "plans": {
+   "main": {
+    "at": [
+     88,
+     108
+    ],
+    "input": {
+     "aggs": [
+      {
+       "agg": "count",
+       "name": "failures"
+      }
+     ],
+     "at": [
+      48,
+      85
+     ],
+     "input": {
+      "at": [
+       28,
+       45
+      ],
+      "input": {
+       "at": [
+        0,
+        25
+       ],
+       "input": {
+        "name": "events",
+        "node": "source"
+       },
+       "node": "filter",
+       "where": {
+        "all": [
+         {
+          "as": "string",
+          "at": [
+           0,
+           10
+          ],
+          "case": "ascii",
+          "missing": false,
+          "op": "eq",
+          "test": {
+           "field": "index"
+          },
+          "values": [
+           {
+            "const": "auth"
+           }
+          ],
+          "written": "="
+         },
+         {
+          "as": "string",
+          "at": [
+           11,
+           25
+          ],
+          "case": "ascii",
+          "missing": false,
+          "op": "eq",
+          "test": {
+           "field": "action"
+          },
+          "values": [
+           {
+            "const": "failure"
+           }
+          ],
+          "written": "="
+         }
+        ],
+        "at": [
+         0,
+         25
+        ]
+       }
+      },
+      "node": "map",
+      "set": [
+       [
+        "_time",
+        {
+         "args": [
+          {
+           "field": "$time"
+          }
+         ],
+         "call": "bin",
+         "width": "5m"
+        }
+       ]
+      ]
+     },
+     "keys": [
+      [
+       "src",
+       {
+        "field": "src"
+       }
+      ],
+      [
+       "_time",
+       {
+        "field": "_time"
+       }
+      ]
+     ],
+     "list_key": "every",
+     "missing_key": "drop",
+     "node": "group"
+    },
+    "node": "filter",
+    "where": {
+     "as": "number",
+     "at": [
+      94,
+      108
+     ],
+     "elements": "single",
+     "missing": false,
+     "op": "ge",
+     "test": {
+      "at": [
+       94,
+       102
+      ],
+      "field": "failures"
+     },
+     "values": [
+      {
+       "at": [
+        106,
+        108
+       ],
+       "const": 10
+      }
+     ],
+     "written": ">="
+    }
+   }
+  },
+  "profile": "spl/1"
+ },
+ "expect": [
+  "threshold_in_fixed_bins"
+ ]
+}

@@ -1,0 +1,137 @@
+{
+ "about": "A renamed copy passes unseen.",
+ "language": "eql",
+ "platform": "elastic",
+ "query": "process where host.os.type == \"windows\" and event.type == \"start\" and\n  process.name : \"netsh.exe\" and process.args : \"advfirewall\"\n",
+ "module": {
+  "alert": null,
+  "language": "eql",
+  "mir": "1.0",
+  "plans": {
+   "main": {
+    "at": [
+     0,
+     131
+    ],
+    "input": {
+     "input": {
+      "name": "events",
+      "node": "source"
+     },
+     "node": "filter",
+     "where": {
+      "at": [
+       0,
+       7
+      ],
+      "missing": false,
+      "op": "eq",
+      "test": {
+       "field": "event.category"
+      },
+      "values": [
+       {
+        "const": "process"
+       }
+      ]
+     }
+    },
+    "node": "filter",
+    "where": {
+     "all": [
+      {
+       "at": [
+        14,
+        39
+       ],
+       "missing": false,
+       "op": "eq",
+       "test": {
+        "at": [
+         14,
+         26
+        ],
+        "field": "host.os.type"
+       },
+       "values": [
+        {
+         "const": "windows"
+        }
+       ]
+      },
+      {
+       "at": [
+        44,
+        65
+       ],
+       "missing": false,
+       "op": "eq",
+       "test": {
+        "at": [
+         44,
+         54
+        ],
+        "field": "event.type"
+       },
+       "values": [
+        {
+         "const": "start"
+        }
+       ]
+      },
+      {
+       "at": [
+        72,
+        98
+       ],
+       "case": "ascii",
+       "missing": false,
+       "op": "eq",
+       "test": {
+        "at": [
+         72,
+         84
+        ],
+        "field": "process.name"
+       },
+       "values": [
+        {
+         "const": "netsh.exe"
+        }
+       ]
+      },
+      {
+       "at": [
+        103,
+        131
+       ],
+       "case": "ascii",
+       "missing": false,
+       "op": "eq",
+       "test": {
+        "at": [
+         103,
+         115
+        ],
+        "field": "process.args"
+       },
+       "values": [
+        {
+         "const": "advfirewall"
+        }
+       ]
+      }
+     ],
+     "at": [
+      14,
+      131
+     ]
+    }
+   }
+  },
+  "profile": "eql/1"
+ },
+ "expect": [
+  "program_name_only"
+ ]
+}

@@ -1,0 +1,86 @@
+{
+ "about": "The same exclusion in EQL.",
+ "language": "eql",
+ "platform": "elastic",
+ "query": "any where event.action == \"DisableEbsEncryptionByDefault\" and\n  not user_agent.original : \"*Terraform*\"\n",
+ "module": {
+  "alert": null,
+  "language": "eql",
+  "mir": "1.0",
+  "plans": {
+   "main": {
+    "at": [
+     0,
+     103
+    ],
+    "input": {
+     "name": "events",
+     "node": "source"
+    },
+    "node": "filter",
+    "where": {
+     "all": [
+      {
+       "at": [
+        10,
+        57
+       ],
+       "missing": false,
+       "op": "eq",
+       "test": {
+        "at": [
+         10,
+         22
+        ],
+        "field": "event.action"
+       },
+       "values": [
+        {
+         "const": "DisableEbsEncryptionByDefault"
+        }
+       ]
+      },
+      {
+       "at": [
+        64,
+        103
+       ],
+       "not": {
+        "settle": {
+         "at": [
+          68,
+          103
+         ],
+         "case": "ascii",
+         "missing": false,
+         "op": "glob",
+         "test": {
+          "at": [
+           68,
+           87
+          ],
+          "field": "user_agent.original"
+         },
+         "values": [
+          {
+           "const": "*Terraform*"
+          }
+         ],
+         "wildcards": "*?"
+        }
+       }
+      }
+     ],
+     "at": [
+      10,
+      103
+     ]
+    }
+   }
+  },
+  "profile": "eql/1"
+ },
+ "expect": [
+  "exclusion_attacker_controlled"
+ ]
+}

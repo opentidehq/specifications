@@ -1,0 +1,56 @@
+# The documentation page of query_never_matches (specs/linting.md, "Pages").
+code = "query_never_matches"
+title = "Query can never match"
+why = "Two conditions rule each other out, so no event passes and the rule never alerts. It deploys and runs without an error."
+how = "Combine the tests that every alert has to pass on one column and ask whether a value is left. Only on a column known to hold one value, since a list can equal two things at once. Report only when no logs at all raise an alert, so a rule that alerts when nothing arrives is not reported."
+fix = "Write `or` where the two are alternatives, or remove the one that is wrong."
+ignore = "Never. A rule that cannot alert is not a rule."
+
+[[finds]]
+language = "kql"
+note = "No event is a success and a failure."
+text = '''
+SecurityEvent
+| where EventID == 4624
+| where EventID == 4625
+'''
+
+[[finds]]
+language = "kql"
+note = "A lower-cased value has no capital."
+text = '''
+SigninLogs
+| where tolower(UserPrincipalName) == "Admin"
+'''
+
+[[accepts]]
+language = "kql"
+note = "Either event passes."
+text = '''
+SecurityEvent
+| where EventID == 4624 or EventID == 4625
+'''
+
+[[accepts]]
+language = "eql"
+note = "The field is a list and can hold both."
+text = '''
+any where event.type == "start" and event.type == "process"
+'''
+
+[[accepts]]
+language = "kql"
+note = "It alerts when nothing arrives."
+text = '''
+Heartbeat
+| summarize Beats = count()
+| where Beats == 0
+'''
+
+[[evidence]]
+corpus = "Public rules and hunting queries in 12 languages, lowered to the MIR"
+rules = 19435
+hits = 6
+read = 6
+real = 6
+note = "All six are in Google's archive of deprecated rules."

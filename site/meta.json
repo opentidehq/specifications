@@ -23,6 +23,7 @@
     "specs/contracts",
     "specs/validation",
     "specs/linting",
+    "specs/evasion",
     "specs/visibility",
     "specs/metaschema-keywords",
     "---Objects---",

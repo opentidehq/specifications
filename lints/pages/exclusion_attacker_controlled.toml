@@ -1,0 +1,74 @@
+# The documentation page of exclusion_attacker_controlled (specs/linting.md, "Pages").
+code = "exclusion_attacker_controlled"
+title = "Exclusion the attacker controls"
+why = "An exclusion says what to leave alone. When it rests only on text or a path that the attacker writes, they write that text and the rule goes blind."
+how = "Take each exclusion that every alert has to pass, and give every test on a field the attacker writes the outcome true and every other test all three outcomes. Report when the exclusion then always holds. The fields come from the list of who writes a field, read for the event's table. A path counts only when the test does not fix its beginning, a host name when it does not fix its end. A folder that needs administrator rights, an option alone, a correction of the match and a requested address leave no room and are not reported. The full steps are in specs/evasion.md, class 4-01."
+fix = "Add something the attacker does not write to the same exclusion: the role, the signer, the account, or the full path from the drive on."
+ignore = "The event holds no better field. Allow the finding and write down what is given up."
+
+[[finds]]
+language = "kql"
+note = "Any caller can send the word Terraform."
+text = '''
+AWSCloudTrail
+| where EventName == "DisableEbsEncryptionByDefault"
+| where UserAgent !contains "Terraform"
+'''
+
+[[finds]]
+language = "spl"
+note = "The same exclusion in Splunk."
+text = '''
+index=aws eventName=DisableEbsEncryptionByDefault NOT userAgent="*Terraform*"
+'''
+
+[[finds]]
+language = "eql"
+note = "The same exclusion in EQL."
+text = '''
+any where event.action == "DisableEbsEncryptionByDefault" and
+  not user_agent.original : "*Terraform*"
+'''
+
+[[finds]]
+language = "kuery"
+note = "Elastic may keep the text whole or cut it into words. The attacker gets past both ways."
+text = '''
+event.action:"DisableEbsEncryptionByDefault" and not user_agent.original:*Terraform*
+'''
+
+[[finds]]
+language = "kql"
+note = "The same exclusion, moved into a yes/no column."
+text = '''
+AWSCloudTrail
+| where EventName == "DisableEbsEncryptionByDefault"
+| extend tf = UserAgent contains "Terraform"
+| where tf == false
+'''
+
+[[accepts]]
+language = "kql"
+note = "Only who holds the role can hide."
+text = '''
+AWSCloudTrail
+| where EventName == "DisableEbsEncryptionByDefault"
+| where not(UserAgent contains "Terraform" and UserIdentityArn == "arn:aws:iam::111122223333:role/terraform")
+'''
+
+[[accepts]]
+language = "kql"
+note = "Writing there takes administrator rights."
+text = '''
+DeviceFileEvents
+| where ActionType == "FileCreated" and FileName endswith ".dll"
+| where FolderPath !startswith @"C:\Windows\System32\"
+'''
+
+[[evidence]]
+corpus = "Public rules and hunting queries in 12 languages, lowered to the MIR"
+rules = 19435
+hits = 667
+read = 125
+real = 105
+note = "For 8 of 20 real findings on Elastic rules the event held no better field."

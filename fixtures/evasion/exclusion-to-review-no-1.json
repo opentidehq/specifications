@@ -1,0 +1,152 @@
+{
+ "about": "A renamed copy does not carry the signature.",
+ "language": "eql",
+ "platform": "elastic",
+ "query": "process where event.type == \"start\" and process.args : \"*lsass*\" and\n  not (process.name : \"procexp64.exe\" and process.code_signature.subject_name == \"Microsoft Corporation\")\n",
+ "module": {
+  "alert": null,
+  "language": "eql",
+  "mir": "1.0",
+  "plans": {
+   "main": {
+    "at": [
+     0,
+     174
+    ],
+    "input": {
+     "input": {
+      "name": "events",
+      "node": "source"
+     },
+     "node": "filter",
+     "where": {
+      "at": [
+       0,
+       7
+      ],
+      "missing": false,
+      "op": "eq",
+      "test": {
+       "field": "event.category"
+      },
+      "values": [
+       {
+        "const": "process"
+       }
+      ]
+     }
+    },
+    "node": "filter",
+    "where": {
+     "all": [
+      {
+       "at": [
+        14,
+        35
+       ],
+       "missing": false,
+       "op": "eq",
+       "test": {
+        "at": [
+         14,
+         24
+        ],
+        "field": "event.type"
+       },
+       "values": [
+        {
+         "const": "start"
+        }
+       ]
+      },
+      {
+       "at": [
+        40,
+        64
+       ],
+       "case": "ascii",
+       "missing": false,
+       "op": "glob",
+       "test": {
+        "at": [
+         40,
+         52
+        ],
+        "field": "process.args"
+       },
+       "values": [
+        {
+         "const": "*lsass*"
+        }
+       ],
+       "wildcards": "*?"
+      },
+      {
+       "at": [
+        71,
+        174
+       ],
+       "not": {
+        "settle": {
+         "all": [
+          {
+           "at": [
+            76,
+            106
+           ],
+           "case": "ascii",
+           "missing": false,
+           "op": "eq",
+           "test": {
+            "at": [
+             76,
+             88
+            ],
+            "field": "process.name"
+           },
+           "values": [
+            {
+             "const": "procexp64.exe"
+            }
+           ]
+          },
+          {
+           "at": [
+            111,
+            173
+           ],
+           "missing": false,
+           "op": "eq",
+           "test": {
+            "at": [
+             111,
+             146
+            ],
+            "field": "process.code_signature.subject_name"
+           },
+           "values": [
+            {
+             "const": "Microsoft Corporation"
+            }
+           ]
+          }
+         ],
+         "at": [
+          76,
+          173
+         ]
+        }
+       }
+      }
+     ],
+     "at": [
+      14,
+      174
+     ]
+    }
+   }
+  },
+  "profile": "eql/1"
+ },
+ "expect": []
+}

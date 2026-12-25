@@ -1,0 +1,118 @@
+{
+ "about": "Both script hosts are named.",
+ "language": "eql",
+ "platform": "elastic",
+ "query": "process where event.type == \"start\" and process.parent.name : \"mshta.exe\" and\n  process.name : (\"wscript.exe\", \"cscript.exe\")\n",
+ "module": {
+  "alert": null,
+  "language": "eql",
+  "mir": "1.0",
+  "plans": {
+   "main": {
+    "at": [
+     0,
+     125
+    ],
+    "input": {
+     "input": {
+      "name": "events",
+      "node": "source"
+     },
+     "node": "filter",
+     "where": {
+      "at": [
+       0,
+       7
+      ],
+      "missing": false,
+      "op": "eq",
+      "test": {
+       "field": "event.category"
+      },
+      "values": [
+       {
+        "const": "process"
+       }
+      ]
+     }
+    },
+    "node": "filter",
+    "where": {
+     "all": [
+      {
+       "at": [
+        14,
+        35
+       ],
+       "missing": false,
+       "op": "eq",
+       "test": {
+        "at": [
+         14,
+         24
+        ],
+        "field": "event.type"
+       },
+       "values": [
+        {
+         "const": "start"
+        }
+       ]
+      },
+      {
+       "at": [
+        40,
+        73
+       ],
+       "case": "ascii",
+       "missing": false,
+       "op": "eq",
+       "test": {
+        "at": [
+         40,
+         59
+        ],
+        "field": "process.parent.name"
+       },
+       "values": [
+        {
+         "const": "mshta.exe"
+        }
+       ]
+      },
+      {
+       "at": [
+        80,
+        125
+       ],
+       "case": "ascii",
+       "missing": false,
+       "op": "eq",
+       "test": {
+        "at": [
+         80,
+         92
+        ],
+        "field": "process.name"
+       },
+       "values": [
+        {
+         "const": "wscript.exe"
+        },
+        {
+         "const": "cscript.exe"
+        }
+       ]
+      }
+     ],
+     "at": [
+      14,
+      125
+     ]
+    }
+   }
+  },
+  "profile": "eql/1"
+ },
+ "expect": []
+}

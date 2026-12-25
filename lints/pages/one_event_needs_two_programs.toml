@@ -1,0 +1,39 @@
+# The documentation page of one_event_needs_two_programs (specs/linting.md, "Pages").
+code = "one_event_needs_two_programs"
+title = "One event must name two programs"
+why = "`tasklist | findstr lsass` starts two processes, and each event holds one name. A rule that wants both in one event does not see it."
+how = "Collect the words every alert needs in one command line. Report when two of them are different known programs. Not reported when the process is a shell, or when one of the two takes a command as its argument, such as schtasks, wmic, sudo and powershell."
+fix = "Use a sequence of the two starts, or accept either name."
+ignore = "The rule reads a shell's own command line."
+
+[[finds]]
+language = "sigma"
+note = "A pipe typed at a prompt gives two events with one name each."
+text = '''
+title: Process list searched for LSASS
+logsource:
+    product: windows
+    category: process_creation
+detection:
+    selection:
+        CommandLine|contains|all:
+            - tasklist
+            - findstr
+    condition: selection
+'''
+
+[[accepts]]
+language = "eql"
+note = "The shell's own command line holds both."
+text = '''
+process where event.type == "start" and process.name : "cmd.exe" and
+  process.command_line : "*tasklist*" and process.command_line : "*findstr*"
+'''
+
+[[evidence]]
+corpus = "Public rules and hunting queries in 12 languages, lowered to the MIR"
+rules = 19435
+hits = 0
+read = 0
+real = 0
+note = "Finds nothing in public rules. Kept as a note because the ADE framework documents a published rule with this mistake."

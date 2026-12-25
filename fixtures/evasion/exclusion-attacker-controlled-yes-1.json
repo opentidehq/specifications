@@ -1,0 +1,125 @@
+{
+ "about": "Any caller can send the word Terraform.",
+ "language": "kql",
+ "platform": "sentinel",
+ "query": "AWSCloudTrail\n| where EventName == \"DisableEbsEncryptionByDefault\"\n| where UserAgent !contains \"Terraform\"\n",
+ "module": {
+  "alert": null,
+  "language": "kql",
+  "mir": "1.0",
+  "plans": {
+   "main": {
+    "at": [
+     69,
+     106
+    ],
+    "input": {
+     "at": [
+      16,
+      66
+     ],
+     "input": {
+      "at": [
+       0,
+       13
+      ],
+      "input": {
+       "name": "AWSCloudTrail",
+       "node": "source"
+      },
+      "node": "map",
+      "set": [
+       [
+        "EventName",
+        {
+         "args": [
+          {
+           "field": "EventName"
+          },
+          {
+           "const": ""
+          }
+         ],
+         "call": "coalesce"
+        }
+       ],
+       [
+        "UserAgent",
+        {
+         "args": [
+          {
+           "field": "UserAgent"
+          },
+          {
+           "const": ""
+          }
+         ],
+         "call": "coalesce"
+        }
+       ]
+      ]
+     },
+     "node": "filter",
+     "where": {
+      "at": [
+       22,
+       66
+      ],
+      "missing": false,
+      "op": "eq",
+      "test": {
+       "at": [
+        22,
+        31
+       ],
+       "field": "EventName"
+      },
+      "values": [
+       {
+        "at": [
+         35,
+         66
+        ],
+        "const": "DisableEbsEncryptionByDefault"
+       }
+      ],
+      "written": "=="
+     }
+    },
+    "node": "filter",
+    "where": {
+     "at": [
+      75,
+      106
+     ],
+     "case": "ascii",
+     "match": "any",
+     "missing": true,
+     "negated": true,
+     "op": "contains",
+     "test": {
+      "at": [
+       75,
+       84
+      ],
+      "field": "UserAgent"
+     },
+     "values": [
+      {
+       "at": [
+        95,
+        106
+       ],
+       "const": "Terraform"
+      }
+     ],
+     "written": "!contains"
+    }
+   }
+  },
+  "profile": "kql/1"
+ },
+ "expect": [
+  "exclusion_attacker_controlled"
+ ]
+}

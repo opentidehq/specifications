@@ -1,0 +1,31 @@
+# The documentation page of program_name_only (specs/linting.md, "Pages").
+code = "program_name_only"
+title = "Rests on a program's name"
+why = "Copy netsh.exe to n.exe and the rule sees nothing. Windows events also hold the original file name, which a rename does not change."
+how = "Let every comparison with a program's name fail and ask whether the filter can still be true. Report when it cannot, on the start of a process on Windows, when every name is one a user can start and the event holds a steadier field. Not reported: a name that is part of a full path, a rule that also requires a parent, and a rule limited to named machines."
+fix = "Accept the original file name as well: `or process.pe.original_file_name == \"netsh.exe\"`."
+ignore = "A renamed copy is another rule's job."
+
+[[finds]]
+language = "eql"
+note = "A renamed copy passes unseen."
+text = '''
+process where host.os.type == "windows" and event.type == "start" and
+  process.name : "netsh.exe" and process.args : "advfirewall"
+'''
+
+[[accepts]]
+language = "eql"
+note = "Either field is enough, so a rename changes nothing."
+text = '''
+process where host.os.type == "windows" and event.type == "start" and
+  (process.name : "netsh.exe" or process.pe.original_file_name : "netsh.exe") and process.args : "advfirewall"
+'''
+
+[[evidence]]
+corpus = "Public rules and hunting queries in 12 languages, lowered to the MIR"
+rules = 19435
+hits = 307
+read = 59
+real = 43
+note = "Most are Sigma and Splunk rules."
