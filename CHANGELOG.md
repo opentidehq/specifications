@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## mir 1.0
+
+- Erratum: the box that stands for a [regular expression that is not read](specs/mir.md#regular-expressions) is named for its part (`regex`, `capture` or `replace`) and has the part's options as named arguments, so that parts which differ in one are different boxes ([opentidehq/opentide#5372](https://github.com/opentidehq/opentide/issues/5372)). Nobody has to act.
+
 ## platform-rapid7 1.0, language-leql 1.0
 
 - [RFC 0037](rfcs/0037-rapid7-siem-leql.md) is accepted, and both specs are normative at maturity **beta**: opentide 1.7.0 implements them from Rapid7's published documentation, without a tenant ([opentidehq/opentide#5155](https://github.com/opentidehq/opentide/issues/5155)). No released opentide has the platform, so nobody has to act.
