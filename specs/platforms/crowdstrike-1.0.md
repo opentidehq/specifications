@@ -1,6 +1,6 @@
 ---
 spec: platform-crowdstrike
-version: "1.10"
+version: "1.11"
 schema_id: platform::crowdstrike::1.0
 status: normative
 supersedes: null
@@ -151,11 +151,11 @@ A Falcon Custom IOA rule is not a correlation rule and is outside `rule::1.0` an
 The entry, the file, the dates and the codes are in [exclusions](../exclusions.md). This section is what the platform adds.
 
 - **Mode:** inline.
-- **Target:** CQL, after the filter of `query`: `| !((E1) or (E2))`, then one `| !cidr(…)` per `cidr` entry.
+- **Target:** CQL, after the filter of `query`: `| !((E1) or (E2))`, then one `| !cidr(…)` per `cidr` entry, then each `raw`. After a query that ends with `|`, the first of them is written without its own.
 - **Operators:** `is`, `contains`, `starts_with` and `ends_with` as regular expressions with the flag `i`: `=` compares with case and its `*` has no escape. `cidr` only as the single condition of its entry: a function cannot be joined to a filter with `and` or `or` in CQL, so beside another condition it is `exclusion_operator_unsupported`.
 - **Grouping:** `or` binds tighter than `and` in CQL, so every group is in brackets. A bracketed group after `!` parses in opentide's CQL engine; LogScale's operator page documents `!` and `NOT` on filters and functions.
 - **Missing fields:** a comparison on an absent field fails, unless it is `!=`, so the negated group keeps the event ([Operators](https://library.humio.com/crowdstrike-query-language/syntax-operators.html)). `!cidr(…)` lets an event without the field through ([cidr()](https://library.humio.com/crowdstrike-query-language/functions-cidr.html)).
-- **`raw`:** a filter stage (`| !in(field="ComputerName", values=["scan-*"])`).
+- **`raw`:** filter stages (`| !in(field="ComputerName", values=["scan-*"])`): filters on fields and text, and the functions LogScale lists as [filter functions](https://library.humio.com/crowdstrike-query-language/functions-filter.html), less `sample()` and `array:filter()`, which are not negatable: `array:contains`, `array:exists`, `array:regex`, `cidr`, `hashMatch`, `in`, `match`, `matchAsArray`, `objectArray:exists`, `regex`, `selfJoinFilter`, `test`, `text:contains`, `text:endsWith`, `text:startsWith` and `wildcard`. Any other function, an assignment or a saved search is `exclusion_not_a_filter`.
 - **Goldens:** [crowdstrike.yaml](../../fixtures/exclusions/compiled/crowdstrike.yaml).
 
 ### Deploy
@@ -280,3 +280,4 @@ Fixture: [fixtures/platforms/crowdstrike.yaml](../../fixtures/platforms/crowdstr
 | 1.8 | 2026-12-24 | Erratum, [pull-request staging](#pull-request-staging) ([opentidehq/opentide#4678](https://github.com/opentidehq/opentide/issues/4678)): the release guard does not protect a closed change's rule beside another id the shard binds (production's was deleted on the tenant by hand, and the pull request's run created it again): it is deleted, not left. |
 | 1.9 | 2026-12-24 | Erratum, drift read-back ([opentidehq/opentide#4695](https://github.com/opentidehq/opentide/issues/4695)): an absent rule expected disabled is in sync, since a disable creates nothing. Before, it was `missing`, and its fix recreated the rule. |
 | 1.10 | 2026-12-24 | Erratum, [Paging](#pull-request-staging) ([opentidehq/opentide#4792](https://github.com/opentidehq/opentide/issues/4792)): distinct ids against the largest total a page gave, as [deployment-state](../deployment-state.md#pull-request-staging) 1.52 says for every platform. |
+| 1.11 | 2026-12-25 | [Exclusions](#exclusions), found while opentide implemented them ([opentidehq/opentide#4463](https://github.com/opentidehq/opentide/issues/4463)): the order of the stages, a query that ends with `|`, and the functions a `raw` may call. |
