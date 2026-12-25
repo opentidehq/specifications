@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## mir 1.0
+
+- Erratum, where the text was silent: `from` and `to` of an alert level's `active` are times of day, `HH:MM` from `00:00` to `23:59`, and the schema refuses any other text ([opentidehq/opentide#5066](https://github.com/opentidehq/opentide/issues/5066)). No lowering writes another one, so nobody has to act.
+
 ## platform-rapid7 1.0, language-leql 1.0
 
 - [RFC 0037](rfcs/0037-rapid7-siem-leql.md) is accepted, and both specs are normative at maturity **beta**: opentide 1.7.0 implements them from Rapid7's published documentation, without a tenant ([opentidehq/opentide#5155](https://github.com/opentidehq/opentide/issues/5155)). No released opentide has the platform, so nobody has to act.
