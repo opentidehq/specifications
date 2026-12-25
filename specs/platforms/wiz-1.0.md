@@ -1,6 +1,6 @@
 ---
 spec: platform-wiz
-version: "1.2"
+version: "1.3"
 schema_id: platform::wiz::1.0
 status: normative
 supersedes: null
@@ -92,10 +92,57 @@ Where this table and the catalogue differ, the catalogue decides.
 
 **The catalogue** is the provider's `CloudEventFilters` type and every type it reaches: for each of its 373 filter keys (120 at the top level) the shape of its value; for each of its 66 filter kinds the operators and their shapes; and its 36 enums. It is generated from a named provider version, records it, and is read by validation and the language server. The reference copy is [catalogue.json](../../fixtures/platforms/wiz/catalogue.json).
 
-- Keys, kinds and shapes come from the provider's generated Go types, which are exact.
+- Keys, kinds and shapes come from the provider's generated Go types, which are exact. A Go `int` is an **integer** (a whole number from −2⁶³ to 2⁶³−1: `greaterThan` and `lessThan` of the JSON-path, int and technology filters, a duration's `amount`, `minVersion`), a Go `float64` a number: `1.5` for an integer is `wiz_filter_value`.
 - An enum's values come from the provider's generated validators. The generator MUST read them exactly and MUST be checked against every list of the same values the provider ships (`CloudEventOrigin`, `CloudProvider`, `KubernetesFlavor`). An enum it cannot read exactly is left **open** (`null` in the catalogue): any string is accepted, with the warning `wiz_filter_value_open`.
 
 Whether a string operator ignores case, and what a range test does on an event with no address, are not known ([Not verified on a tenant](#not-verified-on-a-tenant)).
+
+### Raw record paths
+
+A JSON-path leaf (`rawAuditLogRecordPath`) reads the provider's own record of the event, the record Wiz keeps as `rawAuditLogRecord`, through its `path`. Which JSONPath dialect Wiz reads is not known ([Not verified on a tenant](#not-verified-on-a-tenant)), and the one public example is `$.responseElements.ConsoleLogin`. A path is therefore read in three classes, so that no path a JSONPath dialect could take is refused:
+
+- **Plain**, no finding: `$`, then any number of segments, each `.` and a name (RFC 9535's member name shorthand: a letter, `_` or a non-ASCII character, then those or digits), `[` and a non-negative decimal index without leading zeros and `]`, or `[` and a name quoted with `'` or `"` and `]`, with RFC 9535's escapes in it.
+- **Broken**, the error `wiz_filter_path`: what no JSONPath dialect takes. The path is empty or only white space; a `[` is not closed or a `]` was not opened; a quoted name is not closed; a segment is an empty bracket (`$[]`, `$.a[]`); the path ends with `.` or `..`; or it holds a control character (below U+0020) outside a quoted name. Quotes open a name only inside brackets. After a `?` inside a bracket, only the balance of brackets and quotes is read, since a filter's own syntax differs between dialects. The finding names the first such place, by its character offset from 0: the unclosed `[` or quote, the stray `]`, the empty bracket's `[`, the final `.`, or the control character.
+- **Unusual**, the warning `wiz_filter_path_unusual`: any other path, such as one that does not start with `$`, one with white space around it, a wildcard (`*`), a descendant segment (`..`), a filter (`?`), a slice or a union in brackets, a function, a negative index, a name with characters the shorthand does not take (`$.a-b`) or an escape RFC 9535 does not have. The finding names the first such place.
+
+A path is never checked against what the record holds in this version: which fields a record has is the work of the samples ([Source of a path](#source-of-a-path) checks only its first name).
+
+### Regular expressions
+
+`matchesRegex` (filters) and `REGEXP` and `NOT_REGEXP` (runtime conditions) take regular expressions. Which dialect Wiz runs is not known. A pattern is read in three classes, in the same way:
+
+- **Broken**, the error `wiz_filter_regex`: what every common dialect (RE2, PCRE, Java, JavaScript, .NET and Python) refuses. A `(` is not closed or a `)` was not opened, a `[` has no unescaped `]` after it (JavaScript takes `[]` as an empty class, so a class closed under either reading of a first `]` is not broken), the pattern ends with a lone `\`, or `*`, `+` or `?` stands at the start of the pattern or right after `|`. Text between `\Q` and `\E`, a class's first `]` (`[]a]`, `[^]a]`), a POSIX class inside a class (`[[:alpha:]]`) and a comment group (`(?#…)`) are read as those dialects read them. A pattern that turns on free spacing (a flag group holding `x`) gives warnings in place of these errors, because its `#` comments may hold any character.
+- **Unusual**, the warning `wiz_filter_regex_unusual`: an empty pattern, which matches every value, and what RE2 does not take, should Wiz run Go's `regexp`: lookaround (`(?=`, `(?!`, `(?<=`, `(?<!`), a backreference (`\1` to `\9`, `\k<`), an atomic group (`(?>`) and a possessive quantifier (`*+`, `++`, `?+`).
+- Anything else gives no finding.
+
+### Source of a path
+
+A raw record path means something only for the source whose record it reads. For each JSON-path leaf, its **context** is every group that holds together with it: the group it is in, each group above it, and each group of an `and` list along the way (never a sibling of an `or` list). The warning `wiz_filter_path_origin` is given at the leaf's `path` when:
+
+- no group of the context has `origin` with `equals`: the path's meaning depends on a source the filter does not name; or
+- the origins every `origin` `equals` of the context allows (when they allow none, the filter never matches, which the next section reports instead) all have a published record shape (the table below), and the path's first name, when it is written without an escape, is a top-level field of none of them.
+
+| Origins | Record | Top-level fields | Source |
+|---------|--------|------------------|--------|
+| `AWS_CLOUDTRAIL`, `AWS_CLOUDTRAIL_NETWORK_ACTIVITY`, `AWS_S3_DATA_EVENTS` | CloudTrail record | `eventVersion`, `eventTime`, `userIdentity`, `eventSource`, `eventName`, `awsRegion`, `sourceIPAddress`, `userAgent`, `errorCode`, `errorMessage`, `requestParameters`, `responseElements`, `additionalEventData`, `requestID`, `eventID`, `eventType`, `apiVersion`, `managementEvent`, `readOnly`, `resources`, `recipientAccountId`, `serviceEventDetails`, `sharedEventID`, `vpcEndpointId`, `vpcEndpointAccountId`, `eventCategory`, `addendum`, `sessionCredentialFromConsole`, `edgeDeviceDetails`, `tlsDetails`, `insightDetails` | AWS, CloudTrail record contents |
+| `GCP_AUDIT_LOGS`, `GCP_GKE_AUDIT_LOGS`, `GCP_STORAGE_DATA_ACCESS_LOGS` | `LogEntry` | `logName`, `resource`, `timestamp`, `receiveTimestamp`, `severity`, `insertId`, `httpRequest`, `labels`, `operation`, `trace`, `spanId`, `traceSampled`, `sourceLocation`, `split`, `errorGroups`, `apphub`, `apphubDestination`, `apphubSource`, `protoPayload`, `textPayload`, `jsonPayload` | Google Cloud Logging API v2 |
+| `OKTA_SYSTEM_LOGS` | `LogEvent` | `uuid`, `published`, `eventType`, `version`, `severity`, `legacyEventType`, `displayMessage`, `actor`, `client`, `device`, `request`, `outcome`, `target`, `transaction`, `debugContext`, `authenticationContext`, `securityContext` | Okta System Log API |
+| `AWS_EKS_AUDIT_LOGS` | Kubernetes `audit.k8s.io` `Event` | `kind`, `apiVersion`, `metadata`, `timestamp`, `level`, `auditID`, `stage`, `requestURI`, `verb`, `user`, `impersonatedUser`, `sourceIPs`, `userAgent`, `objectRef`, `responseStatus`, `requestObject`, `responseObject`, `requestReceivedTimestamp`, `stageTimestamp`, `annotations` | Kubernetes audit API, v1 and v1beta1 |
+
+The lists hold every field their sources name, and older ones, so that a field missing from them is the rare case. Every other origin, Azure's and GitHub's among them, has no row: Wiz's raw record for them may wrap the vendor's, and only a tenant shows how. The table is kept in [raw-records.json](../../fixtures/platforms/wiz/raw-records.json).
+
+### Filters that never match
+
+A filter that no event can match deploys and never alerts, and nothing shows it. The warning `wiz_filter_never_matches` is given at a leaf, or at the group or list that makes it so, only when no value can match **whichever way Wiz answers the points it has not published**: whether string operators ignore letter case, and what an operator other than `isSet` does on a field the event lacks. Two leaves of one key in the same context are read as one leaf whose operators all hold; two JSON-path leaves are one key only when their `path` is the same. Only a field that holds one value is checked, that is a key of the string filters (`CloudEventStringFilter`, `CommonStringFilter`), the boolean, int, float and date-time filters, or an enum filter of `equals` and `notEquals`; and for ranges, `actor.IPCIDR`. Any other kind may hold several values (string arrays, tags, application services, CI/CD policies and verdicts, technologies, the `everyIp` keys) and can satisfy two operators with two different items, and a JSON-path leaf is checked only when its path is plain and only for `isSet`, since a plain path may still reach a list. Each operator's negation holds exactly when the operator does not (`notEquals` of a list: equal to none of it). The warning is given when:
+
+- `isSet` is `false` and the leaf has `isInRange`, `before`, `after`, `inLast` or `beforeLast`, or has `equals`, `startsWith`, `endsWith`, `contains` or `containsAll` whose values are all non-empty strings: no reading, not even one that takes an absent field as an empty string, lets an absent field match those;
+- the leaf's `equals` values (the values both leaves allow, for two) are each excluded: equal, byte for byte, to a `notEquals` value, or starting, ending or containing what a `doesNotStartWith`, `doesNotEndWith` or `doesNotContain` names, byte for byte; or failing a `startsWith`, `endsWith`, `contains` or `containsAll` of the same leaf when both are compared with ASCII letters folded to lower case, which is checked only when every string compared is ASCII;
+- every `startsWith` value starts with a `doesNotStartWith` value, byte for byte, and in the same way every `endsWith` value ends with a `doesNotEndWith` value, or every `contains` value contains a `doesNotContain` value;
+- `greaterThan` is a number above `lessThan`'s, or `after` is a time later than `before`'s (so that it holds whether the bounds are strict or not);
+- every range of `isInRange` lies inside a range of `isNotInRange`, or two `isInRange` lists of one key share no address;
+- every group of an `or` list never matches.
+
+These are the only cases, and none depends on a reading of the points above. A filter they do not report may still never match: the general lints of the MIR ([linting](../linting.md)) reach further.
 
 ### Runtime conditions
 
@@ -124,9 +171,11 @@ A string condition is `{operator, value}` with `EQUALS`, `NOT_EQUALS`, `CONTAINS
 | `wiz_filter_key` | a key that is neither a filter key nor a group at that place; the finding names the nearest key (`mfa` for `MFA`) |
 | `wiz_filter_operator` | an operator the key's filter kind does not take |
 | `wiz_filter_value` | a value of the wrong shape, an empty list, a value outside a closed enum, a time that is not RFC 3339 |
+| `wiz_filter_path` | a [raw record path](#raw-record-paths) no JSONPath dialect takes |
+| `wiz_filter_regex` | a [regular expression](#regular-expressions) no common dialect takes |
 | `wiz_matcher_unsupported` | a `matcher` key (Wiz's `opaMatcher`, Rego). It is refused by its own code rather than as an unknown key, so that the name cannot be given another meaning before Wiz's Rego contract is known |
 
-`wiz_filter_value_open` (warning) is the value of an open enum, which no catalogue can check.
+Warnings, which never refuse a rule: `wiz_filter_value_open`, the value of an open enum, which no catalogue can check; `wiz_filter_path_unusual` and `wiz_filter_regex_unusual`, a path or pattern Wiz may not take; `wiz_filter_path_origin`, a [path whose source](#source-of-a-path) the filter does not name, or does not have; `wiz_filter_never_matches`, a [filter that never matches](#filters-that-never-match).
 
 ## Verification
 
@@ -140,6 +189,10 @@ A wrong lookup creates a second copy of a rule or adopts someone else's; a wrong
 | V4 | `check_filter` | Accepts a filter exactly when it is valid against the catalogue: every key is a field of its group or kind, every value has its shape, every value of a closed enum is listed, and no group, leaf or list is empty |
 | V5 | `body` | Every request it builds has only the fields of [Requests](#requests), each the value its derivation gives |
 | V6 | `drift` | Reports a field exactly when the value read back differs from the one `body` sends |
+| V7 | `read_path` | Classifies a path exactly as [Raw record paths](#raw-record-paths) does, names the first broken or unusual place, and splits the path into tokens that cover it in order, with no gap or overlap |
+| V8 | `read_regex` | The same for [Regular expressions](#regular-expressions) |
+| V9 | `path_origin` | Warns exactly in the two cases of [Source of a path](#source-of-a-path) |
+| V10 | `never_matches` | Warns only when no value matches under any reading of letter case and of absent fields (sound; it need not find every such filter), and in each case of [Filters that never match](#filters-that-never-match) |
 
 ```rust
 fn decide(nodes: &Vec<Node>, has_next: &Vec<bool>) -> (r: Outcome)
@@ -252,6 +305,8 @@ Each point, and why a wrong guess fails loudly:
 | String operators and case | not used by exclusions | no exclusion depends on it |
 | Rule names: uniqueness and length | not checked | the create fails: `wiz_request_failed` |
 | Enums the generator leaves open | warning `wiz_filter_value_open` | Wiz refuses the value: `wiz_request_failed` |
+| Wiz's JSONPath and regular expression dialects | only what no dialect takes is refused; what Wiz may not take warns | Wiz refuses the rule: `wiz_request_failed` |
+| A raw record is the vendor's record, as published | the first name of a path is checked against the published fields, as a warning | a warning that is wrong, never a refusal |
 | The rule test, the event search, Rego | not offered | none |
 
 ## Defaults & overrides
@@ -266,6 +321,7 @@ The complete event block is [rule-wiz-event-1.0.yaml](../../fixtures/platforms/w
 
 | Version | Date | Change |
 |---------|------|--------|
+| 1.3 | 2026-12-25 | Checks of what a filter says, from public sources and with no field changes: [raw record paths](#raw-record-paths) and [regular expressions](#regular-expressions) are read, refusing only what no dialect takes (`wiz_filter_path`, `wiz_filter_regex`) and warning on what Wiz may not take; a path is checked against [its source](#source-of-a-path); [filters that never match](#filters-that-never-match) warn; a Go `int` is an integer. V7 to V10 prove them. |
 | 1.2 | 2026-12-25 | Clarification, no field changes: a rule takes either `filters` or Wiz's `opaMatcher`, never both (the provider says so of each); the evidence on Rego is in RFC 0038. |
 | 1.1 | 2026-12-25 | Corrections found by the build (opentide#5199): a dotted key is refused, `and` and `or` nest in the groups they list, a filter deeper than 128 is refused, a field the provider requires must be present, date filters take `inLast` and `beforeLast` (the catalogue decides over the kind table), a JSON-path leaf requires `path`, an entry with several conditions adds one leaf per condition, no entry leaves the filters alone, and the marker's lines and white space are defined. The reference `scripts/wiz_platform.py` follows. No field changes. |
 | 1.0 | 2026-12-25 | Accepted as a beta ([RFC 0038](../../rfcs/0038-wiz-defend-platform.md)): normative, with the drift read-back and a listing cap of 1000 pages. |
