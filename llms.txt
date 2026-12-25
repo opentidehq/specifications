@@ -131,4 +131,4 @@
 
 ## License
 
-CC-BY-4.0 (see LICENSE)
+EUPL-1.2 (see LICENSE and NOTICE)
