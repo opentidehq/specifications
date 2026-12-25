@@ -2345,7 +2345,16 @@
         {"if": {"properties": {"agg": {"enum": ["count", "row_number", "rank"]}}}, "else": {"required": ["of"]}},
         {"if": {"properties": {"agg": {"enum": ["first", "last"]}}}, "then": {"required": ["order"]}},
         {"if": {"properties": {"agg": {"enum": ["stdev", "variance"]}}}, "then": {"required": ["over"]}},
-        {"if": {"properties": {"agg": {"const": "percentile"}}}, "then": {"required": ["p", "method"]}}
+        {"if": {"properties": {"agg": {"const": "percentile"}}}, "then": {"required": ["p", "method"]}},
+        {
+          "if": {"properties": {"agg": {"enum": ["sum", "avg", "min", "max"]}}},
+          "then": {"properties": {"empty": {"type": ["string", "number", "boolean"]}}},
+          "else": {
+            "if": {"properties": {"agg": {"enum": ["list", "set"]}}},
+            "then": {"properties": {"empty": {"enum": ["list", "missing"]}}},
+            "else": {"not": {"required": ["empty"]}}
+          }
+        }
       ]
     },
     "alert": {

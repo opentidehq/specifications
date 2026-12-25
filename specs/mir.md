@@ -404,13 +404,17 @@ The output row has each step's columns as `name.column`, lists in order when `ti
 |---|---|---|
 | `count` | how many rows; with `of`, how many values | 0 |
 | `distinct` | how many different values. A count of events is `distinct` of `$id` | 0 |
-| `sum`, `avg`, `min`, `max` | as named | `empty`: `"missing"` (default), or a constant. They add exactly and round once, so the order of the rows changes nothing. A sum of times is `missing` |
+| `sum`, `avg`, `min`, `max` | as named | `empty`: `"missing"` (default), or [a number, a text or a boolean](#nothing-to-read). They add exactly and round once, so the order of the rows changes nothing. A sum of times is `missing` |
 | `stdev`, `variance` | `over`: `sample` or `population`; `one`: what a sample of one value gives, `"missing"` (default) or 0 | `missing` |
 | `percentile` | `p`, and `method`: `nearest`, `linear` | `missing` |
 | `first`, `last` | `of` at the first or last row in `order`. Aggregates of one node with the same `order` and `where` read the same row | `missing` |
 | `any` | a value the engine picks | `missing` |
 | `list`, `set` | the values, all or without repeats; `max` **L**; `order`, in which `{"element": "value"}` is the value itself; with no `order`, an empty one, or a tie, the engine picks. In a `set` the first of the values that are the same [key](#keys-order-and-frames) stays, where it stands | `empty`: `"list"` (default) or `"missing"` |
 | `row_number`, `rank`, `lag`, `lead` | in a `window` only, in its `order`; `lag` and `lead` with `offset` | `missing` |
+
+##### Nothing to read
+
+`empty` is what an aggregate gives with no value to read. It is a plain value, not a term: a number, a text or a boolean on `sum`, `avg`, `min` and `max`, and one of its two words on `list` and `set`. No other aggregate has it. A list or an object there is refused, so an [open value](#open-values) cannot stand there and is never read as a constant. Where a profile leaves open what an aggregate of nothing gives, a `map` above the node says so. It asks whether a value was read, with a `count` of the same `of` and `where`, and not whether the result is `missing`: a sum that does not fit is `missing` too, and was not a sum of nothing.
 
 An aggregate the engine estimates has `"estimate"`, what its vendor says of it: `{"exact_up_to": n}`, `{"close_up_to": n}` when it is close up to n and nothing says how close, `{"rank_within": percent}`, `{"side": "low"}` or `"high"` when it can only be too low, or too high, `{"typical": percent}` for an error that is usual and not guaranteed, or `{}`. The value is any that a guarantee allows, and any at all without one. An evaluator gives the exact value, and says that it is an estimate.
 
@@ -893,3 +897,4 @@ Every fixture of [fixtures/mir/valid/](../fixtures/mir/valid/) is a module, a tr
 | 1.0 | 2026-12-25 | Errata, where the text named six dialects and defined none: [regular expressions](#regular-expressions) says which patterns are read, what each matches, and what the next match is, as measured on the six engines; what is not read is a box, and `evaluate` refuses it by name. An empty match of a module's tokenizer is no word. The reference evaluator used Python's `re` for every dialect ([opentidehq/opentide#5234](https://github.com/opentidehq/opentide/issues/5234)). |
 | 1.0 | 2026-12-25 | Erratum, where the text was silent: the box that stands for a pattern that is [not read](#regular-expressions) is named for its part and has the part's options as arguments ([opentidehq/opentide#5372](https://github.com/opentidehq/opentide/issues/5372)). |
 | 1.0 | 2026-12-25 | Erratum, where the text was silent: `from` and `to` of [the hours](#the-alert-level) a rule alerts in are times of day, `HH:MM`. The schema took any text, and nothing said what another one means ([opentidehq/opentide#5066](https://github.com/opentidehq/opentide/issues/5066)). |
+| 1.0 | 2026-12-25 | Erratum: the [`empty`](#nothing-to-read) of an aggregate is a number, a text or a boolean, and stands only on the aggregates whose row names it. An open value there was read as a constant object, so a sum of nothing gave that object ([opentidehq/opentide#4928](https://github.com/opentidehq/opentide/issues/4928)). |
