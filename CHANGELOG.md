@@ -34,6 +34,10 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 
 - Corrections of the grammar of a hunt's pipeline ([language-s1ql](specs/languages/s1ql-1.0.md), [opentide#5196](https://github.com/opentidehq/opentide/issues/5196)): `parse … from` takes arithmetic, a `lookup` names columns, `by` right after `group` is the clause word, and the body of an unknown command respects parentheses, not square brackets. The engine already read these so. A subquery may start with a literal (`a in (5 > 3 | group 1 by a)`), which opentide 1.5 refused. The forms the engine reads leniently are listed. Nobody has to act.
 
+## platform-wiz 1.3
+
+- New checks of what a Wiz filter says, from public sources, with no field changes ([opentide#5170](https://github.com/opentidehq/opentide/issues/5170)). A raw record path (`rawAuditLogRecordPath`) and a regular expression are read: only what no dialect takes is refused (`wiz_filter_path`, `wiz_filter_regex`), and what Wiz may not take warns, because its dialects are unpublished. A path warns when the filter names no `origin`, or when its first name is no field of the record the named origins publish (CloudTrail, Google Cloud's `LogEntry`, Okta's `LogEvent`, the Kubernetes audit event; [raw-records.json](fixtures/platforms/wiz/raw-records.json)). A filter that can never match warns, in cases that hold however Wiz treats letter case and absent fields. A Go `int` in the catalogue is an integer, so `greaterThan: 1.5` on a JSON path is refused. The proofs V7 to V10 cover them. Rules that passed before still pass, except those with a broken path or pattern, which Wiz would refuse.
+
 ## platform-wiz 1.2
 
 - Clarification, no field changes: a rule takes either the filter tree or Wiz's `opaMatcher` (Rego), never both, as Wiz's provider says of each; a matcher stays refused in 1.0. RFC 0038 records what was found on Rego: the provider's text, Wiz's GraphQL docstrings, and one third-party example, with no contract from Wiz.
