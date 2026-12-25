@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## mir 1.0
+
+- Errata, where the text was silent: what one run of a rule leaves for the next. An alert counts as an earlier one, and opens an alert for `open_for`, only once it is raised; one that a `cap` drops may be raised by a later run; what the one more alert past a `cap` holds was raised; an alert of several rows is known by one row, which the engine picks. A trace may name several `runs`, and 17 fixtures run a rule more than once. No module changes, and none becomes invalid ([specs/mir.md](specs/mir.md#the-alert-level), [opentidehq/opentide#5064](https://github.com/opentidehq/opentide/issues/5064)).
+
 ## language-exabeam 1.2
 
 - **Breaking** for a query with a date or time that does not exist as a range bound (`time:[2026-02-30T00:00:00Z TO *]`, hour 25, a zone of `+99:00`): it is `exabeam_range`. Write a real one. What Exabeam answers to such a bound is Unverified ([specs/languages/exabeam-1.0.md](specs/languages/exabeam-1.0.md), [opentidehq/opentide#5024](https://github.com/opentidehq/opentide/issues/5024)).
