@@ -1,0 +1,30 @@
+{
+  "about": "an argument of a type that a function does not take gives missing",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "map",
+        "input": {"node": "source", "name": "events"},
+        "keep": [],
+        "set": [
+          ["format", {"call": "format_time", "args": [{"field": "when"}], "format": "%F"}],
+          ["part", {"call": "date_part", "args": [{"const": 5}], "part": "year"}],
+          ["diff", {"call": "date_diff", "args": [{"field": "when"}, {"const": "2026-01-01T00:00:00Z", "type": "time"}], "unit": "day", "count": "elapsed"}],
+          ["binned", {"call": "bin", "args": [{"const": "x"}], "width": 5}],
+          ["binned_time", {"call": "bin", "args": [{"const": "2026-01-01T00:00:00Z", "type": "time"}], "width": 5}],
+          ["origin", {"call": "bin", "args": [{"const": "2026-01-01T00:00:00Z", "type": "time"}], "width": "1h", "origin": {"const": 0}}],
+          ["start", {"call": "substring", "args": [{"const": "abc"}, {"const": "1"}], "unit": "char"}],
+          ["count", {"call": "substring", "args": [{"const": "abc"}, {"const": 0}, {"const": true}], "unit": "char"}],
+          ["from", {"call": "slice", "args": [{"const": [1, 2]}, {"const": "1"}]}],
+          ["many", {"call": "slice", "args": [{"const": [1, 2]}, {"const": 0}, {"const": 1.5}]}]
+        ]
+      }
+    },
+    "alert": null
+  },
+  "trace": {"now": "2026-01-01T12:00:00Z", "events": [{"id": "a", "source": "events", "time": "2026-01-01T11:00:00Z", "fields": {"when": "2026-01-01T00:00:00Z"}}]},
+  "expect": [{"rows": [{"events": ["a"], "columns": {}}]}]
+}
