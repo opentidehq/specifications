@@ -35,7 +35,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Deployment state | 1.58 | `deployment.state::1.0` | normative | [specs/deployment-state.md](specs/deployment-state.md) |
 | Drift detection | 1.24 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |
 | Backtesting and alert budgets | 1.16 | `backtest.policy::1.0` | normative | [specs/backtest.md](specs/backtest.md) |
-| Exclusions | 1.3 | `exclusions.policy::1.0` | normative | [specs/exclusions.md](specs/exclusions.md) |
+| Exclusions | 1.4 | `exclusions.policy::1.0` | normative | [specs/exclusions.md](specs/exclusions.md) |
 | Applied exclusions state | 1.0 | `exclusions.state::1.0` | normative | [specs/exclusions.md](specs/exclusions.md#the-record) |
 | Linting | 1.2 | `lint.policy::1.0` | draft | [specs/linting.md](specs/linting.md) |
 | Detection MIR | 1.0 | `mir::1.0` | normative | [specs/mir.md](specs/mir.md) |
@@ -71,8 +71,8 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Sigma language | 1.14 | — | normative | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |
 | LEQL language (RFC 0037) | 0.1 | — | draft | [specs/languages/leql-1.0.md](specs/languages/leql-1.0.md) |
 | Validation | 1.60 | — | normative | [specs/validation.md](specs/validation.md) |
-| Sharing | 1.5 | — | normative | [specs/sharing.md](specs/sharing.md) |
-| MISP connector | 1.0 | `sharing::misp::1.0` | normative | [specs/sharing/misp-1.0.md](specs/sharing/misp-1.0.md) |
+| Sharing | 1.6 | — | normative | [specs/sharing.md](specs/sharing.md) |
+| MISP connector | 1.1 | `sharing::misp::1.0` | normative | [specs/sharing/misp-1.0.md](specs/sharing/misp-1.0.md) |
 
 ## Reading the specs
 

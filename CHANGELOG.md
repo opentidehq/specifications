@@ -7,6 +7,11 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 - Erratum, [Inflight id record](specs/deployment-state.md#inflight-id-record) and [Sysdig replacement](specs/platforms/sysdig-1.1.md#replacement) ([opentidehq/opentide#4943](https://github.com/opentidehq/opentide/issues/4943)): while no shard binds a Sysdig rule that production deploys, a pull request's block with another name or kind than the rule the record binds waits (`sysdig_rule_shared`) when another open change also lists that rule. Closing one change could delete the other's copy.
 - Erratum, [Deploy decisions](specs/deployment-state.md#deploy-decisions) row 3c ([opentidehq/opentide#4942](https://github.com/opentidehq/opentide/issues/4942)): a record binding whose rule the run retired is removed when only merged changes are left on it. One whose rule the run left, because production's replacement is unfinished, stays until its last change leaves it.
 
+## sharing 1.6, sharing-misp 1.1, exclusions 1.4
+
+- Sharing says how a rule's exclusions are taken out of its text: an entry with `tenants` goes with the comments above it, a `ticket` goes, the rest stays byte for byte, and a rule that cannot be edited so is `failed` / `private_exclusions` ([specs/sharing.md](specs/sharing.md#exclusions-in-a-shared-rule)). The MISP page said the source document is sent verbatim; it is the shared document ([specs/sharing/misp-1.0.md](specs/sharing/misp-1.0.md)). To replace events sent before, run `opentide share push` once without `--changed`.
+- A generated rule page shows the exclusions for every tenant in full and gives the others only as a count per tenant ([specs/exclusions.md](specs/exclusions.md#sharing-and-generated-docs)).
+
 ## mir 1.0
 
 - **Breaking** for a module that relied on the reference evaluator: `prefix`, `suffix`, `contains`, `glob`, `regex` and `word` never match a value that is no text, as the text already said of every operator. Write `"as": "string"` where the language reads a number as its text. Under `auto` they read both sides as text ([specs/mir.md](specs/mir.md#predicates), [#408](https://github.com/opentidehq/specifications/issues/408)).

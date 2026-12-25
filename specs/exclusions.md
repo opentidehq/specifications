@@ -1,6 +1,6 @@
 ---
 spec: exclusions
-version: "1.3"
+version: "1.4"
 schema_id: exclusions.policy::1.0
 status: normative
 supersedes: null
@@ -359,6 +359,13 @@ A rule deployed before this spec has no record, so its exclusions are stale unti
 
 All take `--json`. The MCP tools `list_exclusions` and `explain_exclusions` answer the same. A [backtest](backtest.md) measures the query with the tenant's exclusions compiled in, and MAY report per exclusion the alerts it removed; one that removes nothing is a candidate for removal.
 
+### Sharing and generated docs
+
+- A shared rule carries only its exclusions without `tenants` ([sharing](sharing.md#exclusions-in-a-shared-rule)).
+- A generated rule page MUST show each rule exclusion without `tenants` in full, and MUST NOT show an entry with `tenants` or an entry of the file.
+- For those, the page gives a count per tenant the block reaches: the rule's entries that name the tenant and the file's that target the block there. A tenant whose entries cannot be read is shown as unknown, not as none.
+- An entry with `enabled: false` is not counted. An expired one is, until it is removed: a page changes when a file changes, not when a date passes.
+
 ### The language server
 
 The editor checks what deploy will send, not only what the author wrote.
@@ -468,6 +475,7 @@ A rule and the file together: [fixtures/exclusions/cases/valid/rule-and-file.yam
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.4 | 2026-12-25 | [Sharing and generated docs](#sharing-and-generated-docs): what a rule page shows and what it only counts, from [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md) section 6, with the date left out of the count ([opentide#4466](https://github.com/opentidehq/opentide/issues/4466)). |
 | 1.3 | 2026-12-24 | Carbon Black Cloud compiles `cidr` on its netconn address fields, in the form Carbon Black documents (`netconn_ipv4:192.168.0.0/24`, `netconn_ipv6:"2001:db8::/127"`), instead of refusing it; the goldens had compiled an escaped `\/` form that no source documents. `cidr` on another field stays `exclusion_operator_unsupported`. Goldens list entries in name order, the order they compose in, and the checker says so (the Datadog `letterless` golden is reordered). |
 | 1.2 | 2026-12-24 | [What an exclusion reaches](#what-an-exclusion-reaches): rows or events, by platform. `exclusion_adds_alerts` refuses an entry unless the form of the rule shows that it can only remove alerts, and [what the finding says](#what-the-finding-says), in the command line and the editor, is part of the contract. The optional key `false_positive`, which [RFC 0040](../rfcs/0040-query-contracts.md) section 14 asked for. No release reads 1.0 yet. |
 | 1.0 | 2026-12-23 | Initial spec ([RFC 0025](../rfcs/0025-exclusions-on-every-platform.md), [specifications#120](https://github.com/opentidehq/specifications/issues/120)). Replaces the Sentinel and Defender `exclusions` form (`query`, `tenant`), which is no longer read. |

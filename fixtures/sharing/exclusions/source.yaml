@@ -1,0 +1,49 @@
+name: Remote service creation
+metadata:
+  uuid: 00000000-0000-4000-8003-000000000301
+  schema: rule::1.0
+  version: 1
+  created: "2026-12-25"
+  modified: "2026-12-25"
+  tlp: green
+description: A service is created from the network.
+status: PRODUCTION
+severity: High
+configurations:
+  sentinel:
+    enabled: true
+    status: PRODUCTION
+    tenants: [contoso, fabrikam]
+    exclusions:
+      # Backups, on every tenant.
+      - name: backups
+        reason: The backup agent installs its service every night.
+        ticket: SEC-1042
+        owner: detection-engineering
+        match:
+          - field: ServiceName
+            is: BackupAgent
+
+      # Asked for by Contoso's build team.
+      - name: build-agents
+        reason: Build agents install services.
+        owner: contoso-it
+        expires: 2027-03-01
+        tenants: [contoso]
+        match:
+          - field: Computer
+            starts_with: build-
+    query: SecurityEvent | where EventID == 4697
+  splunk:
+    enabled: true
+    status: PRODUCTION
+    exclusions:
+      - name: scanner
+        reason: The weekly scan.
+        owner: fabrikam-it
+        expires: 2027-03-01
+        tenants: [fabrikam]
+        match:
+          - field: src
+            is: scan-01
+    search: index=wineventlog EventCode=4697

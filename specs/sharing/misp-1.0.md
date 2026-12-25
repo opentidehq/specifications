@@ -1,6 +1,6 @@
 ---
 spec: sharing-misp
-version: "1.0"
+version: "1.1"
 schema_id: sharing::misp::1.0
 status: normative
 supersedes: null
@@ -10,7 +10,7 @@ supersedes: null
 
 ## Summary
 
-`sharing::misp::1.0` publishes one Tide object as one MISP Event. Each MISP instance is one `[[misp]]` block in `sharing.toml`. The Event carries exactly one instance of the upstream `opentide` MISP object, and its `opentide-object` attribute holds the source document verbatim. Exposure is the block's `max_tlp` ceiling and the MISP distribution that the object's `metadata.tlp` permits. The connector does not filter fields out of the document.
+`sharing::misp::1.0` publishes one Tide object as one MISP Event. Each MISP instance is one `[[misp]]` block in `sharing.toml`. The Event carries exactly one instance of the upstream `opentide` MISP object, and its `opentide-object` attribute holds the shared document verbatim: the source file, without the [exclusions sharing removes](../sharing.md#exclusions-in-a-shared-rule). Exposure is the block's `max_tlp` ceiling and the MISP distribution that the object's `metadata.tlp` permits. The connector itself filters nothing out of the document.
 
 This first revision keeps the block small: where to connect, what to select, and how high TLP may go. Distribution width, sharing groups, file export, and Event title decoration are not configurable in 1.0.
 
@@ -23,7 +23,7 @@ The pinned template is [schemas/misp/opentide.definition.json](../../schemas/mis
 - A key not listed in this spec MUST be rejected as a configuration error before any instance is contacted.
 - The publishing organisation MUST be the block's `organisation_uuid` when set, otherwise the object's `metadata.organisation.uuid`. An object with neither MUST fail and MUST NOT be written. The resolved value MUST be verified against the API key's organisation before any write.
 - The connector MUST emit exactly one `opentide` object per Event and zero Event-level attributes.
-- The `opentide-object` value MUST be the verbatim UTF-8 YAML bytes of the source document. Comments, key order, indentation, and blank lines MUST be preserved. The connector MUST NOT re-serialise, encode, truncate, split, or wrap that body.
+- The `opentide-object` value MUST be the verbatim UTF-8 YAML bytes of the shared document, which is the source file after [sharing's edit](../sharing.md#exclusions-in-a-shared-rule) of its exclusions, and the source file itself for every other object. Comments, key order, indentation, and blank lines MUST be preserved. The connector MUST NOT re-serialise, encode, truncate, split, or wrap that body.
 - No configuration value, API key, authorization header, or `${ENV_VAR}` substitution result MAY be injected into the document, object, envelope, tag set, share report, share state, or CLI output.
 - The connector MUST NOT create, modify, enable, delete, or upload a galaxy or cluster.
 - `pull` is not supported.
@@ -250,7 +250,7 @@ Pinned template identity:
 | `version` | exactly 1 | `metadata.version` as a decimal digit string, no leading zeroes. The template `sane_default` of `1` MUST NOT replace a real value | `true` |
 | `opentide-type` | exactly 1 | Family name: `threat`, `objective`, or `rule` | `true` |
 | `schema` | exactly 1 | `metadata.schema`, verbatim (`rule::1.0` and siblings) | `true` |
-| `opentide-object` | exactly 1 | Verbatim source document | `false` |
+| `opentide-object` | exactly 1 | Verbatim shared document | `false` |
 | `opentide-relation` | 0..n | Parent object UUIDs below | `false` |
 | `misp-event-relation` | 0 | Not emitted. MISP Event UUIDs are server-assigned and are not opentide identity | — |
 
@@ -356,6 +356,7 @@ A block needs `name`, `url`, `api_key`, and `max_tlp`. It ships disabled, select
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.1 | 2026-12-25 | `opentide-object` holds the shared document. The text said the source document, which [sharing](../sharing.md) 1.5 contradicts for a rule with exclusions that set `tenants` ([opentide#4466](https://github.com/opentidehq/opentide/issues/4466)). |
 | 1.0 | 2026-12-23 | An `objective::2.0` relates as an `objective::1.1` does, and `rule.signals` is `rule.requirements` ([objective-2.0](../objects/objective-2.0.md), [specifications#307](https://github.com/opentidehq/specifications/issues/307)). |
 | 1.0 | 2026-12-23 | The sources of a [`rule::2.0`](../objects/rule-2.0.md) document: resolved techniques, the derived severity, and one relation per entry of `rule.signals`. `rule::1.x` is unchanged ([RFC 0012](../../rfcs/0012-rule-document-shape.md), [specifications#24](https://github.com/opentidehq/specifications/issues/24)). |
 | 1.0 | 2026-12-13 | Every relation value is emitted lowercase, whatever case the source uses. An objective's relation to the owner of a bound signal is the owner's UUID, is emitted when the objective has no `threats`, and is never the objective itself ([RFC 0011](../../rfcs/0011-signal-reuse.md) accepted). |
