@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## linting 1.8, backtest 1.19, validation 1.63
+
+- [`query_slow_measured`](lints/pages/query_slow_measured.toml): which platforms report how long a query ran, and in which command. Five do: Datadog, Elastic, Microsoft Sentinel, CrowdStrike Falcon and Splunk. The page names the nine that cannot. `validate query --live` and `backtest` write their findings to [`data.lints`](specs/linting.md#findings-of-a-run-on-a-tenant), and `opentide lint` lists the lint under `skipped` ([opentide#5138](https://github.com/opentidehq/opentide/issues/5138)). No release has the lint yet, so nobody has to act.
+
 ## visibility 1.4
 
 - Correction. Under `sentinel`, a name that is a near miss of a table (`kql_table_misspelt`) is a warning while the workspace declares no `sentinel` log source, and an error only once it declares one. A function saved in the workspace, such as `ADOAuditLogs`, can be that close to a table, and without declarations nothing tells it from a typo. To keep the error, declare the workspace's tables and functions in `visibility.toml`. A table's name in another case stays an error. A function's scalar parameter in a set (`X in (names)`) is not looked up as a table ([opentide#5200](https://github.com/opentidehq/opentide/issues/5200)).

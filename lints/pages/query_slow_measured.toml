@@ -2,9 +2,33 @@
 code = "query_slow_measured"
 title = "The query takes too long"
 why = "A query's shape only hints at its cost. The platform knows the real run time."
-how = "`validate query --live` and `backtest` report this in the run that measured it: the time the platform gives is longer than `[queries] max_runtime`. Nothing is stored, and `opentide lint` never reports it."
+how = """
+`validate query --live` and `backtest` report this in the run that measured it. The platform says how long one run of the rule's query took, and the finding says when that is longer than `[queries] max_runtime`. It names the slowest run on each tenant.
+
+opentide compares only what the platform reports, never the time an answer took to arrive. A `backtest` query that covers many runs at once is not one run, so its time is not compared. A measurement from the cache measured nothing now, so it reports nothing. Nothing is stored, and `opentide lint` never reports it: it lists the code under `skipped`.
+
+| Platform | `validate query --live` | `backtest` |
+|---|---|---|
+| Datadog | a `.datadog` search: `meta.elapsed` | `meta.elapsed` |
+| Elastic | the rule preview: `logs[].duration` | the rule preview: `logs[].duration`; a replay: `took` |
+| Microsoft Sentinel | `statistics.query.executionTime` | `statistics.query.executionTime` |
+| CrowdStrike Falcon | no tenant check | `metaData.timeMillis` |
+| Splunk | the check only parses the query | `runDuration` |
+
+These cannot say, because their documented answers hold no run time: Bitdefender GravityZone, Carbon Black Cloud, Exabeam, Google SecOps, Graylog, HarfangLab, Microsoft Defender, SentinelOne and Sysdig.
+"""
 fix = "Filter earlier and read fewer sources or a shorter range. Start with the performance findings beside this one."
 ignore = "The rule runs once a day and its cost is accepted."
+
+sources = [
+  "https://learn.microsoft.com/en-us/azure/azure-monitor/logs/api/prefer-options",
+  "https://learn.microsoft.com/en-us/graph/api/resources/security-huntingqueryresults",
+  "https://www.elastic.co/docs/api/doc/kibana/operation/operation-rulepreview",
+  "https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-eql-search",
+  "https://docs.datadoghq.com/api/latest/logs/search-logs-post/",
+  "https://library.humio.com/logscale-api/api-search-query-poll.html",
+  "https://help.splunk.com/en/splunk-enterprise/leverage-rest-apis/rest-api-reference/10.0/search-endpoints/search-endpoint-descriptions",
+]
 
 [[finds]]
 language = "toml"
