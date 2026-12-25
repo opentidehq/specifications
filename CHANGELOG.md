@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## mir 1.0
+
+- Errata, where the text was silent: what one run of a rule leaves for the next. An alert counts as an earlier one, and opens an alert for `open_for`, only once it is raised; one that a `cap` drops may be raised by a later run; what the one more alert past a `cap` holds was raised; an alert of several rows is known by one row, which the engine picks. A trace may name several `runs`, and 17 fixtures run a rule more than once. No module changes, and none becomes invalid ([specs/mir.md](specs/mir.md#the-alert-level), [opentidehq/opentide#5064](https://github.com/opentidehq/opentide/issues/5064)).
+
 ## exclusions 1.7, platform-exabeam 1.7, platform-crowdstrike 1.11, platform-sentinel-one 1.12
 
 - Exclusions, as opentide implements them for 1.6.0 ([opentidehq/opentide#4463](https://github.com/opentidehq/opentide/issues/4463)). Exabeam: a `raw` that reads a context table is a negated group of its own, and a value the field's type does not hold is refused. CrowdStrike: which functions a `raw` may call, and a query that ends with `|`. SentinelOne: a string on a number or boolean field is refused, and a `raw` may end in a `//` comment. No released opentide compiles these exclusions, so nobody has to act.
