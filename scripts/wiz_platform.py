@@ -210,9 +210,16 @@ def read(rule_id: str = SAMPLE_ID) -> dict[str, Any]:
     return request("CloudEventRule", READ, {"id": rule_id})
 
 
+# Unicode's White_Space property, which `str.isspace` widens with U+001C to U+001F.
+WHITE = "\t\n\x0b\x0c\r \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000"
+
+
 def has_marker(text: str | None, want: str) -> bool:
-    """The last line that is not blank, without trailing white space, is exactly `want` (proof V1)."""
-    lines = [line.rstrip() for line in (text or "").rstrip().split("\n")]
+    """The last line that is not blank, without trailing white space, is exactly `want` (proof V1).
+
+    Lines end at a line feed; white space is Unicode's White_Space property.
+    """
+    lines = [line.rstrip(WHITE) for line in (text or "").rstrip(WHITE).split("\n")]
     return bool(lines) and lines[-1] == want
 
 
@@ -229,13 +236,18 @@ def decide(pages: list[dict[str, Any]], want: str) -> tuple[str, list[str]]:
     return ("adopt", hits) if len(hits) == 1 else ("duplicate", hits)
 
 
-def exclude(filters: dict[str, Any] | None, entries: list[list[str]]) -> dict[str, Any]:
+def exclude(filters: dict[str, Any] | None, entries: list[list[list[str]]]) -> dict[str, Any] | None:
     """The rule's filters with each `cidr` entry on `actor.IP` taken out (proof V3).
 
     An event with no address is kept whatever Wiz answers for a range test on an absent field, because
     the guard `actor.IP.isSet: false` holds for it.
+
+    An entry is the network lists of its `cidr` conditions, which must all hold: it adds one `or` of
+    the guard and one range leaf per condition. No entry leaves the filters as they are.
     """
-    guards = [{"or": [{"actor": {"IP": {"isSet": False}}}, {"actor": {"IPCIDR": {"isNotInRange": nets}}}]} for nets in entries]
+    if not entries:
+        return filters
+    guards = [{"or": [{"actor": {"IP": {"isSet": False}}}, *({"actor": {"IPCIDR": {"isNotInRange": nets}}} for nets in entry)]} for entry in entries]
     return {"and": ([filters] if filters else []) + guards}
 
 
@@ -296,16 +308,43 @@ def problems(rule: dict[str, Any]) -> list[tuple[str, str]]:
 # filter kind's operators and their shapes (`kinds`), and the enums (`null`: not decoded exactly, so
 # any string). A dotted key's prefixes are its groups.
 GROUPS = {".".join(key.split(".")[:i]) for key in CATALOGUE["keys"] for i in range(1, key.count(".") + 1)}
-RFC3339 = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)")
+RFC3339 = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(\.[0-9]+)?(Z|[+-]([0-9]{2}):([0-9]{2}))")
+DEPTH = 128
+
+
+def is_rfc3339(value: str) -> bool:
+    """An RFC 3339 time with ASCII digits in range (a leap second allowed), upper-case `T` and `Z`."""
+    m = RFC3339.fullmatch(value)
+    if m is None:
+        return False
+    year, month, day, hour, minute, second = (int(g) for g in m.groups()[:6])
+    leap = year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
+    days = [31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    offset = m.group(9) is None or (int(m.group(9)) <= 23 and int(m.group(10)) <= 59)
+    return 1 <= month <= 12 and 1 <= day <= days[month - 1] and hour <= 23 and minute <= 59 and second <= 60 and offset
+
+
+def depth(value: Any) -> int:
+    """How many objects and lists deep a value is nested (a scalar is 0)."""
+    if isinstance(value, dict):
+        return 1 + max((depth(v) for v in value.values()), default=0)
+    if isinstance(value, list):
+        return 1 + max((depth(v) for v in value), default=0)
+    return 0
 
 
 def filter_problems(node: Any, prefix: str = "", path: str = "") -> list[tuple[str, str]]:
     """A group: every key is a filter key (or, at the top, `and` and `or`), and no group is empty."""
+    if not prefix and not path and depth(node) > DEPTH:
+        return [("wiz_filter", ".")]
     if not isinstance(node, dict) or not node:
         return [("wiz_filter", path or ".")]
     found: list[tuple[str, str]] = []
     for key, value in node.items():
         here, full = f"{path}.{key}", f"{prefix}{key}"
+        if "." in key:
+            found.append(("wiz_filter_key", here))
+            continue
         if not prefix and key in ("and", "or"):
             if not isinstance(value, list) or not value:
                 found.append(("wiz_filter", here))
@@ -326,6 +365,10 @@ def _leaf(node: Any, kind: str, path: str) -> list[tuple[str, str]]:
     if not isinstance(node, dict) or not node:
         return [("wiz_filter", path)]
     found: list[tuple[str, str]] = []
+    # A required field must be present; the catalogue does not record them yet (opentide#5172),
+    # and a JSON-path leaf's `path` is the one the spec names.
+    if "path" in ops and "path" not in node:
+        found.append(("wiz_filter", path))
     for op, value in node.items():
         if op not in ops:
             found.append(("wiz_filter_operator", f"{path}.{op}"))
@@ -349,7 +392,7 @@ def _value(shape: Any, value: Any, path: str) -> list[tuple[str, str]]:
         "string": isinstance(value, str),
         "bool": isinstance(value, bool),
         "number": isinstance(value, (int, float)) and not isinstance(value, bool),
-        "datetime": isinstance(value, str) and RFC3339.fullmatch(value) is not None,
+        "datetime": isinstance(value, str) and is_rfc3339(value),
         "interface {}": isinstance(value, (str, int, float, bool)),
         "json": True,
     }.get(shape, False)

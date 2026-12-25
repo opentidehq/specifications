@@ -1,6 +1,6 @@
 ---
 spec: platform-wiz
-version: "1.0"
+version: "1.1"
 schema_id: platform::wiz::1.0
 status: normative
 supersedes: null
@@ -73,7 +73,9 @@ Maturity: **beta**. `opentide info` MUST list the platform as beta, and every `v
 
 `filters` is Wiz's `CloudEventFilters` input, written in YAML with Wiz's own key names, exactly as Wiz's console and its Terraform provider write them. opentide does not rename them, because the names are irregular (`actor.MFA`, `actor.IPMetaCountryCode`, `actor.IPCIDR`, `rawAuditLogRecordPath`) and a rule copied from Wiz must deploy unchanged.
 
-- A **group** is an object of filter keys. Its keys hold together (and). At the top level only, `and` and `or` take a non-empty list of groups. There is no `not`.
+- A **group** is an object of filter keys. Its keys hold together (and). A key is one name: a dotted key (`actor.MFA` written as one key) MUST be refused (`wiz_filter_key`); `actor.MFA` is the key `MFA` in the group under `actor`. `and` and `or` take a non-empty list of groups, at the top of the tree and in any group they list, never inside a filter key's group. There is no `not`.
+- A filter nested more than 128 objects or lists deep MUST be refused with one finding, `wiz_filter`, so that the check's work is bounded.
+- A field the provider's type requires (its Go JSON tag has no `omitempty`), such as a JSON-path leaf's `path`, MUST be present (`wiz_filter`). The catalogue records which fields are required.
 - A **leaf** is an object of operators, which hold together. Each operator has its negation (`equals`/`notEquals`, `contains`/`doesNotContain`, `startsWith`/`doesNotStartWith`, `endsWith`/`doesNotEndWith`, `isInRange`/`isNotInRange`).
 - The operators a leaf takes, and the shape of each value, depend on its **filter kind**:
 
@@ -83,8 +85,10 @@ Maturity: **beta**. `opentide info` MUST list the platform as beta, and every `v
 | boolean | `equals`, `notEquals`, `isSet` (booleans) |
 | enum (`origin` and others) | `equals`, `notEquals` (lists of the enum's values) |
 | IP range | `isInRange`, `isNotInRange` (lists of CIDR); no `isSet` |
-| date | `before`, `after` (RFC 3339 times) |
-| JSON path (`rawAuditLogRecordPath`) | `path` (a JSONPath into the provider's raw record), then `equals`, `notEquals` (lists of strings, numbers or booleans), `startsWith`, `doesNotStartWith`, `endsWith`, `doesNotEndWith`, `contains`, `doesNotContain`, `before`, `after`, `greaterThan`, `lessThan`, `isSet` |
+| date | `before`, `after` (RFC 3339 times), `inLast`, `beforeLast` (a duration: `amount` and `unit`) |
+| JSON path (`rawAuditLogRecordPath`) | `path` (a JSONPath into the provider's raw record, required), then `equals`, `notEquals` (lists of strings, numbers or booleans), `startsWith`, `doesNotStartWith`, `endsWith`, `doesNotEndWith`, `contains`, `doesNotContain`, `before`, `after`, `greaterThan`, `lessThan`, `isSet` |
+
+Where this table and the catalogue differ, the catalogue decides.
 
 **The catalogue** is the provider's `CloudEventFilters` type and every type it reaches: for each of its 373 filter keys (120 at the top level) the shape of its value; for each of its 66 filter kinds the operators and their shapes; and its 36 enums. It is generated from a named provider version, records it, and is read by validation and the language server. The reference copy is [catalogue.json](../../fixtures/platforms/wiz/catalogue.json).
 
@@ -130,7 +134,7 @@ A wrong lookup creates a second copy of a rule or adopts someone else's; a wrong
 
 | # | Function | Guarantee |
 |---|----------|-----------|
-| V1 | `has_marker` | Is true exactly when the description's last line that is not blank, without its trailing white space, equals `opentide: <uuid>` |
+| V1 | `has_marker` | Is true exactly when the description's last line that is not blank, without its trailing white space, equals `opentide: <uuid>`. Lines end at a line feed; white space is Unicode's `White_Space` property |
 | V2 | `decide` | Over a listing: **fails** unless every page but the last said `hasNextPage` and the last did not, and no id appears twice; else **creates** when no rule is a candidate, **adopts** the one candidate, or reports **duplicate**. A candidate is a rule that is not `builtin`, not deleted and has the marker. So it never adopts a built-in or deleted rule and never creates from a listing that may be incomplete |
 | V3 | `exclude` | For every event and whichever way Wiz answers a range test on an event with no address, the compiled filter keeps an event exactly when the rule's filter keeps it and no entry matches it |
 | V4 | `check_filter` | Accepts a filter exactly when it is valid against the catalogue: every key is a field of its group or kind, every value has its shape, every value of a closed enum is listed, and no group, leaf or list is empty |
@@ -213,7 +217,7 @@ Mode **inline** ([exclusions](../exclusions.md#modes-per-platform)): an entry is
 {"and": [<filters>, {"or": [{"actor": {"IP": {"isSet": false}}}, {"actor": {"IPCIDR": {"isNotInRange": ["10.0.0.0/8"]}}}]}]}
 ```
 
-The guard keeps an event that has no address whatever Wiz answers for a range test on it; without it, an answer of false would drop every such event. Every other operator, and `cidr` on a field that holds several addresses (`everyIpCIDR`), is `exclusion_operator_unsupported`; a runtime rule's exclusions are `exclusion_unsupported`.
+An entry whose conditions are several `cidr` conditions, which must all hold, adds one `or`: the guard, then one `isNotInRange` leaf per condition. A rule with no entry keeps its filters as they are, and a rule with entries but no filters gets the `and` of the entries' `or`s alone. The guard keeps an event that has no address whatever Wiz answers for a range test on it; without it, an answer of false would drop every such event. Every other operator, and `cidr` on a field that holds several addresses (`everyIpCIDR`), is `exclusion_operator_unsupported`; a runtime rule's exclusions are `exclusion_unsupported`.
 
 ### Query validation
 
@@ -262,6 +266,7 @@ The complete event block is [rule-wiz-event-1.0.yaml](../../fixtures/platforms/w
 
 | Version | Date | Change |
 |---------|------|--------|
+| 1.1 | 2026-12-25 | Corrections found by the build (opentide#5199): a dotted key is refused, `and` and `or` nest in the groups they list, a filter deeper than 128 is refused, a field the provider requires must be present, date filters take `inLast` and `beforeLast` (the catalogue decides over the kind table), a JSON-path leaf requires `path`, an entry with several conditions adds one leaf per condition, no entry leaves the filters alone, and the marker's lines and white space are defined. The reference `scripts/wiz_platform.py` follows. No field changes. |
 | 1.0 | 2026-12-25 | Accepted as a beta ([RFC 0038](../../rfcs/0038-wiz-defend-platform.md)): normative, with the drift read-back and a listing cap of 1000 pages. |
 | 1.0 | 2026-12-25 | Draft, beta. Stress-tested against the provider's code: requests in its shapes (`cloudEventRuleParams`), the marker moved from a tag to the description, `origins` and `tags` removed (`origin` is a filter key), a typed filter catalogue, the guarded `cidr` exclusion, the Verification section ([RFC 0038](../../rfcs/0038-wiz-defend-platform.md)) |
 | 1.0 | 2026-12-24 | Draft, from [RFC 0038](../../rfcs/0038-wiz-defend-platform.md) |
