@@ -197,7 +197,7 @@ A module's pattern means what the engine of its `dialect` does with it, and this
 | `*`, `+`, `?`, `{n}`, `{n,}`, `{n,m}`, up to 1000; each lazy with a `?` behind it | all five; no lazy count in `oniguruma` |
 | the same, possessive with a `+` behind it; `(?>…)` | `pcre`, `java`, `oniguruma`; no possessive count in `oniguruma` |
 | `(?=…)`, `(?!…)`, `(?<=…)`, `(?<!…)` | `pcre`, `java`, `oniguruma` |
-| `\1` to `\9`, `\k<name>`: what a group that is closed by then holds | `pcre`, `java`, `oniguruma` |
+| `\1` to `\9`, `\k<name>`: what a group that is closed by then holds | `pcre`, `java`, `oniguruma`; no number in `oniguruma` where a group has a name |
 | `\A`, `\z`, `\b`; `\B` | all five; `\B` not in `re2` |
 | `\Z` | `pcre`, `java`, `oniguruma` |
 | `\d`, `\w`, `\s`, and `\D`, `\W`, `\S` for every other character | all five |
