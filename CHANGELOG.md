@@ -6,6 +6,11 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 
 - **Breaking** for a module written by hand: a date's `format` takes the letters of [a closed list](specs/mir.md#dates-in-a-format), `parse_time` reads what `format_time` writes, at full width (`%-d` for a day of one or two digits), and `charset` is `UTF-8`, `UTF-16LE`, `UTF-16BE` or `ISO-8859-1`. Errata, where the text was silent: what fails in a [coded text](specs/mir.md#coded-texts), the standards each digest follows, and which time a clock time is that a zone's clocks show twice or skip. Nobody who writes queries has to act; opentide writes these modules itself. Eight fixtures show it ([opentidehq/opentide#5234](https://github.com/opentidehq/opentide/issues/5234)).
 
+## language-yara-l 1.2
+
+- Corrections from a comparison of the grammar with Google's current pages. The events of a search may say `left join <a> = <b>` and `right join <a> = <b>` ([opentide#5218](https://github.com/opentidehq/opentide/issues/5218)); `condition` may count a data table that `events` or `setup` reads, as `#table >= 0` ([opentide#5220](https://github.com/opentidehq/opentide/issues/5220)). opentide 1.5 refused both.
+- **Breaking** for a query that was wrong already: `+`, `*`, `/` or `%` after `nocase`, or after the list of an `in`, is `yaral_parse_error` ([opentide#5219](https://github.com/opentidehq/opentide/issues/5219)), and so is a `cross join` outside the events of a search. opentide 1.5 accepted both. Put the arithmetic before the comparison, or the join in the events.
+
 ## language-exabeam 1.3
 
 - **Breaking** for a query that opentide misread: `a: AND b:"c"` (the value is missing), `OR:"x"`, `WHERE a:"b" AND LIMIT 5` (an operand is missing), `SELECT a AS b.c`, `RGX_EXTRACT("x", field)`, `SELECT NOT`, `WHERE a: LIMIT 5`, `RGX("x",)`, a `FOREACH` in a `FOREACH` and an `@` with no field are errors, as [the grammar](specs/languages/exabeam-1.0.md#filter-grammar) says. Quote a value that is an operator's word (`country:"IN"`). A field that starts with a keyword and a `-` (`from-host:"x"`) is no longer refused, nor are blanks around the `.` of a context table's column ([opentidehq/opentide#5217](https://github.com/opentidehq/opentide/issues/5217)).
