@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## platform-wiz 1.0 (draft, beta)
+
+- Still a draft, now a beta that does not wait for a tenant ([RFC 0038](rfcs/0038-wiz-defend-platform.md), [#396](https://github.com/opentidehq/specifications/issues/396)). Stress-tested against the code of Wiz's Terraform provider: requests nest filters and event names in `cloudEventRuleParams`, as the provider does; `origins` and `tags` are gone (`origin` is a filter key); the staging marker is the description's last line, `opentide: <uuid>`, matched over a full listing; filters are checked against a typed catalogue ([fixtures/platforms/wiz/catalogue.json](fixtures/platforms/wiz/catalogue.json)); the `cidr` exclusion is guarded for events with no address; and a Verification section requires the platform's decisions to be proved in Verus. Nothing in opentide changes until the RFC is accepted.
+
 ## exclusions 1.11, deployment-state 1.59
 
 - Correction. The advice of `exclusion_adds_alerts` for a missing event or `new_terms` names a key, an event variable or a field of `new_terms.fields` only where an entry on it would be taken; where none qualifies it gives the rest of the advice and says so ([what the finding says](specs/exclusions.md#what-the-finding-says)). `fixtures/exclusions/forms.yaml` marks those four forms `qualifies: none`.
