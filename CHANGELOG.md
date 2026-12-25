@@ -6,6 +6,31 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 
 - Correction. Under `sentinel`, a name that is a near miss of a table (`kql_table_misspelt`) is a warning while the workspace declares no `sentinel` log source, and an error only once it declares one. A function saved in the workspace, such as `ADOAuditLogs`, can be that close to a table, and without declarations nothing tells it from a typo. To keep the error, declare the workspace's tables and functions in `visibility.toml`. A table's name in another case stays an error. A function's scalar parameter in a set (`X in (names)`) is not looked up as a table ([opentide#5200](https://github.com/opentidehq/opentide/issues/5200)).
 
+## mir 1.0
+
+- Errata: which of Unicode's functions the letter case of a test, `lower`, `upper`, `trim` and the word tokenizers use, from version 17.0.0 of its tables. The text named them without saying so ([specs/mir.md](specs/mir.md#predicates), [opentidehq/opentide#5234](https://github.com/opentidehq/opentide/issues/5234)). Nobody has to act.
+
+## language-yara-l 1.2
+
+- Corrections from a comparison of the grammar with Google's current pages. The events of a search may say `left join <a> = <b>` and `right join <a> = <b>` ([opentide#5218](https://github.com/opentidehq/opentide/issues/5218)); `condition` may count a data table that `events` or `setup` reads, as `#table >= 0` ([opentide#5220](https://github.com/opentidehq/opentide/issues/5220)). opentide 1.5 refused both.
+- **Breaking** for a query that was wrong already: `+`, `*`, `/` or `%` after `nocase`, or after the list of an `in`, is `yaral_parse_error` ([opentide#5219](https://github.com/opentidehq/opentide/issues/5219)), and so is a `cross join` outside the events of a search. opentide 1.5 accepted both. Put the arithmetic before the comparison, or the join in the events.
+
+## language-exabeam 1.4
+
+- A correction of the reference checker: a keyword is in any case of its ASCII letters, so `ın` (a dotless i) and `ſelect` (a long s) are words, not [`IN` and `SELECT`](specs/languages/exabeam-1.0.md). opentide already read them so. Nobody has to act.
+
+## language-exabeam 1.3
+
+- **Breaking** for a query that opentide misread: `a: AND b:"c"` (the value is missing), `OR:"x"`, `WHERE a:"b" AND LIMIT 5` (an operand is missing), `SELECT a AS b.c`, `RGX_EXTRACT("x", field)`, `SELECT NOT`, `WHERE a: LIMIT 5`, `RGX("x",)`, a `FOREACH` in a `FOREACH` and an `@` with no field are errors, as [the grammar](specs/languages/exabeam-1.0.md#filter-grammar) says. Quote a value that is an operator's word (`country:"IN"`). A field that starts with a keyword and a `-` (`from-host:"x"`) is no longer refused, nor are blanks around the `.` of a context table's column ([opentidehq/opentide#5217](https://github.com/opentidehq/opentide/issues/5217)).
+
+## language-s1ql 1.7
+
+- Corrections of the grammar of a hunt's pipeline ([language-s1ql](specs/languages/s1ql-1.0.md), [opentide#5196](https://github.com/opentidehq/opentide/issues/5196)): `parse … from` takes arithmetic, a `lookup` names columns, `by` right after `group` is the clause word, and the body of an unknown command respects parentheses, not square brackets. The engine already read these so. A subquery may start with a literal (`a in (5 > 3 | group 1 by a)`), which opentide 1.5 refused. The forms the engine reads leniently are listed. Nobody has to act.
+
+## platform-wiz 1.2
+
+- Clarification, no field changes: a rule takes either the filter tree or Wiz's `opaMatcher` (Rego), never both, as Wiz's provider says of each; a matcher stays refused in 1.0. RFC 0038 records what was found on Rego: the provider's text, Wiz's GraphQL docstrings, and one third-party example, with no contract from Wiz.
+
 ## platform-wiz 1.1
 
 - Corrections found while building it (opentide#5199), no field changes: a dotted key is refused (`wiz_filter_key`); `and` and `or` nest in the groups they list, never inside a filter key's group; a filter deeper than 128 is refused (`wiz_filter`); a field the provider requires, such as a JSON-path leaf's `path`, must be present; date filters take `inLast` and `beforeLast`, and the catalogue decides over the kind table; an exclusion entry with several conditions adds one leaf per condition, and no entry leaves the filters alone; the marker's lines end at a line feed and its white space is Unicode's `White_Space`. The reference `scripts/wiz_platform.py` follows, and also checks RFC 3339 ranges.

@@ -1,6 +1,6 @@
 ---
 spec: language-s1ql
-version: "1.6"
+version: "1.7"
 schema_id: null
 status: normative
 supersedes: null
@@ -181,12 +181,13 @@ stage          = filter | columns | let | group | sort | limit | nolimit | parse
 filter         = ( "filter" | "where" ) , expr ;
 columns        = "columns" , items ;
 let            = "let" , items ;
-group          = "group" , items , [ "by" , items ] ;
+group          = "group" , items , [ "by" , items ] ;                (* a "by" right after "group" is the clause word, unless a "=" follows it: "group by" with nothing after it is refused *)
 sort           = "sort" , sort_key , { "," , sort_key } ;
 limit          = "limit" , [ number ] ;                             (* 10 rows without a number *)
 nolimit        = "nolimit" ;
-parse          = "parse" , ( string , [ "from" , expr ] | "from" , expr , string ) ;
-lookup         = "lookup" , items , "from" , name , [ "by" , key , { "," , key } ] ;
+parse          = "parse" , ( string , [ "from" , additive ] | "from" , additive , string ) ;
+                                                                   (* additive: a string after the value is the format, not a term *)
+lookup         = "lookup" , lookup_column , { "," , lookup_column } , "from" , name , [ "by" , key , { "," , key } ] ;
 dataset        = "dataset" , string ;
 savelookup     = "savelookup" , string , [ "," , string ] ;
 datasource     = "datasource" , name , [ "from" , name ] ;
@@ -202,7 +203,9 @@ items          = item , { "," , item } ;
 item           = [ out_name , "=" ] , expr ;                        (* "==" is a comparison, never an assignment *)
 out_name       = identifier | string ;
 sort_key       = [ "+" | "-" ] , expr , [ "asc" | "desc" ] ;        (* the word is s1ql_sort_direction *)
-key            = expr , [ lookup_op , expr ] ;                      (* table column on the left, event field on the right *)
+lookup_column  = [ column , "=" ] , column ;                        (* a column of the table, and the name it gets *)
+column         = identifier | string | backtick ;                  (* a backtick is s1ql_backtick *)
+key            = column , [ lookup_op , expr ] ;                    (* table column on the left, event field on the right *)
 lookup_op      = ( "=" | "==" ) , [ ":anycase" | ":anyof" | ":wildcard" | ":cidr" ] ;
 branch         = [ out_name , "=" ] , "(" , pipeline , ")" ;
 join_key       = additive , [ ( "=" | "==" ) , additive ] ;
@@ -219,9 +222,9 @@ Every expression of a stage is an `expr` of the grammar above, juxtaposition inc
 
 - A stage is flat: a run of stages is not nesting. A branch, a subquery and a parenthesised expression are each a level of the engine's bound.
 - A pipe that no command word follows (`a = 1 |`) is `s1ql_parse_error`, and so is a command without the part the grammar requires of it.
-- `field in ( … )` is a subquery when its parentheses hold a pipe at their own depth, and a list otherwise. `user in (action = 'login')` is neither: `s1ql_parse_error` (SentinelOne: 400 `Explicit column(s) … must be defined for subquery`). A subquery's left side is a field path. `any(a, b) in (… | …)`, or a call or a string on the left, is `s1ql_parse_error` (400 `Subquery requires a literal field name`, case `sq-any-on-left-rejected`).
+- `field in ( … )` is a subquery when its parentheses hold a pipe at their own depth, and a list otherwise. Its filter may start as a list does: `a in (5 > 3 | group 1 by a)` and `a in ('x' contains 'y' | group 1 by a)` are subqueries. `user in (action = 'login')` is neither: `s1ql_parse_error` (SentinelOne: 400 `Explicit column(s) … must be defined for subquery`). A subquery's left side is a field path. `any(a, b) in (… | …)`, or a call or a string on the left, is `s1ql_parse_error` (400 `Subquery requires a literal field name`, case `sq-any-on-left-rejected`).
 - `any(…)` and `all(…)` are field sets in an initial filter and a `filter`. In `let`, `columns`, `group`, `top`, `sort` and `compare` they are calls: `any(x)` is an aggregate.
-- The body of an unknown command is skipped, strings and brackets respected, so the stages after it are still checked.
+- The body of an unknown command is skipped, strings and parentheses respected, so the stages after it are still checked. A `|` in square brackets ends it: S1QL writes nothing but an accessor in them.
 - A `[*]` accessor, a comment and a line break stand wherever they do in a filter.
 
 ### Semantics
@@ -292,7 +295,7 @@ And these, of a pipeline:
 - a `union` or `join` that is not first, a `transpose` or `compare` that is not last (400);
 - a name two `let` definitions share (400 `duplicate definition of field`);
 - `total-lo` where `total` or `lo` was used earlier (400 `Identifier "total-lo" is ambiguous`);
-- a subquery after a `group`, `sort` or `limit` (400), one given a name in a `let`, or one in a query with `nolimit`;
+- a subquery after a `group`, `sort` or `limit` (400), one given a name in a `let`, a `columns` or a `group`, or one in a query with `nolimit`;
 - `field = *` in a value (400 `Don't understand [*]`), and `first()` or `last()` with no `sort` before (400).
 
 #### Refused and not reported
@@ -307,6 +310,17 @@ A tenant refused these live cases too, and the engine reports nothing: what deci
 | `dataset-unknown-scheme`, `dataset-bare-name-no-scheme`, `dataset-missing-table`, `lk-by-table-column-on-left`, `lk-csv-header-space-lookup` | They depend on the tenant's tables |
 
 Also not reported, though a reference gives the rule: `transpose` in a subquery, more than 10 branches of a `union` or `join`, more than one `timeshift` in a query, `newest()` after a `sort`, `from` on a `datasource` that has no datasets, `#name` as a value, `$"…"` after a pipe, and a subquery on a field a `let` defined (0 rows, no error).
+
+Nor are these forms, which the grammar above does not have. Nobody has measured what SentinelOne does with them, and a form not known to be refused is no error:
+
+- a `group` with a `by` and nothing to compute (`group by user`);
+- a name on a branch of a `union`;
+- any expression as a `join_key`, where the grammar has one `=` (`on a > b`, `on a = b and c = d`);
+- two words before `join`, in any order (`left outer join`, `inner sql join`); three are an unknown command;
+- a lambda outside the arguments of a call;
+- another modifier than the four in a `lookup_op`;
+- a raw string where the grammar has a `string` for a name, a table or a format (`lookup r'c' from t`);
+- a keyword before the `=` of an item (`columns and = 1`).
 
 ### Catalogues
 
@@ -623,6 +637,7 @@ Under `search`:
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.7 | 2026-12-25 | Errata of the pipeline grammar, found when opentide's parser was proved against it ([opentide#5196](https://github.com/opentidehq/opentide/issues/5196)). `parse … from` takes arithmetic, since a string after the value is the format. The columns and the left side of a key of a `lookup` are column names, where the grammar said any expression. `by` right after `group` is the clause word, so `group by` with nothing after it is `s1ql_parse_error`. An unknown command's body respects parentheses, not square brackets. An example shows a subquery whose filter starts with a literal, which opentide 1.5 read as a list. The forms the engine reads leniently are listed. |
 | 1.6 | 2026-12-25 | Errata of the grammar both profiles use. A method follows any operand it touches, under `rule` too: `resources[*].name.len() > 40` is a comparison, where opentide 1.5 reported an empty group ([opentide#5101](https://github.com/opentidehq/opentide/issues/5101)). After a word operator a `(` always opens a list, and its items are written out: a number may be negative, and `null` is none. Two examples show the one operator a comparison takes ([opentide#5073](https://github.com/opentidehq/opentide/issues/5073)). That SentinelOne takes one in a rule body is **Unverified**. An array method there (`tags[*].contains('x')`) is `s1ql_unknown_function`, as every array method of a rule body is. |
 | 1.5 | 2026-12-23 | Erratum: the grammar's `compare` takes the items of a `let` or a `columns`, where it said one call ([opentide#4580](https://github.com/opentidehq/opentide/pull/4580)). SentinelOne's reference allows one `timeshift` a query, but neither `pq_lint.py` nor a live case measures what a second does, so the engine reads a list without a diagnostic, as it already did, and the rule joins those that are not reported. |
 | 1.4 | 2026-12-23 | The `search` profile: a `system: sentinel_one` hunt is checked offline as an S1QL initial filter and a pipeline ([opentide#4106](https://github.com/opentidehq/opentide/issues/4106), the follow-up of [RFC 0035](../../rfcs/0035-sentinelone-s1ql-language.md#follow-up)). It adds the pipeline grammar, a commands catalogue, the kinds of the functions, and 12 codes, all errors under `search` only (39 stable `s1ql_*` diagnostics): `s1ql_unknown_command`, `s1ql_sort_direction`, `s1ql_columns_star`, `s1ql_command_position`, `s1ql_duplicate_let`, `s1ql_ambiguous_hyphen`, `s1ql_named_subquery`, `s1ql_first_last_without_sort`, `s1ql_nolimit_subquery`, `s1ql_dot_quote`, `s1ql_presence_in_expression` and `s1ql_subquery_position`. The oracle compares the pipeline rules of `pq_lint.py` and SentinelOne's live cases. The statement that a hunt is not S1QL and MUST NOT be checked is replaced. The `rule` profile does not change. |
