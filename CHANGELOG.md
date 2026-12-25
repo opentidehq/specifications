@@ -2,6 +2,11 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## sharing 1.6, sharing-misp 1.1, exclusions 1.4
+
+- Sharing says how a rule's exclusions are taken out of its text: an entry with `tenants` goes with the comments above it, a `ticket` goes, the rest stays byte for byte, and a rule that cannot be edited so is `failed` / `private_exclusions` ([specs/sharing.md](specs/sharing.md#exclusions-in-a-shared-rule)). The MISP page said the source document is sent verbatim; it is the shared document ([specs/sharing/misp-1.0.md](specs/sharing/misp-1.0.md)). To replace events sent before, run `opentide share push` once without `--changed`.
+- A generated rule page shows the exclusions for every tenant in full and gives the others only as a count per tenant ([specs/exclusions.md](specs/exclusions.md#sharing-and-generated-docs)).
+
 ## mir 1.0
 
 - **Breaking** for a module that relied on the reference evaluator: `prefix`, `suffix`, `contains`, `glob`, `regex` and `word` never match a value that is no text, as the text already said of every operator. Write `"as": "string"` where the language reads a number as its text. Under `auto` they read both sides as text ([specs/mir.md](specs/mir.md#predicates), [#408](https://github.com/opentidehq/specifications/issues/408)).
