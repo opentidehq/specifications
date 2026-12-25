@@ -6,6 +6,7 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 
 - A `workspace` finding is one for each thing it is about: for a table or a dataset, its name in one system ([specs/linting.md](specs/linting.md#the-file)). Its places are in the JSON as `places`. A run narrowed by `--file` or `--changed` still lists every place.
 - An editor or the MCP server, which looks at one file or query, shows the finding at each place with that place's level. Nobody has to act.
+
 ## mir 1.0
 
 - Erratum: the box that stands for a [regular expression that is not read](specs/mir.md#regular-expressions) is named for its part (`regex`, `capture` or `replace`) and has the part's options as named arguments, so that parts which differ in one are different boxes ([opentidehq/opentide#5372](https://github.com/opentidehq/opentide/issues/5372)). Nobody has to act.
