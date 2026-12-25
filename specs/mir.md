@@ -97,7 +97,7 @@ Only the limits the profile names are written. A limit no node can state (memory
 
 ### Open values
 
-`{"open": [a, b], "id": "…", "reason": "…"}` stands for one of its candidates, where the query, its context and the vendor's documentation do not say which. It MAY stand wherever a term, a predicate, a limit, an order or an option does; it MUST NOT stand for a node, a name or an `op`. The order of the candidates says nothing about which is likelier. Where a vendor's documentation and its source code or its engine disagree, the value is open until it is measured.
+`{"open": [a, b], "id": "…", "reason": "…"}` stands for one of its candidates, where the query, its context and the vendor's documentation do not say which. It MAY stand wherever a term, a predicate, a limit, an order or an option does; it MUST NOT stand for a node, a name, an `op` or the [`empty`](#nothing-to-read) of an aggregate. The order of the candidates says nothing about which is likelier. Where a vendor's documentation and its source code or its engine disagree, the value is open until it is measured.
 
 Open values with the same `id` share one answer: if one is its second candidate, all are, so their lists have the same length. `"open": "any"` has no known candidates, and every value the key takes is one. When the vendor shows a value only as an example, that is `any` with the value under `example`: an evaluator MAY run with it when it says so, and it proves nothing about the rest.
 
@@ -404,7 +404,7 @@ The output row has each step's columns as `name.column`, lists in order when `ti
 |---|---|---|
 | `count` | how many rows; with `of`, how many values | 0 |
 | `distinct` | how many different values. A count of events is `distinct` of `$id` | 0 |
-| `sum`, `avg`, `min`, `max` | as named | `empty`: `"missing"` (default), or [a number, a text or a boolean](#nothing-to-read). They add exactly and round once, so the order of the rows changes nothing. A sum of times is `missing` |
+| `sum`, `avg`, `min`, `max` | as named | `empty`: `"missing"` (default), or [a plain value](#nothing-to-read). They add exactly and round once, so the order of the rows changes nothing. A sum of times is `missing` |
 | `stdev`, `variance` | `over`: `sample` or `population`; `one`: what a sample of one value gives, `"missing"` (default) or 0 | `missing` |
 | `percentile` | `p`, and `method`: `nearest`, `linear` | `missing` |
 | `first`, `last` | `of` at the first or last row in `order`. Aggregates of one node with the same `order` and `where` read the same row | `missing` |
@@ -414,7 +414,9 @@ The output row has each step's columns as `name.column`, lists in order when `ti
 
 ##### Nothing to read
 
-`empty` is what an aggregate gives with no value to read. It is a plain value, not a term: a number, a text or a boolean on `sum`, `avg`, `min` and `max`, and one of its two words on `list` and `set`. No other aggregate has it. A list or an object there is refused, so an [open value](#open-values) cannot stand there and is never read as a constant. Where a profile leaves open what an aggregate of nothing gives, a `map` above the node says so. It asks whether a value was read, with a `count` of the same `of` and `where`, and not whether the result is `missing`: a sum that does not fit is `missing` too, and was not a sum of nothing.
+`empty` is what an aggregate gives with no value to read: a number, a text, a boolean or the word `"missing"` on `sum`, `avg`, `min` and `max`, and `"list"` or `"missing"` on `list` and `set`. No other aggregate has it. It is a plain value, not a term or an option: a list, an object or a `null` there is refused, so an [open value](#open-values) is never read as a constant.
+
+Where a profile leaves open what an aggregate of nothing gives, a `map` above the node puts the open value in its place. The node has to say that it read nothing. A `sum` or an `avg` says it with a text, `"empty": "nothing"`, which neither gives otherwise. For any other aggregate it is a `count` of 0 with the same `of`, `where` and `elements`; that count does not serve a `sum`, which skips values that are no numbers and counts none of them. That the result is `missing` says nothing: so is a sum that does not fit, and every aggregate of a `window` for a row that `missing_key: alone` keeps out.
 
 An aggregate the engine estimates has `"estimate"`, what its vendor says of it: `{"exact_up_to": n}`, `{"close_up_to": n}` when it is close up to n and nothing says how close, `{"rank_within": percent}`, `{"side": "low"}` or `"high"` when it can only be too low, or too high, `{"typical": percent}` for an error that is usual and not guaranteed, or `{}`. The value is any that a guarantee allows, and any at all without one. An evaluator gives the exact value, and says that it is an estimate.
 
