@@ -372,7 +372,8 @@ class SpecTextTests(unittest.TestCase):
         for name in ("microsoft-defender", "splunk", "exabeam", "crowdstrike", "harfanglab", "graylog", "carbon-black-cloud", "google-secops", "sentinel", "datadog", "bitdefender"):
             text = _read(ROOT / "specs" / "platforms" / f"{name}-1.0.md")
             self.assertIn("### Drift read-back", text, name)
-            self.assertIn("**Unverified.**", text, name)
+            if name != "graylog":  # measured on containers since its 1.12
+                self.assertIn("**Unverified.**", text, name)
             self.assertIn("synthetic", text, name)
         index = _read(ROOT / "specs" / "platforms" / "index.md")
         self.assertIn("implemented but not qualified", index)
