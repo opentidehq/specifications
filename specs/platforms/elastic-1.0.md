@@ -1,6 +1,6 @@
 ---
 spec: platform-elastic
-version: "1.12"
+version: "1.13"
 schema_id: platform::elastic::1.0
 status: normative
 supersedes: null
@@ -338,7 +338,7 @@ The entry, the file, the dates and the codes are in [exclusions](../exclusions.m
 
 - **Mode:** inline; `machine_learning` rules are unsupported (`exclusion_unsupported`): they take no query and no filter.
 - **Target:** one entry added after the block's `filters` in the body, with `meta.negate: true` and `meta.alias: "opentide exclusions"`, whose query is a `bool` `should` of the entries. An `esql` rule takes no `filters` (`esql_source`), so there the filter is ES|QL after the query: `| WHERE NOT COALESCE((E1) OR (E2), false)`.
-- **Operators:** all five. Strings are `term` or `wildcard` with `case_insensitive: true`; `cidr` is a `term` on an `ip` field, which takes a network ([ip field type](https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/ip)). The field is a `keyword`, `wildcard`, `ip`, number or boolean field; on analysed `text` the compared value is a token, so a field the catalogue knows as `text` is `exclusion_operator_unsupported`.
+- **Operators:** all five. Strings are `term` or `wildcard` with `case_insensitive: true`; `cidr` is a `term` on an `ip` field, which takes a network ([ip field type](https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/ip)). The field is a `keyword`, `wildcard`, `ip`, number or boolean field; on analysed `text` the compared value is a token, so a field the catalogue knows as `text` is `exclusion_operator_unsupported`. In ES|QL, where the field has an ECS type, the value must fit it: `cidr` on a field that is not `ip`, a number or boolean `is` on a field of another type, and a string `is` the type cannot hold are `exclusion_operator_unsupported`, since ES|QL refuses to compare them and the rule would fail. A field ECS does not type is taken as written.
 - **Why not exception items:** Kibana compiles an exception entry to `match_phrase`, or to `wildcard` with no `case_insensitive` ([build_exception_filter.ts](https://github.com/elastic/kibana/blob/main/x-pack/solutions/security/plugins/lists/server/services/exception_lists/build_exception_filter.ts)), so on a keyword field it compares with case and cannot carry this contract. It would also be a second object to own beside the rule. The cost is that an analyst does not see the entry in the rule's Exceptions tab, but as a filter, and that no vendor expiry applies. The block's [`exceptions`](#exceptions-elasticexceptions) are unchanged.
 - **Missing fields:** a document without the field does not match the `term`, so the negation keeps it. In ES|QL the comparison is null, and `COALESCE` keeps the row; a multivalued field is null too ([multivalued fields](https://www.elastic.co/docs/reference/query-languages/esql/esql-multivalued-fields)), so it is not excluded.
 - **EQL:** the filter applies to each event before the sequence is matched.
@@ -793,3 +793,4 @@ RFC 0007 has a complete rule for every rule type, and the compiled body of its E
 | 1.10 | 2026-12-23 | [Exclusions](#exclusions): inline: one negated filter of the rule, or ES\|QL; not Kibana exception items ([exclusions](../exclusions.md) 1.0, [RFC 0025](../../rfcs/0025-exclusions-on-every-platform.md)). |
 | 1.11 | 2026-12-24 | [Type changes](#deploy): a run that cannot persist state holds one on a rule production deploys to the tenant, or may, until the production run after the merge: nothing is sent, and the row is `skipped` with `deployment_state_shard_kept`. It was a `DELETE` of production's rule from a pull request ([opentidehq/opentide#4756](https://github.com/opentidehq/opentide/issues/4756)). Schema id unchanged. |
 | 1.12 | 2026-12-24 | [Prebuilt rules](#deploy): a rule whose `immutable` or `rule_source` does not read is not taken for the tenant's own: deploy fails it with `get_elastic_rule_failed` and changes nothing, and `retire-staging` keeps the copy ([opentidehq/opentide#4803](https://github.com/opentidehq/opentide/issues/4803)). No Kibana version is known to answer so. Schema id unchanged. |
+| 1.13 | 2026-12-25 | [Exclusions](#exclusions): in ES|QL, a value the field's ECS type cannot hold is `exclusion_operator_unsupported` ([opentidehq/opentide#5016](https://github.com/opentidehq/opentide/issues/5016)). |
