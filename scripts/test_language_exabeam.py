@@ -367,6 +367,36 @@ class SemanticsTests(unittest.TestCase):
             with self.subTest(query=query):
                 self.assertEqual(analyze(query, "rule").codes, codes)
 
+    def test_the_first_reading_that_starts_is_the_one_meant(self) -> None:
+        """What two rules could read, and the words that are no name and no value."""
+        parse, search = ["exabeam_parse_error"], "search"
+        cases = {
+            'time: AND a:"b"': parse,
+            "time:@": parse,
+            'count:[-10 TO-5]': [],
+            "count:[1 TOx 5]": parse,
+            "a:[10.0.0.0/008]": ["exabeam_range"],
+            "a < \u0663": parse,
+            "SELECT a LIMIT \u0663": parse,
+            'a:"x\0y"': parse,
+            'SELECT RGX_EXTRACT("a", "b")': ["exabeam_function_arity"],
+            'SELECT RGX_EXTRACT("a", b)': ["exabeam_function_arity"],
+            "SELECT NOT": parse,
+            "SELECT a, and": parse,
+            "SELECT COUNT(or)": parse,
+            "SELECT a GROUP-BY not": parse,
+            "WHERE a: LIMIT 5": parse,
+            "WHERE a: SELECT b": parse,
+            'WHERE a:"b" AND limit:"5"': [],
+            'WHERE a:"b" limit:"5"': parse,
+            "SELECT from": [],
+            "known as speedlimit zone": [],
+            "a:b (c OR d)": ["exabeam_unknown_function"],
+        }
+        for query, codes in cases.items():
+            with self.subTest(query=query):
+                self.assertEqual([d.code for d in analyze(query, search).errors], codes)
+
     def test_context_tables_are_reported(self) -> None:
         self.assertEqual(len(analyze('user IN "A" AND src_ip IN "B"."IP"', "rule").context_tables), 2)
         self.assertEqual(analyze('message:"user signed in \'admin\'"', "rule").context_tables, [])
