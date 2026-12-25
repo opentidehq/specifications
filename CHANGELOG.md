@@ -2,9 +2,20 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
-## exclusions 1.5, platform-sysdig 1.40
+## exclusions 1.6, platform-sysdig 1.40
 
 - Sysdig: `is`, `contains`, `starts_with` and `ends_with` compile on a text field, as a `glob` exception that spells each letter in both cases, and `is` compiles on an IP address. Both were refused as unproven; a replay on Falco and Sysdig's own managed rules now show them. A `windows` rule, and a tuning of a rule Falco does not ship, take only `contains`. A number the field cannot hold is refused, since Falco would match another one. `evt.type` takes only `is` with the name of an event ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#exclusions), [opentidehq/opentide#4464](https://github.com/opentidehq/opentide/issues/4464)).
+
+## mir 1.0
+
+- Errata, found by running the fixtures on opentide's proved evaluator ([opentidehq/opentide#4516](https://github.com/opentidehq/opentide/issues/4516)). The engine picks which partition a [`session`](specs/mir.md#plans) counts first, and which of several equal alerts of one run [`dedup` or `suppression`](specs/mir.md#the-alert-level) lets through. The text did not say so, and the reference evaluator always took the order of the trace.
+- The engine also picks the order in which [`any`, `list` and `set`](specs/mir.md#aggregates) with `"elements": "each"` read values out of lists, and a `set` keeps the first of equal values, where it stands: a, b, a gives a, b. The reference evaluator gave b, a.
+- Four fixtures. No module changes.
+
+## backtest 1.17, exclusions 1.5, configuration 1.10
+
+- `opentide backtest --exclusions` reports what each exclusion removed: `removes`, `removes_nothing`, `overlaps` or `unknown`, and when `removes_nothing` may be said ([specs/backtest.md](specs/backtest.md#what-each-exclusion-removes), [opentidehq/opentide#4467](https://github.com/opentidehq/opentide/issues/4467)). A replay that cannot carry a rule's filters is `unsupported`, never a higher count.
+- `opentide exclusions hygiene --unused <window>` lists the exclusions that removed nothing wherever they apply, and `opentide setup ci --exclusions-unused <window>` has the nightly job do it. Both are off by default; nothing is deleted ([specs/exclusions.md](specs/exclusions.md#the-hygiene-job), [specs/configuration.md](specs/configuration.md#exclusions-options)).
 
 ## deployment-state 1.58, platform-sysdig 1.39
 

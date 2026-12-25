@@ -25,7 +25,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Inflight id record | 1.0 | `inflight.deployment::1.0` | normative | [specs/deployment-state.md](specs/deployment-state.md#inflight-id-record) |
 | Inflight Sysdig Falco record | 1.0 | `sysdig.falco.inflight::1.0` | normative | [specs/platforms/sysdig-falco-1.0.md](specs/platforms/sysdig-falco-1.0.md#the-inflight-record) |
 | Inflight Splunk macros record | 1.0 | `splunk.macros.inflight::1.0` | normative | [specs/platforms/splunk-macros-1.0.md](specs/platforms/splunk-macros-1.0.md#the-inflight-record) |
-| Configuration | 1.9 | — | normative | [specs/configuration.md](specs/configuration.md) |
+| Configuration | 1.10 | — | normative | [specs/configuration.md](specs/configuration.md) |
 | Tenant modifiers | 1.3 | — | normative | [specs/modifiers.md](specs/modifiers.md) |
 | Visibility | 1.3 | `visibility::1.0` | normative | [specs/visibility.md](specs/visibility.md) |
 | Vocabulary format | 1.3 | — | normative | [specs/vocabularies/format.md](specs/vocabularies/format.md) |
@@ -34,8 +34,8 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Release management (RFC 0039) | 1.0 | `deployment.state::2.0` | draft | [specs/release.md](specs/release.md) |
 | Deployment state | 1.58 | `deployment.state::1.0` | normative | [specs/deployment-state.md](specs/deployment-state.md) |
 | Drift detection | 1.24 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |
-| Backtesting and alert budgets | 1.16 | `backtest.policy::1.0` | normative | [specs/backtest.md](specs/backtest.md) |
-| Exclusions | 1.5 | `exclusions.policy::1.0` | normative | [specs/exclusions.md](specs/exclusions.md) |
+| Backtesting and alert budgets | 1.17 | `backtest.policy::1.0` | normative | [specs/backtest.md](specs/backtest.md) |
+| Exclusions | 1.6 | `exclusions.policy::1.0` | normative | [specs/exclusions.md](specs/exclusions.md) |
 | Applied exclusions state | 1.0 | `exclusions.state::1.0` | normative | [specs/exclusions.md](specs/exclusions.md#the-record) |
 | Linting | 1.2 | `lint.policy::1.0` | draft | [specs/linting.md](specs/linting.md) |
 | Detection MIR | 1.0 | `mir::1.0` | normative | [specs/mir.md](specs/mir.md) |

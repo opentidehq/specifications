@@ -1,6 +1,6 @@
 ---
 spec: configuration
-version: "1.9"
+version: "1.10"
 schema_id: null
 status: normative
 supersedes: null
@@ -105,8 +105,9 @@ The exclusions file, `exclusions.toml`, is read from `.opentide/configurations/e
 | `--exclusions-rearm` / `--no-exclusions-rearm` | on | Off: the job reports only and deploys nothing. |
 | `--exclusions-pr` / `--no-exclusions-pr` | on | Off: no clean-up pull request. |
 | `--exclusions-issue` / `--no-exclusions-issue` | on | Off: the job only fails and keeps its report. |
+| `--exclusions-unused <window>` | off | Each run also lists [the exclusions that removed nothing](exclusions.md#the-hygiene-job) over the window. Azure Pipelines has no issue: there they are a warning, and do not fail the run. |
 
-An `--exclusions-*` option without `--exclusions`, or a schedule that is not a five-field cron, is a usage error.
+An `--exclusions-*` option without `--exclusions`, a schedule that is not a five-field cron, or `--exclusions-unused` with `--no-exclusions-rearm`, which leaves the job no tenant credential, is a usage error.
 
 ### Configuration discovery
 
@@ -145,6 +146,7 @@ Platform override pattern: `.opentide/configurations/platforms/sentinel.toml` wi
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.10 | 2026-12-25 | `--exclusions-unused` joins the [exclusions options](#exclusions-options) ([exclusions](exclusions.md) 1.5). |
 | 1.8 | 2026-12-23 | [Splunk](#splunk): `[actions.<name>]` tables and the tenant's `setup.version` in `platforms/splunk.toml`, read for `platform::splunk::2.0` blocks ([RFC 0030](../rfcs/0030-splunk-2.0-saved-searches.md)). |
 | 1.9 | 2026-12-23 | `exclusions.toml` joins the overridable files, its `[[exclusions]]` merged whole on `name`; the [exclusions options](#exclusions-options) of `opentide setup ci --exclusions` ([exclusions](exclusions.md) 1.0, [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md)). |
 | 1.7 | 2026-12-18 | Platform files are keyed by filename stem alone, and the keys of `[platform]` are named once, in [platforms](platforms/index.md#the-platform-table): `enabled`, `name`, `description`. `platform.identifier` and `tide.identifier` are not keys ([specifications#78](https://github.com/opentidehq/specifications/issues/78)). A correction to the examples, no new contract. |
