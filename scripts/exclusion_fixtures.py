@@ -73,23 +73,25 @@ FIELD = {
     "falco": re.compile(r"[A-Za-z]\w*(\.\w+)+(\[[^\s\"'()\[\]]+\])?", re.A),
 }
 FALCO_NETS = {"fd.net", "fd.cnet", "fd.snet", "fd.lnet", "fd.rnet"}
-# The largest number a Falco field type holds: Falco keeps only the bits that fit.
-FALCO_NUMBERS = {"PORT": 2**16 - 1, "UINT32": 2**32 - 1, "PID": 2**63 - 1}
+# The numbers a Falco field type holds: Falco keeps only the bits that fit.
+FALCO_NUMBERS = {"PORT": (0, 2**16 - 1), "UINT32": (0, 2**32 - 1), "INT64": (-(2**63), 2**63 - 1)}
 # The Falco field types the goldens use; an implementation reads them from its field catalogue.
 FALCO_TYPES = {
     "container.name": "CHARBUF",
     "container.privileged": "BOOL",
+    "container.image.tag": "CHARBUF",
     "ct.user": "CHARBUF",
+    "evt.buffer": "BYTEBUF",
     "fd.name": "CHARBUF",
     "fd.sip": "IPADDR",
     "fd.sport": "PORT",
     "fd.types": "LIST",
     "proc.cmdline": "CHARBUF",
-    "proc.pid": "PID",
+    "proc.pid": "INT64",
     "user.uid": "UINT32",
 }
-# The Falco default lists the goldens use, which Falco replaces inside a value too.
-FALCO_LISTS = {"shell_binaries"}
+# The events the goldens use, of the many Falco knows.
+FALCO_EVENTS = {"execve", "open", "openat"}
 
 
 class Refused(Exception):
@@ -544,6 +546,11 @@ def _falco_condition(source: str | None, field: str, op: str, value: Any) -> tup
         if op != "cidr":
             raise _unsupported("sysdig", f"`{op}` on `{field}`, which is a network")
         return "=", values
+    if field == "evt.type" and source in (None, "syscall"):
+        names = [_scalar(v).lower() for v in values]
+        if op != "is" or not FALCO_EVENTS.issuperset(names):
+            raise _unsupported("sysdig", f"`{op}` on `{field}`, except `is` with the name of an event")
+        return "=", names
     kind = FALCO_TYPES.get(field)
     if kind is None:
         raise Refused("exclusion_field", f"`{field}` is not a field of the source")
@@ -553,35 +560,35 @@ def _falco_condition(source: str | None, field: str, op: str, value: Any) -> tup
         fits = {
             "BOOL": lambda v: isinstance(v, bool),
             "IPADDR": lambda v: isinstance(v, str) and _is_address(v),
-        }.get(kind, lambda v: type(v) is int and 0 <= v <= FALCO_NUMBERS[kind])
+        }.get(kind, lambda v: type(v) is int and FALCO_NUMBERS[kind][0] <= v <= FALCO_NUMBERS[kind][1])
         if op != "is" or not all(map(fits, values)):
             raise _unsupported("sysdig", f"`{op}` on `{field}`, whose type is {kind}")
         return "=", [_scalar(v) for v in values]
     if kind != "CHARBUF":
         raise _unsupported("sysdig", f"`{op}` on `{field}`, whose type is {kind}")
+    if any(isinstance(v, float) for v in values):
+        raise _unsupported("sysdig", "a number with a fraction on a text, whose digits the file does not keep")
     texts = [_scalar(v) for v in values]
     if any(not c.isascii() and c.lower() != c.upper() for text in texts for c in text):
         raise _unsupported("sysdig", "a letter other than a to z, whose case Falco does not ignore")
     if op == "is" and all(text.lower() == text.upper() for text in texts):
-        return "=", [_falco_value(text) for text in texts]
+        return "=", [_double_quoted(text) for text in texts]
     if source in (None, "windows"):
         if op != "contains":
             raise _unsupported("sysdig", f"`{op}` on a windows rule, or one whose source is not known")
-        written = [_falco_value(text) for text in texts]
-        # Falco replaces a list's name with a delimiter on each side; a quote is none.
-        if any(FALCO_LISTS & set(re.split(r"[ \t\n\r(),=]", value)) for value in written):
-            raise _unsupported("sysdig", f"{texts} holds the name of a list")
-        return "icontains", written
+        # In capitals and quotes no word of it reads as a list's name.
+        return "icontains", [_double_quoted("".join(c.upper() if c.isascii() else c for c in text)) for text in texts]
     before, after = {"is": ("", ""), "contains": ("*", "*"), "starts_with": ("", "*"), "ends_with": ("*", "")}[op]
     return "glob", [_falco_value(before + _falco_glob(text) + after) for text in texts]
 
 
 def _is_address(value: str) -> bool:
     try:
-        ipaddress.ip_address(value)
+        address = ipaddress.ip_address(value)
     except ValueError:
         return False
-    return True
+    # Falco reads no IPv4 address written as IPv6.
+    return getattr(address, "ipv4_mapped", None) is None
 
 
 def _falco(exceptions: list[Any], entries: list[dict[str, Any]], source: str | None = "syscall") -> list[Any]:

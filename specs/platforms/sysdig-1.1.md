@@ -106,21 +106,22 @@ The entry, the file, the dates and the codes are in [exclusions](../exclusions.m
 
 | Field type | Operators | Written as |
 |------------|-----------|------------|
-| Text (`CHARBUF`, `FSPATH`, `FSRELPATH`) | `is`, `contains`, `starts_with`, `ends_with` | `glob`, as above; `is` where no value has a letter with two cases is `=`. A number or a boolean in `is` is its text |
-| Number | `is`, with integers the type can hold | `=`. Falco keeps only the bits that fit, so `fd.sport = 65979` would match port 443: a larger number is refused |
+| Text (`CHARBUF`, `FSPATH`, `FSRELPATH`) | `is`, `contains`, `starts_with`, `ends_with` | `glob`, as above; `is` where no value has a letter with two cases is `=`. A whole number or a boolean in `is` is its text; a number with a fraction is refused, since an unquoted `1.10` reads as 1.1 |
+| `evt.type` of a `syscall` rule, or of a tuning whose source is not known | `is`, with names of events Falco knows | `=`, in lower case. Falco looks up every value of this field in its table of events, whatever the operator, and refuses the rule for a pattern |
+| Number | `is`, with integers the type can hold | `=`. Falco keeps only the bits that fit, so `fd.sport = 65979` would match port 443: a number outside the type is refused, and so is one with a fraction |
 | Boolean | `is`, with `true` or `false` | `=` |
-| IP address (`fd.sip`) | `is`, with a valid address | `=` |
+| IP address (`fd.sip`) | `is`, with a valid address, not an IPv4 one written as IPv6 (`::ffff:10.0.0.1`), which Falco does not read | `=` |
 | Network (`fd.net`, `fd.cnet`, `fd.snet`, `fd.lnet`, `fd.rnet`) | `cidr` | `=` |
 
 - **Refused** (`exclusion_operator_unsupported`), beside every pair the table leaves out:
   - a comparison on a list or on a byte buffer;
   - a letter with two cases outside a to z: Falco compares bytes, and `[éÉ]` also matches `è`;
-  - `is` with a letter, `starts_with` and `ends_with` on a `windows` rule: `glob` there is the `PathMatchSpec` of Windows, which reads `[bB]` as four characters. `contains` is `icontains`;
-  - the same on a [tuning](#tuning-an-existing-rule) of a rule that is not a Falco default rule, whose event source the block does not say and which may be `windows`. `contains` is `icontains` there too;
-  - an `icontains` value that holds the name of one of the block's or Falco's default lists where Falco would replace it ([Expansion](#expansion), step 2).
+  - `is` with a letter, `starts_with` and `ends_with` on a `windows` rule: `glob` there is the `PathMatchSpec` of Windows, which reads `[bB]` as four characters. `contains` is `icontains`, with the value in capitals and in quotes, so that no word of it is a list's name;
+  - the same on a [tuning](#tuning-an-existing-rule) of a rule that is not a Falco default rule, whose event source the block does not say and which may be `windows`. `contains` is `icontains` there too, written the same way;
+  - an `icontains` value in which Falco would still replace the name of one of the block's or its own default lists ([Expansion](#expansion), step 2), which takes a list named in capitals. One that only the tenant knows is not seen.
 - **Fields:** a field that is not one of the rule's event source is `exclusion_field`. On a source whose fields Sysdig does not check, a field the catalogue lacks is a text.
-- **Quoting:** a value of the letters a to z in either case, digits and `_ - . / : * [ ] \` that does not start with `-` is written as it is. Any other is in double quotes, with `\` and `"` escaped by `\`.
-- **Evidence:** a capture replayed on Falco 0.45.2 and on 0.40.0 gave every form of the table, each with values that must match and values that must not. Sysdig's own managed rules, read from its API on 2026-12-25, use `glob` (with bracket classes) and `icontains` in the exceptions of `syscall` rules, and `icontains` in those of `windows` rules; none uses `iglob`, which this section therefore does not. **Not proven:** no managed rule has a `glob` exception on an agentless source (`awscloudtrail`, `okta` and the others), and none was run on a Sysdig agent for this section. Sysdig checks a rule when it is created, so a comparison it does not take fails the deploy.
+- **Quoting:** an `icontains` value and a text under `=` are in double quotes, with `\` and `"` escaped by `\`. A `glob` of the letters a to z in either case, digits and `_ - . / : * [ ] \` that does not start with `-` is written as it is. Any other is in the same quotes. Numbers, booleans, addresses, networks and names of events are bare.
+- **Evidence:** a capture replayed on Falco 0.45.2 and on 0.40.0 gave the forms of the table, with values that must match and values that must not. On 0.40.0 `fd.name` loses the bytes outside ASCII, so a value that has some excludes nothing there. Sysdig's own managed rules, read from its API on 2026-12-25, use `glob` (with bracket classes) and `icontains` in the exceptions of `syscall` rules, and `icontains` in those of `windows` rules; none uses `iglob`, which this section therefore does not. **Not proven:** no managed rule has a `glob` exception on an agentless source (`awscloudtrail`, `okta` and the others), and none was run on a Sysdig agent for this section. Sysdig checks a rule when it is created, so a comparison it does not take fails the deploy.
 - **Rule body:** exceptions are part of the rule Sysdig stores. A rule write replaces the whole rule, so an exception added in the console is removed by the next deploy, as it is today.
 - **Missing fields:** a comparison on a field with no value is false, so the event stays.
 - **`raw`:** unsupported: an exception is a structure.
