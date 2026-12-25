@@ -1,6 +1,6 @@
 ---
 spec: deployment-state
-version: "1.59"
+version: "1.60"
 schema_id: deployment.state::1.0
 status: normative
 supersedes: null
@@ -376,7 +376,7 @@ This holds for every platform that adopts, wherever its spec says that a recorde
 
 **Page caps and the end of a listing.** Each platform caps the pages of its listing. A listing that reaches its cap with more pages to read MUST be `<platform>_rule_lookup_failed`, and MUST NOT be read as a complete listing or as "none found": a partial listing would create a duplicate of every rule it missed. A listing ends on the API's own end marker (a null cursor or page token, the page count, a reported total), not on a short page alone where the API reports one; fewer rules read than a reported total is `<platform>_rule_lookup_failed`. For that comparison a rule MUST be counted once by its id, however many pages repeat it, and the total is the largest one any page gave: a rule deleted between two pages moves the ones after it up, so one of them is on no page read, while the rows read still add up to a total that fell with it. A rule deleted and another created between the same two pages leave every total as it was, so no count shows it; this remains a limit of a paged listing without a cursor. A listing the vendor answers whole, without paging, fails the lookup if the answer carries a paging member.
 
-**The listing.** Each platform spec names the call (method, path, filter if any, paging, page size, cap) and what it costs per tenant. The target is one listing per tenant per run, made on the first rule that needs a lookup on that tenant and cached for the run; a run in which every rule has a binding makes none. A listing a platform takes to settle an unconfirmed create MUST be taken after the create was sent, and replaces the cached one.
+**The listing.** Each platform spec names the call (method, path, filter if any, paging, page size, cap) and what it costs per tenant. The target is one listing per tenant per run, made on the first rule that needs a lookup on that tenant and cached for the run; a run in which every rule has a binding makes none. A listing a platform takes to settle an unconfirmed create MUST begin after the create failed (its answer received, or the wait for one over), not only after it was sent, and replaces the cached one: a listing another rule's deploy began while the create was on its way may lack its rule.
 
 **Platforms and markers.**
 
@@ -846,6 +846,7 @@ Fixtures: [fixtures/deployment/valid/](../fixtures/deployment/valid/) and [fixtu
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.60 | 2026-12-25 | Erratum, [the listing](#pull-request-staging) ([opentidehq/opentide#5354](https://github.com/opentidehq/opentide/issues/5354)): a listing that settles an unconfirmed create begins after the create failed, not only after it was sent. Schema id unchanged. |
 | 1.59 | 2026-12-25 | [Applied exclusions state](#applied-exclusions-state) names `opentide exclusions hygiene --forget`, the one way an expired entry of a target no deploy reaches leaves the record ([exclusions](exclusions.md#the-hygiene-job) 1.11, [specifications#413](https://github.com/opentidehq/specifications/issues/413)). Schema id unchanged. |
 | 1.58 | 2026-12-24 | Errata. [Inflight id record](#inflight-id-record) ([opentidehq/opentide#4943](https://github.com/opentidehq/opentide/issues/4943)): while no shard binds a Sysdig rule that production deploys, a block with another name or kind than the record binding's rule waits (`sysdig_rule_shared`) when another open change also lists that rule; before, one of the two rules left the binding, and closing a change deleted the other's copy. [Deploy decisions](#deploy-decisions) row 3c ([opentidehq/opentide#4942](https://github.com/opentidehq/opentide/issues/4942)): a record binding whose rule a run retired goes when only merged changes are left on it; before, it went on naming a deleted rule. One whose rule the run left stays until its last change leaves it. As in sysdig 1.39. No schema change. |
 | 1.30 | 2026-12-22 | Erratum, `opentide deploy retire-staging`: `change_open` (error, exit 1, nothing read or sent) when the `--change-states` file answers `open` for a change named with `--closed-unmerged`; a `merged` answer for such a change is `change_merged`. Added to the retire-staging Exit semantics row. |

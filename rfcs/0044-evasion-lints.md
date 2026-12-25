@@ -311,8 +311,8 @@ split arguments, a program's name or path, the parent's, the original file name,
 path, an extension, a host or a user. `system` is `windows`, `linux`, `macos` or empty. A list of sources gives
 each source its system. Appendix A does not show these columns: they are filled in when the files are written.
 
-**Licences.** LOLBAS, GTFOBins and LOOBins are GPL-3.0. opentide is EUPL-1.2 and this repository is CC BY
-4.0, so neither can carry a copy of their lists. opentide links to them instead, and an agent that wants
+**Licences.** LOLBAS, GTFOBins and LOOBins are GPL-3.0. opentide and this repository are EUPL-1.2,
+so neither can carry a copy of their lists. opentide links to them instead, and an agent that wants
 "everything that can download a file" reads them there. 35 of our own sets are written by us and cite one of
 the three as their source. Before the files ship, each of them gets the vendor's documentation as its
 source, or goes. PowerShell (MIT) and botocore (Apache-2.0) allow the use made of them.

@@ -8,6 +8,15 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 - Corrected against the sources before acceptance ([revisions](rfcs/0037-rapid7-siem-leql.md#revisions-before-acceptance)): a read is a `RuleResource` compared by LEQL tokens; the quota comes from the listing's `metadata.cdr`; a derived `INFO` on an investigation is `rapid7_priority`; exclusions pick a quote style and use `IIN`; the tenant check scopes Log Search by event type; LEQL gains the reference's missing operators and rules, `leql_keyword_in_rule`, `leql_timeslice`, `leql_select` and `leql_having`, and its unknown event types and keys are warnings.
 - Each spec lists what no tenant has confirmed (*Not verified on a tenant*) and what is proved (*Verification*).
 
+## platform-graylog 1.12
+
+- Erratum: the example of a `raw` exclusion, `source_ip:[10.20.0.0 TO 10.20.0.255]`, compares text on Graylog's default mapping: it matches `10.20.0.200` and not `10.20.0.5`. It is now a regular expression. Whoever copied it should write `source_ip:/10\.20\.0\.[0-9]+/`, or `source_ip:"10.20.0.0/24"` where the index set maps the field as `ip`.
+- What was marked unverified is measured on Graylog 6.3.5, 7.0.16, 7.1.13 and 7.2.2: networks, the lookup by marker, the listing's page size and filters, and the `404` text ([specs/platforms/graylog-1.0.md](specs/platforms/graylog-1.0.md)). No requirement changes.
+
+## platform-datadog 1.13, deployment-state 1.60
+
+- Correction. A listing settles a create that was not confirmed only when it began after the create failed, not only after it was sent ([datadog](specs/platforms/datadog-1.0.md#deploy), [deployment state](specs/deployment-state.md#pull-request-staging)). Rules deploy at once and share a listing: one begun for another rule while the create was on its way can lack its rule, and opentide created the rule twice ([opentide#5354](https://github.com/opentidehq/opentide/issues/5354)). Nobody has to act.
+
 ## visibility 1.4
 
 - Correction. Under `sentinel`, a name that is a near miss of a table (`kql_table_misspelt`) is a warning while the workspace declares no `sentinel` log source, and an error only once it declares one. A function saved in the workspace, such as `ADOAuditLogs`, can be that close to a table, and without declarations nothing tells it from a typo. To keep the error, declare the workspace's tables and functions in `visibility.toml`. A table's name in another case stays an error. A function's scalar parameter in a set (`X in (names)`) is not looked up as a table ([opentide#5200](https://github.com/opentidehq/opentide/issues/5200)).
@@ -35,6 +44,10 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 ## language-s1ql 1.7
 
 - Corrections of the grammar of a hunt's pipeline ([language-s1ql](specs/languages/s1ql-1.0.md), [opentide#5196](https://github.com/opentidehq/opentide/issues/5196)): `parse … from` takes arithmetic, a `lookup` names columns, `by` right after `group` is the clause word, and the body of an unknown command respects parentheses, not square brackets. The engine already read these so. A subquery may start with a literal (`a in (5 > 3 | group 1 by a)`), which opentide 1.5 refused. The forms the engine reads leniently are listed. Nobody has to act.
+
+## platform-wiz 1.3
+
+- New checks of what a Wiz filter says, from public sources, with no field changes ([opentide#5170](https://github.com/opentidehq/opentide/issues/5170)). A raw record path (`rawAuditLogRecordPath`) and a regular expression are read: only what no dialect takes is refused (`wiz_filter_path`, `wiz_filter_regex`), and what Wiz may not take warns, because its dialects are unpublished. A path warns when the filter names no `origin`, or when its first name is no field of the record the named origins publish (CloudTrail, Google Cloud's `LogEntry`, Okta's `LogEvent`, the Kubernetes audit event; [raw-records.json](fixtures/platforms/wiz/raw-records.json)). A filter that can never match warns, in cases that hold however Wiz treats letter case and absent fields. A Go `int` in the catalogue is an integer, so `greaterThan: 1.5` on a JSON path is refused. The proofs V7 to V10 cover them. Rules that passed before still pass, except those with a broken path or pattern, which Wiz would refuse.
 
 ## platform-wiz 1.2
 

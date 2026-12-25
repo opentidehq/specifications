@@ -79,7 +79,7 @@ Every field of the patch is a pointer with `omitempty`, so a patch cannot say "c
 | The normalised cloud event | 68 top-level fields; actor 28, resource 41, network connection 21 | read through the filter keys |
 | The filter language (`CloudEventFilters`) | 120 top-level keys, 373 in all, 66 filter kinds, 36 enums | the block's `filters`, checked key, operator, shape and enum value |
 | The Rego input of a matcher | a separate document Wiz has not published | refused |
-| The raw provider record (`rawAuditLogRecord`) | each origin's own schema (CloudTrail, Azure, GCP, Kubernetes, Okta, GitHub) | reached through `rawAuditLogRecordPath`; paths are not checked in 1.0 |
+| The raw provider record (`rawAuditLogRecord`) | each origin's own schema (CloudTrail, Azure, GCP, Kubernetes, Okta, GitHub) | reached through `rawAuditLogRecordPath`; since platform-wiz 1.3 a path's syntax and its first name are checked, the rest of it with the samples (opentide#5232) |
 | The sensor's runtime events | 11 event types | 4 reachable by a custom rule: exec, DNS, connect, listen |
 
 ## Stress test
@@ -237,6 +237,8 @@ Each invalid fixture's first line names its code and path; `scripts/wiz_platform
 | `wiz_filter_key` | catalogue | a key Wiz does not have at that place | "not a filter key of actor" | `actor.ip-address` | [wiz-filter-key.yaml](../fixtures/platforms/wiz/invalid/wiz-filter-key.yaml) |
 | `wiz_filter_operator` | catalogue | an operator the kind does not take | "MFA is a boolean filter: equals, notEquals, isSet" | `MFA: {is: false}` | [wiz-filter-operator.yaml](../fixtures/platforms/wiz/invalid/wiz-filter-operator.yaml) |
 | `wiz_filter_value` | catalogue | a value of the wrong shape, or outside a closed enum | "notEquals takes a list"; "not a Wiz origin; did you mean AWS_CLOUDTRAIL" | `notEquals: FR`; `origin: {equals: [AWS_CLOUD_TRAIL]}` | [wiz-filter-value.yaml](../fixtures/platforms/wiz/invalid/wiz-filter-value.yaml), [wiz-filter-enum.yaml](../fixtures/platforms/wiz/invalid/wiz-filter-enum.yaml) |
+| `wiz_filter_path` | opentide | a raw record path no JSONPath dialect takes | "not a path any JSONPath dialect takes" | `path: $.responseElements[` | [wiz-filter-path.yaml](../fixtures/platforms/wiz/invalid/wiz-filter-path.yaml) |
+| `wiz_filter_regex` | opentide | a regular expression no common dialect takes | "not a regular expression any common dialect takes" | `matchesRegex: ['admin(']` | [wiz-filter-regex.yaml](../fixtures/platforms/wiz/invalid/wiz-filter-regex.yaml) |
 | `wiz_matcher_unsupported` | opentide | a `matcher` (Rego) | "Rego matchers wait for Wiz's contract (RFC 0038)" | `matcher: package wiz …` | [wiz-matcher.yaml](../fixtures/platforms/wiz/invalid/wiz-matcher.yaml) |
 | `wiz_filter_value_open` (warning) | catalogue | a value of an enum the generator leaves open | "this enum's values are not known offline" | `unit: …` | |
 | `wiz_rule_adopted` (deploy, log) | opentide | the listing found one rule | "adopted" | | |

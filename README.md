@@ -60,4 +60,4 @@ python3 -m unittest discover -s scripts -p 'test_*.py'
 
 ## Licence
 
-[CC-BY-4.0](LICENSE).
+[EUPL-1.2](LICENSE). Third-party material keeps its own terms: see [NOTICE](NOTICE).
