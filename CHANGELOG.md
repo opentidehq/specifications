@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## platform-harfanglab 1.48
+
+- Exclusions on a HarfangLab Sigma rule, as opentide implements them for 1.6.0 ([opentidehq/opentide#5080](https://github.com/opentidehq/opentide/issues/5080)): an entry on a rule whose condition asks for every selection (`all of them`) is `exclusion_query`, because the added selection would be asked for too and the rule would never alert; name the selections instead (`all of selection_*`). A boolean in a list is refused, and an address without a prefix is its network. The goldens name the host by `AgentHostname`: a tenant refuses `Computer` on every log source. Five new goldens. No released opentide compiles these exclusions, so there is nothing to do.
+
 ## mir 1.0
 
 - Errata: the limits of an evaluation are stated. A budget counts steps and what is made, a caller may set it, and plans, terms and tests that nest too deep are refused by name. Neither limit changes a result ([specs/mir.md](specs/mir.md#in-full), [opentidehq/opentide#5065](https://github.com/opentidehq/opentide/issues/5065)).

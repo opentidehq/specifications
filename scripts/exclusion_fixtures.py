@@ -20,6 +20,7 @@ beyond a balanced ``raw``. The goldens are the contract.
 from __future__ import annotations
 
 import datetime as dt
+import fnmatch
 import hashlib
 import ipaddress
 import json
@@ -549,6 +550,10 @@ def _sigma(detection: dict[str, Any], entries: list[dict[str, Any]]) -> dict[str
     if any(str(name).startswith("opentide_exclusion_") for name in detection):
         raise Refused("exclusion_duplicate", "a selection of the rule uses the reserved prefix `opentide_exclusion_`")
     out = {k: v for k, v in detection.items() if k != "condition"}
+    added = ["opentide_exclusion_" + entry["name"].replace("-", "_") for entry in entries]
+    for taken in re.findall(r"\ball\s+of\s+([^\s()]+)", str(detection["condition"]), re.IGNORECASE):
+        if taken.lower() == "them" or any(fnmatch.fnmatchcase(name, taken) for name in added):
+            raise Refused("exclusion_query", f"`all of {taken}` asks for the exclusions' own selections too")
     for entry in entries:
         if "raw" in entry:
             raise _unsupported("harfanglab", "`raw`")
@@ -558,7 +563,12 @@ def _sigma(detection: dict[str, Any], entries: list[dict[str, Any]]) -> dict[str
             suffix = {"is": "", "contains": "|contains", "starts_with": "|startswith", "ends_with": "|endswith", "cidr": "|cidr"}[op]
             if field + suffix in selection:
                 raise Refused("exclusion_invalid", f"`{field}` with `{op}` twice in one entry: Sigma holds it once")
-            values = [_glob(v, "\\*?") if isinstance(v, str) and op != "cidr" else v for v in _values(condition[op])]
+            if isinstance(condition[op], list) and any(isinstance(v, bool) for v in condition[op]):
+                raise _unsupported("harfanglab", "a boolean in a list")
+            if op == "cidr":
+                values = [str(ipaddress.ip_network(v)) if "/" not in v else v for v in _values(condition[op])]
+            else:
+                values = [_glob(v, "\\*?") if isinstance(v, str) else v for v in _values(condition[op])]
             selection[field + suffix] = values if isinstance(condition[op], list) else values[0]
         out["opentide_exclusion_" + entry["name"].replace("-", "_")] = selection
     out["condition"] = f"({detection['condition']}) and not 1 of opentide_exclusion_*"
