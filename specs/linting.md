@@ -1,6 +1,6 @@
 ---
 spec: linting
-version: "1.2"
+version: "1.3"
 schema_id: lint.policy::1.0
 status: draft
 supersedes: null
@@ -12,7 +12,7 @@ supersedes: null
 
 A lint is a finding about an object that is valid and still worth a second look: a rule that can never alert, a subquery that runs twice, a removed ATT&CK technique. This spec says what every lint has in common: a group, a default level, the file a team changes levels with (`.opentide/configurations/lint.toml`), the comment that accepts one finding, and the documentation page each lint must have.
 
-The lints are data. [lints/catalogue.toml](../lints/catalogue.toml) lists 91 lints with their group and level, and [lints/pages/](../lints/pages) holds the 16 pages of the lints that [RFC 0048](../rfcs/0048-linting.md) adds. What a lint finds is defined by the RFC or spec its catalogue entry names. Every other RFC that adds lints adds their entries and pages when it is accepted.
+The lints are data. [lints/catalogue.toml](../lints/catalogue.toml) lists 90 lints with their group and level, and [lints/pages/](../lints/pages) holds the 15 pages of the lints that [RFC 0048](../rfcs/0048-linting.md) adds. What a lint finds is defined by the RFC or spec its catalogue entry names. Every other RFC that adds lints adds their entries and pages when it is accepted.
 
 This spec is a draft, and so is RFC 0048. opentide does not implement it yet.
 
@@ -317,3 +317,4 @@ The bundled `lint.toml` sets no level: the defaults are the catalogue's. A file 
 | 1.0 | 2026-12-24 | Draft ([RFC 0048](../rfcs/0048-linting.md)). |
 | 1.1 | 2026-12-24 | Draft. The bar for a new `info` code, a code that is retired without a replacement, and 91 lints: seven that were right too rarely are gone. |
 | 1.2 | 2026-12-24 | Draft. `join_drops_rows` speaks only when a test after the join reads a left column that is not a key. |
+| 1.3 | 2026-12-25 | Draft. 90 lints: `value_covered` is gone. `test_always_true` leaves a lone wildcard alone, and `query_dead_branch` leaves out values in a list. |

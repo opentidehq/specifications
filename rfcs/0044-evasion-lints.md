@@ -23,7 +23,7 @@ reports, how it finds it, and at which level.
   findings we read, and there is something to change. `info`: a question the query cannot answer, for the
   author or their coding agent to think through. It was worth asking in at least half of the findings we
   read.
-- **A lint has to earn its place.** Five patterns we looked for were right too rarely to report. They are
+- **A lint has to earn its place.** Five evasion patterns we looked for were right too rarely to report. They are
   not built, and the questions behind classes 3-02 and 3-05 go into the instructions for coding agents
   (section 4).
 - **Proofs do not replace it.** A proof shows that a query matches its contract. For 8 of the 17 classes the
@@ -75,32 +75,25 @@ in `opentide lint`, and through MCP for a coding agent.
 
 ### Is it useful?
 
-A prototype ran twice: on 2,440 public Elastic rules, from which the lints were made, and then on 3,928 KQL
-queries it had never seen, from Microsoft's Sentinel repository and four public hunting collections. Random
-samples of its findings were read by hand ([Evidence](#evidence)).
+The lints ran, as a prototype over the MIR, on every public corpus we have: 19,435 queries in 12 languages.
+They come from Elastic, Sigma, Splunk, Microsoft Sentinel, CrowdStrike, Google SecOps, Falco, Datadog and five
+smaller collections. Random samples of the findings were read for each language ([Evidence](#evidence)).
 
-| Warning | Elastic | Unseen KQL | Together |
-|---|---|---|---|
-| `alternative_missing`: `powershell.exe` without `pwsh.exe` | 19 of 20 | 9 of 13 | 28 of 33 |
-| `threshold_in_fixed_bins` | 17 of 20 | 40 of 45 | 57 of 65 |
-| `exclusion_attacker_controlled` | 20 of 25 | 17 of 21 | 37 of 46 |
+| Warning | Read, in all rounds | Worth changing |
+|---|---|---|
+| `threshold_in_fixed_bins` | 105 | 96 (91%) |
+| `exclusion_attacker_controlled` | 241 | 201 (83%) |
+| `alternative_missing`: `powershell.exe` without `pwsh.exe` | 95 | 76 (80%) |
 
-They touch 301 of the Elastic rules, 12%, and 182 of the unseen queries, 5%.
+Warnings touch 11% of Elastic's rules, 9% of Splunk's, 7% of Sigma's and 5% of the KQL queries. Another
+3% to 7% get only a note. A pull request checks only the rules it changes, so an author sees one or two at a time.
 
-The prototype read text. The lints were then written over the MIR and run on the same unseen queries, lowered
-by opentide's KQL lowering. Following values through the query changed three of them most:
+`query_never_matches`, the one error, found six rules that can never alert, all in Google's archive of
+deprecated rules. One of them, for renamed copies of PowerShell, asks that one field is `Windows PowerShell` and
+also `Microsoft Corporation`. It raised no false alarm.
 
-- `exclusion_attacker_controlled` speaks about 46 queries instead of 21. Of the 27 the text had missed, 25 were
-  real. Most name their folder list in a `let`, or test a key inside a map, which only lineage can follow.
-- `threshold_in_fixed_bins` drops 12 queries. In about ten there was nothing to report, for example because the count
-  only builds the list of what is already known. The other two pass a part that does not lower yet.
-- `join_keys_cleaned_differently` was wrong 7 times out of 7 on text. None of those seven is left.
-
-The same lints then ran on Elastic's 450 ES|QL rules. Only the catalog of field names was added.
-
-The notes ask a question that was worth asking in two thirds or more of the findings we read. They touch 197
-of the Elastic rules, 8%, and 184 of those get exactly one. A pull request checks only the rules it changes,
-so an author sees one or two at a time.
+The notes ask a question that was worth asking in about two thirds or more of the findings we read, except
+`limit_not_written`, where it was half.
 
 Five ideas for a note were worth it in 20% to 38% of the findings. They are not built.
 
@@ -174,6 +167,30 @@ When neither says, it is unknown, and a lint that is limited to a system stays s
 When a column could be from either and no schema says, a lint that depends on it stays silent. It MUST NOT guess
 the left side.
 
+**A test on a computed column is the test it was computed from.** These three filters say the same, and a lint
+MUST see the same exclusion in each:
+
+```text
+| where not(UserAgent contains "Terraform")
+| extend tf = UserAgent contains "Terraform" | where tf == false
+| extend tf = case(UserAgent contains "Terraform", 1, 0) | where tf == 0
+```
+
+Before any question is asked, a test that compares a column with a constant is replaced when the column is a
+yes/no value, a `choose` between constants, or the position of one text in another. A `choose` goes on to the
+next branch when its condition is unknown, so the third filter becomes `not settle(p)` and the second `not p`.
+A threshold behind a label, such as `CASE(count > 10, "spray", "other")`, is found the same way.
+
+**Filters in a row are one filter.** `where A | where B` is read as `A and B`, on where each column comes from, up to
+the first node that changes which rows there are.
+
+**A name in a pattern is tried, not compared.** Whether a test names `powershell.exe` is found by running it on
+the name and on a full path that ends in it. So `/\\(powershell|cmd)\.exe$/i`, `powershell*` and `has "powershell"`
+all count, and a missing member is only missing when no test of the filter accepts it.
+
+**A value nobody chose is not a value.** A search parameter with a default, `null`, `-`, `unknown` and `n/a` are left out
+of every question about text.
+
 **A piece cut out of a text is not the text.** A host name taken from a command line by a pattern has the
 command line in its lineage. A test that such a piece equals or ends in a value says nothing about what else the
 attacker may write, so it is not a test on attacker text. A `contains` or `word` test on it still is.
@@ -197,7 +214,7 @@ SPL          NOT user_agent.original="*Terraform*"
 ### 3. The lists
 
 What a query cannot say comes from five lists in opentide's `data/catalogs/robustness/`. Appendix A holds
-all of them in full: 3,141 names, each set with a link to its source. A wrong row is fixed there for every
+all of them in full: 3,459 names, each set with a link to its source. A wrong row is fixed there for every
 language.
 
 | File | Holds | Size |
@@ -206,7 +223,7 @@ language.
 | `operations.toml` | audit events with the same effect: AWS, Entra, Azure, Microsoft 365, Google Cloud, Kubernetes, Okta, GitHub, Windows | 107 sets, 591 names |
 | `places.toml` | folders, registry keys, file types and addresses that belong together | 42 sets, 494 names |
 | `spellings.toml` | the ways to write one option or command: PowerShell's options and aliases, and the options of common tools | 517 forms |
-| `fields.toml` | who writes each field: the attacker freely, by renaming, by taking over an account, or not at all | 598 fields |
+| `fields.toml` | who writes each field: the attacker freely, by renaming, by taking over an account, or not at all | 921 fields, in 10 schemas |
 
 #### How a set is used
 
@@ -224,13 +241,13 @@ rule about dumping LSASS. So a set has two columns and a relation.
 | `same`, `swap` | one program under several names, or a drop-in replacement | one `core` member |
 | `starts` | the first program starts the others, so a rule on the first misses a direct call | the first and none of the others |
 | `link` | names that are links on Linux | one `core` member, in a field that holds the executable's path |
-| `job` | different programs or calls for one job | at least two members and half of `core`, and at least 60% of the values in that condition belong to the set |
+| `job` | different programs or calls for one job | at least two members and half of `core`, and at least 60% of the values in that condition belong to the set. Two names of one program count as one |
 
 - A set applies only to the operating system or log it names.
 - A set marked `warning` gives `alternative_missing`. Every other set gives `alternative_to_review`.
 - A condition on the original file name that covers a member counts as naming it.
 - A set with `level = "lookup"` never gives a finding. An agent or the editor can ask for it, for example
-  "which other shells does this system have?". 21 sets are of this kind.
+  "which other shells does this system have?". 23 sets are of this kind.
 
 `link` exists because of what Linux logs. On Debian, `sh`, `awk`, `vi` and `nc` point to `dash`, `mawk`,
 `vim.basic` and `nc.openbsd`, and the path of the running file is the second name. In a log that holds the
@@ -252,7 +269,7 @@ resolved path, a rule that compares it with `/usr/bin/awk` never matches there.
 | Sysinternals names | the download site on 2026-12-23 | |
 | AWS operations | every AWS name exists in botocore at `c45cfef` | which calls have the same effect is our judgement |
 | What a program can do | nothing of ours: LOLBAS, GTFOBins and LOOBins keep that list, and Appendix A.2 links to them | their licence does not let us ship a copy |
-| Fields | 96% of the uses in exclusions of Elastic and Sigma rules, 72% of Splunk's, 27% of Sentinel's | most Sentinel and Splunk names are columns the query computes, which the lint follows to their source |
+| Fields | 96% of the uses in exclusions of Elastic and Sigma rules, 72% of Splunk's, 27% of Sentinel's | most Sentinel and Splunk names are columns the query computes, which the lint follows to their source. The lists for CrowdStrike, Google, Falco, Datadog, SentinelOne and Exabeam hold the fields their public rules exclude on, and are shorter |
 | Jobs, places, options of tools | nothing: there is no complete list of ways to do a job | an attacker can bring a program of their own |
 
 No list can hold what an attacker brings or renames. A finding therefore says "these are known", never
@@ -288,7 +305,8 @@ review when a Windows command-line literal has a space inside it. Windows keeps 
 second space breaks the match and the command still runs.
 
 1. Find a text test on a raw command line that every alert has to pass.
-2. Look for a space between two other characters in its value.
+2. Look for a space between two other characters in its value. A space inside quotes, a folder, a registry key
+   or a fixed name such as `Remote Desktop Users` is part of the name, and is left out.
 3. Stay silent when the same rule also tests the split arguments, or when the platform rebuilds the text
    from them, as Linux agents do.
 
@@ -297,7 +315,7 @@ second space breaks the match and the command still runs.
 Execution Attempt (EQL); Suspicious PowerShell Download (DLE-2026-00002) (Sigma).
 
 **Limits.** It does not see string building, carets or encodings: every script-text rule would get the same
-note. Limited to Windows, it speaks up on 6 of 2,440 Elastic rules, and 5 of those were worth the question.
+note. It speaks about 61 of Sigma's 3,779 rules and 13 of Splunk's. 40 of the 56 findings read were worth it.
 The proofs of RFC 0040 can show one exact command that slips past, and that is a better finding than a
 guess.
 
@@ -316,10 +334,9 @@ join whose two keys come from the same field but went through different function
 The same mistake in ES|QL (ES|QL).
 **Stays silent:** The same rule, as Microsoft ships it today (KQL).
 
-**Limits.** It is rare. On 3,928 lowered queries it speaks three times. One is a real fault in a rule Microsoft
+**Limits.** It is rare. On 19,435 queries it finds one mistake, and that one is real, in a rule Microsoft
 ships today: it lowers the address of an email link, joins it with a threat indicator that keeps its capitals,
-and so misses that indicator. The other two are file hashes, which step 4 now leaves alone. A text version
-reported 7 of the same queries and was wrong about all of them.
+and so misses that indicator. Before step 4 it also reported two file hashes.
 
 #### ADE2-01 Other method or program: warning
 
@@ -327,7 +344,9 @@ The rule names one tool, and another tool does the same job. We warn when a rule
 never pwsh.exe, because the two are the same shell. For looser pairs, such as wscript and cscript or curl
 and wget, we only ask.
 
-1. Collect every program name the query accepts, in any field that holds one.
+1. Collect every program name the query accepts, in any field that holds one. The parent's name does not count,
+   nor does a full path that only one of the twins has, such as `...\WindowsPowerShell\v1.0\powershell.exe`, nor a rule
+   on `-version 2`, which only the old one runs.
 2. Compare them with the program lists. One name is enough for twins such as powershell.exe and pwsh.exe.
 3. For tools that only share a job, ask when the rule already lists two or more of them and most of its list
    is about that job. One name alone says nothing about what the author wants covered.
@@ -337,8 +356,9 @@ Suspicious Explorer Child Process (EQL); Suspicious Microsoft HTML Application C
 **Stays silent:** Docker Socket Enumeration (EQL); Csc.EXE Execution Form Potentially Suspicious Parent
 (Sigma).
 
-**Limits.** PowerShell was right in 28 of 33 findings, the looser pairs in 60 of 80, so only the first is a
-warning. It only knows the names in its lists. Deleting shadow copies through COM instead of vssadmin leaves
+**Limits.** PowerShell was right in 76 of 95 findings, the other sets in 130 of 193, so only the first is a
+warning. It is weakest on a rule that describes one known malware campaign: that malware runs what it runs, and
+a wider list adds nothing. 8 of 13 were right on Sigma, which has many such rules. It only knows the names in its lists. Deleting shadow copies through COM instead of vssadmin leaves
 no process at all, and no lint on the query can tell you that.
 
 #### ADE2-02 Other version: info
@@ -399,14 +419,16 @@ something a rename doesn't change, such as the original file name on Windows.
 2. Report only on the start of a process, and only when every name is in `programs.toml` as one a user can
    start. The system starts `lsass.exe`, `svchost.exe` and `spoolsv.exe`, and a renamed copy of those does
    nothing for an attacker.
-3. Look up which steadier field this log source has, and name it.
+3. Stay silent when the rule also requires a particular parent. The program's name is then one half of the
+   pattern, and renaming the child is not the easy way out.
+4. Look up which steadier field this log source has, and name it.
 
 **Reports:** Disable Windows Firewall Rules via Netsh (EQL); Enumerating Domain Trusts via NLTEST.EXE (EQL);
 Account Discovery Command via SYSTEM Account (EQL).
 **Stays silent:** ETW Trace Evasion Activity (Sigma); Unusual Print Spooler Child Process (EQL); Potential
 data transfer with cat (DLE-2026-00011) (EQL).
 
-**Limits.** With step 2 it speaks about 75 Elastic rules instead of 184, and 34 of the 47 findings we read
+**Limits.** It speaks about 39 Elastic rules, 116 of Sigma's and 109 of Splunk's. 88 of the 121 findings we read
 were worth it. On Linux there is no original name to suggest, so it is limited to Windows.
 
 #### ADE3-02 Aggregation hijacking: no lint
@@ -431,8 +453,8 @@ counts inside fixed clock bins, where a burst across the edge is split in two, a
 short to hold the query's own window.
 
 1. Find a group whose key is a time rounded down.
-2. Check that a filter after it, or the alert's own trigger, compares a count with a minimum of 2 or more. A
-   minimum of 1 loses nothing at the edge, and a count of the bins themselves is not one.
+2. Check that a filter after it, or the alert's own trigger, compares a count with a minimum of 2 or more, also
+   behind a label or an `if`. A minimum of 1 loses nothing at the edge, and a count of the bins themselves is not one.
 3. The group may be a `group` or the partition of a `window`: `arg_max(Timestamp, *)` lowers to the second.
 4. Leave out a count that only builds an exclusion, on the right of an `anti` join.
 5. For the schedule, compare its interval with its look-back and the query's own window.
@@ -442,9 +464,9 @@ Single Resource (ES|QL); Privileged Accounts Brute Force (ES|QL); Password spray
 repository (KQL); Runs hourly, looks back one hour (Rule file).
 **Stays silent:** Outlook opened through COM (DLE-2026-00009) (EQL).
 
-**Limits.** On the lowered queries it speaks about 145, most of them a password spray or a brute force counted
-per hour. Of 45 read on the text version, 40 were real. It misses a threshold inside a `CASE` that gives the
-result a label, which some of Elastic's brute-force rules use.
+**Limits.** It speaks about 145 KQL queries, 96 of Splunk's rules and 52 of Elastic's, most of them a password spray
+or a brute force. 96 of the 105 read were real. A threshold behind a label is found too: of 12 read, 12 were
+real, most of them brute-force and enumeration rules of Splunk and Elastic.
 
 We say nothing about sequences with a short maxspan. 160 of
 Elastic's 198 allow a minute or less, any of them can be outwaited, and the right length depends on what the
@@ -457,13 +479,14 @@ event has to name two programs that normally run side by side, and suggest a seq
 
 1. Collect the words every alert needs in one command line.
 2. Report when two of them are different known programs.
-3. Stay silent when the process itself is a shell, since its own command line holds the whole pipe.
+3. Stay silent when the process itself is a shell, or when one of the two takes a command as its argument, as
+   `schtasks`, `wmic`, `sudo` and `powershell` do. One command line then holds both.
 
 **Reports:** LSASS process reconnaissance (Sigma); Archive, then upload (SPL).
 **Stays silent:** The same, asked of the shell (EQL); Web Server Spawned via Python (EQL).
 
-**Limits.** It never fired on 2,440 Elastic rules, nor on the unseen queries. We keep it because ADE
-documents a published rule with this mistake, and the note costs nothing until then.
+**Limits.** It fires on none of the 19,435 queries. Without step 3 it fired on three, and was wrong each time. We
+keep it because ADE documents a published rule with this mistake, and the note costs nothing until then.
 
 #### ADE3-05 Lineage spoofing: no lint
 
@@ -488,13 +511,18 @@ tell, we note a cut the query never mentions.
 3. Report the ones the author did not write, with the number. `arg_max` keeps one row because the author asked for
    the latest one, so it is not reported. A cut that only limits the result, with nothing but
    renaming and output after it, is not reported.
+4. Three cuts matter: rows dropped before an inner join, one row kept per key when a later test reads a column
+   of it, and a capped list when a later test could read what was cut. A list that is only shown, or that adds
+   detail through a left join, loses no alert.
 
 **Reports:** Rundll32 with no arguments and network traffic (SPL); Registry queries by reg.exe, from a
 CrowdStrike sample (CQL); Failed logons, from a CrowdStrike sample (CQL); The same hunt, traffic outside
 (SPL).
 **Stays silent:** Sensors in reduced functionality (CQL).
 
-**Limits.** A limit that only trims the output is not the problem here. ES|QL's 1,000 result rows are one, and the
+**Limits.** This is the weakest note we keep. With step 4 it speaks about 40 Splunk rules and 28 CrowdStrike queries, and
+8 of the 16 read were worth it. A subsearch over all processes or all traffic is cut at 50,000 rows, and an
+author can narrow it. A lookup-sized one never gets there, and the query can't say which it is. A limit that only trims the output is not the problem here. ES|QL's 1,000 result rows are one, and the
 note would sit on every ES|QL rule.
 
 #### ADE3-07 Ambient execution context: no lint
@@ -526,7 +554,13 @@ or a path that the attacker writes. When it rests on a program's name, or on a f
    `has "\Symantec\"` accepts any folder of that name, `has "C:\Windows\"` does not. A host name does when the test
    does not fix its end: `has "microsoft.com"` accepts `microsoft.com.example.net`, and `endswith
    ".microsoft.com"` does not. A test on the whole command line leaves none.
-4. Report when a combination the attacker controls is enough. One steady field in the same exclusion is
+4. A path under a folder that needs administrator rights, such as `:\Windows\System32\`, leaves no room, whatever the
+   drive. Nor does the data of one fixed registry value.
+5. An exclusion of an option alone, such as `--version` or `-verifystore`, is not reported. Who adds it runs a different
+   command.
+6. An exclusion of a program's name is not reported when the rule itself finds the program by its original name.
+   "PowerShell, renamed" has to exclude `powershell.exe`.
+7. Report when a combination the attacker controls is enough. One steady field in the same exclusion is
    enough to stay silent.
 
 **Reports:** AWS EC2 Encryption Disabled (Kibana KQL); AWS RDS DB Snapshot Created (Kibana KQL); Ingress
@@ -535,8 +569,8 @@ Port Forwarding via SSH Option (EQL); At Job Created or Modified (EQL); Suspicio
 (EQL); Creation of Hidden Shared Object File (EQL).
 **Stays silent:** At Job Created or Modified (EQL).
 
-**Limits.** The warning was right in 37 of 46 findings on text, and in 25 of the 27 that only the lowered
-queries showed. The question about a program's name was right in 35 of 43, and in 10 of the 20 new ones. For
+**Limits.** The warning was right in 201 of 241 findings, and in 47 of the last 52, read after steps 4 to 6 were
+added. The question about a program's name was right in 81 of 108. For
 8 of the 20 true findings we read at Elastic, the event had no better field. The author can only accept the
 gap. Exclusions on a parent or a single argument stay out: 256 rules have one, and using it takes another
 trick first.
@@ -548,16 +582,16 @@ rule drops results whose count is too high, because the attacker can always add 
 
 1. Follow the tested column back to a count, a list or a set.
 2. Report a condition that needs it to stay below or at a number. An exact number, and a count of the
-   group's own key, are not reported.
+   group's own key, are not reported. Nor is a count of different hosts: raising that one costs the attacker
+   another host. Counting hosts instead of events is therefore the fix the note names.
 3. Skip times and durations, which more events don't push the same way. Exclusions on raw fields are 4-01.
 
 **Reports:** GKE Endpoint Permission Enumeration (ES|QL); GKE Anonymous Endpoint Permission Enumeration
 (ES|QL); Web Server Potential Command Injection Request (ES|QL); Rare Connection to WebDAV Target (ES|QL).
 **Stays silent:** Privileged Accounts Brute Force (ES|QL).
 
-**Limits.** Rarity rules need an upper bound to work at all, so this stays a question. It speaks about 37 of
-Elastic's 279 ES|QL rules that group. Of the findings we read there and in the unseen queries, 47 of 57 were
-worth it.
+**Limits.** Rarity rules need an upper bound to work at all, so this stays a question. It speaks about 28
+of Elastic's rules, 49 of its 174 hunting queries and 26 KQL queries. 65 of the 78 findings read were worth it.
 
 #### ADE4-03 Incorrect expression: error
 
@@ -575,8 +609,9 @@ case (ES|QL); Suspicious shell script download (DLE-2026-00016) (KQL).
 **Stays silent:** PowerShell Suspicious Script with Screenshot Capabilities (Kibana KQL); Security Software
 Discovery via Grep (EQL).
 
-**Limits.** We found no plain contradiction in 2,440 published rules or 3,928 unseen queries. It is a
-mistake of drafts, and the one finding that should stop a merge. An exclusion of `root` or `SYSTEM` gets no
+**Limits.** It finds six dead rules in 19,435 queries, and all six are real. They ask that one event has the
+Sysmon ids 1 and 11, or that a command line equals `schtasks` and also equals `/change`. All six are in Google's archive of
+deprecated rules. No rule in use had one: it is a mistake of drafts, and the one finding that should stop a merge. An exclusion of `root` or `SYSTEM` gets no
 note: it was worth a change in 4 of 20.
 
 #### ADE4-04 Field mismapping and semantics: warning
@@ -679,6 +714,7 @@ What a finding **claims** is proved. Whether it is **worth having** is not somet
 |---|---|
 | Can anything still pass? | If the answer is no, then for every row on which the chosen tests have the supposed outcomes, the filter is not true. The outcomes are the MIR's three: true, false, unknown |
 | Can the attacker hide? | If the answer is yes, the exclusion is true on every such row, whatever the other tests give |
+| Computed columns | The test that replaces one has the same outcome on every row, unknown included |
 | `query_never_matches` | Reported only if no logs at all raise an alert. It is the one `error`, so it needs the strongest claim |
 | Position and lineage | A condition said to stand before every alert does. A column's sources are all of its sources. Both are proved in `opentide-mir` and used here |
 | Boxes and open values | They are unknown to every question, so no finding rests on what one of them does |
@@ -726,6 +762,12 @@ pub open spec fn may_or(a: May, b: May) -> May { may_not(may_and(may_not(a), may
 
 pub fn outcomes(p: &Filter, may: &Vec<May>) -> (r: May)
     ensures r == possible(*p, may@);
+
+/// A test on a computed column, as a test on what it was computed from (section 2). None: left as it is.
+pub fn resolved(m: &Module, at: Place, cols: &Columns) -> (r: Option<(Place, Filter)>)
+    requires well_formed(m@), is_test(m@, at),
+    ensures r matches Some((below, w)) ==> forall|e: Env, run: Run, row: Tuple| admits(m@, e) && passes_through(m@, below, at, e, run, row)
+        ==> eval_at(m@, w, below, e, run, row) == outcome_at(m@, at, e, run, row);
 
 /// `possible` leaves nothing out. `eval` is the MIR's three-valued logic.
 pub proof fn nothing_left_out(p: Filter, may: Seq<May>, row: spec_fn(int) -> Outcome)
@@ -837,11 +879,12 @@ Allow comments and levels are proved once for all lints, in [RFC 0048](0048-lint
 
 | Verified | Verified on a small model only | Not tried |
 |---|---|---|
-| `outcomes`, `nothing_left_out`, `nothing_passes`, `always_holds`, `no_value`, `missing`, `burst_unseen`, `settled`, `unsettled` | `filled`, on a limit over a list of rows; the order of `evasion`, with two lints | `never_alerts`, and `filled` and `evasion` on the MIR |
+| `outcomes`, `nothing_left_out`, `nothing_passes`, `always_holds`, `no_value`, `missing`, `burst_unseen`, `settled`, `unsettled` | `resolved`, on a yes/no column and a `choose` of two constants; `filled`, on a limit over a list of rows; the order of `evasion`, with two lints | `never_alerts`, and `filled` and `evasion` on the MIR |
 
 The planted mistakes were all refused, among them a missing field treated as false, a `bounded` proof that silences a
-finding, one tenant's proof used for another, and a name the rule already lists. With RFC 0048's functions, the
-trial has 143 verified items and 60 mistakes refused.
+finding, one tenant's proof used for another, a name the rule already lists, and a `choose` rewritten as a plain `not`, which
+loses the rows where its condition is unknown. With RFC 0048's functions, the
+trial has 149 verified items and 62 mistakes refused.
 
 `outcomes` treats two tests as independent, also when they read one field. It may then allow an outcome that cannot
 happen. That can only lose a finding, never add one, which is the side to be wrong on.
@@ -952,8 +995,79 @@ appears in the job's log and annotations, which a public repository shows to eve
 
 ## Evidence
 
-The prototype is scratch code over the syntax trees of opentide's parsers and is not part of opentide.
-Nothing ran on a tenant.
+The prototype is scratch code and is not part of opentide. Nothing ran on a tenant, and one reader (Claude) judged
+every sample from the rule text.
+
+### On every public corpus
+
+Every public corpus we hold was lowered with opentide's own lowerings (`development` at `68b012de2`) and linted. 19,435
+different queries: 170 more were refused by the lowering, and 18 lowered to a module that it could not finish.
+
+| Corpus | Queries | With a warning | With only a note |
+|---|---|---|---|
+| Microsoft Sentinel and four KQL hunting collections | 4,088 | 207 (5%) | 125 (3%) |
+| Elastic's rules: EQL, Kibana KQL, ES\|QL | 2,435 | 274 (11%) | 127 (5%) |
+| Elastic's hunting queries | 174 | 20 (11%) | 54 (31%), most for looking at rare events |
+| Sigma | 3,779 | 265 (7%) | 260 (7%) |
+| Splunk security content | 2,260 | 201 (9%) | 168 (7%) |
+| CrowdStrike: a community hub, and CrowdStrike's own samples | 191 and 2,411 | 8 and 16 | 17 and 23 |
+| Google SecOps: rules in use, and its archive | 413 and 538 | 6 and 55 | 0 and 18 |
+| Falco | 241 | 9 (4%) | 25 (10%) |
+| Datadog | 2,878 | 2 | 0 |
+| SentinelOne and Exabeam samples | 11 and 16 | 2 and 2 | 4 and 2 |
+
+Datadog's queries and most of CrowdStrike's own are dashboards. They exclude little and name few programs, so they show
+that the lints stay silent and not that they find anything.
+
+| Finding | Queries | Read this round | Worth it | All rounds | Level |
+|---|---|---|---|---|---|
+| Exclusion on text or a path the attacker writes | 628 | 168 | 139 | 201 of 241 | warning |
+| Threshold in fixed time bins | 305 | 40 | 39 | 96 of 105 | warning |
+| `powershell.exe` without `pwsh.exe` | 140 | 62 | 48 | 76 of 95 | warning |
+| Exclusion on a program's name | 357 | 45 | 36 | 81 of 108 | info |
+| Rests on a program's name, Windows | 322 | 54 | 43 | 88 of 121 | info |
+| Other members of a set | 103 | 68 | 41 | 130 of 193 | info |
+| Count with an upper bound | 113 | 21 | 18 | 65 of 78 | info |
+| Command text with an inner space | 85 | 50 | 35 | 40 of 56 | info |
+| Rows cut before an inner join | 68 | 16 | 8 | 8 of 16 | info |
+| The query can never alert | 6 | 6 | 6 | 6 of 6 | error |
+| Join keys cleaned differently | 1 | 1 | 1 | 1 of 1, with step 4 | info |
+
+- **What the reading changed.** Steps were added to eight classes in section 4, two Kubernetes sets moved to "Look
+  up", and `rmmod` left the core of the kernel module set. Creating a certificate request can't be done with a patch,
+  so the Kubernetes sets were worth it in 3 of 17.
+- **Three findings were read again on fresh samples after the change:** the exclusion warning (47 of 52), and on Sigma the
+  program's name (13 of 16) and the inner space (12 of 14). The other shares come partly from findings that led to a
+  change.
+- `powershell.exe` stands right at the bar of 80%. If a later sample falls below it, it becomes a note.
+
+#### Trying to get past the lints
+
+83 small queries were written in ten languages: one fault per query, then the same fault written another way, and
+harmless queries that look alike. The prototype got 22 of them wrong. It now gets 80 right.
+
+| Tried | Result |
+|---|---|
+| The same exclusion in ten languages | Found in all ten |
+| `not(...)`, a negated `or`, a list in a `let`, a regular expression, lower-casing first | Found |
+| The exclusion moved into a yes/no column, a `case` or an `iff`, tested on the next line | Was missed. Found with "computed columns" in section 2 |
+| `indexof(UserAgent, "Terraform") == -1` | Was missed. Found the same way |
+| A threshold behind a label | Was missed. The fix found 20 more public rules, and the 12 read were real |
+| `powershell` inside a pattern | Was missed. The fix found 54 more, and 23 of the 31 read were worth it |
+| Two contradicting tests in two filters | Was missed. The fix found five of the six dead rules |
+| An exclusion that also needs a role, `or` with a steady field, a heartbeat rule, a list field that equals two values | Silent, as it should be |
+
+Three ways still get past, and no public query uses them:
+
+- cutting the word out of the text and comparing the lengths;
+- an `anti` join of the table with itself, where the exclusion is a filter on the right side;
+- a CrowdStrike `case` that sets a field in each branch, which lowers to a `union`.
+
+The lints are for authors who make a mistake, not for an author who hides one, so these are accepted.
+
+### The first two rounds, on text
+
+These ran over the syntax trees of opentide's parsers.
 
 | Finding | Elastic, of 2,440 | Read, worth fixing or asking | Unseen KQL, of 3,928 | Read, worth it | Level |
 |---|---|---|---|---|---|
@@ -989,8 +1103,7 @@ Nothing ran on a tenant.
   They hold no SPL or CQL, so `limit_not_written` has no count.
 - An earlier form of the spacing lint, without the limit to Windows and to inner spaces, hit 48 rules and
   was right in 7 of 20. Its misses led to both limits.
-- One reader (Claude) judged all samples from the rule text. With 20 to 25 findings each, a true share can
-  be some 15 points away.
+- With 20 to 25 findings in a sample, a true share can be some 15 points away.
 - Samples were random over findings, and one rule can appear more than once.
 
 ### On lowered queries
@@ -1018,11 +1131,6 @@ The lints were written again over the MIR, as scratch code, and run on what open
   `!=` drops nothing there, and the parent and letter case are still open.
 - An application's name in a sign-in log was left out of this run. Three queries exclude one, and all three are
   overviews and not detections.
-- **The same code on ES\|QL.** All 450 of Elastic's ES\|QL rules lower
-  ([opentidehq/opentide#4950](https://github.com/opentidehq/opentide/pull/4950)), and the lints ran on them with
-  nothing added but the fields of ECS. They speak about 48 rules for time bins, 34 for an upper bound and 12 for an
-  exclusion. These findings were not judged. Elastic's EQL and Kibana KQL rules, and SPL, CQL and Sigma, have
-  not been run.
 - A part that does not lower hides what stands before it. `FileProfile` is one in 60 places, and `KEEP` with a
   pattern in 84.
 
@@ -1085,7 +1193,7 @@ before the lint speaks. "Look up" marks a set that never gives a finding.
 | [Remove a user](https://manpages.debian.org/deluser) | Linux | swap, 1 | `userdel` `deluser` | none |
 | [Create a group](https://manpages.debian.org/addgroup) | Linux | swap, 1 | `groupadd` `addgroup` | none |
 | [Add a user to a group](https://manpages.debian.org/usermod) | Linux | Look up | `usermod` `gpasswd` `adduser` | `groupmod` `vigr` |
-| [Load or remove a kernel module](https://man7.org/linux/man-pages/man8/kmod.8.html). All of them are links to kmod on current systems | Linux | link, 1 | `insmod` `modprobe` `rmmod` `kmod` | `lsmod` `depmod` `modinfo` |
+| [Load or remove a kernel module](https://man7.org/linux/man-pages/man8/kmod.8.html). All of them are links to kmod on current systems | Linux | link, 1 | `insmod` `modprobe` `kmod` | `rmmod` `lsmod` `depmod` `modinfo` |
 | [Manage services](https://man7.org/linux/man-pages/man1/systemctl.1.html) | Linux | job, 2 | `systemctl` `service` | `initctl` `rc-service` `chkconfig` `update-rc.d` |
 | [Run a container](https://docs.podman.io/). podman and nerdctl take docker's arguments | Linux | job, 2 | `docker` `podman` `nerdctl` | `ctr` `crictl` `runc` `crun` `buildah` |
 | [Kubernetes client](https://docs.openshift.com/) | any system | job, 2 | `kubectl` `oc` | `k3s` `k9s` `helm` |
@@ -1274,8 +1382,8 @@ not copied.
 | [Give a role](https://cloud.google.com/logging/docs/audit/services) | Google Cloud audit log | job, 2 | `SetIamPolicy` | `google.iam.admin.v1.CreateRole` `google.iam.admin.v1.UpdateRole` `google.iam.admin.v1.SetIAMPolicy` |
 | [Change the firewall](https://cloud.google.com/logging/docs/audit/services). The version at the front changes: v1, beta, alpha. Match the end | Google Cloud audit log | same, 1 | `v1.compute.firewalls.insert` `v1.compute.firewalls.patch` | `beta.compute.firewalls.insert` `v1.compute.firewalls.update` `v1.compute.firewallPolicies.addRule` `v1.compute.firewallPolicies.patchRule` `v1.compute.networkFirewallPolicies.addRule` `google.appengine.v1.Firewall.CreateIngressRule` |
 | [Blind Google Cloud](https://cloud.google.com/logging/docs/audit/services) | Google Cloud audit log | job, 2 | `google.logging.v2.ConfigServiceV2.DeleteSink` `google.logging.v2.ConfigServiceV2.UpdateSink` | `google.logging.v2.ConfigServiceV2.DeleteBucket` `google.logging.v2.ConfigServiceV2.UpdateBucket` `google.logging.v2.ConfigServiceV2.CreateExclusion` `google.logging.v2.ConfigServiceV2.UpdateExclusion` `google.logging.v2.LoggingServiceV2.DeleteLog` |
-| [Write an object](https://kubernetes.io/docs/reference/access-authn-authz/authorization/). kubectl apply sends a patch when the object exists | Kubernetes audit log | same, 1 | `create` `update` `patch` | `deletecollection` |
-| [Read objects](https://kubernetes.io/docs/reference/access-authn-authz/authorization/). A list or a watch returns every secret in full | Kubernetes audit log | same, 1 | `get` `list` | `watch` |
+| [Write an object](https://kubernetes.io/docs/reference/access-authn-authz/authorization/). kubectl apply sends a patch when the object exists | Kubernetes audit log | Look up | `create` `update` `patch` | `deletecollection` |
+| [Read objects](https://kubernetes.io/docs/reference/access-authn-authz/authorization/). A list or a watch returns every secret in full | Kubernetes audit log | Look up | `get` `list` | `watch` |
 | [Get into a pod](https://kubernetes.io/docs/reference/access-authn-authz/authorization/) | Kubernetes audit log | job, 2 | `pods/exec` `pods/attach` | `pods/portforward` `pods/ephemeralcontainers` `nodes/proxy` `pods/proxy` |
 | [Start a pod](https://kubernetes.io/docs/reference/access-authn-authz/authorization/). Each of these creates pods | Kubernetes audit log | job, 2 | `pods` `deployments` | `daemonsets` `statefulsets` `replicasets` `jobs` `cronjobs` `replicationcontrollers` |
 | [Give rights](https://kubernetes.io/docs/reference/access-authn-authz/authorization/) | Kubernetes audit log | job, 2 | `rolebindings` `clusterrolebindings` | `roles` `clusterroles` `serviceaccounts/token` |
@@ -1572,6 +1680,30 @@ The third kind gives `exclusion_to_review`.
 | Splunk CIM | The attacker picks it by renaming, copying or choosing a folder | `process_name` `process_path` `process_exec` `process_current_directory` `parent_process_name` `parent_process_path` `parent_process_exec` `file_name` `file_path` `registry_path` `registry_key_name` `service_path` `service_exec` `loaded_file_path` |
 | Splunk CIM | The attacker has it after taking over that account, host or address | `user` `user_id` `src_user` `src_user_id` `dest_user` `src` `src_ip` `src_port` `src_mac` `dest` `dest_ip` `dest_port` `dest_mac` `dvc` `user_agent_id` `src_zone` `sender` `recipient` |
 | Splunk CIM | The platform sets it | `action` `status` `status_code` `signature` `signature_id` `vendor_product` `eventtype` `sourcetype` `app` `authentication_method` `signature_version` `process_integrity_level` `process_hash` `file_hash` `dest_category` `src_category` `user_category` `record_type` `reply_code` `bytes_in` `bytes_out` `transport` `direction` `is_interactive` `severity` |
+| CrowdStrike Falcon | The attacker types it | `CommandLine` `ParentCommandLine` `GrandparentCommandLine` `GrandParentCommandLine` `CallStackModuleNames` `CommandHistory` `ScriptContent` `ScriptContentName` `HostUrl` `ReferrerUrl` `HttpUrl` `HttpPath` `HttpHost` `HttpRequestHeader` `HttpUserAgent` `UserAgent` `DomainName` `OriginalFilename` `WindowTitle` `RegStringValue` `RegValueName` `ServiceDisplayName` `ServiceDescription` `TaskName` `TaskExecArguments` `TaskAuthor` `WmiQuery` `ClientComputerName` `RemoteHostname` `url.original` `url.path` `user_agent.original` `dns.question.name` `destination.domain` |
+| CrowdStrike Falcon | The attacker picks it by renaming, copying or choosing a folder | `FileName` `ImageFileName` `FilePath` `ParentBaseFileName` `ParentImageFileName` `ParentImageFilePath` `GrandParentBaseFileName` `ContextBaseFileName` `ContextImageFileName` `TargetFileName` `TargetFilePath` `SourceFileName` `OriginalFilePath` `ServiceImagePath` `ServiceObjectName` `TaskExecCommand` `RegObjectName` `NamedPipeName` `ScriptingFileName` `process.name` `process.executable` `file.name` `file.path` |
+| CrowdStrike Falcon | The attacker has it after taking over that account, host or address | `UserName` `UserPrincipal` `UserSid` `SourceUserName` `SourceAccountName` `SourceAccountUserName` `TargetAccountName` `AccountName` `ComputerName` `hostname` `aid` `RemoteAddressIP4` `RemoteAddressIP6` `RemotePort_decimal` `RemotePort` `RemoteIP` `LocalAddressIP4` `LocalPort` `LocalPort_decimal` `SourceEndpointAddressIP4` `SourceEndpointHostName` `aip` `UserIp` `source.ip` `destination.ip` `user.name` `user.email` `client.ip` |
+| CrowdStrike Falcon | The platform sets it | `#event_simpleName` `event_simpleName` `event_platform` `#repo` `#Vendor` `#type` `#event.module` `#event.dataset` `#event.kind` `#event.outcome` `event.action` `event.outcome` `SHA256HashData` `MD5HashData` `SHA1HashData` `SignInfoFlags` `LogonType` `ProductType` `IntegrityLevel` `PatternId` `Severity` `Tactic` `Technique` `ExternalApiType` `RegOperationType` `FirewallRuleId` |
+| Google UDM | The attacker types it | `command_line` `network.http.user_agent` `network.http.referral_url` `network.http.method` `target.url` `principal.url` `src.url` `about.url` `network.dns.questions.name` `network.email.subject` `network.email.from` `target.registry.registry_value_data` `target.registry.registry_value_name` `principal.process.file.file_metadata.pe.original_file_name` `target.process.file.file_metadata.pe.original_file_name` `file.exif_info.original_file` `target.hostname` |
+| Google UDM | The attacker picks it by renaming, copying or choosing a folder | `process.file.full_path` `process.file.names` `file.full_path` `file.names` `registry.registry_key` `resource.name.pipe` |
+| Google UDM | The attacker has it after taking over that account, host or address | `user.userid` `user.user_display_name` `user.email_addresses` `user.windows_sid` `user.product_object_id` `hostname` `asset.hostname` `asset.asset_id` `ip` `port` `principal.hostname` `mac` `ip_geo_artifact.location.country_or_region` `ip_geo_artifact.network.organization_name` `ip_geo_artifact.network.asn` |
+| Google UDM | The platform sets it | `metadata.event_type` `metadata.product_event_type` `metadata.product_name` `metadata.vendor_name` `metadata.log_type` `metadata.description` `security_result.action` `security_result.severity` `security_result.rule_name` `security_result.category` `network.http.response_code` `network.direction` `network.ip_protocol` `network.application_protocol` `file.sha256` `file.md5` `file.sha1` `extensions.auth.mechanism` `extensions.auth.type` |
+| Falco | The attacker types it | `proc.cmdline` `proc.args` `proc.exeline` `proc.env` `evt.args` `evt.arg.exe` `ct.useragent` `ka.useragent` `ka.uri` `proc.title` |
+| Falco | The attacker picks it by renaming, copying or choosing a folder | `proc.name` `proc.exe` `proc.exepath` `proc.cwd` `fd.name` `fd.filename` `fd.directory` `fd.nameraw` `evt.arg.path` `evt.arg.name` `evt.arg.oldpath` `evt.arg.newpath` `evt.arg.linkpath` `evt.arg.target` `evt.arg.filename` |
+| Falco | The attacker has it after taking over that account, host or address | `user.name` `user.uid` `user.loginuid` `user.loginname` `group.name` `group.gid` `fd.sip` `fd.cip` `fd.rip` `fd.lip` `fd.sip.name` `fd.sport` `fd.cport` `fd.rport` `container.name` `k8s.pod.name` `k8s.ns.name` `ka.user.name` `ka.sourceips` `ct.user` `ct.user.arn` `ct.srcip` `okta.actor.name` `gcp.user` `gcp.callerIP` `jevt.value[/actor]` |
+| Falco | The platform sets it | `evt.type` `evt.dir` `evt.res` `evt.rawres` `fd.type` `fd.typechar` `fd.l4proto` `fd.connected` `container.id` `container.image.repository` `container.image.digest` `container.privileged` `proc.is_exe_upper_layer` `proc.is_exe_writable` `proc.is_exe_from_memfd` `proc.tty` `ka.verb` `ka.target.resource` `ka.target.subresource` `ka.response.code` `ct.name` `ct.src` `ct.error` `ct.user.identitytype` `gcp.methodName` `gcp.serviceName` `github.type` `github.action` `okta.evt.type` |
+| Datadog | The attacker types it | `@http.useragent` `@http.url` `@http.url_details.path` `@http.referer` `@process.cmdline` `@process.args` `@userAgent` `@evt.request.userAgent` |
+| Datadog | The attacker picks it by renaming, copying or choosing a folder | `@process.executable.path` `@process.executable.name` `@process.name` `@file.path` `@file.name` |
+| Datadog | The attacker has it after taking over that account, host or address | `@usr.id` `@usr.name` `@usr.email` `@network.client.ip` `host` `@userIdentity.arn` |
+| Datadog | The platform sets it | `source` `service` `status` `@evt.name` `@evt.outcome` `@evt.category` `@http.status_code` `@http.method` |
+| SentinelOne | The attacker types it | `src.process.cmdline` `tgt.process.cmdline` `url.address` `event.dns.request` `cmdScript.content` `task.name` |
+| SentinelOne | The attacker picks it by renaming, copying or choosing a folder | `src.process.name` `src.process.image.path` `tgt.process.name` `tgt.process.image.path` `tgt.file.path` `registry.keyPath` |
+| SentinelOne | The attacker has it after taking over that account, host or address | `src.process.user` `endpoint.name` `src.ip.address` `dst.ip.address` `dst.port.number` |
+| SentinelOne | The platform sets it | `event.type` `event.category` `endpoint.os` `src.process.verifiedStatus` `tgt.file.sha256` `src.process.publisher` |
+| Exabeam | The attacker types it | `process_command_line` `url` `user_agent` `subject` `query` `domain` `web_domain` |
+| Exabeam | The attacker picks it by renaming, copying or choosing a folder | `process_name` `process_path` `file_name` `file_path` `registry_path` `parent_process_name` |
+| Exabeam | The attacker has it after taking over that account, host or address | `user` `src_ip` `dest_ip` `src_host` `dest_host` |
+| Exabeam | The platform sets it | `activity_type` `outcome` `vendor` `product` `event_code` `method` `http_response_code` |
 
 | Field | Note |
 |---|---|

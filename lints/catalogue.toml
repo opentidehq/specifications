@@ -53,8 +53,8 @@ level = "info"
 judged = "block"
 needs = ["mir"]
 rfc = "0040"
-summary = "A branch, list value or search never changes the result."
-yields_to = ["value_covered", "query_never_matches"]
+summary = "A branch or search never changes the result."
+yields_to = ["query_never_matches"]
 
 [[lints]]
 code = "test_always_true"
@@ -557,16 +557,6 @@ rfc = "0030"
 summary = "Splunk: a real-time search holds a search slot."
 
 # --- noise ---
-
-[[lints]]
-code = "value_covered"
-group = "noise"
-check = "queries"
-level = "info"
-judged = "block"
-needs = ["mir"]
-rfc = "0048"
-summary = "A value in a list is already matched by another."
 
 [[lints]]
 code = "indicators_undated"

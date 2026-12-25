@@ -2,7 +2,7 @@
 code = "test_always_true"
 title = "A test every event passes"
 why = "Every text contains the empty text. An empty value in a list makes a selection match everything, and an exclusion hide everything."
-how = "A test that is not `negated`, with `match: any`, and that holds a value which is empty under `contains`, `prefix` or `suffix`, or that under `glob` is one or more of the wildcard for any run (`*`, or `%` where the language writes that) and nothing else. Report the value. A language's own way to ask that a field exists, such as SPL's `user=*` or Kibana KQL's `user:*`, must lower to `present`, which is never reported."
+how = "A test that is not `negated`, with `match: any`, and that holds a value which is empty under `contains`, `prefix` or `suffix`, or that under `glob` is one or more of the wildcard for any run (`*`, or `%` where the language writes that) and nothing else, beside other values. Report the value. A lone wildcard as the only value asks that the field exists, as Sigma's `field: '*'` and a CrowdStrike parameter that defaults to `*` do, and is not reported. A language's own way to ask that a field exists, such as SPL's `user=*` or Kibana KQL's `user:*`, must lower to `present`, which is never reported."
 fix = "Remove the empty value. To ask that the field exists, write that."
 ignore = "None known."
 
@@ -34,3 +34,11 @@ hits = 1
 read = 1
 real = 1
 note = "An exclusion for wmic.exe removes every use of wmic.exe."
+
+[[evidence]]
+corpus = "Every public corpus, 12 languages, lowered to the MIR"
+rules = 19435
+hits = 2
+read = 2
+real = 2
+note = "The Sigma rule above, and a KQL hunt that looks for an empty text. 1,165 queries have a lone wildcard that asks for the field, and stay silent."
