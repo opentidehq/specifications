@@ -7,6 +7,10 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 - Erratum: the example of a `raw` exclusion, `source_ip:[10.20.0.0 TO 10.20.0.255]`, compares text on Graylog's default mapping: it matches `10.20.0.200` and not `10.20.0.5`. It is now a regular expression. Whoever copied it should write `source_ip:/10\.20\.0\.[0-9]+/`, or `source_ip:"10.20.0.0/24"` where the index set maps the field as `ip`.
 - What was marked unverified is measured on Graylog 6.3.5, 7.0.16, 7.1.13 and 7.2.2: networks, the lookup by marker, the listing's page size and filters, and the `404` text ([specs/platforms/graylog-1.0.md](specs/platforms/graylog-1.0.md)). No requirement changes.
 
+## platform-datadog 1.13, deployment-state 1.60
+
+- Correction. A listing settles a create that was not confirmed only when it began after the create failed, not only after it was sent ([datadog](specs/platforms/datadog-1.0.md#deploy), [deployment state](specs/deployment-state.md#pull-request-staging)). Rules deploy at once and share a listing: one begun for another rule while the create was on its way can lack its rule, and opentide created the rule twice ([opentide#5354](https://github.com/opentidehq/opentide/issues/5354)). Nobody has to act.
+
 ## visibility 1.4
 
 - Correction. Under `sentinel`, a name that is a near miss of a table (`kql_table_misspelt`) is a warning while the workspace declares no `sentinel` log source, and an error only once it declares one. A function saved in the workspace, such as `ADOAuditLogs`, can be that close to a table, and without declarations nothing tells it from a typo. To keep the error, declare the workspace's tables and functions in `visibility.toml`. A table's name in another case stays an error. A function's scalar parameter in a set (`X in (names)`) is not looked up as a table ([opentide#5200](https://github.com/opentidehq/opentide/issues/5200)).

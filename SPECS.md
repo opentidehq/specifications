@@ -32,7 +32,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Vocabulary catalog | 1.1 | — | normative | [specs/vocabularies/catalog.md](specs/vocabularies/catalog.md) |
 | Deployment lifecycle | 1.30 | — | normative | [specs/deployment.md](specs/deployment.md) |
 | Release management (RFC 0039) | 1.0 | `deployment.state::2.0` | draft | [specs/release.md](specs/release.md) |
-| Deployment state | 1.59 | `deployment.state::1.0` | normative | [specs/deployment-state.md](specs/deployment-state.md) |
+| Deployment state | 1.60 | `deployment.state::1.0` | normative | [specs/deployment-state.md](specs/deployment-state.md) |
 | Drift detection | 1.24 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |
 | Backtesting and alert budgets | 1.18 | `backtest.policy::1.0` | normative | [specs/backtest.md](specs/backtest.md) |
 | Exclusions | 1.11 | `exclusions.policy::1.0` | normative | [specs/exclusions.md](specs/exclusions.md) |
@@ -61,7 +61,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Graylog platform | 1.12 | `platform::graylog::1.0` | normative | [specs/platforms/graylog-1.0.md](specs/platforms/graylog-1.0.md) |
 | Exabeam New-Scale SIEM platform | 1.7 | `platform::exabeam::1.0` | normative | [specs/platforms/exabeam-1.0.md](specs/platforms/exabeam-1.0.md) |
 | Google Security Operations platform | 1.11 | `platform::google_secops::1.0` | normative | [specs/platforms/google-secops-1.0.md](specs/platforms/google-secops-1.0.md) |
-| Datadog Cloud SIEM platform | 1.12 | `platform::datadog::1.0` | normative | [specs/platforms/datadog-1.0.md](specs/platforms/datadog-1.0.md) |
+| Datadog Cloud SIEM platform | 1.13 | `platform::datadog::1.0` | normative | [specs/platforms/datadog-1.0.md](specs/platforms/datadog-1.0.md) |
 | Rapid7 SIEM platform (RFC 0037) | 0.1 | `platform::rapid7::1.0` | draft | [specs/platforms/rapid7-1.0.md](specs/platforms/rapid7-1.0.md) |
 | Wiz Defend platform (RFC 0038), beta | 1.2 | `platform::wiz::1.0` | normative | [specs/platforms/wiz-1.0.md](specs/platforms/wiz-1.0.md) |
 | YARA language | 1.7 | — | normative | [specs/languages/yara-1.0.md](specs/languages/yara-1.0.md) |
