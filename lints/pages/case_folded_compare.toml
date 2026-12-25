@@ -29,3 +29,11 @@ hits = 26
 read = 20
 real = 20
 note = "All could use =~ or in~ with the same result."
+
+[[evidence]]
+corpus = "Every public corpus, 12 languages, lowered to the MIR"
+rules = 19435
+hits = 9
+read = 9
+real = 9
+note = "All nine are KQL. ES|QL, YARA-L and Splunk's eval have no operator that ignores case, so more than 50 other queries stay silent."

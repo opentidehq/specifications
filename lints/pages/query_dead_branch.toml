@@ -2,7 +2,7 @@
 code = "query_dead_branch"
 title = "Part of the query can never match"
 why = "Two conditions rule each other out, so a branch, a value or a search adds nothing. The rule looks broader than it is."
-how = "For each branch, value and exclusion, combine the conditions a row has to pass there, on one column that holds one value (RFC 0044, section 2) or on time. Report when nothing is left, or when removing the part changes no row. When no branch is left, the finding is `query_never_matches`. A list value that another covers is `value_covered`."
+how = "For each branch and exclusion, combine the conditions a row has to pass there, on one column that holds one value (RFC 0044, section 2) or on time. Report when nothing is left, or when removing the part changes no row. When no branch is left, the finding is `query_never_matches`. A value in a list that another test rules out is not reported."
 fix = "Correct the condition that cannot be met, or remove the branch."
 ignore = "The branch waits for a field that a later product version adds."
 
@@ -30,3 +30,11 @@ rules = 2567
 read = 1
 real = 1
 note = "Not counted. One example was found while reading other samples, so it starts at info."
+
+[[evidence]]
+corpus = "Every public corpus, 12 languages, lowered to the MIR"
+rules = 19435
+hits = 3
+read = 3
+real = 0
+note = "Values in a list only. All three were meant that way, so values are left out. Branches were not counted."

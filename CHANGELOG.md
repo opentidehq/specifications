@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## linting 1.3
+
+- Draft, after a run on 19,435 public queries in 12 languages. `value_covered` is removed: it was true and rarely worth a change. `test_always_true` no longer reports a lone wildcard, which asks that a field exists, and `query_dead_branch` leaves out values in a list. RFC 0044's lints follow computed columns and filters in a row, and its lists cover ten schemas. No released opentide has these lints, so nobody has to act.
+
 ## exclusions 1.10, validation 1.61
 
 - Corrections, as opentide implements them for 1.6.0 ([opentidehq/opentide#5015](https://github.com/opentidehq/opentide/issues/5015)). `exclusion_lifetime` counts an entry as changed when any of it differs from the base's entry of that name, `match` included, so widening an entry is checked again. On the default branch, a push run takes the commit before the push as its base, so a direct push no longer escapes the check. No released opentide checks this, so nobody has to act.

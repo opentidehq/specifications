@@ -334,14 +334,8 @@ def _always_true(test: dict) -> bool:
     if test["op"] in ("contains", "prefix", "suffix"):
         return "" in _texts(test)
     many = "%" if test.get("wildcards", "*?") == "%_" else "*"
-    return test["op"] == "glob" and any(text and set(text) == {many} for text in _texts(test))
-
-
-def _covers(short: str, long: str, test: dict) -> bool:
-    fold = {"exact": str, "ascii": mir.ascii_fold}.get(test.get("case", "exact"), mir.simple_fold)
-    short, long = fold(short), fold(long)
-    how = {"contains": short in long, "prefix": long.startswith(short), "suffix": long.endswith(short), "eq": short == long}
-    return how.get(test["op"], False)
+    # A lone wildcard asks that the field exists. Beside other values it makes them pointless.
+    return test["op"] == "glob" and len(test["values"]) > 1 and any(text and set(text) == {many} for text in _texts(test))
 
 
 def _length(limit: Any) -> int | None:
@@ -420,11 +414,8 @@ def lint(module: dict, folds: list[str] | None = None, arrival: str | None = Non
     """
     found: set[str] = set()
     for test in _tests(module):
-        texts = _texts(test)
         if _always_true(test):
             found.add("test_always_true")
-        elif test.get("match", "any") == "any" and any(_covers(a, b, test) for i, a in enumerate(texts) for j, b in enumerate(texts) if i != j):
-            found.add("value_covered")
         if _case_folded(test, folds or []):
             found.add("case_folded_compare")
     if _recomputed(module):
