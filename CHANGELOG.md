@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## exclusions 1.6, platform-sysdig 1.40
+
+- Sysdig: `is`, `contains`, `starts_with` and `ends_with` compile on a text field, as a `glob` exception that spells each letter in both cases, and `is` compiles on an IP address. Both were refused as unproven; a replay on Falco and Sysdig's own managed rules now show them. A `windows` rule, and a tuning of a rule Falco does not ship, take only `contains`. A number the field cannot hold is refused, since Falco would match another one. `evt.type` takes only `is` with the name of an event ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#exclusions), [opentidehq/opentide#4464](https://github.com/opentidehq/opentide/issues/4464)).
+
 ## mir 1.0
 
 - Errata, found by running the fixtures on opentide's proved evaluator ([opentidehq/opentide#4516](https://github.com/opentidehq/opentide/issues/4516)). The engine picks which partition a [`session`](specs/mir.md#plans) counts first, and which of several equal alerts of one run [`dedup` or `suppression`](specs/mir.md#the-alert-level) lets through. The text did not say so, and the reference evaluator always took the order of the trace.

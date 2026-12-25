@@ -1,6 +1,6 @@
 ---
 spec: platform-sysdig
-version: "1.39"
+version: "1.40"
 schema_id: platform::sysdig::1.1
 status: normative
 supersedes: sysdig-1.0.md
@@ -101,10 +101,28 @@ Falco compiles each exception into the condition, `(<condition>) and not (<excep
 The entry, the file, the dates and the codes are in [exclusions](../exclusions.md). This section is what the platform adds.
 
 - **Mode:** native.
-- **Target:** the rule's Falco `exceptions`: one per entry, after the block's, named `opentide_<name>` (`-` written `_`), with `fields`, `comps` and `values`. A list in `is` or `cidr` is one row per value, the cartesian product when an entry has several. A block's own exception MUST NOT start with `opentide_` (`exclusion_duplicate`). In a [tuning](#tuning-an-existing-rule) they are appended with the block's.
-- **Operators:** `is` with numbers and booleans as `=` on number and boolean fields, and `cidr` as `=` on a network field (`fd.net`, `fd.cnet`, `fd.snet`, `fd.lnet`, `fd.rnet`). `is`, `contains`, `starts_with` and `ends_with` on a string field are `exclusion_operator_unsupported`, and so is any other pair: `cidr` on `fd.sip` names an address, not a network.
+- **Target:** the rule's Falco `exceptions`: one per entry, after the block's, named `opentide_<name>` (`-` written `_`), with `fields`, `comps` and `values`. A list in `is` or `cidr` is one row per value, the cartesian product when an entry has several. Beside an entry that applies, a block's own exception MUST NOT have a name that starts with `opentide_` (`exclusion_duplicate`, on `exceptions`). In a [tuning](#tuning-an-existing-rule) they are appended with the block's.
+- **Operators:** by the type of the field, in the table below. **Text without case:** Falco has no comparison for `is`, `starts_with` or `ends_with` that ignores case and that Sysdig shows in use, so each is a `glob` that spells every ASCII letter in both cases (`[bB][uU]`), with `*` after it, before it, or, for `contains`, on both sides. A `*`, a `?` or a `[` of the value is written in brackets (`[*]`), and a `\` twice. Such a pattern also never holds the name of a list, which Falco would replace inside quotes too ([Expansion](#expansion)).
+
+| Field type | Operators | Written as |
+|------------|-----------|------------|
+| Text (`CHARBUF`, `FSPATH`, `FSRELPATH`) | `is`, `contains`, `starts_with`, `ends_with` | `glob`, as above; `is` where no value has a letter with two cases is `=`. A whole number or a boolean in `is` is its text; a number with a fraction is refused, since an unquoted `1.10` reads as 1.1 |
+| `evt.type` of a `syscall` rule, or of a tuning whose source is not known | `is`, with names of events Falco knows | `=`, in lower case. Falco looks up every value of this field in its table of events, whatever the operator, and refuses the rule for a pattern |
+| Number | `is`, with integers the type can hold | `=`. Falco keeps only the bits that fit, so `fd.sport = 65979` would match port 443: a number outside the type is refused, and so is one with a fraction |
+| Boolean | `is`, with `true` or `false` | `=` |
+| IP address (`fd.sip`) | `is`, with a valid address, not an IPv4 one written as IPv6 (`::ffff:10.0.0.1`), which Falco does not read | `=` |
+| Network (`fd.net`, `fd.cnet`, `fd.snet`, `fd.lnet`, `fd.rnet`) | `cidr` | `=` |
+
+- **Refused** (`exclusion_operator_unsupported`), beside every pair the table leaves out:
+  - a comparison on a list or on a byte buffer;
+  - a letter with two cases outside a to z: Falco compares bytes, and `[éÉ]` also matches `è`;
+  - `is` with a letter, `starts_with` and `ends_with` on a `windows` rule: `glob` there is the `PathMatchSpec` of Windows, which reads `[bB]` as four characters. `contains` is `icontains`, with the value in capitals and in quotes, so that no word of it is a list's name;
+  - the same on a [tuning](#tuning-an-existing-rule) of a rule that is not a Falco default rule, whose event source the block does not say and which may be `windows`. `contains` is `icontains` there too, written the same way;
+  - an `icontains` value in which Falco would still replace the name of one of the block's or its own default lists ([Expansion](#expansion), step 2), which takes a list named in capitals. One that only the tenant knows is not seen.
+- **Fields:** a field that is not one of the rule's event source is `exclusion_field`. On a source whose fields Sysdig does not check, a field the catalogue lacks is a text.
+- **Quoting:** an `icontains` value and a text under `=` are in double quotes, with `\` and `"` escaped by `\`. A `glob` of the letters a to z in either case, digits and `_ - . / : * [ ] \` that does not start with `-` is written as it is. Any other is in the same quotes. Numbers, booleans, addresses, networks and names of events are bare.
+- **Evidence:** a capture replayed on Falco 0.45.2 and on 0.40.0 gave the forms of the table, with values that must match and values that must not. On 0.40.0 `fd.name` loses the bytes outside ASCII, so a value that has some excludes nothing there. Sysdig's own managed rules, read from its API on 2026-12-25, use `glob` (with bracket classes) and `icontains` in the exceptions of `syscall` rules, and `icontains` in those of `windows` rules; none uses `iglob`, which this section therefore does not. **Not proven:** no managed rule has a `glob` exception on an agentless source (`awscloudtrail`, `okta` and the others), and none was run on a Sysdig agent for this section. Sysdig checks a rule when it is created, so a comparison it does not take fails the deploy.
 - **Rule body:** exceptions are part of the rule Sysdig stores. A rule write replaces the whole rule, so an exception added in the console is removed by the next deploy, as it is today.
-- **Why no strings (unverified):** without case, a string compares through `icontains` and `iglob`. Both are Falco operators for string fields ([Falco conditions](https://falco.org/docs/concepts/rules/conditions/)), but Sysdig's guidance names `in`, `startswith`, `endswith`, `contains` and `glob` in exceptions, and no source says that a Sysdig agent takes the two case-insensitive ones, or from which version. A rule the agent cannot load stops detecting, so no string operator compiles until the probe passes. Probe: create a rule with both on a test tenant and read the agent's rule load status.
 - **Missing fields:** a comparison on a field with no value is false, so the event stays.
 - **`raw`:** unsupported: an exception is a structure.
 - **Goldens:** [sysdig.yaml](../../fixtures/exclusions/compiled/sysdig.yaml).
@@ -864,6 +882,7 @@ The 1.0 fixtures ([rule-sysdig-1.0.yaml](../../fixtures/valid/rule-sysdig-1.0.ya
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.40 | 2026-12-25 | [Exclusions](#exclusions) ([opentidehq/opentide#4464](https://github.com/opentidehq/opentide/issues/4464)): text compiles, as a `glob` that spells each letter in both cases; before, every text operator was unsupported, as unproven. `is` on an IP address compiles. Numbers a field cannot hold, letters outside a to z and list names are refused, and so is what a `windows` rule cannot take. |
 | 1.39 | 2026-12-24 | Errata, with [deployment-state 1.58](../deployment-state.md). [Replacement](#replacement): while no shard binds the rule and production deploys it, a block with another name or kind than the record binding's rule is not deployed when another open change also lists that rule (`sysdig_rule_shared`) ([opentidehq/opentide#4943](https://github.com/opentidehq/opentide/issues/4943)); a rename back that retires the change's own rule leaves no record binding for merged changes when it retired the rule ([opentidehq/opentide#4942](https://github.com/opentidehq/opentide/issues/4942)). Schema id unchanged. |
 | 1.38 | 2026-12-24 | Errata, with [deployment-state 1.57](../deployment-state.md). [Reconcile](#reconcile) ([opentidehq/opentide#4855](https://github.com/opentidehq/opentide/issues/4855)): a pull or merge request run that takes the shard's rule back under its former name leaves the recorded policies the block does not name; before, it left none, so the rule went on running in a policy another open change had joined it to. [What is adopted](#pull-request-staging) ([opentidehq/opentide#4836](https://github.com/opentidehq/opentide/issues/4836)): a run that persists state takes the tuning its own rule's record says the binding `replaces`; before, it failed `sysdig_rule_name_taken` until the change that renamed the tuning merged. [Lifecycle](#lifecycle) ([opentidehq/opentide#4941](https://github.com/opentidehq/opentide/issues/4941)): such a run joins a rule it is about to replace to no policy; the binding of the new rule could not say where the old one was put. |
 | 1.37 | 2026-12-24 | Erratum, [a run that cannot persist state](#replacement) ([opentidehq/opentide#4883](https://github.com/opentidehq/opentide/issues/4883)), with [deployment-state 1.55](../deployment-state.md): while no shard binds the rule, a rename to a rule found by its marker records no `replaces`, since either rule may be production's. |
