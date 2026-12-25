@@ -1,6 +1,6 @@
 ---
 spec: exclusions
-version: "1.3"
+version: "1.4"
 schema_id: exclusions.policy::1.0
 status: normative
 supersedes: null
@@ -212,7 +212,7 @@ A platform has one mode, never a tenant's choice. Everything an exclusion adds i
 
 Numbers and booleans compare with the language's equality (`==` in KQL and ES|QL, `=` or `:` elsewhere), never with `=~` or `in~`; a list of them is `F in (…)` in KQL. KQL wraps either in `coalesce(…, false)`, because `not(null)` is null there and `where` drops the row. Values are lowered by the compiler where the language compares lowered text.
 
-Sysdig has no compiled text: its Falco exceptions take numbers, booleans and networks only, and its string operators are unsupported until the agent probe in [sysdig-1.1](platforms/sysdig-1.1.md#exclusions) passes.
+Sysdig has no compiled text: each entry is a Falco exception. Text compares through `glob`, with every letter in both cases, numbers, booleans, addresses and networks through `=`. A `windows` rule takes only `contains` on text. The table is in [sysdig-1.1](platforms/sysdig-1.1.md#exclusions).
 
 The platform spec gives the reason for each choice and its source. The exact text, per operator, list, conjunction, disjunction and escape, is the goldens under [fixtures/exclusions/compiled/](../fixtures/exclusions/compiled/): an implementation MUST reproduce them.
 
@@ -468,6 +468,7 @@ A rule and the file together: [fixtures/exclusions/cases/valid/rule-and-file.yam
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.4 | 2026-12-25 | Sysdig compiles text and IP addresses ([opentidehq/opentide#4464](https://github.com/opentidehq/opentide/issues/4464)), with [sysdig 1.40](platforms/sysdig-1.1.md#exclusions); before, its text operators were unsupported. |
 | 1.3 | 2026-12-24 | Carbon Black Cloud compiles `cidr` on its netconn address fields, in the form Carbon Black documents (`netconn_ipv4:192.168.0.0/24`, `netconn_ipv6:"2001:db8::/127"`), instead of refusing it; the goldens had compiled an escaped `\/` form that no source documents. `cidr` on another field stays `exclusion_operator_unsupported`. Goldens list entries in name order, the order they compose in, and the checker says so (the Datadog `letterless` golden is reordered). |
 | 1.2 | 2026-12-24 | [What an exclusion reaches](#what-an-exclusion-reaches): rows or events, by platform. `exclusion_adds_alerts` refuses an entry unless the form of the rule shows that it can only remove alerts, and [what the finding says](#what-the-finding-says), in the command line and the editor, is part of the contract. The optional key `false_positive`, which [RFC 0040](../rfcs/0040-query-contracts.md) section 14 asked for. No release reads 1.0 yet. |
 | 1.0 | 2026-12-23 | Initial spec ([RFC 0025](../rfcs/0025-exclusions-on-every-platform.md), [specifications#120](https://github.com/opentidehq/specifications/issues/120)). Replaces the Sentinel and Defender `exclusions` form (`query`, `tenant`), which is no longer read. |

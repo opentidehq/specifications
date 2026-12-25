@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## exclusions 1.4, platform-sysdig 1.40
+
+- Sysdig: `is`, `contains`, `starts_with` and `ends_with` compile on a text field, as a `glob` exception that spells each letter in both cases, and `is` compiles on an IP address. Both were refused as unproven; a replay on Falco and Sysdig's own managed rules now show them. A `windows` rule, and a tuning of a rule Falco does not ship, take only `contains`. A number the field cannot hold is refused, since Falco would match another one ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#exclusions), [opentidehq/opentide#4464](https://github.com/opentidehq/opentide/issues/4464)).
+
 ## mir 1.0
 
 - **Breaking** for a module that relied on the reference evaluator: `prefix`, `suffix`, `contains`, `glob`, `regex` and `word` never match a value that is no text, as the text already said of every operator. Write `"as": "string"` where the language reads a number as its text. Under `auto` they read both sides as text ([specs/mir.md](specs/mir.md#predicates), [#408](https://github.com/opentidehq/specifications/issues/408)).
