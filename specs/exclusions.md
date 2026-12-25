@@ -1,6 +1,6 @@
 ---
 spec: exclusions
-version: "1.6"
+version: "1.7"
 schema_id: exclusions.policy::1.0
 status: normative
 supersedes: null
@@ -99,7 +99,7 @@ There is no regular expression, existence test, negated condition or lookup: eac
 | Form | Languages | `raw` says | Where it lands |
 |------|-----------|------------|----------------|
 | Stages, starting with `\|` | KQL, SPL, CQL, ES\|QL | which rows **stay** (`\| where DeviceName != "build-01"`) | appended after the compiled filter, in composition order |
-| An expression | S1QL, Lucene (Carbon Black Cloud, Graylog), Exabeam, Datadog, YARA-L | which matches are **removed** (`src_ip IN "Scanners"`) | one more term of the negated group |
+| An expression | S1QL, Lucene (Carbon Black Cloud, Graylog), Exabeam, Datadog, YARA-L | which matches are **removed** (`src_ip IN "Scanners"`) | one more term of the negated group; on Exabeam, one that reads a context table is a [negated group of its own](platforms/exabeam-1.0.md#exclusions) |
 
 The engine parses it in place and checks two things:
 
@@ -192,7 +192,7 @@ A platform has one mode, never a tenant's choice. Everything an exclusion adds i
 | SPL | `<Q>` then `\| search NOT ((E1) OR (E2))` |
 | S1QL | `(<Q>` newline `) AND !((E1) OR (E2))` |
 | CQL | `<Q>` then `\| !((E1) or (E2))`; a `cidr` entry is its own stage |
-| Lucene, Exabeam | `(<Q>) AND NOT ((E1) OR (E2))` |
+| Lucene, Exabeam | `(<Q>) AND NOT ((E1) OR (E2))`; an Exabeam context table lookup, one more `AND NOT ((E))` |
 | ES\|QL | `<Q>` then `\| WHERE NOT COALESCE((E1) OR (E2), false)` |
 | YARA-L | one line `not (E1)` per entry at the end of `events` |
 | Datadog | `(<Q>) -((E1) OR (E2))` |
@@ -481,6 +481,7 @@ A rule and the file together: [fixtures/exclusions/cases/valid/rule-and-file.yam
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.7 | 2026-12-25 | On Exabeam, a `raw` that reads a context table is a negated group of its own, since a lookup takes no `OR` beside it ([opentidehq/opentide#4463](https://github.com/opentidehq/opentide/issues/4463)). |
 | 1.6 | 2026-12-25 | Sysdig compiles text and IP addresses ([opentidehq/opentide#4464](https://github.com/opentidehq/opentide/issues/4464)), with [sysdig 1.40](platforms/sysdig-1.1.md#exclusions); before, its text operators were unsupported. |
 | 1.5 | 2026-12-25 | [The hygiene job](#the-hygiene-job) lists the exclusions that removed nothing (`--unused`), as [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md) asked for ([opentide#4467](https://github.com/opentidehq/opentide/issues/4467)). Off unless asked for. |
 | 1.4 | 2026-12-25 | [Sharing and generated docs](#sharing-and-generated-docs): what a rule page shows and what it only counts, from [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md) section 6, with the date left out of the count ([opentide#4466](https://github.com/opentidehq/opentide/issues/4466)). |
