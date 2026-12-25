@@ -7,6 +7,14 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 - Errata of the grammar. A method follows a field with an accessor in a rule body too (`resources[*].name.len() > 40`), as it does in a hunt; opentide 1.5 refuses it there ([opentidehq/opentide#5101](https://github.com/opentidehq/opentide/issues/5101)). After a word operator a `(` always opens a list of literals: a number may be negative, `null` is none, and no arithmetic or comparison operator follows the list ([specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md#grammar)).
 - **Breaking** for a rule that was wrong already: a second comparison operator is `s1ql_parse_error` wherever it stands, as the grammar said. opentide 1.5 accepted `x and a = 1 = 2` ([opentidehq/opentide#5073](https://github.com/opentidehq/opentide/issues/5073)). Remove the second operator, or put the comparison it belongs to in parentheses.
 
+## platform-harfanglab 1.48
+
+- Exclusions on a HarfangLab Sigma rule, as opentide implements them for 1.6.0 ([opentidehq/opentide#5080](https://github.com/opentidehq/opentide/issues/5080)): an entry on a rule whose condition asks for every selection (`all of them`) is `exclusion_query`, because the added selection would be asked for too and the rule would never alert; name the selections instead (`all of selection_*`). A boolean in a list is refused, and an address without a prefix is its network. The goldens name the host by `AgentHostname`: a tenant refuses `Computer` on every log source. Five new goldens. No released opentide compiles these exclusions, so there is nothing to do.
+
+## mir 1.0
+
+- Errata: the limits of an evaluation are stated. A budget counts steps and what is made, a caller may set it, and plans, terms and tests that nest too deep are refused by name. Neither limit changes a result ([specs/mir.md](specs/mir.md#in-full), [opentidehq/opentide#5065](https://github.com/opentidehq/opentide/issues/5065)).
+
 ## mir 1.0
 
 - Errata, where the text was silent or could be read two ways: in a `stream` rule a `guardrail` on a plan counts the rows with the new event behind them, `cap` ranks an alert that waits together with the run's own, `dedup` acts within a run before the parts after it, and the order of a payload's values says nothing. The reference evaluator now applies `reruns` and the `delay` of a `stream`, which it ignored. No module changes, and none becomes invalid. Six fixtures show it ([specs/mir.md](specs/mir.md#the-alert-level), [opentidehq/opentide#5079](https://github.com/opentidehq/opentide/pull/5079)).
