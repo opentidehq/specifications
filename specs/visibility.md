@@ -49,7 +49,7 @@ These requirements apply to every query check an implementation runs offline (`v
 | known to the implementation's catalog | no | nothing |
 | unknown to the catalog, not declared, and a catalog table's or ASIM parser's name in another ASCII case (KQL names are case-sensitive), whatever its first letter and under every KQL profile | either | `kql_table_misspelt`, error, suggesting that name |
 | unknown to the catalog, not declared, under the `sentinel` profile, not ending in `_CL`, and a near miss of a declared or catalog table written as a bare KQL identifier (`[A-Za-z_][A-Za-z0-9_]*`): equal to it once ASCII case, `_`, `-` and whitespace are ignored, or within one edit, or two edits when the name is eight characters or longer | yes | `kql_table_misspelt`, error, suggesting the nearest such table, a declared table before a catalog one |
-| the same near miss | no | `kql_table_misspelt`, warning, with the same suggestion: a function the workspace saved can have such a name (`ADOAuditLogs`, beside `AuditLogs`), and nothing says that it did not |
+| the same near miss | no | `kql_table_misspelt`, warning, with the same suggestion: a function the workspace saved can have such a name (`ADOAuditLogs`, near the table `AEWAuditLogs`), and nothing says that it did not |
 | any other name unknown to the catalog, not declared | either | `kql_unknown_table`, at the platform profile's severity: warning under `sentinel`, error under `microsoft_defender` |
 
 - **Splunk and Elastic.** Under opt-in, a sourcetype that is not declared is `spl_dataset_not_declared`, and an index pattern that is not declared is `elastic_dataset_not_declared`, both warnings. Neither has an unknown-dataset error.
