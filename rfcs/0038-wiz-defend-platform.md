@@ -35,7 +35,7 @@ Four choices shape the block:
 |--------|----------|-----|
 | What a rule is written in | Wiz's filter tree, verbatim | It is a closed language: its keys, operators and enum values are a published input type, so opentide can check every rule fully offline. A rule copied from Wiz's console deploys unchanged. |
 | What deploy sends | only the shapes Wiz's provider sends | The provider is Wiz's own client, used by customers every day. A field it declares and never fills (`tags`, `origin`, `releaseStage`) is a field nobody has shown Wiz accepts as opentide would use it. |
-| Rego (`opaMatcher`) | refused in 1.0 (`wiz_matcher_unsupported`) | Wiz has not published the input document a matcher reads or the rule it must define, and no public example exists. |
+| Rego (`opaMatcher`) | refused in 1.0 (`wiz_matcher_unsupported`) | A rule is either a filter tree or one Rego matcher, never both (the provider: `filters` "Cannot be used simultaneously with `opa_matcher`", and the reverse). Wiz has not published the input document a matcher reads or the rule it must define; the one public example is a third-party lab file (see [the evidence on Rego](#the-evidence-on-rego)). |
 | Identity | Wiz's id in deployment state, the marker as the description's last line | Wiz assigns the id. The provider never sends tags, so the marker lives in a field it does send, and the match is made in opentide over a full listing. |
 
 ## Research
@@ -544,10 +544,21 @@ By comparison, Datadog (a platform with its own query language) is about 39,000 
 | Wait for a tenant before building | none is in sight; every open point fails loudly instead, and the beta marking says so |
 | Tags as the marker (the first draft) | the provider never sends or filters by tags; a guess about their matching could create duplicates silently |
 | A server-side search for the marker | the provider never searches; a search that misses would create a second copy |
-| Rego (`opaMatcher`) as the authoring form | the input document and decision rule are unpublished; a guess would deploy rules that never match |
+| Rego (`opaMatcher`) as the authoring form, or beside the filters | it replaces the filter tree rather than adding to it, so a Rego rule loses the offline filter check and the inline exclusions; its input document and decision rule are unpublished, and a guess would deploy rules that never match |
 | A neutral filter syntax compiled to Wiz's tree | a second language to learn and specify, and rules copied from Wiz would not deploy unchanged |
 | Wiz ignore rules for exclusions | separate objects that act on issues, not detections; the exclusions spec rules out modes that create vendor objects |
 | Correlation and file integrity rules in 1.0 | `kqlSearch`'s dialect is unknown, and each has its own input; they are spec updates later |
+
+### The evidence on Rego
+
+Searched on 2026-12-25, after the acceptance, because a rule can carry Rego instead of filters. Wiz's own sources come first.
+
+- **Either filters or a matcher.** Wiz's provider (`wizsec/wiz`, every version from 1.10 to 1.28.19776) describes `opa_matcher` as "The OPA rego policy the Threat Detection Rule runs ... If set, must set also `params.target_event_names` and `params.cloud_providers`. Cannot be used simultaneously with `filters`", and `filters` as "Cannot be used simultaneously with `opa_matcher`". The two required fields were read from the code that formats the message and from the schema's required-with list. The provider sends the matcher as `cloudEventRuleParams.opaMatcher` on a create and `patch.opaMatcher` on an update; an empty matcher is left out, so, like `filters`, it cannot be cleared by an update, and a deployed rule cannot change form without being replaced.
+- **What Wiz's API says.** The GraphQL schema embedded in provider versions 1.4.590 to 1.8.1154 documents `CloudEventRule` as an "Opa based rule that will run on incoming cloud events and will be tagged on if matched", `opaMatcher` as "OPA policy that this rule runs on incoming cloud events", and `filters` as "Run this rule on events matching these filters". The schema itself does not make the two exclusive; the provider does.
+- **No contract from Wiz.** No provider version, no docs page embedded in one, and no public Wiz or Gem Security page names the matcher's package, its rule or its `input`. Wiz's published Rego material (the 2022 Rego guide, custom Rego packages) is about cloud configuration rules, whose contract (`package wiz`, `result`) is another. docs.wiz.io is customer-only, and archived copies could not be reached.
+- **One third-party example.** The lab files of the book *Automating Security Detection Engineering* (Packt, 2024) set `opa_matcher = "match { input.RawEventName == '...'; input.RawJson.Service.Archived == false }"` on a GuardDuty event ([source](https://github.com/PacktPublishing/Automating-Security-Detection-Engineering/blob/main/chapter-03/lab-3.3/wiz-threat-rule-example.tf)). It suggests a rule named `match`, no package line, and an `input` with `RawEventName` and `RawJson`, the vendor's record (Google SecOps' Wiz parser also maps a `RawJson` field). It uses single-quoted strings, which Rego does not accept, so it was probably never deployed as written. It is a lead for a tenant to check, not a contract.
+
+A later spec update can add the matcher once a tenant confirms its contract. It would be a rule form of its own, since it takes neither the filter check nor inline exclusions.
 
 ## Unresolved questions
 
@@ -560,7 +571,7 @@ None blocks the beta: each has a position that fails loudly when it is wrong ([t
 5. Must rule names be unique per tenant or project, and how long may they be? Meanwhile: not checked.
 6. Do tags round-trip (create, read, list) as the input type says? Meanwhile: no tags.
 7. Does `cloudEvents(filterBy: CloudEventFilters)` search retained events with the same tree, and for how long? Meanwhile: no `opentide query` or backtest.
-8. The Rego contract of `opaMatcher`. Meanwhile: `wiz_matcher_unsupported`.
+8. The Rego contract of `opaMatcher`: the package, the rule it defines and its `input` ([the evidence](#the-evidence-on-rego)). Meanwhile: `wiz_matcher_unsupported`.
 9. Is `releaseStage: EXPERIMENTAL` Wiz's own preview? Meanwhile: not sent; `PREVIEW` turns issues off.
 
 ## Test plan

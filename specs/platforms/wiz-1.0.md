@@ -1,6 +1,6 @@
 ---
 spec: platform-wiz
-version: "1.1"
+version: "1.2"
 schema_id: platform::wiz::1.0
 status: normative
 supersedes: null
@@ -23,7 +23,7 @@ A block is one of two **kinds**:
 
 Wiz assigns every rule an id at create time. That id is kept in [deployment state](../deployment-state.md). The rule's **marker** for [pull-request staging](#pull-request-staging) is the last line of its description, `opentide: <uuid>`.
 
-Out of 1.0, each a later spec update: tags (Wiz's provider never sends them), correlation rules (`correlationRuleParams`, whose `kqlSearch` dialect is unknown), file integrity monitoring rules, the severity of Wiz's built-in rules, Wiz security sub-categories, the `releaseStage` of a rule, and an `opaMatcher` written in Rego, whose input document and decision rule Wiz has not published.
+Out of 1.0, each a later spec update: tags (Wiz's provider never sends them), correlation rules (`correlationRuleParams`, whose `kqlSearch` dialect is unknown), file integrity monitoring rules, the severity of Wiz's built-in rules, Wiz security sub-categories, the `releaseStage` of a rule, and an `opaMatcher` written in Rego, whose input document and decision rule Wiz has not published. A rule is either a filter tree or a matcher, never both: the matcher replaces `filters`, so a Rego rule would take neither the filter check nor inline exclusions ([RFC 0038](../../rfcs/0038-wiz-defend-platform.md#the-evidence-on-rego)).
 
 Shared fields are defined in [platforms](index.md#shared-platform-block).
 
@@ -266,6 +266,7 @@ The complete event block is [rule-wiz-event-1.0.yaml](../../fixtures/platforms/w
 
 | Version | Date | Change |
 |---------|------|--------|
+| 1.2 | 2026-12-25 | Clarification, no field changes: a rule takes either `filters` or Wiz's `opaMatcher`, never both (the provider says so of each); the evidence on Rego is in RFC 0038. |
 | 1.1 | 2026-12-25 | Corrections found by the build (opentide#5199): a dotted key is refused, `and` and `or` nest in the groups they list, a filter deeper than 128 is refused, a field the provider requires must be present, date filters take `inLast` and `beforeLast` (the catalogue decides over the kind table), a JSON-path leaf requires `path`, an entry with several conditions adds one leaf per condition, no entry leaves the filters alone, and the marker's lines and white space are defined. The reference `scripts/wiz_platform.py` follows. No field changes. |
 | 1.0 | 2026-12-25 | Accepted as a beta ([RFC 0038](../../rfcs/0038-wiz-defend-platform.md)): normative, with the drift read-back and a listing cap of 1000 pages. |
 | 1.0 | 2026-12-25 | Draft, beta. Stress-tested against the provider's code: requests in its shapes (`cloudEventRuleParams`), the marker moved from a tag to the description, `origins` and `tags` removed (`origin` is a filter key), a typed filter catalogue, the guarded `cidr` exclusion, the Verification section ([RFC 0038](../../rfcs/0038-wiz-defend-platform.md)) |
