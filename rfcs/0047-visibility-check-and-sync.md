@@ -8,7 +8,7 @@
 - **Extends:** question 1, adds `specs/visibility-check.md`
 - **Spec:** on acceptance: `specs/visibility-check.md` (new), and the files of [section 11](#11-affected-files-on-acceptance)
 - **Issue:** [specifications#329](https://github.com/opentidehq/specifications/issues/329)
-- **Updated:** 2026-12-23
+- **Updated:** 2026-12-25
 - **Depends on:** [RFC 0051](0051-visibility-2.0.md), the next revision of the visibility configuration (draft; [section 1](#1-what-this-rfc-takes-from-rfc-0051)). This RFC cannot be accepted before it.
 - **Builds on:** [RFC 0013](0013-visibility-logsource-is-a-dataset.md) (a log source is a dataset), [RFC 0045](0045-detection-mir.md) (the detection MIR)
 - **Related:** [RFC 0024](0024-drift-detection.md) (drift), [RFC 0028](0028-sysdig-live-tenant-corrections.md) and [RFC 0033](0033-splunk-search-macros.md) (tenant snapshots), [RFC 0048](0048-linting.md) (linting); and the drafts [RFC 0046](0046-rule-unit-tests.md) (rule unit tests) and [RFC 0052](0052-threat-simulation.md) (threat simulation)
@@ -85,8 +85,8 @@ If RFC 0051 changes one of them, this RFC changes with it.
 **Test machines do not count.** Attacks run there on purpose (RFC 0052), so their logs say nothing about
 the real ones:
 
-- A record that names a machine of `simulation.toml` MUST NOT count for a pause, a delay, a share or a
-  silence. Where a dataset has no column to filter them by, its silence is `not_checked`, with the reason
+- A record that names a machine of `simulation.toml` MUST NOT count for a pause, a delay, a share, a
+  silence or a usual day. Where a dataset has no column to filter them by, its silence is `not_checked`, with the reason
   `test_machines_mixed_in`.
 - A dataset, index or table whose name starts with `opentide-test-` MUST NOT be read, reported or synced.
 
@@ -97,14 +97,15 @@ datasets today.
 
 | Result | Meaning |
 |--------|---------|
-| `silent` | A dataset or a kind of record stopped arriving, or a quarter of a dataset's steady machines did. A dataset that the platform says does not exist is `silent` too |
+| `silent` | A dataset or a kind of record stopped arriving, or a quarter of a dataset's machines did. A dataset that the platform says does not exist is `silent` too |
 | `empty` | A column is gone, or was filled and is now almost always empty. A renamed column shows up as this |
 | `type_changed` | A column has a type of another family |
 | `late` | Data arrives later than `delay` allows, or, without a written `delay`, much later than usual |
+| `less` | A note: far fewer records than on the same weekday, or a column filled much less than usual |
 | `new` | A dataset nobody declared, or a kind set to `false` that now arrives |
 | `cannot_say` | There are too few records, machines or days of history to judge |
 | `not_checked` | The platform, the tenant or the language gave no answer, with the reason |
-| `healthy` | Everything that was checked is as expected |
+| `healthy` | Everything that was checked is as expected. It says nothing about the values in a column |
 
 - `silent`, `empty`, `type_changed` and `late` are **findings**. Each MUST name every rule that reads the
   thing, the most severe first. It MUST also name each approach that is blind: with the thing answered
@@ -112,19 +113,23 @@ datasets today.
 - `new` MUST NOT fail a run. It needs only the platform's list of datasets, and names those with a record in
   the last day that no visibility file declares and opentide does not ship. A kind is `new` only when its own
   entry is `false`, not when an entry for the whole log or a set says so. `--rule` gives no `new`.
+- `less` MUST NOT fail a run, open an issue or make a rule blind. It says how many records came and how many are
+  usual, and names the rules that read the thing.
 - A record dated after the check counts as no pause.
 - `cannot_say` and `not_checked` MUST NOT be reported or counted as `healthy`. `cannot_say` MUST add
   whether the rest of the dataset still arrives, and the last date on which a simulated attack was seen in
   it, with the machine (RFC 0052). That date proves the log for that machine and day. It MUST NOT turn
   `cannot_say` into `healthy`.
-- When a whole dataset is silent, the report MUST NOT list its kinds, columns and machines one by one.
+- When a whole dataset is silent, the report MUST NOT list its kinds, columns and machines one by one, and
+  when a kind is silent, not its columns.
 - Types MUST be compared by family. Elasticsearch, for example, reports a `wildcard` field as `keyword`.
 
 ### 4. When silence counts
 
 Times are times of arrival where [section 8](#8-the-command-and-what-each-platform-can-answer) lists one.
-Elsewhere they are the records' own times, and the check counts from `now` minus the written `delay`. "The
-last day" is the records that arrived in it.
+Elsewhere they are the records' own times, and the check counts from `now` minus the written `delay`, or minus
+one day where none is written. Otherwise a log that is always a few hours late would look silent every night.
+"The last day" is the 24 hours before that point.
 
 The **usual pause** of a kind is its longest pause in the 30 days before its last record. One pause is left
 out: when the snapshot already holds a usual pause, and exactly one pause of the 30 days is longer than the
@@ -134,10 +139,14 @@ limit it gives, that pause was a fault. A second one counts, because the log has
   hours.
 - A kind is `cannot_say` when those 30 days hold fewer than 10 records, when its history is shorter than
   7 days, or when twice the usual pause is more than 14 days. So is a dataset that exists, had no record in
-  30 days and has no usual pause in the snapshot.
+  30 days and has no usual pause in the snapshot. So is a pause longer than the platform keeps its records, when
+  the limit is longer still.
 - The same rules hold for a dataset as a whole.
-- While a finding is open, the usual pause, usual delay and usual share of what it concerns MUST NOT be
-  learned again. Otherwise a fault would become normal.
+- While a finding about a delay, a share or machines is open, the usual delay and usual share it concerns MUST NOT
+  be learned again. Otherwise a fault would become normal.
+- The usual pause is learned while a kind is silent too. It ends at the last record, so the present silence is
+  never part of it, and a log that became rarer finds its new rhythm. A usual pause MUST NOT be removed while the
+  kind is silent: a silence that lasts long enough would otherwise end as `cannot_say`.
 
 We replayed nightly checks over five public log archives of 28 to 1,004 days (Loghub: Linux, SSH, Apache
 and two computing clusters). A false finding is a silence that ended on its own. The first replay compared
@@ -154,8 +163,8 @@ The second replayed the rule as written here, with the rounded values of section
 
 | The usual pause | False findings per 100 kinds a month | Cannot say | Median days to notice |
 |-----------------|-----:|-----:|-----:|
-| takes in every past pause | 3.7 | 81% | 11.9 |
-| leaves out the one past fault, as above | 4.5 | 81% | 7.1 |
+| takes in every past pause | 3.5 | 81% | 11.9 |
+| leaves out the one past fault, as above | 4.3 | 81% | 7.1 |
 
 Four kinds in five are too rare to judge. For those, a real or simulated event is the only proof. No
 security platform's logs were in the archives, and some false findings may have been real outages.
@@ -165,16 +174,25 @@ real tenants:
 
 | Result | Limit |
 |--------|-------|
-| `silent`, machines | A machine is **steady** when the dataset holds a record of it on each of the 14 days before its last one. Of at least 8 steady machines, a quarter or more have sent nothing for 24 hours |
-| `empty` | A column with a usual share now holds a value in less than a quarter of that share, over at least 20 records of the kind in the last day. Or the platform no longer has the column |
+| `silent`, machines | A quarter or more of the machines are missing: 3/4 or fewer of the **usual day's** number sent something in the last day. The usual day has at least 8 |
+| `empty` | A column with a usual share now holds a value in less than a quarter of that share, over at least 40 records of the kind in the last day. Or the platform no longer has the column |
 | `late` | The 95th percentile of the delay in the last day is above the written `delay`. Without one, it is above 10 minutes and above twice the usual delay |
+| `less`, records | Fewer than a tenth of the usual day's records came in the last day. The usual day has at least 50 |
+| `less`, a column | Its usual share is 60 or more, and it now holds a value in less than half of that share, over at least 40 records |
 
+- The **usual day** compares the last day with the same 24 hours 7, 14, 21 and 28 days before, and takes the second
+  lowest of the four. One bad week or holiday is left out, and weekends are compared with weekends. A platform
+  that holds only three of them is judged on those. With fewer it is `cannot_say`, as with 14 days of retention.
 - The **usual delay** is the 95th percentile over 30 days, without the last day. The **usual share** of a
   column is how many of a kind's records had it filled, over the same days.
-- Fewer than 20 records in the last day, no usual share, no usual delay when the delay is above 10
-  minutes, or fewer than 8 steady machines are `cannot_say`.
-- Names of machines MUST NOT be stored. This check therefore reads 30 days, for that one column. A machine
-  counts while its 14 days lie inside them, so the finding ends about 16 days after the machines stopped.
+- Fewer than 40 records in the last day, no usual share, no usual delay when the delay is above 10
+  minutes, or fewer than 8 machines on a usual day are `cannot_say`. So is the check
+  `volume` when a usual day has fewer than 50 records. The Markdown report does not list those.
+- Names of machines MUST NOT be stored, and need not be: the check counts them. Machines that are replaced by as
+  many others are therefore no finding. Machines that are gone for good stay one for about two weeks.
+- `less` is a note because it is often wrong. On four of the archives it spoke once in 12 nights for each kind it
+  could judge. It is still the only thing that shows a log that has almost dried up, and it shows a stopped
+  office-hours log days before `silent` does.
 - A dataset without a column known to name the machine (an `entity` of kind `Host`) has no result for
   machines. The report says so once, as `not_checked` with `no_machine_column`.
 
@@ -208,7 +226,7 @@ tenant:
 | `columns` | Column to type. For a dataset opentide ships, only the columns that differ |
 | `delay` | The usual delay. A usual delay above `P1D` is not written |
 | `quiet` | The usual pause of the dataset as a whole. Written whenever it can be judged |
-| `kinds` | The values of the `kind` column |
+| `kinds` | The values of the `kind` column that a rule or approach names and that came in the last 30 days |
 | `kinds.<kind>.quiet` | The usual pause of the kind. A kind that is too rare to judge has none |
 | `kinds.<kind>.filled` | The usual share of records with the column filled, in percent, only for columns that a rule reads. Under 20 it is left out. Without `kinds`, `filled` stands beside `columns` |
 
@@ -223,9 +241,9 @@ tenant:
   that help belong in the report.
 - Two `kind` columns give one name, their values joined by a space. A value that contains `::` cannot be
   named (RFC 0051): `sync` MUST leave it out and say so.
-- A `kind` column with more than 1,000 values does not tell kinds apart, and may hold personal data.
-  `sync` MUST then write no `kinds` for the dataset, and say so.
-- The same tenant and the same rules give the same bytes, a failed read changes nothing, and `--check`
+- `kinds` holds only names that stand in the workspace already. A log can hold any text, chosen by an attacker or
+  about a person, and none of it may reach the repository this way. A rule that reads every kind adds none.
+- The same tenant, rules, starting file and day give the same bytes, a failed read changes nothing, and `--check`
   writes nothing.
 
 **The file stands alone.** For Sysdig and Splunk, `meta.json` marks a complete snapshot of another kind in
@@ -250,17 +268,24 @@ whatever level its code has otherwise:
 A later code for an unknown column, a type or a kind follows the same rule. The usual delay of the snapshot
 MUST NOT feed RFC 0048's `schedule_gap`, which reads only a written `delay`.
 
-**What a run remembers.** The committed snapshot is the only memory. Earlier reports are never read back.
+**What a run remembers.** The committed snapshot, and the open pull request of the job. Earlier reports are never
+read back.
+
+- `sync` starts from the file on the branch of the job's open pull request ([section 7](#7-the-ci-job)), else
+  from the committed one. `opentide sync --from <ref>` names it. Without this, a value learned on Monday would be
+  gone on Tuesday, when nothing is learned, unless somebody had merged it the same day.
+- `opentide visibility` always compares with the committed snapshot.
 
 - A finding is **open** when this run's check of the tenant against the committed snapshot gives it. `sync`
   MUST make that check itself, from the answers it writes from.
-- Columns and new kinds are read at each sync. `quiet`, `delay`, `filled` and removals need 30 days of
+- Columns and new kinds are read at each sync, and a night that learns nothing keeps the learned values as they
+  are. `quiet`, `delay`, `filled` and removals need 30 days of
   data. They are worked out when the snapshot has no entry for the dataset, and otherwise only on a Monday (UTC) or
-  with `opentide sync --learn`. A kind is lost when those 30 days hold no record of it.
+  with `opentide sync --learn`. After a failed Monday run, `--learn` saves waiting a week. A kind is lost when those 30 days hold no record of it.
 - The job runs `opentide visibility` first, on the checked-out snapshot, and then `opentide sync`.
 
-`opentide visibility` MUST work without a committed snapshot, and on kinds the snapshot does not hold yet.
-It then learns from the tenant in the same run: the usual pause from all records up to the last one, the usual
+`opentide visibility` MUST work without a committed snapshot, and on kinds the snapshot does not hold yet or
+holds without `quiet`. It then learns from the tenant in the same run: the usual pause from all records up to the last one, the usual
 delay and share from the days before the last. A team that merges the snapshot late loses only
 findings older than the tenant's own history.
 
@@ -278,6 +303,8 @@ findings older than the tenant's own history.
   longer holds in that form. It MUST print what it kept, and why. If it removed a broken column, the
   repository would look right again while the rule stayed blind.
 - A finding closes when the platform recovers, or when a person changes the rule or the visibility files.
+- When a usual pause grows to a day or more and at least doubles, `sync` MUST say so, and the pull request lists
+  it first. Two outages in 30 days look like a log that became rarer, and the check is then loose for a month.
 - What a person writes settles it: the `type` of a column, the `delay` of a dataset, `false` for a kind. The
   check then compares with the written value, and the snapshot follows the tenant again. A lost column or dataset
   is accepted by changing the rule.
@@ -317,13 +344,26 @@ With `pull-request`:
 - The job MUST use one branch, `opentide/visibility-sync`, and one pull request, labelled
   `opentide-visibility-sync`. It updates them on each run, and closes the pull request when nothing is left
   to change.
-- The body ends with `<!-- opentide-visibility-sync commit=<sha> content=<sha256> -->`: the commit the job
-  pushed, and a digest over the paths and bytes of the changed files.
-- The job MUST NOT overwrite a commit that somebody else pushed to that branch. It pushes with
-  `--force-with-lease=opentide/visibility-sync:<that sha>`. When that is refused, it leaves the branch and says
-  so.
-- When a person closed the pull request without merging it, the job MUST NOT open it again with the same
-  digest.
+- The body starts with `<!-- opentide-visibility-sync commit=<sha> content=<sha256> -->`: the commit the job
+  pushed, and a digest over the paths and bytes of the changed files. The job MUST check that both are plain hexadecimal
+  before it uses them.
+- The job reads the tip of the branch, decides, and pushes with
+  `--force-with-lease=opentide/visibility-sync:<tip it read>`, with an empty value when there is no branch. A forge may
+  delete the branch after a merge.
+
+  | The branch | The job |
+  |------------|---------|
+  | does not exist, or belongs to no open pull request | pushes |
+  | is at the commit of the marker | pushes |
+  | holds later commits that leave the job's files as they were, such as a merge of the default branch | pushes |
+  | holds a later change to the job's files | leaves it, and says so in the issue and the summary |
+
+- When a person closed the pull request without merging it, the job reads the commit of its marker. It MUST NOT
+  open another one while every line it would change was already in that commit. When the commit cannot be
+  read any more, it compares the digest.
+- The text of the pull request and of the issue MUST fit the forge (65,536 characters on GitHub). It lists the most
+  severe first and says how many it left out. The full list is in the job's report.
+- Two runs of the job MUST NOT overlap.
 - On GitHub, a pull request opened with the job's own token starts no checks. With `--app-token` the job
   uses the App's token, which then also needs `pull-requests: write`. Without it, the body MUST say that checks
   start only once a person closes and reopens the pull request.
@@ -367,8 +407,8 @@ every tenant is in scope. `opentide sync <platform> --datasets` takes it too.
 
 | Exit | `status` | Code | When |
 |-----:|----------|------|------|
-| `0` | `passed` | | No finding, every tenant in scope answered, and something could be judged or was `cannot_say` |
-| `0` | `skipped` | | Nothing could be checked |
+| `0` | `passed` | | No finding, every tenant in scope answered, and something could be judged |
+| `0` | `skipped` | | Nothing could be judged, also when every answer is `cannot_say` |
 | `1` | `issues` | `visibility_found` | At least one finding, also when something else could not be read |
 | `1` | `failed` | `visibility_incomplete` | No finding, but a tenant or dataset could not be read |
 | `1` | `failed` | `visibility_propose_invalid` | `--propose` wrote nothing, because the result had a new error |
@@ -381,7 +421,8 @@ every tenant is in scope. `opentide sync <platform> --datasets` takes it too.
   "command": "visibility",
   "status": "issues",
   "failure": { "code": "visibility_found" },
-  "summary": { "healthy": 112, "findings": 1, "new": 0, "cannot_say": 9, "not_checked": 1 },
+  "summary": { "healthy": 112, "findings": 1, "less": 2, "new": 0, "cannot_say": 9, "not_checked": 1,
+    "rules": { "judged": 61, "partly": 12, "not_judged": 4 } },
   "results": [
     {
       "result": "silent",
@@ -395,6 +436,7 @@ every tenant is in scope. `opentide sync <platform> --datasets` takes it too.
       "expected": { "quiet": "PT2H", "source": "snapshot" },
       "observed": null,
       "machines": null,
+      "records": null,
       "blind": [
         { "kind": "rule", "id": "8c0c4a0e-6f0e-4a39-9d6e-0f3a1d1b7c55", "severity": "High", "whole_row": false }
       ],
@@ -404,13 +446,15 @@ every tenant is in scope. `opentide sync <platform> --datasets` takes it too.
 }
 ```
 
-- `results` holds everything that is not `healthy`; `summary` counts all of it.
-- `check` is `pause`, `machines`, `filled`, `type` or `delay`, and `null` for `new`. One thing can be healthy in
+- `results` holds everything that is not `healthy`; `summary` counts all of it. `rules` counts the rules in scope:
+  `judged` when the pause of every dataset and kind they read was, `not_judged` when none was. The report opens
+  with these numbers, so that a pass that judged little shows.
+- `check` is `pause`, `volume`, `machines`, `filled`, `type` or `delay`, and `null` for `new`. One thing can be healthy in
   one check and unanswered in another.
 - `since` is the time of the last record, or `null` when none was found or the dataset does not exist.
 - `source` is `written` (the visibility files), `snapshot`, `standard`, `shipped` or `measured` (learned in this run).
 - `observed` holds `type`, `filled` or `delay`, for the check of that name.
-- `machines` is `{"steady": 40, "stopped": 12}` for that check. Names stand only in the Markdown report.
+- `machines` and `records` are `{"usual": 40, "now": 28}` for the checks `machines` and `volume`.
 - `not_checked` has a `reason`: `no_event_search`, `no_arrival_time`, `no_machine_column`,
   `test_machines_mixed_in`, `language_not_lowered`, `query_not_lowered`, `whole_row`, `costs_extra`, `not_reached` or
   `refused`. The last two make the run `visibility_incomplete`.
@@ -421,35 +465,41 @@ A platform without an event search is `not_checked` and does not change the exit
 either. `--rule` limits the check to what one rule reads. The MCP server offers the same check.
 
 `opentide sync <platform> --datasets` uses the exit codes of `opentide sync sysdig`, with
-`<platform>_sync_failed`, and `datasets_snapshot_drift` for `--check`. Neither of these lists in a tenant's row changes them:
+`<platform>_sync_failed`, and `datasets_snapshot_drift` for `--check`. None of these lists in a tenant's row changes them:
 
 | Key | Content |
 |-----|---------|
 | `kept` | `{dataset, kind, column, why}`, with `why` one of `lost`, `type_changed`, `open_finding`, `not_read` |
-| `left_out` | `{dataset, why}`, with `why` one of `name_has_separator`, `too_many_kinds` |
+| `left_out` | `{dataset, why}`, with `why` `name_has_separator` |
+| `loosened` | `{dataset, kind, from, to}`, for a usual pause that grew to a day or more and at least doubled |
 
 | Platform | Checked | Arrival time |
 |----------|---------|--------------|
-| `elastic` | all results; tried on a live server | `event.ingested`, if the pipeline sets it |
+| `elastic` | all; tried on a live server | `event.ingested`, if the pipeline sets it |
 | `sentinel`, `microsoft_defender` | all | `ingestion_time()` |
-| `splunk` | all; columns from a sample | `_indextime` |
+| `splunk` | all; columns from a sample; tried on a live server | `_indextime` |
 | `crowdstrike` | all | `@ingesttimestamp` |
 | `google_secops` | all | `ingested_timestamp` |
 | `sentinel_one` | all; columns from a sample | `sca:ingestTime` |
 | `exabeam` | all | `ingest_time` |
 | `carbon_black_cloud` | all | `backend_timestamp` |
-| `datadog`, `graylog`, `harfanglab` | all except `late` | no documented field found |
+| `graylog` | all; a change between text and number does not show, because it stores both as text; the delay from a sample, because a search cannot subtract two times; tried on a live server | `gl2_receive_timestamp` |
+| `datadog`, `harfanglab` | all except `late` | no documented field found |
 | `sysdig`, `bitdefender` | `not_checked` | no event search |
 
-Only Elastic was tried, and that before the last review added the machine limit and the usual share. The
-rest comes from the vendors' documentation and opentide's catalogues. A platform's row becomes normative in
+Elasticsearch 9.2, Splunk and Graylog 7.2 were tried with these rules, the same invented log and the same faults.
+They gave the same answers, except for that change of type. A month was loaded in seconds, so the time of arrival
+was a field of our own and not the server's. The rest comes from the vendors' documentation and
+opentide's catalogues. A platform's row becomes normative in
 its platform spec, after a test against the platform or, where no tenant is available, its public
 documentation, and the spec says which.
 
 - Where arrival time is not available, `late` MUST be `not_checked`, never `healthy`.
-- A run reads one day. For what the rules read and that day does not hold, it MUST then ask for the newest
-  record, reaching back one hour further than the limit of section 4. No record there is `silent`, with
-  `since: null`.
+- A run reads one day, and for the usual day the numbers of records and machines of the same 24 hours in the four
+  weeks before. For what the rules read and the last day does not hold, it MUST then ask for the newest record,
+  reaching back 30 days or as far as the platform keeps data. So `since` stays known while a silence lasts.
+- Loading old data again gives a whole history the same time of arrival. For the next 7 days the check
+  then answers `cannot_say`.
 - For the usual pause, a platform MAY return only the first and the last record of each clock hour, with the
   number of all records. That gives the same answer ([section 9](#9-what-has-to-be-proved)).
 - A dataset whose searches are billed one by one, such as Sentinel's Basic and Auxiliary tables, MUST be
@@ -469,9 +519,9 @@ in any of them looks right, which is the kind of failure this RFC is about.
 | | Function | Guarantee |
 |-|----------|-----------|
 | P1 | `usual_pause` | The usual pause is the smallest step that covers every pause that counts, and only the one past fault of section 4 does not count. A kind that is too rare has none |
-| P2 | `judge`, `silence` | A rare kind is never `silent`. A silent kind has paused for more than twice as long as any pause that was learned from. A kind that is not rare is always `silent` after 14 days |
-| P3 | `emptied`, `machines`, `delayed` | The limits of section 4 are compared exactly, for any counts, and too little data is "cannot say", never healthy |
-| P4 | `merge` | The new snapshot is the tenant's, except for what a rule reads and the tenant lost or changed, what an open finding holds, and what was not read. Everything kept is reported, and nothing else |
+| P2 | `judge`, `silence`, `counts_until` | A rare kind is never `silent`. A silent kind has paused for more than twice as long as any pause that was learned from. A kind that is not rare is always `silent` after 14 days. A record that is no later than the written delay, or a day, is never missed by a silence |
+| P3 | `usual_day`, `volume`, `machines`, `emptied`, `delayed` | The limits of section 4 are compared exactly, for any counts, and too little data is "cannot say", never healthy. The usual day leaves out one week, and every other had at least as much. `volume` never gives a finding |
+| P4 | `settle`, `merge` | The new snapshot is the tenant's, except for what a rule reads and the tenant lost or changed, and what was not read. Everything kept is reported, and nothing else. A night that learns nothing changes no learned value, so a value stays in the open pull request until it is merged or replaced. A silence never removes the usual pause it is judged by |
 | P5 | `route` | The job commits only snapshot files. With `pull-request` or `commit`, each change goes to exactly one place. With `off`, none goes anywhere |
 | P6 | `results`, `outcome`, `new` | Each question gets the one result that its answer gives. What a silent dataset covers is left out only while that dataset is itself a finding. The run ends as section 8 says |
 | P7 | `decides_by_kind` | A column or kind that `decides_by_kind` leaves out cannot change whether, when or on how many rows the rule alerts |
@@ -518,37 +568,72 @@ proof fn thinning_is_safe(t: Seq<u64>, i: int, n: u64, old: Option<u64>)
     requires sorted(t), 0 < i < t.len() - 1, t[i + 1] - t[i - 1] <= HOUR, old is Some ==> is_step(old->0),
     ensures usual(t.remove(i), n, old) == usual(t, n, old), t.remove(i).last() == t.last();
 
-/// P2. The one definition for `judge`, `silence` and `results`. last: None for no record since `from`.
-pub open spec fn judged(quiet: Option<u64>, last: Option<u64>, now: int) -> Verdict {
-    match quiet {
-        None => Verdict::CannotSay,
-        Some(q) => if last is None || now - last->0 > limit(q) { Verdict::Silent } else { Verdict::Healthy },
+/// P2. The one definition for `judge`, `silence` and `results`. from: the start of what the platform holds and the
+/// run read. last: None for no record since then.
+pub open spec fn judged(quiet: Option<u64>, last: Option<u64>, from: int, now: int) -> Verdict {
+    match (quiet, last) {
+        (None, _) => Verdict::CannotSay,
+        (Some(q), Some(x)) => if now - x > limit(q) { Verdict::Silent } else { Verdict::Healthy },
+        (Some(q), None) => if now - from > limit(q) { Verdict::Silent } else { Verdict::CannotSay },
     }
 }
-/// from: the start of what was read.
-pub open spec fn far_enough(quiet: Option<u64>, from: u64, now: u64) -> bool {
-    quiet is Some ==> is_step(quiet->0) && now - from > limit(quiet->0)
-}
 fn judge(quiet: Option<u64>, last: Option<u64>, from: u64, now: u64) -> (r: Verdict)
-    requires far_enough(quiet, from, now),
-    ensures r == judged(quiet, last, now as int);
+    requires quiet is Some ==> is_step(quiet->0), from <= now,
+    ensures r == judged(quiet, last, from as int, now as int);
+
+/// The `now` of every check. arrival: the platform gives a time of arrival.
+pub open spec fn until(now: int, arrival: bool, declared: Option<u64>) -> int {
+    if arrival { now } else if declared is Some { now - declared->0 } else { now - DAY }
+}
+fn counts_until(now: u64, arrival: bool, declared: Option<u64>) -> (r: u64)
+    requires now >= DAY, declared is Some ==> declared->0 <= now,
+    ensures r == until(now as int, arrival, declared);
+/// A record still on its way is no silence.
+proof fn a_late_record_is_no_silence(q: u64, made: u64, lag: u64, from: int, now: u64, declared: Option<u64>)
+    requires is_step(q), lag <= (if declared is Some { declared->0 } else { DAY }), made + lag > now,
+    ensures judged(Some(q), Some(made), from, until(now as int, false, declared)) == Verdict::Healthy;
 
 /// Without a snapshot: learned and judged in one run.
 fn silence(t: &Vec<u64>, n: u64, now: u64) -> (r: Verdict)
     requires sorted(t@), t.len() > 0,
     ensures r == match usual(t@, n, None) {
         None => Verdict::CannotSay,
-        Some(q) => judged(Some(q as u64), Some(t@.last()), now as int),
+        Some(q) => judged(Some(q as u64), Some(t@.last()), 0, now as int),
     };
 
 /// P3. share: the snapshot's `filled`. is: records of the last day with the column filled, of is_all.
 pub open spec fn emptied_spec(share: Option<u8>, is: int, is_all: int) -> Fault {
-    if share is None || is_all < 20 { Fault::CannotSay }
-    else if 400 * is < share->0 * is_all { Fault::Yes } else { Fault::No }
+    if share is None || is_all < 40 { Fault::CannotSay }
+    else if 400 * is < share->0 * is_all { Fault::Yes }
+    else if share->0 >= 60 && 200 * is < share->0 * is_all { Fault::Less }
+    else { Fault::No }
 }
-pub open spec fn machines_spec(steady: int, stopped: int) -> Fault {
-    if steady < 8 { Fault::CannotSay } else if 4 * stopped >= steady { Fault::Yes } else { Fault::No }
+/// The two lowest of the same 24 hours in the weeks before.
+pub open spec fn low2(w: Seq<u64>) -> (int, int) decreases w.len() {
+    if w.len() == 0 { (u64::MAX as int, u64::MAX as int) } else {
+        let (a, b) = low2(w.drop_last());
+        let x = w.last() as int;
+        if x < a { (x, a) } else if x < b { (a, x) } else { (a, b) }
+    }
 }
+/// w: one number for each of the four weeks that the platform still holds.
+pub open spec fn usual_day_spec(w: Seq<u64>) -> Option<int> {
+    if w.len() < 3 { None } else { Some(low2(w).1) }
+}
+pub open spec fn machines_spec(usual: Option<u64>, is: int) -> Fault {
+    if usual is None || usual->0 < 8 { Fault::CannotSay }
+    else if 4 * is <= 3 * usual->0 { Fault::Yes } else { Fault::No }
+}
+pub open spec fn volume_spec(usual: Option<u64>, is: int) -> Fault {
+    if usual is None || usual->0 < 50 { Fault::CannotSay }
+    else if 10 * is < usual->0 { Fault::Less } else { Fault::No }
+}
+/// What `low2` means: one week is left out, and every other had at least as much.
+proof fn low2_is(w: Seq<u64>)
+    requires w.len() >= 2,
+    ensures exists|i: int, j: int| 0 <= i < w.len() && 0 <= j < w.len() && i != j
+        && #[trigger] w[i] == low2(w).0 && #[trigger] w[j] == low2(w).1
+        && forall|k: int| 0 <= k < w.len() && k != i ==> #[trigger] w[k] >= w[j];
 pub open spec fn delayed_spec(p95: int, declared: Option<u64>, usual: Option<u64>) -> Fault {
     match (declared, usual) {
         (Some(d), _) => if p95 > d { Fault::Yes } else { Fault::No },
@@ -559,18 +644,51 @@ pub open spec fn delayed_spec(p95: int, declared: Option<u64>, usual: Option<u64
 fn emptied(share: Option<u8>, is: u64, is_all: u64) -> (r: Fault)
     requires share is Some ==> 20 <= share->0 <= 100, is <= is_all,
     ensures r == emptied_spec(share, is as int, is_all as int);
-fn machines(steady: u64, stopped: u64) -> (r: Fault)
-    requires stopped <= steady,
-    ensures r == machines_spec(steady as int, stopped as int);
+fn usual_day(w: &Vec<u64>) -> (r: Option<u64>)
+    ensures
+        r is None <==> usual_day_spec(w@) is None,
+        r is Some ==> r->0 == usual_day_spec(w@)->0;
+fn machines(usual: Option<u64>, is: u64) -> (r: Fault)
+    ensures r == machines_spec(usual, is as int);
+fn volume(usual: Option<u64>, is: u64) -> (r: Fault)
+    ensures r == volume_spec(usual, is as int), r != Fault::Yes;
 fn delayed(p95: u64, declared: Option<u64>, usual: Option<u64>) -> (r: Fault)
     ensures r == delayed_spec(p95 as int, declared, usual);
 
-/// P4. One entry of the snapshot: o is the committed one, t is what the tenant holds.
+/// P4. quiet: the usual pause. rest: the usual delay or share.
+pub struct Fact { family: Family, quiet: Option<u64>, rest: Option<u64> }
+/// What one run found. learned: this night worked the usual values out.
+pub struct Found { family: Family, learned: bool, quiet: Option<u64>, rest: Option<u64> }
+/// held(o): the values of the entry the run starts from, and None for each without an entry.
+/// silent, faulty: the entry has an open finding on its pause, or on its delay or share.
+pub open spec fn settled(o: Option<Fact>, silent: bool, faulty: bool, f: Found) -> Fact {
+    Fact {
+        family: f.family,
+        quiet: if !f.learned || (silent && f.quiet is None) { held(o).quiet } else { f.quiet },
+        rest: if !f.learned || faulty { held(o).rest } else { f.rest },
+    }
+}
+fn settle(o: Option<Fact>, silent: bool, faulty: bool, f: Found) -> (r: Fact)
+    ensures r == settled(o, silent, faulty, f);
+/// The file a run starts from: the open pull request's, else the committed one.
+pub open spec fn basis<T>(committed: T, pending: Option<T>) -> T {
+    if pending is Some { pending->0 } else { committed }
+}
+proof fn a_learned_value_stays(committed: Fact, pending: Fact, silent: bool, faulty: bool, f: Found)
+    requires !f.learned, f.family == pending.family,
+    ensures settled(Some(basis(committed, Some(pending))), silent, faulty, f) == pending;
+proof fn a_silence_stays(q: u64, o: Fact, last: Option<u64>, from: int, now: int, later: int, f: Found, faulty: bool)
+    requires
+        o.quiet == Some(q), judged(Some(q), last, from, now) == Verdict::Silent, later >= now,
+        !f.learned || f.quiet is None,
+    ensures judged(settled(Some(o), true, faulty, f).quiet, last, from, later) == Verdict::Silent;
+
+/// One entry of the snapshot: o is in the `basis`, t is what the tenant holds, after `settle`.
 /// read: a rule reads it, and no written value settles it. unread: its dataset was not read in this run.
 pub open spec fn next(o: Option<Old>, t: Option<Fact>) -> Option<Fact> {
     match o {
         None => t,
-        Some(o) => if o.open || o.unread || (o.read && (t is None || t->0.family != o.fact.family)) {
+        Some(o) => if o.unread || (o.read && (t is None || t->0.family != o.fact.family)) {
             Some(o.fact)
         } else { t },
     }
@@ -591,26 +709,29 @@ fn route(mode: Mode, changes: &Vec<Change>) -> (r: (Vec<Change>, Vec<Change>))
             mode == Mode::PullRequest || (mode == Mode::Commit && c is Written));
 
 /// P6. One question is one thing and one check. kind, column None: the whole dataset.
-pub enum Check { Pause, Machines, Filled, Type, Delay }
+pub enum Check { Pause, Volume, Machines, Filled, Type, Delay }
 pub struct Ask { tenant: Name, dataset: Name, kind: Option<Name>, column: Option<Name>, check: Check }
 pub enum Answer {
     Unread,      // `not_reached` or `refused`
     Skipped,     // any other reason of `not_checked`
     Gone,        // the platform says that the dataset or column does not exist
     Pause { quiet: Option<u64>, last: Option<u64>, from: u64, now: u64 },
-    Machines { steady: u64, stopped: u64 },
+    Volume { usual: Option<u64>, is: u64 },
+    Machines { usual: Option<u64>, is: u64 },
     Filled { share: Option<u8>, is: u64, is_all: u64 },
     Type { was: Family, is: Family },
     Delay { p95: u64, declared: Option<u64>, usual: Option<u64> },
 }
-pub enum Is { Healthy, Finding, CannotSay, Skipped, Unread, Covered }
+pub enum Is { Healthy, Note, Finding, CannotSay, Skipped, Unread, Covered }
 
-/// of_fault: No is Healthy, Yes is Finding, CannotSay is CannotSay. of_verdict: the same, Silent is Finding.
+/// of_fault: No is Healthy, Less is Note, Yes is Finding, CannotSay is CannotSay. of_verdict: the same, Silent is Finding.
 pub open spec fn says(c: Check, a: Answer) -> Is {
     match (c, a) {
         (_, Answer::Skipped) => Is::Skipped,
-        (Check::Pause, Answer::Pause { quiet, last, from, now }) => of_verdict(judged(quiet, last, now as int)),
-        (Check::Machines, Answer::Machines { steady, stopped }) => of_fault(machines_spec(steady as int, stopped as int)),
+        (Check::Pause, Answer::Pause { quiet, last, from, now }) => 
+            of_verdict(judged(quiet, last, from as int, now as int)),
+        (Check::Volume, Answer::Volume { usual, is }) => of_fault(volume_spec(usual, is as int)),
+        (Check::Machines, Answer::Machines { usual, is }) => of_fault(machines_spec(usual, is as int)),
         (Check::Filled, Answer::Filled { share, is, is_all }) => of_fault(emptied_spec(share, is as int, is_all as int)),
         (Check::Pause, Answer::Gone) | (Check::Filled, Answer::Gone) => Is::Finding,
         (Check::Type, Answer::Type { was, is }) => if was == is { Is::Healthy } else { Is::Finding },
@@ -618,14 +739,18 @@ pub open spec fn says(c: Check, a: Answer) -> Is {
         _ => Is::Unread,      // an answer to another check is no answer
     }
 }
-pub open spec fn whole(a: Ask) -> bool { a.kind is None && a.column is None && a.check == Check::Pause }
-/// Question i is about a dataset that is itself silent.
+/// p asks whether a whole dataset or kind is silent, and a is another question about it or a part of it.
+pub open spec fn covers(p: Ask, a: Ask) -> bool {
+    p.check == Check::Pause && p.column is None && p.tenant == a.tenant && p.dataset == a.dataset
+        && (p.kind is None || p.kind == a.kind)
+        && !(a.check == Check::Pause && a.column is None && a.kind == p.kind)
+}
+/// Question i is about a dataset or kind that is itself silent.
 pub open spec fn under_silent(asked: Seq<Ask>, answers: Seq<Answer>, i: int) -> bool {
-    !whole(asked[i]) && exists|j: int| 0 <= j < asked.len() && whole(#[trigger] asked[j])
-        && asked[j].tenant == asked[i].tenant && asked[j].dataset == asked[i].dataset
+    exists|j: int| 0 <= j < asked.len() && covers(#[trigger] asked[j], asked[i])
         && says(asked[j].check, answers[j]) == Is::Finding
 }
-/// sane: what `judge`, `emptied` and `machines` require of their numbers.
+/// sane: what `judge` and `emptied` require of their numbers.
 fn results(asked: &Vec<Ask>, answers: &Vec<Answer>) -> (r: Vec<Is>)
     requires asked.len() == answers.len(), forall|i: int| 0 <= i < answers.len() ==> sane(#[trigger] answers@[i]),
     ensures
@@ -636,7 +761,7 @@ fn results(asked: &Vec<Ask>, answers: &Vec<Answer>) -> (r: Vec<Is>)
 pub open spec fn outcome_of(rs: Seq<Is>) -> Outcome {
     if rs.contains(Is::Finding) { Outcome::Found }                 // exit 1, visibility_found
     else if rs.contains(Is::Unread) { Outcome::Incomplete }        // exit 1, visibility_incomplete
-    else if rs.contains(Is::Healthy) || rs.contains(Is::CannotSay) { Outcome::Passed }
+    else if rs.contains(Is::Healthy) || rs.contains(Is::Note) { Outcome::Passed }
     else { Outcome::Skipped }
 }
 fn outcome(rs: &Vec<Is>) -> (r: Outcome)
@@ -702,17 +827,18 @@ fn decides_by_kind(m: &Module) -> (r: Option<Vec<Part>>)
 - Where `decides_by_kind` gives `None`, the rule is `not_checked`.
 
 **What was tried.** Every contract above except P7 was written in Verus on simplified types, with a function
-that meets it, and verifies: 65 items, no errors, on the release opentide pins. Two lemmas on folding
+that meets it, and verifies: 78 items, no errors, on the release opentide pins. Two lemmas on folding
 are among them: what is left out of a report always has a finding of its own dataset in it, and that finding
-names the same rules. Twenty-one planted mistakes were all refused, among them learning an outage as normal,
-dropping a dataset that was not read, a `results` that skips everything, and committing a written file. P7
+names the same rules. Thirty-one planted mistakes were all refused, among them learning an outage as normal,
+dropping a dataset that was not read, a night that wipes what Monday learned, a `results` that skips everything, and
+committing a written file. P7
 was tried only on a language with nothing but filters, in an earlier form.
 
 **What is not proved, and how it is held:**
 
 | What | Held by |
 |------|---------|
-| The generated job commits exactly the list `route` gives it | End-to-end tests that run the job against a Git repository, in all three modes, with a refused push, a branch that moved, a commit by somebody else and a closed pull request |
+| The generated job commits exactly the list `route` gives it | End-to-end tests that run the job against a Git repository, in all three modes, with a refused push, a branch that moved, a branch deleted after a merge, a merge of the default branch into it, a commit by somebody else and a closed pull request |
 | Nothing else in the workspace changes | A test that compares every file before and after a run with findings, on workspaces with and without a Splunk or Sysdig snapshot |
 | `--propose` leaves the other lines alone | The splice that `opentide-spec` already proves, and tests |
 | `decides_by_kind` answers often enough. A contract cannot stop it from always giving `None` | A count over the public rules, per language, that may only rise |
@@ -750,6 +876,8 @@ Each step can ship on its own.
 - Most kinds of records are too rare to judge.
 - A kind that comes rarely, but often enough to judge, can be silent for days before it is reported.
 - The first long holiday can look like a fault in logs that people cause.
+- A log that follows office hours is `silent` only after about six days. `less` shows it sooner.
+- A rule can go blind while its log is `healthy`, when the values in a column change their format.
 - With `pull-request`, `datasets.json` is out of date until somebody merges. With `commit`, a bot can push
   to the default branch.
 
@@ -760,7 +888,8 @@ Each step can ship on its own.
 - **Extend `opentide drift`.** There the repository is right, here the platform is. One command with two
   meanings of "wrong" would confuse both.
 - **`opentide health`.** Too close to `opentide doctor`, which checks opentide's own setup.
-- **Alerts on volume.** A busy day is not a fault, and platforms chart volume already.
+- **Findings on volume.** Compared with the same weekday, they were wrong too often on real archives (section 4),
+  so a large drop is only a note. More records than usual are not a fault.
 - **A limit that people write for each log.** They would have to know how often each event comes.
 - **Check every table and column.** Most are read by no rule, and the findings that matter would be lost.
 - **A list of muted findings.** Setting the kind to `false` says the same thing to the rules and the editor.
@@ -770,12 +899,17 @@ Each step can ship on its own.
 1. **Limits.** The numbers of section 4 have not met a security platform's logs. Position: keep them out of
    the configuration until real tenants show that one set does not fit all.
 2. **Holidays.** Position: accept the false finding. 30 days of history cannot contain a yearly holiday.
-3. **Machines.** Whether a quarter, 8 machines and 14 days are right. Position: start with them, and measure on
-   the first real tenants.
+3. **Machines.** Whether a quarter and 8 machines are right, and how a team names machines that matter by themselves:
+   all 10 domain controllers can stop among 1,000 machines without a finding. Position: start with the numbers, and
+   add a list to the visibility files when a team asks for it.
 4. **Columns that are only shown.** A lost column that fills an entity makes an alert harder to work with.
    Position: do not report it alone at first, and ask teams once the check runs.
 5. **Several production tenants.** Whether a dataset missing in one of them is a finding. Position: yes,
    for the tenants the dataset names.
+
+6. **Values that change their format.** When `0x17` becomes `RC4`, a rule that compares the column finds nothing. The
+   shape of the values, such as digit, letter, digit, would show it. Position: not in this RFC, because it was tried
+   only on one invented column. `healthy` says that it does not cover this.
 
 ## References
 
