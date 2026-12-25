@@ -52,7 +52,7 @@ reports, how it finds it, and at which level.
 | 4-03 | Incorrect expression | `query_never_matches`, `one_event_needs_two_programs` | error |
 | 4-04 | Field mismapping and semantics | `kql_unknown_column`, `sigma_unknown_field`, both in opentide today | warning |
 
-A companion page shows every class with its MIR and 108 examples: [Evasion lints for detection
+A companion page shows every class with its MIR and 104 examples: [Evasion lints for detection
 rules](https://claude.ai/artifact/JBzEcf14cbZGPpPmspH5MJ).
 
 ## Motivation
