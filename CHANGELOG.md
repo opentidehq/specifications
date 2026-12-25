@@ -4,6 +4,7 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 
 ## mir 1.0
 
+- **Breaking** for a module written by hand: the [`empty`](specs/mir.md#nothing-to-read) of an aggregate is a number, a text or a boolean on `sum`, `avg`, `min` and `max`, `"list"` or `"missing"` on `list` and `set`, and refused on every other aggregate. An open value there was read as a constant object, and a sum of nothing gave that object. A `map` above the node says it, and the text says how ([opentidehq/opentide#4928](https://github.com/opentidehq/opentide/issues/4928)). opentide writes no such module, so nobody who writes queries has to act.
 - Erratum: the box that stands for a [regular expression that is not read](specs/mir.md#regular-expressions) is named for its part (`regex`, `capture` or `replace`) and has the part's options as named arguments, so that parts which differ in one are different boxes ([opentidehq/opentide#5372](https://github.com/opentidehq/opentide/issues/5372)). Nobody has to act.
 - Erratum, where the text was silent: `from` and `to` of an alert level's `active` are times of day, `HH:MM` from `00:00` to `23:59`, and the schema refuses any other text ([opentidehq/opentide#5066](https://github.com/opentidehq/opentide/issues/5066)). No lowering writes another one, so nobody has to act.
 

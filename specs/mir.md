@@ -97,7 +97,7 @@ Only the limits the profile names are written. A limit no node can state (memory
 
 ### Open values
 
-`{"open": [a, b], "id": "…", "reason": "…"}` stands for one of its candidates, where the query, its context and the vendor's documentation do not say which. It MAY stand wherever a term, a predicate, a limit, an order or an option does; it MUST NOT stand for a node, a name or an `op`. The order of the candidates says nothing about which is likelier. Where a vendor's documentation and its source code or its engine disagree, the value is open until it is measured.
+`{"open": [a, b], "id": "…", "reason": "…"}` stands for one of its candidates, where the query, its context and the vendor's documentation do not say which. It MAY stand wherever a term, a predicate, a limit, an order or an option does; it MUST NOT stand for a node, a name, an `op` or the [`empty`](#nothing-to-read) of an aggregate. The order of the candidates says nothing about which is likelier. Where a vendor's documentation and its source code or its engine disagree, the value is open until it is measured.
 
 Open values with the same `id` share one answer: if one is its second candidate, all are, so their lists have the same length. `"open": "any"` has no known candidates, and every value the key takes is one. When the vendor shows a value only as an example, that is `any` with the value under `example`: an evaluator MAY run with it when it says so, and it proves nothing about the rest.
 
@@ -404,13 +404,19 @@ The output row has each step's columns as `name.column`, lists in order when `ti
 |---|---|---|
 | `count` | how many rows; with `of`, how many values | 0 |
 | `distinct` | how many different values. A count of events is `distinct` of `$id` | 0 |
-| `sum`, `avg`, `min`, `max` | as named | `empty`: `"missing"` (default), or a constant. They add exactly and round once, so the order of the rows changes nothing. A sum of times is `missing` |
+| `sum`, `avg`, `min`, `max` | as named | `empty`: `"missing"` (default), or [a plain value](#nothing-to-read). They add exactly and round once, so the order of the rows changes nothing. A sum of times is `missing` |
 | `stdev`, `variance` | `over`: `sample` or `population`; `one`: what a sample of one value gives, `"missing"` (default) or 0 | `missing` |
 | `percentile` | `p`, and `method`: `nearest`, `linear` | `missing` |
 | `first`, `last` | `of` at the first or last row in `order`. Aggregates of one node with the same `order` and `where` read the same row | `missing` |
 | `any` | a value the engine picks | `missing` |
 | `list`, `set` | the values, all or without repeats; `max` **L**; `order`, in which `{"element": "value"}` is the value itself; with no `order`, an empty one, or a tie, the engine picks. In a `set` the first of the values that are the same [key](#keys-order-and-frames) stays, where it stands | `empty`: `"list"` (default) or `"missing"` |
 | `row_number`, `rank`, `lag`, `lead` | in a `window` only, in its `order`; `lag` and `lead` with `offset` | `missing` |
+
+##### Nothing to read
+
+`empty` is what an aggregate gives with no value to read: a number, a text, a boolean or the word `"missing"` on `sum`, `avg`, `min` and `max`, and `"list"` or `"missing"` on `list` and `set`. No other aggregate has it. It is a plain value, not a term or an option: a list, an object or a `null` there is refused, so an [open value](#open-values) is never read as a constant.
+
+Where a profile leaves open what an aggregate of nothing gives, a `map` above the node puts the open value in its place. The node has to say that it read nothing. A `sum` or an `avg` says it with a text, `"empty": "nothing"`, which neither gives otherwise. For any other aggregate it is a `count` of 0 with the same `of`, `where` and `elements`; that count does not serve a `sum`, which skips values that are no numbers and counts none of them. That the result is `missing` says nothing: so is a sum that does not fit, and every aggregate of a `window` for a row that `missing_key: alone` keeps out.
 
 An aggregate the engine estimates has `"estimate"`, what its vendor says of it: `{"exact_up_to": n}`, `{"close_up_to": n}` when it is close up to n and nothing says how close, `{"rank_within": percent}`, `{"side": "low"}` or `"high"` when it can only be too low, or too high, `{"typical": percent}` for an error that is usual and not guaranteed, or `{}`. The value is any that a guarantee allows, and any at all without one. An evaluator gives the exact value, and says that it is an estimate.
 
@@ -893,3 +899,4 @@ Every fixture of [fixtures/mir/valid/](../fixtures/mir/valid/) is a module, a tr
 | 1.0 | 2026-12-25 | Errata, where the text named six dialects and defined none: [regular expressions](#regular-expressions) says which patterns are read, what each matches, and what the next match is, as measured on the six engines; what is not read is a box, and `evaluate` refuses it by name. An empty match of a module's tokenizer is no word. The reference evaluator used Python's `re` for every dialect ([opentidehq/opentide#5234](https://github.com/opentidehq/opentide/issues/5234)). |
 | 1.0 | 2026-12-25 | Erratum, where the text was silent: the box that stands for a pattern that is [not read](#regular-expressions) is named for its part and has the part's options as arguments ([opentidehq/opentide#5372](https://github.com/opentidehq/opentide/issues/5372)). |
 | 1.0 | 2026-12-25 | Erratum, where the text was silent: `from` and `to` of [the hours](#the-alert-level) a rule alerts in are times of day, `HH:MM`. The schema took any text, and nothing said what another one means ([opentidehq/opentide#5066](https://github.com/opentidehq/opentide/issues/5066)). |
+| 1.0 | 2026-12-25 | Erratum: the [`empty`](#nothing-to-read) of an aggregate is a number, a text or a boolean, and stands only on the aggregates whose row names it. An open value there was read as a constant object, so a sum of nothing gave that object ([opentidehq/opentide#4928](https://github.com/opentidehq/opentide/issues/4928)). |
