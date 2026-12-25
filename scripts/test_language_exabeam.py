@@ -259,6 +259,21 @@ class SemanticsTests(unittest.TestCase):
             with self.subTest(query=query):
                 self.assertEqual(analyze(query, "rule").codes, codes)
 
+    def test_a_datetime_is_a_real_one(self) -> None:
+        real = [
+            "2024-02-29T00:00:00Z", "2000-02-29T23:59:59.999", "2024-12-31T00:00:00+23:59", "2024-04-30T00:00:00-08:00",
+        ]
+        unreal = [
+            "2024-00-01T00:00:00Z", "2024-13-01T00:00:00Z", "2024-01-00T00:00:00Z", "2024-01-32T00:00:00Z",
+            "2024-04-31T00:00:00Z", "2023-02-29T00:00:00Z", "1900-02-29T00:00:00Z", "2024-02-30T00:00:00Z",
+            "2024-01-01T24:00:00Z", "2024-01-01T00:60:00Z", "2024-01-01T00:00:60Z", "2024-01-01T00:00:00+24:00",
+            "2024-01-01T00:00:00-00:60",
+        ]
+        for text, codes in [(t, []) for t in real] + [(t, ["exabeam_range"]) for t in unreal]:
+            for query in (f"time:[{text} TO *]", f"time:[* TO {text}]"):
+                with self.subTest(query=query):
+                    self.assertEqual(analyze(query, "rule").codes, codes)
+
     def test_operator_words_are_never_operands(self) -> None:
         for query in ('AND x:"a"', 'OR x:"a"', 'x:"a" AND AND y:"b"', 'x:"a" AND OR y:"b"', 'NOT AND x:"a"', 'x:"a" IN', "TO", 'x:"a" and'):
             with self.subTest(query=query):
