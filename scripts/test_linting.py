@@ -17,6 +17,7 @@ FIXTURES = ROOT / "fixtures" / "linting"
 SPEC = (ROOT / "specs" / "linting.md").read_text(encoding="utf-8")
 RFC = (ROOT / "rfcs" / "0048-linting.md").read_text(encoding="utf-8")
 PAGES = ref.PAGES
+PLATFORMS = {re.sub(r"-\d+\.\d+$", "", path.stem).replace("-", "_") for path in (ROOT / "specs" / "platforms").glob("*-*.md")}
 LANGUAGES = {"kql", "spl", "esql", "eql", "kuery", "sigma", "yaml", "toml"}
 
 
@@ -56,6 +57,9 @@ class Catalogue(unittest.TestCase):
             with self.subTest(code):
                 self.assertEqual(page["code"], code)
                 self.assertEqual({"title", "why", "how", "fix", "ignore", "finds", "accepts"} - set(page), set())
+                if "platforms" in page:
+                    self.assertTrue(page["platforms"])
+                    self.assertLessEqual(set(page["platforms"]), PLATFORMS)
                 for example in page["finds"] + page["accepts"]:
                     self.assertIn(example["language"], LANGUAGES)
                     self.assertTrue(example["text"].strip() and example["note"])

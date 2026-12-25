@@ -2,6 +2,11 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## linting 1.7
+
+- A lint's page has an optional key `platforms`, the ids it can report on. The site's list of lints filters by platform, and nothing said where a page's platforms come from. A page without the key is for every platform ([opentide#5139](https://github.com/opentidehq/opentide/issues/5139)).
+- `help` of a finding in `lint --json` holds the address of the lint's page after what to do, instead of the address alone: a finding such as `filename_mismatch` already says there what to do. Nobody has to act.
+
 ## platform-graylog 1.12
 
 - Erratum: the example of a `raw` exclusion, `source_ip:[10.20.0.0 TO 10.20.0.255]`, compares text on Graylog's default mapping: it matches `10.20.0.200` and not `10.20.0.5`. It is now a regular expression. Whoever copied it should write `source_ip:/10\.20\.0\.[0-9]+/`, or `source_ip:"10.20.0.0/24"` where the index set maps the field as `ip`.
