@@ -1,8 +1,8 @@
-"""Reference compiler for the draft Wiz Defend block (specs/platforms/wiz-1.0.md, RFC 0038).
+"""Reference compiler for the draft Wiz Defend block (specs/platforms/wiz-1.0.md, RFC 0038), beta.
 
 It turns a rule fixture and a tenant into the GraphQL requests deploy sends, by the spec's rules, so
-the goldens under fixtures/platforms/wiz/ cannot drift from the text. Nothing here has been sent to a
-Wiz tenant: every request is **Unverified** until the test plan of RFC 0038 has run.
+the goldens under fixtures/platforms/wiz/ cannot drift from the text. Every request has the shape Wiz's
+own Terraform provider sends (wizsec/wiz 1.28.19776); none has been sent to a Wiz tenant.
 """
 
 from __future__ import annotations
@@ -19,95 +19,78 @@ PATH = "/graphql"
 SEVERITY = {"Informational": "INFORMATIONAL", "Low": "LOW", "Medium": "MEDIUM", "High": "HIGH", "Critical": "CRITICAL"}
 SEVERITIES = tuple(SEVERITY.values())
 KINDS = ("event", "runtime")
-# Wiz `CloudEventOrigin`, as the provider 1.28.19776 ships it (79 values).
-ORIGINS = (
-    "WIZ_SENSOR", "WIZ_ADMISSION_CONTROLLER", "WIZ_FILE_INTEGRITY_MONITORING", "AWS_GUARD_DUTY",
-    "AWS_CLOUDTRAIL", "AZURE_DEFENDER_FOR_CLOUD", "AZURE_ACTIVITY_LOGS", "GCP_SECURITY_COMMAND_CENTER",
-    "GCP_AUDIT_LOGS", "WIZ_AGENTLESS_FILE_INTEGRITY_MONITORING", "AZURE_ACTIVE_DIRECTORY", "GOOGLE_WORKSPACE_AUDIT_LOGS",
-    "WIN_SENTINEL_ONE", "WIZ_CODE_ANALYZER", "WIN_SALT", "WIN_NONAME",
-    "WIN_CROWD_STRIKE", "WIN_TRACEABLE", "WIZ_CLI", "WIZ_IDE_EXTENSION",
-    "WIZ_THREAT_DETECTION", "WIZ_KUBERNETES_AUDIT_LOGS_COLLECTOR", "WIZ_CUSTOM_INTEGRATION", "WIN_AKAMAI_GUARDICORE",
-    "OKTA_SYSTEM_LOGS", "WIN_SNOWFLAKE", "WIN_FALCO", "OCI_AUDIT_LOGS",
-    "WIZ_VCS_FETCHER", "AWS_VPC_FLOW_LOGS", "GITHUB_AUDIT_LOGS", "WIN_FIRE_TAIL",
-    "AZURE_STORAGE_ACCOUNT", "AZURE_KEY_VAULT", "AWS_RESOLVER_QUERY_LOGS", "AWS_S3_DATA_EVENTS",
-    "GCP_STORAGE_DATA_ACCESS_LOGS", "AWS_CLOUDTRAIL_NETWORK_ACTIVITY", "WIZ_BROWSER_EXTENSION", "WIN_SALT_SECURITY",
-    "AWS_EKS_AUDIT_LOGS", "GCP_VPC_FLOW_LOGS", "AZURE_VIRTUAL_NETWORK_FLOW_LOGS", "WORKLOAD_LOGS",
-    "WIZ_SENSOR_RUNTIME_EVENTS", "WIZ_AGENTLESS_MALWARE_SCANNING", "AZURE_AKS_AUDIT_LOGS", "WIZ_WORKLOAD_HTTP_LOGS",
-    "WIZ_WORKLOAD_SSH_LOGS", "WIZ_ATTACK_SURFACE_SCANNING", "WIZ_WORKLOAD_VIRTUAL_APPLIANCE_LOGS", "GCP_GKE_AUDIT_LOGS",
-    "WIZ_WORKLOAD_DATABASE_LOGS", "WIZ_WORKLOAD_DNS_LOGS", "WIZ_WORKLOAD_WINDOWS_LOGS", "WIZ_WORKLOAD_CI_CD_LOGS",
-    "WIN_ALMA_SECURITY", "AWS_BEDROCK_INVOCATION", "WIZ_AUDIT_LOGS", "GITLAB_AUDIT_LOGS",
-    "GCP_CLOUD_DNS_LOGS", "GCP_VERTEX_AI_REQUEST_RESPONSE_LOGS", "WIZ_SENSOR_TLS_ACTIVITY", "AZURE_DNS_QUERY_LOGS",
-    "OCI_VCN_FLOW_LOGS", "ANTHROPIC_CLAUDE_COMPLIANCE_API_LOGS", "GITHUB_PUSH_EVENTS", "SALESFORCE_LOGIN_HISTORY",
-    "OFFICE_365_UNIFIED_AUDIT_LOG", "WIZ_SUPPLY_CHAIN_GATEWAY", "SALESFORCE_EVENT_LOG_FILE", "SALESFORCE_SETUP_AUDIT_TRAIL",
-    "DATABRICKS_AUDIT_LOGS", "GOOGLE_WORKSPACE_REPORTS_API_AUDIT_LOGS", "GOOGLE_WORKSPACE_ALERT_CENTER_API", "SLACK_AUDIT_LOGS",
-    "WIZ_WORKLOAD_AI_INVOCATION_LOGS", "ATLASSIAN_AUDIT_LOGS", "MICROSOFT_POWER_PLATFORM_AUDIT_LOGS",
-)
-MARKER = "opentide_uuid"
+CATALOGUE = json.loads((GOLDEN / "catalogue.json").read_text(encoding="utf-8"))
+MARKER = "opentide: "  # the last line of every description deploy writes, then the uuid
 PAGE = 100
 # The stand-in Wiz id of a deployed rule in the update, disable, delete and read goldens.
 SAMPLE_ID = "5f2a9c1e-7b3d-4e8a-9c61-0d4b2e7f8a13"
 
-CREATE = """mutation CreateCloudEventRule($input: CreateCloudEventRuleInput!) {
+CREATE = """mutation createCloudEventRule($input: CreateCloudEventRuleInput!) {
   createCloudEventRule(input: $input) {
     rule {
       id
     }
   }
 }"""
-UPDATE = """mutation UpdateCloudEventRule($input: UpdateCloudEventRuleInput!) {
+UPDATE = """mutation updateCloudEventRule($input: UpdateCloudEventRuleInput!) {
   updateCloudEventRule(input: $input) {
     rule {
       id
     }
   }
 }"""
-DELETE = """mutation DeleteCloudEventRule($input: DeleteCloudEventRuleInput!) {
+DELETE = """mutation deleteCloudEventRule($input: DeleteCloudEventRuleInput!) {
   deleteCloudEventRule(input: $input) {
     _stub
   }
 }"""
-LOOKUP = """query CloudEventRulesByMarker($first: Int, $after: String, $filterBy: CloudEventRuleFilters) {
-  cloudEventRules(first: $first, after: $after, filterBy: $filterBy) {
+LOOKUP = """query CloudEventRulesTable($first: Int, $after: String) {
+  cloudEventRules(first: $first, after: $after) {
     nodes {
       id
       builtin
-      tags {
-        key
-        value
-      }
+      deletedAt
+      description
     }
     pageInfo {
       endCursor
       hasNextPage
     }
-    totalCount
   }
 }"""
+# The provider's own read document (`cloudEventRule(id)`), field for field.
 READ = """query CloudEventRule($id: ID!) {
   cloudEventRule(id: $id) {
     id
     name
     description
     severity
-    enabled
-    builtin
-    deletedAt
-    generateIssues
-    generateFindings
     cloudProviders
     targetEventNames
-    filters
-    tags {
-      key
-      value
-    }
+    opaMatcher
+    generateFindings
+    generateIssues
+    createdAt
+    updatedAt
+    deletedAt
+    builtin
+    enabled
+    version
     project {
       id
     }
+    builtInId
+    sourceType
+    filters
     params {
+      ... on CloudEventRuleParams {
+        targetEventNames
+        cloudProviders
+        opaMatcher
+        filters
+      }
       ... on WorkloadRuntimeRuleParams {
         workloadRuntimeRuleEngineParams {
-          operatingSystem
           actorConditions
           eventConditions
         }
@@ -155,39 +138,33 @@ def severity(rule: dict[str, Any]) -> str:
     return own if own is not None else SEVERITY[rule["response"]["alert_severity"]]
 
 
-def tags(rule: dict[str, Any], tenant: dict[str, Any], preview: bool) -> list[dict[str, str]]:
-    """The marker first, one tag per ATT&CK technique, the strategy on a preview, then the tenant's and the block's tags.
-
-    A block tag replaces a tenant tag of the same key. Every value is a string.
-    """
-    out = [{"key": MARKER, "value": rule["metadata"]["uuid"].lower()}]
-    out += [{"key": "mitre_attack", "value": technique} for technique in rule.get("techniques") or []]
-    if preview:
-        out.append({"key": "opentide_strategy", "value": "preview"})
-    merged = {**(tenant["setup"].get("tags") or {}), **(block(rule).get("tags") or {})}
-    out += [{"key": key, "value": str(value)} for key, value in merged.items()]
-    return out
+def marker(rule: dict[str, Any]) -> str:
+    return MARKER + rule["metadata"]["uuid"].lower()
 
 
-def body(rule: dict[str, Any], tenant: dict[str, Any], preview: bool = False) -> dict[str, Any]:
-    """Every field deploy owns, in the create input's names (the update renames `origin` to `origins`)."""
+def description(rule: dict[str, Any]) -> str:
+    """The rule's description, then a blank line and the marker as the last line."""
+    return rule["description"].strip() + "\n\n" + marker(rule)
+
+
+def body(rule: dict[str, Any], preview: bool = False) -> dict[str, Any]:
+    """Every field deploy owns, in the provider's names and nesting; the same for a create and a patch."""
     b = block(rule)
+    providers = list(b["cloud_providers"])
     out: dict[str, Any] = {
         "name": b.get("name") or rule["name"],
-        "description": rule["description"].strip(),
+        "description": description(rule),
         "severity": severity(rule),
         "enabled": True,
         "generateIssues": False if preview else b.get("issues", True),
         "generateFindings": b.get("findings", True),
-        "cloudProviders": list(b["cloud_providers"]),
-        "tags": tags(rule, tenant, preview),
+        "cloudProviders": providers,
     }
     if b.get("kind", "event") == "event":
-        out["targetEventNames"] = list(b["events"])
-        if b.get("origins"):
-            out["origin"] = list(b["origins"])
+        params: dict[str, Any] = {"cloudProviders": providers, "targetEventNames": list(b["events"])}
         if b.get("filters") is not None:
-            out["filters"] = b["filters"]
+            params["filters"] = b["filters"]
+        out["cloudEventRuleParams"] = params
     else:
         runtime = b["runtime"]
         engine: dict[str, Any] = {"operatingSystem": runtime["os"]}
@@ -205,35 +182,61 @@ def request(operation: str, query: str, variables: dict[str, Any]) -> dict[str, 
 
 
 def create(rule: dict[str, Any], tenant: dict[str, Any], preview: bool = False) -> dict[str, Any]:
-    payload = body(rule, tenant, preview)
+    payload = body(rule, preview)
     project = tenant["setup"].get("project_id")
     if project:
         payload["projectId"] = project
-    return request("CreateCloudEventRule", CREATE, {"input": payload})
+    return request("createCloudEventRule", CREATE, {"input": payload})
 
 
-def update(rule: dict[str, Any], tenant: dict[str, Any], rule_id: str = SAMPLE_ID) -> dict[str, Any]:
-    patch = body(rule, tenant)
-    if "origin" in patch:
-        patch["origins"] = patch.pop("origin")
-    return request("UpdateCloudEventRule", UPDATE, {"input": {"id": rule_id, "patch": patch}})
+def update(rule: dict[str, Any], rule_id: str = SAMPLE_ID) -> dict[str, Any]:
+    return request("updateCloudEventRule", UPDATE, {"input": {"id": rule_id, "patch": body(rule)}})
 
 
 def disable(rule_id: str = SAMPLE_ID) -> dict[str, Any]:
-    return request("UpdateCloudEventRule", UPDATE, {"input": {"id": rule_id, "patch": {"enabled": False}}})
+    return request("updateCloudEventRule", UPDATE, {"input": {"id": rule_id, "patch": {"enabled": False}}})
 
 
 def delete(rule_id: str = SAMPLE_ID) -> dict[str, Any]:
-    return request("DeleteCloudEventRule", DELETE, {"input": {"id": rule_id}})
+    return request("deleteCloudEventRule", DELETE, {"input": {"id": rule_id}})
 
 
-def lookup(rule: dict[str, Any], after: str | None = None) -> dict[str, Any]:
-    marker = {"key": MARKER, "value": rule["metadata"]["uuid"].lower()}
-    return request("CloudEventRulesByMarker", LOOKUP, {"first": PAGE, "after": after, "filterBy": {"tags": {"equals": [marker]}}})
+def lookup(after: str | None = None) -> dict[str, Any]:
+    """One page of the tenant's whole listing. One listing serves every rule of the run without a binding."""
+    return request("CloudEventRulesTable", LOOKUP, {"first": PAGE, "after": after})
 
 
 def read(rule_id: str = SAMPLE_ID) -> dict[str, Any]:
     return request("CloudEventRule", READ, {"id": rule_id})
+
+
+def has_marker(text: str | None, want: str) -> bool:
+    """The last line that is not blank, without trailing white space, is exactly `want` (proof V1)."""
+    lines = [line.rstrip() for line in (text or "").rstrip().split("\n")]
+    return bool(lines) and lines[-1] == want
+
+
+def decide(pages: list[dict[str, Any]], want: str) -> tuple[str, list[str]]:
+    """The staging decision over a listing (proof V2): ("adopt", [id]), ("create", []), ("duplicate", ids), ("failed", [])."""
+    if not pages or pages[-1]["pageInfo"]["hasNextPage"] or not all(p["pageInfo"]["hasNextPage"] for p in pages[:-1]):
+        return ("failed", [])
+    nodes = [n for p in pages for n in p["nodes"]]
+    if len({n["id"] for n in nodes}) != len(nodes):
+        return ("failed", [])
+    hits = [n["id"] for n in nodes if not n["builtin"] and not n.get("deletedAt") and has_marker(n.get("description"), want)]
+    if not hits:
+        return ("create", [])
+    return ("adopt", hits) if len(hits) == 1 else ("duplicate", hits)
+
+
+def exclude(filters: dict[str, Any] | None, entries: list[list[str]]) -> dict[str, Any]:
+    """The rule's filters with each `cidr` entry on `actor.IP` taken out (proof V3).
+
+    An event with no address is kept whatever Wiz answers for a range test on an absent field, because
+    the guard `actor.IP.isSet: false` holds for it.
+    """
+    guards = [{"or": [{"actor": {"IP": {"isSet": False}}}, {"actor": {"IPCIDR": {"isNotInRange": nets}}}]} for nets in entries]
+    return {"and": ([filters] if filters else []) + guards}
 
 
 def goldens(rules: dict[str, dict[str, Any]], tenant: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -242,10 +245,10 @@ def goldens(rules: dict[str, dict[str, Any]], tenant: dict[str, Any]) -> dict[st
     return {
         "rule-wiz-event-1.0.create.api.json": create(event, tenant),
         "rule-wiz-event-1.0.preview.api.json": create(event, tenant, preview=True),
-        "rule-wiz-event-1.0.update.api.json": update(event, tenant),
+        "rule-wiz-event-1.0.update.api.json": update(event),
         "rule-wiz-event-1.0.disable.api.json": disable(),
         "rule-wiz-event-1.0.delete.api.json": delete(),
-        "rule-wiz-event-1.0.lookup.api.json": lookup(event),
+        "rule-wiz-event-1.0.lookup.api.json": lookup(),
         "rule-wiz-event-1.0.read.api.json": read(),
         "rule-wiz-runtime-1.0.create.api.json": create(runtime, tenant),
         "rule-wiz-minimal-1.0.create.api.json": create(minimal, tenant),
@@ -267,65 +270,87 @@ def problems(rule: dict[str, Any]) -> list[tuple[str, str]]:
         found.append(("wiz_matcher_unsupported", f"{base}.matcher"))
     if b.get("severity") is not None and b["severity"] not in SEVERITIES:
         found.append(("wiz_severity", f"{base}.severity"))
-    if not b.get("cloud_providers"):
+    providers = b.get("cloud_providers")
+    if not providers:
         found.append(("wiz_cloud_providers", f"{base}.cloud_providers"))
+    else:
+        found += [("wiz_cloud_providers", f"{base}.cloud_providers.{i}") for i, p in enumerate(providers) if p not in CATALOGUE["enums"]["CloudProvider"]]
     if kind == "event":
         if "runtime" in b:
             found.append(("wiz_kind_field", f"{base}.runtime"))
         if not b.get("events"):
             found.append(("wiz_events", f"{base}.events"))
-        found += [("wiz_origin", f"{base}.origins.{i}") for i, origin in enumerate(b.get("origins") or []) if origin not in ORIGINS]
         if b.get("filters") is not None:
             found += [(code, f"{base}.filters{path}") for code, path in filter_problems(b["filters"])]
     else:
-        for key in ("events", "origins", "filters"):
+        for key in ("events", "filters"):
             if key in b:
                 found.append(("wiz_kind_field", f"{base}.{key}"))
         runtime = b.get("runtime") or {}
         if not any(runtime.get(key) for key in RUNTIME_EVENTS):
             found.append(("wiz_runtime_event", f"{base}.runtime"))
-    for key, value in (b.get("tags") or {}).items():
-        if key.lower() in (MARKER, "mitre_attack", "opentide_strategy"):
-            found.append(("wiz_tag_reserved", f"{base}.tags.{key}"))
-        elif not isinstance(value, (str, int, float, bool)):
-            found.append(("wiz_tag", f"{base}.tags.{key}"))
     return found
 
 
-# The filter operators and their value shapes (specs/platforms/wiz-1.0.md#filters). The catalogue of
-# keys is generated from the Wiz Terraform provider; this reference knows only the connectives and
-# the operator names, which is enough for the fixtures.
-LIST_OPERATORS = {
-    "equals", "notEquals", "startsWith", "doesNotStartWith", "endsWith", "doesNotEndWith",
-    "contains", "doesNotContain", "containsAll", "matchesRegex", "isInRange", "isNotInRange",
-}
-SCALAR_OPERATORS = {"isSet", "before", "after", "inLast", "beforeLast", "greaterThan", "lessThan", "path"}
-OPERATORS = LIST_OPERATORS | SCALAR_OPERATORS
+# The typed filter check (proof V4): the catalogue holds each filter key's value shape (`keys`), each
+# filter kind's operators and their shapes (`kinds`), and the enums (`null`: not decoded exactly, so
+# any string). A dotted key's prefixes are its groups.
+GROUPS = {".".join(key.split(".")[:i]) for key in CATALOGUE["keys"] for i in range(1, key.count(".") + 1)}
+RFC3339 = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)")
 
 
-def filter_problems(node: Any, path: str = "") -> list[tuple[str, str]]:
+def filter_problems(node: Any, prefix: str = "", path: str = "") -> list[tuple[str, str]]:
+    """A group: every key is a filter key (or, at the top, `and` and `or`), and no group is empty."""
     if not isinstance(node, dict) or not node:
         return [("wiz_filter", path or ".")]
     found: list[tuple[str, str]] = []
-    # A leaf (operators and their values) holds no object: a group of keys holds only objects.
-    leaf = any(key in OPERATORS for key in node) or not any(isinstance(value, dict) for key, value in node.items() if key not in ("and", "or"))
     for key, value in node.items():
-        here = f"{path}.{key}"
-        if key in ("and", "or"):
+        here, full = f"{path}.{key}", f"{prefix}{key}"
+        if not prefix and key in ("and", "or"):
             if not isinstance(value, list) or not value:
                 found.append(("wiz_filter", here))
             else:
                 for index, item in enumerate(value):
-                    found += filter_problems(item, f"{here}.{index}")
-        elif leaf:
-            if key not in OPERATORS:
-                found.append(("wiz_filter_operator", here))
-            elif key == "equals" and isinstance(value, bool):
-                continue
-            elif key in LIST_OPERATORS and (not isinstance(value, list) or not value):
-                found.append(("wiz_filter_value", here))
-        elif re.fullmatch(r"[A-Za-z][A-Za-z0-9]*", key):
-            found += filter_problems(value, here)
+                    found += filter_problems(item, "", f"{here}.{index}")
+        elif full in CATALOGUE["keys"]:
+            found += _value(CATALOGUE["keys"][full], value, here)
+        elif full in GROUPS:
+            found += filter_problems(value, f"{full}.", here)
         else:
             found.append(("wiz_filter_key", here))
     return found
+
+
+def _leaf(node: Any, kind: str, path: str) -> list[tuple[str, str]]:
+    ops = CATALOGUE["kinds"].get(kind) or {}
+    if not isinstance(node, dict) or not node:
+        return [("wiz_filter", path)]
+    found: list[tuple[str, str]] = []
+    for op, value in node.items():
+        if op not in ops:
+            found.append(("wiz_filter_operator", f"{path}.{op}"))
+        else:
+            found += _value(ops[op], value, f"{path}.{op}")
+    return found
+
+
+def _value(shape: Any, value: Any, path: str) -> list[tuple[str, str]]:
+    bad = [("wiz_filter_value", path)]
+    if isinstance(shape, list) and shape[0] == "list":
+        if not isinstance(value, list) or not value:
+            return bad
+        return [problem for index, item in enumerate(value) for problem in _value(shape[1], item, f"{path}.{index}")]
+    if isinstance(shape, list) and shape[0] == "object":
+        return _leaf(value, shape[1], path)
+    if isinstance(shape, list) and shape[0] == "enum":
+        values = CATALOGUE["enums"].get(shape[1])
+        return [] if isinstance(value, str) and (values is None or value in values) else bad
+    ok = {
+        "string": isinstance(value, str),
+        "bool": isinstance(value, bool),
+        "number": isinstance(value, (int, float)) and not isinstance(value, bool),
+        "datetime": isinstance(value, str) and RFC3339.fullmatch(value) is not None,
+        "interface {}": isinstance(value, (str, int, float, bool)),
+        "json": True,
+    }.get(shape, False)
+    return [] if ok else bad

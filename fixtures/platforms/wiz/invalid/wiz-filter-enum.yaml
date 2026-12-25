@@ -1,4 +1,4 @@
-# wiz_tag_reserved: configurations.wiz.tags.opentide_uuid
+# wiz_filter_value: configurations.wiz.filters.origin.equals.0
 name: Wiz Defend event rule block
 metadata:
   uuid: 00000000-0000-4000-8003-000000000381
@@ -24,5 +24,9 @@ configurations:
     - AWS
     events:
     - StopLogging
-    tags:
-      opentide_uuid: 00000000-0000-4000-8003-000000000999
+    filters:
+      origin:
+        equals: [AWS_CLOUD_TRAIL]
+      actor:
+        MFA:
+          equals: false

@@ -2,32 +2,18 @@
   "method": "POST",
   "path": "/graphql",
   "body": {
-    "operationName": "CreateCloudEventRule",
-    "query": "mutation CreateCloudEventRule($input: CreateCloudEventRuleInput!) {\n  createCloudEventRule(input: $input) {\n    rule {\n      id\n    }\n  }\n}",
+    "operationName": "createCloudEventRule",
+    "query": "mutation createCloudEventRule($input: CreateCloudEventRuleInput!) {\n  createCloudEventRule(input: $input) {\n    rule {\n      id\n    }\n  }\n}",
     "variables": {
       "input": {
         "name": "Reverse shell through bash's /dev/tcp on a Linux workload",
-        "description": "A process on a Linux workload starts with a command line that opens a TCP\nconnection through bash's /dev/tcp device, the usual one-line reverse shell.",
+        "description": "A process on a Linux workload starts with a command line that opens a TCP\nconnection through bash's /dev/tcp device, the usual one-line reverse shell.\n\nopentide: 00000000-0000-4000-8003-000000000382",
         "severity": "CRITICAL",
         "enabled": true,
         "generateIssues": true,
         "generateFindings": true,
         "cloudProviders": [
           "AWS"
-        ],
-        "tags": [
-          {
-            "key": "opentide_uuid",
-            "value": "00000000-0000-4000-8003-000000000382"
-          },
-          {
-            "key": "mitre_attack",
-            "value": "T1059.004"
-          },
-          {
-            "key": "managed_by",
-            "value": "opentide"
-          }
         ],
         "workloadRuntimeRuleParams": {
           "workloadRuntimeRuleEngineParamsInput": {

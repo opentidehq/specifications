@@ -2,12 +2,12 @@
   "method": "POST",
   "path": "/graphql",
   "body": {
-    "operationName": "CreateCloudEventRule",
-    "query": "mutation CreateCloudEventRule($input: CreateCloudEventRuleInput!) {\n  createCloudEventRule(input: $input) {\n    rule {\n      id\n    }\n  }\n}",
+    "operationName": "createCloudEventRule",
+    "query": "mutation createCloudEventRule($input: CreateCloudEventRuleInput!) {\n  createCloudEventRule(input: $input) {\n    rule {\n      id\n    }\n  }\n}",
     "variables": {
       "input": {
         "name": "Wiz Defend event rule block",
-        "description": "Wiz Defend threat detection rule: the smallest block that deploys, an event\nrule with one event name and no filter.",
+        "description": "Wiz Defend threat detection rule: the smallest block that deploys, an event\nrule with one event name and no filter.\n\nopentide: 00000000-0000-4000-8003-000000000381",
         "severity": "MEDIUM",
         "enabled": true,
         "generateIssues": true,
@@ -15,19 +15,14 @@
         "cloudProviders": [
           "AWS"
         ],
-        "tags": [
-          {
-            "key": "opentide_uuid",
-            "value": "00000000-0000-4000-8003-000000000381"
-          },
-          {
-            "key": "managed_by",
-            "value": "opentide"
-          }
-        ],
-        "targetEventNames": [
-          "StopLogging"
-        ],
+        "cloudEventRuleParams": {
+          "cloudProviders": [
+            "AWS"
+          ],
+          "targetEventNames": [
+            "StopLogging"
+          ]
+        },
         "projectId": "8c3b1f9e-2f0a-4c55-9d1e-6b7a4d2e9f10"
       }
     }
