@@ -16,7 +16,7 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 
 ## mir 1.0
 
-- Errata: the limits of an evaluation cover its values too. What it makes, copies and compares counts by its size, and a list or a map that nests too deep is refused by name. No module changes, and no result does ([specs/mir.md](specs/mir.md#in-full), [opentidehq/opentide#5065](https://github.com/opentidehq/opentide/issues/5065)).
+- Errata: the limits of an evaluation cover its values too. What it makes, copies and compares counts by its size, the memory it holds at one time is limited, and a list or a map that nests too deep is refused by name. No module changes, and no result does ([specs/mir.md](specs/mir.md#in-full), [opentidehq/opentide#5065](https://github.com/opentidehq/opentide/issues/5065)).
 
 ## mir 1.0
 
