@@ -157,7 +157,12 @@ class ParseError(Exception):
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
 # A field name may hold `-` (Exabeam tokenizes `first-name` as one token; its content uses `c-uri`).
 FIELD = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*(?:\.[A-Za-z_][A-Za-z0-9_-]*)*")
-HYPHEN_WORD = re.compile(r"(?i)(group|order)-by\b")
+# What may not follow a keyword: a letter, digit, `_`, `.`, or `-` there makes it part of a field name (`from-host`).
+WORD_END = r"(?![\w.-])"
+HYPHEN_WORD = re.compile(r"(?i)(group|order)-by" + WORD_END)
+IN_WORD = re.compile(r"(?i)in" + WORD_END)
+# The name after `AS` or `FROM`: it has no `.` and no `-`.
+NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*" + WORD_END)
 NUMBER = re.compile(r"[+-]?\d+(?:\.\d+)?\Z")
 DATETIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})?\Z")
 # A bare value runs to whitespace or a delimiter. `:` is allowed so a datetime range bound lexes whole.
@@ -170,7 +175,7 @@ RE2_MAX_REPEAT = 1000
 RE2_MAX_DEPTH = 1000
 POSIX_CLASSES = {"alnum", "alpha", "ascii", "blank", "cntrl", "digit", "graph", "lower", "print", "punct", "space", "upper", "word", "xdigit"}
 # `AS name` closing a statement: before the end, a pipe, GROUP-BY, ORDER-BY, or LIMIT.
-STATEMENT_ALIAS = re.compile(r"(?i)as\s+[A-Za-z_][A-Za-z0-9_]*\s*(?:\||\Z|(?:group|order)-by\b|limit\b)")
+STATEMENT_ALIAS = re.compile(r"(?i)as\s+[A-Za-z_][A-Za-z0-9_]*\s*(?:\||\Z|(?:(?:group|order)-by|limit)" + WORD_END + ")")
 RE2_FLAGS = set("imsU")
 
 
@@ -475,7 +480,7 @@ class Parser:
         w = self.word_at()
         if w and w[0].upper() in words:
             nxt = self.text[w[2] : w[2] + 1]
-            if nxt == "" or not (nxt.isalnum() or nxt in "_."):
+            if nxt == "" or not (nxt.isalnum() or nxt in "_.-"):
                 return w
         return None
 
@@ -667,9 +672,9 @@ class Parser:
                     self.pos,
                 )
             return node
-        return self.term()
+        return self.term(stop)
 
-    def term(self) -> Node:
+    def term(self, stop: tuple[str, ...]) -> Node:
         self.ws()
         start = self.pos
         if self.at_end():
@@ -679,29 +684,23 @@ class Parser:
             body, s, e = self.string()
             self.check_phrase(body, s, e, free_text=True)
             return Node("text", [], s, e)
-        if ch == "*" and (self.pos + 1 >= len(self.text) or self.text[self.pos + 1].isspace() or self.text[self.pos + 1] == ")"):
+        if ch == "*" and not BARE.match(self.text, self.pos + 1):
             self.diag("exabeam_bare_wildcard", "`*` alone is not a query", self.pos, self.pos + 1)
             self.tok(self.pos, self.pos + 1, "error")
             self.pos += 1
             return Node("term", [], start, self.pos)
+        if (op := self.keyword_at("AND", "OR", "NOT")) is not None:
+            raise ParseError(f"{op[0]!r} is an operator, not a term: an operand is missing", op[1])
         fm = FIELD.match(self.text, self.pos)
-        if fm and "-" in fm.group(0):
-            after = self.text[fm.end() :].lstrip()
+        if fm:
+            name, ns, ne = fm.group(0), fm.start(), fm.end()
+            after = self.text[ne:].lstrip()
+            if after.startswith("(") and "-" not in name:
+                return self.call(name, ns, ne, filter_position=True)
             if after[:2] in ("==", "!=", "<=", ">=") or after[:1] in (":", "=", "<", ">"):
-                return self.field_term(fm.group(0), fm.start(), fm.end())
-            if re.match(r"(?i)in\s*[\"']", after):
-                return self.context_term(fm.group(0), fm.start(), fm.end())
-        w = self.word_at()
-        if w:
-            name, ws_, we = w
-            after = self.text[we:]
-            stripped = after.lstrip()
-            if stripped.startswith("("):
-                return self.call(name, ws_, we, filter_position=True)
-            if stripped[:2] in ("==", "!=", "<=", ">=") or stripped[:1] in (":", "=", "<", ">"):
-                return self.field_term(name, ws_, we)
-            if re.match(r"(?i)in\b", stripped):
-                return self.context_term(name, ws_, we)
+                return self.field_term(name, ns, ne)
+            if IN_WORD.match(after):
+                return self.context_term(name, ns, ne)
         # free text: a bare word
         m = BARE.match(self.text, self.pos)
         if not m:
@@ -709,6 +708,8 @@ class Parser:
         word = m.group(0)
         if word.upper() in OPERATOR_WORDS:
             raise ParseError(f"{word!r} is an operator, not a term: an operand is missing", m.start())
+        if word.upper() in stop:
+            raise ParseError(f"{word!r} starts a clause: an operand is missing before it", m.start())
         if not FREE_TEXT_OK.match(word):
             self.diag(
                 "exabeam_free_text_special",
@@ -765,10 +766,10 @@ class Parser:
         _, ts, te = self.string()
         self.result.tokens[-1].capture = "type"
         end = te
-        if self.text[self.pos : self.pos + 1] == ".":
+        if self.peek() == ".":
             self.tok(self.pos, self.pos + 1, "punctuation.delimiter")
             self.pos += 1
-            if self.text[self.pos : self.pos + 1] not in ("\"", "'"):
+            if self.peek() not in ("\"", "'"):
                 raise ParseError("a context table column is a quoted name", self.pos)
             _, _cs, end = self.string()
             self.result.tokens[-1].capture = "type"
@@ -791,7 +792,7 @@ class Parser:
             self.range_value(field_name)
             return
         w = self.word_at()
-        if w and self.text[w[2] :].lstrip().startswith("("):
+        if w and w[0].upper() not in ("AND", "OR", "NOT") and self.text[w[2] :].lstrip().startswith("("):
             self.call(w[0], w[1], w[2], filter_position=False)
             return
         if field_name.lower() in TIME_FIELDS:
@@ -814,12 +815,16 @@ class Parser:
         if not m:
             raise ParseError("expected a value", self.pos)
         word = m.group(0)
+        if word.upper() in OPERATOR_WORDS:
+            raise ParseError(f"{word!r} is an operator, not a value: quote it to search for the word", m.start())
         self.pos = m.end()
         capture = self.bare_capture(word, field_name, m.start(), m.end(), comparison)
         self.tok(m.start(), m.end(), capture)
 
     def bare_capture(self, word: str, field_name: str, s: int, e: int, comparison: bool) -> str:
         if word.startswith("@"):
+            if not FIELD.fullmatch(word, 1):
+                raise ParseError("`@` takes the name of a field", s)
             if not self.in_foreach:
                 self.diag("exabeam_foreach_reference", f"{word} refers to a FOREACH value outside FOREACH", s, e)
             return "variable"
@@ -968,6 +973,8 @@ class Parser:
                     self.diag("exabeam_function_arity", f"{name}() takes one double-quoted pattern", m.start(), m.end())
             if self.peek() == ",":
                 self.expect(",", "punctuation.delimiter")
+                if self.peek() == ")":
+                    raise ParseError("expected a function argument", self.pos)
         self.expect(")")
         if upper in FILTER_FUNCTIONS and len(args) != 1:
             self.diag("exabeam_function_arity", f"{name}() takes exactly one pattern", s, self.pos)
@@ -1115,6 +1122,8 @@ class Parser:
         self.tok(w[1], w[2], "property")
         self.pos = w[2]
         self.expect("[")
+        if self.keyword_at("FOREACH"):
+            raise ParseError("a FOREACH sub-query holds no FOREACH", self.pos)
         self.in_foreach += 1
         inner = self.statement()
         self.in_foreach -= 1
@@ -1171,6 +1180,7 @@ class Parser:
             args = 0
             pattern: tuple[str, int, int] | None = None
             while self.peek() != ")":
+                pattern = None  # the pattern is the last argument
                 if self.peek() in ("\"", "'"):
                     pattern = self.string()
                 else:
@@ -1180,8 +1190,11 @@ class Parser:
                     self.tok(w[1], w[2], "property")
                     self.pos = w[2]
                 args += 1
-                if self.peek() == ",":
-                    self.expect(",", "punctuation.delimiter")
+                if self.peek() != ",":
+                    break
+                self.expect(",", "punctuation.delimiter")
+                if self.peek() == ")":
+                    raise ParseError("expected a field or a pattern", self.pos)
             self.expect(")")
             if args not in (1, 2) or pattern is None:
                 self.diag("exabeam_function_arity", "RGX_EXTRACT([field,] \"pattern\")", s, self.pos)
@@ -1215,10 +1228,11 @@ class Parser:
         self.expect(")")
 
     def alias(self, capture: str) -> None:
-        w = self.word_at()
-        if not w:
-            raise ParseError("expected a name", self.pos)
-        name, s, e = w
+        self.ws()
+        m = NAME.match(self.text, self.pos)
+        if not m:
+            raise ParseError("expected a name: letters, digits, and `_`", self.pos)
+        name, s, e = m.group(0), m.start(), m.end()
         if name.lower() in RESERVED:
             self.diag("exabeam_reserved_alias", f"{name!r} is a reserved word", s, e)
         self.tok(s, e, capture)

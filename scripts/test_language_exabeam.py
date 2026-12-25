@@ -134,6 +134,53 @@ class ConformanceTests(unittest.TestCase):
         self.assertEqual(analyze(blocks[2], "search").codes, [])
         self.assertEqual(analyze(blocks[2], "rule").codes, ["exabeam_advanced_in_rule"])
 
+    def test_what_the_grammar_refuses(self) -> None:
+        """Each query breaks one rule of the two grammars that the checker once did not hold."""
+        rows = {
+            'a: AND b:"c"': "exabeam_parse_error",
+            'OR:"x"': "exabeam_parse_error",
+            "a AND OR(b)": "exabeam_parse_error",
+            "a:AND(b)": "exabeam_parse_error",
+            "a:TO": "exabeam_parse_error",
+            "a:(b, in)": "exabeam_parse_error",
+            'a:"b" AND': "exabeam_parse_error",
+            'WHERE a:"b" AND LIMIT 5': "exabeam_parse_error",
+            'WHERE a:"b" OR select c': "exabeam_parse_error",
+            "WHERE SELECT a": "exabeam_parse_error",
+            "SELECT a AS b.c": "exabeam_parse_error",
+            "SELECT a AS b-c": "exabeam_parse_error",
+            "SELECT a AS GROUP-BY": "exabeam_parse_error",
+            'FROM a.b c:"d"': "exabeam_parse_error",
+            'a:RGX("x",)': "exabeam_parse_error",
+            'SELECT RGX_EXTRACT(a "x")': "exabeam_parse_error",
+            'SELECT RGX_EXTRACT(a, "x",)': "exabeam_parse_error",
+            'SELECT RGX_EXTRACT("x", a)': "exabeam_function_arity",
+            "SELECT a | FOREACH a [FOREACH b [SELECT c]]": "exabeam_parse_error",
+            '*"x"': "exabeam_bare_wildcard",
+            "*| SELECT a": "exabeam_bare_wildcard",
+            "SELECT a | FOREACH a [WHERE b:@]": "exabeam_parse_error",
+            "SELECT a | FOREACH a [WHERE b:@1]": "exabeam_parse_error",
+        }
+        for query, code in rows.items():
+            with self.subTest(query=query):
+                self.assertEqual([d.code for d in analyze(query, "search").errors], [code])
+
+    def test_what_the_grammar_accepts(self) -> None:
+        """Queries the checker once refused, and their neighbours."""
+        for query in (
+            'from-host:"x"',
+            'limit-of:"x" AND group-by-x:"y"',
+            'web in-reply:"x"',
+            'WHERE limit:"5"',
+            'to:"joe" AND in:"x"',
+            'WHERE a:"b" AND limit:"5"',
+            "WHERE (web OR limit)",
+            'a IN "b" . "c"',
+            "SELECT a | FOREACH a [WHERE b < @a AND c:(@a, @a.b)]",
+        ):
+            with self.subTest(query=query):
+                self.assertEqual(analyze(query, "search").errors, [])
+
     def test_spec_example_table(self) -> None:
         rows = {
             'user != "SYSTEM"': ["exabeam_not_equal"],

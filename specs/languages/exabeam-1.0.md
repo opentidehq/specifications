@@ -1,6 +1,6 @@
 ---
 spec: language-exabeam
-version: "1.2"
+version: "1.3"
 schema_id: null
 status: normative
 supersedes: null
@@ -39,7 +39,7 @@ Exabeam publishes no grammar and no reference parser. The contract is Exabeam's 
 | `rule` | `configurations.exabeam.sequences[].query` | filter |
 | `search` | `response.procedure.searches[].query` with `system: exabeam`; `.exabeam` files; `opentide query --platform exabeam` | filter and advanced operators |
 
-A query is in the **advanced form** when it starts with `SELECT`, `WHERE`, `FROM`, or `FOREACH`, or has, outside strings and brackets, a `|`, a `GROUP-BY`, an `ORDER-BY`, a trailing `LIMIT <n>`, or a statement alias (`AS <name>` before the end, a `|`, `GROUP-BY`, `ORDER-BY`, or `LIMIT`). Each is a whole word: a letter, digit, `_`, `.`, or `-` before it makes it part of a field name (`c-group-by:"x"` is a filter). Every other query is a filter.
+A query is in the **advanced form** when it starts with `SELECT`, `WHERE`, `FROM`, or `FOREACH`, or has, outside strings and brackets, a `|`, a `GROUP-BY`, an `ORDER-BY`, a trailing `LIMIT <n>`, or a statement alias (`AS <name>` before the end, a `|`, `GROUP-BY`, `ORDER-BY`, or `LIMIT`). Each is a whole word: a letter, digit, `_`, `.`, or `-` before or after it makes it part of a field name (`c-group-by:"x"` and `from-host:"x"` are filters). Every other query is a filter.
 
 ### Lexical structure
 
@@ -56,7 +56,7 @@ A query is in the **advanced form** when it starts with `SELECT`, `WHERE`, `FROM
 | Null | `null`, in any case and unquoted. `field:null` matches a missing field; `field:"null"` is the string `null`. There is no `exists`. `NOT field:null` is the exists check. `NOT ip:[cidr]` keeps events whose `ip` is null; add `AND NOT ip:null` to drop them. |
 | IPv4 / IPv6 address | Unquoted (`10.0.0.1`). |
 | Datetime | `YYYY-MM-DDThh:mm:ss[.sss][Z\|±hh:mm]` (UTC when no zone), or, on a [time field](#filter-semantics), epoch milliseconds (10 or more digits). Inside a range only. It MUST be a real date and time: a month from 01 to 12, a day that month has in that year, an hour up to 23, minutes and seconds up to 59, and a zone up to `±23:59`. Datetimes compare as instants. |
-| Filter operators | `AND`, `OR`, `NOT`, `TO`, `IN`, in any case. Exabeam recommends upper case. None of them is ever free text: where a term should be, one is a missing operand (`exabeam_parse_error`). Quote it to search for the word. |
+| Filter operators | `AND`, `OR`, `NOT`, `TO`, `IN`, in any case. Exabeam recommends upper case. None of them is ever free text or a value: where a term or a value should be, one is a missing operand (`exabeam_parse_error`: `a: AND b:"c"`). Quote it to search for the word (`country:"IN"`). |
 | Filter functions | `RGX`, `RGXi`, `WLD`, `WLDi`, in any case (`rgx`, `Wld`). A word followed by `(`, with or without spaces between, is always a call: `failed (a OR b)` calls the unknown function `failed`. |
 | Clause keywords | `SELECT`, `DISTINCT`, `FROM`, `WHERE`, `AS`, `GROUP-BY`, `ORDER-BY`, `ASC`, `DESC`, `LIMIT`, `FOREACH`, and the names `COUNT`, `MIN`, `MAX`, `SUM`, `AVG`, `RGX_EXTRACT`. Each is written all upper case or all lower case. Mixed case is `exabeam_keyword_case`. `GROUP-BY` and `ORDER-BY` are one word. |
 | Punctuation | `( ) [ ] { } , . \|` and the comparison symbols `: = == < > <= >=` |
@@ -74,9 +74,9 @@ term          = field_term | context_term | call | free_text ;
 field_term    = field , ( match_op , value | [ ":" | "=" ] , compare_op , comparand ) ;
 match_op      = ":" | "=" | "==" ;
 compare_op    = "<" | ">" | "<=" | ">=" ;
-comparand     = number | string ;                                    (* a string holding a number: "100" *)
-value         = string | scalar | list | range | cidr | call | "@" , field ;
-scalar        = number | boolean | "null" | ip_address | bare_word ;
+comparand     = number | string | "@" , field ;                      (* a string holding a number: "100" *)
+value         = string | scalar | list | range | cidr | call ;
+scalar        = number | boolean | "null" | ip_address | "@" , field | bare_word ;
 list          = "(" , list_item , { "," , list_item } , ")" ;
 list_item     = string | scalar ;
 range         = ( "[" | "{" ) , bound , "TO" , bound , ( "]" | "}" ) ;
@@ -93,7 +93,7 @@ name          = ( letter | "_" ) , { letter | digit | "_" } ;
 string        = '"' , { ? any character but " and \ ? | "\" , ? any character ? } , '"'
               | "'" , { ? any character but ' and \ ? | "\" , ? any character ? } , "'" ;
 bare_word     = ? one or more characters other than whitespace and ( ) [ ] { } , " ' | = < > ! ? ;
-                                                  (* never AND, OR, NOT, TO, or IN, in any case *)
+                                                  (* never AND, OR, NOT, TO, or IN, in any case; a value starts with no "@" *)
 number        = [ "+" | "-" ] , digit , { digit } , [ "." , digit , { digit } ] ;
 ip_address    = ipv4_address | ipv6_address ;
 ipv4_address  = ? a dotted-quad IPv4 address ? ;
@@ -104,7 +104,7 @@ digit         = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
 letter        = ? A to Z or a to z ? ;
 ```
 
-`NOT` binds tightest, then `AND`, then `OR`. Exabeam does not state it. Its advanced layer is BigQuery's GoogleSQL (95 of its 97 reserved words, and the `f0_` default column name), whose precedence this is, and Exabeam's own Sigma conversions rely on it. Mixing `AND` and `OR` at one level without parentheses is the warning `exabeam_mixed_boolean`.
+`AND`, `OR` and `NOT` are never a field's name or a function's; `TO` and `IN` are a field's name before a match or comparison operator (`to:"joe"`), but a word and `IN` are always a context table lookup. `NOT` binds tightest, then `AND`, then `OR`. Exabeam does not state it. Its advanced layer is BigQuery's GoogleSQL (95 of its 97 reserved words, and the `f0_` default column name), whose precedence this is, and Exabeam's own Sigma conversions rely on it. Mixing `AND` and `OR` at one level without parentheses is the warning `exabeam_mixed_boolean`.
 
 Two terms side by side are an implicit `AND`. Between free-text terms that is documented (`web application`, `Okta john`) and reported as nothing. Between other terms it is undocumented and reported as the warning `exabeam_implicit_and`. `a NOT b` is invalid (`exabeam_implicit_operator`): Exabeam runs it without an error, but its known-issues page calls it "invalid and not officially supported" and says such searches "will stop working". Write `a AND NOT b` or `a OR NOT b`.
 
@@ -153,9 +153,9 @@ order_by      = "ORDER-BY" , field , [ "ASC" | "DESC" ] , { "," , field , [ "ASC
 limit         = "LIMIT" , positive_integer ;
 ```
 
-A statement is never empty: a `|` with nothing before or after it, or an empty `FOREACH` sub-query, is `exabeam_parse_error`. In a statement every clause keyword ends the filter before it, so `WHERE a:"b" SELECT c` is `exabeam_clause_order`, not free text. Column names in `SELECT`, `GROUP-BY`, `ORDER-BY`, `FOREACH`, the aggregations, and `RGX_EXTRACT` are field names, `-` included, and compare case-insensitively.
+A statement is never empty: a `|` with nothing before or after it, or an empty `FOREACH` sub-query, is `exabeam_parse_error`. In a statement every clause keyword ends the filter before it, so `WHERE a:"b" SELECT c` is `exabeam_clause_order`, not free text, and `WHERE a:"b" AND LIMIT 5` is `exabeam_parse_error`: `AND` has no second operand. Inside parentheses, where no clause can start, the word is free text. An `AS` or `FROM` name has no `.` and no `-`. Column names in `SELECT`, `GROUP-BY`, `ORDER-BY`, `FOREACH`, the aggregations, and `RGX_EXTRACT` are field names, `-` included, and compare case-insensitively.
 
-`FOREACH` runs on the result of a preceding query, so it is never the first statement (`exabeam_foreach_position`). Inside its sub-query, `@field` is the current value of the iterated field; the sub-query has no `GROUP-BY` or `ORDER-BY`, and a `LIMIT` may follow the closing bracket. An empty query is valid under `search` (it queries every log) and a parse error under `rule`.
+`FOREACH` runs on the result of a preceding query, so it is never the first statement (`exabeam_foreach_position`). Its sub-query holds one statement, never another `FOREACH` (`exabeam_parse_error`). Inside it, `@field` is the current value of the iterated field; the sub-query has no `GROUP-BY` or `ORDER-BY`, and a `LIMIT` may follow the closing bracket. An empty query is valid under `search` (it queries every log) and a parse error under `rule`.
 
 Exabeam's pipe guardrail is the warning `exabeam_pipe_misuse`: a statement after a pipe, other than `FOREACH`, should follow a statement with a `SELECT` and use at least one column that `SELECT` names (or any column after `SELECT *`). Otherwise Exabeam asks for one query with `AND` or `WHERE`. With `GROUP-BY`, `SELECT *` is not allowed, and every selected column that is not an aggregation is grouped. An `AS` name is not one of Exabeam's [reserved words](#reserved-words).
 
@@ -196,7 +196,7 @@ Codes are stable, and the engine reports each with a range. Every code that need
 
 | Code | Condition |
 |------|-----------|
-| `exabeam_parse_error` | Syntax error: an unterminated string (including one a `\\"` closes early), an unbalanced bracket, a missing operand (`AND x:"a"`, `x:"a" AND OR y:"b"`, a lone `TO`), an empty `rule` query, an empty statement around `\|`, a comparison with a non-number, a clause where none can follow (`SELECT user vendor:"x"`) |
+| `exabeam_parse_error` | Syntax error: an unterminated string (including one a `\\"` closes early), an unbalanced bracket, a missing operand (`AND x:"a"`, `x:"a" AND OR y:"b"`, a lone `TO`), an empty `rule` query, an empty statement around `\|`, an operator where a value should be, a comparison with a non-number, a clause where none can follow (`SELECT user vendor:"x"`), a `FOREACH` in a `FOREACH`, a comma with no argument after it |
 | `exabeam_implicit_operator` | `NOT` with no `AND` or `OR` before it, between two terms (`a NOT b`) |
 | `exabeam_not_equal` | `!=` in a filter |
 | `exabeam_bare_wildcard` | `*` alone as a term |
@@ -312,6 +312,7 @@ Fixtures: [fixtures/languages/exabeam/valid/](../../fixtures/languages/exabeam/v
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.3 | 2026-12-25 | The reference checker reads what the grammar says ([opentidehq/opentide#5217](https://github.com/opentidehq/opentide/issues/5217)). It took an operator as a value (`a: AND b:"c"`) or a field's name (`OR:"x"`), a clause keyword as an operand (`WHERE a:"b" AND LIMIT 5`), a dotted name after `AS` or `FROM`, `RGX_EXTRACT` with its pattern first or with no comma, a comma with no argument after it, a `FOREACH` in a `FOREACH`, an `@` with no field, and a bare `*` that touches the next term (`*"x"`): each is now an error. It refused a field that starts with a keyword and a `-` (`from-host:"x"`) and blanks around the `.` of a context table's column. The grammar itself gains `@field` where the text already allowed it: in a list and after a comparison. |
 | 1.2 | 2026-12-25 | A datetime bound is a real date and time: a month 13, a 30 February, an hour 25 or a zone of `+99:00` is `exabeam_range`. Before, any two digits counted, and the later day they were read as decided the order of the bounds. What Exabeam answers to such a bound is **Unverified**: its [documentation](https://docs.exabeam.com/search/performing-searches/advanced-search/query-by-field-and-value) gives the four forms only. |
 | 1.1 | 2026-11-12 | Add the catalogue warning `exabeam_unknown_value` for `activity_type`, `subject`, and `outcome` values the CIM does not list, and use the CIM's `network-session` in the hunt example and fixtures, which named `network-connection`. Additive. |
 | 1.0 | 2026-11-12 | Initial normative spec ([RFC 0018](../../rfcs/0018-exabeam-platform.md)): language id `exabeam`, the filter and advanced grammars, `rule` and `search` profiles, CIM field catalogue, highlighting on the existing HighlightSpec, stable `exabeam_*` diagnostics. Checked against Exabeam's 2,371 published correlation rules: every error it reports there is a defect in the rule. |
