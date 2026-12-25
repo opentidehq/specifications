@@ -1,4 +1,4 @@
-"""The reference for specs/platforms/rapid7-1.0.md (draft): the block's checks and the requests deploy sends.
+"""The reference for specs/platforms/rapid7-1.0.md (beta): the block's checks and the requests deploy sends.
 
 It derives every request golden under fixtures/platforms/rapid7/ from a rule fixture and the fixture
 tenant, so a golden cannot drift from the spec's text. `python3 scripts/rapid7_reference.py --write`
@@ -44,8 +44,9 @@ def window_minutes(value: Any) -> int | None:
     return count * 60 if match.group(2) == "h" else count
 
 
-def block_codes(block: dict[str, Any]) -> list[str]:
+def block_codes(rule: dict[str, Any]) -> list[str]:
     """The block's constraints (spec, "Constraints"), in the order the spec lists them."""
+    block = rule["configurations"]["rapid7"]
     codes: list[str] = []
     query = str(block.get("query", "")).strip()
     if not re.match(r"^from\s*\(\s*event_type\s*=", query):
@@ -59,6 +60,8 @@ def block_codes(block: dict[str, Any]) -> list[str]:
     if priority is not None:
         if priority not in PRIORITIES or action in NO_PRIORITY or (action == "investigation" and priority == "info"):
             codes.append("rapid7_priority")
+    elif action == "investigation" and derived_priority(rule) == "INFO":
+        codes.append("rapid7_priority")
     threshold = block.get("threshold")
     if threshold is not None:
         low, high = threshold.get("min"), threshold.get("max")
@@ -90,17 +93,20 @@ def r7_description(rule: dict[str, Any]) -> str:
     return f"{text}\n\nopentide: {rule['metadata']['uuid'].lower()}"
 
 
+def derived_priority(rule: dict[str, Any]) -> str:
+    """The priority of the rule's severity; no severity is the rule's default, Informational."""
+    return SEVERITY[(rule.get("response") or {}).get("alert_severity") or "Informational"]
+
+
 def r7_priority(rule: dict[str, Any]) -> str | None:
+    """Spec, "Priority". A block that validates never derives INFO for an investigation."""
     block = rule["configurations"]["rapid7"]
     action = block.get("action", "alert")
     if action in NO_PRIORITY:
         return None
     if block.get("priority"):
         return PRIORITIES[block["priority"]]
-    derived = SEVERITY.get((rule.get("response") or {}).get("alert_severity"), "MEDIUM")
-    if action == "investigation" and derived == "INFO":
-        return "LOW"
-    return derived
+    return derived_priority(rule)
 
 
 def r7_threshold(block: dict[str, Any]) -> dict[str, Any] | None:
@@ -149,24 +155,94 @@ def build_body(rule: dict[str, Any], strategy: str = "RELEASE") -> dict[str, Any
     return body
 
 
+OWNED = ("name", "description", "rule_action", "priority_level", "recommendation", "match_value", "threshold")
+TOKEN = re.compile(r"""'''.*?'''|"[^"]*"|'[^']*'|/(?:\\/|[^/])*/i?|!?[=<>]=?=?|[()\[\],]|[^\s()\[\],=!<>"']+""", re.S)
+FROM = re.compile(r"""^\s*from\s*\(\s*event_type\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s)]+))\s*\)""", re.I)
+
+
+def leql_tokens(query: str) -> list[str] | None:
+    """The tokens deploy compares queries by (spec, "Reading a rule"): white space between tokens does not
+    count, nor do quotes around the from clause's event type. None when the text does not tokenise whole."""
+    match = FROM.match(query)
+    head: list[str] = []
+    rest = query
+    if match:
+        head = ["from", "(", "event_type", "=", next(g for g in match.groups() if g is not None), ")"]
+        rest = query[match.end():]
+    tokens = TOKEN.findall(rest)
+    if TOKEN.sub("", rest).strip():
+        return None
+    return head + tokens
+
+
+def same_query(a: str | None, b: str | None) -> bool:
+    if a is None or b is None:
+        return a == b
+    ta, tb = leql_tokens(a), leql_tokens(b)
+    if ta is None or tb is None:
+        return a == b
+    return ta == tb
+
+
 def owned(body: dict[str, Any]) -> dict[str, Any]:
-    return {key: body.get(key) for key in ("name", "description", "recommendation", "rule_action", "priority_level", "match_value", "threshold")}
+    return {key: body.get(key) for key in OWNED}
 
 
-def update_events(compiled: dict[str, Any], remote: dict[str, Any]) -> list[dict[str, Any]]:
-    """One SET per owned field that differs, then REMOVE and ADD per technique (spec, "Update")."""
+def read_remote(resource: dict[str, Any]) -> dict[str, Any]:
+    """A RuleResource as deploy reads it (spec, "Reading a rule")."""
+    rule = resource["rule"]
+    if (rule.get("condition") or {}).get("type") != "LEQL":
+        raise ValueError("rapid7_rule_unreadable")
+    threshold = rule.get("threshold")
+    if threshold is not None:
+        threshold = {k: v for k, v in threshold.items() if k != "dynamic_priority_levels"}
+    codes: list[str] = []
+    for technique in rule.get("techniques") or []:
+        codes.append(technique["code"])
+        codes.extend(sub["code"] for sub in technique.get("sub_techniques") or [])
+    return {
+        "name": rule.get("name"),
+        "description": rule.get("description") or "",
+        "rule_action": rule.get("rule_action"),
+        "priority_level": rule.get("priority_level"),
+        "recommendation": rule.get("recommendation") or "",
+        "match_value": rule["condition"].get("value"),
+        "threshold": threshold,
+        "techniques": codes,
+    }
+
+
+def update_events(compiled: dict[str, Any], resource: dict[str, Any]) -> list[dict[str, Any]]:
+    """One SET per owned field that differs, in the compiled body's order, then REMOVE and ADD per technique."""
+    remote = read_remote(resource)
     events: list[dict[str, Any]] = []
     want, have = owned(compiled), owned(remote)
-    for field in want:
-        if want[field] != have[field] and want[field] is not None:
+    for field in OWNED:
+        if want[field] is None:
+            continue
+        equal = same_query(want[field], have[field]) if field == "match_value" else want[field] == have[field]
+        if not equal:
             events.append({"type": "SET", "field": field, "old_value": have[field], "new_value": want[field]})
-    for technique in remote.get("techniques") or []:
+    for technique in remote["techniques"]:
         if technique not in compiled["techniques"]:
             events.append({"type": "REMOVE", "field": "technique", "old_value": technique})
     for technique in compiled["techniques"]:
-        if technique not in (remote.get("techniques") or []):
+        if technique not in remote["techniques"]:
             events.append({"type": "ADD", "field": "technique", "new_value": technique})
     return events
+
+
+def event_type(rule: dict[str, Any]) -> str:
+    match = FROM.match(str(rule["configurations"]["rapid7"]["query"]))
+    assert match
+    return next(g for g in match.groups() if g is not None)
+
+
+def where_clause(rule: dict[str, Any]) -> str:
+    query = str(rule["configurations"]["rapid7"]["query"]).strip()
+    match = FROM.match(query)
+    assert match
+    return query[match.end():].strip()
 
 
 def load(name: str) -> dict[str, Any]:
@@ -191,7 +267,17 @@ def goldens() -> dict[str, Any]:
             "method": "GET",
             "url": "https://eu.api.insight.rapid7.com/idr/v1/rules?size=100",
             "headers": {k: v for k, v in HEADERS.items() if k != "Content-Type"},
+            "next": "&position=<position>, until position is null or absent",
+            "read": {"rule_set": "CDR", "description_missing": "GET /idr/v1/rules/{rrn}"},
+            "quota": "metadata.cdr.remaining",
             "match": {"field": "rule.description", "line": f"opentide: {uuid}"},
+        },
+        "rule-rapid7-complete-1.0.live.api.json": {
+            "method": "POST",
+            "url": "https://eu.rest.logs.insight.rapid7.com/query/logs",
+            "after": "GET https://eu.rest.logs.insight.rapid7.com/management/logs: a log whose event_type is ingress_auth, case-insensitively",
+            "headers": {"x-api-key": "$RAPID7_API_KEY", "Content-Type": "application/json"},
+            "body": {"event_type": [event_type(complete)], "leql": {"statement": where_clause(complete), "during": {"time_range": "last 1 min"}}},
         },
     }
 

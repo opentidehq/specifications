@@ -62,7 +62,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Exabeam New-Scale SIEM platform | 1.7 | `platform::exabeam::1.0` | normative | [specs/platforms/exabeam-1.0.md](specs/platforms/exabeam-1.0.md) |
 | Google Security Operations platform | 1.11 | `platform::google_secops::1.0` | normative | [specs/platforms/google-secops-1.0.md](specs/platforms/google-secops-1.0.md) |
 | Datadog Cloud SIEM platform | 1.12 | `platform::datadog::1.0` | normative | [specs/platforms/datadog-1.0.md](specs/platforms/datadog-1.0.md) |
-| Rapid7 SIEM platform (RFC 0037) | 0.1 | `platform::rapid7::1.0` | draft | [specs/platforms/rapid7-1.0.md](specs/platforms/rapid7-1.0.md) |
+| Rapid7 SIEM platform (RFC 0037, beta) | 1.0 | `platform::rapid7::1.0` | normative | [specs/platforms/rapid7-1.0.md](specs/platforms/rapid7-1.0.md) |
 | Wiz Defend platform (RFC 0038) | 1.0 | `platform::wiz::1.0` | draft | [specs/platforms/wiz-1.0.md](specs/platforms/wiz-1.0.md) |
 | YARA language | 1.7 | — | normative | [specs/languages/yara-1.0.md](specs/languages/yara-1.0.md) |
 | Exabeam Query Language | 1.2 | — | normative | [specs/languages/exabeam-1.0.md](specs/languages/exabeam-1.0.md) |
@@ -70,7 +70,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Datadog search syntax | 1.1 | — | normative | [specs/languages/datadog-1.0.md](specs/languages/datadog-1.0.md) |
 | S1QL language (queryLang 2.0) | 1.6 | — | normative | [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) |
 | Sigma language | 1.15 | — | normative | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |
-| LEQL language (RFC 0037) | 0.1 | — | draft | [specs/languages/leql-1.0.md](specs/languages/leql-1.0.md) |
+| LEQL language (RFC 0037, beta) | 1.0 | — | normative | [specs/languages/leql-1.0.md](specs/languages/leql-1.0.md) |
 | Validation | 1.62 | — | normative | [specs/validation.md](specs/validation.md) |
 | Sharing | 1.6 | — | normative | [specs/sharing.md](specs/sharing.md) |
 | MISP connector | 1.1 | `sharing::misp::1.0` | normative | [specs/sharing/misp-1.0.md](specs/sharing/misp-1.0.md) |

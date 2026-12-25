@@ -2,6 +2,12 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## platform-rapid7 1.0, language-leql 1.0
+
+- [RFC 0037](rfcs/0037-rapid7-siem-leql.md) is accepted, and both specs are normative at maturity **beta**: opentide 1.7.0 implements them from Rapid7's published documentation, without a tenant ([opentidehq/opentide#5155](https://github.com/opentidehq/opentide/issues/5155)). No released opentide has the platform, so nobody has to act.
+- Corrected against the sources before acceptance ([revisions](rfcs/0037-rapid7-siem-leql.md#revisions-before-acceptance)): a read is a `RuleResource` compared by LEQL tokens; the quota comes from the listing's `metadata.cdr`; a derived `INFO` on an investigation is `rapid7_priority`; exclusions pick a quote style and use `IIN`; the tenant check scopes Log Search by event type; LEQL gains the reference's missing operators and rules, `leql_keyword_in_rule`, `leql_timeslice`, `leql_select` and `leql_having`, and its unknown event types and keys are warnings.
+- Each spec lists what no tenant has confirmed (*Not verified on a tenant*) and what is proved (*Verification*).
+
 ## exclusions 1.11, deployment-state 1.59
 
 - Correction. The advice of `exclusion_adds_alerts` for a missing event or `new_terms` names a key, an event variable or a field of `new_terms.fields` only where an entry on it would be taken; where none qualifies it gives the rest of the advice and says so ([what the finding says](specs/exclusions.md#what-the-finding-says)). `fixtures/exclusions/forms.yaml` marks those four forms `qualifies: none`.

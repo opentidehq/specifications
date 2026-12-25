@@ -47,7 +47,7 @@ An RFC proposes to extend or change the opentide framework: a new platform, lang
 | [0034](0034-deploy-verification.md) | Deploy verification: read each rule back after a deploy writes it | accepted |
 | [0035](0035-sentinelone-s1ql-language.md) | SentinelOne: S1QL 2.0 is the language of a STAR rule query, and a `system: sentinel_one` hunt is PowerQuery | accepted |
 | [0036](0036-sigma-language.md) | Sigma language and its HarfangLab dialect | accepted |
-| [0037](0037-rapid7-siem-leql.md) | Rapid7 SIEM and the LEQL language | draft |
+| [0037](0037-rapid7-siem-leql.md) | Rapid7 SIEM and the LEQL language | accepted |
 | [0038](0038-wiz-defend-platform.md) | Wiz Defend threat detection rules: cloud event filters and runtime sensor rules | draft |
 | [0039](0039-environments-and-reconciled-releases.md) | Release management as code: environments, one release field, reconciled deploys | draft |
 | [0040](0040-query-contracts.md) | Query contracts and trace folding: a rule states what its query must detect, and opentide proves it | accepted |

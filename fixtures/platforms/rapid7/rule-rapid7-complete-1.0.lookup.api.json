@@ -5,6 +5,12 @@
     "X-Api-Key": "$RAPID7_API_KEY",
     "Accept-version": "strong-force-preview"
   },
+  "next": "&position=<position>, until position is null or absent",
+  "read": {
+    "rule_set": "CDR",
+    "description_missing": "GET /idr/v1/rules/{rrn}"
+  },
+  "quota": "metadata.cdr.remaining",
   "match": {
     "field": "rule.description",
     "line": "opentide: 00000000-0000-4000-8003-000000000137"
