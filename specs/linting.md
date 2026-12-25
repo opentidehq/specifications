@@ -1,6 +1,6 @@
 ---
 spec: linting
-version: "1.7"
+version: "1.8"
 schema_id: lint.policy::1.0
 status: normative
 supersedes: null
@@ -99,7 +99,7 @@ An implementation adds an entry for each remaining code of its analysis engine. 
 | `[<check>]` | `enabled`, `severity` (a level other than `off`, for every finding of the check) and `codes` |
 | `[<check>.codes]` | `<code> = "<level>"`, for codes of that check. Another way to write the same entry of `[codes]` |
 | `[filenames]`, `[metadata]` | also `style`, `pattern` and a table per kind, and `required`, as today |
-| `[queries]` | also `max_runtime`, a duration: the budget of `query_slow_measured`. Unset, that lint is silent |
+| `[queries]` | also `max_runtime`, a duration: the budget of `query_slow_measured`. Unset, that lint reports nothing and is listed as [skipped](#findings) |
 | `[[overrides]]` | `name`, `conditions`, `codes`, `allow` |
 
 **`[[overrides]]`** sets levels for some objects:
@@ -256,7 +256,21 @@ A finding in `lint --json` keeps the keys it has today and gains `group`, `level
 { "codes": ["result_recomputed", "query_never_matches"], "platform": "sysdig", "needs": "mir", "reason": "Falco queries do not lower yet", "blocks": 12 }
 ```
 
-There is one entry per platform and missing need, and one per `[[overrides]]` entry whose `uses` could not be judged, with its `name`. The text output prints them with `--verbose`. They never change the exit code.
+There is one entry per platform and missing need, and one per `[[overrides]]` entry whose `uses` could not be judged, with its `name`. `blocks` counts the platform's blocks that were read. The text output prints them with `--verbose`. They never change the exit code.
+
+`query_slow_measured` is always there while it is on, because `opentide lint` asks no tenant. Without a `max_runtime` it is one entry with no `platform`, whose `needs` is `max_runtime`. With one, it has an entry per platform, whose `needs` is `tenant`. The `reason` names the commands that measure the platform's queries, or says that the platform reports no run time.
+
+#### Findings of a run on a tenant
+
+`validate query --live` and `backtest` report `query_slow_measured` in `data.lints`, a list with the keys of a finding and:
+
+| Key | Value |
+|-----|-------|
+| `tenant` | The tenant that ran the query |
+| `run_time_ms` | The slowest run the platform reported, in milliseconds |
+| `max_runtime_ms` | The budget, in milliseconds |
+
+`lints` is left out when there is nothing to report. A finding changes neither the command's result nor its exit code. A run MUST be left out when the platform reported no time for it. The time an answer took to arrive MUST NOT stand in for it. The page of the lint says [which platforms report one](../lints/pages/query_slow_measured.toml).
 
 `allowed` lists the allowed findings, each with its `reason` and the line of its comment, and `summary` counts them.
 
@@ -324,3 +338,4 @@ The bundled `lint.toml` sets no level: the defaults are the catalogue's. A file 
 | 1.5 | 2026-12-25 | Normative: [RFC 0048](../rfcs/0048-linting.md) is accepted. The pages of the [evasion](evasion.md) lints. |
 | 1.6 | 2026-12-25 | The page key `credit`, for a lint whose idea comes from other people's work. |
 | 1.7 | 2026-12-25 | `lint_unknown_selector` no longer covers `objective_priority`: a priority is free text, so no list says which exist. |
+| 1.8 | 2026-12-25 | [`query_slow_measured`](#findings-of-a-run-on-a-tenant): the keys of its finding in `validate query --live` and `backtest`, and its entries under `skipped`. Its page lists the platforms that report a run time and those that cannot. |

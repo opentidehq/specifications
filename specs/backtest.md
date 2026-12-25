@@ -1,6 +1,6 @@
 ---
 spec: backtest
-version: "1.18"
+version: "1.19"
 schema_id: backtest.policy::1.0
 status: normative
 supersedes: null
@@ -722,6 +722,7 @@ The `--json` envelope's `data`:
   is noted. `lower_bound` and `notes` take the values of [Completeness](#completeness). `budget.from` names, per key,
   `[budget]`, `override <name>`, `exception <name>` or `as breach`.
 - Durations are written as in `backtest.toml`, timestamps in RFC 3339.
+- `lints` holds the [findings of a run on a tenant](linting.md#findings-of-a-run-on-a-tenant): a query that took longer than the `max_runtime` of `lint.toml`. Only a query that stands for one scheduled run is compared, and an invocation of a native preview. The table, Markdown and SARIF outputs show them too. They never change a `status` or the exit code.
 - **`--format table`** prints one row per result above `off`: rule, tenant, status, mean and peak
   with the breached limit marked, the budget, the base and the fidelity.
 - **`--format markdown`** writes the pull-request summary: results at `error` first, then
@@ -922,6 +923,7 @@ opentide backtest --calibrate --platform elastic --window 30d
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.19 | 2026-12-25 | `data.lints`: the [slow queries](linting.md#findings-of-a-run-on-a-tenant) a run measured. |
 | 1.18 | 2026-12-25 | The keys of `conditions` are read by the same code as those of `lint.toml` ([linting](linting.md) 1.5). No result changes. |
 | 1.0 | 2026-12-13 | Initial normative spec from accepted [RFC 0023](../rfcs/0023-backtesting-and-alert-budgets.md), revision 3: `backtest.toml` (`backtest.policy::1.0`) with `[backtest]`, `[budget]`, `[[overrides]]` in file order and `[[exceptions]]`; the window, schedules, alert models, what counts, execution plans, fidelity and completeness; statuses, levels and exit codes; `opentide backtest`, its output, MCP and SDK; the CI step; safety and cost; calibration; each platform's target fidelity, `no` everywhere until its backtester lands. |
 | 1.1 | 2026-12-13 | Clarifications from the implementation review of opentide#3686: a base with no counts (`unreachable` or `unsupported`) is no base, for `max_increase` as for grandfathering; a lower-bound base still feeds `max_increase`, whose rise it can only overstate; the base is measured over the head's window. No change to a valid file or to any fixture's expected result. |

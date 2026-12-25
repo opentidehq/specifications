@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.62"
+version: "1.63"
 schema_id: null
 status: normative
 supersedes: null
@@ -310,7 +310,7 @@ CrowdStrike CQL (the block's query, `system: crowdstrike` hunts, `.cql` files) a
 | `exabeam` | yes, the filter only: Exabeam Search over the last 15 minutes; the rule's condition is checked offline ([exabeam-1.0](platforms/exabeam-1.0.md#query-validation)) |
 | `datadog` | yes: `POST /api/v2/security_monitoring/rules/validation` checks the whole compiled rule and creates nothing; a search goes to Logs Search over the last minute ([datadog-1.0](platforms/datadog-1.0.md#query-validation)) |
 
-`--live` requires platform credentials and enabled configuration, and validates deployed or planned rule queries against the live platform API. `crowdstrike`, `sysdig`, and `bitdefender` report `supported: false` for `--live` ([platforms](platforms/index.md#query-validation-platforms)) and MUST NOT report a pass; nor may a HarfangLab YARA file be reported as checked. An offline check MUST NOT be reported as a tenant check. Elastic's query language (KQL, Lucene, EQL, or ES|QL) comes from each rule's block: its `type`, and `language` for the types that take one.
+`--live` requires platform credentials and enabled configuration, and validates deployed or planned rule queries against the live platform API. `crowdstrike`, `sysdig`, and `bitdefender` report `supported: false` for `--live` ([platforms](platforms/index.md#query-validation-platforms)) and MUST NOT report a pass; nor may a HarfangLab YARA file be reported as checked. An offline check MUST NOT be reported as a tenant check. A query that took longer than the `max_runtime` of `lint.toml` is a [lint finding](linting.md#findings-of-a-run-on-a-tenant) beside the check's result, which it does not change. Elastic's query language (KQL, Lucene, EQL, or ES|QL) comes from each rule's block: its `type`, and `language` for the types that take one.
 
 ### Specifications-repo fixture checker
 
@@ -573,6 +573,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.63 | 2026-12-25 | `validate query --live` reports the [slow queries](linting.md#findings-of-a-run-on-a-tenant) it measured. |
 | 1.62 | 2026-12-25 | [Lints](#lints) have their own spec, and the severity `advisory`, on which `--strict` does not fail ([linting](linting.md) 1.5, [evasion](evasion.md) 1.0, [RFC 0048](../rfcs/0048-linting.md)). |
 | 1.61 | 2026-12-25 | `exclusion_lifetime` checks an entry added or changed, in any part, not only its `expires` ([opentidehq/opentide#5015](https://github.com/opentidehq/opentide/issues/5015)). |
 | 1.60 | 2026-12-24 | The advisory `harfanglab_unknown_setting` ([harfanglab-1.0](platforms/harfanglab-1.0.md#advisories) 1.46, [opentidehq/opentide#4824](https://github.com/opentidehq/opentide/issues/4824)). |
