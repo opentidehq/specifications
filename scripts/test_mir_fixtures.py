@@ -109,6 +109,21 @@ class MirTests(unittest.TestCase):
             with self.subTest(fixture=name):
                 self.assertIn(case["says"], "\n".join(mir.check(case["module"])))
 
+    def test_an_answer_and_a_value_that_are_none_are_refused(self) -> None:
+        case = json.loads((FIXTURES / "valid" / "open-any-duration.json").read_text(encoding="utf-8"))
+        for answer in ({"value": 3600}, {"value": "-1h"}, {"value": {"open": "any"}}, 0):
+            with self.subTest(answer=answer), self.assertRaisesRegex(mir.NoAnswer, "does not take"):
+                mir.evaluate(case["module"], case["trace"], {"open": {"window": answer}})
+        event = {"id": "e", "source": "events", "time": "2026-01-01T00:00:00Z", "fields": {}}
+        for change, says in (
+            ({"fields": {"n": float("inf")}}, "beyond the greatest double"),
+            ({"time": "2500-01-01T00:00:00Z"}, "not a time"),
+            ({"fields": {"t": {"type": "duration", "value": "100000w"}}}, "not a duration"),
+        ):
+            with self.subTest(says=says):
+                self.assertIn(says, "\n".join(mir.check({"now": event["time"], "events": [{**event, **change}]}, "trace")))
+        self.assertIn("not a time", "\n".join(mir.check({"references": {"r": [{"t": {"type": "time", "value": "soon"}}]}}, "environment")))
+
     def test_canonical_form_keeps_the_meaning_and_is_stable(self) -> None:
         for name, case in fixtures("valid"):
             with self.subTest(fixture=name):

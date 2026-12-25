@@ -578,7 +578,7 @@ def unreadable(part: dict, what: str) -> list[str]:
 
 
 # The keys under which a module writes a duration.
-DURATIONS = "after at_most begins delay every for lookback max max_gap max_span open_for per reruns size snap span step unit width within".split()
+DURATIONS = "at_most delay every for lookback max max_gap max_span open_for per reruns size snap span step unit width within".split()
 
 
 def written(value: Any) -> list[str]:
