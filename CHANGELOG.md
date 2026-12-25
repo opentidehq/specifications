@@ -2,6 +2,11 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## deployment-state 1.58, platform-sysdig 1.39
+
+- Erratum, [Inflight id record](specs/deployment-state.md#inflight-id-record) and [Sysdig replacement](specs/platforms/sysdig-1.1.md#replacement) ([opentidehq/opentide#4943](https://github.com/opentidehq/opentide/issues/4943)): while no shard binds a Sysdig rule that production deploys, a pull request's block with another name or kind than the rule the record binds waits (`sysdig_rule_shared`) when another open change also lists that rule. Closing one change could delete the other's copy.
+- Erratum, [Deploy decisions](specs/deployment-state.md#deploy-decisions) row 3c ([opentidehq/opentide#4942](https://github.com/opentidehq/opentide/issues/4942)): a record binding whose rule the run retired is removed when only merged changes are left on it. One whose rule the run left, because production's replacement is unfinished, stays until its last change leaves it.
+
 ## sharing 1.6, sharing-misp 1.1, exclusions 1.4
 
 - Sharing says how a rule's exclusions are taken out of its text: an entry with `tenants` goes with the comments above it, a `ticket` goes, the rest stays byte for byte, and a rule that cannot be edited so is `failed` / `private_exclusions` ([specs/sharing.md](specs/sharing.md#exclusions-in-a-shared-rule)). The MISP page said the source document is sent verbatim; it is the shared document ([specs/sharing/misp-1.0.md](specs/sharing/misp-1.0.md)). To replace events sent before, run `opentide share push` once without `--changed`.
