@@ -118,15 +118,18 @@ not end in `.toml` are ignored.
 ```toml
 # opentide.lock
 # Written by `opentide lock`. Commit it.
-schema = "opentide.lock::1.0"
 version = "2.0.1"
 ```
 
 - `version` is one exact released version, `X.Y.Z` or `X.Y.ZrcN`. A range MUST be refused: two releases can
   give two verdicts on one rule, so "2.0 or later" does not say what was tested.
-- The lock holds nothing else ([why](#what-else-it-could-hold)). An unknown key is an error. `version` MUST be read
-  first, so that an older opentide that meets a key added later says that it is too old, and not that the lock is
-  invalid.
+- The lock holds nothing else ([why](#what-else-it-could-hold)), and an unknown key is an error.
+- **It has no `schema`, because `version` already says which format the lock has.** That works only if every opentide
+  can find `version` in every lock, so this part never changes, in any later release: the file is TOML, and its first
+  key is `version`, on a line of its own as above, before any table.
+- `version` MUST be read and compared first, and the rest of the lock after it. An older opentide that meets a key
+  added later then says that it is too old, and not that the lock is invalid. A newer one knows the format of each
+  earlier version.
 - A malformed lock is `opentide_lock_invalid`, an error for every command that needs it.
 - Every workspace has its own. A nested workspace does not read the lock of its parent folder.
 
@@ -161,7 +164,8 @@ written elsewhere. Only the version passes:
 
 | Candidate | Why not |
 |-----------|---------|
-| Platform plugins and their versions | The nearest to a yes. A plugin that is not installed fails `validate`, but `deploy` skips its rules with a warning and exits 0. The generated pipeline installs no plugin, though, and private packages need an index and credentials. That is a design of its own. `[plugins]` can be added then without a new revision |
+| Its own `schema` | `version` says it. A second number could only repeat it or disagree with it |
+| Platform plugins and their versions | The nearest to a yes. A plugin that is not installed fails `validate`, but `deploy` skips its rules with a warning and exits 0. The generated pipeline installs no plugin, though, and private packages need an index and credentials. That is a design of its own. `[plugins]` can be added then, in the release that brings it |
 | Hashes of the release | One per system and Python version. pip checks hashes only when every package has one, and PyPI does not let a file be replaced. A team that wants them has `uv.lock` |
 | The specifications' tag, or the schemas in use | Each release has its specifications, and each file names its schema. A copy could disagree |
 | The version of the agent skills | The skills are copied into the repository, so Git has the exact text |
@@ -197,7 +201,7 @@ The running version is compared with the lock, patch and release candidate inclu
 **CI.** The generated pipeline reads the lock in place of `OPENTIDE_VERSION`:
 
 ```bash
-version="$(sed -n 's/^version = "\([0-9]*\.[0-9]*\.[0-9]*\(rc[0-9]*\)\{0,1\}\)"$/\1/p' "$OPENTIDE_REPO_ROOT/opentide.lock")"
+version="$(sed -n '/^version = /{s/^version = "\([0-9]*\.[0-9]*\.[0-9]*\(rc[0-9]*\)\{0,1\}\)"$/\1/p;q;}' "$OPENTIDE_REPO_ROOT/opentide.lock")"
 pip install "opentide==${version:?opentide.lock has no valid version}"
 ```
 
@@ -205,6 +209,8 @@ pip install "opentide==${version:?opentide.lock has no valid version}"
 - The pattern accepts a version and nothing else. We gave it `2.0.1; curl x | sh` and
   `2.0.1 --index-url http://x`: both gave an empty string, which stops the job. A pull request can choose
   another released opentide, which on GitHub it can do today by editing the workflow.
+- It reads the first `version` line and stops there, so a table added later with a `version` of its own changes
+  nothing.
 - The lock MUST be written with LF line endings, also on Windows: the same pattern gives an empty string for a
   line that ends in CRLF.
 - `setup ci` no longer writes a version, so it can no longer put an old one back. On GitLab, a group variable
@@ -280,7 +286,7 @@ statuses are RFC 0039's.
 
 ### 8. Affected files on acceptance
 
-- `specs/lock.md` (new, `opentide.lock::1.0`): sections 3 and 4.
+- `specs/lock.md` (new): sections 3 and 4.
 - `specs/configuration.md`: section 1 with the table of identifiers, section 2, and `organisation.toml`, which
   its table of files leaves out today.
 - `specs/versioning.md`: configuration files join objects and platform blocks. A missing marker is an error for
