@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 
 import mir_reference as mir
+import mir_regex
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "fixtures" / "mir"
@@ -73,6 +74,35 @@ class MirTests(unittest.TestCase):
                             with self.subTest(fixture=name, pick=pick, part=part):
                                 want = [{"columns": {}, **row} for row in expected[part]]
                                 self.assertEqual(table(got[part], expected[part]), table(want, expected[part]))
+
+    def test_regular_expressions_match_what_the_real_engines_match(self) -> None:
+        cases = json.loads((FIXTURES / "regular-expressions.json").read_text(encoding="utf-8"))
+        for case in cases["matches"]:
+            with self.subTest(**{k: v for k, v in case.items() if k != "matches"}):
+                dialect, text, whole = case["dialect"], case["text"], case.get("whole", False)
+                every, how = dialect != "oniguruma", (case.get("flags", ""), case.get("case", "exact"))
+                tree, groups, _ = mir_regex.read(dialect, case["pattern"], *how, True, every)
+                found = [[s and list(s) for s in m] for m in mir_regex.matches(dialect, tree, groups, text, mir.alike, whole)]
+                self.assertEqual(found if every else found[:1], case["matches"])
+                # A test sees no group, and reads the pattern without them.
+                tree, groups, _ = mir_regex.read(dialect, case["pattern"], *how, False, False)
+                first = next(mir_regex.matches(dialect, tree, groups, text, mir.alike, whole), None)
+                self.assertEqual(first and list(first[0]), case["matches"][0][0] if case["matches"] else None)
+        self.assertEqual({c["dialect"] for c in cases["matches"]}, set(mir_regex.DIALECTS))
+        for case in cases["refused"]:
+            with self.subTest(**case), self.assertRaises(mir_regex.NotRead):
+                mir_regex.read(case["dialect"], case["pattern"], case.get("flags", ""), "exact", True, case["dialect"] != "oniguruma")
+
+    def test_a_pattern_that_is_not_read_is_refused_and_not_guessed(self) -> None:
+        case = json.loads((FIXTURES / "valid" / "regex-whole.json").read_text(encoding="utf-8"))
+        test = case["module"]["plans"]["main"]["where"]
+        for change in ({"values": [{"const": "a**"}]}, {"case": "full"}, {"dialect": "lucene", "flags": "m"}):
+            test_before = dict(test)
+            test.update(change)
+            with self.subTest(**change), self.assertRaisesRegex(mir.BadModule, "is not read"):
+                mir.evaluate(case["module"], case["trace"], {"pick": "first"})
+            test.clear()
+            test.update(test_before)
 
     def test_invalid_fixtures_are_refused_for_their_reason(self) -> None:
         for name, case in fixtures("invalid"):
