@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## mir 1.0
+
+- Errata: which of Unicode's functions the letter case of a test, `lower`, `upper`, `trim` and the word tokenizers use, from version 17.0.0 of its tables. The text named them without saying so ([specs/mir.md](specs/mir.md#predicates), [opentidehq/opentide#5234](https://github.com/opentidehq/opentide/issues/5234)). Nobody has to act.
+
 ## language-yara-l 1.2
 
 - Corrections from a comparison of the grammar with Google's current pages. The events of a search may say `left join <a> = <b>` and `right join <a> = <b>` ([opentide#5218](https://github.com/opentidehq/opentide/issues/5218)); `condition` may count a data table that `events` or `setup` reads, as `#table >= 0` ([opentide#5220](https://github.com/opentidehq/opentide/issues/5220)). opentide 1.5 refused both.
