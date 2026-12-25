@@ -182,9 +182,33 @@ class WizDecisionTests(unittest.TestCase):
                 self.assertEqual(wiz.decide(pages, self.UUID), want)
 
     def test_exclude_guards_an_absent_address(self) -> None:
-        out = wiz.exclude({"actor": {"MFA": {"equals": False}}}, [["10.0.0.0/8"]])
+        out = wiz.exclude({"actor": {"MFA": {"equals": False}}}, [[["10.0.0.0/8"]]])
         self.assertEqual(out["and"][1], {"or": [{"actor": {"IP": {"isSet": False}}}, {"actor": {"IPCIDR": {"isNotInRange": ["10.0.0.0/8"]}}}]})
         self.assertEqual(wiz.filter_problems(out), [])
+
+    def test_exclude_conditions_and_no_entry(self) -> None:
+        mfa = {"actor": {"MFA": {"equals": False}}}
+        self.assertIs(wiz.exclude(mfa, []), mfa)
+        self.assertIsNone(wiz.exclude(None, []))
+        out = wiz.exclude(None, [[["10.0.0.0/8"], ["10.1.0.0/16"]]])
+        self.assertEqual(out, {"and": [{"or": [{"actor": {"IP": {"isSet": False}}}, {"actor": {"IPCIDR": {"isNotInRange": ["10.0.0.0/8"]}}}, {"actor": {"IPCIDR": {"isNotInRange": ["10.1.0.0/16"]}}}]}]})
+        self.assertEqual(wiz.filter_problems(out), [])
+
+    def test_filter_corrections_of_1_1(self) -> None:
+        self.assertEqual(wiz.filter_problems({"actor.MFA": {"equals": False}}), [("wiz_filter_key", ".actor.MFA")])
+        nested = {"or": [{"and": [{"actor": {"MFA": {"equals": False}}}]}]}
+        self.assertEqual(wiz.filter_problems(nested), [])
+        self.assertEqual(wiz.filter_problems({"actor": {"and": [{"MFA": {"equals": False}}]}}), [("wiz_filter_key", ".actor.and")])
+        deep: dict = {"actor": {"MFA": {"equals": False}}}
+        for _ in range(130):
+            deep = {"and": [deep]}
+        self.assertEqual(wiz.filter_problems(deep), [("wiz_filter", ".")])
+        for bad in ("2026-13-01T00:00:00Z", "2026-02-30T00:00:00Z", "2026-01-01T24:00:00Z", "２026-01-01T00:00:00Z", "2026-01-01t00:00:00z"):
+            self.assertFalse(wiz.is_rfc3339(bad), bad)
+        for good in ("2024-02-29T23:59:60Z", "2026-01-01T00:00:00.5+08:00"):
+            self.assertTrue(wiz.is_rfc3339(good), good)
+        self.assertTrue(wiz.has_marker("x\n\nopentide: u\x1c", "opentide: u\x1c"))
+        self.assertTrue(wiz.has_marker("x\n\nopentide: u\u3000\n", "opentide: u"))
 
     def test_catalogue_records_its_provider(self) -> None:
         self.assertEqual(wiz.CATALOGUE["provider"], "wizsec/wiz 1.28.19776")
