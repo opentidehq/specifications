@@ -1,6 +1,6 @@
 ---
 spec: exclusions
-version: "1.8"
+version: "1.9"
 schema_id: exclusions.policy::1.0
 status: normative
 supersedes: null
@@ -380,7 +380,7 @@ All take `--json`. The MCP tools `list_exclusions` and `explain_exclusions` answ
 The editor checks what deploy will send, not only what the author wrote.
 
 - **One compiler, one configuration.** The server compiles with the compiler of `deploy`, over the merged configuration, open buffers first. It MUST NOT have a compiler of its own.
-- **Variants.** For each enabled block the server groups the tenants by their set of applicable entries and compiles one variant per distinct set. Each variant passes the offline check of the platform's language; for Elastic's filters, HarfangLab's Sigma document and Sysdig's exceptions, the check of that document.
+- **Variants.** For each enabled block the server groups the tenants by their set of applicable entries and compiles one variant per distinct set, and on Sysdig per distinct source of the rule a block tunes ([sysdig-1.1](platforms/sysdig-1.1.md#exclusions)). Each variant passes the offline check of the platform's language; for Elastic's filters, HarfangLab's Sigma document and Sysdig's exceptions, the check of that document.
 - **Findings land on the exclusion.** A fault that only a variant has is `exclusion_query`, on the entry that causes it, naming the variant's tenants: in a rule, on `match` or `raw`; for a workspace exclusion, on the block's query with related information at the entry. With several entries in the variant, the server tries them one by one to name the cause. A refused operator or field is reported on its condition.
 - **An entry that would add alerts.** `exclusion_adds_alerts` is on the entry's `match` or `raw`, with related information on the text of the rule that makes it unsafe, and a link to the code's page. For an `eql` rule the server SHOULD offer a quick fix on a rule entry without `tenants`: it writes `and not (…)`, compiled as deploy compiles it, into the first step that has to happen, and removes the entry. It offers no fix that it has not compiled and checked, and none that turns the finding off.
 - **Help before the error.** Where a new entry starts, completion for `field` MUST offer only fields the rule takes: the keys, on a rule that takes only those; the columns of the result where the filter lands after the query and they are known. On a rule that takes no entry, the hover of `exclusions` says so, and why.
@@ -484,6 +484,7 @@ A rule and the file together: [fixtures/exclusions/cases/valid/rule-and-file.yam
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.9 | 2026-12-25 | [The language server](#the-language-server): on Sysdig, tenants whose snapshots give a tuned rule different sources are different variants, with [sysdig 1.41](platforms/sysdig-1.1.md#exclusions). |
 | 1.8 | 2026-12-25 | Correction: on KQL and ES|QL, an entry on a column the query removed is `exclusion_field`, also without a schema, because the platform fails the whole query on it; before, the text said the entry excluded nothing ([the compiled filter](#the-compiled-filter), [opentidehq/opentide#5016](https://github.com/opentidehq/opentide/issues/5016)). |
 | 1.7 | 2026-12-25 | On Exabeam, a `raw` that reads a context table is a negated group of its own, since a lookup takes no `OR` beside it ([opentidehq/opentide#4463](https://github.com/opentidehq/opentide/issues/4463)). |
 | 1.6 | 2026-12-25 | Sysdig compiles text and IP addresses ([opentidehq/opentide#4464](https://github.com/opentidehq/opentide/issues/4464)), with [sysdig 1.40](platforms/sysdig-1.1.md#exclusions); before, its text operators were unsupported. |
