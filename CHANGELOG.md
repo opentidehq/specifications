@@ -2,6 +2,11 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## language-s1ql 1.6
+
+- Errata of the grammar. A method follows a field with an accessor in a rule body too (`resources[*].name.len() > 40`), as it does in a hunt; opentide 1.5 refuses it there ([opentidehq/opentide#5101](https://github.com/opentidehq/opentide/issues/5101)). After a word operator a `(` always opens a list of literals: a number may be negative, `null` is none, and no arithmetic or comparison operator follows the list ([specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md#grammar)).
+- **Breaking** for a rule that was wrong already: a second comparison operator is `s1ql_parse_error` wherever it stands, as the grammar said. opentide 1.5 accepted `x and a = 1 = 2` ([opentidehq/opentide#5073](https://github.com/opentidehq/opentide/issues/5073)). Remove the second operator, or put the comparison it belongs to in parentheses.
+
 ## mir 1.0
 
 - Errata, where the text was silent or could be read two ways: in a `stream` rule a `guardrail` on a plan counts the rows with the new event behind them, `cap` ranks an alert that waits together with the run's own, `dedup` acts within a run before the parts after it, and the order of a payload's values says nothing. The reference evaluator now applies `reruns` and the `delay` of a `stream`, which it ignored. No module changes, and none becomes invalid. Six fixtures show it ([specs/mir.md](specs/mir.md#the-alert-level), [opentidehq/opentide#5079](https://github.com/opentidehq/opentide/pull/5079)).

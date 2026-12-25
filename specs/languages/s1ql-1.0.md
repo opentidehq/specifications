@@ -1,6 +1,6 @@
 ---
 spec: language-s1ql
-version: "1.5"
+version: "1.6"
 schema_id: null
 status: normative
 supersedes: null
@@ -106,7 +106,7 @@ Under `search` the same tokens are read, with these differences:
 | `$name` | A `$` that touches a letter or `_` starts a field name (`$serverHost`), the older spelling SentinelOne's dashboards hold. `$"` is still the regex shorthand. |
 | Lookup operator | In the `by` of a `lookup`, `=` or `==` and a touching `:anycase`, `:anyof`, `:wildcard` or `:cidr`, in any case, are one operator. `=:anycase` is valid there and nowhere else. |
 | Table, dataset | A `lookup` table and a `datasource` name are an identifier, hyphens and dots included (`my-table.csv`, `sdl-retention`), or a string. A name with a `/` is quoted: SentinelOne refuses the bare form (400 `Expected a name`), which is `s1ql_parse_error`. |
-| Path after a bracket | A `.` that touches the `)` before it continues the expression (`s.substr(3).len()`, `array_get(a, 0).name`); it is not a new term. |
+| Path after a bracket | A `.` that touches the `)` or `]` before it continues the expression (`s.substr(3).len()`, `array_get(a, 0).name`, `resources[*].name.len()`); it is not a new term. |
 | `parse` format | A plain string. What is between its `$` signs is SentinelOne's own small notation and is not checked. |
 
 ### Grammar
@@ -121,7 +121,10 @@ and_expr       = comparison , { [ and_op ] , comparison } ;       (* juxtapositi
 comparison     = additive , [ cmp_op , operand ] ;
 additive       = multiplicative , { ( "+" | "-" ) , multiplicative } ;
 multiplicative = prefix , { ( "*" | "/" | "%" ) , prefix } ;
-prefix         = ( "!" | "not" | "-" ) , prefix | primary ;       (* negation binds tighter than a comparison *)
+prefix         = ( "!" | "not" | "-" ) , prefix                   (* negation binds tighter than a comparison *)
+               | primary , { postfix } ;
+postfix        = "." , path , [ "(" , [ expr , { "," , expr } ] , ")" ] ;
+                                                                    (* touches what stands before it, and its "(" the path *)
 
 primary        = "(" , expr , ")"
                | field_set                                         (* any(…) and all(…) *)
@@ -139,13 +142,14 @@ word_op        = "contains" , [ ":matchcase" | ":anycase" ]
                | "starts_with" , [ ":matchcase" ]
                | "ends_with" , [ ":matchcase" ]
                | "in" , [ ":anycase" ] ;                           (* "not" may stand before a word_op: s1ql_unparenthesised_negation *)
-operand        = additive | list ;                                 (* a list only after a word_op *)
-list           = "(" , literal , { "," , literal } , ")" ;         (* strings, numbers, true, false *)
+operand        = additive | list ;                                 (* after a word_op a "(" always opens a list, after a symbol never *)
+list           = "(" , list_item , { "," , list_item } , ")" ;
+list_item      = string | raw_string | [ "-" ] , number | "true" | "false" ;
 
 field_set      = ( "any" | "all" ) , "(" , field_arg , { "," , field_arg } , ")" ;
 field_arg      = field | string ;                                   (* a string is s1ql_any_quoted_field *)
 call           = name , "(" , [ expr , { "," , expr } ] , ")" ;    (* "(" touches the name; "name (" is a field, then a group *)
-field          = path , { accessor } ;
+field          = path , { accessor , [ path ] } ;                  (* the path touches the "]"; with a touching "(" it is a postfix *)
 accessor       = "[*]" | "[" , digits , "]" | "[" , string , "]" ;  (* the last two are refused *)
 path           = ? an identifier, as the lexical rules define it ? ;
 literal        = string | raw_string | number | "true" | "false" | "null" ;
@@ -157,7 +161,9 @@ A group, a call, and a list nest as deeply as the engine's bound allows; one lev
 
 Precedence, tightest first: a prefix operator (`!`, `not`, unary `-`), `*` `/` `%`, `+` `-`, a comparison, AND (written or implied), OR, the ternary. Negation binds tighter than a comparison, so `!a contains 'x'` is `(!a) contains 'x'`: it negates the bare field, matches nothing, and is `s1ql_unparenthesised_negation`; write `!(a contains 'x')`. An infix `*` is multiplication, never the start of a new term, with one exception: a `*` whose next token is `contains` or `matches` (with or without a `:matchcase` or `:anycase` modifier) starts an all-fields search, a term of its own that is joined to the one before it by the implied AND, as SentinelOne documents (`dataSource.name = 'MySource' * contains 'evil.com'`). A `-` between two operands is subtraction; it starts a new term only after `and`, `or`, `&&`, `||`, `(`, `,`, `?`, `:`, or an operator.
 
-A call's name may carry a dotted receiver, which makes it a method call (`src.process.cmdline.len()`, `x.substr(12)`): the function checked is the last segment. A lambda (`func(x) -> expr`) is not part of the `rule` profile: there `->` is `s1ql_parse_error`.
+A call's name may carry a dotted receiver, which makes it a method call (`src.process.cmdline.len()`, `x.substr(12)`): the function checked is the last segment. A method also follows any other operand it touches: a field with an accessor (`resources[*].name.len()`), a call (`x.substr(12).len()`), a group (`(a + b).len()`).
+
+A parenthesis after a word operator holds literals and nothing else: `a contains (b)`, `a contains ('x' + 'y')` and `a in (null)` are `s1ql_parse_error`, and so is an operator after the list (`a in ('b') + 1`). A comparison takes one operator: `a = 1 = 2` is `s1ql_parse_error` wherever it stands. A lambda (`func(x) -> expr`) is not part of the `rule` profile: there `->` is `s1ql_parse_error`.
 
 Where the lexical rules and the grammar leave a form no reading, the query does not parse. The forms the grammar reads on purpose and then refuses (`a[0]`, `a['k']`, a backtick, a shortcut, a quoted name in `any()`, a 1.0 operator, `!=` with `*`, `=:anycase`) get their own code, never `s1ql_parse_error`.
 
@@ -203,13 +209,12 @@ name           = identifier | string ;
 
 subquery_test  = field , ( "in" | "in:anycase" ) , "(" , sub_pipeline , ")" ;
 sub_pipeline   = ? a pipeline that holds at least one pipe at its own depth ? ;
-arguments      = [ argument , { "," , argument } ] ;                (* of a call, in place of its expr list *)
+arguments      = [ argument , { "," , argument } ] ;                (* of a call or a method, in place of its expr list *)
 argument       = ( expr | lambda ) , [ "where" , expr ] ;
 lambda         = "func" , "(" , [ identifier , { "," , identifier } ] , ")" , "->" , expr ;
-postfix        = "." , path , [ "(" , arguments , ")" ] ;           (* touching the ")" before it *)
 ```
 
-Every expression of a stage is an `expr` of the grammar above, juxtaposition included. Four things are wider under `search`: a prefix may be `+` (`timeshift(+queryspan())`), a call's arguments may be lambdas, the arguments of a call may end in a `where` clause, and a postfix may follow a call or a parenthesised expression.
+Every expression of a stage is an `expr` of the grammar above, juxtaposition included. Three things are wider under `search`: a prefix may be `+` (`timeshift(+queryspan())`), a call's arguments may be lambdas, and the arguments of a call may end in a `where` clause.
 
 - A stage is flat: a run of stages is not nesting. A branch, a subquery and a parenthesised expression are each a level of the engine's bound.
 - A pipe that no command word follows (`a = 1 |`) is `s1ql_parse_error`, and so is a command without the part the grammar requires of it.
@@ -562,6 +567,9 @@ Under `rule`:
 | `event.type = 'Process Creation' AND tgt.process.name contains 'cmd.exe'` | none: the S1QL 2.0 form of the example S1QL 1.0 wrote as `EventType = "Process Creation" AND TgtProcName Contains "cmd.exe"` |
 | `EventType = "Process Creation" AND TgtProcName Contains "cmd.exe"` | none: valid 2.0 syntax over fields no catalogue lists. It matches nothing, which only a tenant shows |
 | `event.type = 'Process Creation' AND tgt.process.name ContainsCIS 'cmd.exe'` | `s1ql_legacy_operator` (error): write `contains:anycase` |
+| `resources[*].name.len() > 40` | none: a method on a field with an accessor |
+| `event.type = 'Login' AND severity_id = 4 = 5` | `s1ql_parse_error` at the second `=` |
+| `severity_id in (4, 5) + 1` | `s1ql_parse_error` at the `+` |
 | `src.process.name != *` | `s1ql_not_star`: write `!(src.process.name = *)` |
 | `src.process.name = null` | `s1ql_null_comparison`: write `!(src.process.name = *)` for absent, `src.process.name = *` for present |
 | `!src.process.name contains 'svchost.exe'` | `s1ql_unparenthesised_negation`: write `!(src.process.name contains 'svchost.exe')` |
@@ -614,6 +622,7 @@ Under `search`:
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.6 | 2026-12-25 | Errata of the grammar both profiles use. A method follows any operand it touches, under `rule` too: `resources[*].name.len() > 40` is a comparison, where opentide 1.5 reported an empty group ([opentide#5101](https://github.com/opentidehq/opentide/issues/5101)). After a word operator a `(` always opens a list, and its items are written out: a number may be negative, and `null` is none. Two examples show the one operator a comparison takes ([opentide#5073](https://github.com/opentidehq/opentide/issues/5073)). SentinelOne's references write methods on `[*]` only in a pipeline; that a filter takes one is **Unverified**. |
 | 1.5 | 2026-12-23 | Erratum: the grammar's `compare` takes the items of a `let` or a `columns`, where it said one call ([opentide#4580](https://github.com/opentidehq/opentide/pull/4580)). SentinelOne's reference allows one `timeshift` a query, but neither `pq_lint.py` nor a live case measures what a second does, so the engine reads a list without a diagnostic, as it already did, and the rule joins those that are not reported. |
 | 1.4 | 2026-12-23 | The `search` profile: a `system: sentinel_one` hunt is checked offline as an S1QL initial filter and a pipeline ([opentide#4106](https://github.com/opentidehq/opentide/issues/4106), the follow-up of [RFC 0035](../../rfcs/0035-sentinelone-s1ql-language.md#follow-up)). It adds the pipeline grammar, a commands catalogue, the kinds of the functions, and 12 codes, all errors under `search` only (39 stable `s1ql_*` diagnostics): `s1ql_unknown_command`, `s1ql_sort_direction`, `s1ql_columns_star`, `s1ql_command_position`, `s1ql_duplicate_let`, `s1ql_ambiguous_hyphen`, `s1ql_named_subquery`, `s1ql_first_last_without_sort`, `s1ql_nolimit_subquery`, `s1ql_dot_quote`, `s1ql_presence_in_expression` and `s1ql_subquery_position`. The oracle compares the pipeline rules of `pq_lint.py` and SentinelOne's live cases. The statement that a hunt is not S1QL and MUST NOT be checked is replaced. The `rule` profile does not change. |
 | 1.3 | 2026-12-23 | A hint for a literal an OCSF enum attribute cannot hold: `s1ql_ocsf_value` (27 stable `s1ql_*` diagnostics), for a number, quoted or not, that no event class gives the attribute (`severity_id = 7`), and for a string that is no number, with the number suggested when the string is the caption of one (`severity_id = 'High'`). The OCSF catalogue holds the enums. The uids of an extension it does not hold and the name attributes are not checked ([opentide#4191](https://github.com/opentidehq/opentide/issues/4191), part of [opentide#4128](https://github.com/opentidehq/opentide/issues/4128)). |
