@@ -4,7 +4,8 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 
 ## language-s1ql 1.6
 
-- Errata of the grammar. A method follows a field with an accessor in a rule body too (`resources[*].name.len() > 40`), as it does in a hunt; opentide 1.5 refuses it there ([opentidehq/opentide#5101](https://github.com/opentidehq/opentide/issues/5101)). After a word operator a `(` always opens a list of literals: a number may be negative, `null` is none, and no arithmetic or comparison operator follows the list ([specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md#grammar)).
+- Errata of the grammar. A method follows a field with an accessor in a rule body too (`resources[*].name.len() > 40`), as it does in a hunt; opentide 1.5 refuses it there, and that SentinelOne takes it is unverified ([opentidehq/opentide#5101](https://github.com/opentidehq/opentide/issues/5101)). After a word operator a `(` always opens a list of literals: a number may be negative, `null` is none, and no arithmetic or comparison operator follows the list ([specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md#grammar)).
+- **Breaking** for a rule that opentide 1.5 misread: `tags[*].contains('x')` was a field and a string, and is `s1ql_unknown_function`, because `contains` is a method of arrays, which a rule body does not have. Write `tags[*] contains 'x'`.
 - **Breaking** for a rule that was wrong already: a second comparison operator is `s1ql_parse_error` wherever it stands, as the grammar said. opentide 1.5 accepted `x and a = 1 = 2` ([opentidehq/opentide#5073](https://github.com/opentidehq/opentide/issues/5073)). Remove the second operator, or put the comparison it belongs to in parentheses.
 
 ## platform-harfanglab 1.48
