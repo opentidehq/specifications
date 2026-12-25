@@ -134,6 +134,53 @@ class ConformanceTests(unittest.TestCase):
         self.assertEqual(analyze(blocks[2], "search").codes, [])
         self.assertEqual(analyze(blocks[2], "rule").codes, ["exabeam_advanced_in_rule"])
 
+    def test_what_the_grammar_refuses(self) -> None:
+        """Each query breaks one rule of the two grammars that the checker once did not hold."""
+        rows = {
+            'a: AND b:"c"': "exabeam_parse_error",
+            'OR:"x"': "exabeam_parse_error",
+            "a AND OR(b)": "exabeam_parse_error",
+            "a:AND(b)": "exabeam_parse_error",
+            "a:TO": "exabeam_parse_error",
+            "a:(b, in)": "exabeam_parse_error",
+            'a:"b" AND': "exabeam_parse_error",
+            'WHERE a:"b" AND LIMIT 5': "exabeam_parse_error",
+            'WHERE a:"b" OR select c': "exabeam_parse_error",
+            "WHERE SELECT a": "exabeam_parse_error",
+            "SELECT a AS b.c": "exabeam_parse_error",
+            "SELECT a AS b-c": "exabeam_parse_error",
+            "SELECT a AS GROUP-BY": "exabeam_parse_error",
+            'FROM a.b c:"d"': "exabeam_parse_error",
+            'a:RGX("x",)': "exabeam_parse_error",
+            'SELECT RGX_EXTRACT(a "x")': "exabeam_parse_error",
+            'SELECT RGX_EXTRACT(a, "x",)': "exabeam_parse_error",
+            'SELECT RGX_EXTRACT("x", a)': "exabeam_function_arity",
+            "SELECT a | FOREACH a [FOREACH b [SELECT c]]": "exabeam_parse_error",
+            '*"x"': "exabeam_bare_wildcard",
+            "*| SELECT a": "exabeam_bare_wildcard",
+            "SELECT a | FOREACH a [WHERE b:@]": "exabeam_parse_error",
+            "SELECT a | FOREACH a [WHERE b:@1]": "exabeam_parse_error",
+        }
+        for query, code in rows.items():
+            with self.subTest(query=query):
+                self.assertEqual([d.code for d in analyze(query, "search").errors], [code])
+
+    def test_what_the_grammar_accepts(self) -> None:
+        """Queries the checker once refused, and their neighbours."""
+        for query in (
+            'from-host:"x"',
+            'limit-of:"x" AND group-by-x:"y"',
+            'web in-reply:"x"',
+            'WHERE limit:"5"',
+            'to:"joe" AND in:"x"',
+            'WHERE a:"b" AND limit:"5"',
+            "WHERE (web OR limit)",
+            'a IN "b" . "c"',
+            "SELECT a | FOREACH a [WHERE b < @a AND c:(@a, @a.b)]",
+        ):
+            with self.subTest(query=query):
+                self.assertEqual(analyze(query, "search").errors, [])
+
     def test_spec_example_table(self) -> None:
         rows = {
             'user != "SYSTEM"': ["exabeam_not_equal"],
@@ -319,6 +366,36 @@ class SemanticsTests(unittest.TestCase):
         for query, codes in rule.items():
             with self.subTest(query=query):
                 self.assertEqual(analyze(query, "rule").codes, codes)
+
+    def test_the_first_reading_that_starts_is_the_one_meant(self) -> None:
+        """What two rules could read, and the words that are no name and no value."""
+        parse, search = ["exabeam_parse_error"], "search"
+        cases = {
+            'time: AND a:"b"': parse,
+            "time:@": parse,
+            'count:[-10 TO-5]': [],
+            "count:[1 TOx 5]": parse,
+            "a:[10.0.0.0/008]": ["exabeam_range"],
+            "a < \u0663": parse,
+            "SELECT a LIMIT \u0663": parse,
+            'a:"x\0y"': parse,
+            'SELECT RGX_EXTRACT("a", "b")': ["exabeam_function_arity"],
+            'SELECT RGX_EXTRACT("a", b)': ["exabeam_function_arity"],
+            "SELECT NOT": parse,
+            "SELECT a, and": parse,
+            "SELECT COUNT(or)": parse,
+            "SELECT a GROUP-BY not": parse,
+            "WHERE a: LIMIT 5": parse,
+            "WHERE a: SELECT b": parse,
+            'WHERE a:"b" AND limit:"5"': [],
+            'WHERE a:"b" limit:"5"': parse,
+            "SELECT from": [],
+            "known as speedlimit zone": [],
+            "a:b (c OR d)": ["exabeam_unknown_function"],
+        }
+        for query, codes in cases.items():
+            with self.subTest(query=query):
+                self.assertEqual([d.code for d in analyze(query, search).errors], codes)
 
     def test_context_tables_are_reported(self) -> None:
         self.assertEqual(len(analyze('user IN "A" AND src_ip IN "B"."IP"', "rule").context_tables), 2)
