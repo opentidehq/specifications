@@ -7,6 +7,10 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 - Corrections from a comparison of the grammar with Google's current pages. The events of a search may say `left join <a> = <b>` and `right join <a> = <b>` ([opentide#5218](https://github.com/opentidehq/opentide/issues/5218)); `condition` may count a data table that `events` or `setup` reads, as `#table >= 0` ([opentide#5220](https://github.com/opentidehq/opentide/issues/5220)). opentide 1.5 refused both.
 - **Breaking** for a query that was wrong already: `+`, `*`, `/` or `%` after `nocase`, or after the list of an `in`, is `yaral_parse_error` ([opentide#5219](https://github.com/opentidehq/opentide/issues/5219)), and so is a `cross join` outside the events of a search. opentide 1.5 accepted both. Put the arithmetic before the comparison, or the join in the events.
 
+## language-exabeam 1.4
+
+- A correction of the reference checker: a keyword is in any case of its ASCII letters, so `ın` (a dotless i) and `ſelect` (a long s) are words, not [`IN` and `SELECT`](specs/languages/exabeam-1.0.md). opentide already read them so. Nobody has to act.
+
 ## language-exabeam 1.3
 
 - **Breaking** for a query that opentide misread: `a: AND b:"c"` (the value is missing), `OR:"x"`, `WHERE a:"b" AND LIMIT 5` (an operand is missing), `SELECT a AS b.c`, `RGX_EXTRACT("x", field)`, `SELECT NOT`, `WHERE a: LIMIT 5`, `RGX("x",)`, a `FOREACH` in a `FOREACH` and an `@` with no field are errors, as [the grammar](specs/languages/exabeam-1.0.md#filter-grammar) says. Quote a value that is an operator's word (`country:"IN"`). A field that starts with a keyword and a `-` (`from-host:"x"`) is no longer refused, nor are blanks around the `.` of a context table's column ([opentidehq/opentide#5217](https://github.com/opentidehq/opentide/issues/5217)).

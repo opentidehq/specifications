@@ -112,6 +112,11 @@ WARNINGS = {
 }
 
 
+def upper_ascii(word: str) -> str:
+    """`word` in upper case, its ASCII letters alone: `\u0131n` is no `IN`, nor `\u017felect` a `SELECT`."""
+    return word.upper() if word.isascii() else word
+
+
 @dataclass
 class Diagnostic:
     code: str
@@ -161,8 +166,8 @@ IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
 FIELD = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*(?:\.[A-Za-z_][A-Za-z0-9_-]*)*")
 # What may not follow a keyword: a letter, digit, `_`, `.`, or `-` there makes it part of a field name (`from-host`).
 WORD_END = r"(?![\w.-])"
-HYPHEN_WORD = re.compile(r"(?i)(group|order)-by" + WORD_END)
-IN_WORD = re.compile(r"(?i)in" + WORD_END)
+HYPHEN_WORD = re.compile(r"(?ai:(group|order)-by)" + WORD_END)
+IN_WORD = re.compile(r"(?ai:in)" + WORD_END)
 # The name after `AS` or `FROM`: it has no `.` and no `-`.
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*" + WORD_END)
 NUMBER = re.compile(r"[+-]?[0-9]+(?:\.[0-9]+)?\Z")
@@ -173,7 +178,7 @@ BARE = re.compile(rf"[^{BLANKS}()\[\]{{}},\"'|=<>!]+")
 BOUND = re.compile(rf"[^{BLANKS}\]}}]+")
 CIDR = re.compile(rf"[{BLANKS}]*([0-9A-Fa-f:.]+)/([0-9]{{1,3}})[{BLANKS}]*\]")
 # `TO` between two bounds: a `-` after it opens a negative number.
-RANGE_TO = re.compile(r"(?i)to(?![\w.])")
+RANGE_TO = re.compile(r"(?ai:to)(?![\w.])")
 FREE_TEXT_OK = re.compile(r"[A-Za-z0-9_*?]+\Z")
 # Filter operators are never a bare word: a term where one stands is a missing operand.
 OPERATOR_WORDS = {"AND", "OR", "NOT", "TO", "IN"}
@@ -184,8 +189,8 @@ RE2_MAX_REPEAT = 1000
 RE2_MAX_DEPTH = 1000
 POSIX_CLASSES = {"alnum", "alpha", "ascii", "blank", "cntrl", "digit", "graph", "lower", "print", "punct", "space", "upper", "word", "xdigit"}
 # `AS name` closing a statement: before the end, a pipe, GROUP-BY, ORDER-BY, or LIMIT.
-STATEMENT_ALIAS = re.compile(rf"(?i)as[{BLANKS}]+[A-Za-z_][A-Za-z0-9_]*(?![A-Za-z0-9_])[{BLANKS}]*(?:\||\Z|(?:(?:group|order)-by|limit)" + WORD_END + ")")
-TRAILING_LIMIT = re.compile(rf"(?i)limit[{BLANKS}]+[0-9]+[{BLANKS}]*\Z")
+STATEMENT_ALIAS = re.compile(rf"(?ai:as)[{BLANKS}]+[A-Za-z_][A-Za-z0-9_]*(?![A-Za-z0-9_])[{BLANKS}]*(?:\||\Z|(?ai:(?:group|order)-by|limit)" + WORD_END + ")")
+TRAILING_LIMIT = re.compile(rf"(?ai:limit)[{BLANKS}]+[0-9]+[{BLANKS}]*\Z")
 RE2_FLAGS = set("imsU")
 
 
@@ -482,13 +487,13 @@ class Parser:
         if HYPHEN_WORD.match(self.text, self.pos):
             return None
         m = FIELD.match(self.text, self.pos)
-        if not m or m.group(0).upper() in BOOLEANS:
+        if not m or upper_ascii(m.group(0)) in BOOLEANS:
             return None
         return m.group(0), m.start(), m.end()
 
     def keyword_at(self, *words: str) -> tuple[str, int, int] | None:
         w = self.word_at()
-        if w and w[0].upper() in words:
+        if w and upper_ascii(w[0]) in words:
             nxt = self.text[w[2] : w[2] + 1]
             if nxt == "" or not (nxt.isalnum() or nxt in "_.-"):
                 return w
@@ -718,9 +723,9 @@ class Parser:
         if not m:
             raise ParseError(f"unexpected {ch!r}", self.pos)
         word = m.group(0)
-        if word.upper() in OPERATOR_WORDS:
+        if upper_ascii(word) in OPERATOR_WORDS:
             raise ParseError(f"{word!r} is an operator, not a term: an operand is missing", m.start())
-        if word.upper() in stop:
+        if upper_ascii(word) in stop:
             raise ParseError(f"{word!r} starts a clause: an operand is missing before it", m.start())
         if not FREE_TEXT_OK.match(word):
             self.diag(
@@ -808,7 +813,7 @@ class Parser:
             self.call(w[0], w[1], w[2], filter_position=False)
             return
         m = BARE.match(self.text, self.pos)
-        if m and m.group(0).upper() in stop:
+        if m and upper_ascii(m.group(0)) in stop:
             raise ParseError(f"{m.group(0)!r} starts a clause: a value is missing before it", self.pos)
         if field_name.lower() in TIME_FIELDS:
             if m:
@@ -839,9 +844,9 @@ class Parser:
     def check_bare(self, m: re.Match[str]) -> None:
         """Refuses a bare value that is an operator, or an `@` with no field."""
         word = m.group(0)
-        if word.upper() in OPERATOR_WORDS:
+        if upper_ascii(word) in OPERATOR_WORDS:
             raise ParseError(f"{word!r} is an operator, not a value: quote it to search for the word", m.start())
-        if word.startswith("@") and (not FIELD.fullmatch(word, 1) or word[1:].upper() in BOOLEANS):
+        if word.startswith("@") and (not FIELD.fullmatch(word, 1) or upper_ascii(word[1:]) in BOOLEANS):
             raise ParseError("`@` takes the name of a field", m.start())
 
     def bare_capture(self, word: str, field_name: str, s: int, e: int, comparison: bool) -> str:

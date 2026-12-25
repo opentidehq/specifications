@@ -1,6 +1,6 @@
 ---
 spec: language-exabeam
-version: "1.3"
+version: "1.4"
 schema_id: null
 status: normative
 supersedes: null
@@ -46,7 +46,7 @@ A query is in the **advanced form** when it starts with `SELECT`, `WHERE`, `FROM
 | Element | Rule |
 |---------|------|
 | Whitespace | Spaces, tabs, line breaks, and every other character with Unicode's `White_Space` property separate terms and are otherwise ignored. A query may span lines. |
-| Whole word | A keyword, in any case, that no letter, digit, `_`, `.`, or `-` follows: `from-host`, `and.x`, and `AND-b` hold none. Letters and digits are Unicode's here (`ANDé` is no `AND`). Every keyword of both layers is one, but that the `TO` of a range may touch a negative number (`[-10 TO-5]`). |
+| Whole word | A keyword, in any case, that no letter, digit, `_`, `.`, or `-` follows: `from-host`, `and.x`, and `AND-b` hold none. Letters and digits are Unicode's here (`ANDé` is no `AND`), but case is ASCII's: `ın` is no `IN`. Every keyword of both layers is one, but that the `TO` of a range may touch a negative number (`[-10 TO-5]`). |
 | Comments | None. Exabeam documents no comment syntax: `//` and `#` are text. |
 | Field name | `[A-Za-z_][A-Za-z0-9_-]*`, with `.` between parts for structured fields (`geo_src_ip.country`). A `-` is part of the name: Exabeam's published rules use `c-uri` and `c-useragent`. Custom fields start `c_`, metadata fields `m_`. Field names are compared case-insensitively by the engine; Exabeam writes them in lower case. An `AS` name defined earlier in the query is a known field. |
 | String | Double-quoted (`"…"`), as Exabeam documents. A single-quoted string (`'…'`) is accepted wherever a string is and means the same. A backslash escapes `"`, `'`, `` ` ``, and `\`; a quote ends a string only when unescaped: `"a\\"` is `a\` and closes. No string holds a NUL. Any other backslash sequence stays as written. In a plain value it escapes a Lucene special character (`"wevtutil\.exe"`, `"C\:\\Windows"`). |
@@ -318,6 +318,7 @@ Fixtures: [fixtures/languages/exabeam/valid/](../../fixtures/languages/exabeam/v
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.4 | 2026-12-25 | A keyword is in any case of its ASCII letters: `ın` (a dotless i) and `ſelect` (a long s) are words, not `IN` and `SELECT`. The reference checker folded them ([opentidehq/opentide#5184](https://github.com/opentidehq/opentide/issues/5184)). |
 | 1.3 | 2026-12-25 | The reference checker reads what the grammar says ([opentidehq/opentide#5217](https://github.com/opentidehq/opentide/issues/5217)). It took an operator as a value (`a: AND b:"c"`) or a field's name (`OR:"x"`), a clause keyword as an operand (`WHERE a:"b" AND LIMIT 5`), a dotted name after `AS` or `FROM`, `RGX_EXTRACT` with its pattern first, with two patterns or with no comma, a comma with no argument after it, a `FOREACH` in a `FOREACH`, an `@` with no field, and a bare `*` that touches the next term (`*"x"`): each is now an error. `AND`, `OR` and `NOT` are no column's name, and a clause keyword is no value in a statement (`WHERE a: LIMIT 5`). It refused a field that starts with a keyword and a `-` (`from-host:"x"`) and blanks around the `.` of a context table's column. The text now says which reading wins where two fit, what a whole word is, which characters are white space, and that no string holds a NUL. The grammar itself gains `@field` where the text already allowed it: in a list and after a comparison. |
 | 1.2 | 2026-12-25 | A datetime bound is a real date and time: a month 13, a 30 February, an hour 25 or a zone of `+99:00` is `exabeam_range`. Before, any two digits counted, and the later day they were read as decided the order of the bounds. What Exabeam answers to such a bound is **Unverified**: its [documentation](https://docs.exabeam.com/search/performing-searches/advanced-search/query-by-field-and-value) gives the four forms only. |
 | 1.1 | 2026-11-12 | Add the catalogue warning `exabeam_unknown_value` for `activity_type`, `subject`, and `outcome` values the CIM does not list, and use the CIM's `network-session` in the hunt example and fixtures, which named `network-connection`. Additive. |
