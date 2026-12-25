@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## language-s1ql 1.7
+
+- Corrections of the grammar of a hunt's pipeline ([language-s1ql](specs/languages/s1ql-1.0.md), [opentide#5196](https://github.com/opentidehq/opentide/issues/5196)): `parse … from` takes arithmetic, a `lookup` names columns, `by` right after `group` is the clause word, and the body of an unknown command respects parentheses, not square brackets. The engine already read these so. A subquery may start with a literal (`a in (5 > 3 | group 1 by a)`), which opentide 1.5 refused. The forms the engine reads leniently are listed. Nobody has to act.
+
 ## platform-wiz 1.1
 
 - Corrections found while building it (opentide#5199), no field changes: a dotted key is refused (`wiz_filter_key`); `and` and `or` nest in the groups they list, never inside a filter key's group; a filter deeper than 128 is refused (`wiz_filter`); a field the provider requires, such as a JSON-path leaf's `path`, must be present; date filters take `inLast` and `beforeLast`, and the catalogue decides over the kind table; an exclusion entry with several conditions adds one leaf per condition, and no entry leaves the filters alone; the marker's lines end at a line feed and its white space is Unicode's `White_Space`. The reference `scripts/wiz_platform.py` follows, and also checks RFC 3339 ranges.
