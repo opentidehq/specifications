@@ -146,3 +146,41 @@ cases:
   compiled: |-
     (event.type = 'Process Creation' AND src.process.cmdline contains '-EncodedCommand'
     ) AND !((src.process.name matches '^tmp[0-9]+'))
+- name: raw-ends-in-a-comment
+  exclusions:
+  - name: temp-names
+    raw: src.process.name matches '^tmp[0-9]+' // the installer's
+  compiled: |-
+    (event.type = 'Process Creation' AND src.process.cmdline contains '-EncodedCommand'
+    ) AND !((src.process.name matches '^tmp[0-9]+' // the installer's
+    ))
+- name: any-element
+  exclusions:
+  - name: lab-resources
+    match:
+    - field: resources[*].name
+      starts_with: lab-
+  compiled: |-
+    (event.type = 'Process Creation' AND src.process.cmdline contains '-EncodedCommand'
+    ) AND !((resources[*].name = * AND resources[*].name starts_with 'lab-'))
+- name: text-on-a-number-field
+  exclusions:
+  - name: tls-port
+    match:
+    - field: dst.port.number
+      is: '443'
+  refused: exclusion_operator_unsupported
+- name: text-on-a-boolean-field
+  exclusions:
+  - name: logged-in
+    match:
+    - field: event.login.loginIsSuccessful
+      is: 'true'
+  refused: exclusion_operator_unsupported
+- name: cidr-on-a-number-field
+  exclusions:
+  - name: scanner-range
+    match:
+    - field: dst.port.number
+      cidr: 10.20.0.0/24
+  refused: exclusion_operator_unsupported

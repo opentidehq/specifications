@@ -31,9 +31,9 @@ def plain(value: object) -> object:
 
 
 def table(found: list[dict], expected: list[dict]) -> list[str]:
-    """Rows as sorted text; columns are compared only where the fixture gives them."""
-    columns = any("columns" in row for row in expected)
-    return sorted(json.dumps(plain([row["events"], row["columns"] if columns else None]), sort_keys=True) for row in found)
+    """Rows as sorted text; columns, and the time of an alert, are compared only where the fixture gives them."""
+    given = [part for part in ("columns", "at") if any(part in row for row in expected)]
+    return sorted(json.dumps(plain([row["events"], *(row[part] for part in given)]), sort_keys=True) for row in found)
 
 
 def named(part: object) -> set[str]:

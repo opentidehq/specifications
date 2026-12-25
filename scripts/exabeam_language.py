@@ -350,6 +350,25 @@ def _unescape(body: str) -> str:
     return "".join(out)
 
 
+def _is_datetime(text: str) -> bool:
+    """A datetime's shape, with a real date, a time within the day and a zone under 24 hours."""
+    if not DATETIME.match(text) or not text.isascii():
+        return False
+    year, month, day = int(text[:4]), int(text[5:7]), int(text[8:10])
+    if not 1 <= month <= 12:
+        return False
+    leap = year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
+    days = 29 if month == 2 and leap else (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)[month - 1]
+    zone = re.search(r"[+-](\d{2}):(\d{2})\Z", text[19:])
+    return (
+        1 <= day <= days
+        and int(text[11:13]) < 24
+        and int(text[14:16]) < 60
+        and int(text[17:19]) < 60
+        and (zone is None or (int(zone[1]) < 24 and int(zone[2]) < 60))
+    )
+
+
 EPOCH_MS_CAP = 10**38  # the engine compares epoch milliseconds as 128-bit integers
 
 
@@ -901,7 +920,7 @@ class Parser:
                 kinds.append(("datetime", _instant(b)))
             elif NUMBER.match(b):
                 kinds.append(("number", float(b)))
-            elif DATETIME.match(b):
+            elif _is_datetime(b):
                 kinds.append(("datetime", _instant(b)))
             elif _is_ip(b):
                 kinds.append(("ip", _is_ip(b)))

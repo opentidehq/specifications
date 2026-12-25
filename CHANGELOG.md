@@ -7,6 +7,33 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 - `and`, `or`, and `not` are reserved in a Sigma condition: a search identifier with one of these names cannot be named there, as opentide already reports. pySigma reads it ([specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md#condition-grammar)). One fixture. Nothing to do, unless a search is called `and`, `or`, or `not`: rename it.
 - The grammar of a Sigma 1 aggregation is written out (`| count(field) by group > 5`, `| near a and b`). Other text after the pipe is `sigma_parse_error`, not `sigma_aggregation`, as opentide already reports; both are errors under `standard`.
 
+## mir 1.0
+
+- Errata, where the text was silent: what one run of a rule leaves for the next. An alert counts as an earlier one, and opens an alert for `open_for`, only once it is raised; one that a `cap` drops may be raised by a later run; what the one more alert past a `cap` holds was raised; an alert of several rows is known by one row, which the engine picks. A trace may name several `runs`, and 17 fixtures run a rule more than once. No module changes, and none becomes invalid ([specs/mir.md](specs/mir.md#the-alert-level), [opentidehq/opentide#5064](https://github.com/opentidehq/opentide/issues/5064)).
+
+## exclusions 1.7, platform-exabeam 1.7, platform-crowdstrike 1.11, platform-sentinel-one 1.12
+
+- Exclusions, as opentide implements them for 1.6.0 ([opentidehq/opentide#4463](https://github.com/opentidehq/opentide/issues/4463)). Exabeam: a `raw` that reads a context table is a negated group of its own, and a value the field's type does not hold is refused. CrowdStrike: which functions a `raw` may call, and a query that ends with `|`. SentinelOne: a string on a number or boolean field is refused, and a `raw` may end in a `//` comment. No released opentide compiles these exclusions, so nobody has to act.
+
+## language-exabeam 1.2
+
+- **Breaking** for a query with a date or time that does not exist as a range bound (`time:[2026-02-30T00:00:00Z TO *]`, hour 25, a zone of `+99:00`): it is `exabeam_range`. Write a real one. What Exabeam answers to such a bound is Unverified ([specs/languages/exabeam-1.0.md](specs/languages/exabeam-1.0.md), [opentidehq/opentide#5024](https://github.com/opentidehq/opentide/issues/5024)).
+
+## exclusions 1.6, platform-sysdig 1.40
+
+- Sysdig: `is`, `contains`, `starts_with` and `ends_with` compile on a text field, as a `glob` exception that spells each letter in both cases, and `is` compiles on an IP address. Both were refused as unproven; a replay on Falco and Sysdig's own managed rules now show them. A `windows` rule, and a tuning of a rule Falco does not ship, take only `contains`. A number the field cannot hold is refused, since Falco would match another one. `evt.type` takes only `is` with the name of an event ([specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md#exclusions), [opentidehq/opentide#4464](https://github.com/opentidehq/opentide/issues/4464)).
+
+## mir 1.0
+
+- Errata, found by running the fixtures on opentide's proved evaluator ([opentidehq/opentide#4516](https://github.com/opentidehq/opentide/issues/4516)). The engine picks which partition a [`session`](specs/mir.md#plans) counts first, and which of several equal alerts of one run [`dedup` or `suppression`](specs/mir.md#the-alert-level) lets through. The text did not say so, and the reference evaluator always took the order of the trace.
+- The engine also picks the order in which [`any`, `list` and `set`](specs/mir.md#aggregates) with `"elements": "each"` read values out of lists, and a `set` keeps the first of equal values, where it stands: a, b, a gives a, b. The reference evaluator gave b, a.
+- Four fixtures. No module changes.
+
+## backtest 1.17, exclusions 1.5, configuration 1.10
+
+- `opentide backtest --exclusions` reports what each exclusion removed: `removes`, `removes_nothing`, `overlaps` or `unknown`, and when `removes_nothing` may be said ([specs/backtest.md](specs/backtest.md#what-each-exclusion-removes), [opentidehq/opentide#4467](https://github.com/opentidehq/opentide/issues/4467)). A replay that cannot carry a rule's filters is `unsupported`, never a higher count.
+- `opentide exclusions hygiene --unused <window>` lists the exclusions that removed nothing wherever they apply, and `opentide setup ci --exclusions-unused <window>` has the nightly job do it. Both are off by default; nothing is deleted ([specs/exclusions.md](specs/exclusions.md#the-hygiene-job), [specs/configuration.md](specs/configuration.md#exclusions-options)).
+
 ## deployment-state 1.58, platform-sysdig 1.39
 
 - Erratum, [Inflight id record](specs/deployment-state.md#inflight-id-record) and [Sysdig replacement](specs/platforms/sysdig-1.1.md#replacement) ([opentidehq/opentide#4943](https://github.com/opentidehq/opentide/issues/4943)): while no shard binds a Sysdig rule that production deploys, a pull request's block with another name or kind than the rule the record binds waits (`sysdig_rule_shared`) when another open change also lists that rule. Closing one change could delete the other's copy.

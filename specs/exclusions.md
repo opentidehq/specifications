@@ -1,6 +1,6 @@
 ---
 spec: exclusions
-version: "1.4"
+version: "1.7"
 schema_id: exclusions.policy::1.0
 status: normative
 supersedes: null
@@ -99,7 +99,7 @@ There is no regular expression, existence test, negated condition or lookup: eac
 | Form | Languages | `raw` says | Where it lands |
 |------|-----------|------------|----------------|
 | Stages, starting with `\|` | KQL, SPL, CQL, ES\|QL | which rows **stay** (`\| where DeviceName != "build-01"`) | appended after the compiled filter, in composition order |
-| An expression | S1QL, Lucene (Carbon Black Cloud, Graylog), Exabeam, Datadog, YARA-L | which matches are **removed** (`src_ip IN "Scanners"`) | one more term of the negated group |
+| An expression | S1QL, Lucene (Carbon Black Cloud, Graylog), Exabeam, Datadog, YARA-L | which matches are **removed** (`src_ip IN "Scanners"`) | one more term of the negated group; on Exabeam, one that reads a context table is a [negated group of its own](platforms/exabeam-1.0.md#exclusions) |
 
 The engine parses it in place and checks two things:
 
@@ -192,7 +192,7 @@ A platform has one mode, never a tenant's choice. Everything an exclusion adds i
 | SPL | `<Q>` then `\| search NOT ((E1) OR (E2))` |
 | S1QL | `(<Q>` newline `) AND !((E1) OR (E2))` |
 | CQL | `<Q>` then `\| !((E1) or (E2))`; a `cidr` entry is its own stage |
-| Lucene, Exabeam | `(<Q>) AND NOT ((E1) OR (E2))` |
+| Lucene, Exabeam | `(<Q>) AND NOT ((E1) OR (E2))`; an Exabeam context table lookup, one more `AND NOT ((E))` |
 | ES\|QL | `<Q>` then `\| WHERE NOT COALESCE((E1) OR (E2), false)` |
 | YARA-L | one line `not (E1)` per entry at the end of `events` |
 | Datadog | `(<Q>) -((E1) OR (E2))` |
@@ -212,7 +212,7 @@ A platform has one mode, never a tenant's choice. Everything an exclusion adds i
 
 Numbers and booleans compare with the language's equality (`==` in KQL and ES|QL, `=` or `:` elsewhere), never with `=~` or `in~`; a list of them is `F in (…)` in KQL. KQL wraps either in `coalesce(…, false)`, because `not(null)` is null there and `where` drops the row. Values are lowered by the compiler where the language compares lowered text.
 
-Sysdig has no compiled text: its Falco exceptions take numbers, booleans and networks only, and its string operators are unsupported until the agent probe in [sysdig-1.1](platforms/sysdig-1.1.md#exclusions) passes.
+Sysdig has no compiled text: each entry is a Falco exception. Text compares through `glob`, with every letter in both cases, numbers, booleans, addresses and networks through `=`. A `windows` rule takes only `contains` on text. The table is in [sysdig-1.1](platforms/sysdig-1.1.md#exclusions).
 
 The platform spec gives the reason for each choice and its source. The exact text, per operator, list, conjunction, disjunction and escape, is the goldens under [fixtures/exclusions/compiled/](../fixtures/exclusions/compiled/): an implementation MUST reproduce them.
 
@@ -331,11 +331,17 @@ Renewing is a pull request that edits `expires`. Ending early is one that delete
 `opentide setup ci --exclusions` adds the scheduled job `opentide-exclusions` ([workspace](workspace.md#exclusions-hygiene-job), options in [configuration](configuration.md#exclusions-options)). It runs once a day, by default at `30 0 * * *` UTC, and does four things in this order:
 
 1. **Re-arm** (`opentide exclusions hygiene --rearm`). A (rule, platform, tenant) is **stale** when the record differs from the entries that apply today: a recorded name that no longer applies, an applicable name not recorded, or another digest. Every stale target is deployed from the default branch's tip, by a [narrowed deploy](deployment.md#narrowed-deploys) in the `RELEASE` strategy. It is the deploy the next merge would make. It never creates, deletes or promotes a rule, and never touches a rule whose status is not deployed by `RELEASE`.
-2. **Warn.** One issue, labelled `opentide-exclusions`, lists by `owner` the entries inside `warn_before`, the entries further away than `max_lifetime` allows today, and the targets that could not be re-armed, with the deploy error. It is updated by each run and closed when nothing is left.
+2. **Warn.** One issue, labelled `opentide-exclusions`, lists by `owner` the entries inside `warn_before`, the entries further away than `max_lifetime` allows today, and the targets that could not be re-armed, with the deploy error, and with `--unused` the exclusions that removed nothing. It is updated by each run and closed when nothing is left.
 3. **Clean up** (`--remove-expired`). One pull request, on the branch `opentide/exclusions-expired`, deletes the expired entries from the file and the rules. A person merges it, or renews an entry instead.
 4. **Report.** A Markdown report and `--json`.
 
 Without `--rearm` and `--remove-expired` the command only reports.
+
+`--unused <window>` (`1d` to `90d`) adds the candidates for deletion. It [backtests](backtest.md#what-each-exclusion-removes) every rule as deployed over the window and lists, by `owner`, the exclusions that removed nothing. It runs after the re-arm.
+
+- An entry MUST be listed only when every rule and tenant it applies to was measured and is `removes_nothing`. One that is `removes` or `overlaps` anywhere is left out. One that is `unknown` anywhere is counted as not judged.
+- The job never deletes a candidate: an exclusion for a yearly task removes nothing in most months.
+- A candidate keeps the issue open. It changes neither the status nor the exit code, and a backtest that cannot run is a warning.
 
 | Exit | Status | When |
 |------|--------|------|
@@ -357,7 +363,7 @@ A rule deployed before this spec has no record, so its exclusions are stale unti
 | `opentide exclusions hygiene` | [The hygiene job](#the-hygiene-job)'s command |
 | `opentide migrate --exclusions-owner <team> --exclusions-expire-in <n>d` | Rewrites the form used before 1.0 ([Upgrade](#upgrade)) |
 
-All take `--json`. The MCP tools `list_exclusions` and `explain_exclusions` answer the same. A [backtest](backtest.md) measures the query with the tenant's exclusions compiled in, and MAY report per exclusion the alerts it removed; one that removes nothing is a candidate for removal.
+All take `--json`. The MCP tools `list_exclusions` and `explain_exclusions` answer the same. A [backtest](backtest.md) measures the query with the tenant's exclusions compiled in, and with `--exclusions` reports [the alerts each one removed](backtest.md#what-each-exclusion-removes).
 
 ### Sharing and generated docs
 
@@ -475,6 +481,9 @@ A rule and the file together: [fixtures/exclusions/cases/valid/rule-and-file.yam
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.7 | 2026-12-25 | On Exabeam, a `raw` that reads a context table is a negated group of its own, since a lookup takes no `OR` beside it ([opentidehq/opentide#4463](https://github.com/opentidehq/opentide/issues/4463)). |
+| 1.6 | 2026-12-25 | Sysdig compiles text and IP addresses ([opentidehq/opentide#4464](https://github.com/opentidehq/opentide/issues/4464)), with [sysdig 1.40](platforms/sysdig-1.1.md#exclusions); before, its text operators were unsupported. |
+| 1.5 | 2026-12-25 | [The hygiene job](#the-hygiene-job) lists the exclusions that removed nothing (`--unused`), as [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md) asked for ([opentide#4467](https://github.com/opentidehq/opentide/issues/4467)). Off unless asked for. |
 | 1.4 | 2026-12-25 | [Sharing and generated docs](#sharing-and-generated-docs): what a rule page shows and what it only counts, from [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md) section 6, with the date left out of the count ([opentide#4466](https://github.com/opentidehq/opentide/issues/4466)). |
 | 1.3 | 2026-12-24 | Carbon Black Cloud compiles `cidr` on its netconn address fields, in the form Carbon Black documents (`netconn_ipv4:192.168.0.0/24`, `netconn_ipv6:"2001:db8::/127"`), instead of refusing it; the goldens had compiled an escaped `\/` form that no source documents. `cidr` on another field stays `exclusion_operator_unsupported`. Goldens list entries in name order, the order they compose in, and the checker says so (the Datadog `letterless` golden is reordered). |
 | 1.2 | 2026-12-24 | [What an exclusion reaches](#what-an-exclusion-reaches): rows or events, by platform. `exclusion_adds_alerts` refuses an entry unless the form of the rule shows that it can only remove alerts, and [what the finding says](#what-the-finding-says), in the command line and the editor, is part of the contract. The optional key `false_positive`, which [RFC 0040](../rfcs/0040-query-contracts.md) section 14 asked for. No release reads 1.0 yet. |

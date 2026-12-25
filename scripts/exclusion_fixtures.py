@@ -62,7 +62,7 @@ NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
 FIELD = {
     "kql": re.compile(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)*", re.A),
     "spl": re.compile(r"[A-Za-z_][\w.:]*(\{\}[\w.:]*)*", re.A),
-    "s1ql": re.compile(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)*", re.A),
+    "s1ql": re.compile(r"[A-Za-z_][\w.:-]*(\[\*\][\w.:-]*)*", re.A),
     "cql": re.compile(r"[@#]?[A-Za-z_][\w.]*(\[\d+\][\w.]*)*", re.A),
     "lucene": re.compile(r"[A-Za-z_][\w.@-]*", re.A),
     "esql": re.compile(r"[A-Za-z_@][\w@]*(\.[A-Za-z_@][\w@]*)*", re.A),
@@ -70,12 +70,37 @@ FIELD = {
     "yara-l": re.compile(r"(any )?\$[A-Za-z_]\w*(\.[A-Za-z_]\w*(\[\"[^\"\\]+\"\])?)+", re.A),
     "datadog": re.compile(r"@?[A-Za-z_][\w-]*(\.[\w-]+)*", re.A),
     "sigma": re.compile(r"[A-Za-z_][\w.-]*", re.A),
-    "falco": re.compile(r"[a-z][a-z0-9_]*(\.[a-z0-9_]+)+(\[[^\]\s]+\])?", re.A),
+    "falco": re.compile(r"[A-Za-z]\w*(\.\w+)+(\[[^\s\"'()\[\]]+\])?", re.A),
 }
 FALCO_NETS = {"fd.net", "fd.cnet", "fd.snet", "fd.lnet", "fd.rnet"}
-FALCO_NUMBERS = {"INT", "PORT", "UID", "GID", "PID", "BOOL"}
+# The numbers a Falco field type holds: Falco keeps only the bits that fit.
+FALCO_NUMBERS = {"PORT": (0, 2**16 - 1), "UINT32": (0, 2**32 - 1), "INT64": (-(2**63), 2**63 - 1)}
 # The Falco field types the goldens use; an implementation reads them from its field catalogue.
-FALCO_TYPES = {"fd.sport": "PORT", "fd.cport": "PORT", "user.uid": "UID", "proc.pid": "PID"}
+FALCO_TYPES = {
+    "container.name": "CHARBUF",
+    "container.privileged": "BOOL",
+    "container.image.tag": "CHARBUF",
+    "ct.user": "CHARBUF",
+    "evt.buffer": "BYTEBUF",
+    "fd.name": "CHARBUF",
+    "fd.sip": "IPADDR",
+    "fd.sport": "PORT",
+    "fd.types": "LIST",
+    "proc.cmdline": "CHARBUF",
+    "proc.pid": "INT64",
+    "user.uid": "UINT32",
+}
+# The field types the goldens use on two more platforms; an implementation reads them from its catalogues.
+S1QL_TYPES = {"dst.port.number": "number", "event.login.loginIsSuccessful": "boolean"}
+EXABEAM_TYPES = {"dest_port": "number", "src_ip": "ip", "user": "string"}
+# LogScale's filter functions, less the two it does not negate (`sample` and `array:filter`).
+CQL_FILTERS = {
+    "array:contains", "array:exists", "array:regex", "cidr", "hashMatch", "in", "match", "matchAsArray",
+    "objectArray:exists", "regex", "selfJoinFilter", "test", "text:contains", "text:endsWith", "text:startsWith",
+    "wildcard",
+}
+# The events the goldens use, of the many Falco knows.
+FALCO_EVENTS = {"execve", "open", "openat"}
 
 
 class Refused(Exception):
@@ -208,9 +233,14 @@ def _s1ql(field: str, op: str, value: Any) -> str:
 
 
 def _s1ql_test(field: str, op: str, value: Any) -> str:
+    held = S1QL_TYPES.get(field, "string")
     if op == "cidr":
         _ipv4_only("sentinel_one", _values(value))
+        if held != "string":
+            raise _unsupported("sentinel_one", f"`cidr` on a {held} field")
         return _group([f"net_ipsubnet({field}, '{v}')" for v in _values(value)], "OR")
+    if held != "string" and any(isinstance(v, str) for v in _values(value)):
+        raise _unsupported("sentinel_one", f"a string on a {held} field")
     if op == "is":
         strings = [_single_quoted(v) for v in _values(value) if isinstance(v, str)]
         parts = [f"{field} in:anycase ({', '.join(strings)})"] if strings else []
@@ -231,9 +261,16 @@ def _cql(field: str, op: str, value: Any) -> str:
 
 
 def _exabeam(field: str, op: str, value: Any) -> str:
+    held = EXABEAM_TYPES.get(field)
     if op == "cidr":
         _ipv4_only("exabeam", _values(value))
+        if held not in (None, "ip"):
+            raise _unsupported("exabeam", f"`cidr` on a {held} field")
         return _group([f"{field}:[{v}]" for v in _values(value)], "OR")
+    for v in _values(value):
+        own = {str: ("string", "ip"), bool: ("boolean",)}.get(type(v), ("number",))
+        if held not in (None, *own):
+            raise _unsupported("exabeam", f"{v!r} on a {held} field")
     if op == "is":
         parts = [
             f'{field}:RGXi("^{_exabeam_regex(v)}$")' if isinstance(v, str) else f"{field}:{_scalar(v)}"
@@ -375,6 +412,10 @@ def _raw(platform: str, entry: dict[str, Any]) -> str:
                 stage[0] not in verbs or (stage[0] == "join" and "kind=leftanti" not in stage[1].replace(" ", ""))
             ):
                 raise Refused("exclusion_not_a_filter", f"`{stage[0]}` does more than remove rows")
+        if platform == "crowdstrike":
+            for name in re.findall(r"([\w:]+)\(", re.sub(r'"[^"]*"|/[^/]*/', "", text)):
+                if name not in CQL_FILTERS and name.lower() not in {"and", "or", "not"}:
+                    raise Refused("exclusion_not_a_filter", f"`{name}` does more than remove events")
     elif platform in RAW_EXPRESSION:
         if text.startswith("|"):
             raise Refused("exclusion_not_a_filter", "an expression `raw` has no pipeline")
@@ -419,16 +460,30 @@ def _pipeline(platform: str, base: str, entries: list[dict[str, Any]]) -> str:
         stages.append(f"{head}{groups})")
     stages += separate
     stages += [_raw(platform, e) for e in entries if "raw" in e]
+    if platform == "crowdstrike" and base.rstrip().endswith("|"):
+        # The query's last `|` is the one of the stage that follows.
+        stages[0] = stages[0].removeprefix("|").lstrip()
     lets = _lets(base, entries) if platform in KQL else []
     return "\n".join([*lets, base.rstrip(), *stages])
 
 
 def _expression(platform: str, base: str, entries: list[dict[str, Any]]) -> str:
-    groups = [_conjunction(platform, e, "AND") if "match" in e else f"({_raw(platform, e)})" for e in entries]
+    # Exabeam joins a context table lookup by `AND` or `AND NOT` only, never by `OR`.
+    lookups = [e for e in entries if platform == "exabeam" and re.search(r"\bIN\s+\"", e.get("raw", ""))]
+    entries = [e for e in entries if e not in lookups]
+    groups = [_conjunction(platform, e, "AND") if "match" in e else _bracketed(platform, e) for e in entries]
     negated = {"sentinel_one": "AND !(", "datadog": "-("}.get(platform, "AND NOT (")
     # S1QL has `//` comments: the bracket goes on its own line, out of reach of one that ends the query.
     close = "\n)" if platform == "sentinel_one" else ")"
-    return f"({base.strip()}{close} {negated}{' OR '.join(groups)})"
+    joined = [f"{negated}{' OR '.join(groups)})"] if groups else []
+    joined += [f"{negated}({_raw(platform, e)}))" for e in lookups]
+    return " ".join([f"({base.strip()}{close}", *joined])
+
+
+def _bracketed(platform: str, entry: dict[str, Any]) -> str:
+    raw = _raw(platform, entry)
+    comment = platform == "sentinel_one" and "//" in re.sub(r"'[^']*'", "", raw.splitlines()[-1])
+    return f"({raw}\n)" if comment else f"({raw})"
 
 
 def _events(base: str, entries: list[dict[str, Any]]) -> str:
@@ -506,7 +561,78 @@ def _sigma(detection: dict[str, Any], entries: list[dict[str, Any]]) -> dict[str
     return out
 
 
-def _falco(exceptions: list[Any], entries: list[dict[str, Any]]) -> list[Any]:
+def _falco_value(text: str) -> str:
+    """The text as Falco's bare text holds it, else in quotes."""
+    return text if re.fullmatch(r"[A-Za-z0-9_./:*\[\]\\][A-Za-z0-9_./:*\[\]\\-]*", text) else _double_quoted(text)
+
+
+def _falco_glob(text: str) -> str:
+    out = ""
+    for c in text:
+        if c in "*?[":
+            out += f"[{c}]"
+        elif c.isascii() and c.isalpha():
+            out += f"[{c.lower()}{c.upper()}]"
+        else:
+            out += "\\\\" if c == "\\" else c
+    return out
+
+
+def _falco_condition(source: str | None, field: str, op: str, value: Any) -> tuple[str, list[str]]:
+    """The comparison and its values. `source` is None on a tuning of a rule Falco does not ship."""
+    values = _values(value)
+    if field in FALCO_NETS:
+        if op != "cidr":
+            raise _unsupported("sysdig", f"`{op}` on `{field}`, which is a network")
+        return "=", values
+    if field == "evt.type" and source in (None, "syscall"):
+        names = [_scalar(v).lower() for v in values]
+        if op != "is" or not FALCO_EVENTS.issuperset(names):
+            raise _unsupported("sysdig", f"`{op}` on `{field}`, except `is` with the name of an event")
+        return "=", names
+    kind = FALCO_TYPES.get(field)
+    if kind is None:
+        raise Refused("exclusion_field", f"`{field}` is not a field of the source")
+    if op == "cidr":
+        raise _unsupported("sysdig", f"`cidr` on `{field}`, which is not a network field")
+    if kind == "BOOL" or kind in FALCO_NUMBERS or kind == "IPADDR":
+        fits = {
+            "BOOL": lambda v: isinstance(v, bool),
+            "IPADDR": lambda v: isinstance(v, str) and _is_address(v),
+        }.get(kind, lambda v: type(v) is int and FALCO_NUMBERS[kind][0] <= v <= FALCO_NUMBERS[kind][1])
+        if op != "is" or not all(map(fits, values)):
+            raise _unsupported("sysdig", f"`{op}` on `{field}`, whose type is {kind}")
+        return "=", [_scalar(v) for v in values]
+    if kind != "CHARBUF":
+        raise _unsupported("sysdig", f"`{op}` on `{field}`, whose type is {kind}")
+    if any(isinstance(v, float) for v in values):
+        raise _unsupported("sysdig", "a number with a fraction on a text, whose digits the file does not keep")
+    texts = [_scalar(v) for v in values]
+    if any(not c.isascii() and c.lower() != c.upper() for text in texts for c in text):
+        raise _unsupported("sysdig", "a letter other than a to z, whose case Falco does not ignore")
+    if op == "is" and all(text.lower() == text.upper() for text in texts):
+        return "=", [_double_quoted(text) for text in texts]
+    if source in (None, "windows"):
+        if op != "contains":
+            raise _unsupported("sysdig", f"`{op}` on a windows rule, or one whose source is not known")
+        # In capitals and quotes no word of it reads as a list's name.
+        return "icontains", [_double_quoted("".join(c.upper() if c.isascii() else c for c in text)) for text in texts]
+    before, after = {"is": ("", ""), "contains": ("*", "*"), "starts_with": ("", "*"), "ends_with": ("*", "")}[op]
+    return "glob", [_falco_value(before + _falco_glob(text) + after) for text in texts]
+
+
+def _is_address(value: str) -> bool:
+    try:
+        address = ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    # Falco reads no IPv4 address written as IPv6.
+    return getattr(address, "ipv4_mapped", None) is None
+
+
+def _falco(exceptions: list[Any], entries: list[dict[str, Any]], source: str | None = "syscall") -> list[Any]:
+    if any(str(exception.get("name", "")).startswith("opentide_") for exception in exceptions):
+        raise Refused("exclusion_duplicate", "an exception of the rule uses the reserved prefix `opentide_`")
     out = list(exceptions)
     for entry in entries:
         if "raw" in entry:
@@ -514,16 +640,7 @@ def _falco(exceptions: list[Any], entries: list[dict[str, Any]]) -> list[Any]:
         fields, comps, columns = [], [], []
         for condition in entry["match"]:
             field, op = _field("falco", condition), _operator(condition)
-            values = _values(condition[op])
-            if op == "cidr":
-                if field not in FALCO_NETS:
-                    raise _unsupported("sysdig", f"`cidr` on `{field}`, which is not a network field")
-                comp = "="
-            elif op == "is" and FALCO_TYPES.get(field) in FALCO_NUMBERS:
-                comp, values = "=", [_scalar(v) for v in values]
-            else:
-                # `icontains` and `iglob` are unverified on Sysdig agents (sysdig-1.1, Exclusions).
-                raise _unsupported("sysdig", f"`{op}` on `{field}`, which is not a number or boolean comparison")
+            comp, values = _falco_condition(source, field, op, condition[op])
             fields.append(field)
             comps.append(comp)
             columns.append(values)
@@ -552,7 +669,8 @@ def compile_platform(platform: str, base: Any, entries: list[dict[str, Any]], pa
     if platform == "harfanglab":
         return _sigma(base, entries)
     if platform == "sysdig":
-        return _falco(base, entries)
+        # `part` is the rule's event source, or `tuning` where the block does not say it.
+        return _falco(base, entries, {"query": "syscall", "tuning": None}.get(part, part))
     if platform == "google_secops":
         return _events(base, entries)
     if platform in RAW_STAGES:
