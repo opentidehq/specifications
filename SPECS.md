@@ -66,7 +66,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Wiz Defend platform (RFC 0038), beta | 1.1 | `platform::wiz::1.0` | normative | [specs/platforms/wiz-1.0.md](specs/platforms/wiz-1.0.md) |
 | YARA language | 1.7 | — | normative | [specs/languages/yara-1.0.md](specs/languages/yara-1.0.md) |
 | Exabeam Query Language | 1.2 | — | normative | [specs/languages/exabeam-1.0.md](specs/languages/exabeam-1.0.md) |
-| YARA-L language | 1.1 | — | normative | [specs/languages/yara-l-1.0.md](specs/languages/yara-l-1.0.md) |
+| YARA-L language | 1.2 | — | normative | [specs/languages/yara-l-1.0.md](specs/languages/yara-l-1.0.md) |
 | Datadog search syntax | 1.1 | — | normative | [specs/languages/datadog-1.0.md](specs/languages/datadog-1.0.md) |
 | S1QL language (queryLang 2.0) | 1.6 | — | normative | [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) |
 | Sigma language | 1.15 | — | normative | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |

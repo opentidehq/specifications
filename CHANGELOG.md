@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## language-yara-l 1.2
+
+- Corrections from a comparison of the grammar with Google's current pages. A search may say `left join <a> = <b>` and `right join <a> = <b>` ([opentide#5218](https://github.com/opentidehq/opentide/issues/5218)); `condition` may count a data table that `events` reads, as `#table >= 0` ([opentide#5220](https://github.com/opentidehq/opentide/issues/5220)); an arithmetic operator after `nocase`, or after the list of an `in`, is `yaral_parse_error` ([opentide#5219](https://github.com/opentidehq/opentide/issues/5219)).
+
 ## platform-wiz 1.1
 
 - Corrections found while building it (opentide#5199), no field changes: a dotted key is refused (`wiz_filter_key`); `and` and `or` nest in the groups they list, never inside a filter key's group; a filter deeper than 128 is refused (`wiz_filter`); a field the provider requires, such as a JSON-path leaf's `path`, must be present; date filters take `inLast` and `beforeLast`, and the catalogue decides over the kind table; an exclusion entry with several conditions adds one leaf per condition, and no entry leaves the filters alone; the marker's lines end at a line feed and its white space is Unicode's `White_Space`. The reference `scripts/wiz_platform.py` follows, and also checks RFC 3339 ranges.
