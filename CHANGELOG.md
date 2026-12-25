@@ -2,6 +2,11 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## backtest 1.17, exclusions 1.5, configuration 1.10
+
+- `opentide backtest --exclusions` reports what each exclusion removed: `removes`, `removes_nothing`, `overlaps` or `unknown`, and when `removes_nothing` may be said ([specs/backtest.md](specs/backtest.md#what-each-exclusion-removes), [opentidehq/opentide#4467](https://github.com/opentidehq/opentide/issues/4467)). A replay that cannot carry a rule's filters is `unsupported`, never a higher count.
+- `opentide exclusions hygiene --unused <window>` lists the exclusions that removed nothing wherever they apply, and `opentide setup ci --exclusions-unused <window>` has the nightly job do it. Both are off by default; nothing is deleted ([specs/exclusions.md](specs/exclusions.md#the-hygiene-job), [specs/configuration.md](specs/configuration.md#exclusions-options)).
+
 ## deployment-state 1.58, platform-sysdig 1.39
 
 - Erratum, [Inflight id record](specs/deployment-state.md#inflight-id-record) and [Sysdig replacement](specs/platforms/sysdig-1.1.md#replacement) ([opentidehq/opentide#4943](https://github.com/opentidehq/opentide/issues/4943)): while no shard binds a Sysdig rule that production deploys, a pull request's block with another name or kind than the rule the record binds waits (`sysdig_rule_shared`) when another open change also lists that rule. Closing one change could delete the other's copy.

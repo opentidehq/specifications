@@ -1,6 +1,6 @@
 ---
 spec: backtest
-version: "1.16"
+version: "1.17"
 schema_id: backtest.policy::1.0
 status: normative
 supersedes: null
@@ -652,7 +652,7 @@ generated CI step fails on any non-zero code.
 opentide backtest [--platform P]... [--tenant T]...
                   [--changed | --all | --file F... | --uuid U...]
                   [--window 14d | --from DATE --to DATE] [--phases N] [--no-base]
-                  [--as-deployed] [--plan] [--calibrate] [--samples N]
+                  [--as-deployed] [--exclusions] [--plan] [--calibrate] [--samples N]
                   [--format table|json|markdown|sarif] [--output PATH]
 ```
 
@@ -665,6 +665,7 @@ opentide backtest [--platform P]... [--tenant T]...
   send, and the budget that applies with each key's source ([Which budget applies](#which-budget-applies)). `validate` reuses it to warn when
   a rule's lookback cannot fit in its platform's retention.
 - **`--as-deployed`** measures each rule as its current status deploys it ([Rules and tenants](#rules-and-tenants)).
+- **`--exclusions`** also counts what each exclusion removed ([What each exclusion removes](#what-each-exclusion-removes)).
 - **The cache** is local (`.opentide/cache/backtest/`, git-ignored) or the CI cache, keyed on the
   compiled rule, the alert model, the tenant and the window. A measurement taken with `--samples`
   keeps its grouping keys, so its file is readable by its owner only.
@@ -730,6 +731,23 @@ The `--json` envelope's `data`:
 - **Data stays out of reports.** Results carry counts, never rows. `--samples N` adds up to N
   grouping keys (the noisiest entities, N at most 20, counted exactly) to the JSON and the table
   only, never to Markdown or SARIF, because pull-request comments are widely readable.
+
+#### What each exclusion removes
+
+With `--exclusions`, each result has `exclusions`: one entry per [exclusion](exclusions.md) that applies to the rule on the tenant, of the rule and of `exclusions.toml`, with its `name`, `source` (`rule` or `workspace`), `owner` and `expires`. The rule is measured again without that exclusion, everything else as deployed and over the same window, and the two counts are compared.
+
+| `outcome` | When | `alerts_removed` |
+|-----------|------|------------------|
+| `removes` | The rule raises more alerts without it | How many more. `at_least` is `true` when the count without it was cut short, `estimated` when a count is sampled or estimated |
+| `removes_nothing` | The same alerts without it, on every day, and also without every such exclusion of the rule at once | `0` |
+| `overlaps` | The same alerts without it, and more without it and those named in `overlaps_with` | `0` |
+| `unknown` | Anything else. `cause` says why | `null` |
+
+- `removes_nothing` names an exclusion a person may delete, so it MUST NOT be reported unless both counts are whole, were made the same way, and cover at least 3 whole days of data known to be there: the rule raised an alert, or its source had events. A sampled count, a query that reads the clock, a read past the platform's retention, and a retention that could not be read (unless the rule raised an alert on the window's first day) are `unknown`.
+- When the rule itself was not measured, or raises nothing a budget counts, each exclusion that applies is `unknown`. A `retired` or `unchanged` result has no `exclusions`.
+- An implementation MUST NOT count a rule with a part of what the deploy sends left out. A replay that cannot carry the filters an exclusion compiles to is `unsupported`, never a higher count.
+- The extra measurements change neither the status, the level nor the exit code, and are not in `queries_sent`. They share the cache and `timeout`.
+- `--calibrate` with `--exclusions` is a usage error. SARIF does not carry the outcomes.
 
 #### MCP and SDK
 
@@ -917,5 +935,6 @@ opentide backtest --calibrate --platform elastic --window 30d
 | 1.12 | 2026-12-15 | From opentide#3825: a cut read under a `<`, `<=`, `==` or `!=` trigger is not a lower bound, since fewer rows can add an alert as well as drop one; such a result is `incomplete` whatever its count, and is never a base for `max_increase` or `grandfathered`. No change to a valid file; a cut result of such a rule that was `over` is `incomplete`. |
 | 1.13 | 2026-12-18 | From the platform tier against Graylog 6.3.5 ([opentide#4043](https://github.com/opentidehq/opentide/pull/4043), opentide#4020): a Graylog 6.3 backtest counts through `POST /api/views/search/sync` where `/api/search/aggregate` refuses a `timeunit` grouping; Graylog 7.x is unchanged. No change to a file or a result. |
 | 1.14 | 2026-12-23 | Splunk: the fields of a `platform::splunk::2.0` block that hold the schedule and the suppression ([splunk-2.0](platforms/splunk-2.0.md#backtest), [RFC 0030](../rfcs/0030-splunk-2.0-saved-searches.md)). Semantics unchanged. |
+| 1.17 | 2026-12-25 | `--exclusions` counts [what each exclusion removes](#what-each-exclusion-removes), as [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md) asked for ([opentide#4467](https://github.com/opentidehq/opentide/issues/4467)). No change to a file or a verdict. |
 | 1.16 | 2026-12-24 | Splunk: a `platform::splunk::2.0` block with an index time window is replayed inside both windows ([splunk-2.0](platforms/splunk-2.0.md#backtest) 2.5). |
 | 1.15 | 2026-12-24 | Erratum ([opentide#4687](https://github.com/opentidehq/opentide/issues/4687)): the schedule, the read span and the alert model are those of the request the deploy sends. A Splunk `frequency` runs as the cron it is deployed as, and `advanced` counts; an `advanced` index-time bound, or a search it turns off, is `unsupported`. No change to a valid file; the count of such a Splunk rule can change. |
