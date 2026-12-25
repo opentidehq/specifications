@@ -326,7 +326,9 @@ def _datadog(field: str, op: str, value: Any) -> str:
     parts = []
     for item in _values(value):
         if not isinstance(item, str):
-            parts.append(f"{field}:{_scalar(item)}")
+            # A leading `-` negates a term in Datadog's syntax: a negative number is escaped.
+            text = _scalar(item)
+            parts.append(f"{field}:" + ("\\" + text if text.startswith("-") else text))
             continue
         if item.lower() != item.upper():
             raise _unsupported("datadog", "a value with letters: attributes compare case-sensitively")

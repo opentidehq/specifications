@@ -7,6 +7,10 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 - `and`, `or`, and `not` are reserved in a Sigma condition: a search identifier with one of these names cannot be named there, as opentide already reports. pySigma reads it ([specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md#condition-grammar)). One fixture. Nothing to do, unless a search is called `and`, `or`, or `not`: rename it.
 - The grammar of a Sigma 1 aggregation is written out (`| count(field) by group > 5`, `| near a and b`). Other text after the pipe is `sigma_parse_error`, not `sigma_aggregation`, as opentide already reports; both are errors under `standard`.
 
+## exclusions 1.8, platform-elastic 1.13, platform-datadog 1.12
+
+- Corrections, as opentide implements them for 1.6.0 ([opentidehq/opentide#5016](https://github.com/opentidehq/opentide/issues/5016)). On KQL and ES|QL, an entry on a column the query removed is `exclusion_field`, also without a schema, because the platform fails the whole query on it; the text said it excluded nothing. In ES|QL, a value the field's ECS type cannot hold is refused. On Datadog, a negative number is escaped (`@f:\-1`), with a new golden. No released opentide compiles these exclusions, so nobody has to act.
+
 ## mir 1.0
 
 - Errata, where the text was silent: what one run of a rule leaves for the next. An alert counts as an earlier one, and opens an alert for `open_for`, only once it is raised; one that a `cap` drops may be raised by a later run; what the one more alert past a `cap` holds was raised; an alert of several rows is known by one row, which the engine picks. A trace may name several `runs`, and 17 fixtures run a rule more than once. No module changes, and none becomes invalid ([specs/mir.md](specs/mir.md#the-alert-level), [opentidehq/opentide#5064](https://github.com/opentidehq/opentide/issues/5064)).
