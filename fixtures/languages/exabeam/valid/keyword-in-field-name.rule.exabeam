@@ -1,2 +1,0 @@
-activity_type:"web-activity-allowed" AND from-host:"proxy01"
-AND bytes_out:[-10 TO-5]
