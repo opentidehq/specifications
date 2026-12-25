@@ -2,6 +2,11 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## linting 1.9
+
+- A `workspace` finding is one for each thing it is about: for a table or a dataset, its name in one system ([specs/linting.md](specs/linting.md#the-file)). Its places are in the JSON as `places`. A run narrowed by `--file` or `--changed` still lists every place.
+- An editor or the MCP server, which looks at one file or query, shows the finding at each place with that place's level. Nobody has to act.
+
 ## platform-rapid7 1.0, language-leql 1.0
 
 - [RFC 0037](rfcs/0037-rapid7-siem-leql.md) is accepted, and both specs are normative at maturity **beta**: opentide 1.7.0 implements them from Rapid7's published documentation, without a tenant ([opentidehq/opentide#5155](https://github.com/opentidehq/opentide/issues/5155)). No released opentide has the platform, so nobody has to act.

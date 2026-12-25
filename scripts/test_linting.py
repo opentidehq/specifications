@@ -139,6 +139,11 @@ class Settings(unittest.TestCase):
                         found = ref.resolve(ref.merge(config), one["code"], case["rules"][one["rule"]], one.get("platform"), one.get("case"), one.get("language"))
                     self.assertEqual(found, one["expect"])
 
+    def test_a_workspace_finding_is_one_with_its_places(self) -> None:
+        for case in json.loads((FIXTURES / "workspace" / "places.json").read_text(encoding="utf-8"))["cases"]:
+            with self.subTest(case["name"]):
+                self.assertEqual(ref.fold(case["found"], case["needs"]), case["expect"])
+
     def test_layers_merge_by_name(self) -> None:
         first = {"codes": {"tests": "off"}, "overrides": [{"name": "a", "conditions": {"status": ["X"]}, "codes": {"tests": "error"}, "allow": False}, {"name": "b", "conditions": {"status": ["Y"]}, "codes": {"tests": "info"}}]}
         second = {"queries": {"codes": {"result_recomputed": "off"}}, "overrides": [{"name": "a", "conditions": {"status": ["Z"]}, "codes": {"noise": "off"}}, {"name": "c", "conditions": {"status": ["Y"]}, "codes": {"tests": "off"}}]}

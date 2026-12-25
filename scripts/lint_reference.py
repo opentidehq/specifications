@@ -246,6 +246,24 @@ def resolve_places(policy: dict, code: str, places: list[dict], needs: int = 1, 
     return min(left, key=lambda found: LEVELS.index(found["level"])) if len(left) >= needs else None
 
 
+def fold(found: list[dict], needs: int = 1) -> list[dict]:
+    """One finding for each key, from the places left, each with the level it has there.
+
+    A place is ``{"path", "platform", "line", "key", "level", "selected"}``: a platform block, once.
+    """
+    keys: dict[str, dict] = {}
+    for place in sorted(found, key=lambda place: place["path"]):
+        keys.setdefault(place["key"], {}).setdefault((place["path"], place["platform"]), place)
+    out = []
+    for key, blocks in keys.items():
+        places = list(blocks.values())
+        shown = next((place["path"] for place in places if place["selected"]), None)
+        if len(places) >= needs and shown:
+            level = min((place["level"] for place in places), key=LEVELS.index)
+            out.append({"key": key, "path": shown, "level": level, "places": [[place["path"], place["line"]] for place in places]})
+    return out
+
+
 def fails(levels: list[str], strict: bool) -> bool:
     return strict and ("error" in levels or "warning" in levels)
 

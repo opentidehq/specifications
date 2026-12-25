@@ -1,6 +1,6 @@
 ---
 spec: linting
-version: "1.6"
+version: "1.9"
 schema_id: lint.policy::1.0
 status: normative
 supersedes: null
@@ -129,7 +129,9 @@ An implementation adds an entry for each remaining code of its analysis engine. 
 - A key the object does not have does not match. A threat has no severity, so an entry with `severity` never applies to one.
 - A finding on a block is judged by that block alone. A finding on the whole object is judged block by block, and the entry applies when one block meets every condition.
 - A `workspace` finding is judged place by place, each place as a finding on its own block. A place whose level is `off`, or that a comment allows, is left out. The finding goes when fewer places are left than the lint needs: one for a table, two for `query_copied`, more than ten for `splunk_schedule_hotspot`. Its level is the highest of the places left.
-- A `workspace` finding is computed over the whole workspace. Under `--changed` or `--file` it is reported only when one of its places is in a selected file. A finding with no object is matched by no entry, and no comment allows it.
+- A `workspace` finding is computed over the whole workspace. Under `--changed` or `--file` it is reported only when one of its places is in a selected file, and it still has every place. A finding with no object is matched by no entry, and no comment allows it.
+- There is one `workspace` finding for each thing the lint is about. For a table or a dataset that is the name in one system, as [visibility.md](visibility.md) matches it: the same name in two systems is two findings, since it takes two declarations. A platform block is one place, however often its query reads the table.
+- A host that looks at one file or one query, such as an editor or the MCP server's query check, does not read the others. It shows the finding at each place, at that place's own level, and MUST NOT report a lint that needs more than one place unless it has the others.
 - `uses` reads the lowered query: `aggregate` is a `group` or `window`; `threshold` a comparison of an aggregate with a constant; `join` a `join` of two inputs that both read a source; `sequence` a `sequence`; `baseline` a comparison of a row with an aggregate over other rows. While a language does not lower, no value matches, and the entry is listed as [skipped](#findings).
 
 ### Path patterns
@@ -241,13 +243,14 @@ A finding about something absent needs a line too. A missing key is reported at 
 
 ### Findings
 
-A finding in `lint --json` keeps the keys it has today and gains `group`, `level_from` and `assumes`:
+A finding in `lint --json` keeps the keys it has today and gains `group`, `level_from`, `assumes` and, for a `workspace` lint, `places`:
 
 | Key | Value |
 |-----|-------|
 | `severity` | The level: `error`, `warning`, `advisory` or `info` |
 | `group` | The lint's group |
 | `level_from` | The setting that decided, as `--plan` prints it. For a case of the catalogue, `default: <when>` |
+| `places` | Only on a `workspace` finding: every place left, in the order of their paths, each with `path`, `uuid`, `platform`, `field_path`, `line`, `column`, `end_line` and `end_column`. The finding's own position is the first place in a selected file |
 | `assumes` | What the lint took for granted, as sentences: `user_agent.original is written by the caller`. Empty when nothing |
 
 `skipped` lists what could not be judged, so that silence is never taken for a pass:
@@ -323,3 +326,4 @@ The bundled `lint.toml` sets no level: the defaults are the catalogue's. A file 
 | 1.4 | 2026-12-25 | Draft. `alternative_missing` starts as `info`. A lint on the MIR is skipped for a query that does not lower. |
 | 1.5 | 2026-12-25 | Normative: [RFC 0048](../rfcs/0048-linting.md) is accepted. The pages of the [evasion](evasion.md) lints. |
 | 1.6 | 2026-12-25 | The page key `credit`, for a lint whose idea comes from other people's work. |
+| 1.9 | 2026-12-25 | A `workspace` finding: what makes two of them one, its `places` in the JSON, and what an editor or the MCP server shows of it. |
