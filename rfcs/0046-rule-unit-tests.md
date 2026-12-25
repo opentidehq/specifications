@@ -9,7 +9,7 @@
 - **Spec:** on acceptance: `specs/rule-tests.md` (new), [`specs/objects/rule-2.0.md`](../specs/objects/rule-2.0.md), [`specs/validation.md`](../specs/validation.md), and the platform specs of [section 5](#5-live-tests-by-platform)
 - **Issue:** [specifications#324](https://github.com/opentidehq/specifications/issues/324)
 - **Builds on:** [RFC 0012](0012-rule-document-shape.md) (`rule::2.0`), [RFC 0045](0045-detection-mir.md) (the detection MIR), [RFC 0023](0023-backtesting-and-alert-budgets.md) (what counts as an alert)
-- **Related:** [RFC 0040](0040-query-contracts.md) (query contracts), [RFC 0013](0013-visibility-logsource-is-a-dataset.md) (visibility), and the drafts [RFC 0047](0047-visibility-check-and-sync.md) (visibility check), [RFC 0048](0048-linting.md) (linting), [RFC 0050](0050-objective-model-2.0.md) (objective model 2.0), [RFC 0051](0051-visibility-2.0.md) (visibility 2.0) and [RFC 0052](0052-threat-simulation.md) (threat simulation)
+- **Related:** [RFC 0040](0040-query-contracts.md) (query contracts), [RFC 0013](0013-visibility-logsource-is-a-dataset.md) (visibility), [RFC 0048](0048-linting.md) (linting), and the drafts [RFC 0047](0047-visibility-check-and-sync.md) (visibility check), [RFC 0050](0050-objective-model-2.0.md) (objective model 2.0), [RFC 0051](0051-visibility-2.0.md) (visibility 2.0) and [RFC 0052](0052-threat-simulation.md) (threat simulation)
 
 ## Summary
 
@@ -375,7 +375,7 @@ Neither is reported on a `rule::1.x` document, on a block without a query, such 
 job, or on a block whose language has no test format, which is YARA today. Nobody could fix it there.
 
 `advisory` is shown as a warning and never fails a run, `--strict` included. The level, the groups and
-`[[overrides]]` are the lint design's, [RFC 0048](0048-linting.md) (draft). A team makes tests mandatory
+`[[overrides]]` are the lint design's, [RFC 0048](0048-linting.md). A team makes tests mandatory
 with an override:
 
 ```toml

@@ -1,0 +1,33 @@
+# The documentation page of join_keys_cleaned_differently (specs/linting.md, "Pages").
+code = "join_keys_cleaned_differently"
+title = "Join keys cleaned differently"
+why = "One side of the join lower-cases a value and the other keeps it as it came. Equal values stop matching, and the rows are lost without an error."
+how = "Follow both keys of a join to the field they came from. Report when it is the same field and only one side was lower-cased, upper-cased or trimmed. Not reported: a field that the source always writes in one case, and keys that were split or parsed."
+fix = "Clean both sides in the same way."
+ignore = "The other side is known to hold the cleaned form."
+
+[[finds]]
+language = "kql"
+note = "ALICE on the right never equals alice on the left."
+text = '''
+SigninLogs
+| extend User = tolower(UserPrincipalName)
+| join kind=inner (AADNonInteractiveUserSignInLogs | extend User = UserPrincipalName) on User
+'''
+
+[[accepts]]
+language = "kql"
+note = "Both sides are lower-cased."
+text = '''
+SigninLogs
+| extend User = tolower(UserPrincipalName)
+| join kind=inner (AADNonInteractiveUserSignInLogs | extend User = tolower(UserPrincipalName)) on User
+'''
+
+[[evidence]]
+corpus = "Public rules and hunting queries in 12 languages, lowered to the MIR"
+rules = 19435
+hits = 1
+read = 1
+real = 1
+note = "Rare. The one finding is in a rule Microsoft ships."

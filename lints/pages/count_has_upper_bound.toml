@@ -1,0 +1,33 @@
+# The documentation page of count_has_upper_bound (specs/linting.md, "Pages").
+code = "count_has_upper_bound"
+title = "Count with an upper bound"
+why = "The rule drops results whose count is too high. The attacker sends more events and the alert disappears."
+how = "Follow a tested column back to a count, a list or a set. Report a condition that needs it to stay below or at a number. Not reported: an exact number, a count of the group's own key, a count of different hosts, times and durations."
+fix = "Count what costs the attacker something, such as different hosts, or drop the bound."
+ignore = "The rule looks for rare events and the bound is its idea."
+
+[[finds]]
+language = "esql"
+note = "Repeat a harmless call until the count passes 75."
+text = '''
+FROM logs-gcp.audit-*
+| STATS calls = COUNT(*) BY client.user.email
+| WHERE calls < 75
+'''
+
+[[accepts]]
+language = "esql"
+note = "More noise gives more alerts."
+text = '''
+FROM logs-gcp.audit-*
+| STATS calls = COUNT(*) BY client.user.email
+| WHERE calls > 75
+'''
+
+[[evidence]]
+corpus = "Public rules and hunting queries in 12 languages, lowered to the MIR"
+rules = 19435
+hits = 113
+read = 22
+real = 19
+note = "Many are hunting queries for rare events, so it stays a question."

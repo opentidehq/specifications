@@ -1,0 +1,74 @@
+{
+ "about": "The field is a list and can hold both.",
+ "language": "eql",
+ "platform": "elastic",
+ "query": "any where event.type == \"start\" and event.type == \"process\"\n",
+ "module": {
+  "alert": null,
+  "language": "eql",
+  "mir": "1.0",
+  "plans": {
+   "main": {
+    "at": [
+     0,
+     59
+    ],
+    "input": {
+     "name": "events",
+     "node": "source"
+    },
+    "node": "filter",
+    "where": {
+     "all": [
+      {
+       "at": [
+        10,
+        31
+       ],
+       "missing": false,
+       "op": "eq",
+       "test": {
+        "at": [
+         10,
+         20
+        ],
+        "field": "event.type"
+       },
+       "values": [
+        {
+         "const": "start"
+        }
+       ]
+      },
+      {
+       "at": [
+        36,
+        59
+       ],
+       "missing": false,
+       "op": "eq",
+       "test": {
+        "at": [
+         36,
+         46
+        ],
+        "field": "event.type"
+       },
+       "values": [
+        {
+         "const": "process"
+        }
+       ]
+      }
+     ],
+     "at": [
+      10,
+      59
+     ]
+    }
+   }
+  },
+  "profile": "eql/1"
+ },
+ "expect": []
+}

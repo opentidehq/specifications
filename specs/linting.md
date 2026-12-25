@@ -1,8 +1,8 @@
 ---
 spec: linting
-version: "1.4"
+version: "1.5"
 schema_id: lint.policy::1.0
-status: draft
+status: normative
 supersedes: null
 ---
 
@@ -12,9 +12,9 @@ supersedes: null
 
 A lint is a finding about an object that is valid and still worth a second look: a rule that can never alert, a subquery that runs twice, a removed ATT&CK technique. This spec says what every lint has in common: a group, a default level, the file a team changes levels with (`.opentide/configurations/lint.toml`), the comment that accepts one finding, and the documentation page each lint must have.
 
-The lints are data. [lints/catalogue.toml](../lints/catalogue.toml) lists 90 lints with their group and level, and [lints/pages/](../lints/pages) holds the 15 pages of the lints that [RFC 0048](../rfcs/0048-linting.md) adds. What a lint finds is defined by the RFC or spec its catalogue entry names. Every other RFC that adds lints adds their entries and pages when it is accepted.
+The lints are data. [lints/catalogue.toml](../lints/catalogue.toml) lists 90 lints with their group and level, and [lints/pages/](../lints/pages) holds 27 pages: the lints that [RFC 0048](../rfcs/0048-linting.md) adds, and those of [evasion](evasion.md). What a lint finds is defined by its page, and by the RFC or spec its catalogue entry names. Every other RFC that adds lints adds their entries and pages when it is accepted.
 
-This spec is a draft, and so is RFC 0048. opentide does not implement it yet.
+opentide does not implement it yet: it is booked for 1.7.0 ([opentidehq/opentide#4889](https://github.com/opentidehq/opentide/issues/4889)).
 
 ## Requirements
 
@@ -284,6 +284,7 @@ The documentation site has a section "Lint rules": a list that filters by group,
 - [configuration.md](configuration.md): where the file is read, and how layers merge
 - [validation.md](validation.md): errors, which `validate` reports and no setting lowers
 - [mir.md](mir.md): what most lints read
+- [evasion.md](evasion.md): the lints of the group `evasion`
 - [visibility.md](visibility.md): declared tables and their delay
 - [backtest.md](backtest.md): the same `conditions`, merging and order of entries, read by the same code
 - [contracts.md](contracts.md): proofs, which settle some findings
@@ -319,3 +320,4 @@ The bundled `lint.toml` sets no level: the defaults are the catalogue's. A file 
 | 1.2 | 2026-12-24 | Draft. `join_drops_rows` speaks only when a test after the join reads a left column that is not a key. |
 | 1.3 | 2026-12-25 | Draft. 90 lints: `value_covered` is gone. `test_always_true` leaves a lone wildcard alone, and `query_dead_branch` leaves out values in a list. |
 | 1.4 | 2026-12-25 | Draft. `alternative_missing` starts as `info`. A lint on the MIR is skipped for a query that does not lower. |
+| 1.5 | 2026-12-25 | Normative: [RFC 0048](../rfcs/0048-linting.md) is accepted. The pages of the [evasion](evasion.md) lints. |

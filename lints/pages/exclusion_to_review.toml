@@ -1,0 +1,31 @@
+# The documentation page of exclusion_to_review (specs/linting.md, "Pages").
+code = "exclusion_to_review"
+title = "Exclusion the attacker may control"
+why = "The exclusion names a program, and a copy with that name passes it. Or it tests a field that opentide's list does not hold, so nobody has said who writes it."
+how = "As exclusion_attacker_controlled, where what makes the exclusion true is a program's name, or a field that is in no list. Not reported when the rule finds the program by its original name, when the exclusion names what is acted on and not who acts, or on a written file's path when the rule fixes the program that writes."
+fix = "Exclude the full path, the signer or the original file name instead of the name."
+ignore = "The event holds nothing steadier, or a renamed copy would raise another rule."
+
+[[finds]]
+language = "eql"
+note = "A dumper renamed to procexp64.exe is not seen."
+text = '''
+process where event.type == "start" and process.args : "*lsass*" and
+  not process.name : "procexp64.exe"
+'''
+
+[[accepts]]
+language = "eql"
+note = "A renamed copy does not carry the signature."
+text = '''
+process where event.type == "start" and process.args : "*lsass*" and
+  not (process.name : "procexp64.exe" and process.code_signature.subject_name == "Microsoft Corporation")
+'''
+
+[[evidence]]
+corpus = "Public rules and hunting queries in 12 languages, lowered to the MIR"
+rules = 19435
+hits = 322
+read = 76
+real = 62
+note = "Read for exclusions on a program's name."

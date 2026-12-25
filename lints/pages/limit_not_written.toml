@@ -1,0 +1,32 @@
+# The documentation page of limit_not_written (specs/linting.md, "Pages").
+code = "limit_not_written"
+title = "Cut the query does not mention"
+why = "A join or a group keeps only so many rows, and the engine drops the rest without an error. An attacker who adds rows can push their own out."
+how = "Every limit in the MIR says where it came from. Report one that the query did not write when it can lose an alert: rows cut before an inner join, one row kept per key when a later test reads a column of it, and a capped list that a later test reads. Not reported: a cut that only limits the result, and one that only adds detail."
+fix = "Narrow what goes into the join, or write the limit."
+ignore = "What goes in is known to stay small, such as a lookup."
+
+[[finds]]
+language = "spl"
+note = "All network traffic goes on the side that is cut at 50,000 rows."
+text = '''
+index=proc process_name=rundll32.exe
+| join host [ search index=network | fields host, dest_ip ]
+'''
+
+[[accepts]]
+language = "spl"
+note = "Nothing is cut before the test."
+text = '''
+(index=proc process_name=rundll32.exe) OR index=network
+| stats values(process_name) as names, values(dest_ip) as dest_ip by host
+| where isnotnull(names)
+'''
+
+[[evidence]]
+corpus = "Public rules and hunting queries in 12 languages, lowered to the MIR"
+rules = 19435
+hits = 68
+read = 16
+real = 8
+note = "Exactly at the bar for a note, so it is the first to go."

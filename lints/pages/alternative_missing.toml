@@ -1,0 +1,47 @@
+# The documentation page of alternative_missing (specs/linting.md, "Pages").
+code = "alternative_missing"
+title = "powershell.exe without pwsh.exe"
+why = "PowerShell 7 is another program with the same commands. A rule that names only powershell.exe does not see it."
+how = "A test that every alert has to pass accepts powershell.exe in a field that holds the program that starts, tried on the name and on a full path that ends in it. No test of the filter accepts pwsh.exe. Not reported: a full path that only Windows PowerShell has, a rule on `-version 2`, and a rule limited to named machines."
+fix = "Add pwsh.exe, or match on the original file names PowerShell.EXE and pwsh.dll."
+ignore = "The rule describes one known malware campaign, which runs what it runs."
+
+[[finds]]
+language = "kql"
+note = "The same download through pwsh.exe is not seen."
+text = '''
+DeviceProcessEvents
+| where FileName =~ "powershell.exe" and ProcessCommandLine has "DownloadString"
+'''
+
+[[finds]]
+language = "eql"
+note = "The same gap in EQL."
+text = '''
+process where event.type == "start" and process.name : "powershell.exe" and
+  process.args : "*DownloadString*"
+'''
+
+[[accepts]]
+language = "kql"
+note = "Both programs are named."
+text = '''
+DeviceProcessEvents
+| where FileName in~ ("powershell.exe", "pwsh.exe") and ProcessCommandLine has "DownloadString"
+'''
+
+[[accepts]]
+language = "kql"
+note = "The pattern accepts both."
+text = '''
+DeviceProcessEvents
+| where FileName matches regex "(?i)^(powershell|pwsh)\\.exe$" and ProcessCommandLine has "DownloadString"
+'''
+
+[[evidence]]
+corpus = "Public rules and hunting queries in 12 languages, lowered to the MIR"
+rules = 19435
+hits = 139
+read = 65
+real = 47
+note = "Below the 80% a warning needs. Most wrong findings are rules about one campaign."

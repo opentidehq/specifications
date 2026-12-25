@@ -1,0 +1,56 @@
+# The documentation page of threshold_in_fixed_bins (specs/linting.md, "Pages").
+code = "threshold_in_fixed_bins"
+title = "Threshold split by fixed time bins"
+why = "A count per five minutes starts again on the clock. A burst that crosses the edge is counted in two halves, and neither may reach the threshold."
+how = "A group, or the partition of a window, has a key that is a time rounded down. A filter after it, or the alert's own trigger, compares a count or the size of a collected list with a minimum of 2 or more, also behind a label. Not reported: a minimum of 1, a count of the bins, and a count that only builds an exclusion."
+fix = "Count over windows that overlap, or in the rule's own window without a bin."
+ignore = "The threshold is so far below any real burst that half of one still reaches it."
+
+[[finds]]
+language = "kql"
+note = "Nine failures on each side of the edge give no alert."
+text = '''
+SigninLogs
+| where ResultType == "50126"
+| summarize Failures = count() by IPAddress, bin(TimeGenerated, 5m)
+| where Failures >= 10
+'''
+
+[[finds]]
+language = "esql"
+note = "The same shape in ES|QL."
+text = '''
+FROM logs-system.auth-*
+| WHERE event.outcome == "failure"
+| EVAL slot = DATE_TRUNC(5 minutes, @timestamp)
+| STATS failures = COUNT(*) BY source.ip, slot
+| WHERE failures >= 10
+'''
+
+[[finds]]
+language = "spl"
+note = "The same shape in SPL."
+text = '''
+index=auth action=failure
+| bin _time span=5m
+| stats count as failures by src, _time
+| where failures >= 10
+'''
+
+[[accepts]]
+language = "kql"
+note = "The whole window is one count."
+text = '''
+SigninLogs
+| where TimeGenerated > ago(5m) and ResultType == "50126"
+| summarize Failures = count() by IPAddress
+| where Failures >= 10
+'''
+
+[[evidence]]
+corpus = "Public rules and hunting queries in 12 languages, lowered to the MIR"
+rules = 19435
+hits = 326
+read = 47
+real = 43
+note = "Most are a password spray or a brute force."

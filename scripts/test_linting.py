@@ -17,7 +17,7 @@ FIXTURES = ROOT / "fixtures" / "linting"
 SPEC = (ROOT / "specs" / "linting.md").read_text(encoding="utf-8")
 RFC = (ROOT / "rfcs" / "0048-linting.md").read_text(encoding="utf-8")
 PAGES = ref.PAGES
-LANGUAGES = {"kql", "spl", "esql", "eql", "sigma", "yaml", "toml"}
+LANGUAGES = {"kql", "spl", "esql", "eql", "kuery", "sigma", "yaml", "toml"}
 
 
 def load(path: Path) -> dict:
@@ -46,8 +46,8 @@ class Catalogue(unittest.TestCase):
                     self.assertNotIn(code, ref.CATALOGUE[other].get("yields_to", []))
                 self.assertTrue(lint["rfc"] == "shipped" or list((ROOT / "rfcs").glob(f"{lint['rfc']}-*.md")) or lint["rfc"] == "0046")
 
-    def test_every_lint_of_this_rfc_has_a_page(self) -> None:
-        own = {code for code, lint in ref.CATALOGUE.items() if lint["rfc"] == "0048" and not code.startswith("allow_")}
+    def test_every_lint_of_an_accepted_rfc_has_a_page(self) -> None:
+        own = {code for code, lint in ref.CATALOGUE.items() if lint["rfc"] in ("0044", "0048") and not code.startswith("allow_")}
         self.assertLessEqual(own, set(PAGES))
         self.assertLessEqual(set(PAGES), set(ref.CATALOGUE))
 
@@ -74,8 +74,9 @@ class Catalogue(unittest.TestCase):
                 self.assertTrue(enough, f"{code}: too few findings were read for a warning")
 
     def test_the_spec_and_the_rfc_name_the_same_lints(self) -> None:
+        evasion = (ROOT / "specs" / "evasion.md").read_text(encoding="utf-8")
         for code in PAGES:
-            self.assertIn(f"`{code}`", RFC, code)
+            self.assertIn(f"`{code}`", RFC + evasion, code)
         for group in ref.GROUPS:
             self.assertRegex(SPEC, rf"\| `{group}` \|")
         for level in ref.LEVELS:

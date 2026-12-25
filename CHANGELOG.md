@@ -2,6 +2,13 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## evasion 1.0, linting 1.5, validation 1.62, configuration 1.11, backtest 1.18
+
+- [RFC 0044](rfcs/0044-evasion-lints.md) and [RFC 0048](rfcs/0048-linting.md) are accepted. opentide 1.7.0 implements them, and nobody has to act before that.
+- New spec [evasion](specs/evasion.md): lints for the ways around a detection rule, in 17 classes, written once over the MIR. Twelve new lint pages, and `fixtures/evasion/` with a module for each example.
+- [linting](specs/linting.md) is normative: five levels, eight groups, conditions in `lint.toml`, and a comment that allows one finding with a reason.
+- validation gains the level `advisory`, on which `--strict` does not fail, and configuration lists `lint.toml`. backtest reads its `conditions` with the same code as `lint.toml`, and no result changes.
+
 ## linting 1.4
 
 - Draft. `alternative_missing` goes from `warning` to `info`: on a larger sample, 47 of 65 findings were worth a change, and a warning needs 80%. [RFC 0044](rfcs/0044-evasion-lints.md) has the tuned lints and their results. A lint on the MIR is skipped for a query that does not lower, now that every language except YARA does.

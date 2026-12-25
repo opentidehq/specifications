@@ -1,0 +1,136 @@
+{
+ "about": "Both programs are named.",
+ "language": "kql",
+ "platform": "microsoft_defender",
+ "query": "DeviceProcessEvents\n| where FileName in~ (\"powershell.exe\", \"pwsh.exe\") and ProcessCommandLine has \"DownloadString\"\n",
+ "module": {
+  "alert": null,
+  "language": "kql",
+  "mir": "1.0",
+  "plans": {
+   "main": {
+    "at": [
+     22,
+     115
+    ],
+    "input": {
+     "at": [
+      0,
+      19
+     ],
+     "input": {
+      "name": "DeviceProcessEvents",
+      "node": "source"
+     },
+     "node": "map",
+     "set": [
+      [
+       "FileName",
+       {
+        "args": [
+         {
+          "field": "FileName"
+         },
+         {
+          "const": ""
+         }
+        ],
+        "call": "coalesce"
+       }
+      ],
+      [
+       "ProcessCommandLine",
+       {
+        "args": [
+         {
+          "field": "ProcessCommandLine"
+         },
+         {
+          "const": ""
+         }
+        ],
+        "call": "coalesce"
+       }
+      ]
+     ]
+    },
+    "node": "filter",
+    "where": {
+     "all": [
+      {
+       "at": [
+        28,
+        71
+       ],
+       "case": "ascii",
+       "match": "any",
+       "missing": false,
+       "op": "eq",
+       "test": {
+        "at": [
+         28,
+         36
+        ],
+        "field": "FileName"
+       },
+       "values": [
+        {
+         "at": [
+          42,
+          58
+         ],
+         "const": "powershell.exe"
+        },
+        {
+         "at": [
+          60,
+          70
+         ],
+         "const": "pwsh.exe"
+        }
+       ],
+       "written": "in~"
+      },
+      {
+       "at": [
+        76,
+        115
+       ],
+       "case": "ascii",
+       "match": "any",
+       "missing": false,
+       "op": "word",
+       "part": "whole",
+       "test": {
+        "at": [
+         76,
+         94
+        ],
+        "field": "ProcessCommandLine"
+       },
+       "tokenizer": "letters_digits",
+       "values": [
+        {
+         "at": [
+          99,
+          115
+         ],
+         "const": "DownloadString"
+        }
+       ],
+       "written": "has"
+      }
+     ],
+     "at": [
+      28,
+      115
+     ]
+    }
+   }
+  },
+  "profile": "kql/1"
+ },
+ "expect": [
+  "program_name_only"
+ ]
+}

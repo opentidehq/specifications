@@ -1,0 +1,77 @@
+{
+ "about": "Elastic may keep the text whole or cut it into words. The attacker gets past both ways.",
+ "language": "kuery",
+ "platform": "elastic",
+ "query": "event.action:\"DisableEbsEncryptionByDefault\" and not user_agent.original:*Terraform*\n",
+ "module": {
+  "alert": null,
+  "context": [
+   "index"
+  ],
+  "language": "kuery",
+  "mir": "1.0",
+  "plans": {
+   "main": {
+    "input": {
+     "name": "logs-endpoint.events.*",
+     "node": "source"
+    },
+    "node": "filter",
+    "where": {
+     "all": [
+      {
+       "at": [
+        0,
+        44
+       ],
+       "missing": false,
+       "op": "eq",
+       "test": {
+        "field": "event.action"
+       },
+       "values": [
+        {
+         "const": "DisableEbsEncryptionByDefault"
+        }
+       ]
+      },
+      {
+       "at": [
+        49,
+        84
+       ],
+       "not": {
+        "settle": {
+         "at": [
+          53,
+          84
+         ],
+         "case": "exact",
+         "missing": false,
+         "op": "glob",
+         "test": {
+          "field": "user_agent.original"
+         },
+         "values": [
+          {
+           "const": "*Terraform*"
+          }
+         ],
+         "wildcards": "*"
+        }
+       }
+      }
+     ],
+     "at": [
+      0,
+      84
+     ]
+    }
+   }
+  },
+  "profile": "kuery/1"
+ },
+ "expect": [
+  "exclusion_attacker_controlled"
+ ]
+}

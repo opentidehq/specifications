@@ -3,8 +3,10 @@
 - **RFC:** 0048
 - **Title:** Linting: levels, groups, team settings, and lints that find rules that cannot fire
 - **Author:** opentide maintainers
-- **Status:** draft
+- **Status:** accepted
 - **Created:** 2026-12-24
+- **Accepted:** 2026-12-25
+- **Spec:** [`specs/linting.md`](../specs/linting.md) 1.5 (new, `lint.policy::1.0`), with [`lints/`](../lints) and `fixtures/linting/`. Where this RFC and the spec differ, the spec wins.
 - **Extends:** question 1, adds `specs/linting.md`
 - **Related:** [RFC 0040](0040-query-contracts.md) (section 12: lints that need no contract), [RFC 0044](0044-evasion-lints.md) (evasion lints), [RFC 0045](0045-detection-mir.md) (the MIR), [RFC 0046](0046-rule-unit-tests.md) (rule tests), [RFC 0047](0047-visibility-check-and-sync.md) (log health), [RFC 0051](0051-visibility-2.0.md) (visibility)
 
@@ -34,11 +36,11 @@ Eight proposals add lints at once. Without one design, each would bring its own 
 
 | Spec | Change |
 |---|---|
-| [specs/linting.md](../specs/linting.md) (new, draft) | Levels, groups, the file, conditions, allow comments, pages |
-| [lints/](../lints) (new) | The catalogue of 90 lints and 15 pages |
-| `specs/configuration.md` | On acceptance: `lint.toml` in the table of files |
-| `specs/validation.md` | On acceptance: the level `advisory`, which `--strict` does not fail on, beside error, warning and info; the `lint_*` codes; and a pointer for the platform advisories |
-| `specs/backtest.md` | On acceptance: its conditions and path patterns are those of `specs/linting.md`, read by the same code |
+| [specs/linting.md](../specs/linting.md) (new) | Levels, groups, the file, conditions, allow comments, pages |
+| [lints/](../lints) (new) | The catalogue of 90 lints, and a page for each of the 15 of this RFC |
+| [specs/configuration.md](../specs/configuration.md) | `lint.toml` in the table of files |
+| [specs/validation.md](../specs/validation.md) | The level `advisory`, which `--strict` does not fail on, beside error, warning and info; the `lint_*` codes; and a pointer for the platform advisories |
+| [specs/backtest.md](../specs/backtest.md) | Its conditions mean what those of `specs/linting.md` do, and are read by the same code |
 
 RFCs 0046, 0047, 0049, 0050 and 0051 add lints of their own. Each brings the catalogue entries and pages for its codes when it is accepted.
 
@@ -106,7 +108,7 @@ The pages in [lints/pages/](../lints/pages) define each: why, how it is found, t
 
 **How they fit the lints that exist:**
 
-- `schedule_gap` (RFC 0040) covers a window, a sequence and late logs in one number. It replaces Elastic's `eql_maxspan_lookback` and `eql_maxspan_window`, and Splunk's `splunk_coverage_gap`. Late logs count only for a source whose delay a person declared. `lookback_zero` and `splunk_latest_now` are about late logs alone, so they stay until question 1 is settled.
+- `schedule_gap` (RFC 0040) covers a window, a sequence and late logs in one number. It replaces Elastic's `eql_maxspan_lookback` and `eql_maxspan_window`, and Splunk's `splunk_coverage_gap`. Late logs count only for a source whose delay a person declared. `lookback_zero` and `splunk_latest_now` are about late logs alone, so they stay (Unresolved questions).
 - `baseline_includes_row` (RFC 0040) also covers a set of known values, not only a mean and deviation. With a set no alert is possible. With a mean, the finding names the smallest group in which one is.
 - `window_past_lookback` is about time a query asks for and never gets. RFC 0040's `time_never_read` is about hours that no run asks for.
 - `query_never_matches` is an `error`, as RFC 0044 proposes.
@@ -313,7 +315,7 @@ No step waits for anything else. The crates `opentide-semantics`, `opentide-mir`
 
 ## Unresolved questions
 
-1. Which default delay should `schedule_gap` assume for a source that declares none? This RFC says zero, which misses real gaps and invents none.
+None. `schedule_gap` assumes no delay for a source that declares none, which misses real gaps and invents none. A measured default would be an update of the spec. Until there is one, `lookback_zero` and `splunk_latest_now` stay.
 
 ## References
 

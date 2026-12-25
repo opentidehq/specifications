@@ -1,0 +1,102 @@
+{
+ "about": "The same exclusion in Splunk.",
+ "language": "spl",
+ "platform": "splunk",
+ "query": "index=aws eventName=DisableEbsEncryptionByDefault NOT userAgent=\"*Terraform*\"\n",
+ "module": {
+  "alert": null,
+  "language": "spl",
+  "mir": "1.0",
+  "plans": {
+   "main": {
+    "at": [
+     0,
+     77
+    ],
+    "input": {
+     "name": "events",
+     "node": "source"
+    },
+    "node": "filter",
+    "where": {
+     "all": [
+      {
+       "as": "string",
+       "at": [
+        0,
+        9
+       ],
+       "case": "ascii",
+       "missing": false,
+       "op": "eq",
+       "test": {
+        "field": "index"
+       },
+       "values": [
+        {
+         "const": "aws"
+        }
+       ],
+       "written": "="
+      },
+      {
+       "as": "string",
+       "at": [
+        10,
+        49
+       ],
+       "case": "ascii",
+       "missing": false,
+       "op": "eq",
+       "test": {
+        "field": "eventName"
+       },
+       "values": [
+        {
+         "const": "DisableEbsEncryptionByDefault"
+        }
+       ],
+       "written": "="
+      },
+      {
+       "at": [
+        50,
+        77
+       ],
+       "not": {
+        "settle": {
+         "as": "string",
+         "at": [
+          54,
+          77
+         ],
+         "case": "ascii",
+         "missing": false,
+         "op": "glob",
+         "test": {
+          "field": "userAgent"
+         },
+         "values": [
+          {
+           "const": "*Terraform*"
+          }
+         ],
+         "wildcards": "*",
+         "written": "="
+        }
+       }
+      }
+     ],
+     "at": [
+      0,
+      77
+     ]
+    }
+   }
+  },
+  "profile": "spl/1"
+ },
+ "expect": [
+  "exclusion_attacker_controlled"
+ ]
+}

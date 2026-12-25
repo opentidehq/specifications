@@ -24,7 +24,8 @@
 - specs/drift.md (schema_id: drift.policy::1.0)
 - specs/backtest.md (schema_id: backtest.policy::1.0)
 - specs/exclusions.md (schema_id: exclusions.policy::1.0; applied-exclusions record exclusions.state::1.0)
-- specs/linting.md (schema_id: lint.policy::1.0; draft: lint levels, groups, settings and allow comments)
+- specs/linting.md (schema_id: lint.policy::1.0; lint levels, groups, settings and allow comments)
+- specs/evasion.md (lints for the ways around a detection rule, on the MIR)
 - specs/mir.md (schema_id: mir::1.0; the detection MIR, which every query lowers to)
 - specs/contracts.md (the contract language of `rule.contract`, RFC 0040)
 - specs/metaschema-keywords.md

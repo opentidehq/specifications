@@ -1,0 +1,225 @@
+{
+ "about": "ALICE on the right never equals alice on the left.",
+ "language": "kql",
+ "platform": "sentinel",
+ "query": "SigninLogs\n| extend User = tolower(UserPrincipalName)\n| join kind=inner (AADNonInteractiveUserSignInLogs | extend User = UserPrincipalName) on User\n",
+ "module": {
+  "alert": null,
+  "language": "kql",
+  "mir": "1.0",
+  "plans": {
+   "main": {
+    "at": [
+     56,
+     147
+    ],
+    "kind": "inner",
+    "left": {
+     "at": [
+      13,
+      53
+     ],
+     "input": {
+      "at": [
+       0,
+       10
+      ],
+      "input": {
+       "name": "SigninLogs",
+       "node": "source"
+      },
+      "node": "map",
+      "set": [
+       [
+        "UserPrincipalName",
+        {
+         "args": [
+          {
+           "field": "UserPrincipalName"
+          },
+          {
+           "const": ""
+          }
+         ],
+         "call": "coalesce"
+        }
+       ]
+      ]
+     },
+     "node": "map",
+     "set": [
+      [
+       "User",
+       {
+        "args": [
+         {
+          "at": [
+           35,
+           52
+          ],
+          "field": "UserPrincipalName"
+         }
+        ],
+        "at": [
+         27,
+         53
+        ],
+        "call": "lower",
+        "case": "simple"
+       }
+      ]
+     ]
+    },
+    "missing_key": "same",
+    "names": {
+     "AADTenantId": "AADTenantId1",
+     "Agent": "Agent1",
+     "AlternateSignInName": "AlternateSignInName1",
+     "AppDisplayName": "AppDisplayName1",
+     "AppId": "AppId1",
+     "AppOwnerTenantId": "AppOwnerTenantId1",
+     "AppliedEventListeners": "AppliedEventListeners1",
+     "AuthenticationContextClassReferences": "AuthenticationContextClassReferences1",
+     "AuthenticationDetails": "AuthenticationDetails1",
+     "AuthenticationMethodsUsed": "AuthenticationMethodsUsed1",
+     "AuthenticationProcessingDetails": "AuthenticationProcessingDetails1",
+     "AuthenticationProtocol": "AuthenticationProtocol1",
+     "AuthenticationRequirement": "AuthenticationRequirement1",
+     "AuthenticationRequirementPolicies": "AuthenticationRequirementPolicies1",
+     "AuthenticatorAppLocation": "AuthenticatorAppLocation1",
+     "AutonomousSystemNumber": "AutonomousSystemNumber1",
+     "Category": "Category1",
+     "ClientAppUsed": "ClientAppUsed1",
+     "ClientCredentialType": "ClientCredentialType1",
+     "ClientSessionId": "ClientSessionId1",
+     "ConditionalAccessAudiences": "ConditionalAccessAudiences1",
+     "ConditionalAccessPolicies": "ConditionalAccessPolicies1",
+     "ConditionalAccessStatus": "ConditionalAccessStatus1",
+     "CorrelationId": "CorrelationId1",
+     "CreatedDateTime": "CreatedDateTime1",
+     "CrossTenantAccessType": "CrossTenantAccessType1",
+     "DeviceDetail": "DeviceDetail1",
+     "DurationMs": "DurationMs1",
+     "FederatedCredentialId": "FederatedCredentialId1",
+     "GlobalSecureAccessIpAddress": "GlobalSecureAccessIpAddress1",
+     "HomeTenantId": "HomeTenantId1",
+     "HomeTenantName": "HomeTenantName1",
+     "IPAddress": "IPAddress1",
+     "Id": "Id1",
+     "Identity": "Identity1",
+     "IncomingTokenType": "IncomingTokenType1",
+     "IsInteractive": "IsInteractive1",
+     "IsRisky": "IsRisky1",
+     "IsTenantRestricted": "IsTenantRestricted1",
+     "IsThroughGlobalSecureAccess": "IsThroughGlobalSecureAccess1",
+     "Level": "Level1",
+     "Location": "Location1",
+     "LocationDetails": "LocationDetails1",
+     "MfaDetail": "MfaDetail1",
+     "NetworkLocationDetails": "NetworkLocationDetails1",
+     "OperationName": "OperationName1",
+     "OperationVersion": "OperationVersion1",
+     "OriginalRequestId": "OriginalRequestId1",
+     "OriginalTransferMethod": "OriginalTransferMethod1",
+     "ResourceDisplayName": "ResourceDisplayName1",
+     "ResourceGroup": "ResourceGroup1",
+     "ResourceIdentity": "ResourceIdentity1",
+     "ResourceOwnerTenantId": "ResourceOwnerTenantId1",
+     "ResourceServicePrincipalId": "ResourceServicePrincipalId1",
+     "ResourceTenantId": "ResourceTenantId1",
+     "ResultDescription": "ResultDescription1",
+     "ResultSignature": "ResultSignature1",
+     "ResultType": "ResultType1",
+     "RiskDetail": "RiskDetail1",
+     "RiskEventTypes": "RiskEventTypes1",
+     "RiskEventTypes_V2": "RiskEventTypes_V21",
+     "RiskLevelAggregated": "RiskLevelAggregated1",
+     "RiskLevelDuringSignIn": "RiskLevelDuringSignIn1",
+     "RiskState": "RiskState1",
+     "RootActorID": "RootActorID1",
+     "ServicePrincipalId": "ServicePrincipalId1",
+     "SessionId": "SessionId1",
+     "SessionLifetimePolicies": "SessionLifetimePolicies1",
+     "SignInIdentifierType": "SignInIdentifierType1",
+     "SourceSystem": "SourceSystem1",
+     "Status": "Status1",
+     "TimeGenerated": "TimeGenerated1",
+     "TokenIssuerName": "TokenIssuerName1",
+     "TokenIssuerType": "TokenIssuerType1",
+     "TokenProtectionStatusDetails": "TokenProtectionStatusDetails1",
+     "Type": "Type1",
+     "UniqueTokenIdentifier": "UniqueTokenIdentifier1",
+     "User": "User1",
+     "UserAgent": "UserAgent1",
+     "UserDisplayName": "UserDisplayName1",
+     "UserId": "UserId1",
+     "UserPrincipalName": "UserPrincipalName1",
+     "UserType": "UserType1",
+     "_BilledSize": "_BilledSize1",
+     "_IsBillable": "_IsBillable1"
+    },
+    "node": "join",
+    "on": [
+     [
+      {
+       "field": "User"
+      },
+      {
+       "field": "User"
+      }
+     ]
+    ],
+    "right": {
+     "at": [
+      107,
+      138
+     ],
+     "input": {
+      "at": [
+       73,
+       104
+      ],
+      "input": {
+       "name": "AADNonInteractiveUserSignInLogs",
+       "node": "source"
+      },
+      "node": "map",
+      "set": [
+       [
+        "UserPrincipalName",
+        {
+         "args": [
+          {
+           "field": "UserPrincipalName"
+          },
+          {
+           "const": ""
+          }
+         ],
+         "call": "coalesce"
+        }
+       ]
+      ]
+     },
+     "node": "map",
+     "set": [
+      [
+       "User",
+       {
+        "at": [
+         121,
+         138
+        ],
+        "field": "UserPrincipalName"
+       }
+      ]
+     ]
+    }
+   }
+  },
+  "profile": "kql/1"
+ },
+ "expect": [
+  "join_keys_cleaned_differently"
+ ]
+}

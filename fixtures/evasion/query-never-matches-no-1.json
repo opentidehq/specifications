@@ -1,0 +1,90 @@
+{
+ "about": "Either event passes.",
+ "language": "kql",
+ "platform": "sentinel",
+ "query": "SecurityEvent\n| where EventID == 4624 or EventID == 4625\n",
+ "module": {
+  "alert": null,
+  "language": "kql",
+  "mir": "1.0",
+  "plans": {
+   "main": {
+    "at": [
+     16,
+     56
+    ],
+    "input": {
+     "at": [
+      0,
+      13
+     ],
+     "name": "SecurityEvent",
+     "node": "source"
+    },
+    "node": "filter",
+    "where": {
+     "any": [
+      {
+       "at": [
+        22,
+        37
+       ],
+       "both_missing": "unknown",
+       "missing": false,
+       "op": "eq",
+       "test": {
+        "at": [
+         22,
+         29
+        ],
+        "field": "EventID"
+       },
+       "values": [
+        {
+         "at": [
+          33,
+          37
+         ],
+         "const": 4624
+        }
+       ],
+       "written": "=="
+      },
+      {
+       "at": [
+        41,
+        56
+       ],
+       "both_missing": "unknown",
+       "missing": false,
+       "op": "eq",
+       "test": {
+        "at": [
+         41,
+         48
+        ],
+        "field": "EventID"
+       },
+       "values": [
+        {
+         "at": [
+          52,
+          56
+         ],
+         "const": 4625
+        }
+       ],
+       "written": "=="
+      }
+     ],
+     "at": [
+      22,
+      56
+     ]
+    }
+   }
+  },
+  "profile": "kql/1"
+ },
+ "expect": []
+}

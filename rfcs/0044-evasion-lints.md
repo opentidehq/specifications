@@ -3,10 +3,11 @@
 - **RFC:** 0044
 - **Title:** Evasion lints: find the bypasses a detection query leaves open, in every query language
 - **Author:** opentide maintainers
-- **Status:** draft
+- **Status:** accepted
 - **Created:** 2026-12-23
+- **Accepted:** 2026-12-25
 - **Extends:** question 1, adds `specs/evasion.md`
-- **Spec:** on acceptance: `specs/evasion.md` (new) and `specs/validation.md`
+- **Spec:** [`specs/evasion.md`](../specs/evasion.md) 1.0 (new), with `fixtures/evasion/` and the pages of its lints. Where this RFC and the spec differ, the spec wins.
 - **Related:** [RFC 0045](0045-detection-mir.md) (the detection MIR, which every lint here reads), [RFC 0040](0040-query-contracts.md) (contracts, the prover, and three of the codes used here)
 
 ## Summary
@@ -129,10 +130,10 @@ The cost was time: no lint could be built before the MIR was. It is built now, f
 
 | Spec | Change |
 |---|---|
-| `specs/evasion.md` (new) | On acceptance: the 17 classes, the lints and the catalogs |
+| [`specs/evasion.md`](../specs/evasion.md) (new) | The 17 classes, how each lint is found, and how the lists are used |
 | [`specs/linting.md`](../specs/linting.md) (RFC 0048) | Levels, groups, settings and the allow comment. The codes below are in its catalogue, in the group `evasion` |
-| `specs/validation.md` | On acceptance: the codes below, reported by the `queries` check of `opentide lint` |
-| [`lints/catalogue.toml`](../lints/catalogue.toml) | Holds the codes already. Their pages come on acceptance |
+| [`specs/validation.md`](../specs/validation.md) | The codes below, reported by the `queries` check of `opentide lint` |
+| [`lints/catalogue.toml`](../lints/catalogue.toml) | Holds the codes. [`lints/pages/`](../lints/pages) has a page for each |
 
 `query_never_matches`, `schedule_gap` and `limit_fillable` are RFC 0040's. This RFC changes one thing about
 them: `query_never_matches` becomes an `error`, because a rule that can never alert is broken whatever its
@@ -222,12 +223,12 @@ SPL          NOT user_agent.original="*Terraform*"
 ### 3. The lists
 
 What a query cannot say comes from five lists in opentide's `data/catalogs/robustness/`. Appendix A holds
-all of them in full: 3,459 names, each set with a link to its source. A wrong row is fixed there for every
+all of them in full: 3,461 names, each set with a link to its source. A wrong row is fixed there for every
 language.
 
 | File | Holds | Size |
 |---|---|---|
-| `programs.toml` | programs that are one thing under several names, that start each other, or that do the same job | 183 sets, 936 names |
+| `programs.toml` | programs that are one thing under several names, that start each other, or that do the same job | 184 sets, 938 names |
 | `operations.toml` | audit events with the same effect: AWS, Entra, Azure, Microsoft 365, Google Cloud, Kubernetes, Okta, GitHub, Windows | 107 sets, 591 names |
 | `places.toml` | folders, registry keys, file types and addresses that belong together | 42 sets, 494 names |
 | `spellings.toml` | the ways to write one option or command: PowerShell's options and aliases, and the options of common tools | 517 forms |
@@ -259,7 +260,7 @@ rule about dumping LSASS. So a set has two columns and a relation.
 - A name behind a longer fixed path, such as `TeamCity\jre\bin\java.exe`, is one product's own copy, and causes no finding.
 - A condition on the original file name that covers a member counts as naming it.
 - A set with `level = "lookup"` never gives a finding. An agent or the editor can ask for it, for example
-  "which other shells does this system have?". 23 sets are of this kind.
+  "which other shells does this system have?". 24 sets are of this kind.
 
 `link` exists because of what Linux logs. On Debian, `sh`, `awk`, `vi` and `nc` point to `dash`, `mawk`,
 `vim.basic` and `nc.openbsd`, and the path of the running file is the second name. In a log that holds the
@@ -446,7 +447,7 @@ Account Discovery Command via SYSTEM Account (EQL).
 **Stays silent:** ETW Trace Evasion Activity (Sigma); Unusual Print Spooler Child Process (EQL); Potential
 data transfer with cat (DLE-2026-00011) (EQL).
 
-**Limits.** It speaks about 305 public queries, most of them Sigma's and Splunk's. 43 of the last 59 findings we read
+**Limits.** It speaks about 307 public queries, most of them Sigma's and Splunk's. 43 of the last 59 findings we read
 were worth it. On Linux there is no original name to suggest, so it is limited to Windows.
 
 #### ADE3-02 Aggregation hijacking: no lint
@@ -958,8 +959,8 @@ The lints neither read nor write it.
 
 ### 9. Fixtures
 
-`fixtures/evasion/` holds one file per example of section 4: the module, the catalogs' rows it needs, and
-the findings expected, an empty list included. ADE's published examples are among them. The same query in
+`fixtures/evasion/` holds one file per example of the lints' pages: the query, its module and the codes expected, an
+empty list included. The implementation adds ADE's published examples and those of section 4. The same query in
 two languages MUST give the same codes, unless the languages mean different things by it.
 
 ### 10. Implementation order
@@ -1048,6 +1049,8 @@ came from that last read, the import hash, and it removes one finding. While rea
 - **What did not improve.** The share of the exclusion warning on the findings it had before, and the note on a program's name, were already near what a query can tell. The
   wrong ones left are mostly rules on one named campaign, and exclusions whose reason is written only in a comment.
 - **Weakest.** The looser sets stand just above half. They are the first to go if a later sample falls below it.
+- `findstr.exe` joined the lists after this table, so that the pair `tasklist` and `findstr` of class 3-04 is known. On the same
+  queries it adds two notes to `program_name_only`, 307 in all, and changes no other lint.
 - `alternative_missing` was measured at 80% in the round below, on fewer findings. The larger sample did not hold that.
 
 ### On every public corpus, before tuning
@@ -1316,6 +1319,7 @@ before the lint speaks. "Look up" marks a set that never gives a finding.
 | [Who and where am I](https://attack.mitre.org/techniques/T1033/) | Windows | job, 3 | `whoami.exe` `systeminfo.exe` `hostname.exe` `ipconfig.exe` | `net.exe` `net1.exe` `quser.exe` `qwinsta.exe` `query.exe` `tasklist.exe` `netstat.exe` `route.exe` `arp.exe` `wmic.exe` `klist.exe` `cmdkey.exe` |
 | [Look around a domain](https://attack.mitre.org/techniques/T1482/) | Windows | job, 2 | `nltest.exe` `net.exe` `dsquery.exe` | `net1.exe` `adfind.exe` `csvde.exe` `ldifde.exe` `dsget.exe` `setspn.exe` `gpresult.exe` `klist.exe` `nslookup.exe` `powershell.exe` `sharphound.exe` `adexplorer.exe` `adexplorer64.exe` |
 | [List sessions](https://learn.microsoft.com/windows-server/administration/windows-commands/query). query user and query session start quser and qwinsta | Windows | starts, 1 | `query.exe` `quser.exe` `qwinsta.exe` | `qprocess.exe` `qappsrv.exe` |
+| [Search text](https://learn.microsoft.com/windows-server/administration/windows-commands/findstr). Named here so that a rule which wants tasklist and findstr in one event is found | Windows | Look up | `findstr.exe` | `find.exe` |
 | [List processes](https://learn.microsoft.com/windows-server/administration/windows-commands/tasklist) | Windows | job, 2 | `tasklist.exe` | `qprocess.exe` `wmic.exe` `powershell.exe` `pwsh.exe` `pslist.exe` `pslist64.exe` |
 | [Stop a process](https://learn.microsoft.com/windows-server/administration/windows-commands/taskkill) | Windows | job, 2 | `taskkill.exe` | `tskill.exe` `wmic.exe` `powershell.exe` `pwsh.exe` `pskill.exe` `pskill64.exe` `ntsd.exe` `net.exe` `sc.exe` |
 | [Clear or stop event logs](https://learn.microsoft.com/windows-server/administration/windows-commands/wevtutil) | Windows | job, 2 | `wevtutil.exe` | `powershell.exe` `pwsh.exe` `wmic.exe` `auditpol.exe` `logman.exe` `reg.exe` `sc.exe` `net.exe` `mmc.exe` |

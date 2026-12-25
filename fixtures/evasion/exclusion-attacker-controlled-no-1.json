@@ -1,0 +1,175 @@
+{
+ "about": "Only who holds the role can hide.",
+ "language": "kql",
+ "platform": "sentinel",
+ "query": "AWSCloudTrail\n| where EventName == \"DisableEbsEncryptionByDefault\"\n| where not(UserAgent contains \"Terraform\" and UserIdentityArn == \"arn:aws:iam::111122223333:role/terraform\")\n",
+ "module": {
+  "alert": null,
+  "language": "kql",
+  "mir": "1.0",
+  "plans": {
+   "main": {
+    "at": [
+     69,
+     176
+    ],
+    "input": {
+     "at": [
+      16,
+      66
+     ],
+     "input": {
+      "at": [
+       0,
+       13
+      ],
+      "input": {
+       "name": "AWSCloudTrail",
+       "node": "source"
+      },
+      "node": "map",
+      "set": [
+       [
+        "EventName",
+        {
+         "args": [
+          {
+           "field": "EventName"
+          },
+          {
+           "const": ""
+          }
+         ],
+         "call": "coalesce"
+        }
+       ],
+       [
+        "UserAgent",
+        {
+         "args": [
+          {
+           "field": "UserAgent"
+          },
+          {
+           "const": ""
+          }
+         ],
+         "call": "coalesce"
+        }
+       ],
+       [
+        "UserIdentityArn",
+        {
+         "args": [
+          {
+           "field": "UserIdentityArn"
+          },
+          {
+           "const": ""
+          }
+         ],
+         "call": "coalesce"
+        }
+       ]
+      ]
+     },
+     "node": "filter",
+     "where": {
+      "at": [
+       22,
+       66
+      ],
+      "missing": false,
+      "op": "eq",
+      "test": {
+       "at": [
+        22,
+        31
+       ],
+       "field": "EventName"
+      },
+      "values": [
+       {
+        "at": [
+         35,
+         66
+        ],
+        "const": "DisableEbsEncryptionByDefault"
+       }
+      ],
+      "written": "=="
+     }
+    },
+    "node": "filter",
+    "where": {
+     "at": [
+      75,
+      176
+     ],
+     "not": {
+      "all": [
+       {
+        "at": [
+         79,
+         109
+        ],
+        "case": "ascii",
+        "match": "any",
+        "missing": false,
+        "op": "contains",
+        "test": {
+         "at": [
+          79,
+          88
+         ],
+         "field": "UserAgent"
+        },
+        "values": [
+         {
+          "at": [
+           98,
+           109
+          ],
+          "const": "Terraform"
+         }
+        ],
+        "written": "contains"
+       },
+       {
+        "at": [
+         114,
+         175
+        ],
+        "missing": false,
+        "op": "eq",
+        "test": {
+         "at": [
+          114,
+          129
+         ],
+         "field": "UserIdentityArn"
+        },
+        "values": [
+         {
+          "at": [
+           133,
+           175
+          ],
+          "const": "arn:aws:iam::111122223333:role/terraform"
+         }
+        ],
+        "written": "=="
+       }
+      ],
+      "at": [
+       79,
+       175
+      ]
+     }
+    }
+   }
+  },
+  "profile": "kql/1"
+ },
+ "expect": []
+}

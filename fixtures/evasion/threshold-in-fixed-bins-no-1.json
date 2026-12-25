@@ -1,0 +1,202 @@
+{
+ "about": "The whole window is one count.",
+ "language": "kql",
+ "platform": "sentinel",
+ "query": "SigninLogs\n| where TimeGenerated > ago(5m) and ResultType == \"50126\"\n| summarize Failures = count() by IPAddress\n| where Failures >= 10\n",
+ "module": {
+  "alert": null,
+  "language": "kql",
+  "mir": "1.0",
+  "plans": {
+   "main": {
+    "at": [
+     115,
+     135
+    ],
+    "input": {
+     "aggs": [
+      {
+       "agg": "count",
+       "at": [
+        92,
+        99
+       ],
+       "name": "Failures"
+      }
+     ],
+     "at": [
+      71,
+      112
+     ],
+     "input": {
+      "at": [
+       13,
+       68
+      ],
+      "input": {
+       "at": [
+        0,
+        10
+       ],
+       "input": {
+        "name": "SigninLogs",
+        "node": "source"
+       },
+       "node": "map",
+       "set": [
+        [
+         "TimeGenerated",
+         {
+          "field": "$time"
+         }
+        ],
+        [
+         "IPAddress",
+         {
+          "args": [
+           {
+            "field": "IPAddress"
+           },
+           {
+            "const": ""
+           }
+          ],
+          "call": "coalesce"
+         }
+        ],
+        [
+         "ResultType",
+         {
+          "args": [
+           {
+            "field": "ResultType"
+           },
+           {
+            "const": ""
+           }
+          ],
+          "call": "coalesce"
+         }
+        ]
+       ]
+      },
+      "node": "filter",
+      "where": {
+       "all": [
+        {
+         "at": [
+          19,
+          42
+         ],
+         "missing": "unknown",
+         "op": "gt",
+         "test": {
+          "at": [
+           19,
+           32
+          ],
+          "field": "TimeGenerated"
+         },
+         "values": [
+          {
+           "args": [
+            {
+             "run": "now"
+            },
+            {
+             "at": [
+              39,
+              41
+             ],
+             "const": "5m",
+             "type": "duration"
+            }
+           ],
+           "at": [
+            35,
+            42
+           ],
+           "call": "subtract"
+          }
+         ],
+         "written": ">"
+        },
+        {
+         "at": [
+          47,
+          68
+         ],
+         "missing": false,
+         "op": "eq",
+         "test": {
+          "at": [
+           47,
+           57
+          ],
+          "field": "ResultType"
+         },
+         "values": [
+          {
+           "at": [
+            61,
+            68
+           ],
+           "const": "50126"
+          }
+         ],
+         "written": "=="
+        }
+       ],
+       "at": [
+        19,
+        68
+       ]
+      }
+     },
+     "keys": [
+      [
+       "IPAddress",
+       {
+        "at": [
+         103,
+         112
+        ],
+        "field": "IPAddress"
+       }
+      ]
+     ],
+     "missing_key": "same",
+     "node": "group"
+    },
+    "node": "filter",
+    "where": {
+     "at": [
+      121,
+      135
+     ],
+     "missing": "unknown",
+     "op": "ge",
+     "test": {
+      "at": [
+       121,
+       129
+      ],
+      "field": "Failures"
+     },
+     "values": [
+      {
+       "at": [
+        133,
+        135
+       ],
+       "const": 10
+      }
+     ],
+     "written": ">="
+    }
+   }
+  },
+  "profile": "kql/1"
+ },
+ "expect": []
+}

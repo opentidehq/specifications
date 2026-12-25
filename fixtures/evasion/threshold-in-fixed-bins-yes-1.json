@@ -1,0 +1,182 @@
+{
+ "about": "Nine failures on each side of the edge give no alert.",
+ "language": "kql",
+ "platform": "sentinel",
+ "query": "SigninLogs\n| where ResultType == \"50126\"\n| summarize Failures = count() by IPAddress, bin(TimeGenerated, 5m)\n| where Failures >= 10\n",
+ "module": {
+  "alert": null,
+  "language": "kql",
+  "mir": "1.0",
+  "plans": {
+   "main": {
+    "at": [
+     111,
+     131
+    ],
+    "input": {
+     "aggs": [
+      {
+       "agg": "count",
+       "at": [
+        64,
+        71
+       ],
+       "name": "Failures"
+      }
+     ],
+     "at": [
+      43,
+      108
+     ],
+     "input": {
+      "at": [
+       13,
+       40
+      ],
+      "input": {
+       "at": [
+        0,
+        10
+       ],
+       "input": {
+        "name": "SigninLogs",
+        "node": "source"
+       },
+       "node": "map",
+       "set": [
+        [
+         "TimeGenerated",
+         {
+          "field": "$time"
+         }
+        ],
+        [
+         "IPAddress",
+         {
+          "args": [
+           {
+            "field": "IPAddress"
+           },
+           {
+            "const": ""
+           }
+          ],
+          "call": "coalesce"
+         }
+        ],
+        [
+         "ResultType",
+         {
+          "args": [
+           {
+            "field": "ResultType"
+           },
+           {
+            "const": ""
+           }
+          ],
+          "call": "coalesce"
+         }
+        ]
+       ]
+      },
+      "node": "filter",
+      "where": {
+       "at": [
+        19,
+        40
+       ],
+       "missing": false,
+       "op": "eq",
+       "test": {
+        "at": [
+         19,
+         29
+        ],
+        "field": "ResultType"
+       },
+       "values": [
+        {
+         "at": [
+          33,
+          40
+         ],
+         "const": "50126"
+        }
+       ],
+       "written": "=="
+      }
+     },
+     "keys": [
+      [
+       "IPAddress",
+       {
+        "at": [
+         75,
+         84
+        ],
+        "field": "IPAddress"
+       }
+      ],
+      [
+       "TimeGenerated",
+       {
+        "args": [
+         {
+          "at": [
+           90,
+           103
+          ],
+          "field": "TimeGenerated"
+         }
+        ],
+        "at": [
+         86,
+         108
+        ],
+        "call": "bin",
+        "origin": {
+         "const": "1970-01-01T00:00:00Z",
+         "type": "time"
+        },
+        "width": "5m"
+       }
+      ]
+     ],
+     "missing_key": "same",
+     "node": "group"
+    },
+    "node": "filter",
+    "where": {
+     "at": [
+      117,
+      131
+     ],
+     "missing": "unknown",
+     "op": "ge",
+     "test": {
+      "at": [
+       117,
+       125
+      ],
+      "field": "Failures"
+     },
+     "values": [
+      {
+       "at": [
+        129,
+        131
+       ],
+       "const": 10
+      }
+     ],
+     "written": ">="
+    }
+   }
+  },
+  "profile": "kql/1"
+ },
+ "expect": [
+  "threshold_in_fixed_bins"
+ ]
+}

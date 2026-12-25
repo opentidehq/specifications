@@ -1,0 +1,94 @@
+{
+ "about": "More noise gives more alerts.",
+ "language": "esql",
+ "platform": "elastic",
+ "query": "FROM logs-gcp.audit-*\n| STATS calls = COUNT(*) BY client.user.email\n| WHERE calls > 75\n",
+ "module": {
+  "alert": null,
+  "language": "esql",
+  "mir": "1.0",
+  "plans": {
+   "main": {
+    "input": {
+     "at": [
+      70,
+      86
+     ],
+     "input": {
+      "aggs": [
+       {
+        "agg": "count",
+        "at": [
+         38,
+         46
+        ],
+        "name": "calls"
+       }
+      ],
+      "at": [
+       24,
+       67
+      ],
+      "input": {
+       "at": [
+        0,
+        21
+       ],
+       "name": "logs-gcp.audit-*",
+       "node": "source"
+      },
+      "keys": [
+       [
+        "client.user.email",
+        {
+         "at": [
+          50,
+          67
+         ],
+         "field": "client.user.email"
+        }
+       ]
+      ],
+      "list_key": "each",
+      "missing_key": "same",
+      "node": "group"
+     },
+     "node": "filter",
+     "where": {
+      "at": [
+       76,
+       86
+      ],
+      "missing": "unknown",
+      "op": "gt",
+      "test": {
+       "at": [
+        76,
+        81
+       ],
+       "field": "calls"
+      },
+      "values": [
+       {
+        "at": [
+         84,
+         86
+        ],
+        "const": 75
+       }
+      ]
+     }
+    },
+    "n": {
+     "from": "default",
+     "value": 1000
+    },
+    "node": "keep",
+    "order": [],
+    "per": []
+   }
+  },
+  "profile": "esql/1"
+ },
+ "expect": []
+}

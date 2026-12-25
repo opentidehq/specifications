@@ -1,0 +1,164 @@
+{
+ "about": "The same exclusion, moved into a yes/no column.",
+ "language": "kql",
+ "platform": "sentinel",
+ "query": "AWSCloudTrail\n| where EventName == \"DisableEbsEncryptionByDefault\"\n| extend tf = UserAgent contains \"Terraform\"\n| where tf == false\n",
+ "module": {
+  "alert": null,
+  "language": "kql",
+  "mir": "1.0",
+  "plans": {
+   "main": {
+    "at": [
+     114,
+     131
+    ],
+    "input": {
+     "at": [
+      69,
+      111
+     ],
+     "input": {
+      "at": [
+       16,
+       66
+      ],
+      "input": {
+       "at": [
+        0,
+        13
+       ],
+       "input": {
+        "name": "AWSCloudTrail",
+        "node": "source"
+       },
+       "node": "map",
+       "set": [
+        [
+         "EventName",
+         {
+          "args": [
+           {
+            "field": "EventName"
+           },
+           {
+            "const": ""
+           }
+          ],
+          "call": "coalesce"
+         }
+        ],
+        [
+         "UserAgent",
+         {
+          "args": [
+           {
+            "field": "UserAgent"
+           },
+           {
+            "const": ""
+           }
+          ],
+          "call": "coalesce"
+         }
+        ]
+       ]
+      },
+      "node": "filter",
+      "where": {
+       "at": [
+        22,
+        66
+       ],
+       "missing": false,
+       "op": "eq",
+       "test": {
+        "at": [
+         22,
+         31
+        ],
+        "field": "EventName"
+       },
+       "values": [
+        {
+         "at": [
+          35,
+          66
+         ],
+         "const": "DisableEbsEncryptionByDefault"
+        }
+       ],
+       "written": "=="
+      }
+     },
+     "node": "map",
+     "set": [
+      [
+       "tf",
+       {
+        "bool": {
+         "at": [
+          81,
+          111
+         ],
+         "case": "ascii",
+         "match": "any",
+         "missing": false,
+         "op": "contains",
+         "test": {
+          "at": [
+           81,
+           90
+          ],
+          "field": "UserAgent"
+         },
+         "values": [
+          {
+           "at": [
+            100,
+            111
+           ],
+           "const": "Terraform"
+          }
+         ],
+         "written": "contains"
+        }
+       }
+      ]
+     ]
+    },
+    "node": "filter",
+    "where": {
+     "at": [
+      120,
+      131
+     ],
+     "both_missing": "unknown",
+     "missing": false,
+     "op": "eq",
+     "test": {
+      "at": [
+       120,
+       122
+      ],
+      "field": "tf"
+     },
+     "values": [
+      {
+       "at": [
+        126,
+        131
+       ],
+       "const": false
+      }
+     ],
+     "written": "=="
+    }
+   }
+  },
+  "profile": "kql/1"
+ },
+ "expect": [
+  "exclusion_attacker_controlled"
+ ]
+}

@@ -1,0 +1,75 @@
+{
+ "about": "It alerts when nothing arrives.",
+ "language": "kql",
+ "platform": "sentinel",
+ "query": "Heartbeat\n| summarize Beats = count()\n| where Beats == 0\n",
+ "module": {
+  "alert": null,
+  "language": "kql",
+  "mir": "1.0",
+  "plans": {
+   "main": {
+    "at": [
+     40,
+     56
+    ],
+    "input": {
+     "aggs": [
+      {
+       "agg": "count",
+       "at": [
+        30,
+        37
+       ],
+       "name": "Beats"
+      }
+     ],
+     "at": [
+      12,
+      37
+     ],
+     "input": {
+      "at": [
+       0,
+       9
+      ],
+      "name": "Heartbeat",
+      "node": "source"
+     },
+     "keys": [],
+     "node": "group",
+     "on_empty": "row"
+    },
+    "node": "filter",
+    "where": {
+     "at": [
+      46,
+      56
+     ],
+     "both_missing": "unknown",
+     "missing": false,
+     "op": "eq",
+     "test": {
+      "at": [
+       46,
+       51
+      ],
+      "field": "Beats"
+     },
+     "values": [
+      {
+       "at": [
+        55,
+        56
+       ],
+       "const": 0
+      }
+     ],
+     "written": "=="
+    }
+   }
+  },
+  "profile": "kql/1"
+ },
+ "expect": []
+}

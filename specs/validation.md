@@ -1,6 +1,6 @@
 ---
 spec: validation
-version: "1.61"
+version: "1.62"
 schema_id: null
 status: normative
 supersedes: null
@@ -196,9 +196,17 @@ Validation MUST check every rule's `exclusions` and `.opentide/configurations/ex
 
 `--strict` MUST NOT turn `exclusion_expiring` or `exclusion_expired` into a failure: the date moved, not the change under review.
 
+### Lints
+
+A lint is a finding about a valid object, so it never sets `VALIDATION_ERROR_RAISED`. [linting](linting.md) says how lints get their level, how a team sets it and how one finding is allowed. Their codes are in [lints/catalogue.toml](../lints/catalogue.toml), and [evasion](evasion.md) defines the ones about ways around a rule. `opentide lint` reports them under the check that the catalogue names, and `validate`, the language server and the MCP server give a finding the same level.
+
+A fault in `lint.toml` is a configuration error with one of the [`lint_*` codes](linting.md#validation). It stops the command before any object is read. `lint_code_without_effect` is a warning and stops nothing.
+
+`--strict` fails on an `error` or a `warning`. It MUST NOT fail on `advisory` or `info`.
+
 ### Platform advisories
 
-A platform spec MAY list advisories: conditions that validation SHOULD report as a warning, or as information where the table says `info`, without rejecting the rule. Each has a stable code, and the CLI and editors MUST report a finding under that code. Codes are unique across platform specs: a later spec MUST NOT reuse a code for a different condition, and picks a new one instead. An advisory never sets `VALIDATION_ERROR_RAISED`.
+A platform spec MAY list advisories: conditions that validation SHOULD report as a warning, or as information where the table says `info`, without rejecting the rule. Each has a stable code, and the CLI and editors MUST report a finding under that code. Codes are unique across platform specs: a later spec MUST NOT reuse a code for a different condition, and picks a new one instead. An advisory never sets `VALIDATION_ERROR_RAISED`. An advisory is not the level `advisory`: it is a lint, and a team can move its level like any other. The [page](linting.md#pages) of a lint that replaces an advisory names it, and the advisory stays while the platform's language does not lower.
 
 | Code | Severity | When |
 |------|----------|------|
@@ -511,7 +519,8 @@ A packed semicolon string that happens to start with a valid token MUST still fa
 |----------|----------|
 | `error` | Schema failure, duplicate UUID, invalid UUID, broken cross-ref, `external_id_in_rule`, invalid deployment-state shard |
 | `warning` | Deprecated field usage, a [platform advisory](#platform-advisories) |
-| `info` | A platform advisory whose row says `info` |
+| `advisory` | A [lint](#lints) worth doing, where the team decides. Shown like a warning, never a failure |
+| `info` | A platform advisory whose row says `info`, or a lint that asks a question |
 
 ### Environment signals
 
@@ -526,6 +535,7 @@ Validation MAY parallelize per-object work and ID scans; worker count is resolve
 
 ## Relationships
 
+- [linting.md](linting.md) and [evasion.md](evasion.md): the lints, their levels and settings
 - [metadata.md](metadata.md) — UUID and schema requirements
 - [versioning.md](versioning.md) — schema routing at validation time
 - [vocabularies/format.md](vocabularies/format.md) — vocabulary conformance
@@ -563,6 +573,7 @@ Validation uses merged configuration for vocabulary and status enums. No separat
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.62 | 2026-12-25 | [Lints](#lints) have their own spec, and the severity `advisory`, on which `--strict` does not fail ([linting](linting.md) 1.5, [evasion](evasion.md) 1.0, [RFC 0048](../rfcs/0048-linting.md)). |
 | 1.61 | 2026-12-25 | `exclusion_lifetime` checks an entry added or changed, in any part, not only its `expires` ([opentidehq/opentide#5015](https://github.com/opentidehq/opentide/issues/5015)). |
 | 1.60 | 2026-12-24 | The advisory `harfanglab_unknown_setting` ([harfanglab-1.0](platforms/harfanglab-1.0.md#advisories) 1.46, [opentidehq/opentide#4824](https://github.com/opentidehq/opentide/issues/4824)). |
 | 1.59 | 2026-12-24 | `harfanglab` joins the `--live` allowlist for its Sigma rules ([harfanglab-1.0](platforms/harfanglab-1.0.md#tenant-check-of-a-sigma-rule) 1.45, [opentidehq/opentide#4608](https://github.com/opentidehq/opentide/issues/4608)). |

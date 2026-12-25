@@ -9,7 +9,7 @@
 - **Amended:** 2026-12-23: opentide's implementation is proved in full. Section 9 and [the spec's Verification section](../specs/mir.md#verification) say what is proved, against which definition, and what is trusted. Writing the theorems down corrected the position rule and the canonical form.
 - **Spec:** [`specs/mir.md`](../specs/mir.md) 1.0 (new, `mir::1.0`), with [`schemas/mir.1.0.schema.json`](../schemas/mir.1.0.schema.json), `fixtures/mir/` and `scripts/mir_reference.py`. Where this RFC and the spec differ, the spec wins.
 - **Issue:** [opentidehq/specifications#297](https://github.com/opentidehq/specifications/issues/297)
-- **Related:** [RFC 0040](0040-query-contracts.md) (query contracts: it proves rules over this MIR), RFC 0044 (evasion lints, an open draft: [#293](https://github.com/opentidehq/specifications/pull/293)), [RFC 0023](0023-backtesting-and-alert-budgets.md) (the alert model)
+- **Related:** [RFC 0040](0040-query-contracts.md) (query contracts: it proves rules over this MIR), [RFC 0044](0044-evasion-lints.md) (evasion lints), [RFC 0023](0023-backtesting-and-alert-budgets.md) (the alert model)
 
 ## Summary
 
