@@ -72,6 +72,8 @@ FIELD = {
     "sigma": re.compile(r"[A-Za-z_][\w.-]*", re.A),
     "falco": re.compile(r"[A-Za-z]\w*(\.\w+)+(\[[^\s\"'()\[\]]+\])?", re.A),
 }
+# The sources of sysdig-1.1's registry the fixtures use.
+FALCO_SOURCES = {"syscall", "windows", "awscloudtrail"}
 FALCO_NETS = {"fd.net", "fd.cnet", "fd.snet", "fd.lnet", "fd.rnet"}
 # The numbers a Falco field type holds: Falco keeps only the bits that fit.
 FALCO_NUMBERS = {"PORT": (0, 2**16 - 1), "UINT32": (0, 2**32 - 1), "INT64": (-(2**63), 2**63 - 1)}
@@ -657,7 +659,9 @@ def _falco(exceptions: list[Any], entries: list[dict[str, Any]], source: str | N
     return out
 
 
-def compile_platform(platform: str, base: Any, entries: list[dict[str, Any]], part: str = "query") -> Any:
+def compile_platform(
+    platform: str, base: Any, entries: list[dict[str, Any]], part: str = "query", snapshot: str | None = None
+) -> Any:
     """The deployed query (or body part) for the applicable `entries`, in composition order."""
     if not entries:
         return base
@@ -671,8 +675,10 @@ def compile_platform(platform: str, base: Any, entries: list[dict[str, Any]], pa
     if platform == "harfanglab":
         return _sigma(base, entries)
     if platform == "sysdig":
-        # `part` is the rule's event source, or `tuning` where the block does not say it.
-        return _falco(base, entries, {"query": "syscall", "tuning": None}.get(part, part))
+        # `part` is the rule's event source, or `tuning` where the block does not say it:
+        # then `snapshot` is the source the tenant's snapshot gives the tuned rule.
+        source = snapshot if snapshot in FALCO_SOURCES else None
+        return _falco(base, entries, {"query": "syscall", "tuning": source}.get(part, part))
     if platform == "google_secops":
         return _events(base, entries)
     if platform in RAW_STAGES:
@@ -1066,7 +1072,7 @@ def golden_errors(path: Path) -> list[str]:
             if _entry_codes(full, "rule"):
                 errors.append(f"{where}: `{entry.get('name')}` is not a valid entry")
         try:
-            got = compile_platform(doc["platform"], case.get("base", doc.get("base")), case["exclusions"], case.get("part", "query"))
+            got = compile_platform(doc["platform"], case.get("base", doc.get("base")), case["exclusions"], case.get("part", "query"), case.get("snapshot"))
         except Refused as refused:
             if case.get("refused") != refused.code:
                 errors.append(f"{where}: refused with {refused}")
