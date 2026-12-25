@@ -375,10 +375,10 @@ class Reader:
         self.ignored(f)
         if self.at() and (self.at() in "*+?" or (self.comes("{") and self.at(1) and self.at(1) in "0123456789, ")):
             raise NotRead("a repetition of a repetition")
-        self.allowed(tree, low, high, how, counted)
+        self.allowed(tree, low, high, how)
         return ("repeat", tree, low, high, how, self.d in ("re2", "rust"))
 
-    def allowed(self, tree: Tree, low: int, high: int | None, how: str, counted: bool) -> None:
+    def allowed(self, tree: Tree, low: int, high: int | None, how: str) -> None:
         """Whether the engines agree with this text on the repetition."""
         if tree[0] in ("place", "look"):
             raise NotRead("a repetition of a place")
@@ -391,7 +391,7 @@ class Reader:
             raise NotRead("a repetition of several groups, or of a repeated one, which Java leaves set where it fails")
         if least > 0 or high in (0, 1):
             return
-        if counted:
+        if high is not None or low > 1:
             raise NotRead("a count of what can be empty")
         if self.d in ("re2", "rust") and somewhere(tree, lambda x: x[0] == "repeat" and x[4] == "lazy"):
             raise NotRead("a lazy repetition in a repetition of what can be empty")
