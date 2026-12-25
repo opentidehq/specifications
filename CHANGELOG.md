@@ -8,10 +8,58 @@ Per-spec change history. A breaking change is marked **Breaking**, with what a u
 - Corrected against the sources before acceptance ([revisions](rfcs/0037-rapid7-siem-leql.md#revisions-before-acceptance)): a read is a `RuleResource` compared by LEQL tokens; the quota comes from the listing's `metadata.cdr`; a derived `INFO` on an investigation is `rapid7_priority`; exclusions pick a quote style and use `IIN`; the tenant check scopes Log Search by event type; LEQL gains the reference's missing operators and rules, `leql_keyword_in_rule`, `leql_timeslice`, `leql_select` and `leql_having`, and its unknown event types and keys are warnings.
 - Each spec lists what no tenant has confirmed (*Not verified on a tenant*) and what is proved (*Verification*).
 
+## visibility 1.4
+
+- Correction. Under `sentinel`, a name that is a near miss of a table (`kql_table_misspelt`) is a warning while the workspace declares no `sentinel` log source, and an error only once it declares one. A function saved in the workspace, such as `ADOAuditLogs`, can be that close to a table, and without declarations nothing tells it from a typo. To keep the error, declare the workspace's tables and functions in `visibility.toml`. A table's name in another case stays an error. A function's scalar parameter in a set (`X in (names)`) is not looked up as a table ([opentide#5200](https://github.com/opentidehq/opentide/issues/5200)).
+
+## mir 1.0
+
+- Errata: what a [regular expression](specs/mir.md#regular-expressions) of each of the six dialects matches. The text named the dialects without defining them, and the reference evaluator read every one with Python's `re`. A pattern on which engines or their versions disagree is not read: a lowering makes a box of it, and `evaluate` refuses it by name ([opentidehq/opentide#5234](https://github.com/opentidehq/opentide/issues/5234)). About 1,160 cases hold the answers of the real engines. Nobody has to act.
+- Errata: which of Unicode's functions the letter case of a test, `lower`, `upper`, `trim` and the word tokenizers use, from version 17.0.0 of its tables. The text named them without saying so ([specs/mir.md](specs/mir.md#predicates), [opentidehq/opentide#5234](https://github.com/opentidehq/opentide/issues/5234)). Nobody has to act.
+- **Breaking** for a module written by hand: a date's `format` takes the letters of [a closed list](specs/mir.md#dates-in-a-format), `parse_time` reads what `format_time` writes, at full width (`%-d` for a day of one or two digits), and `charset` is `UTF-8`, `UTF-16LE`, `UTF-16BE` or `ISO-8859-1`. Errata, where the text was silent: what fails in a [coded text](specs/mir.md#coded-texts), the standards each digest follows, and which time a clock time is that a zone's clocks show twice or skip. Nobody who writes queries has to act; opentide writes these modules itself. Eight fixtures show it ([opentidehq/opentide#5234](https://github.com/opentidehq/opentide/issues/5234)).
+- Erratum: the `boundaries` of `date_diff` are those that the zone's clocks show, so clocks put back can make the count negative ([specs/mir.md](specs/mir.md#functions), [opentidehq/opentide#5234](https://github.com/opentidehq/opentide/issues/5234)). Nobody has to act.
+
+## language-yara-l 1.2
+
+- Corrections from a comparison of the grammar with Google's current pages. The events of a search may say `left join <a> = <b>` and `right join <a> = <b>` ([opentide#5218](https://github.com/opentidehq/opentide/issues/5218)); `condition` may count a data table that `events` or `setup` reads, as `#table >= 0` ([opentide#5220](https://github.com/opentidehq/opentide/issues/5220)). opentide 1.5 refused both.
+- **Breaking** for a query that was wrong already: `+`, `*`, `/` or `%` after `nocase`, or after the list of an `in`, is `yaral_parse_error` ([opentide#5219](https://github.com/opentidehq/opentide/issues/5219)), and so is a `cross join` outside the events of a search. opentide 1.5 accepted both. Put the arithmetic before the comparison, or the join in the events.
+
+## language-exabeam 1.4
+
+- A correction of the reference checker: a keyword is in any case of its ASCII letters, so `ın` (a dotless i) and `ſelect` (a long s) are words, not [`IN` and `SELECT`](specs/languages/exabeam-1.0.md). opentide already read them so. Nobody has to act.
+
+## language-exabeam 1.3
+
+- **Breaking** for a query that opentide misread: `a: AND b:"c"` (the value is missing), `OR:"x"`, `WHERE a:"b" AND LIMIT 5` (an operand is missing), `SELECT a AS b.c`, `RGX_EXTRACT("x", field)`, `SELECT NOT`, `WHERE a: LIMIT 5`, `RGX("x",)`, a `FOREACH` in a `FOREACH` and an `@` with no field are errors, as [the grammar](specs/languages/exabeam-1.0.md#filter-grammar) says. Quote a value that is an operator's word (`country:"IN"`). A field that starts with a keyword and a `-` (`from-host:"x"`) is no longer refused, nor are blanks around the `.` of a context table's column ([opentidehq/opentide#5217](https://github.com/opentidehq/opentide/issues/5217)).
+
+## language-s1ql 1.7
+
+- Corrections of the grammar of a hunt's pipeline ([language-s1ql](specs/languages/s1ql-1.0.md), [opentide#5196](https://github.com/opentidehq/opentide/issues/5196)): `parse … from` takes arithmetic, a `lookup` names columns, `by` right after `group` is the clause word, and the body of an unknown command respects parentheses, not square brackets. The engine already read these so. A subquery may start with a literal (`a in (5 > 3 | group 1 by a)`), which opentide 1.5 refused. The forms the engine reads leniently are listed. Nobody has to act.
+
+## platform-wiz 1.2
+
+- Clarification, no field changes: a rule takes either the filter tree or Wiz's `opaMatcher` (Rego), never both, as Wiz's provider says of each; a matcher stays refused in 1.0. RFC 0038 records what was found on Rego: the provider's text, Wiz's GraphQL docstrings, and one third-party example, with no contract from Wiz.
+
+## platform-wiz 1.1
+
+- Corrections found while building it (opentide#5199), no field changes: a dotted key is refused (`wiz_filter_key`); `and` and `or` nest in the groups they list, never inside a filter key's group; a filter deeper than 128 is refused (`wiz_filter`); a field the provider requires, such as a JSON-path leaf's `path`, must be present; date filters take `inLast` and `beforeLast`, and the catalogue decides over the kind table; an exclusion entry with several conditions adds one leaf per condition, and no entry leaves the filters alone; the marker's lines end at a line feed and its white space is Unicode's `White_Space`. The reference `scripts/wiz_platform.py` follows, and also checks RFC 3339 ranges.
+
+## platform-wiz 1.0 (beta)
+
+- Normative, maturity beta: [RFC 0038](rfcs/0038-wiz-defend-platform.md) is accepted, for opentide 1.7.0. The spec gains its drift read-back (`cloudEventRule(id)`; `null` or `deletedAt` is `missing`) and caps the staging listing at 1000 pages. The shared tables (platforms, rule, deployment state, exclusions, validation, drift) gain their `wiz` rows in the spec update that ships the build, as for Rapid7.
+
+## platform-wiz 1.0 (draft, beta)
+
+- Still a draft, now a beta that does not wait for a tenant ([RFC 0038](rfcs/0038-wiz-defend-platform.md), [#396](https://github.com/opentidehq/specifications/issues/396)). Stress-tested against the code of Wiz's Terraform provider: requests nest filters and event names in `cloudEventRuleParams`, as the provider does; `origins` and `tags` are gone (`origin` is a filter key); the staging marker is the description's last line, `opentide: <uuid>`, matched over a full listing; filters are checked against a typed catalogue ([fixtures/platforms/wiz/catalogue.json](fixtures/platforms/wiz/catalogue.json)); the `cidr` exclusion is guarded for events with no address; and a Verification section requires the platform's decisions to be proved in Verus. Nothing in opentide changes until the RFC is accepted.
+
 ## exclusions 1.11, deployment-state 1.59
 
 - Correction. The advice of `exclusion_adds_alerts` for a missing event or `new_terms` names a key, an event variable or a field of `new_terms.fields` only where an entry on it would be taken; where none qualifies it gives the rest of the advice and says so ([what the finding says](specs/exclusions.md#what-the-finding-says)). `fixtures/exclusions/forms.yaml` marks those four forms `qualifies: none`.
 - The hygiene job and the applied exclusions state name `opentide exclusions hygiene --forget <platform>/<tenant>/<rule uuid>`, which drops the expired entries of a target no `RELEASE` deploy reaches once a person removed them on the tenant ([specifications#413](https://github.com/opentidehq/specifications/issues/413)).
+
+## evasion 1.1, linting 1.6
+
+- The evasion lints credit the Adversarial Detection Engineering framework and its authors, Nikolas Bielski and Daniel Koifman. A lint's page has a new optional key, `credit`, and an implementation of the evasion lints must show it and name the framework in its notices.
 
 ## evasion 1.0, linting 1.5, validation 1.62, configuration 1.11, backtest 1.18
 

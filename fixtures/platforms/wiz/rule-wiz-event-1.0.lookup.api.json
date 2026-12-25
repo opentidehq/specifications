@@ -2,21 +2,11 @@
   "method": "POST",
   "path": "/graphql",
   "body": {
-    "operationName": "CloudEventRulesByMarker",
-    "query": "query CloudEventRulesByMarker($first: Int, $after: String, $filterBy: CloudEventRuleFilters) {\n  cloudEventRules(first: $first, after: $after, filterBy: $filterBy) {\n    nodes {\n      id\n      builtin\n      tags {\n        key\n        value\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n    totalCount\n  }\n}",
+    "operationName": "CloudEventRulesTable",
+    "query": "query CloudEventRulesTable($first: Int, $after: String) {\n  cloudEventRules(first: $first, after: $after) {\n    nodes {\n      id\n      builtin\n      deletedAt\n      description\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}",
     "variables": {
       "first": 100,
-      "after": null,
-      "filterBy": {
-        "tags": {
-          "equals": [
-            {
-              "key": "opentide_uuid",
-              "value": "00000000-0000-4000-8003-000000000380"
-            }
-          ]
-        }
-      }
+      "after": null
     }
   }
 }

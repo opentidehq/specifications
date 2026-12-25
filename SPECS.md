@@ -27,7 +27,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Inflight Splunk macros record | 1.0 | `splunk.macros.inflight::1.0` | normative | [specs/platforms/splunk-macros-1.0.md](specs/platforms/splunk-macros-1.0.md#the-inflight-record) |
 | Configuration | 1.11 | — | normative | [specs/configuration.md](specs/configuration.md) |
 | Tenant modifiers | 1.3 | — | normative | [specs/modifiers.md](specs/modifiers.md) |
-| Visibility | 1.3 | `visibility::1.0` | normative | [specs/visibility.md](specs/visibility.md) |
+| Visibility | 1.4 | `visibility::1.0` | normative | [specs/visibility.md](specs/visibility.md) |
 | Vocabulary format | 1.3 | — | normative | [specs/vocabularies/format.md](specs/vocabularies/format.md) |
 | Vocabulary catalog | 1.1 | — | normative | [specs/vocabularies/catalog.md](specs/vocabularies/catalog.md) |
 | Deployment lifecycle | 1.30 | — | normative | [specs/deployment.md](specs/deployment.md) |
@@ -37,8 +37,8 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Backtesting and alert budgets | 1.18 | `backtest.policy::1.0` | normative | [specs/backtest.md](specs/backtest.md) |
 | Exclusions | 1.11 | `exclusions.policy::1.0` | normative | [specs/exclusions.md](specs/exclusions.md) |
 | Applied exclusions state | 1.0 | `exclusions.state::1.0` | normative | [specs/exclusions.md](specs/exclusions.md#the-record) |
-| Linting | 1.5 | `lint.policy::1.0` | normative | [specs/linting.md](specs/linting.md) |
-| Evasion lints | 1.0 | — | normative | [specs/evasion.md](specs/evasion.md) |
+| Linting | 1.6 | `lint.policy::1.0` | normative | [specs/linting.md](specs/linting.md) |
+| Evasion lints | 1.1 | — | normative | [specs/evasion.md](specs/evasion.md) |
 | Detection MIR | 1.0 | `mir::1.0` | normative | [specs/mir.md](specs/mir.md) |
 | Query contracts | 1.0 | — | normative | [specs/contracts.md](specs/contracts.md) |
 | Metaschema keywords | 1.7 | — | normative | [specs/metaschema-keywords.md](specs/metaschema-keywords.md) |
@@ -62,15 +62,15 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Exabeam New-Scale SIEM platform | 1.7 | `platform::exabeam::1.0` | normative | [specs/platforms/exabeam-1.0.md](specs/platforms/exabeam-1.0.md) |
 | Google Security Operations platform | 1.11 | `platform::google_secops::1.0` | normative | [specs/platforms/google-secops-1.0.md](specs/platforms/google-secops-1.0.md) |
 | Datadog Cloud SIEM platform | 1.12 | `platform::datadog::1.0` | normative | [specs/platforms/datadog-1.0.md](specs/platforms/datadog-1.0.md) |
-| Rapid7 SIEM platform (RFC 0037, beta) | 1.0 | `platform::rapid7::1.0` | normative | [specs/platforms/rapid7-1.0.md](specs/platforms/rapid7-1.0.md) |
-| Wiz Defend platform (RFC 0038) | 1.0 | `platform::wiz::1.0` | draft | [specs/platforms/wiz-1.0.md](specs/platforms/wiz-1.0.md) |
+| Rapid7 SIEM platform (RFC 0037), beta | 1.0 | `platform::rapid7::1.0` | normative | [specs/platforms/rapid7-1.0.md](specs/platforms/rapid7-1.0.md) |
+| Wiz Defend platform (RFC 0038), beta | 1.2 | `platform::wiz::1.0` | normative | [specs/platforms/wiz-1.0.md](specs/platforms/wiz-1.0.md) |
 | YARA language | 1.7 | — | normative | [specs/languages/yara-1.0.md](specs/languages/yara-1.0.md) |
-| Exabeam Query Language | 1.2 | — | normative | [specs/languages/exabeam-1.0.md](specs/languages/exabeam-1.0.md) |
-| YARA-L language | 1.1 | — | normative | [specs/languages/yara-l-1.0.md](specs/languages/yara-l-1.0.md) |
+| Exabeam Query Language | 1.4 | — | normative | [specs/languages/exabeam-1.0.md](specs/languages/exabeam-1.0.md) |
+| YARA-L language | 1.2 | — | normative | [specs/languages/yara-l-1.0.md](specs/languages/yara-l-1.0.md) |
 | Datadog search syntax | 1.1 | — | normative | [specs/languages/datadog-1.0.md](specs/languages/datadog-1.0.md) |
-| S1QL language (queryLang 2.0) | 1.6 | — | normative | [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) |
+| S1QL language (queryLang 2.0) | 1.7 | — | normative | [specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md) |
 | Sigma language | 1.15 | — | normative | [specs/languages/sigma-1.0.md](specs/languages/sigma-1.0.md) |
-| LEQL language (RFC 0037, beta) | 1.0 | — | normative | [specs/languages/leql-1.0.md](specs/languages/leql-1.0.md) |
+| LEQL language (RFC 0037), beta | 1.0 | — | normative | [specs/languages/leql-1.0.md](specs/languages/leql-1.0.md) |
 | Validation | 1.62 | — | normative | [specs/validation.md](specs/validation.md) |
 | Sharing | 1.6 | — | normative | [specs/sharing.md](specs/sharing.md) |
 | MISP connector | 1.1 | `sharing::misp::1.0` | normative | [specs/sharing/misp-1.0.md](specs/sharing/misp-1.0.md) |

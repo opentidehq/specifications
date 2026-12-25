@@ -5,6 +5,7 @@ why = "Windows logs a command as it was typed. With a second space between two w
 how = "A text test on a raw Windows command line, which every alert has to pass, has a value with a space between two other characters. Not reported: a space inside quotes, a folder, a registry key or a fixed name, a text with three spaces or more, `-k` with a service group, `accepteula`, and a rule that also tests the split arguments."
 fix = "Test the words or the arguments one by one, or allow any run of spaces."
 ignore = "The text is written by Windows or by a tool, not typed."
+credit = "From the class Substring manipulation (ADE1-01) of the [Adversarial Detection Engineering framework](https://github.com/Adversarial-Detection-Engineering/Adversarial-Detection-Engineering-Framework) by Nikolas Bielski and Daniel Koifman (MIT licence)."
 
 [[finds]]
 language = "kql"

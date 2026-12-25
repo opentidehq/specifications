@@ -5,6 +5,7 @@ why = "Copy netsh.exe to n.exe and the rule sees nothing. Windows events also ho
 how = "Let every comparison with a program's name fail and ask whether the filter can still be true. Report when it cannot, on the start of a process on Windows, when every name is one a user can start and the event holds a steadier field. Not reported: a name that is part of a full path, a rule that also requires a parent, and a rule limited to named machines."
 fix = "Accept the original file name as well: `or process.pe.original_file_name == \"netsh.exe\"`."
 ignore = "A renamed copy is another rule's job."
+credit = "From the class Process cloning (ADE3-01) of the [Adversarial Detection Engineering framework](https://github.com/Adversarial-Detection-Engineering/Adversarial-Detection-Engineering-Framework) by Nikolas Bielski and Daniel Koifman (MIT licence)."
 
 [[finds]]
 language = "eql"

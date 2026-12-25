@@ -33,6 +33,7 @@ Shared fields are defined in [platforms](index.md#shared-platform-block). Resear
 - Deploy MUST keep the RRN in deployment state and MUST NOT bind a rule it finds by name.
 - An update MUST read the rule first and send only the fields that differ, each with the value it read as `old_value`.
 - Deploy MUST NOT create, restore, or switch on a rule when the organisation's custom-rule quota has none left (`rapid7_rule_quota`).
+- Maturity: **beta**. `opentide info` MUST list the platform as beta, and every `validate` and `deploy` run that touches a Rapid7 block MUST say so once (`platform_beta`), as for every beta platform.
 - Every decision this spec calls proved MUST be proved as [Verification](#verification) says, and the rest held by the fixtures.
 
 ## Definition

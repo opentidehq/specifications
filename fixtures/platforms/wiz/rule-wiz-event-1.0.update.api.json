@@ -2,14 +2,14 @@
   "method": "POST",
   "path": "/graphql",
   "body": {
-    "operationName": "UpdateCloudEventRule",
-    "query": "mutation UpdateCloudEventRule($input: UpdateCloudEventRuleInput!) {\n  updateCloudEventRule(input: $input) {\n    rule {\n      id\n    }\n  }\n}",
+    "operationName": "updateCloudEventRule",
+    "query": "mutation updateCloudEventRule($input: UpdateCloudEventRuleInput!) {\n  updateCloudEventRule(input: $input) {\n    rule {\n      id\n    }\n  }\n}",
     "variables": {
       "input": {
         "id": "5f2a9c1e-7b3d-4e8a-9c61-0d4b2e7f8a13",
         "patch": {
           "name": "AWS console sign-in without MFA from an unexpected country",
-          "description": "A successful AWS console sign-in without multi-factor authentication, from\nan address outside the countries the organisation works from.",
+          "description": "A successful AWS console sign-in without multi-factor authentication, from\nan address outside the countries the organisation works from.\n\nopentide: 00000000-0000-4000-8003-000000000380",
           "severity": "HIGH",
           "enabled": true,
           "generateIssues": true,
@@ -17,50 +17,39 @@
           "cloudProviders": [
             "AWS"
           ],
-          "tags": [
-            {
-              "key": "opentide_uuid",
-              "value": "00000000-0000-4000-8003-000000000380"
-            },
-            {
-              "key": "mitre_attack",
-              "value": "T1078.004"
-            },
-            {
-              "key": "managed_by",
-              "value": "opentide"
-            },
-            {
-              "key": "team",
-              "value": "identity"
-            }
-          ],
-          "targetEventNames": [
-            "ConsoleLogin"
-          ],
-          "filters": {
-            "actor": {
-              "MFA": {
-                "equals": false
+          "cloudEventRuleParams": {
+            "cloudProviders": [
+              "AWS"
+            ],
+            "targetEventNames": [
+              "ConsoleLogin"
+            ],
+            "filters": {
+              "origin": {
+                "equals": [
+                  "AWS_CLOUDTRAIL"
+                ]
               },
-              "IPMetaCountryCode": {
-                "notEquals": [
-                  "FR",
-                  "DE",
-                  "NL"
+              "actor": {
+                "MFA": {
+                  "equals": false
+                },
+                "IPMetaCountryCode": {
+                  "notEquals": [
+                    "FR",
+                    "DE",
+                    "NL"
+                  ]
+                }
+              },
+              "rawAuditLogRecordPath": {
+                "path": "$.responseElements.ConsoleLogin",
+                "equals": [
+                  "Success"
                 ]
               }
-            },
-            "rawAuditLogRecordPath": {
-              "path": "$.responseElements.ConsoleLogin",
-              "equals": [
-                "Success"
-              ]
             }
-          },
-          "origins": [
-            "AWS_CLOUDTRAIL"
-          ]
+          }
         }
       }
     }

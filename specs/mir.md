@@ -74,6 +74,8 @@ A query's own name for one of them, which its profile lists, is read as that col
 
 **Time zones.** Every `zone` of a module is a name of the IANA time zone database (`Europe/Paris`, `UTC`) or a fixed offset from UTC, written `+hh:mm` or `-hh:mm` with at most 23 hours and 59 minutes. In `-08:00` the clocks are 8 hours behind UTC the whole year. No other spelling is a zone: a lowering writes a vendor's `-8`, `GMT-8` or `PST` as one of the two. An evaluator that does not know a name MUST refuse it by name.
 
+How far a named zone's clocks are ahead of UTC at a time is what the database's file for the zone says (TZif, [RFC 9636](https://www.rfc-editor.org/rfc/rfc9636)): the last change at or before the time, the file's first kind of time before every change, and after the last one the rule in its footer. Where a time is read from a text without an offset, the zone's clocks decide which time it is: one that they show twice is the first of the two, and one that they skip is read with the offset from before the change (in `Europe/Paris`, 02:30 on 2026-03-29 is 03:30, 01:30 UTC).
+
 **Dots** are part of a name. When a row has no column `a.b.c`, the name reads into a map: the longest existing column that is a prefix of it, then key by key, and into each map of a list, which gives the list of what they have there. Two columns `a.b` and `a` may both exist.
 
 An **environment** fixes what neither the query nor the trace does: the contents of each reference table, one candidate for each open value, the answers of each box, and the engine's pick wherever a node leaves one. A module's result is therefore a set, one result per environment. A module with no open value, box or pick has exactly one. [JSON form](#json-form) gives the file a trace and an environment are written in.
@@ -165,7 +167,7 @@ A comparison is **undecided** when a side is `missing`, an empty list or does no
 | `eq`, `lt`, `le`, `gt`, `ge` | the values compare so: numbers by value (`int` with `real` exactly), times and durations by length, strings by code point after `case`, `false` before `true`. `auto` (SPL) compares as numbers when both sides read as numbers, else as text. Values of different types are unequal, and have no order |
 | `prefix`, `suffix`, `contains` | the [text](#predicates) starts with, ends with or contains the value |
 | `glob` | the whole text matches the pattern: `*` any run, `?` one character, `\` escapes. `wildcards` is `"*?"` (default), `"*"` when only `*` is one, or `"%_"` for SQL's `like` |
-| `regex` | the value is a pattern of `dialect` (`re2`, `pcre`, `java`, `lucene`, `rust`, `oniguruma`), with `flags` (`s`, `m`, `x`; never `i`, which is `case`) and `span`: `whole` when it must match the whole text, `part` when anywhere |
+| `regex` | the value is a [pattern](#regular-expressions) of `dialect` (`re2`, `pcre`, `java`, `lucene`, `rust`, `oniguruma`), with `flags` (`s`, `m`, `x`; never `i`, which is `case`) and `span`: `whole` when it must match the whole text, `part` when anywhere |
 | `word` | `part` of the value occurs in the text, both cut into words by `tokenizer` |
 | `cidr` | the address is in the network; an address without a prefix length is a network of one |
 
@@ -173,8 +175,115 @@ A comparison is **undecided** when a side is `missing`, an empty list or does no
 
 A `word` test has two keys of its own:
 
-- `tokenizer` says what a word is: `letters_digits` (a run of Unicode letters and digits), `ascii` (of `A-Z a-z 0-9`), `letters_digits_underscore`, `not_space`, `uax29` (Unicode's word boundaries), or one the module defines under `tokenizers`, as a `pcre` pattern of one word without backreferences: `{"exabeam": "[A-Za-z0-9_-]+"}`. Its successive matches are the words; what lies between them separates.
+- `tokenizer` says what a word is: `letters_digits` (a run of Unicode letters and digits), `ascii` (of `A-Z a-z 0-9`), `letters_digits_underscore`, `not_space`, `uax29` (Unicode's word boundaries), or one the module defines under `tokenizers`, as a `pcre` [pattern](#regular-expressions) of one word without backreferences: `{"exabeam": "[A-Za-z0-9_-]+"}`. Its successive matches that are not empty are the words; what lies between them separates.
 - `part`: `whole`: the value occurs as written, separators included, no word of the text crosses either of its ends, and the text is cut there into the same words as the value alone (KQL's `has "#EXT"`). `prefix`, `suffix`: no word crosses its start, or its end. `phrase`: the value's words stand in a row, whatever separates them. `all_words`: they all occur, in any order.
+
+**Unicode.** A module takes these from version 17.0.0 of the [Unicode Character Database](https://www.unicode.org/Public/17.0.0/ucd/), whatever version the engine has. No text is normalized first.
+
+- **Letter case** of a test: `simple` replaces each character by its mapping of status C or S in `CaseFolding.txt`, `full` by that of status C or F. Those of status T, for Turkic languages, are never used. A `word` test folds both sides before it cuts them into words.
+- **A letter** has a general category that starts with `L`, and **a digit** has the category `Nd`. So a combining mark, `½` and `Ⅷ` end a word of `letters_digits`.
+- **White space** has the property `White_Space`: a no-break space is one, and the control characters U+001C to U+001F are not. `not_space` cuts there, and `trim` without `chars` takes it away.
+- **`uax29`**: the text is cut by the default rules WB1 to WB999 of [UAX #29](https://www.unicode.org/reports/tr29/#Default_Word_Boundaries), without tailoring. The pieces that hold a letter or a digit are the words.
+
+#### Regular expressions
+
+A module's pattern means what the engine of its `dialect` does with it, and this section says what that is. A pattern that it does not read has no meaning: a lowering that meets one MUST make a box, and `evaluate` MUST refuse it by name. So where engines, or versions of one, disagree, no answer rests on a guess. The rules were compared with PCRE2 10.42, RE2 (google-re2 1.1.20261208), Java 21.0.13, Lucene 10.5.2, Rust's `regex` 1.13.2 and joni 2.1.48, which stands for `oniguruma`; [regular-expressions.json](../fixtures/mir/regular-expressions.json) holds patterns with those engines' answers, and patterns that are not read. An engine's own limit on steps or on the size of a pattern is not part of its dialect.
+
+**What is read.** A pattern is alternatives (`|`) of rows of items, each with at most one repetition. All dialects but `lucene`, which has [its own syntax](#lucenes-syntax), read:
+
+| Item | Dialects |
+|---|---|
+| a character; `.`; `^`; `$`; `(…)`; `(?:…)`; `(?<name>…)`; a class `[…]` | all five; `(?P<name>…)` in `re2`, `pcre`, `rust` |
+| `*`, `+`, `?`, `{n}`, `{n,}`, `{n,m}`, up to 1000; each lazy with a `?` behind it | all five; no lazy count in `oniguruma` |
+| the same, possessive with a `+` behind it; `(?>…)` | `pcre`, `java`, `oniguruma`; no possessive count in `oniguruma` |
+| `(?=…)`, `(?!…)`, `(?<=…)`, `(?<!…)` | `pcre`, `java`, `oniguruma` |
+| `\1` to `\9`, `\k<name>`: what a group that is closed by then holds | `pcre`, `java`, `oniguruma`; no number in `oniguruma` where a group has a name |
+| `\A`, `\z`, `\b`; `\B` | all five; `\B` not in `re2` |
+| `\Z` | `pcre`, `java`, `oniguruma` |
+| `\d`, `\w`, `\s`, and `\D`, `\W`, `\S` for every other character | all five |
+| `\h`, `\v`, `\H`, `\V` as sets | `pcre`, `java` |
+| `\p{Lu}`, `\pL`, and `\P`: a [general category](https://www.unicode.org/reports/tr44/#General_Category_Values) in its short form | all five, under `exact` only; braces are REQUIRED in `oniguruma` |
+| `[:alpha:]` and its like in a class; `[:^alpha:]` under `exact` | `re2`, `pcre`, `rust`; no `[:^…:]` in `pcre` |
+| `\a`, `\f`, `\n`, `\r`, `\t`; `\e`; `\v` for U+000B; `\b` in a class for U+0008 | all five; `pcre`, `java`, `oniguruma`; `re2`, `rust`, `oniguruma`; `pcre`, `oniguruma` |
+| `\x41`; `\x{1F600}`; `\u0041` | all five; all but `oniguruma`; `java`, `rust`, `oniguruma`. In `oniguruma` up to 7F |
+| `\` before an ASCII character that is no letter, digit, control character, `<` or `>`: that character | all five |
+| `\Q…\E`: the text between them, as it is written | `re2`, `pcre`, `java`; not in a class in `re2` |
+| `(?i)`, `(?-s)`, `(?im-s:…)`: flags from there to the end of the group, or in the group | all five, with `i`, `s`, `m`; `x` not in `re2`; `U`, which makes greedy lazy and lazy greedy, in `re2` and `rust`. In `oniguruma` the letter `m` is the flag `s`, there is no `s`, and flags without a colon stand first in their alternative |
+
+- **The flags** of a module: `s`: `.` takes every character. `m`: `^` and `$` are the ends of a line. `x`, not in `re2`: white space (U+0009 to U+000D and U+0020) and what stands from `#` to the end of its line are passed over, outside classes and before and behind a repetition. `lucene` takes `s` alone, which changes nothing.
+- **`case`** is `exact`, `ascii` or `simple`; under `full` no pattern is read. `(?i)` is `ascii` in `java` and `simple` elsewhere, and `(?-i)` is `exact`.
+- **A class** holds characters, ranges `a-z`, sets, and escapes; `^` first takes every other character. A hyphen stands first or last, or behind `\`. A `]` stands first in `re2`, `pcre` and `rust`, else behind `\`.
+- **Groups** are numbered from 1 by their opening parenthesis. In `oniguruma`, one without a name captures only where none has a name. A name is ASCII letters, digits and, but for `java`, `_`, and no digit first; no two groups share one. For a `regex` test, for a tokenizer, and wherever nothing asks what a group holds, `(…)` and `(?<name>…)` are read as `(?:…)`, unless the pattern refers back to a group.
+
+These patterns are not read either, because engines, their versions or their documentation disagree on them, or give a group a value that no rule explains:
+
+- a repetition of a repetition, of nothing, of a place or of a look; a group under `{0}`;
+- a count above 1 of something that can be empty; there, below, "repeated" means that two passes or more are allowed;
+- a `{` that starts no repetition, in `java` and `rust`, or before a digit, a comma or a space;
+- a look behind that has no fixed length in each of its alternatives; in `java`, one that has no greatest length;
+- a group in a negated look or in a look behind; in `java` also in any look, in `(?>…)`, in a possessive repetition, and in something repeated when it holds several groups or a group that a repetition holds already; in `java`, a possessive count from 2 up;
+- in something repeated that can be empty: in `re2` and `rust` a lazy repetition; in `oniguruma` a group; in `java` a group, when it is always empty;
+- in a class: `[.` and `[=`, and in `java`, `rust` and `oniguruma` any `[` that starts no `[:…:]` of the table; in the same three `&&` and `~~`; a hyphen between members; a range with a set at either end, or that ends in `[` or `-`; in `pcre`, `[:…:]` beside `\D`, `\W`, `\S`, `\H` or `\V`; in `oniguruma`, a character past U+007F without regard to letter case;
+- under `x`: U+0085, U+200E, U+200F, U+2028 and U+2029, and in `java` and `rust` also white space or `#` in a class; in `java`, a comment with U+000D, U+0085, U+2028 or U+2029 in it;
+- more than the first match in `oniguruma`: `all` of a `capture` that asks for one group, and a `replace` without `first`;
+- anything else that no row above names.
+
+**Characters.**
+
+| | `re2` | `pcre` | `java` | `rust` | `oniguruma` | `lucene` |
+|---|---|---|---|---|---|---|
+| `.` takes all but | U+000A | U+000A | U+000A, U+000D, U+0085, U+2028, U+2029 | U+000A | U+000A | nothing |
+| `\d` | `0-9` | `0-9` | `0-9` | `Nd` | `0-9` | `0-9` |
+| `\w` | `0-9A-Za-z_` | the same | the same | a word character | `0-9A-Za-z_` | the same |
+| `\s` | U+0009, U+000A, U+000C, U+000D, U+0020 | the same and U+000B | as `pcre` | [white space](#predicates) | as `pcre` | U+0009, U+000A, U+000D, U+0020 |
+| `\b` is an edge of | `\w` | `\w` | `\w`, and of the marks (`Mn`) behind a letter or a digit | `\w` | a word character that is no joiner | |
+
+- **A word character** has the property `Alphabetic`, a category that starts with `M`, or the category `Nd` or `Pc`, or is one of the joiners U+200C and U+200D.
+- `\h` is U+0009, U+0020, U+00A0, U+1680, U+180E, U+2000 to U+200A, U+202F, U+205F and U+3000; `\v` as a set is U+000A to U+000D, U+0085, U+2028 and U+2029. `[:…:]` are POSIX's classes in ASCII, and `[:word:]` is `0-9A-Za-z_`.
+- **Letter case.** A character of the text is in a class or equals a character when one that is the same under `case` is: `ascii` takes A–Z and a–z for one another, `simple` characters with one simple folding. The `^` of a class is applied last: `[^a-c]` does not take `B`. Sets are as they are, with three exceptions. `[:…:]` is folded in `re2` and `rust`, and in `pcre` `[:upper:]` and `[:lower:]` are `[:alpha:]`. In `re2`, `\w` under `simple` holds U+017F and U+212A. In `lucene`, `ascii` leaves a range as it is written, so `[a-c]` does not take `B` and `[abc]` does. A reference `\1` compares under the `case` that holds where it stands.
+
+**Places.** `\A` is the start of the text and `\z` its end. A line end is U+000A; in `java` also U+000D, U+0085, U+2028, U+2029, and U+000D U+000A together, between which there is no place.
+
+| | `re2`, `rust` | `pcre` | `java` | `oniguruma` |
+|---|---|---|---|---|
+| `^` | the start | the start | the start | as under `m` |
+| `$` | the end | the end, or before a line end that ends the text | as `pcre` | as under `m` |
+| `^` under `m` | the start, or behind a line end | the start, or behind a line end that does not end the text | as `pcre`, but never the end of the text, even of an empty one | as `pcre` |
+| `$` under `m` | the end, or before a line end | as `re2` | as `re2` | before a line end, or the end when no line end stands before it |
+| `\Z` | | as `$` without `m` | as `$` without `m` | the end, or before a line end that ends the text |
+
+**Matching.** A pattern leads from a **state** (a place in the text, and what each group holds) to its **outcomes**: a list of states, the preferred first.
+
+- A character or a set leads behind the next character when it takes it, and else nowhere. A place leads to the same state, where it is one. A reference leads behind the text its group holds, when that stands here, and nowhere when the group holds nothing.
+- A row of A and B: for each outcome of A in order, the outcomes of B from there. Alternatives: the outcomes of the first, then of the second, and so on. A group: the outcomes of what is in it, where the group now holds what lies between.
+- A repetition that still needs a pass takes one. One that may stop or go on prefers to go on when greedy, and to stop when lazy. Behind a pass that took no character it stops, however many passes it still needs. In `re2` and `rust` such a pass leads nowhere, unless it is the first.
+- `(?>…)` and a possessive repetition keep their first outcome only.
+- `(?=…)` leads to the same place when what is in it has an outcome, with the groups of the first. `(?<=…)` does when what is in it leads here from some earlier place or this one. The negated ones do when there is no such outcome.
+
+A pattern matches **from** a place when it has an outcome there, with no group holding anything at first, and the match ends at the first outcome. **The first match** is that from the earliest place. With `"span": "whole"` the match is the first outcome from the start of the text that ends at its end, whichever outcomes come before it: `a|ab` matches the whole of `ab`.
+
+**The next match** is looked for from the end of the last one. Where the last was empty:
+
+- in `java`, from one character further;
+- in `pcre`, first at the same place, for the first outcome there that takes a character; then from one character further;
+- in `re2` and `rust`, from one character further. There, a match that is empty and stands right behind the last one does not count, and the search goes on one character further.
+
+So `a*` has four matches in `baac` in `java` and `pcre`: an empty one before `b`, `aa`, an empty one before `c` and an empty one at the end. In `re2` and `rust` the one before `c` does not count.
+
+`capture` with `all`, `replace` without `first` and a tokenizer take every match. For a group that holds nothing, or that the pattern does not have, `replace` puts an empty text, `capture` gives what it gives without a match, and with `all` it leaves that match out.
+
+##### Lucene's syntax
+
+Lucene's `RegExp`, with all of its optional operators, as Elasticsearch and OpenSearch read `regexp`. From the loosest: `|`; `&`, for a text that both sides match; rows; `?`, `*`, `+`, `{n}`, `{n,}`, `{n,m}`, any number of them; `~`, for a text that the one item behind it does not match. An item is `.` (any character), `@` (any text), `#` (nothing, not even an empty text), `"…"` (the text as it is written), `(…)`, `()` (an empty text), a class, `\d`, `\w`, `\s` and their negations, `<n-m>`, or a character, which `\` may stand before unless it is a letter or a digit. `<n-m>` is a number in decimal digits from the lesser of the two to the greater, and written as wide as they are when both are as wide. `^` and `$` are characters. There are no groups to capture, no places and no preference, and `span` is `whole` where the engine matches a whole term.
+
+Not read: an automaton by name (`<name>`); a repetition of something that holds `&`, `~` or `#`; a negated escape in a class with `^`; a range from U+0000.
+
+##### What differs still
+
+Two things are read otherwise than one engine has them, and a lowering MUST make a box where they can matter:
+
+- `oniguruma` without regard to letter case also takes `ß` for `ss`, and other characters for two or three. Here one character is always compared with one.
+- `lucene` 10 folds a few letters beyond ASCII with its flag for letter case, such as `ſ` to `s`. Here `ascii` is A–Z.
 
 ### Plans
 
@@ -335,12 +444,12 @@ A function gives `missing` when an argument is `missing`, and a function of one 
 
 | Function | Options | Value |
 |---|---|---|
-| `lower`, `upper` | `case`: `ascii`, `simple`, `full` | |
+| `lower`, `upper` | `case`: `ascii`, `simple`, `full` | `simple`: each character by its simple mapping in `UnicodeData.txt`. `full`: the standard's `toLowercase` and `toUppercase`, with the mappings of `SpecialCasing.txt` that belong to no language. Its one condition, `Final_Sigma`, is read as it is written: a character that is both cased and case-ignorable counts as cased. `lower` is not the folding of a test: it keeps `ſ`, which folds to `s` |
 | `length`, `substring` (text, start, count) | `unit`: `byte`, `utf16`, `char`; start from 0 | `substring` cuts at the ends |
 | `concat` | `missing`: `"spread"` (default), or the text a missing argument prints | |
-| `trim` | `chars`; `side`: `both`, `start`, `end` | |
-| `replace` (text, what, new) | `dialect` and `flags` when `what` is a regex; `case`; `first`: true for one | with a `dialect`, `$1` and `${name}` in `new` are groups and `$$` is a dollar sign, whatever the vendor writes |
-| `capture` (text) | `pattern`, `dialect`, `flags`, `case`; `group`: a number or name, or `"named"` for a map of all named groups; `no_match`: `missing` (default), `empty`; `all`: true for a list of every match, at most `max` **L** | no match is `missing`, or with `empty` an empty text, for `all` an empty list |
+| `trim` | `chars`; `side`: `both`, `start`, `end` | without the characters of `chars` at its ends, or without [white space](#predicates) |
+| `replace` (text, what, new) | `dialect` and `flags` when `what` is a [pattern](#regular-expressions); `case`; `first`: true for one | with a `dialect`, `$1` and `${name}` in `new` are groups and `$$` is a dollar sign, whatever the vendor writes |
+| `capture` (text) | a [`pattern`](#regular-expressions), `dialect`, `flags`, `case`; `group`: a number or name, or `"named"` for a map of all named groups; `no_match`: `missing` (default), `empty`; `all`: true for a list of every match, at most `max` **L** | no match is `missing`, or with `empty` an empty text, for `all` an empty list |
 | `split`, `join` (list, separator), `reverse` | | `reverse` turns the characters round |
 | `truncate` | `max` **L**; `unit`; `past`: `cut`, `missing` | the text an engine reads when it stops at a length |
 | `cast` | `to`: a type; `on_fail`: `missing` (default), `error`; `unit`; `fraction`: `cut` (default), `floor`, `round`, `missing` | `error` fails the run. `unit` is REQUIRED between a number and a time or duration: how much one is. `fraction` says what an `int` does with one. A text is a number when it is an optional sign, digits with an optional point, and an optional exponent, and nothing else: no white space around it. One of digits alone that does not fit an `int` is a `real`. A `real` becomes a time through its shortest decimal form, times `unit`, to the nearest nanosecond |
@@ -352,9 +461,9 @@ A function gives `missing` when an argument is `missing`, and a function of one 
 | `least`, `greatest` | | of the arguments that are not `missing` |
 | `coalesce` | `empty`: true when `""` is skipped too | the first value that is not `missing` |
 | `bin` (value) | `width` **L**; `origin`: a term of the same type; 0 or the epoch by default | the greatest `origin + k·width` that is at most the value |
-| `date_diff` (from, to) | `unit`: `second`, `minute`, `hour`, `day`, `week`, `month`, `year`; `count`: `elapsed`, `boundaries`; `zone` | an `int`: whole units passed, or unit boundaries crossed |
+| `date_diff` (from, to) | `unit`: `second`, `minute`, `hour`, `day`, `week`, `month`, `year`; `count`: `elapsed`, `boundaries`; `zone` | an `int`: whole units passed, or unit boundaries crossed. `boundaries` subtracts the units that the zone's clocks show, so an hour that they skip counts and one that they show twice does not, and clocks put back can make it negative |
 | `date_part` | `part`: `year`, `month`, `day`, `hour`, `minute`, `second`, `weekday` (1 is Monday), `yearday`; `zone` | |
-| `format_time`, `parse_time` | `format` in strftime's letters, with `%3f`, `%6f` and `%9f` for the fraction; `zone`; `on_fail` | |
+| `format_time`, `parse_time` | `format`, in the letters of [dates in a format](#dates-in-a-format); `zone`; `on_fail` of `parse_time` | `parse_time` takes a text |
 | `format_number` | `base`: 2, 8, 10, 16; `width`: padded with zeros; `decimals`; `separator` of thousands; `case`; `negative`: `sign`, `complement_32`, `complement_64` | |
 | `parse_json`, `to_json` | `on_fail` | |
 | `get` (map or list, key) | | `missing` when there is none. A number is a list's index, from 0, negative from the end; a text on a list gives that key of each element |
@@ -362,8 +471,49 @@ A function gives `missing` when an argument is `missing`, and a function of one 
 | `type_of` | | the name of the value's [type](#values) |
 | `index_of` (list or text, value), `slice` (list, start, count) | | from 0; `missing` when the value is not there. A negative start counts from the end, and `slice` cuts at the ends |
 | `list_map`, `list_filter` (list) | `as`, and `do`: a term, or `where`: a predicate | |
-| `url_decode`, `base64_decode`, `hex_decode` | `on_fail`; `charset`; for `url_decode`, `plus`: `keep`, `space`, and `on_fail` may be `keep` | `plus` is REQUIRED: what a `+` becomes. `keep` gives a text with a broken escape back unchanged |
-| `hash` | `algorithm`: `md5`, `sha1`, `sha256`, `sha512` | of the text's UTF-8 bytes, in lower-case hexadecimal |
+| `url_decode`, `base64_decode`, `hex_decode` | `on_fail`; `charset`: `UTF-8` (default), `UTF-16LE`, `UTF-16BE`, `ISO-8859-1`; for `url_decode`, `plus`: `keep`, `space`, and `on_fail` may be `keep` | `plus` is REQUIRED: what a `+` becomes. `on_fail: keep` gives a text that fails back unchanged. What fails is in [coded texts](#coded-texts) |
+| `hash` | `algorithm`: `md5`, `sha1`, `sha256`, `sha512` | of the text's UTF-8 bytes, in lower-case hexadecimal: [RFC 1321](https://www.rfc-editor.org/rfc/rfc1321) for `md5`, [FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final) for the others |
+
+#### Dates in a format
+
+A `format` is made of these letters. Every other character stands for itself, white space and letter case included. A module whose format has another letter after a `%`, or ends in a single `%`, is refused, and so is a `parse_time` with a letter that only `format_time` takes. A lowering puts a vendor's other letters in a `box`, or builds them from other functions.
+
+| Letters | What `format_time` writes | `parse_time` |
+|---|---|---|
+| `%Y`, `%y` | the year in four digits; its last two | yes. `%y` is 1969 to 2068, as in POSIX |
+| `%m`, `%d`, `%H`, `%M`, `%S` | month, day, hour, minute, second, in two digits | yes |
+| `%I`, `%p` | the hour from 01 to 12; `AM` or `PM` | yes |
+| `%-m`, `%-d`, `%-H`, `%-I` | the same without a zero before it | yes: one digit, or two where two stand there |
+| `%b`, `%B` | the month in English: `Jan`, `January` | yes |
+| `%3f`, `%6f`, `%9f` | the fraction of the second in so many digits, the rest cut off | yes |
+| `%z` | the offset from UTC, `+hhmm` or `-hhmm`; its seconds are cut off | yes, and `zone` then says nothing |
+| `%F`, `%T`, `%R` | `%Y-%m-%d`, `%H:%M:%S`, `%H:%M` | yes |
+| `%%` | `%` | yes |
+| `%D` | `%m/%d/%y` | no |
+| `%e` | the day in two characters, a space before a single digit | no |
+| `%a`, `%A` | the day of the week in English: `Mon`, `Monday` | no |
+| `%j` | the day of the year in three digits, from 001 | no |
+| `%u`, `%w` | the day of the week: 1 to 7 from Monday; 0 to 6 from Sunday | no |
+| `%U`, `%W` | the week of the year in two digits, from the first Sunday or the first Monday; the days before it are in week 00 | no |
+
+`parse_time` reads a text the way `format_time` writes one, from its first character to its last: each number has its full width in the digits 0 to 9, and each name is written as in the table. It does not go back: `%-d` takes a second digit wherever there is one. It fails
+
+- where the text has something else, or more, or less;
+- where a part has no such value: month 13, day 31 of a month with 30, second 60, hour 0 for `%I`, an offset of 24 hours or 60 minutes;
+- where two parts disagree: a letter that stands twice with two values, `%y` beside another `%Y`, `%I` or `%p` beside another `%H`;
+- where the time does not fit 64 bits of nanoseconds.
+
+A part that the format does not have is that of 1970-01-01T00:00:00, `%I` without `%p` is before noon, and `%p` without an hour is midnight or noon. A lowering MUST NOT rest on this where its vendor fills in something else, such as this year.
+
+A language that reads more loosely (one digit for two, any letter case, white space left out) reads texts that `parse_time` does not. Its lowering writes the looser letters (`%-d`), or says that the rest is open.
+
+#### Coded texts
+
+- **`base64_decode`** reads [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 4: its 64 characters, in groups of four, the last one filled with `=`. The bits that the last character has beyond the last byte are ignored. Missing `=`, white space, a line break, and the `-` and `_` of the URL alphabet fail. A language that takes them removes or replaces them first.
+- **`hex_decode`** reads two hexadecimal digits for each byte, in either letter case, and nothing between them.
+- **`url_decode`** reads `%` and two hexadecimal digits, in either letter case, as one byte ([RFC 3986](https://www.rfc-editor.org/rfc/rfc3986) section 2.1), and every other character as its own bytes in UTF-8. A `%` without two such digits after it fails.
+
+The bytes are then read in `charset`. No bytes are dropped or replaced: what is no text in the charset fails. That is an ill-formed sequence in `UTF-8` ([RFC 3629](https://www.rfc-editor.org/rfc/rfc3629)), and an odd number of bytes or a surrogate without its other half in `UTF-16LE` and `UTF-16BE`. In `ISO-8859-1` each byte is the character with its number, so nothing fails. A byte order mark is a character like any other. A charset with another name is refused: a lowering puts it in a `box`.
 
 ### The alert level
 
@@ -450,7 +600,7 @@ Lowering takes the query's text, its language's profile, and a **context**: the 
 
 **Exclusions.** The context also holds the [exclusions](exclusions.md) that apply, for one tenant and date. The module is that of the rule as deployed: the filter stands where the platform puts it, below the rule's groups and sequences or above `main`'s last node, on a missing event's step (`forbid`, `until`) as on any other. Such a filter has `"from": "rule"`. It, and the part of its predicate that one entry gives, name the entry in `via` (`{"name": "exclusion::build-agents", "definition": "rule"}`, or `"workspace"` for an entry of a file), and have no `at`, since the query's text does not hold them. The canonical form leaves `via` out, so an entry means what the same filter in the query would. Lowered with no entries, the module is the rule before exclusions, and a tool compares the two.
 
-Macros, functions, saved searches and parsers are expanded first, and the expansion is kept in `via`. A text in another language (`KQL("…")`, a regex, a Grok pattern) is read by that language's rules. A name with no definition is a box, `why: unresolved`. Only when the rule lacks a part its type needs is `main` itself such a box, over the source.
+Macros, functions, saved searches and parsers are expanded first, and the expansion is kept in `via`. A text in another language (`KQL("…")`, a regex, a Grok pattern) is read by that language's rules. A pattern that [is not read](#regular-expressions) is a box, `why: unsupported`. A name with no definition is a box, `why: unresolved`. Only when the rule lacks a part its type needs is `main` itself such a box, over the source.
 
 Six rules settle what a query's text leaves to the reader:
 
@@ -556,7 +706,7 @@ pub open spec fn json_text(j: Json) -> Text;
 ```
 
 - A `Module` holds what has a meaning: no `at`, `via`, `written` or `reason`, and no key left out. So two modules with one canonical form are one `Module`, and that the canonical form keeps the meaning is a theorem about `module_of`.
-- A function whose kernel nobody has defined yet (a regex dialect, a time zone, a hash) is a named function without a definition. `evaluate` MUST refuse it by name, so no answer rests on one.
+- A function whose kernel nobody has defined yet (a root or a logarithm) is a named function without a definition. `evaluate` MUST refuse it by name, so no answer rests on one.
 - An `Env` is total: it answers every reference table, box, open value and pick, so `meaning` always has a value. What an environment file leaves out is a `PartialEnv`, and a claim made with one MUST hold for every `Env` that `admits` allows and that `extends` it.
 - Each `spec` function MUST quote the sentences of this spec that it writes down. Where the two differ, this text wins, and the function has a bug.
 - The arithmetic of `real` is IEEE 754's: a sum, a difference, a product or a quotient is computed exactly and rounded once to the nearest double, half to even, and one beyond the greatest double is `missing`. So is the total of an aggregate, which therefore does not depend on the order of its rows. An `int` among `real`s counts with its exact value. The functions no fraction gives (`sqrt`, `log`, `sin` and so on) are named functions without a definition, and no theorem depends on what they give.
@@ -583,7 +733,7 @@ Each row is a theorem that a function of `opentide-mir` MUST carry as its contra
 | M6 | `lineage`, `decides`, `reads` | Give what the definitions of the same name give. And the definitions are right, for every admitted `Env`: two traces that agree on `reads(m)` have the same `meaning`; leaving out the events that `reads(m)` does not speak of leaves it the same; and two that agree on `decides(m)` and on the lineage of a column have the same alerts with the same values in that column, whatever the others hold |
 | M7 | `position` | Gives every position, or says that there are too many. And the definition is right: where a filter's position is empty and its predicate is true of no row, `main` has no rows |
 | M8 | `missing_in_place` | Says that a row stays, or goes, only if it does for every outcome of the other tests; and says "depends" only if two outcomes differ |
-| M9 | `evaluate` | An answer it gives is the `meaning` for every admitted `Env` that extends the one given. Otherwise it names what it lacks: the open value, box, reference, function, budget or depth. With all of them given it answers |
+| M9 | `evaluate` | An answer it gives is the `meaning` for every admitted `Env` that extends the one given. Otherwise it names what it lacks: the open value, box, reference, function, pattern, budget or depth. With all of them given it answers |
 | M10 | each lowering | Any text that parses gives a `well_formed` module whose spans lie inside the text, with every `and`, `or` and `not` as written, and a box for each part it does not lower |
 | M11 | each lowering | The module's `meaning` is what the language's own semantics gives the query, under [RFC 0040](../rfcs/0040-query-contracts.md#16-implementation) |
 
@@ -615,7 +765,7 @@ proof fn position_is_strict(m: Module, at: At, e: Env, run: Run)
 2. **No escape.** No `assume`, `admit`, `external_body`, `external` or `assume_specification`, and no `unsafe`. Its dependencies are Verus's library, crates that meet these same rules, and the modules that hold what is trusted ([below](#what-is-trusted)).
 3. **Always an answer.** Every function ends and none panics, overflows or exhausts the stack, for any input. An evaluation takes a budget of steps, which a caller MAY set and which has a default, and says when it is spent; what it makes counts as steps too, so a small module can't fill the memory. What an evaluation makes, copies and compares counts by its size, and the memory it holds at one time has a limit too, which is the budget's: past either, the budget is spent. Plans, terms and tests that nest deeper than the stack holds, through a `ref` too, are refused by name, and so is a list or a map that does: a `scan` can put a list inside another for each event. Neither limit changes a result: there is the `meaning`, or there is none.
 4. **One answer.** The same input gives the same output, byte for byte.
-5. **From the first commit.** Code whose proof is not done does not merge. A function of this spec whose proved kernel does not exist yet (a regex dialect, a time zone, a hash) is refused by `evaluate` by name, and MUST NOT be answered by unproved code.
+5. **From the first commit.** Code whose proof is not done does not merge. A function of this spec whose proved kernel does not exist yet (a root or a logarithm) is refused by `evaluate` by name, and MUST NOT be answered by unproved code.
 
 CI MUST check rules 1 and 2 on every change, and MUST check on a schedule that a changed operator in proved code makes a proof or a test fail.
 
@@ -625,6 +775,8 @@ A proof is worth what it stands on. This list is complete, and a verified implem
 
 - **the tools:** Verus, the solver it runs, the Rust compiler, and Verus's specifications of the standard library. A function of the standard library that Verus does not specify (`char::from_u32`) MAY be given one that says what its documentation says, in one module outside the crate;
 - **real numbers:** that the standard library reads and prints doubles as IEEE 754 says. Adding, multiplying, dividing and comparing them is proved with whole numbers. The calls are in one module, outside the crate;
+- **Unicode's tables:** that they are the files of the Unicode Character Database. They are data, in one crate outside this one; what looks a character up in them is proved;
+- **the time zone database:** that the file embedded for a name is the one the IANA database publishes for it. It is handed out by one module outside the crate. Reading it is proved;
 - **the definition itself:** that `opentide-semantics` says what this text says. It is held by the sentences it quotes, by review, and by its tests: `evaluate` is proved equal to `meaning`, so running it on every fixture, and against `mir_reference.py` on generated modules, tests the definition. Where they differ this text decides, and the difference becomes a fixture;
 - **the vendors:** that a language's profile says what its engine does. That is measured, never proved.
 
@@ -735,3 +887,7 @@ Every fixture of [fixtures/mir/valid/](../fixtures/mir/valid/) is a module, a tr
 | 1.0 | 2026-12-25 | Errata, found by running the fixtures on opentide's proved evaluator: the engine picks which partition a [`session`](#plans) counts first, and which of several equal alerts of one run [`dedup` or `suppression`](#the-alert-level) lets through, and in which order [`any`, `list` and `set`](#aggregates) read values out of lists. A `set` keeps the first of equal values. The reference evaluator took the order of the trace whatever the engine was said to pick, and placed a repeated value of a `set` where it stood last. |
 | 1.0 | 2026-12-25 | Errata: the text said how the parts of [the alert level](#the-alert-level) act in a run and left open what one run leaves for the next. [From run to run](#the-alert-level) now says it: an alert counts as an earlier one, and opens one for `open_for`, only once it is raised; what the one more alert past a `cap` holds was raised; an alert of several rows is known by one of them, the engine's pick. A trace may name several `runs`, the reference evaluator keeps their history, and 17 fixtures run a rule more than once ([opentidehq/opentide#5064](https://github.com/opentidehq/opentide/issues/5064)). What a `guardrail` counts in a `stream` rule, how `cap` ranks an alert that waits, and that the order of a payload's values says nothing are now stated, and the reference evaluator applies `reruns` and the `delay` of a `stream`. [In full](#in-full) says what a budget counts, that depth has a limit too, of values as of plans, and that neither changes a result ([opentidehq/opentide#5065](https://github.com/opentidehq/opentide/issues/5065)). |
 | 1.0 | 2026-12-25 | Errata, where the text was silent: [the alert level](#the-alert-level) now says what each `unit` is, and which rows a `trigger` counts. An `event` is the rows that the same events stand behind, so an `expand` of one event is one alert, and its `trigger` counts all rows of the run, as with `row`. The reference evaluator made an alert of each row and counted one row for each; opentide's proved evaluator did neither. |
+| 1.0 | 2026-12-25 | Errata, where the text named a function of Unicode without saying which: [Unicode](#predicates) fixes the version, the letter case of a test, letters, digits, white space and `uax29`, and `lower` and `upper` say their mappings. The reference evaluator took U+001C to U+001F for white space and `½` for a digit, and lowered `ſ` to `s` ([opentidehq/opentide#5234](https://github.com/opentidehq/opentide/issues/5234)). |
+| 1.0 | 2026-12-25 | Errata, where the text was silent, found while defining the functions that the proved evaluator refused ([opentidehq/opentide#5234](https://github.com/opentidehq/opentide/issues/5234)): the letters of a date's [format](#dates-in-a-format) are a closed list, and `parse_time` reads what `format_time` writes, at full width (`%-d` takes one digit too); [coded texts](#coded-texts) says what fails, and `charset` is one of four; a [time zone](#traces-rows-and-environments) says which time a clock time is that is shown twice or skipped. The schema refuses another letter or charset. The reference evaluator read dates more loosely, let white space stand between hexadecimal digits, and began a date without a year in 1900. |
+| 1.0 | 2026-12-25 | Erratum, where the text was silent: the `boundaries` of [`date_diff`](#functions) are those that the zone's clocks show ([opentidehq/opentide#5234](https://github.com/opentidehq/opentide/issues/5234)). The reference evaluator did this already. |
+| 1.0 | 2026-12-25 | Errata, where the text named six dialects and defined none: [regular expressions](#regular-expressions) says which patterns are read, what each matches, and what the next match is, as measured on the six engines; what is not read is a box, and `evaluate` refuses it by name. An empty match of a module's tokenizer is no word. The reference evaluator used Python's `re` for every dialect ([opentidehq/opentide#5234](https://github.com/opentidehq/opentide/issues/5234)). |

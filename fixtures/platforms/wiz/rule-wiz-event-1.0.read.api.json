@@ -3,7 +3,7 @@
   "path": "/graphql",
   "body": {
     "operationName": "CloudEventRule",
-    "query": "query CloudEventRule($id: ID!) {\n  cloudEventRule(id: $id) {\n    id\n    name\n    description\n    severity\n    enabled\n    builtin\n    deletedAt\n    generateIssues\n    generateFindings\n    cloudProviders\n    targetEventNames\n    filters\n    tags {\n      key\n      value\n    }\n    project {\n      id\n    }\n    params {\n      ... on WorkloadRuntimeRuleParams {\n        workloadRuntimeRuleEngineParams {\n          operatingSystem\n          actorConditions\n          eventConditions\n        }\n      }\n    }\n  }\n}",
+    "query": "query CloudEventRule($id: ID!) {\n  cloudEventRule(id: $id) {\n    id\n    name\n    description\n    severity\n    cloudProviders\n    targetEventNames\n    opaMatcher\n    generateFindings\n    generateIssues\n    createdAt\n    updatedAt\n    deletedAt\n    builtin\n    enabled\n    version\n    project {\n      id\n    }\n    builtInId\n    sourceType\n    filters\n    params {\n      ... on CloudEventRuleParams {\n        targetEventNames\n        cloudProviders\n        opaMatcher\n        filters\n      }\n      ... on WorkloadRuntimeRuleParams {\n        workloadRuntimeRuleEngineParams {\n          actorConditions\n          eventConditions\n        }\n      }\n    }\n  }\n}",
     "variables": {
       "id": "5f2a9c1e-7b3d-4e8a-9c61-0d4b2e7f8a13"
     }

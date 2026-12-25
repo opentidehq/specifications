@@ -112,6 +112,11 @@ WARNINGS = {
 }
 
 
+def upper_ascii(word: str) -> str:
+    """`word` in upper case, its ASCII letters alone: `\u0131n` is no `IN`, nor `\u017felect` a `SELECT`."""
+    return word.upper() if word.isascii() else word
+
+
 @dataclass
 class Diagnostic:
     code: str
@@ -154,23 +159,38 @@ class ParseError(Exception):
         self.pos = pos
 
 
+# Unicode's White_Space: `str.isspace` and `\s` also take U+001C to U+001F.
+BLANKS = "\t\n\v\f\r \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000"
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
 # A field name may hold `-` (Exabeam tokenizes `first-name` as one token; its content uses `c-uri`).
 FIELD = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*(?:\.[A-Za-z_][A-Za-z0-9_-]*)*")
-HYPHEN_WORD = re.compile(r"(?i)(group|order)-by\b")
-NUMBER = re.compile(r"[+-]?\d+(?:\.\d+)?\Z")
+# What may not follow a keyword: a letter, digit, `_`, `.`, or `-` there makes it part of a field name (`from-host`).
+WORD_END = r"(?![\w.-])"
+HYPHEN_WORD = re.compile(r"(?ai:(group|order)-by)" + WORD_END)
+IN_WORD = re.compile(r"(?ai:in)" + WORD_END)
+# The name after `AS` or `FROM`: it has no `.` and no `-`.
+NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*" + WORD_END)
+NUMBER = re.compile(r"[+-]?[0-9]+(?:\.[0-9]+)?\Z")
+POSITIVE = re.compile(r"[0-9]+")
 DATETIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})?\Z")
 # A bare value runs to whitespace or a delimiter. `:` is allowed so a datetime range bound lexes whole.
-BARE = re.compile(r"[^\s()\[\]{},\"'|=<>!]+")
+BARE = re.compile(rf"[^{BLANKS}()\[\]{{}},\"'|=<>!]+")
+BOUND = re.compile(rf"[^{BLANKS}\]}}]+")
+CIDR = re.compile(rf"[{BLANKS}]*([0-9A-Fa-f:.]+)/([0-9]{{1,3}})[{BLANKS}]*\]")
+# `TO` between two bounds: a `-` after it opens a negative number.
+RANGE_TO = re.compile(r"(?ai:to)(?![\w.])")
 FREE_TEXT_OK = re.compile(r"[A-Za-z0-9_*?]+\Z")
 # Filter operators are never a bare word: a term where one stands is a missing operand.
 OPERATOR_WORDS = {"AND", "OR", "NOT", "TO", "IN"}
-EPOCH_MS = re.compile(r"\d{10,}\Z")
+# The operators that name no field either.
+BOOLEANS = {"AND", "OR", "NOT"}
+EPOCH_MS = re.compile(r"[0-9]{10,}\Z")
 RE2_MAX_REPEAT = 1000
 RE2_MAX_DEPTH = 1000
 POSIX_CLASSES = {"alnum", "alpha", "ascii", "blank", "cntrl", "digit", "graph", "lower", "print", "punct", "space", "upper", "word", "xdigit"}
 # `AS name` closing a statement: before the end, a pipe, GROUP-BY, ORDER-BY, or LIMIT.
-STATEMENT_ALIAS = re.compile(r"(?i)as\s+[A-Za-z_][A-Za-z0-9_]*\s*(?:\||\Z|(?:group|order)-by\b|limit\b)")
+STATEMENT_ALIAS = re.compile(rf"(?ai:as)[{BLANKS}]+[A-Za-z_][A-Za-z0-9_]*(?![A-Za-z0-9_])[{BLANKS}]*(?:\||\Z|(?ai:(?:group|order)-by|limit)" + WORD_END + ")")
+TRAILING_LIMIT = re.compile(rf"(?ai:limit)[{BLANKS}]+[0-9]+[{BLANKS}]*\Z")
 RE2_FLAGS = set("imsU")
 
 
@@ -442,7 +462,7 @@ class Parser:
         self.result.tokens.append(Token(start, end, capture))
 
     def ws(self) -> None:
-        while self.pos < len(self.text) and self.text[self.pos].isspace():
+        while self.pos < len(self.text) and self.text[self.pos] in BLANKS:
             self.pos += 1
 
     def peek(self, n: int = 1) -> str:
@@ -462,20 +482,20 @@ class Parser:
         return m.group(0), m.start(), m.end()
 
     def column_at(self) -> tuple[str, int, int] | None:
-        """A field name at the cursor, `-` included (`c-uri`); GROUP-BY and ORDER-BY stay keywords."""
+        """A field name at the cursor, `-` included (`c-uri`); GROUP-BY and ORDER-BY stay keywords, and AND, OR, and NOT operators."""
         self.ws()
         if HYPHEN_WORD.match(self.text, self.pos):
             return None
         m = FIELD.match(self.text, self.pos)
-        if not m:
+        if not m or upper_ascii(m.group(0)) in BOOLEANS:
             return None
         return m.group(0), m.start(), m.end()
 
     def keyword_at(self, *words: str) -> tuple[str, int, int] | None:
         w = self.word_at()
-        if w and w[0].upper() in words:
+        if w and upper_ascii(w[0]) in words:
             nxt = self.text[w[2] : w[2] + 1]
-            if nxt == "" or not (nxt.isalnum() or nxt in "_."):
+            if nxt == "" or not (nxt.isalnum() or nxt in "_.-"):
                 return w
         return None
 
@@ -503,7 +523,7 @@ class Parser:
         quote = self.text[self.pos]
         start = self.pos
         i = self.pos + 1
-        while i < len(self.text):
+        while i < len(self.text) and not self.text.startswith(("\0", "\\\0"), i):
             if self.text[i] == "\\":
                 i += 2
                 continue
@@ -521,8 +541,8 @@ class Parser:
                 if self.profile == "search":
                     return self.result  # an empty search queries every log
                 raise ParseError("a sequence query cannot be empty", 0)
-            if self.text.lstrip().startswith("/"):
-                start = len(self.text) - len(self.text.lstrip())
+            if self.text.lstrip(BLANKS).startswith("/"):
+                start = len(self.text) - len(self.text.lstrip(BLANKS))
                 self.diag("exabeam_leading_slash", "a query cannot start with `/`", start, start + 1)
                 return self.result
             if self.looks_advanced():
@@ -562,8 +582,10 @@ class Parser:
             ch = text[i]
             if ch in "\"'":
                 j = i + 1
-                while j < len(text) and text[j] != ch:
+                while j < len(text) and text[j] != ch and not text.startswith(("\0", "\\\0"), j):
                     j += 2 if text[j] == "\\" else 1
+                if j >= len(text) or text[j] != ch:
+                    return False  # an unterminated string: nothing after it is read
                 i = j + 1
                 continue
             if ch in "([{":
@@ -575,7 +597,7 @@ class Parser:
             elif depth == 0 and (i == 0 or not (text[i - 1].isalnum() or text[i - 1] in "_.-")):
                 m = (
                     HYPHEN_WORD.match(text, i)
-                    or re.match(r"(?i)limit\s+\d+\s*\Z", text[i:])
+                    or TRAILING_LIMIT.match(text, i)
                     or (i > 0 and STATEMENT_ALIAS.match(text, i))
                 )
                 if m:
@@ -667,9 +689,9 @@ class Parser:
                     self.pos,
                 )
             return node
-        return self.term()
+        return self.term(stop)
 
-    def term(self) -> Node:
+    def term(self, stop: tuple[str, ...]) -> Node:
         self.ws()
         start = self.pos
         if self.at_end():
@@ -679,36 +701,32 @@ class Parser:
             body, s, e = self.string()
             self.check_phrase(body, s, e, free_text=True)
             return Node("text", [], s, e)
-        if ch == "*" and (self.pos + 1 >= len(self.text) or self.text[self.pos + 1].isspace() or self.text[self.pos + 1] == ")"):
+        if ch == "*" and not BARE.match(self.text, self.pos + 1):
             self.diag("exabeam_bare_wildcard", "`*` alone is not a query", self.pos, self.pos + 1)
             self.tok(self.pos, self.pos + 1, "error")
             self.pos += 1
             return Node("term", [], start, self.pos)
+        if (op := self.keyword_at(*BOOLEANS)) is not None:
+            raise ParseError(f"{op[0]!r} is an operator, not a term: an operand is missing", op[1])
         fm = FIELD.match(self.text, self.pos)
-        if fm and "-" in fm.group(0):
-            after = self.text[fm.end() :].lstrip()
+        if fm:
+            name, ns, ne = fm.group(0), fm.start(), fm.end()
+            after = self.text[ne:].lstrip(BLANKS)
+            if after.startswith("(") and "-" not in name:
+                return self.call(name, ns, ne, filter_position=True)
             if after[:2] in ("==", "!=", "<=", ">=") or after[:1] in (":", "=", "<", ">"):
-                return self.field_term(fm.group(0), fm.start(), fm.end())
-            if re.match(r"(?i)in\s*[\"']", after):
-                return self.context_term(fm.group(0), fm.start(), fm.end())
-        w = self.word_at()
-        if w:
-            name, ws_, we = w
-            after = self.text[we:]
-            stripped = after.lstrip()
-            if stripped.startswith("("):
-                return self.call(name, ws_, we, filter_position=True)
-            if stripped[:2] in ("==", "!=", "<=", ">=") or stripped[:1] in (":", "=", "<", ">"):
-                return self.field_term(name, ws_, we)
-            if re.match(r"(?i)in\b", stripped):
-                return self.context_term(name, ws_, we)
+                return self.field_term(name, ns, ne, stop)
+            if IN_WORD.match(after):
+                return self.context_term(name, ns, ne)
         # free text: a bare word
         m = BARE.match(self.text, self.pos)
         if not m:
             raise ParseError(f"unexpected {ch!r}", self.pos)
         word = m.group(0)
-        if word.upper() in OPERATOR_WORDS:
+        if upper_ascii(word) in OPERATOR_WORDS:
             raise ParseError(f"{word!r} is an operator, not a term: an operand is missing", m.start())
+        if upper_ascii(word) in stop:
+            raise ParseError(f"{word!r} starts a clause: an operand is missing before it", m.start())
         if not FREE_TEXT_OK.match(word):
             self.diag(
                 "exabeam_free_text_special",
@@ -720,7 +738,7 @@ class Parser:
         self.pos = m.end()
         return Node("text", [], start, self.pos)
 
-    def field_term(self, name: str, s: int, e: int) -> Node:
+    def field_term(self, name: str, s: int, e: int, stop: tuple[str, ...]) -> Node:
         self.tok(s, e, "property")
         self.pos = e
         self.ws()
@@ -730,7 +748,7 @@ class Parser:
             self.diag("exabeam_not_equal", "there is no `!=` in a filter: write NOT field:value", op_start, op_start + 2)
             self.tok(op_start, op_start + 2, "error")
             self.pos += 2
-            self.value(name, exact=False)
+            self.value(name, exact=False, stop=stop)
             return Node("term", [], s, self.pos)
         if two in ("==", "<=", ">="):
             op = two
@@ -752,7 +770,7 @@ class Parser:
         if op in ("<", ">", "<=", ">="):
             self.scalar(name, comparison=True)
         else:
-            self.value(name, exact=op == "==")
+            self.value(name, exact=op == "==", stop=stop)
         return Node("term", [], s, self.pos)
 
     def context_term(self, name: str, s: int, e: int) -> Node:
@@ -765,17 +783,17 @@ class Parser:
         _, ts, te = self.string()
         self.result.tokens[-1].capture = "type"
         end = te
-        if self.text[self.pos : self.pos + 1] == ".":
+        if self.peek() == ".":
             self.tok(self.pos, self.pos + 1, "punctuation.delimiter")
             self.pos += 1
-            if self.text[self.pos : self.pos + 1] not in ("\"", "'"):
+            if self.peek() not in ("\"", "'"):
                 raise ParseError("a context table column is a quoted name", self.pos)
             _, _cs, end = self.string()
             self.result.tokens[-1].capture = "type"
         self.context_tables.append((s, end))
         return Node("context", [], s, end)
 
-    def value(self, field_name: str, exact: bool) -> None:
+    def value(self, field_name: str, exact: bool, stop: tuple[str, ...]) -> None:
         self.ws()
         ch = self.text[self.pos : self.pos + 1]
         if ch in ("\"", "'"):
@@ -790,12 +808,16 @@ class Parser:
         if ch in ("[", "{"):
             self.range_value(field_name)
             return
-        w = self.word_at()
-        if w and self.text[w[2] :].lstrip().startswith("("):
+        w = self.column_at()
+        if w and "-" not in w[0] and self.text[w[2] :].lstrip(BLANKS).startswith("("):
             self.call(w[0], w[1], w[2], filter_position=False)
             return
+        m = BARE.match(self.text, self.pos)
+        if m and upper_ascii(m.group(0)) in stop:
+            raise ParseError(f"{m.group(0)!r} starts a clause: a value is missing before it", self.pos)
         if field_name.lower() in TIME_FIELDS:
-            m = BARE.match(self.text, self.pos)
+            if m:
+                self.check_bare(m)
             if m and m.group(0).lower() != "null":
                 self.diag("exabeam_time_exact", f"{field_name} takes a range, not an exact value", m.start(), m.end())
                 self.tok(m.start(), m.end(), "number" if NUMBER.match(m.group(0)) else "constant")
@@ -814,9 +836,18 @@ class Parser:
         if not m:
             raise ParseError("expected a value", self.pos)
         word = m.group(0)
+        self.check_bare(m)
         self.pos = m.end()
         capture = self.bare_capture(word, field_name, m.start(), m.end(), comparison)
         self.tok(m.start(), m.end(), capture)
+
+    def check_bare(self, m: re.Match[str]) -> None:
+        """Refuses a bare value that is an operator, or an `@` with no field."""
+        word = m.group(0)
+        if upper_ascii(word) in OPERATOR_WORDS:
+            raise ParseError(f"{word!r} is an operator, not a value: quote it to search for the word", m.start())
+        if word.startswith("@") and (not FIELD.fullmatch(word, 1) or upper_ascii(word[1:]) in BOOLEANS):
+            raise ParseError("`@` takes the name of a field", m.start())
 
     def bare_capture(self, word: str, field_name: str, s: int, e: int, comparison: bool) -> str:
         if word.startswith("@"):
@@ -864,12 +895,14 @@ class Parser:
         start = self.pos
         self.expect(open_ch)
         # CIDR: [a.b.c.d/nn]
-        m = re.compile(r"\s*([0-9A-Fa-f:.]+)/(\d{1,3})\s*\]").match(self.text, self.pos)
+        m = CIDR.match(self.text, self.pos)
         if open_ch == "[" and m:
             net = m.group(1) + "/" + m.group(2)
             self.tok(m.start(1), m.end(2), "constant")
             try:
                 parsed = ipaddress.ip_network(net, strict=False)
+                if parsed.version == 4 and len(m.group(2)) > 2:
+                    raise ValueError(net)
             except ValueError:
                 self.diag("exabeam_range", f"{net!r} is not a CIDR network", m.start(1), m.end(2))
             else:
@@ -879,8 +912,12 @@ class Parser:
             self.expect("]")
             return
         lo, lo_s, lo_e = self.bound()
-        if not self.take_keyword("TO"):
+        self.ws()
+        to = RANGE_TO.match(self.text, self.pos)
+        if not to:
             raise ParseError("a range is [low TO high]", self.pos)
+        self.tok(to.start(), to.end(), "keyword")
+        self.pos = to.end()
         hi, hi_s, hi_e = self.bound()
         self.ws()
         close = self.text[self.pos : self.pos + 1]
@@ -896,7 +933,7 @@ class Parser:
         if self.text[self.pos : self.pos + 1] in ("\"", "'"):
             body, s, e = self.string()
             return _unescape(body), s, e
-        m = re.compile(r"[^\s\]}]+").match(self.text, self.pos)
+        m = BOUND.match(self.text, self.pos)
         if not m:
             raise ParseError("expected a range bound", self.pos)
         word = m.group(0)
@@ -968,6 +1005,8 @@ class Parser:
                     self.diag("exabeam_function_arity", f"{name}() takes one double-quoted pattern", m.start(), m.end())
             if self.peek() == ",":
                 self.expect(",", "punctuation.delimiter")
+                if self.peek() == ")":
+                    raise ParseError("expected a function argument", self.pos)
         self.expect(")")
         if upper in FILTER_FUNCTIONS and len(args) != 1:
             self.diag("exabeam_function_arity", f"{name}() takes exactly one pattern", s, self.pos)
@@ -989,7 +1028,7 @@ class Parser:
                 e,
             )
             return
-        if re.search(r"(?<!\\)[*?]", inner) and re.search(r"(?<!\\)\s", body.strip()):
+        if re.search(r"(?<!\\)[*?]", inner) and re.search(rf"(?<!\\)[{BLANKS}]", body.strip(BLANKS)):
             self.diag("exabeam_wildcard_in_phrase", "wildcards do not work inside a quoted phrase", s, e)
 
     def check_tree(self, node: Node, under_or: bool) -> None:
@@ -1083,7 +1122,7 @@ class Parser:
                 self.name_list(order_by=True)
             elif word == "LIMIT":
                 self.ws()
-                m = re.compile(r"\d+").match(self.text, self.pos)
+                m = POSITIVE.match(self.text, self.pos)
                 if not m or int(m.group(0)) < 1:
                     raise ParseError("LIMIT takes a positive integer", self.pos)
                 self.tok(m.start(), m.end(), "number")
@@ -1115,13 +1154,15 @@ class Parser:
         self.tok(w[1], w[2], "property")
         self.pos = w[2]
         self.expect("[")
+        if self.keyword_at("FOREACH"):
+            raise ParseError("a FOREACH sub-query holds no FOREACH", self.pos)
         self.in_foreach += 1
         inner = self.statement()
         self.in_foreach -= 1
         self.expect("]")
         if self.take_keyword("LIMIT", clause=True):
             self.ws()
-            m = re.compile(r"\d+").match(self.text, self.pos)
+            m = POSITIVE.match(self.text, self.pos)
             if not m or int(m.group(0)) < 1:
                 raise ParseError("LIMIT takes a positive integer", self.pos)
             self.tok(m.start(), m.end(), "number")
@@ -1143,7 +1184,7 @@ class Parser:
                 if not w:
                     raise ParseError("expected a column", self.pos)
                 name, s, e = w
-                if self.text[e:].lstrip().startswith("("):
+                if self.text[e:].lstrip(BLANKS).startswith("("):
                     self.select_call(name, s, e)
                     items.append((name, True))
                 else:
@@ -1170,7 +1211,9 @@ class Parser:
             self.expect("(")
             args = 0
             pattern: tuple[str, int, int] | None = None
+            ordered = True
             while self.peek() != ")":
+                ordered = ordered and pattern is None  # the pattern is the last argument
                 if self.peek() in ("\"", "'"):
                     pattern = self.string()
                 else:
@@ -1180,10 +1223,13 @@ class Parser:
                     self.tok(w[1], w[2], "property")
                     self.pos = w[2]
                 args += 1
-                if self.peek() == ",":
-                    self.expect(",", "punctuation.delimiter")
+                if self.peek() != ",":
+                    break
+                self.expect(",", "punctuation.delimiter")
+                if self.peek() == ")":
+                    raise ParseError("expected a field or a pattern", self.pos)
             self.expect(")")
-            if args not in (1, 2) or pattern is None:
+            if args not in (1, 2) or pattern is None or not ordered:
                 self.diag("exabeam_function_arity", "RGX_EXTRACT([field,] \"pattern\")", s, self.pos)
             elif (why := _re2_check(_unescape(pattern[0]))) is not None:
                 self.diag("exabeam_regex", f"invalid RE2 pattern: {why}", pattern[1], pattern[2])
@@ -1215,10 +1261,11 @@ class Parser:
         self.expect(")")
 
     def alias(self, capture: str) -> None:
-        w = self.word_at()
-        if not w:
-            raise ParseError("expected a name", self.pos)
-        name, s, e = w
+        self.ws()
+        m = NAME.match(self.text, self.pos)
+        if not m:
+            raise ParseError("expected a name: letters, digits, and `_`", self.pos)
+        name, s, e = m.group(0), m.start(), m.end()
         if name.lower() in RESERVED:
             self.diag("exabeam_reserved_alias", f"{name!r} is a reserved word", s, e)
         self.tok(s, e, capture)

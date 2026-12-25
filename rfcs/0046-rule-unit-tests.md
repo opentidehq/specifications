@@ -744,3 +744,4 @@ one release. What `opentide test` does with it ships later.
 - Google: [event simulation](https://docs.cloud.google.com/chronicle/docs/secops/event-simulation), [legacyRunTestRule](https://docs.cloud.google.com/chronicle/docs/reference/rest/v1alpha/projects.locations.instances.legacy/legacyRunTestRule)
 - SentinelOne: [its public detection skills](https://github.com/Sentinel-One/ai-siem/tree/main/plugins/s1-secops-skills)
 - Panther: [tests with sample logs](https://docs.panther.com/detections/testing)
+- [Loghub](https://github.com/logpai/loghub): its OpenSSH log showed why a sample is a row as the platform stores it, and which cases need a test ([specifications#442](https://github.com/opentidehq/specifications/issues/442)). Paper: Jieming Zhu, Shilin He, Pinjia He, Jinyang Liu, Michael R. Lyu, [Loghub: A Large Collection of System Log Datasets for AI-driven Log Analytics](https://arxiv.org/abs/2008.06448), ISSRE 2023

@@ -5,6 +5,7 @@ why = "The rule drops results whose count is too high. The attacker sends more e
 how = "Follow a tested column back to a count, a list or a set. Report a condition that needs it to stay below or at a number. Not reported: an exact number, a count of the group's own key, a count of different hosts, times and durations."
 fix = "Count what costs the attacker something, such as different hosts, or drop the bound."
 ignore = "The rule looks for rare events and the bound is its idea."
+credit = "From the class Conjunction inversion (ADE4-02) of the [Adversarial Detection Engineering framework](https://github.com/Adversarial-Detection-Engineering/Adversarial-Detection-Engineering-Framework) by Nikolas Bielski and Daniel Koifman (MIT licence)."
 
 [[finds]]
 language = "esql"

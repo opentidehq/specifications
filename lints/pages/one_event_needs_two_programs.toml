@@ -5,6 +5,7 @@ why = "`tasklist | findstr lsass` starts two processes, and each event holds one
 how = "Collect the words every alert needs in one command line. Report when two of them are different known programs. Not reported when the process is a shell, or when one of the two takes a command as its argument, such as schtasks, wmic, sudo and powershell."
 fix = "Use a sequence of the two starts, or accept either name."
 ignore = "The rule reads a shell's own command line."
+credit = "From the classes Event fragmentation (ADE3-04) and Incorrect expression (ADE4-03) of the [Adversarial Detection Engineering framework](https://github.com/Adversarial-Detection-Engineering/Adversarial-Detection-Engineering-Framework) by Nikolas Bielski and Daniel Koifman (MIT licence)."
 
 [[finds]]
 language = "sigma"

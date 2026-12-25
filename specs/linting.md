@@ -1,6 +1,6 @@
 ---
 spec: linting
-version: "1.5"
+version: "1.6"
 schema_id: lint.policy::1.0
 status: normative
 supersedes: null
@@ -274,6 +274,7 @@ An `info` message asks one question. `assumes` lets a coding agent check the pre
 | `fix`, `ignore` | What to do, and when a finding is safe to allow |
 | `replaces` | A table of the codes this lint takes over, by language or platform, once that language lowers |
 | `sources` | Vendor documentation the lint rests on |
+| `credit` | Who the idea comes from, when it is not ours: the work with a link, its authors and its licence. Shown wherever the page is |
 | `[[finds]]`, `[[accepts]]` | At least one each: `language`, `text`, `note`. The implementation runs every example as a test |
 | `[[evidence]]` | `corpus`, `rules`, `hits`, `read`, `real` and a `note`: what was measured on public rules. A lookup or plain arithmetic says so in the `note` |
 
@@ -284,7 +285,7 @@ The documentation site has a section "Lint rules": a list that filters by group,
 - [configuration.md](configuration.md): where the file is read, and how layers merge
 - [validation.md](validation.md): errors, which `validate` reports and no setting lowers
 - [mir.md](mir.md): what most lints read
-- [evasion.md](evasion.md): the lints of the group `evasion`
+- [evasion.md](evasion.md): the lints of the group `evasion`, from the classes of the [Adversarial Detection Engineering framework](https://github.com/Adversarial-Detection-Engineering/Adversarial-Detection-Engineering-Framework) by Nikolas Bielski and Daniel Koifman
 - [visibility.md](visibility.md): declared tables and their delay
 - [backtest.md](backtest.md): the same `conditions`, merging and order of entries, read by the same code
 - [contracts.md](contracts.md): proofs, which settle some findings
@@ -321,3 +322,4 @@ The bundled `lint.toml` sets no level: the defaults are the catalogue's. A file 
 | 1.3 | 2026-12-25 | Draft. 90 lints: `value_covered` is gone. `test_always_true` leaves a lone wildcard alone, and `query_dead_branch` leaves out values in a list. |
 | 1.4 | 2026-12-25 | Draft. `alternative_missing` starts as `info`. A lint on the MIR is skipped for a query that does not lower. |
 | 1.5 | 2026-12-25 | Normative: [RFC 0048](../rfcs/0048-linting.md) is accepted. The pages of the [evasion](evasion.md) lints. |
+| 1.6 | 2026-12-25 | The page key `credit`, for a lint whose idea comes from other people's work. |
