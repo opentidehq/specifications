@@ -2,6 +2,12 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## language-s1ql 1.6
+
+- Errata of the grammar. A method follows a field with an accessor in a rule body too (`resources[*].name.len() > 40`), as it does in a hunt; opentide 1.5 refuses it there, and that SentinelOne takes it is unverified ([opentidehq/opentide#5101](https://github.com/opentidehq/opentide/issues/5101)). After a word operator a `(` always opens a list of literals: a number may be negative, `null` is none, and no arithmetic or comparison operator follows the list ([specs/languages/s1ql-1.0.md](specs/languages/s1ql-1.0.md#grammar)).
+- **Breaking** for a rule that opentide 1.5 misread: `tags[*].contains('x')` was a field and a string, and is `s1ql_unknown_function`, because `contains` is a method of arrays, which a rule body does not have. Write `tags[*] contains 'x'`.
+- **Breaking** for a rule that was wrong already: a second comparison operator is `s1ql_parse_error` wherever it stands, as the grammar said. opentide 1.5 accepted `x and a = 1 = 2` ([opentidehq/opentide#5073](https://github.com/opentidehq/opentide/issues/5073)). Remove the second operator, or put the comparison it belongs to in parentheses.
+
 ## linting 1.3
 
 - Draft, after a run on 19,435 public queries in 12 languages. `value_covered` is removed: it was true and rarely worth a change. `test_always_true` no longer reports a lone wildcard, which asks that a field exists, and `query_dead_branch` leaves out values in a list. RFC 0044's lints follow computed columns and filters in a row, and its lists cover ten schemas. No released opentide has these lints, so nobody has to act.
