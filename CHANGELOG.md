@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## platform-wiz 1.0 (beta)
+
+- Normative, maturity beta: [RFC 0038](rfcs/0038-wiz-defend-platform.md) is accepted, for opentide 1.7.0. The spec gains its drift read-back (`cloudEventRule(id)`; `null` or `deletedAt` is `missing`) and caps the staging listing at 1000 pages. The shared tables (platforms, rule, deployment state, exclusions, validation, drift) gain their `wiz` rows in the spec update that ships the build, as for Rapid7.
+
 ## platform-wiz 1.0 (draft, beta)
 
 - Still a draft, now a beta that does not wait for a tenant ([RFC 0038](rfcs/0038-wiz-defend-platform.md), [#396](https://github.com/opentidehq/specifications/issues/396)). Stress-tested against the code of Wiz's Terraform provider: requests nest filters and event names in `cloudEventRuleParams`, as the provider does; `origins` and `tags` are gone (`origin` is a filter key); the staging marker is the description's last line, `opentide: <uuid>`, matched over a full listing; filters are checked against a typed catalogue ([fixtures/platforms/wiz/catalogue.json](fixtures/platforms/wiz/catalogue.json)); the `cidr` exclusion is guarded for events with no address; and a Verification section requires the platform's decisions to be proved in Verus. Nothing in opentide changes until the RFC is accepted.

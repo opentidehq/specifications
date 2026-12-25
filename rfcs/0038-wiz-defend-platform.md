@@ -4,12 +4,13 @@
 - **Title:** Wiz Defend threat detection rules: cloud event filters and runtime sensor rules
 - **Type:** platform
 - **Author:** opentide maintainers
-- **Status:** draft
+- **Status:** accepted
+- **Accepted:** 2026-12-25, as a beta, by the maintainer
 - **Created:** 2026-12-24 (researched 2026-12-19 and 2026-12-20; number reserved 2026-12-19). Stress-tested and rewritten as a beta 2026-12-25
 - **Extends:** question 1, adds `specs/platforms/wiz-1.0.md`
 - **Issue:** [opentidehq/specifications#396](https://github.com/opentidehq/specifications/issues/396)
 - **Related:** [RFC 0041](0041-pull-request-staging.md) (pull-request staging, which this platform meets from its first version), [RFC 0022](0022-datadog-cloud-siem-platform.md) (a state-backed platform whose vendor assigns the id), [RFC 0025](0025-exclusions-on-every-platform.md) (exclusions), [RFC 0045](0045-detection-mir.md) (the MIR, whose verification rules this platform adopts), [RFC 0048](0048-linting.md) (linting), [RFC 0040](0040-query-contracts.md) (query contracts), [RFC 0037](0037-rapid7-siem-leql.md) (the other platform built from public sources as a beta)
-- **Implementation:** none yet. Proposed for opentide 1.7.0 as a **beta**, built without a tenant
+- **Implementation:** opentide 1.7.0, as a **beta**, built without a tenant
 
 <Callout type="warn">
 **Nothing here has touched a Wiz tenant, and the design does not wait for one.** Wiz publishes its API reference (docs.wiz.io) only to customers. Every vendor fact comes from Wiz's public Terraform provider, `wizsec/wiz` 1.28.19776, read down to the code that fills each request. The platform ships as a beta that sends only what that provider sends, and resolves every open point so that a wrong guess fails loudly ([Not verified on a tenant](../specs/platforms/wiz-1.0.md#not-verified-on-a-tenant)). Its decisions are proved in Verus ([section 9](#9-verification)).
@@ -108,18 +109,18 @@ The draft of 2026-12-24 was checked against everything public, and every point i
 
 ## Detailed design
 
-The normative text is [wiz-1.0](../specs/platforms/wiz-1.0.md), a draft. This section restates it with examples and reasons; where they differ, the spec wins.
+The normative text is [wiz-1.0](../specs/platforms/wiz-1.0.md). This section restates it with examples and reasons; where they differ, the spec wins.
 
 ### 1. Affected specs
 
 | Path | Change |
 |------|--------|
-| `specs/platforms/wiz-1.0.md` | New, draft 1.0 |
-| `specs/platforms/index.md` | On acceptance: the fifteenth platform, beta, its row in the capability matrix |
-| `specs/objects/rule-1.0.md`, `rule-1.1.md`, `rule-2.0.md` | On acceptance: `configurations.wiz` and `rule.detection.wiz`. Additive, schema ids unchanged |
-| `specs/deployment-state.md`, `schemas/deployment.state.1.0.schema.json` | On acceptance: `platforms.wiz.<tenant>`, a Wiz id (a UUID). Schema id unchanged |
-| `specs/exclusions.md` | On acceptance: the `wiz` row of the modes, inline, `cidr` on `actor.IP` only |
-| `specs/validation.md` | On acceptance: the codes below |
+| `specs/platforms/wiz-1.0.md` | New, 1.0 |
+| `specs/platforms/index.md` | With the build (the spec update that ships it, as for Rapid7): the fifteenth platform, beta, its row in the capability matrix |
+| `specs/objects/rule-1.0.md`, `rule-1.1.md` | With the build: `configurations.wiz` (and so `rule.detection.wiz` in `rule::2.0`). Additive, schema ids unchanged |
+| `specs/deployment-state.md`, its shard and inflight schemas | With the build: `platforms.wiz.<tenant>`, a Wiz id (a lower-case UUID), the marker and listing. Schema ids unchanged |
+| `specs/exclusions.md` | With the build: the `wiz` row of the modes, inline, `cidr` on `actor.IP` only |
+| `specs/validation.md`, `specs/drift.md` | With the build: `--live` `supported: false`, the advisory `wiz_filter_value_open`; the read-back |
 | Vocabularies | None change |
 
 ### 2. Complete block
@@ -520,7 +521,7 @@ Additive: nothing to do. A team that already keeps Wiz rules in Terraform moves 
 
 | Repository | Work |
 |------------|------|
-| opentidehq/specifications | this RFC and its spec; on acceptance the index, rule, deployment-state, exclusions and validation rows |
+| opentidehq/specifications | this RFC and its spec, the index, rules, deployment-state, exclusions, validation and drift rows in the spec update that ships the build |
 | opentidehq/opentide | the registry row, beta; the block model; the catalogue generator (`cargo xtask` from a named provider version, with its census) and the catalogue; the proved module (V1 to V6); the connector (token, GraphQL client, the six calls, the listing, adoption); drift and verification; the language server's completion, hover and diagnostics; the MIR lowering of a filter tree; docs, changelog, golden cases |
 | opentidehq/skills | a `wiz` platform skill and `coverage.json` |
 | opentidehq/vscode-extension, explorer | the new platform in pins and classification |

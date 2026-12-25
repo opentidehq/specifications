@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Consistency tests for the draft specs/platforms/wiz-1.0.md, RFC 0038, and their fixtures.
+"""Consistency tests for specs/platforms/wiz-1.0.md (beta), RFC 0038, and their fixtures.
 
 The request bodies under fixtures/platforms/wiz/ are derived from their rule fixtures and the fixture
 tenant by scripts/wiz_platform.py, by the spec's rules. The RFC shows the blocks and two of the
@@ -67,16 +67,16 @@ def _blocks(text: str, lang: str) -> list[str]:
 
 
 class WizSpecTests(unittest.TestCase):
-    def test_spec_is_a_draft_with_the_house_sections(self) -> None:
+    def test_spec_is_normative_with_the_house_sections(self) -> None:
         text = _text(SPEC)
-        self.assertRegex(text, r"(?m)^status: draft$")
+        self.assertRegex(text, r"(?m)^status: normative$")
         self.assertRegex(text, r"(?m)^schema_id: platform::wiz::1\.0$")
         self.assertEqual(re.findall(r"^## (.+)$", text, flags=re.M), SECTIONS)
 
-    def test_rfc_is_a_draft_platform_rfc(self) -> None:
+    def test_rfc_is_an_accepted_platform_rfc(self) -> None:
         text = _text(RFC)
         self.assertIn("- **Type:** platform", text)
-        self.assertIn("- **Status:** draft", text)
+        self.assertIn("- **Status:** accepted", text)
         self.assertIn("`specs/platforms/wiz-1.0.md`", text)
         self.assertIn("[0038](0038-wiz-defend-platform.md)", _text(ROOT / "rfcs" / "README.md"))
         self.assertIn("specs/platforms/wiz-1.0.md", _text(ROOT / "SPECS.md"))
