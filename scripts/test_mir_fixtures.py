@@ -138,6 +138,17 @@ class MirTests(unittest.TestCase):
         for answer in ({"value": 3600}, {"value": "-1h"}, {"value": {"open": "any"}}, 0):
             with self.subTest(answer=answer), self.assertRaisesRegex(mir.NoAnswer, "does not take"):
                 mir.evaluate(case["module"], case["trace"], {"open": {"window": answer}})
+        # Wrapped as no answer is, or without a value: at a limit, and at an order.
+        wrapped = ({}, {"open": ["1h"], "id": "o"}, {"value": "1h", "from": "rule"}, {"value": {"value": "1h", "from": "rule"}}, {"value": {"open": ["1h"], "id": "o", "reason": "r"}})
+        for answer in wrapped:
+            with self.subTest(answer=answer), self.assertRaisesRegex(mir.NoAnswer, "does not take"):
+                mir.evaluate(case["module"], case["trace"], {"open": {"window": answer}})
+        order = {"open": "any", "id": "o", "reason": "r"}
+        keep = {"node": "keep", "input": {"node": "values", "columns": [], "rows": []}, "n": 1, "order": order}
+        module = {"mir": "1.0", "language": "test", "profile": "test/1", "plans": {"main": keep}, "alert": None}
+        for answer in ({}, {"value": {"open": [[]], "id": "p", "reason": "r"}}, {"value": {"value": [], "from": "rule"}}):
+            with self.subTest(order=answer), self.assertRaisesRegex(mir.NoAnswer, "does not take"):
+                mir.evaluate(module, case["trace"], {"open": {"o": answer}})
         event = {"id": "e", "source": "events", "time": "2026-01-01T00:00:00Z", "fields": {}}
         for change, says in (
             ({"fields": {"n": float("inf")}}, "beyond the greatest double"),
@@ -248,6 +259,13 @@ class MirTests(unittest.TestCase):
         with self.subTest("a value it compares with may be missing too"):
             self.assertIs(said(both, both), None)
             self.assertIs(said(constant := test(False, both_missing=True), constant), False)
+        with self.subTest("a constant that is certainly missing never asks `missing`, and an empty list is not missing"):
+            of = lambda value, **more: test(False, values=[{"const": value}], both_missing=True, **more)  # noqa: E731
+            certain = (of(None), of(["a", None]), of(["a", "b"], elements="single"))
+            never = (of([]), of([], elements="single"), of(["a", "b"]), of([None, None], elements="whole"))
+            self.assertEqual([said(t, t) for t in certain], [True, True, True])
+            self.assertEqual([said(t, t) for t in never], [False, False, False, False])
+            self.assertIs(said(either := of(["a", "b"], elements={"open": ["any", "single"], "id": "o", "reason": "r"}), either), None)
         with self.subTest("an open outcome may be any of its candidates"):
             wide, narrow = ({**drops, "missing": {"open": of, "id": "o", "reason": "r"}} for of in ([True, False], [False, "unknown"]))
             self.assertEqual([said(t, t) for t in (wide, narrow)], [None, False])

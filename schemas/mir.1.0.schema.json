@@ -2356,7 +2356,11 @@
         },
         {"if": {"properties": {"agg": {"enum": ["row_number", "rank", "lag", "lead"]}}}, "then": {"not": {"required": ["where"]}}},
         {"if": {"properties": {"agg": {"enum": ["stdev", "variance"]}}}, "then": {"required": ["over"]}},
-        {"if": {"properties": {"agg": {"const": "percentile"}}}, "then": {"required": ["p", "method"]}},
+        {
+          "if": {"properties": {"agg": {"const": "percentile"}}},
+          "then": {"required": ["p", "method"]},
+          "else": {"properties": {"estimate": {"not": {"required": ["rank_within"]}}}}
+        },
         {
           "if": {"properties": {"agg": {"enum": ["sum", "avg", "min", "max"]}}},
           "then": {"properties": {"empty": {"type": ["string", "number", "boolean"]}}},

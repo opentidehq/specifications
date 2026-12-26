@@ -96,7 +96,7 @@ def instant(text: str | Time) -> Time | _Missing:
     """Read an RFC 3339 time, or ``MISSING``, also past 64 bits of nanoseconds. One already read stays as it is."""
     if isinstance(text, Time):
         return text
-    m = re.fullmatch(r"(\d{4}-\d\d-\d\d)[Tt ](\d\d:\d\d:\d\d)(?:\.(\d{1,9}))?([Zz]|[+-]\d\d:\d\d)", text, re.ASCII)
+    m = re.fullmatch(r"(\d{4}-\d\d-\d\d)[Tt ](\d\d:\d\d:\d\d)(?:\.(\d{1,9}))?([Zz]|[+-](?:[01]\d|2[0-3]):[0-5]\d)", text, re.ASCII)
     if not m:
         return MISSING
     try:
@@ -665,10 +665,12 @@ def refuse_answers(module: dict, environment: dict) -> None:
         if part.get("open") != "any" or not (part["id"] in given or "example" in part):
             continue
         answer = given.get(part["id"], {"value": part.get("example")})
-        if not isinstance(answer, dict):  # the number of a candidate, where there is none
-            found = ["its answer is written under value"]
+        if not isinstance(answer, dict) or set(answer) != {"value"}:  # as the number of a candidate, where there is none
+            found = ["its answer is written under value, and alone"]
         elif not check(put(module, part, {"const": None})):  # a term takes any value
             found = typed_wrong(answer["value"]) + ["a number beyond the greatest double"] * beyond_doubles(answer["value"])
+        elif isinstance(answer["value"], dict) and {"open", "value"} & answer["value"].keys():
+            found = ["its answer is not open and says no from"]
         else:
             found = check(put(module, part, as_reals(answer["value"])))
         if found:
@@ -825,7 +827,8 @@ class Run:
         if given is None:
             raise NoAnswer(f"box {box['box']!r}")
         args = [visible(scope.row) if t.get("row") is True else shown(self.term(t, scope)) for t in unnamed(box.get("args", []))]
-        same = [case["gives"] for case in given.get("cases", []) if key(read(case["args"])) == key(read(args)) and len(case["args"]) == len(args)]
+        told = lambda values: key(read(shown(read(values))))  # noqa: E731 -- as arguments are shown: a typed value by its text
+        same = [case["gives"] for case in given.get("cases", []) if told(case["args"]) == told(args) and len(case["args"]) == len(args)]
         if not same and "else" not in given:
             raise NoAnswer(f"box {box['box']!r} for {json.dumps(args, ensure_ascii=False)}")
         return read(same[0] if same else given["else"])
@@ -1023,7 +1026,7 @@ class Run:
                 return value.get(index, MISSING)
             values = listed(value)
             if isinstance(index, str):
-                return each_of(values, lambda v: v.get(index, MISSING) if isinstance(v, dict) else MISSING)
+                return each_of([one_value(v) for v in values], lambda v: v.get(index, MISSING) if isinstance(v, dict) else MISSING)
             return values[index] if type(index) is int and -len(values) <= index < len(values) else MISSING
         if name == "index_of":
             if isinstance(value, str):
@@ -1051,6 +1054,8 @@ class Run:
         if name == "list_zip":
             return [list(together) for together in zip(*map(listed, args), strict=False)]
         if name == "type_of":
+            if isinstance(value, list):  # also a made list of one: a column that holds one is read as its value
+                return "list"
             return RANKS[key(value)[0]].replace("number", "real" if isinstance(value, float) else "int")
         if name == "entries":
             return [{k: v} for k, v in value.items()] if isinstance(value, dict) else MISSING
@@ -1243,9 +1248,10 @@ class Run:
     def test(self, p: dict, scope: Scope) -> bool | None:
         """A comparison; ``None`` inside means undecided."""
         tested = one_value(self.term(p["test"], scope))
+        tested = [one_value(t) for t in tested] if isinstance(tested, list) else tested
         elements = self.option(p.get("elements"), "any")
         values = self.compared([one_value(self.term(v, scope)) for v in p["values"]], elements)
-        tested = MISSING if isinstance(tested, list) and elements == "single" else tested
+        tested = MISSING if isinstance(tested, list) and tested and elements == "single" else tested
         if tested is MISSING and "both_missing" in p and any(v is MISSING for v in values):
             return truth(self.option(p["both_missing"]))
         match = kleene_any if self.option(p.get("match"), "any") == "any" else kleene_all
@@ -1271,13 +1277,15 @@ class Run:
         kept = list({key(v): v for v in values if v is not MISSING}.values())
         return spelled(kept[0] if len(kept) == 1 else kept or MISSING)
 
-    def compared(self, values: list, elements: str) -> list:
+    @staticmethod
+    def compared(values: list, elements: str) -> list:
         """What a test compares with: a list among its values stands for its elements."""
         if elements == "whole":
             return values
         if elements == "single":
-            return [MISSING if isinstance(v, list) else v for v in values]
-        return [x for v in values for x in ((v or [MISSING]) if isinstance(v, list) else [v])]
+            return [MISSING if isinstance(v, list) and v else v for v in values]
+        # An empty list stays: no comparison with it is decided, and it is no missing value.
+        return [one_value(x) for v in values for x in ((v or [v]) if isinstance(v, list) else [v])]
 
     def compare(self, p: dict, a: Any, b: Any) -> bool | None:
         """One value with one other: true, false or undecided."""
@@ -1450,7 +1458,8 @@ class Run:
             value = one_value(self.term(term, scope))
             if isinstance(value, list) and list_key == "missing":
                 value = MISSING
-            columns.append((value or [MISSING]) if isinstance(value, list) and list_key in ("each", "every") else [value])
+            several = isinstance(value, list) and list_key in ("each", "every")
+            columns.append(([one_value(v) for v in value] or [MISSING]) if several else [value])
         keys = [list(k) for k in itertools.product(*columns)]
         if list_key != "every":
             keys = list({tuple(map(key, k)): k for k in keys}.values())
@@ -1474,9 +1483,10 @@ class Run:
             self.random.shuffle(items)
         return items
 
-    def ordered(self, rows: list[Tuple], order: list[dict], outer: Scope | None) -> list[tuple[list, Tuple]]:
-        """Rows in order, ties as the engine picks."""
-        return sorted(((self.sort_key(order, Scope(r, outer)), (r, p)) for r, p in self.in_turn(rows)), key=lambda x: x[0])
+    def ordered(self, rows: list[Tuple], order: list[dict], outer: Scope | None, turn: dict[int, int] | None = None) -> list[tuple[list, Tuple]]:
+        """Rows in order, ties as *turn* has them by row, or as the engine picks."""
+        rows = sorted(rows, key=lambda x: turn[id(x[0])]) if turn else self.in_turn(rows)
+        return sorted(((self.sort_key(order, Scope(r, outer)), (r, p)) for r, p in rows), key=lambda x: x[0])
 
     def node_group(self, node: dict, outer: Scope | None) -> list[Tuple]:
         table = self.plan(node["input"], outer)
@@ -1510,12 +1520,12 @@ class Run:
             rows = sorted(rows, key=lambda x: self.sort_key(agg["order"], Scope(x[0], outer)))
             values = [one_value(self.term(agg["of"], Scope(r, outer))) for r, _ in rows]
             if agg.get("elements") == "each":
-                values = [x for v in values for x in listed(v)]
+                values = [one_value(x) for v in values for x in listed(v)]
             values = [v for v in values if v is not MISSING] if agg.get("skip_missing", True) else values
             return values[0 if kind == "first" else -1] if values else MISSING
         pairs = [(one_value(self.term(agg["of"], Scope(r, outer))), r) for r, _ in rows]
         if agg.get("elements") == "each":
-            pairs = [(v, r) for value, r in pairs for v in listed(value)]
+            pairs = [(one_value(v), r) for value, r in pairs for v in listed(value)]
         pairs = [(v, r) for v, r in pairs if v is not MISSING]
         if kind in ("list", "set"):
             place = lambda pair: self.sort_key(agg.get("order", []), Scope(pair[1], outer, elements={"value": pair[0]}))  # noqa: E731
@@ -1566,12 +1576,15 @@ class Run:
         return spread if kind == "variance" or spread is MISSING else math.sqrt(spread)
 
     def node_window(self, node: dict, outer: Scope | None) -> list[Tuple]:
-        groups, alone = self.keyed(node, self.plan(node["input"], outer), node["partition"], outer)
+        table = self.plan(node["input"], outer)
+        groups, alone = self.keyed(node, table, node["partition"], outer)
+        # One order of tied rows for the node: in its own order, and in that of each `first` and `last`.
+        turn = {id(row): i for i, (row, _) in enumerate(self.in_turn(table))}
         out = [({**r, **{a["name"]: MISSING for a in node["aggs"]}}, p) for r, p in alone]
         reset = node.get("reset", {})
         for _, rows in groups.values():
             parts: list[list] = [[]]
-            for place, (row, behind) in self.ordered(rows, node["order"], outer):
+            for place, (row, behind) in self.ordered(rows, node["order"], outer, turn):
                 scope = Scope(row, outer)
                 if "before" in reset and self.holds(reset["before"], scope):
                     parts.append([])
@@ -1579,10 +1592,10 @@ class Run:
                 if "after" in reset and self.holds(reset["after"], scope):
                     parts.append([])
             for part in parts:
-                out += [self.windowed(node, part, i, outer) for i in range(len(part))]
+                out += [self.windowed(node, part, i, outer, turn) for i in range(len(part))]
         return out
 
-    def windowed(self, node: dict, part: list, at: int, outer: Scope | None) -> Tuple:
+    def windowed(self, node: dict, part: list, at: int, outer: Scope | None, turn: dict[int, int]) -> Tuple:
         """One row of a window node, with its aggregates."""
         rows, (row, behind) = [r for _, r in part], part[at][1]
         frame, out = self.frame(node["frame"], rows, at, outer), dict(row)
@@ -1596,7 +1609,7 @@ class Run:
                 there = at + agg.get("offset", 1) * (-1 if kind == "lag" else 1)
                 value = one_value(self.term(agg["of"], Scope(rows[there][0], outer))) if 0 <= there < len(rows) else MISSING
             else:
-                value = self.aggregate(agg, frame, outer)
+                value = self.aggregate(agg, frame, outer, turn)
             out[agg["name"]] = value
         return out, behind
 
@@ -1786,11 +1799,12 @@ class Sequence:
         traced = {e["$id"]: i for i, e in enumerate(run.events)}
         entries = run.in_turn(sorted(seen.values(), key=lambda e: sorted(traced[i] for i in e["behind"])))
         self.turn = {e["who"]: i for i, e in enumerate(entries)}
-        if self.ties == "pick":
-            rank = {e["who"]: i for i, e in enumerate(sorted(entries, key=lambda e: e["place"]))}
-            for table in [*loaded.values(), self.until]:
-                for entry in table:
-                    entry["tied"], entry["place"] = entry["place"], rank[entry["who"]]
+        # Each tie broken once, for the node and for every step that says `pick`.
+        rank = {e["who"]: i for i, e in enumerate(sorted(entries, key=lambda e: e["place"]))}
+        for table in [*loaded.values(), self.until]:
+            for entry in table:
+                entry["tied"], entry["rank"] = entry["place"], rank[entry["who"]]
+                entry["place"] = entry["rank"] if self.ties == "pick" else entry["place"]
 
     def load(self, step: dict) -> list[dict]:
         """The rows of a step, with key, time, place in the order and identity."""
@@ -1808,7 +1822,7 @@ class Sequence:
     def before(self, a: dict, b: dict, ties: str | None = None) -> bool:
         """Whether a comes before b."""
         ties = ties or self.ties
-        spot = "tied" if ties != "pick" and self.ties == "pick" else "place"
+        spot = "rank" if ties == "pick" else "tied"
         return a[spot] < b[spot] or (ties == "together" and a[spot] == b[spot]) or (self.reuse and a["who"] == b["who"])
 
     def repeats(self, i: int, found: dict[int, dict], entry: dict) -> bool:
@@ -2632,9 +2646,16 @@ def missing_in_place(where: dict, test: dict) -> bool | None:
         if not p["values"]:
             matches, negated = options(p.get("match"), "any", ("any", "all")), options(p.get("negated"), False, (True, False))
             return {(m == "all") != n for m in matches for n in negated}
-        known = all("const" in v and v["const"] not in (None, []) for v in p["values"])
-        both = set() if known or "both_missing" not in p else {truth(v) for v in options(p["both_missing"], None, (True, False, "unknown"))}
-        return unknown | both
+        if "both_missing" not in p:
+            return unknown
+        both = {truth(v) for v in options(p["both_missing"], None, (True, False, "unknown"))}
+        constants = [one_value(typed(v["const"], v.get("type"))) for v in p["values"] if "const" in v]
+        maybe = set() if len(constants) == len(p["values"]) else both
+        out = set()
+        for elements in options(p.get("elements"), "any", ("any", "all", "single", "whole")):
+            certain = any(v is MISSING for v in Run.compared(constants, elements))  # then `missing` is never asked
+            out |= both if certain else unknown | maybe
+        return out
 
     def may(p: dict, here: bool = True) -> set:
         """What a predicate may give, where the value is missing or, not *here*, in another element."""
