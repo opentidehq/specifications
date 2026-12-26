@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+import mir_real
 import mir_regex
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -1122,24 +1123,23 @@ class Run:
         if MISSING in args:
             return MISSING
         value = args[0]
-        try:
-            if name == "round":
-                scale = Fraction(10) ** term.get("digits", 0)
-                scaled, half = Fraction(value) * scale, self.option(term["half"])
-                low = math.floor(scaled)
-                up = {"up": True, "away": scaled > 0, "even": low % 2 == 1}[half] if scaled - low == Fraction(1, 2) else scaled - low > Fraction(1, 2)
-                out = (low + up) / scale
-                return int(out) if term.get("digits", 0) <= 0 else nearest(out)
-            if name == "log":
-                return math.log(value, term["base"]) if "base" in term else math.log(value)
-            if name == "pow":
-                out = value ** args[1]
-                return MISSING if isinstance(out, complex) else out
-            if name in TRIGONOMETRY:
-                return getattr(math, name)(*args)
-            return {"abs": abs, "floor": math.floor, "ceil": math.ceil, "sqrt": math.sqrt}[name](value)
-        except (TypeError, ValueError, ZeroDivisionError, OverflowError):
-            return MISSING
+        if name == "round":
+            scale = Fraction(10) ** term.get("digits", 0)
+            scaled, half = Fraction(value) * scale, self.option(term["half"])
+            low = math.floor(scaled)
+            up = {"up": True, "away": scaled > 0, "even": low % 2 == 1}[half] if scaled - low == Fraction(1, 2) else scaled - low > Fraction(1, 2)
+            out = (low + up) / scale
+            return int(out) if term.get("digits", 0) <= 0 else nearest(out)
+        if name in ("abs", "floor", "ceil"):
+            return {"abs": abs, "floor": math.floor, "ceil": math.ceil}[name](value)
+        if name == "pow" and all(isinstance(n, int) for n in args) and args[1] >= 0:
+            base, whole = args
+            return MISSING if abs(base) > 1 and whole > 63 else base**whole
+        exactly = [Fraction(n) for n in args]
+        if name == "log":
+            exactly.append(Fraction(term["base"]) if "base" in term else None)
+        out = getattr(mir_real, "power" if name == "pow" else name)(*exactly, nearest)
+        return MISSING if out is None else out
 
     def cast(self, value: Any, to: str, unit: str | None = None, fraction: str = "cut") -> Any:
         """Convert, or ``MISSING``."""
@@ -1572,8 +1572,8 @@ class Run:
             return MISSING
         exactly = [Fraction(v) for v in values]
         mean = sum(exactly) / len(exactly)
-        spread = nearest(sum((v - mean) ** 2 for v in exactly) / rest)
-        return spread if kind == "variance" or spread is MISSING else math.sqrt(spread)
+        spread = sum((v - mean) ** 2 for v in exactly) / rest
+        return nearest(spread) if kind == "variance" else mir_real.sqrt(spread, nearest)
 
     def node_window(self, node: dict, outer: Scope | None) -> list[Tuple]:
         table = self.plan(node["input"], outer)
