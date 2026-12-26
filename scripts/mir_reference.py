@@ -203,14 +203,19 @@ def read(value: Any) -> Any:
         return typed(value["value"], value["type"])
     if isinstance(value, dict):
         return {k: read(v) for k, v in value.items()}
-    return [read(v) for v in value] if isinstance(value, list) else value
+    return [read(v) for v in value] if isinstance(value, list) else file_number(value)
 
 
 def plain(value: Any) -> Any:
     """A constant's JSON as it stands: only a trace and an environment type their values."""
     if isinstance(value, dict):
         return {k: plain(v) for k, v in value.items()}
-    return MISSING if value is None else [plain(v) for v in value] if isinstance(value, list) else value
+    return MISSING if value is None else [plain(v) for v in value] if isinstance(value, list) else file_number(value)
+
+
+def file_number(value: Any) -> Any:
+    """A value of a file: a whole number in digits that does not fit an ``int`` is a ``real`` (specs/mir.md#values)."""
+    return nearest(value) if type(value) is int and fitting(value) is MISSING else value
 
 
 def fitting(value: Any) -> Any:
@@ -280,6 +285,22 @@ def axis(value: Any) -> type | None:
     return type(value) if isinstance(value, (Time, Duration)) else float
 
 
+def distance(a: Any, b: Any, *limits: Any) -> Fraction | None:
+    """What lies from *a* to *b* (specs/mir.md#limits): a duration between two times or two durations, a number
+    between two numbers. ``None`` where they have none, or where one of the *limits* is of the other kind."""
+    of = axis(a)
+    if of is None or axis(b) is not of or any(m is not None and isinstance(m, Duration) != (of is not float) for m in limits):
+        return None
+    return Fraction(b) - Fraction(a)
+
+
+def passes(a: Any, b: Any, most: Any, stays: bool) -> bool:
+    """Whether what lies between *a* and *b* passes the limit *most*: more than it, or as much unless that *stays*.
+    Nothing passes where there is no limit, or one that does not measure them."""
+    away = None if most is None else distance(a, b, most)
+    return away is not None and (abs(away) > most or (abs(away) == most and not stays))
+
+
 def number(value: Any) -> Any:
     """A value read as a number, or ``MISSING``."""
     if isinstance(value, (int, float)) and not isinstance(value, (bool, Time, Duration)):
@@ -287,8 +308,7 @@ def number(value: Any) -> Any:
     if isinstance(value, str) and re.fullmatch(r"[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?", value):
         if math.isinf(float(value)):
             return MISSING  # past the greatest double
-        whole = re.fullmatch(r"[+-]?[0-9]+", value) and fitting(int(value)) is not MISSING
-        return int(value) if whole else float(value)
+        return file_number(int(value)) if re.fullmatch(r"[+-]?[0-9]+", value) else float(value)
     return MISSING
 
 
@@ -482,6 +502,7 @@ def canonical_text(part: Any, order: Any = utf16) -> str:
         return "{" + ",".join(f"{canonical_text(k)}:{canonical_text(v, order)}" for k, v in members) + "}"
     if isinstance(part, list):
         return "[" + ",".join(canonical_text(v, order) for v in part) + "]"
+    part = file_number(part)  # a constant of a module may write one in digits that no ``int`` holds
     if not isinstance(part, float):
         return json.dumps(part, ensure_ascii=False)
     if part == 0:
@@ -887,10 +908,11 @@ class Run:
                 if size > most and self.option(term["past"]) == "missing":
                     return MISSING
                 return data[: most * width].decode(codec, "ignore")
-            if any(type(a) is not int for a in args[1:]):
+            places = [self.argument(a, "whole") for a in args[1:]]
+            if MISSING in places:
                 return MISSING
-            start = max(args[1], 0)
-            stop = max(args[1] + args[2], 0) if len(args) > 2 else size
+            start = max(places[0], 0)
+            stop = max(places[0] + places[1], 0) if len(places) > 1 else size
             return data[start * width : stop * width].decode(codec, "ignore")
         if name == "concat":
             return "".join(as_text(a) for a in args)
@@ -935,24 +957,31 @@ class Run:
         if name == "reverse":
             return text[::-1]
         if name in ("bit_and", "bit_or", "bit_xor"):
-            whole = [fitting(int(n)) if (n := number(a)) is not MISSING and n == int(n) else MISSING for a in args]
+            whole = [self.argument(a, "whole") for a in args]
             return MISSING if MISSING in whole else getattr(operator, name[4:] + "_" * (name != "bit_xor"))(*whole)
         if name in ("abs", "floor", "ceil", "sqrt", "log", "pow", "round", *TRIGONOMETRY):
             return self.maths(name, args, term)
         if name == "bin":
             width, origin = self.limit(term["width"]), args[1] if len(args) > 1 else None
+            if isinstance(value, str) and isinstance(width, Duration):  # a text is a time or a duration, never both
+                at = self.argument(value, "time")
+                value = self.argument(value, "duration") if at is MISSING else at
             if isinstance(value, (Time, Duration)):
-                if not isinstance(width, Duration) or width <= 0 or type(origin) not in (type(None), type(value)):
+                origin = 0 if origin is None else self.argument(origin, "time" if isinstance(value, Time) else "duration")
+                if not isinstance(width, Duration) or width <= 0 or origin is MISSING:
                     return MISSING
-                origin = origin or 0
                 return type(value)(origin + (value - origin) // width * width)
-            value, width, origin = number(value), number(width), 0 if origin is None else number(origin)
+            value, width = self.argument(value, "number"), number(width)
+            origin = 0 if origin is None else self.argument(origin, "number")
             if MISSING in (value, width, origin) or width <= 0:
                 return MISSING
             low = Fraction(origin) + (Fraction(value) - Fraction(origin)) // Fraction(width) * Fraction(width)
             return nearest(low) if any(isinstance(v, float) for v in (value, origin, width)) else int(low)
-        if name in ("date_diff", "date_part", "format_time") and not all(isinstance(a, Time) for a in args):
-            return MISSING
+        if name in ("date_diff", "date_part", "format_time"):
+            args = [self.argument(a, "time") for a in args]
+            if MISSING in args:
+                return MISSING
+            value = args[0]
         if name == "date_diff":
             return date_diff(value, args[1], term["unit"], term["count"], self.option(term.get("zone"), "UTC"))
         if name == "date_part":
@@ -965,7 +994,7 @@ class Run:
             at = parse_time(text, term["format"], self.option(term.get("zone"), "UTC"))
             return self.failed(term) if at is None else at
         if name == "format_number":
-            return format_number(value, term)
+            return format_number(self.argument(value, "number"), term)
         if name == "parse_json":
             try:
                 numbers = {"parse_int": json_number, "parse_float": json_number, "parse_constant": json_number}
@@ -975,11 +1004,11 @@ class Run:
         if name == "to_json":
             return json_of(value)
         if name == "get":
-            index = one_value(args[1])
-            if isinstance(index, list):
-                return MISSING
+            index = one_value(args[1])  # the key is not converted: a text and a number ask for different things
+            if isinstance(index, float) and index.is_integer():
+                index = int(index)
             if isinstance(value, dict):
-                return value.get(as_text(index), MISSING)
+                return value.get(index, MISSING) if isinstance(index, str) else MISSING
             values = listed(value)
             if isinstance(index, str):
                 return each_of(values, lambda v: v.get(index, MISSING) if isinstance(v, dict) else MISSING)
@@ -990,8 +1019,8 @@ class Run:
                 return at if not isinstance(part, list) and (at := value.find(as_text(part))) >= 0 else MISSING
             return next((i for i, v in enumerate(listed(value)) if key(v) == key(args[1])), MISSING)
         if name == "slice":
-            values, places = listed(value), [one_value(a) for a in args[1:]]
-            if any(type(a) is not int for a in places):
+            values, places = listed(value), [self.argument(a, "whole") for a in args[1:]]
+            if MISSING in places:
                 return MISSING
             first = max(places[0] + len(values), 0) if places[0] < 0 else places[0]
             return values[first : first + max(places[1], 0) if len(places) > 1 else None]
@@ -1028,12 +1057,23 @@ class Run:
             }[name]()
             return data.decode(term.get("charset", "utf-8"))
         except (ValueError, binascii.Error):
-            return value if self.option(term.get("on_fail")) == "keep" else self.failed(term)
+            return text if self.option(term.get("on_fail")) == "keep" else self.failed(term)
+
+    def argument(self, value: Any, to: str) -> Any:
+        """An argument as the type that its function takes, as ``cast`` converts it without a ``unit``: a ``number``, a
+        ``whole`` number, a ``time`` or a ``duration``. One that does not convert is ``MISSING``."""
+        if to in ("time", "duration"):
+            return self.cast(value, to) if isinstance(value, (str, Time, Duration)) else MISSING
+        if isinstance(value, (Time, Duration)):
+            return MISSING
+        if to == "whole":
+            return fitting(self.cast(value, "int", fraction="missing"))
+        return int(value) if isinstance(value, bool) else number(value)
 
     def arithmetic(self, name: str, a: Any, b: Any, result: str | None) -> Any:
         """Numbers, times and durations."""
         clocks = [isinstance(v, (Time, Duration)) for v in (a, b)]
-        a, b = (v if c else number(v) for v, c in zip((a, b), clocks, strict=True))
+        a, b = (v if c else self.argument(v, "number") for v, c in zip((a, b), clocks, strict=True))
         if a is MISSING or b is MISSING:
             return MISSING
         x, y, give = Fraction(a), Fraction(b), nearest if isinstance(a, float) or isinstance(b, float) else int
@@ -1062,9 +1102,10 @@ class Run:
         value = args[0]
         if isinstance(value, Duration) and name == "abs":
             return Duration(abs(value))
-        value = number(value)
-        if value is MISSING:
+        args = [self.argument(a, "number") for a in args]
+        if MISSING in args:
             return MISSING
+        value = args[0]
         try:
             if name == "round":
                 scale = Fraction(10) ** term.get("digits", 0)
@@ -1076,10 +1117,10 @@ class Run:
             if name == "log":
                 return math.log(value, term["base"]) if "base" in term else math.log(value)
             if name == "pow":
-                out = value ** number(args[1])
+                out = value ** args[1]
                 return MISSING if isinstance(out, complex) else out
             if name in TRIGONOMETRY:
-                return getattr(math, name)(*map(number, args))
+                return getattr(math, name)(*args)
             return {"abs": abs, "floor": math.floor, "ceil": math.ceil, "sqrt": math.sqrt}[name](value)
         except (TypeError, ValueError, ZeroDivisionError, OverflowError):
             return MISSING
@@ -1312,15 +1353,18 @@ class Run:
         if node.get("rows") not in ("each", "some"):
             behind = frozenset().union(*(p for table in tables for _, p in table))
             theirs = {name for table in tables for row, _ in table for name in row}
-            answer = listed(self.answer(node, outer or Scope({})))
+            given = self.answer(node, outer or Scope({}))
+            answer = [] if given is MISSING else listed(given)  # ``null`` is no rows
             return [({k: v for k, v in row.items() if "sets" not in node or k in node["sets"] or k in theirs}, behind) for row in answer]
         out = []
         for row, behind in tables[0]:  # an answer of null leaves the row out, or with ``each`` its columns missing
             gives = self.answer(node, Scope(row, outer))
-            if gives is MISSING and node["rows"] == "each":
-                gives = dict.fromkeys(node.get("sets", []), MISSING)
+            if gives is MISSING and node["rows"] == "some":
+                continue
+            new = dict.fromkeys(node.get("sets", []), MISSING)  # a column of ``sets`` that the answer lacks
             if gives is not MISSING:
-                out.append(({**row, **{k: v for k, v in gives.items() if "sets" not in node or k in node["sets"]}}, behind))
+                new |= {k: v for k, v in gives.items() if "sets" not in node or k in node["sets"]}
+            out.append(({**row, **new}, behind))
         return out
 
     def node_filter(self, node: dict, outer: Scope | None) -> list[Tuple]:
@@ -1557,10 +1601,9 @@ class Run:
         edges, here = self.option(frame["edges"]), self.term(frame["of"], Scope(here, outer))
         out = []
         for row, behind in rows:
-            there = self.term(frame["of"], Scope(row, outer))
-            if axis(here) is None or axis(there) is not axis(here):
+            away = distance(here, self.term(frame["of"], Scope(row, outer)), low, high)
+            if away is None:
                 continue
-            away = there - here
             after = low is None or away > low or (away == low and edges[0] == "[")
             if after and (high is None or away < high or (away == high and edges[1] == "]")):
                 out.append((row, behind))
@@ -1570,16 +1613,14 @@ class Run:
         groups, alone = self.keyed(node, self.plan(node["input"], outer), node["partition"], outer)
         tables = self.in_turn([rows for _, rows in groups.values()] + [[r] for r in alone])
         gap, span, most = (self.limit(node.get(k)) for k in ("max_gap", "max_span", "max_rows"))
-        splits, out, session = self.option(node.get("edge")) == "splits", [], 0
-        passed = lambda away, most: most is not None and (away > most or (away == most and splits))  # noqa: E731
-        since = lambda at, then, most: then is not None and MISSING not in (at, then) and passed(abs(at - then), most)  # noqa: E731
+        stays, out, session = self.option(node.get("edge")) != "splits", [], 0
         for rows in tables:
             before = first = None
             held, ended = 0, True
             for _, (row, behind) in self.ordered(rows, node["order"], outer):
                 scope = Scope(row, outer)
                 at = self.term(node["time"], scope)
-                far = since(at, before, gap) or since(at, first, span)
+                far = passes(before, at, gap, stays) or passes(first, at, span, stays)
                 if ended or far or held == most or ("starts" in node and self.holds(node["starts"], scope)):
                     session, held, first = session + 1, 0, at
                 before, held, ended = at, held + 1, "ends" in node and self.holds(node["ends"], scope)
@@ -1611,8 +1652,7 @@ class Run:
             held.setdefault(tuple(map(key, keys.values())), (keys, set()))[1].add(key(row.get(node["axis"], MISSING)))
         start, stop, step = self.term(node["from"], scope), self.term(node["to"], scope), self.limit(node["step"])
         out = list(out)
-        numbers = all(number(v) is v for v in (start, stop))
-        if MISSING in (start, stop) or not (numbers or type(start) is type(stop) in (Time, Duration)):
+        if distance(start, stop, step) is None:
             return out  # no grid
         for keys, points in held.values():
             for k in itertools.count():
@@ -1763,15 +1803,14 @@ class Sequence:
         """Whether a step's repeats stay within the step's own ``within``."""
         step = self.steps[i]
         others = [e["at"] for j, e in found.items() if self.steps[j] is step]
-        if "within" not in step or not others:
+        if "within" not in step:
             return True
-        away, most = max(abs(entry["at"] - at) for at in others), self.run.limit(step["within"])
-        return away < most or (away == most and self.run.option(step["edge"]) == "stays")
+        most, stays = self.run.limit(step["within"]), self.run.option(step["edge"]) == "stays"
+        return not any(passes(at, entry["at"], most, stays) for at in others)
 
     def near(self, a: dict, b: dict) -> bool:
         """Whether two rows are within ``within``."""
-        away = abs(b["at"] - a["at"])
-        return self.within is None or away < self.within or (away == self.within and self.stays)
+        return not passes(a["at"], b["at"], self.within, self.stays)
 
     def fits(self, i: int, entry: dict, others: dict[int, dict]) -> bool:
         """Whether a row passes its step's ``where`` beside the rows of other steps."""
@@ -1799,7 +1838,8 @@ class Sequence:
             ends = i < self.wanted[0] or i > self.wanted[-1]
             if i > self.wanted[-1] and self.run.option(self.node.get("settled"), False):
                 until = self.run.now if self.run.end is MISSING else self.run.end
-                if until - first["at"] < self.within:
+                waited = distance(first["at"], until, self.within)
+                if waited is None or waited < self.within:
                     return False
             ties = self.run.option(step.get("ties"))
             for e in self.tables[i]:
@@ -2184,7 +2224,6 @@ def date_diff(a: Time, b: Time, unit: str, count: str, zone: str) -> int:
 
 def format_number(value: Any, term: dict) -> Any:
     """Digits in a base, padded to a width, with a fixed number after the point or a separator every three."""
-    value = number(value)
     if value is MISSING:
         return MISSING
     value = 0 if value == 0 else value  # a zero of either sign has no sign
@@ -2450,6 +2489,20 @@ def is_active(alert: dict | None, now: Time) -> bool:
     return False
 
 
+def bounded(evaluator: Any) -> Any:
+    """What nests deeper than Python's stack holds, a value or a part, gives no answer: it is no failed run."""
+
+    @functools.wraps(evaluator)
+    def within_stack(*args: Any, **more: Any) -> Any:
+        try:
+            return evaluator(*args, **more)
+        except RecursionError:
+            raise NoAnswer("a value or a part nests deeper than this evaluator reads") from None
+
+    return within_stack
+
+
+@bounded
 def evaluate(module: dict, trace: dict, environment: dict | None = None) -> dict:
     """The rows and alerts of the runs of a trace. The module's own columns are not part of a result."""
     refuse_answers(module, environment or {})

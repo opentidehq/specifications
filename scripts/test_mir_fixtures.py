@@ -148,6 +148,14 @@ class MirTests(unittest.TestCase):
                 self.assertIn(says, "\n".join(mir.check({"now": event["time"], "events": [{**event, **change}]}, "trace")))
         self.assertIn("not a time", "\n".join(mir.check({"references": {"r": [{"t": {"type": "time", "value": "soon"}}]}}, "environment")))
 
+    def test_what_nests_deeper_than_the_evaluator_reads_gives_no_answer(self) -> None:
+        nested = {"call": "parse_json", "args": [{"const": "[" * 100_000 + "]" * 100_000}]}
+        main = {"node": "map", "input": {"node": "values", "columns": [], "rows": [[]]}, "set": [["x", nested]]}
+        module = {"mir": "1.0", "language": "test", "profile": "test/1", "plans": {"main": main}, "alert": None}
+        self.assertEqual(mir.check(module), [])
+        with self.assertRaisesRegex(mir.NoAnswer, "nests deeper"):
+            mir.evaluate(module, {"now": "2026-01-01T12:00:00Z", "events": []})
+
     def test_canonical_form_keeps_the_meaning_and_is_stable(self) -> None:
         for name, case in fixtures("valid"):
             with self.subTest(fixture=name):

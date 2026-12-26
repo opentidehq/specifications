@@ -59,8 +59,8 @@
   "expect": [
     {
       "rows": [
-        {"events": ["a"], "columns": {"from": 1, "n": 1}},
-        {"events": ["b"], "columns": {"from": 1, "n": 1}},
+        {"events": ["a"], "columns": {"from": 1, "n": 1, "since": "soon"}},
+        {"events": ["b"], "columns": {"from": 1, "n": 1, "since": "soon"}},
         {"events": ["a"], "columns": {"from": 2, "n": 0}},
         {"events": ["b"], "columns": {"from": 2, "n": 0}}
       ]

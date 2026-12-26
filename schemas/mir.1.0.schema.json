@@ -274,7 +274,10 @@
           "type": "array",
           "items": {"type": "array", "prefixItems": [{"$ref": "#/$defs/name"}, {"$ref": "#/$defs/term"}], "items": false, "minItems": 2}
         },
-        "aggs": {"type": "array", "items": {"$ref": "#/$defs/aggregate"}},
+        "aggs": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/aggregate", "properties": {"agg": {"not": {"enum": ["row_number", "rank", "lag", "lead"]}}}}
+        },
         "max_groups": {"$ref": "#/$defs/limit_count"},
         "past": {"$ref": "#/$defs/option_whole_partial"},
         "on_empty": {"$ref": "#/$defs/option_row_none"},
