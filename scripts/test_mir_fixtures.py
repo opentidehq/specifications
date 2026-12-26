@@ -104,10 +104,68 @@ class MirTests(unittest.TestCase):
             test.clear()
             test.update(test_before)
 
+    def test_a_pattern_that_is_not_read_is_refused_also_where_no_row_reaches_it(self) -> None:
+        def regex(pattern: str, dialect: str) -> dict:
+            return {"test": {"field": "x"}, "op": "regex", "dialect": dialect, "case": "exact", "span": "part", "values": [{"const": pattern}], "missing": False}
+
+        source = {"node": "source", "name": "events"}
+        capture = {"call": "capture", "args": [{"field": "x"}], "pattern": "a**", "dialect": "re2", "case": "exact"}
+        mains = [{"node": "filter", "input": source, "where": regex(p, d)} for p, d in (("a**", "re2"), ("[[:alpha:]]", "java"), ("[[:alpha:]]", "oniguruma"))]
+        mains.append({"node": "map", "input": source, "set": [["y", {"choose": [[{"lit": False}, capture]]}]]})
+        for main in mains:
+            module = {"mir": "1.0", "language": "test", "profile": "test/1", "plans": {"main": main}, "alert": None}
+            self.assertEqual(mir.check(module), [])
+            with self.subTest(main=main), self.assertRaisesRegex(mir.BadModule, "is not read"):
+                mir.evaluate(module, {"now": "2026-01-01T12:00:00Z", "events": []})
+
+    def test_what_does_not_fit_is_refused_in_a_trace_and_an_environment(self) -> None:
+        def event(**more: object) -> dict:
+            return {"now": "2026-01-01T12:00:00Z", "events": [{"id": "a", "source": "events", "time": "2026-01-01T11:00:00Z", "fields": {}, **more}]}
+
+        self.assertEqual(mir.check(event(), "trace"), [])
+        for trace in (event(fields={"n": float("inf")}), event(fields={"n": 10**400}), event(time="9999-12-31T23:59:59Z")):
+            with self.subTest(trace=trace):
+                self.assertNotEqual(mir.check(trace, "trace"), [])
+        self.assertNotEqual(mir.check({"references": {"t": [{"n": float("inf")}]}}, "environment"), [])
+
     def test_invalid_fixtures_are_refused_for_their_reason(self) -> None:
         for name, case in fixtures("invalid"):
             with self.subTest(fixture=name):
                 self.assertIn(case["says"], "\n".join(mir.check(case["module"])))
+
+    def test_an_answer_and_a_value_that_are_none_are_refused(self) -> None:
+        case = json.loads((FIXTURES / "valid" / "open-any-duration.json").read_text(encoding="utf-8"))
+        for answer in ({"value": 3600}, {"value": "-1h"}, {"value": {"open": "any"}}, 0):
+            with self.subTest(answer=answer), self.assertRaisesRegex(mir.NoAnswer, "does not take"):
+                mir.evaluate(case["module"], case["trace"], {"open": {"window": answer}})
+        # Wrapped as no answer is, or without a value: at a limit, and at an order.
+        wrapped = ({}, {"open": ["1h"], "id": "o"}, {"value": "1h", "from": "rule"}, {"value": {"value": "1h", "from": "rule"}}, {"value": {"open": ["1h"], "id": "o", "reason": "r"}})
+        for answer in wrapped:
+            with self.subTest(answer=answer), self.assertRaisesRegex(mir.NoAnswer, "does not take"):
+                mir.evaluate(case["module"], case["trace"], {"open": {"window": answer}})
+        order = {"open": "any", "id": "o", "reason": "r"}
+        keep = {"node": "keep", "input": {"node": "values", "columns": [], "rows": []}, "n": 1, "order": order}
+        module = {"mir": "1.0", "language": "test", "profile": "test/1", "plans": {"main": keep}, "alert": None}
+        for answer in ({}, {"value": {"open": [[]], "id": "p", "reason": "r"}}, {"value": {"value": [], "from": "rule"}}):
+            with self.subTest(order=answer), self.assertRaisesRegex(mir.NoAnswer, "does not take"):
+                mir.evaluate(module, case["trace"], {"open": {"o": answer}})
+        event = {"id": "e", "source": "events", "time": "2026-01-01T00:00:00Z", "fields": {}}
+        for change, says in (
+            ({"fields": {"n": float("inf")}}, "beyond the greatest double"),
+            ({"time": "2500-01-01T00:00:00Z"}, "not a time"),
+            ({"fields": {"t": {"type": "duration", "value": "100000w"}}}, "not a duration"),
+        ):
+            with self.subTest(says=says):
+                self.assertIn(says, "\n".join(mir.check({"now": event["time"], "events": [{**event, **change}]}, "trace")))
+        self.assertIn("not a time", "\n".join(mir.check({"references": {"r": [{"t": {"type": "time", "value": "soon"}}]}}, "environment")))
+
+    def test_what_nests_deeper_than_the_evaluator_reads_gives_no_answer(self) -> None:
+        nested = {"call": "parse_json", "args": [{"const": "[" * 100_000 + "]" * 100_000}]}
+        main = {"node": "map", "input": {"node": "values", "columns": [], "rows": [[]]}, "set": [["x", nested]]}
+        module = {"mir": "1.0", "language": "test", "profile": "test/1", "plans": {"main": main}, "alert": None}
+        self.assertEqual(mir.check(module), [])
+        with self.assertRaisesRegex(mir.NoAnswer, "nests deeper"):
+            mir.evaluate(module, {"now": "2026-01-01T12:00:00Z", "events": []})
 
     def test_canonical_form_keeps_the_meaning_and_is_stable(self) -> None:
         for name, case in fixtures("valid"):
@@ -201,6 +259,13 @@ class MirTests(unittest.TestCase):
         with self.subTest("a value it compares with may be missing too"):
             self.assertIs(said(both, both), None)
             self.assertIs(said(constant := test(False, both_missing=True), constant), False)
+        with self.subTest("a constant that is certainly missing never asks `missing`, and an empty list is not missing"):
+            of = lambda value, **more: test(False, values=[{"const": value}], both_missing=True, **more)  # noqa: E731
+            certain = (of(None), of(["a", None]), of(["a", "b"], elements="single"))
+            never = (of([]), of([], elements="single"), of(["a", "b"]), of([None, None], elements="whole"))
+            self.assertEqual([said(t, t) for t in certain], [True, True, True])
+            self.assertEqual([said(t, t) for t in never], [False, False, False, False])
+            self.assertIs(said(either := of(["a", "b"], elements={"open": ["any", "single"], "id": "o", "reason": "r"}), either), None)
         with self.subTest("an open outcome may be any of its candidates"):
             wide, narrow = ({**drops, "missing": {"open": of, "id": "o", "reason": "r"}} for of in ([True, False], [False, "unknown"]))
             self.assertEqual([said(t, t) for t in (wide, narrow)], [None, False])

@@ -21,7 +21,7 @@
         "required": ["name", "max", "reason"],
         "properties": {
           "name": {"type": "string", "minLength": 1},
-          "max": {"$ref": "#/$defs/limit"},
+          "max": {"$ref": "#/$defs/limit_length"},
           "reason": {"type": "string", "minLength": 1},
           "at": {"$ref": "#/$defs/at"}
         },
@@ -152,7 +152,7 @@
       "type": "object",
       "required": ["node", "columns", "rows"],
       "properties": {
-        "columns": {"type": "array", "items": {"$ref": "#/$defs/name"}},
+        "columns": {"type": "array", "items": {"$ref": "#/$defs/name"}, "uniqueItems": true},
         "rows": {"type": "array", "items": {"type": "array", "items": {"$ref": "#/$defs/term"}}},
         "at": {"$ref": "#/$defs/at"},
         "via": {"$ref": "#/$defs/via"},
@@ -240,8 +240,8 @@
       "properties": {
         "input": {"$ref": "#/$defs/plan"},
         "time": {"$ref": "#/$defs/term"},
-        "size": {"$ref": "#/$defs/limit_duration"},
-        "step": {"$ref": "#/$defs/limit_duration"},
+        "size": {"$ref": "#/$defs/limit_duration_above_0"},
+        "step": {"$ref": "#/$defs/limit_duration_above_0"},
         "origin": {"$ref": "#/$defs/term"},
         "partial": {"$ref": "#/$defs/option_keep_drop"},
         "as": {"type": "array", "prefixItems": [{"$ref": "#/$defs/name"}, {"$ref": "#/$defs/name"}], "items": false, "minItems": 2},
@@ -274,7 +274,10 @@
           "type": "array",
           "items": {"type": "array", "prefixItems": [{"$ref": "#/$defs/name"}, {"$ref": "#/$defs/term"}], "items": false, "minItems": 2}
         },
-        "aggs": {"type": "array", "items": {"$ref": "#/$defs/aggregate"}},
+        "aggs": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/aggregate", "properties": {"agg": {"not": {"enum": ["row_number", "rank", "lag", "lead"]}}}}
+        },
         "max_groups": {"$ref": "#/$defs/limit_count"},
         "past": {"$ref": "#/$defs/option_whole_partial"},
         "on_empty": {"$ref": "#/$defs/option_row_none"},
@@ -348,8 +351,8 @@
         "first": {"$ref": "#/$defs/name"},
         "starts": {"$ref": "#/$defs/predicate"},
         "ends": {"$ref": "#/$defs/predicate"},
-        "max_gap": {"$ref": "#/$defs/limit"},
-        "max_span": {"$ref": "#/$defs/limit"},
+        "max_gap": {"$ref": "#/$defs/limit_length"},
+        "max_span": {"$ref": "#/$defs/limit_length"},
         "max_rows": {"$ref": "#/$defs/limit_count"},
         "edge": {"$ref": "#/$defs/option_stays_splits"},
         "as": {"$ref": "#/$defs/name"},
@@ -421,7 +424,7 @@
         "keys": {"type": "array", "items": {"$ref": "#/$defs/name"}},
         "axis": {"$ref": "#/$defs/name"},
         "to": {"$ref": "#/$defs/term"},
-        "step": {"$ref": "#/$defs/limit"},
+        "step": {"$ref": "#/$defs/limit_step"},
         "set": {
           "type": "array",
           "items": {"type": "array", "prefixItems": [{"$ref": "#/$defs/name"}, {"$ref": "#/$defs/term"}], "items": false, "minItems": 2}
@@ -966,7 +969,7 @@
                     "lists": {"enum": ["each"]},
                     "to": {"enum": ["bool", "int", "real", "string", "time", "duration", "ip", "list", "map"]},
                     "on_fail": {"$ref": "#/$defs/option_missing_error"},
-                    "unit": {"$ref": "#/$defs/duration"},
+                    "unit": {"$ref": "#/$defs/positive_duration"},
                     "fraction": {"$ref": "#/$defs/option_cut_floor_round_missing"},
                     "at": {"$ref": "#/$defs/at"},
                     "via": {"$ref": "#/$defs/via"},
@@ -1372,7 +1375,10 @@
                     "via": {"$ref": "#/$defs/via"},
                     "written": {"type": "string"}
                   },
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "dependentSchemas": {"width": {"not": {"required": ["separator"]}}},
+                  "if": {"required": ["negative"], "properties": {"negative": {"enum": ["complement_32", "complement_64"]}}},
+                  "then": {"required": ["base"], "properties": {"base": {"enum": [2, 8, 16]}}}
                 }
               },
               {
@@ -2343,9 +2349,18 @@
       "additionalProperties": false,
       "allOf": [
         {"if": {"properties": {"agg": {"enum": ["count", "row_number", "rank"]}}}, "else": {"required": ["of"]}},
-        {"if": {"properties": {"agg": {"enum": ["first", "last"]}}}, "then": {"required": ["order"]}},
+        {
+          "if": {"properties": {"agg": {"enum": ["first", "last"]}}},
+          "then": {"required": ["order"]},
+          "else": {"not": {"required": ["skip_missing"]}}
+        },
+        {"if": {"properties": {"agg": {"enum": ["row_number", "rank", "lag", "lead"]}}}, "then": {"not": {"required": ["where"]}}},
         {"if": {"properties": {"agg": {"enum": ["stdev", "variance"]}}}, "then": {"required": ["over"]}},
-        {"if": {"properties": {"agg": {"const": "percentile"}}}, "then": {"required": ["p", "method"]}},
+        {
+          "if": {"properties": {"agg": {"const": "percentile"}}},
+          "then": {"required": ["p", "method"]},
+          "else": {"properties": {"estimate": {"not": {"required": ["rank_within"]}}}}
+        },
         {
           "if": {"properties": {"agg": {"enum": ["sum", "avg", "min", "max"]}}},
           "then": {"properties": {"empty": {"type": ["string", "number", "boolean"]}}},
@@ -2368,14 +2383,14 @@
               "required": ["lookback"],
               "oneOf": [{"required": ["every"]}, {"required": ["times"]}],
               "properties": {
-                "every": {"$ref": "#/$defs/limit_duration"},
+                "every": {"$ref": "#/$defs/limit_duration_above_0"},
                 "times": {"type": "array", "items": {"$ref": "#/$defs/calendar"}, "minItems": 1},
                 "begins": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"},
                 "ends": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"},
                 "lookback": {"$ref": "#/$defs/limit_duration"},
                 "reruns": {"type": "array", "items": {"$ref": "#/$defs/limit_duration"}, "minItems": 1},
                 "delay": {"$ref": "#/$defs/limit_duration"},
-                "snap": {"$ref": "#/$defs/limit_duration"},
+                "snap": {"$ref": "#/$defs/limit_duration_above_0"},
                 "edges": {"$ref": "#/$defs/option_closed_right_open_left_open_both_open"}
               },
               "additionalProperties": false
@@ -2422,7 +2437,7 @@
           "required": ["n", "past"],
           "properties": {
             "n": {"$ref": "#/$defs/limit_count"},
-            "per": {"$ref": "#/$defs/limit_duration"},
+            "per": {"$ref": "#/$defs/limit_duration_above_0"},
             "order": {
               "anyOf": [
                 {"type": "array", "items": {"$ref": "#/$defs/order_key"}},
@@ -2483,7 +2498,7 @@
           "items": {
             "type": "object",
             "required": ["n", "per"],
-            "properties": {"n": {"$ref": "#/$defs/limit_count"}, "per": {"$ref": "#/$defs/limit_duration"}, "of": {"type": "string", "minLength": 1}},
+            "properties": {"n": {"$ref": "#/$defs/limit_count"}, "per": {"$ref": "#/$defs/limit_duration_above_0"}, "of": {"type": "string", "minLength": 1}},
             "additionalProperties": false
           },
           "minItems": 1
@@ -2571,6 +2586,8 @@
     },
     "time_of_day": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"},
     "duration": {"type": "string", "pattern": "^-?([0-9]+(ns|us|ms|s|m|h|d|w))+$"},
+    "length_duration": {"type": "string", "pattern": "^([0-9]+(ns|us|ms|s|m|h|d|w))+$"},
+    "positive_duration": {"type": "string", "pattern": "^(?=.*[1-9])([0-9]+(ns|us|ms|s|m|h|d|w))+$"},
     "limit_count": {
       "anyOf": [
         {"type": "integer", "minimum": 0},
@@ -2623,18 +2640,43 @@
     },
     "limit_duration": {
       "anyOf": [
-        {"$ref": "#/$defs/duration"},
+        {"$ref": "#/$defs/length_duration"},
         {
           "type": "object",
           "required": ["value", "from"],
-          "properties": {"value": {"$ref": "#/$defs/duration"}, "from": {"enum": ["rule", "default", "engine"]}},
+          "properties": {"value": {"$ref": "#/$defs/length_duration"}, "from": {"enum": ["rule", "default", "engine"]}},
           "additionalProperties": false
         },
         {
           "type": "object",
           "required": ["open", "id", "reason"],
           "properties": {
-            "open": {"anyOf": [{"const": "any"}, {"type": "array", "items": {"$ref": "#/$defs/duration"}, "minItems": 2}]},
+            "open": {"anyOf": [{"const": "any"}, {"type": "array", "items": {"$ref": "#/$defs/length_duration"}, "minItems": 2}]},
+            "id": {"type": "string", "minLength": 1},
+            "reason": {"type": "string", "minLength": 1},
+            "example": {},
+            "at": {"$ref": "#/$defs/at"},
+            "via": {"$ref": "#/$defs/via"},
+            "written": {"type": "string"}
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "limit_duration_above_0": {
+      "anyOf": [
+        {"$ref": "#/$defs/positive_duration"},
+        {
+          "type": "object",
+          "required": ["value", "from"],
+          "properties": {"value": {"$ref": "#/$defs/positive_duration"}, "from": {"enum": ["rule", "default", "engine"]}},
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["open", "id", "reason"],
+          "properties": {
+            "open": {"anyOf": [{"const": "any"}, {"type": "array", "items": {"$ref": "#/$defs/positive_duration"}, "minItems": 2}]},
             "id": {"type": "string", "minLength": 1},
             "reason": {"type": "string", "minLength": 1},
             "example": {},
@@ -2660,6 +2702,56 @@
           "required": ["open", "id", "reason"],
           "properties": {
             "open": {"anyOf": [{"const": "any"}, {"type": "array", "items": {"anyOf": [{"type": "number"}, {"$ref": "#/$defs/duration"}]}, "minItems": 2}]},
+            "id": {"type": "string", "minLength": 1},
+            "reason": {"type": "string", "minLength": 1},
+            "example": {},
+            "at": {"$ref": "#/$defs/at"},
+            "via": {"$ref": "#/$defs/via"},
+            "written": {"type": "string"}
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "limit_length": {
+      "anyOf": [
+        {"anyOf": [{"type": "number", "minimum": 0}, {"$ref": "#/$defs/length_duration"}]},
+        {
+          "type": "object",
+          "required": ["value", "from"],
+          "properties": {"value": {"anyOf": [{"type": "number", "minimum": 0}, {"$ref": "#/$defs/length_duration"}]}, "from": {"enum": ["rule", "default", "engine"]}},
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["open", "id", "reason"],
+          "properties": {
+            "open": {"anyOf": [{"const": "any"}, {"type": "array", "items": {"anyOf": [{"type": "number", "minimum": 0}, {"$ref": "#/$defs/length_duration"}]}, "minItems": 2}]},
+            "id": {"type": "string", "minLength": 1},
+            "reason": {"type": "string", "minLength": 1},
+            "example": {},
+            "at": {"$ref": "#/$defs/at"},
+            "via": {"$ref": "#/$defs/via"},
+            "written": {"type": "string"}
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "limit_step": {
+      "anyOf": [
+        {"anyOf": [{"type": "number", "exclusiveMinimum": 0}, {"$ref": "#/$defs/positive_duration"}]},
+        {
+          "type": "object",
+          "required": ["value", "from"],
+          "properties": {"value": {"anyOf": [{"type": "number", "exclusiveMinimum": 0}, {"$ref": "#/$defs/positive_duration"}]}, "from": {"enum": ["rule", "default", "engine"]}},
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["open", "id", "reason"],
+          "properties": {
+            "open": {"anyOf": [{"const": "any"}, {"type": "array", "items": {"anyOf": [{"type": "number", "exclusiveMinimum": 0}, {"$ref": "#/$defs/positive_duration"}]}, "minItems": 2}]},
             "id": {"type": "string", "minLength": 1},
             "reason": {"type": "string", "minLength": 1},
             "example": {},
@@ -2985,14 +3077,14 @@
     "option_whole_missing": {
       "anyOf": [
         {"enum": ["whole", "missing"]},
-        {"allOf": [{"$ref": "#/$defs/open"}, {"properties": {"open": {"anyOf": [{"const": "any"}, {"items": {"enum": ["whole", "missing"]}}]}}}]}
+        {"allOf": [{"$ref": "#/$defs/open"}, {"properties": {"open": {"type": "array", "items": {"enum": ["whole", "missing"]}}}}]}
       ]
     },
     "option_whole_missing_each": {
       "anyOf": [
         {"enum": ["whole", "missing", "each"]},
         {
-          "allOf": [{"$ref": "#/$defs/open"}, {"properties": {"open": {"anyOf": [{"const": "any"}, {"items": {"enum": ["whole", "missing", "each"]}}]}}}]
+          "allOf": [{"$ref": "#/$defs/open"}, {"properties": {"open": {"type": "array", "items": {"enum": ["whole", "missing", "each"]}}}}]
         }
       ]
     },
@@ -3000,7 +3092,7 @@
       "anyOf": [
         {"enum": ["whole", "missing", "each", "every"]},
         {
-          "allOf": [{"$ref": "#/$defs/open"}, {"properties": {"open": {"anyOf": [{"const": "any"}, {"items": {"enum": ["whole", "missing", "each", "every"]}}]}}}]
+          "allOf": [{"$ref": "#/$defs/open"}, {"properties": {"open": {"type": "array", "items": {"enum": ["whole", "missing", "each", "every"]}}}}]
         }
       ]
     },
