@@ -410,7 +410,7 @@ class IndexTests(unittest.TestCase):
         self.assertIn("specs/languages/sigma-1.0.md", _read(ROOT / "llms.txt"))
         self.assertIn("specs/languages/sigma-1.0", json.loads(_read(ROOT / "site" / "meta.json"))["pages"])
         self.assertIn("| [0036](0036-sigma-language.md) | Sigma language and its HarfangLab dialect | accepted |", _read(ROOT / "rfcs" / "README.md"))
-        self.assertIn('version: "1.48"', _read(HARFANGLAB))
+        self.assertIn('version: "1.49"', _read(HARFANGLAB))
         self.assertIn("| 1.10 | 2026-12-19 |", _read(HARFANGLAB))
         self.assertNotIn("Sigma: not checked.", _read(HARFANGLAB))
 
