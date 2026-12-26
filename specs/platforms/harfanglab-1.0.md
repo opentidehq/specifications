@@ -1,6 +1,6 @@
 ---
 spec: platform-harfanglab
-version: "1.48"
+version: "1.49"
 schema_id: platform::harfanglab::1.0
 status: normative
 supersedes: null
@@ -532,7 +532,7 @@ When a rule changes from `sigma` to `yara`, a recorded value that is the rule's 
 
 A Tide rule is one kind. A change of kind, a `sigma` block replaced by a `yara` block or the reverse, writes the new kind at its own endpoint, and HarfangLab keeps the rule of the old kind live, under the same name: that was observed on a HarfangLab 6.3.25 tenant ([opentidehq/opentide#4224](https://github.com/opentidehq/opentide/issues/4224)). Deploy reports it and never removes it.
 
-- After it writes a YARA rule, or retires one (a `DELETION` or a prune, whether or not it found a file to delete), deploy MUST read `GET {url}/api/data/threat_intelligence/SigmaRule/{uuid}/` once, `uuid` the rule's `metadata.uuid`, and report:
+- After it writes a YARA rule, retires one (a `DELETION` or a prune, whether or not it found a file to delete), or finds no file to disable (a `DISABLEMENT` skipped as `external_id_missing`), deploy MUST read `GET {url}/api/data/threat_intelligence/SigmaRule/{uuid}/` once, `uuid` the rule's `metadata.uuid`, and report:
 
   | Answer | Finding |
   |--------|---------|
@@ -541,7 +541,7 @@ A Tide rule is one kind. A change of kind, a `sigma` block replaced by a `yara` 
   | HTTP 404 whose JSON has a string `detail` | nothing |
   | Any other answer: another status, a page, an empty or unparsable answer, no answer | nothing; the check is skipped, never retried |
 
-- A check MUST NOT fail the rule, change the run's exit code, write, delete, or change deployment state. A dry run, which sends nothing, checks nothing. A rule whose write or delete failed is not checked.
+- A check MUST NOT fail the rule, change the run's exit code, write, delete, or change deployment state. A dry run, which sends nothing, checks nothing. A rule whose write or delete failed is not checked. A `DISABLEMENT` that finds no file has not failed: it is skipped, and the Sigma rule that a change of kind left is still on, which nothing else tells whoever disabled the rule.
 - Deploy MUST NOT delete the rule of the other kind. HarfangLab documents that a change of kind keeps it, and whether it should go is the user's decision.
 - After it writes a Sigma rule, or deletes one, deploy MUST look in the tenant's [listing](#yara-files) for YARA files that carry the rule's [marker](#yara-files), meta `id = "<uuid>"` with `uuid` the rule's `metadata.uuid`, when that listing already ran in this run and is complete. It reports one finding per such file, naming the file's `id`:
 
@@ -922,3 +922,4 @@ Fixtures: [fixtures/platforms/harfanglab-sigma.yaml](../../fixtures/platforms/ha
 | 1.46 | 2026-12-24 | The [advisory](#advisories) `harfanglab_unknown_setting` ([opentidehq/opentide#4824](https://github.com/opentidehq/opentide/issues/4824)): an `action`, `maturity`, or `confidence` outside its words still deploys as `alert`, `experimental`, or `moderate`, and validation now says so. Schema id unchanged. |
 | 1.47 | 2026-12-24 | Errata, a change of kind ([YARA files](#yara-files), [deployment-state](../deployment-state.md#inflight-id-record) 1.56): a rule that turns from `sigma` to `yara` in a pull request leaves its Sigma rule to the staging cleanup ([opentidehq/opentide#4851](https://github.com/opentidehq/opentide/issues/4851)), and the retirement of that address does not take a file the state names by its own id for it; one turned to `sigma` and back takes its own file back ([opentidehq/opentide#4852](https://github.com/opentidehq/opentide/issues/4852)). [A rule of the other kind left on the tenant](#a-rule-of-the-other-kind-left-on-the-tenant) is checked after a retirement too ([opentidehq/opentide#4894](https://github.com/opentidehq/opentide/issues/4894)). Schema id unchanged. |
 | 1.48 | 2026-12-25 | [Exclusions](#exclusions) ([opentidehq/opentide#5080](https://github.com/opentidehq/opentide/issues/5080)): an entry on a rule whose condition asks for every selection (`all of them`) is `exclusion_query`, a boolean in a list is `exclusion_operator_unsupported`, and an address with no prefix is its network. The goldens name the host by `AgentHostname`: a tenant refuses `Computer`. Schema id unchanged. |
+| 1.49 | 2026-12-26 | Erratum, [a rule of the other kind left on the tenant](#a-rule-of-the-other-kind-left-on-the-tenant) ([opentidehq/opentide#5506](https://github.com/opentidehq/opentide/issues/5506)): it is checked after a `DISABLEMENT` that found no YARA file too. A rule turned from `sigma` to `yara` and disabled in one merge left its Sigma rule on, and the run said only that there was nothing to disable. Schema id unchanged. |
