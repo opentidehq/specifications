@@ -2,6 +2,10 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## platform-harfanglab 1.49
+
+- Erratum. Deploy looks for [a rule of the other kind left on the tenant](specs/platforms/harfanglab-1.0.md#a-rule-of-the-other-kind-left-on-the-tenant) after a `DISABLEMENT` that found no YARA file too, as it does after a retirement ([opentidehq/opentide#5506](https://github.com/opentidehq/opentide/issues/5506)). Whoever turned a rule from `sigma` to `yara` and disabled it in one merge should look for its Sigma rule on the tenant: it is still on.
+
 ## mir 1.0
 
 - **Breaking** for a module written by hand: the [`empty`](specs/mir.md#nothing-to-read) of an aggregate is a number, a text or a boolean on `sum`, `avg`, `min` and `max`, `"list"` or `"missing"` on `list` and `set`, and refused on every other aggregate. An open value there was read as a constant object, and a sum of nothing gave that object. A `map` above the node says it, and the text says how ([opentidehq/opentide#4928](https://github.com/opentidehq/opentide/issues/4928)). opentide writes no such module, so nobody who writes queries has to act.
