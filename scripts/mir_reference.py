@@ -1765,8 +1765,7 @@ class Sequence:
         self.ties, self.in_order = run.option(node["ties"]), run.option(node.get("in_order"), True)
         self.reuse = run.option(node.get("reuse"), False)
         self.within, self.stays = run.limit(node["within"]), run.option(node.get("edge")) == "stays"
-        loaded = {id(s): s for s in self.steps}
-        loaded = {i: self.load(s) for i, s in loaded.items()}  # steps alike read one table
+        loaded = {id(s): self.load(s) for s in node["steps"]}  # steps alike read one table
         self.tables = [loaded[id(s)] for s in self.steps]
         self.until = self.load(node["until"]) if "until" in node else []
         # One order of all rows for the engine's picks: the trace's, or as it picks; the same event at the same place.
@@ -2674,7 +2673,7 @@ def main(argv: list[str]) -> int:
         try:
             result: Any = evaluate(module, trace, environment)
         except NoAnswer as missing:
-            result = {"no answer": f"{missing}: give one in the environment file"}
+            result = {"no answer": f"{missing} (an environment file answers a box, a table or an open value)"}
         print(json.dumps({"open": environment.get("open", {}), **result}, indent=1, ensure_ascii=False))
     return 0
 
