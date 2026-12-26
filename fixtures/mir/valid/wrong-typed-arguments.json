@@ -1,5 +1,5 @@
 {
-  "about": "an argument is converted as `cast` converts it, and one that does not convert is missing: `\"1\"` and `true` are counts, `1.5` is none",
+  "about": "an argument that is not what the function takes is missing: `\"1\"` is a count, `true` and `1.5` are none, and a text is no time",
   "module": {
     "mir": "1.0",
     "language": "test",
@@ -11,6 +11,7 @@
         "keep": [],
         "set": [
           ["format", {"call": "format_time", "args": [{"field": "when"}], "format": "%F"}],
+          ["format_of_a_time", {"call": "format_time", "args": [{"const": "2026-01-01T00:00:00Z", "type": "time"}], "format": "%F"}],
           ["part", {"call": "date_part", "args": [{"const": 5}], "part": "year"}],
           ["diff", {"call": "date_diff", "args": [{"field": "when"}, {"const": "2026-01-01T00:00:00Z", "type": "time"}], "unit": "day", "count": "elapsed"}],
           ["binned", {"call": "bin", "args": [{"const": "x"}], "width": 5}],
@@ -26,5 +27,5 @@
     "alert": null
   },
   "trace": {"now": "2026-01-01T12:00:00Z", "events": [{"id": "a", "source": "events", "time": "2026-01-01T11:00:00Z", "fields": {"when": "2026-01-01T00:00:00Z"}}]},
-  "expect": [{"rows": [{"events": ["a"], "columns": {"format": "2026-01-01", "diff": 0, "start": "bc", "count": "a", "from": 2}}]}]
+  "expect": [{"rows": [{"events": ["a"], "columns": {"format_of_a_time": "2026-01-01", "start": "bc", "from": 2}}]}]
 }

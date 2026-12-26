@@ -502,7 +502,6 @@ def canonical_text(part: Any, order: Any = utf16) -> str:
         return "{" + ",".join(f"{canonical_text(k)}:{canonical_text(v, order)}" for k, v in members) + "}"
     if isinstance(part, list):
         return "[" + ",".join(canonical_text(v, order) for v in part) + "]"
-    part = file_number(part)  # a constant of a module may write one in digits that no ``int`` holds
     if not isinstance(part, float):
         return json.dumps(part, ensure_ascii=False)
     if part == 0:
@@ -537,6 +536,8 @@ def check(module: Any, what: str = "module") -> list[str]:
     ]
     if beyond_doubles(module):
         found.append(f"{what}: a number beyond the greatest double")
+    elif what == "module" and past_int(module):
+        found.append("module: a whole number that does not fit an int")
     if not found and what != "module":
         found = unreadable(module, what)
     if found or what != "module":
@@ -605,6 +606,20 @@ def beyond_doubles(part: Any) -> bool:
     return isinstance(part, (int, float)) and not abs(part) <= sys.float_info.max
 
 
+def past_int(part: Any) -> bool:
+    """Whether a whole number that does not fit an ``int`` is written anywhere in a file."""
+    if isinstance(part, (dict, list)):
+        return any(map(past_int, part.values() if isinstance(part, dict) else part))
+    return type(part) is int and fitting(part) is MISSING
+
+
+def as_reals(part: Any) -> Any:
+    """A part of an environment for a place in a module: there a whole number past an ``int`` is a ``real``."""
+    if isinstance(part, dict):
+        return {k: as_reals(v) for k, v in part.items()}
+    return [as_reals(v) for v in part] if isinstance(part, list) else file_number(part)
+
+
 def typed_wrong(part: Any) -> list[str]:
     """The ``{"type", "value"}`` of a trace or an environment that are no value of their type."""
     if isinstance(part, dict) and set(part) == {"type", "value"}:
@@ -655,7 +670,7 @@ def refuse_answers(module: dict, environment: dict) -> None:
         elif not check(put(module, part, {"const": None})):  # a term takes any value
             found = typed_wrong(answer["value"]) + ["a number beyond the greatest double"] * beyond_doubles(answer["value"])
         else:
-            found = check(put(module, part, answer["value"]))
+            found = check(put(module, part, as_reals(answer["value"])))
         if found:
             raise NoAnswer(f"open value {part['id']!r} does not take {answer!r}: {found[0]}")
 
@@ -963,15 +978,12 @@ class Run:
             return self.maths(name, args, term)
         if name == "bin":
             width, origin = self.limit(term["width"]), args[1] if len(args) > 1 else None
-            if isinstance(value, str) and isinstance(width, Duration):  # a text is a time or a duration, never both
-                at = self.argument(value, "time")
-                value = self.argument(value, "duration") if at is MISSING else at
             if isinstance(value, (Time, Duration)):
                 origin = 0 if origin is None else self.argument(origin, "time" if isinstance(value, Time) else "duration")
                 if not isinstance(width, Duration) or width <= 0 or origin is MISSING:
                     return MISSING
                 return type(value)(origin + (value - origin) // width * width)
-            value, width = self.argument(value, "number"), number(width)
+            value, width = number(value), number(width)  # a width of the other kind than the value is none
             origin = 0 if origin is None else self.argument(origin, "number")
             if MISSING in (value, width, origin) or width <= 0:
                 return MISSING
@@ -1004,11 +1016,11 @@ class Run:
         if name == "to_json":
             return json_of(value)
         if name == "get":
-            index = one_value(args[1])  # the key is not converted: a text and a number ask for different things
+            index = one_value(args[1])  # a whole number is a place, also in the list a map stands for; only a text is a key
             if isinstance(index, float) and index.is_integer():
                 index = int(index)
-            if isinstance(value, dict):
-                return value.get(index, MISSING) if isinstance(index, str) else MISSING
+            if isinstance(value, dict) and isinstance(index, str):
+                return value.get(index, MISSING)
             values = listed(value)
             if isinstance(index, str):
                 return each_of(values, lambda v: v.get(index, MISSING) if isinstance(v, dict) else MISSING)
@@ -1060,15 +1072,14 @@ class Run:
             return text if self.option(term.get("on_fail")) == "keep" else self.failed(term)
 
     def argument(self, value: Any, to: str) -> Any:
-        """An argument as the type that its function takes, as ``cast`` converts it without a ``unit``: a ``number``, a
-        ``whole`` number, a ``time`` or a ``duration``. One that does not convert is ``MISSING``."""
+        """An argument as what its function takes: a ``number``, which a text may write, or a ``whole`` one, ``1.0`` too;
+        a ``time`` or a ``duration``, which is read from no text. Anything else is ``MISSING``."""
         if to in ("time", "duration"):
-            return self.cast(value, to) if isinstance(value, (str, Time, Duration)) else MISSING
-        if isinstance(value, (Time, Duration)):
-            return MISSING
-        if to == "whole":
-            return fitting(self.cast(value, "int", fraction="missing"))
-        return int(value) if isinstance(value, bool) else number(value)
+            return value if isinstance(value, Time if to == "time" else Duration) else MISSING
+        found = number(value)  # no bool is one
+        if to == "number" or found is MISSING:
+            return found
+        return fitting(int(found)) if found == int(found) else MISSING
 
     def arithmetic(self, name: str, a: Any, b: Any, result: str | None) -> Any:
         """Numbers, times and durations."""
@@ -1401,7 +1412,9 @@ class Run:
             clocked = isinstance(at, Time) and isinstance(origin, Time)  # else there is no window
             start = origin + (at - origin) // step * step if clocked else MISSING
             while start is not MISSING and start + size > at:
-                if self.option(node.get("partial"), "keep") == "drop" and not (self.start <= start and start + size <= self.end):
+                early = self.start is not MISSING and start < self.start  # past what the run reads, where it has a limit
+                late = self.end is not MISSING and start + size > self.end
+                if (early or late) and self.option(node.get("partial"), "keep") == "drop":
                     start -= step
                     continue
                 names = dict(zip(node["as"], (Time(start), Time(start + size)), strict=True))
@@ -1468,7 +1481,7 @@ class Run:
     def node_group(self, node: dict, outer: Scope | None) -> list[Tuple]:
         table = self.plan(node["input"], outer)
         groups, alone = self.keyed(node, table, [t for _, t in node["keys"]], outer)
-        # One order of tied rows for the node: every aggregate that reads rows in an order breaks ties by it.
+        # One order of tied rows for the node, by which `first` and `last` break ties; `any`, `list` and `set` pick their own.
         turn = {id(row): i for i, (row, _) in enumerate(self.in_turn(table))}
         tables = list(groups.values())
         tables += [([self.term(t, Scope(r, outer)) for _, t in node["keys"]], [(r, p)]) for r, p in alone]

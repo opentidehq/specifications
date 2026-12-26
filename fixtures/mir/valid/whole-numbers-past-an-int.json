@@ -1,5 +1,5 @@
 {
-  "about": "digits that do not fit an `int` write a `real` in a module, a trace, a reference row and an open answer",
+  "about": "digits that do not fit an `int` write a `real` in a trace, a reference row and an open answer",
   "module": {
     "mir": "1.0",
     "language": "test",
@@ -9,7 +9,6 @@
         "node": "map",
         "keep": [],
         "set": [
-          ["module", {"call": "type_of", "args": [{"const": 9223372036854775808}]}],
           ["field", {"call": "type_of", "args": [{"field": "v"}]}],
           ["reference", {"call": "type_of", "args": [{"field": "r"}]}],
           ["answer", {"call": "type_of", "args": [{"open": "any", "id": "limit", "reason": "no vendor says"}]}],
@@ -22,5 +21,5 @@
   },
   "trace": {"now": "2026-01-01T12:00:00Z", "events": [{"id": "a", "source": "events", "time": "2026-01-01T11:00:00Z", "fields": {"v": 9223372036854775808}}]},
   "environment": {"references": {"t": [{"r": -9223372036854775809}]}, "open": {"limit": {"value": 9223372036854775808}}},
-  "expect": [{"rows": [{"events": ["a"], "columns": {"module": "real", "field": "real", "reference": "real", "answer": "real", "fits": "int"}}]}]
+  "expect": [{"rows": [{"events": ["a"], "columns": {"field": "real", "reference": "real", "answer": "real", "fits": "int"}}]}]
 }

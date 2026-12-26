@@ -152,7 +152,7 @@
       "type": "object",
       "required": ["node", "columns", "rows"],
       "properties": {
-        "columns": {"type": "array", "items": {"$ref": "#/$defs/name"}},
+        "columns": {"type": "array", "items": {"$ref": "#/$defs/name"}, "uniqueItems": true},
         "rows": {"type": "array", "items": {"type": "array", "items": {"$ref": "#/$defs/term"}}},
         "at": {"$ref": "#/$defs/at"},
         "via": {"$ref": "#/$defs/via"},
