@@ -450,6 +450,9 @@ class LeftoverTests(unittest.TestCase):
         text = _section(_read(SPEC), "#### A rule of the other kind left on the tenant", "#### Request bodies")
         for phrase in ("`harfanglab_rule_leftover`", "**warning**", "**information**", "MUST NOT delete", "A dry run"):
             self.assertIn(phrase, text)
+        # When the Sigma rule is read (opentide#4224, #4894, #5506).
+        for run in ("After it writes a YARA rule", "whether or not it found a file to delete", "finds no file to disable"):
+            self.assertIn(run, text)
         drift = _section(_read(SPEC), "### Drift read-back", "#### Write-back")
         self.assertIn("`harfanglab_rule_leftover`", drift)
         self.assertIn("| `harfanglab_rule_leftover` | finding note |", _read(ROOT / "specs" / "drift.md"))
