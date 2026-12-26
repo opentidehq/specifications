@@ -769,7 +769,7 @@ Each row is a theorem that a function of `opentide-mir` MUST carry as its contra
 | M6 | `lineage`, `decides`, `reads` | Give what the definitions of the same name give. And the definitions are right, for every admitted `Env`: two traces that agree on `reads(m)` have the same `meaning`; leaving out the events that `reads(m)` does not speak of leaves it the same; and two that agree on `decides(m)` and on the lineage of a column have the same alerts with the same values in that column, whatever the others hold |
 | M7 | `position` | Gives every position, or says that there are too many. And the definition is right: where a filter's position is empty and its predicate is true of no row, `main` has no rows |
 | M8 | `missing_in_place` | Says that a row stays, or goes, only if it does for every outcome of the other tests; and says "depends" only if two outcomes differ |
-| M9 | `evaluate` | An answer it gives is the `meaning` for every admitted `Env` that extends the one given. Otherwise it names what it lacks: the open value, box, reference, function, pattern, budget or depth. With all of them given it answers |
+| M9 | `evaluate` | An answer it gives is the `meaning` for every admitted `Env` that extends the one given. Otherwise it [names what it lacks](#what-evaluate-lacks), and never that the module is not well-formed |
 | M10 | each lowering | Any text that parses gives a `well_formed` module whose spans lie inside the text, with every `and`, `or` and `not` as written, and a box for each part it does not lower |
 | M11 | each lowering | The module's `meaning` is what the language's own semantics gives the query, under [RFC 0040](../rfcs/0040-query-contracts.md#16-implementation) |
 
@@ -786,12 +786,30 @@ fn evaluate(m: &Module, t: &Trace, given: &Environment) -> (r: Result<Vec<Alert>
     ensures
         r matches Ok(alerts) ==> forall|e: Env| admits(m@, e) && extends(e, given@) ==>
             #[trigger] meaning(m@, t@, e) == alerts@.to_multiset(),
-        r matches Err(lacks) ==> asked(m@, t@, given@, lacks@);
+        r matches Err(lacks) ==> asked(m@, given@, lacks@);
 
 proof fn position_is_strict(m: Module, at: At, e: Env, run: Run)
     requires well_formed(m), position(m, at).contains(Seq::empty()), never_true(m, at, e, run),   // the filter's predicate, of any row
     ensures rows(m, main(m), e, run).len() == 0;
 ```
+
+### What `evaluate` lacks
+
+An evaluation that gives no answer MUST name one thing that it lacks. M9 proves this of what it names:
+
+| It names | What is proved |
+|---|---|
+| an open value, by its `id` | The module has it. Where it is said to have no answer, the environment gives none. Where its answer is said not to fit, the environment gives one; that this one does not fit is not proved. An open order is named only when it has no candidates, because then no answer says how it places a row |
+| a box, by its name | The module has a box of this name, and the environment has no answer for some arguments of it. That these are the arguments it was asked for is not proved |
+| a reference table, by its name | The module reads it, and the environment has none |
+| whom the engine picks, or that an estimate is taken as exact | The environment does not say. That the module depends on it is not proved: a pick may be named where every pick gives the same alerts |
+| a zone | The time zone database has no zone of this name. That the module asks for it is not proved |
+| a pattern | Nothing of this pattern in its own dialect |
+| a function, a depth, the budget, a number or a time past its type | Nothing: these are limits of the evaluator and no part of an environment |
+
+M9 does not say that the answer depends on what is named, or that an evaluation with everything given answers. To say the first, a second definition would be needed, of what a meaning depends on. The second would be false: an evaluation can still pass a limit that no environment lifts, such as the budget, a depth or 64 bits. The guarantee is enough without them, because a refusal that was not needed gives no answer, and so never a wrong one.
+
+That it answers is tested instead: `evaluate` MUST answer each [fixture](#examples), with every open value answered as the fixture says, whomever the engine picks where the fixture does not say, and an estimate taken as exact. The one exception is a function that has no proved kernel yet ([rule 5](#in-full)).
 
 ### In full
 
@@ -932,3 +950,4 @@ Every fixture of [fixtures/mir/valid/](../fixtures/mir/valid/) is a module, a tr
 | 1.0 | 2026-12-25 | Erratum: the [`empty`](#nothing-to-read) of an aggregate is a number, a text or a boolean, and stands only on the aggregates whose row names it. An open value there was read as a constant object, so a sum of nothing gave that object ([opentidehq/opentide#4928](https://github.com/opentidehq/opentide/issues/4928)). |
 | 1.0 | 2026-12-25 | Errata, where the text was silent or two readings of it were possible, found by comparing the text, the formal definition and the reference evaluator construct by construct ([opentidehq/opentide#4928](https://github.com/opentidehq/opentide/issues/4928)): a `drop` drops the one row whose value was asked for; a failure of the run wins over a dropped row; a node has one order of tied rows; `lag`, `lead`, `rank` and `row_number` count places; what a forbidden step's `where` may read, and `settled` is written out with one; what a `named` capture gives; an empty list of `values`; how a group shows a whole number; which lengths are above 0; what a distance is; a name given twice; what a function reads an argument as; what an index on a map gives; numbers and times past their types; `same_answer`; and what `split`, `join`, `bin`, `cast`, `format_number`, `parse_json` and `to_json` do at their edges. |
 | 1.0 | 2026-12-25 | Erratum, where the text was silent: [roots, logarithms and angles](#roots-logarithms-and-angles) are the double nearest to the exact value, and the text says where each is `missing`. The reference evaluator gave what Python's library gives, and rounded a variance before its root ([opentidehq/opentide#5234](https://github.com/opentidehq/opentide/issues/5234)). |
+| 1.0 | 2026-12-26 | Erratum: M9 said that `evaluate` answers when everything it names is given, which the evaluator's own limits do not allow, and left `asked` undefined. [What `evaluate` lacks](#what-evaluate-lacks) says what is proved of each thing it names, and why that is enough ([opentidehq/opentide#5066](https://github.com/opentidehq/opentide/issues/5066)). No meaning changes. |
