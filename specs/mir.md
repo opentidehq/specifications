@@ -472,7 +472,7 @@ A function gives `missing` when an argument is `missing`, and a function of one 
 | `cast` | `to`: a type; `on_fail`: `missing` (default), `error`, also where the result does not fit its type; `unit`; `fraction`: `cut` (default), `floor`, `round`, `missing` | `error` fails the run. `unit` is REQUIRED between a number and a time or duration: how much one is. `fraction` says what an `int` does with one. A text is a number when it is an optional sign, digits with an optional point, and an optional exponent, and nothing else: no white space around it. One of digits alone that does not fit an `int` is a `real`. A `real` becomes a time through its shortest decimal form, times `unit`, to the nearest nanosecond |
 | `add`, `subtract`, `multiply` | | numbers. A time minus a time is a duration; a time plus or minus a duration a time; a duration times a number a duration |
 | `divide`, `modulo` | `result`: `real`, `truncate`, `floor` | dividing by zero is `missing`. A duration by a duration is a number, by a number a duration |
-| `abs`, `floor`, `ceil`, `sqrt`, `log`, `exp`, `pow`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2` (y, x) | `base` of `log`, which is e by default | `missing` where it is undefined; angles in radians |
+| `abs`, `floor`, `ceil`, `sqrt`, `log`, `exp`, `pow`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2` (y, x) | `base` of `log`, which is e by default; one that is not above 0, or is 1, is refused | `missing` where it is undefined; angles in radians; the nearest `real` ([roots, logarithms and angles](#roots-logarithms-and-angles)) |
 | `bit_and`, `bit_or`, `bit_xor` | | of two whole numbers, in 64-bit two's complement; else `missing` |
 | `round` | `digits`; `half`: `away`, `even`, `up` | |
 | `least`, `greatest` | | of the arguments that are not `missing` |
@@ -490,6 +490,25 @@ A function gives `missing` when an argument is `missing`, and a function of one 
 | `list_map`, `list_filter` (list) | `as`, and `do`: a term, or `where`: a predicate | |
 | `url_decode`, `base64_decode`, `hex_decode` | `on_fail`; `charset`: `UTF-8` (default), `UTF-16LE`, `UTF-16BE`, `ISO-8859-1`; for `url_decode`, `plus`: `keep`, `space`, and `on_fail` may be `keep` | `plus` is REQUIRED: what a `+` becomes. `on_fail: keep` gives a text that fails back unchanged. What fails is in [coded texts](#coded-texts) |
 | `hash` | `algorithm`: `md5`, `sha1`, `sha256`, `sha512` | of the text's UTF-8 bytes, in lower-case hexadecimal: [RFC 1321](https://www.rfc-editor.org/rfc/rfc1321) for `md5`, [FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final) for the others |
+
+#### Roots, logarithms and angles
+
+`sqrt`, `log`, `exp`, `pow`, `stdev` and the functions of angles give a number that often no fraction writes. What they give is the `real` nearest to the exact value, half to even, as if the value were known in all its digits and rounded once. An argument counts with its exact value: a `real` is the fraction it holds, and an `int` is not rounded to a `real` first. A value that rounds past the greatest double is `missing`, and one nearer to 0 than to any other double is 0.
+
+| Function | `missing` for | Exact values, which are given exactly |
+|---|---|---|
+| `sqrt` | a number below 0 | the root of a square |
+| `log` | a number that is not above 0 | the `log` of 1 is 0; with a `base`, of the base's `n`th power it is `n` |
+| `exp` | | `exp` of 0 is 1 |
+| `pow` (x, y) | a base of 0 with an exponent below 0; a base below 0 with an exponent that is not whole | any base to the power of 0 is 1, also 0. Of two `int`s with an exponent that is not below 0, the result is an `int`, `missing` where it does not fit |
+| `sin`, `cos`, `tan` | | of 0: 0, 1 and 0. Every other argument is an angle, however large it is: `sin` of `1e22` is the sine of that number, not of a remainder in fewer digits |
+| `asin`, `acos` | a number below -1 or above 1 | `asin` of 0 and `acos` of 1 are 0 |
+| `atan` | | of 0 it is 0 |
+| `atan2` (y, x) | | the angle of the point (x, y), 0 at x = y = 0. The exact angle is above -π and at most π. A zero has no sign, so `atan2` of 0 and -1 is π |
+
+`stdev` is the root of the exact variance, which is not rounded before.
+
+Engines round `sqrt` so, as IEEE 754 requires, and promise less for the rest: many a neighbour of the nearest double, and some nothing. A lowering owes no box for that last digit. A query whose alert hangs on it (`exp(x) == 2.718281828459045`) may answer otherwise on its engine, and a test that holds a module against an engine compares the results of these functions to within two units in the last place, and a `log` with a `base`, which engines compute as a quotient, to within five. An engine that rounds an `int` past 2^53 to a double before it takes a sine or a root, or that sums squares for a `stdev`, may be further off. That is no matter of the last digit, and the profile says so where it is known.
 
 #### Dates in a format
 
@@ -723,10 +742,10 @@ pub open spec fn json_text(j: Json) -> Text;
 ```
 
 - A `Module` holds what has a meaning: no `at`, `via`, `written` or `reason`, and no key left out. So two modules with one canonical form are one `Module`, and that the canonical form keeps the meaning is a theorem about `module_of`.
-- A function whose kernel nobody has defined yet (a root or a logarithm) is a named function without a definition. `evaluate` MUST refuse it by name, so no answer rests on one.
+- A function whose kernel nobody has defined yet is a named function without a definition. `evaluate` MUST refuse it by name, so no answer rests on one. There is none at present.
 - An `Env` is total: it answers every reference table, box, open value and pick, so `meaning` always has a value. What an environment file leaves out is a `PartialEnv`, and a claim made with one MUST hold for every `Env` that `admits` allows and that `extends` it.
 - Each `spec` function MUST quote the sentences of this spec that it writes down. Where the two differ, this text wins, and the function has a bug.
-- The arithmetic of `real` is IEEE 754's: a sum, a difference, a product or a quotient is computed exactly and rounded once to the nearest double, half to even, and one beyond the greatest double is `missing`. So is the total of an aggregate, which therefore does not depend on the order of its rows. An `int` among `real`s counts with its exact value. The functions no fraction gives (`sqrt`, `log`, `sin` and so on) are named functions without a definition, and no theorem depends on what they give.
+- The arithmetic of `real` is IEEE 754's: a sum, a difference, a product or a quotient is computed exactly and rounded once to the nearest double, half to even, and one beyond the greatest double is `missing`. So is the total of an aggregate, which therefore does not depend on the order of its rows. An `int` among `real`s counts with its exact value. What a [root, a logarithm or an angle](#roots-logarithms-and-angles) gives is defined without real numbers: the value lies between two fractions, as close as one likes, that a partial sum of its series and a bound on the rest give, and the result is the double to which both round. A value that lies half way between two doubles is a fraction, and is compared as one.
 - `admits` MUST be proved to hold for some `Env`, for every well-formed module. A `holds` that no value meets says nothing. Otherwise "for every admitted environment" could be true of nothing.
 
 An **alert** of `meaning` is what a consumer sees: the time of its run, its rows without the module's own columns, the identities of the events behind each, and its payload. A column of a row that is `missing` is one that is not there, and the order of the columns says nothing. It does not hold the run, which has every event it saw, so two alerts are equal when they show the same. A run that an event starts goes by that event and not by a number, so an event that nothing reads changes no other run.
@@ -912,3 +931,4 @@ Every fixture of [fixtures/mir/valid/](../fixtures/mir/valid/) is a module, a tr
 | 1.0 | 2026-12-25 | Erratum, where the text was silent: `from` and `to` of [the hours](#the-alert-level) a rule alerts in are times of day, `HH:MM`. The schema took any text, and nothing said what another one means ([opentidehq/opentide#5066](https://github.com/opentidehq/opentide/issues/5066)). |
 | 1.0 | 2026-12-25 | Erratum: the [`empty`](#nothing-to-read) of an aggregate is a number, a text or a boolean, and stands only on the aggregates whose row names it. An open value there was read as a constant object, so a sum of nothing gave that object ([opentidehq/opentide#4928](https://github.com/opentidehq/opentide/issues/4928)). |
 | 1.0 | 2026-12-25 | Errata, where the text was silent or two readings of it were possible, found by comparing the text, the formal definition and the reference evaluator construct by construct ([opentidehq/opentide#4928](https://github.com/opentidehq/opentide/issues/4928)): a `drop` drops the one row whose value was asked for; a failure of the run wins over a dropped row; a node has one order of tied rows; `lag`, `lead`, `rank` and `row_number` count places; what a forbidden step's `where` may read, and `settled` is written out with one; what a `named` capture gives; an empty list of `values`; how a group shows a whole number; which lengths are above 0; what a distance is; a name given twice; what a function reads an argument as; what an index on a map gives; numbers and times past their types; `same_answer`; and what `split`, `join`, `bin`, `cast`, `format_number`, `parse_json` and `to_json` do at their edges. |
+| 1.0 | 2026-12-25 | Erratum, where the text was silent: [roots, logarithms and angles](#roots-logarithms-and-angles) are the double nearest to the exact value, and the text says where each is `missing`. The reference evaluator gave what Python's library gives, and rounded a variance before its root ([opentidehq/opentide#5234](https://github.com/opentidehq/opentide/issues/5234)). |
