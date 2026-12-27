@@ -1,6 +1,6 @@
 ---
 spec: linting
-version: "1.6"
+version: "1.7"
 schema_id: lint.policy::1.0
 status: normative
 supersedes: null
@@ -117,7 +117,7 @@ An implementation adds an entry for each remaining code of its analysis engine. 
 |-----|---------|
 | `kinds` | The object is a `threat`, `objective` or `rule`. |
 | `paths` | The object's path from the workspace root, with `/` between folders. See [Path patterns](#path-patterns). |
-| `objective_priority` | The `priority` of an objective the rule is linked to, or of the objective itself. |
+| `objective_priority` | The `priority` of an objective the rule is linked to, or of the objective itself, compared as written. A priority is free text, so a value that no objective has is no fault: the condition matches nothing. |
 | `platforms` | The block's platform. |
 | `tenants` | A tenant the block deploys to. |
 | `severity` | The block's alert severity, as [backtest](backtest.md) reads it: `Informational`, `Low`, `Medium`, `High`, `Critical`. |
@@ -200,7 +200,7 @@ allow = false
 | `lint_invalid_value` | error | A file that is not TOML, or a value of the wrong type or out of range, or a path pattern that could never match |
 | `lint_unknown_code` | error | A name that is no group and no code of `opentide explain`, with the nearest one; or a code under another check's table |
 | `lint_code_without_effect` | warning | A code that only `validate` reports. It loads, as today, and changes nothing |
-| `lint_unknown_selector` | error | A condition names a platform, tenant, status, severity, priority, kind or use that does not exist |
+| `lint_unknown_selector` | error | A condition names a platform, tenant, status, severity, kind or use that does not exist |
 | `lint_missing_key` | error | An override without `name`, `conditions` or `codes`, or with empty `codes` |
 | `lint_empty_conditions` | error | An override whose `conditions`, or a list in it, is empty |
 | `lint_duplicate_name` | error | Two overrides with one `name` in one file |
@@ -323,3 +323,4 @@ The bundled `lint.toml` sets no level: the defaults are the catalogue's. A file 
 | 1.4 | 2026-12-25 | Draft. `alternative_missing` starts as `info`. A lint on the MIR is skipped for a query that does not lower. |
 | 1.5 | 2026-12-25 | Normative: [RFC 0048](../rfcs/0048-linting.md) is accepted. The pages of the [evasion](evasion.md) lints. |
 | 1.6 | 2026-12-25 | The page key `credit`, for a lint whose idea comes from other people's work. |
+| 1.7 | 2026-12-25 | `lint_unknown_selector` no longer covers `objective_priority`: a priority is free text, so no list says which exist. |

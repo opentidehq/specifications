@@ -77,7 +77,8 @@ def _conditions(table: Any, where: str) -> Iterator[tuple[str, str]]:
 def faults(policy: dict) -> list[tuple[str, str]]:
     """What is wrong with one ``lint.toml``: (code, message) pairs.
 
-    Platform, tenant, status and priority names need the workspace, so they are not checked here.
+    Platform, tenant and status names need the workspace, so they are not checked here. A priority is free text, and is
+    checked nowhere.
     """
     found: list[tuple[str, str]] = []
     twice: set[str] = set()
