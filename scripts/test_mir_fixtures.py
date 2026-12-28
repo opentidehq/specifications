@@ -112,6 +112,8 @@ class MirTests(unittest.TestCase):
         capture = {"call": "capture", "args": [{"field": "x"}], "pattern": "a**", "dialect": "re2", "case": "exact"}
         mains = [{"node": "filter", "input": source, "where": regex(p, d)} for p, d in (("a**", "re2"), ("[[:alpha:]]", "java"), ("[[:alpha:]]", "oniguruma"))]
         mains.append({"node": "map", "input": source, "set": [["y", {"choose": [[{"lit": False}, capture]]}]]})
+        every = {**capture, "pattern": "(?<n>a)", "dialect": "oniguruma", "group": "named", "all": True}
+        mains.append({"node": "map", "input": source, "set": [["y", every]]})
         for main in mains:
             module = {"mir": "1.0", "language": "test", "profile": "test/1", "plans": {"main": main}, "alert": None}
             self.assertEqual(mir.check(module), [])
