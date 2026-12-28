@@ -1531,9 +1531,13 @@ class Run:
         pairs = [(self.term(agg["of"], Scope(r, outer)), r) for r, _ in rows]
         if agg.get("elements") == "each":
             pairs = [(v, r) for value, r in pairs for v in listed(value)]
-        pairs = [(v, r) for v, r in ((one_value(v), r) for v, r in pairs) if v is not MISSING]
+        pairs = [(one_value(v), r) for v, r in pairs]
+        place = lambda pair: self.sort_key(agg.get("order", []), Scope(pair[1], outer, elements={"value": pair[0]}))  # noqa: E731
+        if kind in ("list", "set"):  # the order is read of a missing value too, and may fail the run there
+            for pair in pairs:
+                place(pair)
+        pairs = [(v, r) for v, r in pairs if v is not MISSING]
         if kind in ("list", "set"):
-            place = lambda pair: self.sort_key(agg.get("order", []), Scope(pair[1], outer, elements={"value": pair[0]}))  # noqa: E731
             pairs = sorted(self.in_turn(pairs), key=place)
         values = [v for v, _ in pairs]
         once: dict = {}
