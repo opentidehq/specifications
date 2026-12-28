@@ -538,6 +538,7 @@
       "additionalProperties": false,
       "allOf": [
         {"if": {"properties": {"within": {"type": "null"}}}, "else": {"required": ["edge"]}},
+        {"properties": {"steps": {"contains": {"not": {"required": ["forbid"]}}}}},
         {
           "if": {"properties": {"steps": {"contains": {"type": "object", "properties": {"by": {"minItems": 1}}}}}},
           "then": {"required": ["missing_key"]}
@@ -2491,7 +2492,9 @@
             "what": {"enum": ["alert", "notification"]},
             "for": {"$ref": "#/$defs/limit_duration"}
           },
-          "additionalProperties": false
+          "additionalProperties": false,
+          "if": {"properties": {"by": {"minItems": 1}}},
+          "then": {"required": ["missing_key"]}
         },
         "guardrails": {
           "type": "array",
