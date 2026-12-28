@@ -40,9 +40,9 @@
   "trace": {
     "now": "2026-01-01T12:00:00Z",
     "events": [
-      {"id": "e1", "source": "events", "time": "2026-01-01T11:00:00Z", "fields": {"k": "a", "u": 1, "at": [1, 5]}},
-      {"id": "e2", "source": "events", "time": "2026-01-01T11:00:00Z", "fields": {"k": "a", "u": 2, "at": 1}},
-      {"id": "e3", "source": "events", "time": "2026-01-01T11:00:00Z", "fields": {"k": "a", "u": 2, "at": 5}}
+      {"id": "e1", "source": "events", "time": "2026-01-01T11:00:00Z", "fields": {"k": "a", "u": 1, "at": [{"type": "time", "value": "2026-01-01T11:01:00Z"}, {"type": "time", "value": "2026-01-01T11:05:00Z"}]}},
+      {"id": "e2", "source": "events", "time": "2026-01-01T11:00:00Z", "fields": {"k": "a", "u": 2, "at": {"type": "time", "value": "2026-01-01T11:01:00Z"}}},
+      {"id": "e3", "source": "events", "time": "2026-01-01T11:00:00Z", "fields": {"k": "a", "u": 2, "at": {"type": "time", "value": "2026-01-01T11:05:00Z"}}}
     ]
   },
   "expect": [{"rows": [{"events": ["e2", "e3"]}]}]

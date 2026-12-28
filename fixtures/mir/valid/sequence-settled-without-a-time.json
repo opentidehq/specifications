@@ -1,5 +1,5 @@
 {
-  "about": "a first row that has no distance to the end of the run's window never settles",
+  "about": "a first row without a time never settles",
   "module": {
     "mir": "1.0",
     "language": "test",
@@ -36,6 +36,6 @@
     },
     "alert": null
   },
-  "trace": {"now": "2026-01-01T12:00:00Z", "events": [{"id": "a1", "source": "events", "time": "2026-01-01T11:00:00Z", "fields": {"k": "a", "u": 1, "at": 1}}]},
+  "trace": {"now": "2026-01-01T12:00:00Z", "events": [{"id": "a1", "source": "events", "time": "2026-01-01T11:00:00Z", "fields": {"k": "a", "u": 1}}]},
   "expect": [{"rows": []}]
 }

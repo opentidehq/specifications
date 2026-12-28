@@ -1,5 +1,5 @@
 {
-  "about": "`pending` reads a row that an event has twice where the copy the engine picks stands, also when another copy stands earlier",
+  "about": "`pending` reads one of the copies of a row that a step has more than once, so there is one occurrence whichever the engine picks",
   "module": {
     "mir": "1.0",
     "language": "test",
@@ -40,7 +40,7 @@
           "pick": "pending"
         },
         "set": [],
-        "keep": ["a.at", "b.at"]
+        "keep": ["b.at"]
       }
     },
     "alert": null
@@ -48,10 +48,9 @@
   "trace": {
     "now": "2026-01-01T12:00:00Z",
     "events": [
-      {"id": "e1", "source": "events", "time": "2026-01-01T11:00:00Z", "fields": {"k": "a", "at": [1, 5]}},
-      {"id": "e2", "source": "events", "time": "2026-01-01T11:00:00Z", "fields": {"k": "b", "at": 3}}
+      {"id": "e1", "source": "events", "time": "2026-01-01T11:00:00Z", "fields": {"k": "a", "at": [{"type": "time", "value": "2026-01-01T11:04:00Z"}, {"type": "time", "value": "2026-01-01T11:05:00Z"}]}},
+      {"id": "e2", "source": "events", "time": "2026-01-01T11:00:00Z", "fields": {"k": "b", "at": {"type": "time", "value": "2026-01-01T11:03:00Z"}}}
     ]
   },
-  "environment": {"pick": "last"},
-  "expect": [{"rows": [{"events": ["e1", "e2"], "columns": {"a.at": 5, "b.at": 3}}]}]
+  "expect": [{"rows": [{"events": ["e1", "e2"], "columns": {"b.at": "2026-01-01T11:03:00Z"}}]}]
 }

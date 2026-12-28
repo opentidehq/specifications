@@ -1805,7 +1805,7 @@ class Sequence:
             for e in table:
                 seen.setdefault(e["who"], e)
         traced = {e["$id"]: i for i, e in enumerate(run.events)}
-        entries = run.in_turn(sorted(seen.values(), key=lambda e: sorted(traced[i] for i in e["behind"])))
+        entries = run.in_turn(sorted(seen.values(), key=lambda e: min((traced[i] for i in e["behind"]), default=len(traced))))
         turn = {e["who"]: i for i, e in enumerate(sorted(entries, key=lambda e: e["place"]))}
         # Each tie broken once, for the node and for every step that says `pick`: a row keeps its own place.
         for table in [*loaded.values(), self.until]:
@@ -1873,29 +1873,33 @@ class Sequence:
                 early = u["place"] < last["place"] or (edges[1] == "]" and last["place"] == u["place"])
                 if u["key"] == first["key"] and after and early:
                     return False
+        if self.steps[-1].get("forbid") and self.run.option(self.node.get("settled"), False):
+            until = self.run.now if self.run.end is MISSING else self.run.end
+            waited = distance(first["at"], until, self.within)
+            if waited is None or waited < self.within:
+                return False
         for i, step in enumerate(self.steps):
-            if not step.get("forbid"):
-                continue
-            left = found.get(max((j for j in self.wanted if j < i), default=-1))
-            right = found.get(min((j for j in self.wanted if j > i), default=-1))
-            if i > self.wanted[-1] and self.run.option(self.node.get("settled"), False):
-                until = self.run.now if self.run.end is MISSING else self.run.end
-                waited = distance(first["at"], until, self.within)
-                if waited is None or waited < self.within:
-                    return False
-            ties = self.run.option(step.get("ties"), self.ties)
-            spot = "rank" if ties == "pick" else "tied"
-            earliest, latest = (end(entries, key=lambda e: e[spot]) for end in (min, max))
-            for e in self.tables[i]:
-                if left is None:  # an end of the occurrence, whichever step its row fills
-                    placed = self.before(e, earliest, ties) and self.near(latest, e)
-                elif right is None:
-                    placed = self.before(latest, e, ties) and self.near(earliest, e)
-                else:
-                    placed = self.before(left, e, ties) and self.before(e, right, ties)
-                if e["key"] == first["key"] and e["who"] not in {x["who"] for x in entries} and placed and self.fits(i, e, found):
+            if step.get("forbid"):
+                rows = [e for e in self.tables[i] if self.in_the_way(i, e, found)]
+                if any([self.fits(i, e, found) for e in rows]):  # each is asked: a part that fails, fails the run
                     return False
         return True
+
+    def in_the_way(self, i: int, e: dict, found: dict[int, dict]) -> bool:
+        """Whether a row of a forbidden step stands in the step's place, under the key of the occurrence."""
+        entries = list(found.values())
+        if e["key"] != entries[0]["key"] or e["who"] in {x["who"] for x in entries}:
+            return False
+        ties = self.run.option(self.steps[i].get("ties"), self.ties)
+        spot = "rank" if ties == "pick" else "tied"
+        if i < self.wanted[0]:  # an end of the occurrence, whichever step its row fills
+            first, last = (end(entries, key=lambda x: x[spot]) for end in (min, max))
+            return self.before(e, first, ties) and self.near(last, e)
+        if i > self.wanted[-1]:
+            first, last = (end(entries, key=lambda x: x[spot]) for end in (min, max))
+            return self.before(last, e, ties) and self.near(first, e)
+        left, right = found[max(j for j in self.wanted if j < i)], found[min(j for j in self.wanted if j > i)]
+        return self.before(left, e, ties) and self.before(e, right, ties)
 
     def every(self) -> list[dict[int, dict]]:
         """All occurrences."""

@@ -48,9 +48,9 @@
   "trace": {
     "now": "2026-01-01T12:00:00Z",
     "events": [
-      {"id": "e1", "source": "events", "time": "2026-01-01T11:00:00Z", "fields": {"k": "a", "at": [1, 5]}},
-      {"id": "e2", "source": "events", "time": "2026-01-01T11:00:00Z", "fields": {"k": "b", "at": 3}}
+      {"id": "e1", "source": "events", "time": "2026-01-01T11:00:00Z", "fields": {"k": "a", "at": [{"type": "time", "value": "2026-01-01T11:01:00Z"}, {"type": "time", "value": "2026-01-01T11:05:00Z"}]}},
+      {"id": "e2", "source": "events", "time": "2026-01-01T11:00:00Z", "fields": {"k": "b", "at": {"type": "time", "value": "2026-01-01T11:03:00Z"}}}
     ]
   },
-  "expect": [{"rows": [{"events": ["e1", "e2"], "columns": {"a.at": 1, "b.at": 3}}]}]
+  "expect": [{"rows": [{"events": ["e1", "e2"], "columns": {"a.at": "2026-01-01T11:01:00Z", "b.at": "2026-01-01T11:03:00Z"}}]}]
 }
