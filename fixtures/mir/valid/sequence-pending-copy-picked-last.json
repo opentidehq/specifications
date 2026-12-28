@@ -1,0 +1,57 @@
+{
+  "about": "`pending` reads a row that an event has twice where the copy the engine picks stands, also when another copy stands earlier",
+  "module": {
+    "mir": "1.0",
+    "language": "test",
+    "profile": "test/1",
+    "plans": {
+      "main": {
+        "node": "map",
+        "input": {
+          "node": "sequence",
+          "steps": [
+            {
+              "name": "b",
+              "input": {
+                "node": "expand",
+                "input": {"node": "filter", "input": {"node": "source", "name": "events"}, "where": {"test": {"field": "k"}, "op": "eq", "values": [{"const": "b"}], "missing": false}},
+                "columns": [["at", "at"]],
+                "missing": "drop",
+                "empty": "drop"
+              },
+              "by": []
+            },
+            {
+              "name": "a",
+              "input": {
+                "node": "expand",
+                "input": {"node": "filter", "input": {"node": "source", "name": "events"}, "where": {"test": {"field": "k"}, "op": "eq", "values": [{"const": "a"}], "missing": false}},
+                "columns": [["at", "at"]],
+                "missing": "drop",
+                "empty": "drop"
+              },
+              "by": []
+            }
+          ],
+          "order": [{"by": {"field": "at"}, "dir": "asc", "missing": "first"}],
+          "ties": "apart",
+          "within": null,
+          "edge": "stays",
+          "pick": "pending"
+        },
+        "set": [],
+        "keep": ["a.at", "b.at"]
+      }
+    },
+    "alert": null
+  },
+  "trace": {
+    "now": "2026-01-01T12:00:00Z",
+    "events": [
+      {"id": "e1", "source": "events", "time": "2026-01-01T11:00:00Z", "fields": {"k": "a", "at": [1, 5]}},
+      {"id": "e2", "source": "events", "time": "2026-01-01T11:00:00Z", "fields": {"k": "b", "at": 3}}
+    ]
+  },
+  "environment": {"pick": "last"},
+  "expect": [{"rows": [{"events": ["e1", "e2"], "columns": {"a.at": 5, "b.at": 3}}]}]
+}

@@ -1796,19 +1796,21 @@ class Sequence:
         self.ties, self.in_order = run.option(node["ties"]), run.option(node.get("in_order"), True)
         self.reuse = run.option(node.get("reuse"), False)
         self.within, self.stays = run.limit(node["within"]), run.option(node.get("edge")) == "stays"
-        loaded = {id(s): self.load(s) for s in node["steps"]}  # steps alike read one table
+        self.loaded = loaded = {id(s): self.load(s) for s in node["steps"]}  # steps alike read one table
         self.tables = [loaded[id(s)] for s in self.steps]
         self.until = self.load(node["until"]) if "until" in node else []
-        # One order of all rows for the engine's picks: the trace's, or as it picks; the same event at the same place.
-        seen = {e["who"]: e for table in [*loaded.values(), self.until] for e in table}
+        # One turn for each event, by which the engine breaks ties: the trace's order, or as it picks.
+        seen: dict[Any, dict] = {}
+        for table in [*loaded.values(), self.until]:
+            for e in table:
+                seen.setdefault(e["who"], e)
         traced = {e["$id"]: i for i, e in enumerate(run.events)}
         entries = run.in_turn(sorted(seen.values(), key=lambda e: sorted(traced[i] for i in e["behind"])))
-        self.turn = {e["who"]: i for i, e in enumerate(entries)}
-        # Each tie broken once, for the node and for every step that says `pick`.
-        rank = {e["who"]: i for i, e in enumerate(sorted(entries, key=lambda e: e["place"]))}
+        turn = {e["who"]: i for i, e in enumerate(sorted(entries, key=lambda e: e["place"]))}
+        # Each tie broken once, for the node and for every step that says `pick`: a row keeps its own place.
         for table in [*loaded.values(), self.until]:
             for entry in table:
-                entry["tied"], entry["rank"] = entry["place"], rank[entry["who"]]
+                entry["tied"], entry["rank"] = entry["place"], (entry["place"], turn[entry["who"]])
                 entry["place"] = entry["rank"] if self.ties == "pick" else entry["place"]
 
     def load(self, step: dict) -> list[dict]:
@@ -1843,6 +1845,16 @@ class Sequence:
         """Whether two rows are within ``within``."""
         return not passes(a["at"], b["at"], self.within, self.stays)
 
+    def follows(self, i: int, found: dict[int, dict], entry: dict) -> bool:
+        """Whether a row may come after the last one found: in order, and steps alike one way round."""
+        if not found:
+            return True
+        j = next(reversed(found))
+        spot = "tied" if self.ties == "apart" else "rank"
+        if self.steps[j] is self.steps[i] and not found[j][spot] < entry[spot]:
+            return False
+        return not self.in_order or self.before(found[j], entry)
+
     def fits(self, i: int, entry: dict, others: dict[int, dict]) -> bool:
         """Whether a row passes its step's ``where`` beside the rows of other steps."""
         if "where" not in self.steps[i]:
@@ -1866,16 +1878,21 @@ class Sequence:
                 continue
             left = found.get(max((j for j in self.wanted if j < i), default=-1))
             right = found.get(min((j for j in self.wanted if j > i), default=-1))
-            ends = i < self.wanted[0] or i > self.wanted[-1]
             if i > self.wanted[-1] and self.run.option(self.node.get("settled"), False):
                 until = self.run.now if self.run.end is MISSING else self.run.end
                 waited = distance(first["at"], until, self.within)
                 if waited is None or waited < self.within:
                     return False
-            ties = self.run.option(step.get("ties"))
+            ties = self.run.option(step.get("ties"), self.ties)
+            spot = "rank" if ties == "pick" else "tied"
+            earliest, latest = (end(entries, key=lambda e: e[spot]) for end in (min, max))
             for e in self.tables[i]:
-                placed = (left is None or self.before(left, e, ties)) and (right is None or self.before(e, right, ties))
-                placed = placed and (not ends or self.near(first if right is None else last, e))
+                if left is None:  # an end of the occurrence, whichever step its row fills
+                    placed = self.before(e, earliest, ties) and self.near(latest, e)
+                elif right is None:
+                    placed = self.before(latest, e, ties) and self.near(earliest, e)
+                else:
+                    placed = self.before(left, e, ties) and self.before(e, right, ties)
                 if e["key"] == first["key"] and e["who"] not in {x["who"] for x in entries} and placed and self.fits(i, e, found):
                     return False
         return True
@@ -1895,31 +1912,28 @@ class Sequence:
                     continue
                 if any(o["who"] == e["who"] and not (self.reuse and self.steps[j] is not self.steps[i]) for j, o in found.items()):
                     continue
-                # Steps alike take their rows in order also when the steps may come in any.
-                alike_before = bool(found) and self.steps[next(reversed(found))] is self.steps[i]
-                if (self.in_order or alike_before) and others and not self.before(others[-1], e):
+                if not self.follows(i, found, e):
                     continue
                 if self.fits(i, e, found):
                     extend({**found, i: e}, left[1:])
 
         extend({}, self.wanted)
-        # One occurrence once: tied rows of steps alike may come either way round.
-        same = {tuple(sorted((self.steps[i]["name"], id(e)) for i, e in o.items())): o for o in out}
-        return list(same.values())
+        return out
 
     def pending(self) -> list[dict[int, dict]]:
         """What a state machine finds that reads rows once, in order."""
         waiting: dict[tuple, dict[int, dict]] = {}
         rows: dict[Any, dict] = {}
-        for i in self.wanted:
+        for step in self.node["steps"]:
             copies: dict[Any, list[dict]] = {}
-            for e in self.tables[i]:
+            for e in self.loaded[id(step)]:
                 copies.setdefault((e["who"], e["key"]), []).append(e)
-            for (who, its), found in copies.items():  # the engine picks which of one row's copies it reads
-                order = (found[0]["place"], self.turn[who])
-                rows.setdefault((who, its), {"order": order, "steps": {}})["steps"][i] = self.run.choose(found)
+            for its, found in copies.items():  # the engine picks which of one row's copies it reads
+                e = self.run.choose(found)
+                row = rows.setdefault(its, {"at": e["rank"], "steps": {}})  # read where the first step has it
+                row["steps"].update({i: e for i in self.wanted if self.steps[i] is step})
         out = []
-        for entry in sorted(rows.values(), key=lambda r: r["order"]):
+        for entry in sorted(rows.values(), key=lambda r: r["at"]):
             for at in range(len(self.wanted) - 1, -1, -1):
                 i = self.wanted[at]
                 e = entry["steps"].get(i)
@@ -1928,7 +1942,7 @@ class Sequence:
                 found = waiting.get((e["key"], at - 1), {}) if at else {}
                 if at:
                     others = list(found.values())
-                    if not others or not self.before(others[-1], e) or not self.near(others[0], e):
+                    if not others or not all(self.near(o, e) for o in others) or not self.follows(i, found, e):
                         continue
                 grown = {**found, i: e}
                 if not self.fits(i, e, found) or not self.repeats(i, found, e):
