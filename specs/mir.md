@@ -102,7 +102,14 @@ Only the limits the profile names are written. A limit no node can state (memory
 
 ### Open values
 
-`{"open": [a, b], "id": "…", "reason": "…"}` stands for one of its candidates, where the query, its context and the vendor's documentation do not say which. It MAY stand wherever a term, a predicate, a limit, an order or an option does; it MUST NOT stand for a node, a name, an `op` or the [`empty`](#nothing-to-read) of an aggregate, nor for these, which are part of what the query asks: the `elements`, `p` and `offset` of an [aggregate](#aggregates), and of a [function](#functions) `lists`, `chars`, `pattern`, `flags`, `group`, `to`, `unit` of `cast` and `date_diff`, `count` of `date_diff`, `part`, `format`, `digits`, `base`, `charset`, `algorithm` and every option of `format_number`. Where one of them is not known, the term they are in is open, with a candidate for each value. The order of the candidates says nothing about which is likelier. Where a vendor's documentation and its source code or its engine disagree, the value is open until it is measured.
+`{"open": [a, b], "id": "…", "reason": "…"}` stands for one of its candidates, where the query, its context and the vendor's documentation do not say which. It MAY stand wherever a term, a predicate, a limit, an order or an option does; it MUST NOT stand for a node, a name, an `op` or the [`empty`](#nothing-to-read) of an aggregate. Nor for these options:
+
+- of a node: `kind`, `window` and `frame`; of a [box](#boxes): `reads`, `same_answer`, `on_failure` and `rows`;
+- of an [aggregate](#aggregates): `elements`, `p`, `offset` and `estimate`. Where one of the first three is not known, the node has an aggregate for each value, and a `map` above it the open term between them;
+- of a [function](#functions): `lists`, `chars`, `pattern`, `flags`, `group`, `to`, `part`, `format`, `digits`, `charset`, `algorithm`, the `unit` of `cast` and `date_diff`, the `count` of `date_diff`, the `base` of `log`, and every option of `format_number`. Where one is not known, the call is the open term, with a candidate for each value;
+- of the [alert level](#the-alert-level): `unit`, the `what` of a `suppression`, and the `zone` of `active`.
+
+The order of the candidates says nothing about which is likelier. Where a vendor's documentation and its source code or its engine disagree, the value is open until it is measured.
 
 Open values with the same `id` share one answer: if one is its second candidate, all are, so their lists have the same length. `"open": "any"` has no known candidates, and every value the key takes is one. When the vendor shows a value only as an example, that is `any` with the value under `example`: an evaluator MAY run with it when it says so, and it proves nothing about the rest. An answer to an `any` is one of the values that the key takes where it stands, written as the key writes it: `1h` for a duration limit, `5` for a count, a word of the option, for a term a value, with its type where JSON has none, and for a predicate or an order what the module would have there. An evaluator MUST refuse any other. An `any` MUST NOT stand for a `list_key`, whose values depend on the node: its candidates are listed.
 
@@ -403,7 +410,7 @@ Rows of steps alike that are tied are in order as `ties` says, so with `apart` t
 
 - `every`: all occurrences;
 - `one`: per key, one that the engine picks if there is any;
-- `pending`: what a state machine finds that reads rows once, in `order`, tied ones as the engine breaks the tie. It needs `in_order` and no `reuse`: a module where `pick` is `pending`, or has it among its candidates, is refused when `in_order` is or may be `false`, or `reuse` is or may be `true`. It counts only the steps that are not forbidden. Each key has at most one unfinished occurrence waiting at each step. For each row, for the steps from the last to the first, a row that matches step i and has an occurrence waiting at step i − 1 that it can extend moves it to step i, replacing the one waiting there; a row that matches the first step then starts a new one. A row may so extend one occurrence and start another. Where a step has one row more than once under a key, the engine picks which of them it reads, at that copy's place; a row that several steps have is read where the first of those steps has it, a forbidden one too. An occurrence that fills its last step is complete and no longer waiting, also when a forbidden step or `until` rules it out; it is output unless one does.
+- `pending`: what a state machine finds that reads rows once, in `order`, tied ones as the engine breaks the tie. It needs `in_order` and no `reuse`: a module where `pick` is `pending`, or has it among its candidates, is refused when `in_order` is `false` or lists it among its candidates, and so with `true` for `reuse`; an `any` there takes no such answer. It counts only the steps that are not forbidden. Each key has at most one unfinished occurrence waiting at each step. For each row, for the steps from the last to the first, a row that matches step i and has an occurrence waiting at step i − 1 that it can extend moves it to step i, replacing the one waiting there; a row that matches the first step then starts a new one. A row may so extend one occurrence and start another. Where a step has one row more than once under a key, the engine picks which of them it reads, at that copy's place; a row that several steps have is read where the first of those steps has it, a forbidden one too. An occurrence that fills its last step is complete and no longer waiting, also when a forbidden step or `until` rules it out; it is output unless one does.
 
 The output row has each step's columns as `name.column`, lists in order when `times` is above 1, and `first` and `last`, the times of its first and last row. A step's own `$x` is `$name.x`, so `$login.id` is the identity of the event behind `login`.
 
@@ -855,7 +862,7 @@ A key left out of a module has the value this table gives, and the canonical for
 
 | Key | Default |
 |---|---|
-| `clock`, `window` of a `source` | `time`, `run` |
+| `clock`, `window` of a `source` or `alerts` | `time`, `run` |
 | `match`, `elements`, `negated`, `wildcards`, `case` of a test | `any`, `any`, `false`, `*?`, and `exact` where `case` is not required |
 | `flags` of a `regex` test, `empty_list` of `present` | `""`, `false` |
 | `maps` of an `expand`, `partial` of a `hop` | `one`, `keep` |
@@ -870,12 +877,13 @@ A key left out of a module has the value this table gives, and the canonical for
 | `missing` of `concat`, `no_match` of `capture`, `on_fail` and `fraction` of `cast` | `spread`, `missing`, `missing` and `cut` |
 | `reads`, `same_answer`, `on_failure`, `rows`, `sets`, `holds` of a box | the worst case: `outside`, `never`, any, `any`, any column, nothing |
 
-The options below mean this when they are left out. The canonical form keeps one that is written, also with this value, so a lowering leaves it out.
+The options below mean this when they are left out, and any other option that may be left out says so where it is defined. The canonical form keeps one that is written, also with this value, so a lowering leaves it out.
 
 | Key | Left out, it means |
 |---|---|
-| `offset` of `lag` and `lead` | 1 |
+| `offset` of `lag` and `lead`, `max` of `list` and `set` | 1, no limit |
 | `delay`, `snap` of a schedule | `0s`, and that nothing is cut down |
+| `by`, `at_most` of a `dedup` with `open_for` | one open alert for the whole rule, no limit |
 | `side`, `chars` of `trim` | `both`, [white space](#predicates) |
 | `flags`, `case`, `first` of `replace` | `""`, `exact`, `false` |
 | `flags`, `group`, `all`, `max` of `capture` | `""`, 0 (the whole match), `false`, no limit |
@@ -883,6 +891,7 @@ The options below mean this when they are left out. The canonical form keeps one
 | `zone` of a function | `UTC` |
 | `on_fail` of `parse_time`, `parse_json` and the [coded texts](#coded-texts), and their `charset` | `missing`, `UTF-8` |
 | `base`, `case`, `negative` of `format_number` | 10, `lower`, `sign` |
+| `width`, `decimals`, `separator` of `format_number` | at least one digit, the shortest decimal form that reads back, none |
 
 ## Examples
 
