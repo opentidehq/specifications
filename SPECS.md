@@ -30,9 +30,9 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Visibility | 1.4 | `visibility::1.0` | normative | [specs/visibility.md](specs/visibility.md) |
 | Vocabulary format | 1.3 | — | normative | [specs/vocabularies/format.md](specs/vocabularies/format.md) |
 | Vocabulary catalog | 1.1 | — | normative | [specs/vocabularies/catalog.md](specs/vocabularies/catalog.md) |
-| Deployment lifecycle | 1.30 | — | normative | [specs/deployment.md](specs/deployment.md) |
+| Deployment lifecycle | 1.31 | — | normative | [specs/deployment.md](specs/deployment.md) |
 | Release management (RFC 0039) | 1.0 | `deployment.state::2.0` | draft | [specs/release.md](specs/release.md) |
-| Deployment state | 1.60 | `deployment.state::1.0` | normative | [specs/deployment-state.md](specs/deployment-state.md) |
+| Deployment state | 1.61 | `deployment.state::1.0` | normative | [specs/deployment-state.md](specs/deployment-state.md) |
 | Drift detection | 1.24 | `drift.policy::1.0` | normative | [specs/drift.md](specs/drift.md) |
 | Backtesting and alert budgets | 1.18 | `backtest.policy::1.0` | normative | [specs/backtest.md](specs/backtest.md) |
 | Exclusions | 1.11 | `exclusions.policy::1.0` | normative | [specs/exclusions.md](specs/exclusions.md) |
@@ -53,7 +53,7 @@ One-page index of active normative spec versions. There is no framework-wide ver
 | Carbon Black Cloud platform | 1.19 | `platform::carbon_black_cloud::1.0` | normative | [specs/platforms/carbon-black-cloud-1.0.md](specs/platforms/carbon-black-cloud-1.0.md) |
 | CrowdStrike platform | 1.11 | `platform::crowdstrike::1.0` | normative | [specs/platforms/crowdstrike-1.0.md](specs/platforms/crowdstrike-1.0.md) |
 | HarfangLab platform | 1.49 | `platform::harfanglab::1.0` | normative | [specs/platforms/harfanglab-1.0.md](specs/platforms/harfanglab-1.0.md) |
-| Elastic Security platform | 1.13 | `platform::elastic::1.0` | normative | [specs/platforms/elastic-1.0.md](specs/platforms/elastic-1.0.md) |
+| Elastic Security platform | 1.14 | `platform::elastic::1.0` | normative | [specs/platforms/elastic-1.0.md](specs/platforms/elastic-1.0.md) |
 | Sysdig Secure platform | 1.41 | `platform::sysdig::1.1` | normative | [specs/platforms/sysdig-1.1.md](specs/platforms/sysdig-1.1.md) |
 | Sysdig Falco definitions | 1.5 | `sysdig.falco::1.0` | normative | [specs/platforms/sysdig-falco-1.0.md](specs/platforms/sysdig-falco-1.0.md) |
 | Sysdig Secure platform (replaced) | 1.4 | `platform::sysdig::1.0` | deprecated | [specs/platforms/sysdig-1.0.md](specs/platforms/sysdig-1.0.md) |

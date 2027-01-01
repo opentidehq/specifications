@@ -2,6 +2,12 @@
 
 Per-spec change history. A breaking change is marked **Breaking**, with what a user has to do. [Governance](GOVERNANCE.md#when-a-change-needs-an-rfc) says which changes also need an RFC.
 
+## platform-elastic 1.14, deployment 1.31, deployment-state 1.61
+
+- **Breaking** for an Elastic rule that already fails on its tenant: deploy and `validate query --live` refuse a rule whose [exclusion filter](specs/platforms/elastic-1.0.md#elasticsearch-checks) Elasticsearch cannot run on one of the rule's indices, such as `contains` on a field mapped as a date. Kibana created such a rule, and every search failed on that index ([opentidehq/opentide#5725](https://github.com/opentidehq/opentide/issues/5725)). Write a value of the field's type, or use a keyword field.
+- An `is` string with no letters, on a field ECS does not define, is compiled to a plain `term`, so an address, a number or a date matches where the index maps the field so ([specs/platforms/elastic-1.0.md](specs/platforms/elastic-1.0.md#exclusions)). Nobody has to act: the next deploy updates the rule.
+- Errata, for a repository with several workspaces that deploy to one tenant. `--prune` does not retire a rule that [another workspace](specs/deployment.md#a-rule-another-workspace-of-the-repository-holds) deploys to the same backend ([opentidehq/opentide#5410](https://github.com/opentidehq/opentide/issues/5410)). Neither `--prune` in a pull request nor [`retire-staging`](specs/deployment-state.md#the-ownership-check) deletes a rule that another workspace has there, which a pull request that moved or copied the rule had adopted ([opentidehq/opentide#6097](https://github.com/opentidehq/opentide/issues/6097)). Whoever moved a rule between workspaces should look whether it is still on the tenant; its next deploy creates it again.
+
 ## platform-harfanglab 1.49
 
 - Erratum. Deploy looks for [a rule of the other kind left on the tenant](specs/platforms/harfanglab-1.0.md#a-rule-of-the-other-kind-left-on-the-tenant) after a `DISABLEMENT` that found no YARA file too, as it does after a retirement ([opentidehq/opentide#5506](https://github.com/opentidehq/opentide/issues/5506)). Whoever turned a rule from `sigma` to `yara` and disabled it in one merge should look for its Sigma rule on the tenant: it is still on.

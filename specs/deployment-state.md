@@ -1,6 +1,6 @@
 ---
 spec: deployment-state
-version: "1.60"
+version: "1.61"
 schema_id: deployment.state::1.0
 status: normative
 supersedes: null
@@ -574,12 +574,13 @@ Whether the default branch holds a rule, and whether a change merged, is read fr
 
 Before retire deletes an id, it MUST hold that:
 
-- no shard binds the id, nor names it as the Sysdig rule its binding still `replaces` (production is retiring that rule, and until its replacement has joined every policy it is the detection that runs), and no other inflight id record's binding or `displaced` or `duplicates` entry binds it, on that platform and tenant, nor does this record's own binding on another tenant of the same [backend](#tenants-of-one-backend) that a change not closed still lists (two pull requests reached one copy through two tenants: it goes with the last of them); and
+- no shard binds the id, nor names it as the Sysdig rule its binding still `replaces` (production is retiring that rule, and until its replacement has joined every policy it is the detection that runs), and no other inflight id record's binding or `displaced` or `duplicates` entry binds it, on that platform and tenant, nor does this record's own binding on another tenant of the same [backend](#tenants-of-one-backend) that a change not closed still lists (two pull requests reached one copy through two tenants: it goes with the last of them);
+- no other [workspace of the repository](deployment.md#a-rule-another-workspace-of-the-repository-holds) has it ([opentidehq/opentide#6097](https://github.com/opentidehq/opentide/issues/6097)): none of its shards and inflight id records binds the id on a tenant whose backend is, or [may be](#tenants-of-one-backend), the same, and, where the id is an address derived from the rule (a platform that keeps no id, or a HarfangLab Sigma rule), it does not hold the rule with a block that selects such a tenant. A pull request that moves or copies a rule from one workspace to another adopts the live rule by its marker, so the record alone does not prove that the copy is the change's own; and
 - on a platform whose marker that rule kind carries, the remote rule read by id carries this rule's marker (a not-found counts as deleted). A `displaced` id skips this: the shard it came from proved ownership, and a rule deployed before the marker existed carries none; the platform's other checks (not vendor-managed, kind, name) still apply.
 
 **While production's replacement is unfinished** ([opentidehq/opentide#4603](https://github.com/opentidehq/opentide/issues/4603)). On a tenant that accepts `RELEASE`, while the shard's Sysdig binding still `replaces` a rule, retire MUST NOT delete any Sysdig rule the record holds there: a binding, a `displaced` or `duplicates` entry, or the rule one of them `replaces`. Production has not finished, and any of them may be the detection that runs. Retire keeps the entry as it is, logs `staging_retired` as left with the reason that production has not finished replacing the rule, and exits 0 for it. A later retire, once the shard's binding has no `replaces`, deletes it.
 
-A platform that keeps no id makes its own check, named in its "Pull-request staging" section. When any check fails, retire leaves the rule, removes this record's binding, and logs `staging_retired` as left; it is never `staging_retire_failed`, so a sweep does not fail on it forever.
+A platform that keeps no id makes its own check, named in its "Pull-request staging" section. When it cannot be told what another workspace has (its configuration does not load or is not checked out, a shard or record does not read, or, for a derived address, an object file does not load), and no other workspace is known to have the id, retire MUST NOT delete the rule and MUST keep the record as it is, and the run fails (exit 1), as for a shard or record of its own that does not read. When any check fails, retire leaves the rule, removes this record's binding, and logs `staging_retired` as left; it is never `staging_retire_failed`, so a sweep does not fail on it forever.
 
 When the platform's connector cannot yet make the check (it has no read by id, or no marker check), retire MUST NOT delete the rule and MUST keep the record's entry (binding, `displaced`, or `duplicates`) as it is: this is not a failed check, which removes the binding. It logs `staging_retired` as left with the reason `ownership check not available`, and the run exits 0 for it. A later retire, once the platform makes the check, deletes it.
 
@@ -907,3 +908,4 @@ Fixtures: [fixtures/deployment/valid/](../fixtures/deployment/valid/) and [fixtu
 | 1.1 | 2026-10-16 | CI requirement 1: no GitHub Actions `concurrency` group on the production job, which would cancel a pending diff-scoped deploy ([specifications#43](https://github.com/opentidehq/specifications/issues/43)). |
 | 1.0 | 2026-10-16 | Initial normative deployment-state contract from accepted [RFC 0010](../rfcs/0010-deployment-external-ids.md). |
 | 1.37 | 2026-12-23 | [Applied exclusions state](#applied-exclusions-state): `.opentide/states/exclusions/<uuid>.json`, written and replayed with the shards but never refusing a deploy; `exclusion_state_unreadable` ([exclusions](exclusions.md) 1.0, [RFC 0025](../rfcs/0025-exclusions-on-every-platform.md)). |
+| 1.61 | 2027-01-01 | Erratum, [the ownership check](#the-ownership-check) ([opentidehq/opentide#6097](https://github.com/opentidehq/opentide/issues/6097)): `retire-staging` leaves an id that another workspace of the repository binds, or an address it derives and deploys, on the same backend. It deleted the live rule when a pull request that moved or copied the rule closed. |
