@@ -2010,7 +2010,7 @@
           "then": {
             "type": "object",
             "required": ["row"],
-            "properties": {"row": {"const": "values"}, "at": {"$ref": "#/$defs/at"}, "via": {"$ref": "#/$defs/via"}, "written": {"type": "string"}},
+            "properties": {"row": {"enum": ["values", "columns"]}, "at": {"$ref": "#/$defs/at"}, "via": {"$ref": "#/$defs/via"}, "written": {"type": "string"}},
             "additionalProperties": false
           }
         },
