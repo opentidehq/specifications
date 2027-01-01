@@ -179,7 +179,7 @@ A comparison is **undecided** when a side is `missing`, an empty list or does no
 | `eq`, `lt`, `le`, `gt`, `ge` | the values compare so: numbers by value (`int` with `real` exactly), times and durations by length, strings by code point after `case`, `false` before `true`. `auto` (SPL) compares as numbers when both sides read as numbers, else as text. Values of different types are unequal, and have no order |
 | `prefix`, `suffix`, `contains` | the [text](#predicates) starts with, ends with or contains the value |
 | `glob` | the whole text matches the pattern: `*` any run, `?` one character, `\` escapes. `wildcards` is `"*?"` (default), `"*"` when only `*` is one, or `"%_"` for SQL's `like` |
-| `regex` | the value is a [pattern](#regular-expressions) of `dialect` (`re2`, `pcre`, `java`, `lucene`, `rust`, `oniguruma`), with `flags` (`s`, `m`, `x`; never `i`, which is `case`) and `span`: `whole` when it must match the whole text, `part` when anywhere |
+| `regex` | the value is a [pattern](#regular-expressions) of `dialect` (`re2`, `pcre`, `java`, `lucene`, `rust`, `oniguruma`, `kusto`), with `flags` (`s`, `m`, `x`; never `i`, which is `case`) and `span`: `whole` when it must match the whole text, `part` when anywhere |
 | `word` | `part` of the value occurs in the text, both cut into words by `tokenizer` |
 | `cidr` | the address is in the network; an address without a prefix length is a network of one |
 
@@ -199,30 +199,30 @@ A `word` test has two keys of its own:
 
 #### Regular expressions
 
-A module's pattern means what the engine of its `dialect` does with it, and this section says what that is. A pattern that it does not read has no meaning: a lowering that meets one MUST make a box, and `evaluate` MUST refuse it by name. The box stands for the `regex` test, `capture` or `replace` that holds the pattern, and has that name. Its `args` are what the part reads, the pattern among them, and then each option the part is written with, as `[name, term]`: an environment answers a box by its arguments, so two groups of one pattern have to be two questions. It MUST say `"reads": "args"` and `"same_answer": "always"`, as nothing but its arguments decides what the part gives, and `"on_failure": "missing"`, so that a call that fails neither drops the row nor fails the run. That last value is this specification's choice and not measured on an engine. A test keeps its `missing` and `negated` around the box: `{"test": box, "op": "eq", "values": [{"const": true}]}`. So where engines, or versions of one, disagree, no answer rests on a guess. The rules were compared with PCRE2 10.42, RE2 (google-re2 1.1.20261208), Java 21.0.13, Lucene 10.5.2, Rust's `regex` 1.13.2 and joni 2.1.48, which stands for `oniguruma`; [regular-expressions.json](../fixtures/mir/regular-expressions.json) holds patterns with those engines' answers, and patterns that are not read. An engine's own limit on steps or on the size of a pattern is not part of its dialect.
+A module's pattern means what the engine of its `dialect` does with it, and this section says what that is. A pattern that it does not read has no meaning: a lowering that meets one MUST make a box, and `evaluate` MUST refuse it by name. The box stands for the `regex` test, `capture` or `replace` that holds the pattern, and has that name. Its `args` are what the part reads, the pattern among them, and then each option the part is written with, as `[name, term]`: an environment answers a box by its arguments, so two groups of one pattern have to be two questions. It MUST say `"reads": "args"` and `"same_answer": "always"`, as nothing but its arguments decides what the part gives, and `"on_failure": "missing"`, so that a call that fails neither drops the row nor fails the run. That last value is this specification's choice and not measured on an engine. A test keeps its `missing` and `negated` around the box: `{"test": box, "op": "eq", "values": [{"const": true}]}`. So where engines, or versions of one, disagree, no answer rests on a guess. The rules were compared with PCRE2 10.42, RE2 (google-re2 1.1.20261208), Java 21.0.13, Lucene 10.5.2, Rust's `regex` 1.13.2, joni 2.1.48, which stands for `oniguruma`, and the Kusto emulator 1.0.9860; [regular-expressions.json](../fixtures/mir/regular-expressions.json) holds patterns with those engines' answers, and patterns that are not read. An engine's own limit on steps or on the size of a pattern is not part of its dialect.
 
 **What is read.** A pattern is alternatives (`|`) of rows of items, each with at most one repetition. All dialects but `lucene`, which has [its own syntax](#lucenes-syntax), read:
 
 | Item | Dialects |
 |---|---|
-| a character; `.`; `^`; `$`; `(…)`; `(?:…)`; `(?<name>…)`; a class `[…]` | all five; `(?P<name>…)` in `re2`, `pcre`, `rust` |
-| `*`, `+`, `?`, `{n}`, `{n,}`, `{n,m}`, up to 1000; each lazy with a `?` behind it | all five; no lazy count in `oniguruma` |
+| a character; `.`; `^`; `$`; `(…)`; `(?:…)`; `(?<name>…)`; a class `[…]` | all; `(?P<name>…)` in `re2`, `pcre`, `rust`, `kusto` |
+| `*`, `+`, `?`, `{n}`, `{n,}`, `{n,m}`, up to 1000; each lazy with a `?` behind it | all; no lazy count in `oniguruma` |
 | the same, possessive with a `+` behind it; `(?>…)` | `pcre`, `java`, `oniguruma`; no possessive count in `oniguruma` |
 | `(?=…)`, `(?!…)`, `(?<=…)`, `(?<!…)` | `pcre`, `java`, `oniguruma` |
 | `\1` to `\9`, `\k<name>`: what a group that is closed by then holds | `pcre`, `java`, `oniguruma`; no number in `oniguruma` where a group has a name |
-| `\A`, `\z`, `\b`; `\B` | all five; `\B` not in `re2` |
+| `\A`, `\z`, `\b`; `\B` | all; `\B` not in `re2` |
 | `\Z` | `pcre`, `java`, `oniguruma` |
-| `\d`, `\w`, `\s`, and `\D`, `\W`, `\S` for every other character | all five |
+| `\d`, `\w`, `\s`, and `\D`, `\W`, `\S` for every other character | all |
 | `\h`, `\v`, `\H`, `\V` as sets | `pcre`, `java` |
-| `\p{Lu}`, `\pL`, and `\P`: a [general category](https://www.unicode.org/reports/tr44/#General_Category_Values) in its short form | all five, under `exact` only; braces are REQUIRED in `oniguruma` |
-| `[:alpha:]` and its like in a class; `[:^alpha:]` under `exact` | `re2`, `pcre`, `rust`; no `[:^…:]` in `pcre` |
-| `\a`, `\f`, `\n`, `\r`, `\t`; `\e`; `\v` for U+000B; `\b` in a class for U+0008 | all five; `pcre`, `java`, `oniguruma`; `re2`, `rust`, `oniguruma`; `pcre`, `oniguruma` |
-| `\x41`; `\x{1F600}`; `\u0041` | all five; all but `oniguruma`; `java`, `rust`, `oniguruma`. In `oniguruma` up to 7F |
-| `\` before an ASCII character that is no letter, digit, control character, `<` or `>`: that character | all five |
-| `\Q…\E`: the text between them, as it is written | `re2`, `pcre`, `java`; not in a class in `re2` |
-| `(?i)`, `(?-s)`, `(?im-s:…)`: flags from there to the end of the group, or in the group | all five, with `i`, `s`, `m`; `x` not in `re2`; `U`, which makes greedy lazy and lazy greedy, in `re2` and `rust`. In `oniguruma` the letter `m` is the flag `s`, there is no `s`, and flags without a colon stand first in their alternative |
+| `\p{Lu}`, `\pL`, and `\P`: a [general category](https://www.unicode.org/reports/tr44/#General_Category_Values) in its short form | all, under `exact` only; braces are REQUIRED in `oniguruma` |
+| `[:alpha:]` and its like in a class; `[:^alpha:]` under `exact` | `re2`, `pcre`, `rust`, `kusto`; no `[:^…:]` in `pcre` and `kusto` |
+| `\a`, `\f`, `\n`, `\r`, `\t`; `\e`; `\v` for U+000B; `\b` in a class for U+0008 | all; `pcre`, `java`, `oniguruma`; `re2`, `rust`, `oniguruma`, `kusto`; `pcre`, `oniguruma` |
+| `\x41`; `\x{1F600}`; `\u0041` | all; all but `oniguruma`; `java`, `rust`, `oniguruma`. In `oniguruma` up to 7F |
+| `\` before an ASCII character that is no letter, digit, control character, `<` or `>`: that character | all |
+| `\Q…\E`: the text between them, as it is written | `re2`, `pcre`, `java`, `kusto`; not in a class in `re2` and `kusto` |
+| `(?i)`, `(?-s)`, `(?im-s:…)`: flags from there to the end of the group, or in the group | all, with `i`, `s`, `m`; `x` not in `re2` and `kusto`; `U`, which makes greedy lazy and lazy greedy, in `re2`, `rust` and `kusto`. In `oniguruma` the letter `m` is the flag `s`, there is no `s`, and flags without a colon stand first in their alternative |
 
-- **The flags** of a module: `s`: `.` takes every character. `m`: `^` and `$` are the ends of a line. `x`, not in `re2`: white space (U+0009 to U+000D and U+0020) and what stands from `#` to the end of its line are passed over, outside classes and before and behind a repetition. `lucene` takes `s` alone, which changes nothing.
+- **The flags** of a module: `s`: `.` takes every character. `m`: `^` and `$` are the ends of a line. `x`, not in `re2` and `kusto`: white space (U+0009 to U+000D and U+0020) and what stands from `#` to the end of its line are passed over, outside classes and before and behind a repetition. `lucene` takes `s` alone, which changes nothing.
 - **`case`** is `exact`, `ascii` or `simple`; under `full` no pattern is read. `(?i)` is `ascii` in `java` and `simple` elsewhere, and `(?-i)` is `exact`.
 - **A class** holds characters, ranges `a-z`, sets, and escapes; `^` first takes every other character. A hyphen stands first or last, or behind `\`. A `]` stands first in `re2`, `pcre` and `rust`, else behind `\`.
 - **Groups** are numbered from 1 by their opening parenthesis. In `oniguruma`, one without a name captures only where none has a name. A name is ASCII letters, digits and, but for `java`, `_`, and no digit first; no two groups share one. For a `regex` test, for a tokenizer, and wherever nothing asks what a group holds, `(…)` and `(?<name>…)` are read as `(?:…)`, unless the pattern refers back to a group.
@@ -234,29 +234,30 @@ These patterns are not read either, because engines, their versions or their doc
 - a `{` that starts no repetition, in `java` and `rust`, or before a digit, a comma or a space;
 - a look behind that has no fixed length in each of its alternatives; in `java`, one that has no greatest length;
 - a group in a negated look or in a look behind; in `java` also in any look, in `(?>…)`, in a possessive repetition, and in something repeated when it holds several groups or a group that a repetition holds already; in `java`, a possessive count from 2 up;
-- in something repeated that can be empty: in `re2` and `rust` a lazy repetition; in `oniguruma` a group; in `java` a group, when it is always empty;
-- in a class: `[.` and `[=`, and in `java`, `rust` and `oniguruma` any `[` that starts no `[:…:]` of the table; in the same three `&&` and `~~`; a hyphen between members; a range with a set at either end, or that ends in `[` or `-`; in `pcre`, `[:…:]` beside `\D`, `\W`, `\S`, `\H` or `\V`; in `oniguruma`, a character past U+007F without regard to letter case;
+- in something repeated that can be empty: in `re2`, `rust` and `kusto` a lazy repetition; in `oniguruma` a group; in `java` a group, when it is always empty;
+- in a class: `[.` and `[=`, and in `java`, `rust` and `oniguruma` any `[` that starts no `[:…:]` of the table; in the same three and in `kusto` `&&` and `~~`; a hyphen between members; a range with a set at either end, or that ends in `[` or `-`; in `pcre`, `[:…:]` beside `\D`, `\W`, `\S`, `\H` or `\V`; in `oniguruma`, a character past U+007F without regard to letter case;
 - under `x`: U+0085, U+200E, U+200F, U+2028 and U+2029, and in `java` and `rust` also white space or `#` in a class; in `java`, a comment with U+000D, U+0085, U+2028 or U+2029 in it;
 - more than the first match in `oniguruma`, which leaves to its host where the next one starts: `all` of a `capture`, and a `replace` without `first`;
+- more than the first match, in `kusto`, of a pattern that can match nothing: behind an empty match Kusto goes on from the next byte, which may stand inside a character, and a text that `replace` makes so is broken;
 - anything else that no row above names.
 
 **Characters.**
 
-| | `re2` | `pcre` | `java` | `rust` | `oniguruma` | `lucene` |
-|---|---|---|---|---|---|---|
-| `.` takes all but | U+000A | U+000A | U+000A, U+000D, U+0085, U+2028, U+2029 | U+000A | U+000A | nothing |
-| `\d` | `0-9` | `0-9` | `0-9` | `Nd` | `0-9` | `0-9` |
-| `\w` | `0-9A-Za-z_` | the same | the same | a word character | `0-9A-Za-z_` | the same |
-| `\s` | U+0009, U+000A, U+000C, U+000D, U+0020 | the same and U+000B | as `pcre` | [white space](#predicates) | as `pcre` | U+0009, U+000A, U+000D, U+0020 |
-| `\b` is an edge of | `\w` | `\w` | `\w`, and of the marks (`Mn`) behind a letter or a digit | `\w` | a word character that is no joiner | |
+| | `re2` | `pcre` | `java` | `rust` | `oniguruma` | `kusto` | `lucene` |
+|---|---|---|---|---|---|---|---|
+| `.` takes all but | U+000A | U+000A | U+000A, U+000D, U+0085, U+2028, U+2029 | U+000A | U+000A | U+000A | nothing |
+| `\d` | `0-9` | `0-9` | `0-9` | `Nd` | `0-9` | `Nd` | `0-9` |
+| `\w` | `0-9A-Za-z_` | the same | the same | a word character | `0-9A-Za-z_` | a word character | `0-9A-Za-z_` |
+| `\s` | U+0009, U+000A, U+000C, U+000D, U+0020 | the same and U+000B | as `pcre` | [white space](#predicates) | as `pcre` | as `rust` | U+0009, U+000A, U+000D, U+0020 |
+| `\b` is an edge of | `\w` | `\w` | `\w`, and of the marks (`Mn`) behind a letter or a digit | `\w` | a word character that is no joiner | `0-9A-Za-z_` | |
 
 - **A word character** has the property `Alphabetic`, a category that starts with `M`, or the category `Nd` or `Pc`, or is one of the joiners U+200C and U+200D.
 - `\h` is U+0009, U+0020, U+00A0, U+1680, U+180E, U+2000 to U+200A, U+202F, U+205F and U+3000; `\v` as a set is U+000A to U+000D, U+0085, U+2028 and U+2029. `[:…:]` are POSIX's classes in ASCII, and `[:word:]` is `0-9A-Za-z_`.
-- **Letter case.** A character of the text is in a class or equals a character when one that is the same under `case` is: `ascii` takes A–Z and a–z for one another, `simple` characters with one simple folding. The `^` of a class is applied last: `[^a-c]` does not take `B`. Sets are as they are, with three exceptions. `[:…:]` is folded in `re2` and `rust`, and in `pcre` `[:upper:]` and `[:lower:]` are `[:alpha:]`. In `re2`, `\w` under `simple` holds U+017F and U+212A. In `lucene`, `ascii` leaves a range as it is written, so `[a-c]` does not take `B` and `[abc]` does. A reference `\1` compares under the `case` that holds where it stands.
+- **Letter case.** A character of the text is in a class or equals a character when one that is the same under `case` is: `ascii` takes A–Z and a–z for one another, `simple` characters with one simple folding. The `^` of a class is applied last: `[^a-c]` does not take `B`. Sets are as they are, with three exceptions. `[:…:]` is folded in `re2`, `rust` and `kusto`, and in `pcre` `[:upper:]` and `[:lower:]` are `[:alpha:]`. In `re2`, `\w` under `simple` holds U+017F and U+212A. In `lucene`, `ascii` leaves a range as it is written, so `[a-c]` does not take `B` and `[abc]` does. A reference `\1` compares under the `case` that holds where it stands.
 
 **Places.** `\A` is the start of the text and `\z` its end. A line end is U+000A; in `java` also U+000D, U+0085, U+2028, U+2029, and U+000D U+000A together, between which there is no place.
 
-| | `re2`, `rust` | `pcre` | `java` | `oniguruma` |
+| | `re2`, `rust`, `kusto` | `pcre` | `java` | `oniguruma` |
 |---|---|---|---|---|
 | `^` | the start | the start | the start | as under `m` |
 | `$` | the end | the end, or before a line end that ends the text | as `pcre` | as under `m` |
@@ -268,7 +269,7 @@ These patterns are not read either, because engines, their versions or their doc
 
 - A character or a set leads behind the next character when it takes it, and else nowhere. A place leads to the same state, where it is one. A reference leads behind the text its group holds, when that stands here, and nowhere when the group holds nothing.
 - A row of A and B: for each outcome of A in order, the outcomes of B from there. Alternatives: the outcomes of the first, then of the second, and so on. A group: the outcomes of what is in it, where the group now holds what lies between.
-- A repetition that still needs a pass takes one. One that may stop or go on prefers to go on when greedy, and to stop when lazy. Behind a pass that took no character it stops, however many passes it still needs. In `re2` and `rust` such a pass leads nowhere, unless it is the first.
+- A repetition that still needs a pass takes one. One that may stop or go on prefers to go on when greedy, and to stop when lazy. Behind a pass that took no character it stops, however many passes it still needs. In `re2`, `rust` and `kusto` such a pass leads nowhere, unless it is the first.
 - `(?>…)` and a possessive repetition keep their first outcome only.
 - `(?=…)` leads to the same place when what is in it has an outcome, with the groups of the first. `(?<=…)` does when what is in it leads here from some earlier place or this one. The negated ones do when there is no such outcome.
 
@@ -278,7 +279,7 @@ A pattern matches **from** a place when it has an outcome there, with no group h
 
 - in `java`, from one character further;
 - in `pcre`, first at the same place, for the first outcome there that takes a character; then from one character further;
-- in `re2` and `rust`, from one character further. There, a match that is empty and stands right behind the last one does not count, and the search goes on one character further.
+- in `re2`, `rust` and `kusto`, from one character further. There, a match that is empty and stands right behind the last one does not count, and the search goes on one character further.
 
 So `a*` has four matches in `baac` in `java` and `pcre`: an empty one before `b`, `aa`, an empty one before `c` and an empty one at the end. In `re2` and `rust` the one before `c` does not count.
 
@@ -989,3 +990,4 @@ Every fixture of [fixtures/mir/valid/](../fixtures/mir/valid/) is a module, a tr
 | 1.0 | 2026-12-28 | Errata, where the text was silent, found by comparing every refusal with opentide's formal definition ([#478](https://github.com/opentidehq/specifications/issues/478)). The text now says the bounds of `p`, `offset` and `width`, that a [length](#limits) has no sign, which options take no [open value](#open-values), which keys of a step and of the [alert level](#the-alert-level) are limits, what [each option left out](#defaults--overrides) means and which of them the canonical form leaves out, what a `max` of 0 finds, and that half of a surrogate pair is no JSON. Newly refused: a [`sequence`](#sequences) of forbidden steps alone, or whose keys, that of `until` included, differ in length; `pending` as a candidate beside an order or a `reuse` it cannot have; a `suppression` by terms without `missing_key`; and, as a [pattern that is not read](#regular-expressions), `all` of the named groups in `oniguruma`. The reference evaluator took all of these, read half of a surrogate pair, and kept a box's column that its input rows hold as `missing`. No lowering writes such a module, so nobody has to act. |
 | 1.0 | 2026-12-26 | Erratum: [the formal definition](#the-formal-definition) was said to take the fractions around a [root, a logarithm or an angle](#roots-logarithms-and-angles) from a partial sum of its series. It compares powers instead, which takes less as given. No result changes ([opentidehq/opentide#5234](https://github.com/opentidehq/opentide/issues/5234)). |
 | 1.0 | 2026-12-31 | Errata: [Lucene's syntax](#lucenes-syntax) reads no escaped character before a `-` in a class, for Lucene 9 and 10 differ there (opentide#5914). It was read as the start of a range, which Elasticsearch 9 does not do. An escaped `\` before it is itself. |
+| 1.0 | 2027-01-01 | Erratum: a [regular expression](#regular-expressions) has the dialect `kusto`. The text had no dialect for KQL's patterns, and a lowering that wrote `re2` read `\d`, `\w` and `\s` in ASCII, where Kusto reads them by Unicode ([opentidehq/opentide#5980](https://github.com/opentidehq/opentide/issues/5980)). Its `\b` is ASCII's, as in `re2`, so `rust` is not it either. |

@@ -80,7 +80,7 @@ class MirTests(unittest.TestCase):
         for case in cases["matches"]:
             with self.subTest(**{k: v for k, v in case.items() if k != "matches"}):
                 dialect, text, whole = case["dialect"], case["text"], case.get("whole", False)
-                every, how = dialect != "oniguruma", (case.get("flags", ""), case.get("case", "exact"))
+                every, how = dialect != "oniguruma" and not case.get("first"), (case.get("flags", ""), case.get("case", "exact"))
                 tree, groups, _ = mir_regex.read(dialect, case["pattern"], *how, True, every)
                 found = [[s and list(s) for s in m] for m in mir_regex.matches(dialect, tree, groups, text, mir.alike, whole)]
                 self.assertEqual(found if every else found[:1], case["matches"])
