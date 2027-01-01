@@ -2767,7 +2767,7 @@
       ]
     },
     "name": {"type": "string", "minLength": 1},
-    "dialect": {"$ref": "#/$defs/option_re2_pcre_java_lucene_rust_oniguruma"},
+    "dialect": {"$ref": "#/$defs/option_re2_pcre_java_lucene_rust_oniguruma_kusto"},
     "flags": {"type": "string", "pattern": "^[smx]*$"},
     "box_args": {
       "type": "array",
@@ -3010,13 +3010,13 @@
         {"allOf": [{"$ref": "#/$defs/open"}, {"properties": {"open": {"anyOf": [{"const": "any"}, {"items": {"enum": ["pick", "all"]}}]}}}]}
       ]
     },
-    "option_re2_pcre_java_lucene_rust_oniguruma": {
+    "option_re2_pcre_java_lucene_rust_oniguruma_kusto": {
       "anyOf": [
-        {"enum": ["re2", "pcre", "java", "lucene", "rust", "oniguruma"]},
+        {"enum": ["re2", "pcre", "java", "lucene", "rust", "oniguruma", "kusto"]},
         {
           "allOf": [
             {"$ref": "#/$defs/open"},
-            {"properties": {"open": {"anyOf": [{"const": "any"}, {"items": {"enum": ["re2", "pcre", "java", "lucene", "rust", "oniguruma"]}}]}}}
+            {"properties": {"open": {"anyOf": [{"const": "any"}, {"items": {"enum": ["re2", "pcre", "java", "lucene", "rust", "oniguruma", "kusto"]}}]}}}
           ]
         }
       ]
