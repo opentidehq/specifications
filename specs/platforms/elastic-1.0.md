@@ -1,6 +1,6 @@
 ---
 spec: platform-elastic
-version: "1.13"
+version: "1.14"
 schema_id: platform::elastic::1.0
 status: normative
 supersedes: null
@@ -338,7 +338,7 @@ The entry, the file, the dates and the codes are in [exclusions](../exclusions.m
 
 - **Mode:** inline; `machine_learning` rules are unsupported (`exclusion_unsupported`): they take no query and no filter.
 - **Target:** one entry added after the block's `filters` in the body, with `meta.negate: true` and `meta.alias: "opentide exclusions"`, whose query is a `bool` `should` of the entries. An `esql` rule takes no `filters` (`esql_source`), so there the filter is ES|QL after the query: `| WHERE NOT COALESCE((E1) OR (E2), false)`.
-- **Operators:** all five. Strings are `term` or `wildcard` with `case_insensitive: true`; `cidr` is a `term` on an `ip` field, which takes a network ([ip field type](https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/ip)). The field is a `keyword`, `wildcard`, `ip`, number or boolean field; on analysed `text` the compared value is a token, so a field the catalogue knows as `text` is `exclusion_operator_unsupported`. In ES|QL, where the field has an ECS type, the value must fit it: `cidr` on a field that is not `ip`, a number or boolean `is` on a field of another type, and a string `is` the type cannot hold are `exclusion_operator_unsupported`, since ES|QL refuses to compare them and the rule would fail. A field ECS does not type is taken as written.
+- **Operators:** all five. Strings are `term` or `wildcard` with `case_insensitive: true`. An `is` string in which no character has another case (`10.0.0.7`, `2024-03-06`), on a field ECS does not define, is a plain `term`: the meaning is the same on a keyword, and Elasticsearch refuses `case_insensitive` on an `ip`, number or date field, which the index may map it to ([opentidehq/opentide#5725](https://github.com/opentidehq/opentide/issues/5725)). `cidr` is a `term` on an `ip` field, which takes a network ([ip field type](https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/ip)). The field is a `keyword`, `wildcard`, `ip`, number or boolean field; on analysed `text` the compared value is a token, so a field the catalogue knows as `text` is `exclusion_operator_unsupported`. In ES|QL, where the field has an ECS type, the value must fit it: `cidr` on a field that is not `ip`, a number or boolean `is` on a field of another type, and a string `is` the type cannot hold are `exclusion_operator_unsupported`, since ES|QL refuses to compare them and the rule would fail. A field ECS does not type is taken as written.
 - **Why not exception items:** Kibana compiles an exception entry to `match_phrase`, or to `wildcard` with no `case_insensitive` ([build_exception_filter.ts](https://github.com/elastic/kibana/blob/main/x-pack/solutions/security/plugins/lists/server/services/exception_lists/build_exception_filter.ts)), so on a keyword field it compares with case and cannot carry this contract. It would also be a second object to own beside the rule. The cost is that an analyst does not see the entry in the rule's Exceptions tab, but as a filter, and that no vendor expiry applies. The block's [`exceptions`](#exceptions-elasticexceptions) are unchanged.
 - **Missing fields:** a document without the field does not match the `term`, so the negation keeps it. In ES|QL the comparison is null, and `COALESCE` keeps the row; a multivalued field is null too ([multivalued fields](https://www.elastic.co/docs/reference/query-languages/esql/esql-multivalued-fields)), so it is not excluded.
 - **EQL:** the filter applies to each event before the sequence is matched.
@@ -589,6 +589,18 @@ Kibana accepts some rules that then fail silently. Before every create or update
 
 **Indicator match fields.** For `threat_match`, each `threat.mapping` entry's `field` MUST be searchable in the event `<sources>`, and its `value` searchable in `threat.index`. A field mapped as not searchable fails the rule. Sources not onboarded yet, or a field not mapped yet, are a warning.
 
+**Exclusions** ([opentidehq/opentide#5725](https://github.com/opentidehq/opentide/issues/5725)). Kibana creates a rule whose [exclusion filter](#exclusions) Elasticsearch cannot run: every search then fails on the shards that refuse it, and the rule finds nothing there. So a rule with exclusions, of every type but `esql` (whose pre-flight covers them), MUST have Elasticsearch validate the query of the compiled exclusion filter, against the mappings of every shard:
+
+```http
+POST <elasticsearch_url>/<sources>/_validate/query?explain=true&ignore_unavailable=true&allow_no_indices=true&all_shards=true
+{"query": <the query of the filter>}
+```
+
+- `all_shards=true` is required: without it Elasticsearch asks one shard, and an index that maps the field otherwise goes unseen.
+- `valid: false` in the answer, or HTTP 400, fails the rule, naming the indices that refuse the filter and the reason.
+- What was not checked is a warning, never a silent pass: a rule with no explicit source, sources not onboarded yet (`_shards.total` of `0`), shards that did not answer (`_shards.failed`), and the sources on a remote cluster (`cluster:index`), for which the API does not answer.
+- A deploy that disables the rule MUST NOT make this check. A disabled rule searches nothing, and its exclusions must not keep it enabled. The deploy that enables it again makes the check.
+
 ### Lucene syntax
 
 Live validation, and only live validation, MUST have Elasticsearch parse each Lucene query of the rule, because Kibana's preview does not. A deploy MUST NOT send it: a rule with a Lucene query Elasticsearch cannot parse is refused before deploy by offline `opentide validate`. The queries are the event query of a `query`, `threshold`, `new_terms`, or `threat_match` rule with `language: lucene`, and a `threat_match` rule's `threat.query` when `threat.language` is `lucene`. KQL, EQL, ES|QL, and an empty query send nothing. For each query:
@@ -794,3 +806,4 @@ RFC 0007 has a complete rule for every rule type, and the compiled body of its E
 | 1.11 | 2026-12-24 | [Type changes](#deploy): a run that cannot persist state holds one on a rule production deploys to the tenant, or may, until the production run after the merge: nothing is sent, and the row is `skipped` with `deployment_state_shard_kept`. It was a `DELETE` of production's rule from a pull request ([opentidehq/opentide#4756](https://github.com/opentidehq/opentide/issues/4756)). Schema id unchanged. |
 | 1.12 | 2026-12-24 | [Prebuilt rules](#deploy): a rule whose `immutable` or `rule_source` does not read is not taken for the tenant's own: deploy fails it with `get_elastic_rule_failed` and changes nothing, and `retire-staging` keeps the copy ([opentidehq/opentide#4803](https://github.com/opentidehq/opentide/issues/4803)). No Kibana version is known to answer so. Schema id unchanged. |
 | 1.13 | 2026-12-25 | [Exclusions](#exclusions): in ES|QL, a value the field's ECS type cannot hold is `exclusion_operator_unsupported` ([opentidehq/opentide#5016](https://github.com/opentidehq/opentide/issues/5016)). |
+| 1.14 | 2027-01-01 | [Elasticsearch checks](#elasticsearch-checks) and [exclusions](#exclusions) ([opentidehq/opentide#5725](https://github.com/opentidehq/opentide/issues/5725)): deploy and live validation fail a rule whose exclusion filter Elasticsearch cannot run on one of its indices; it was created and then failed on every run. An `is` string with no case, on a field ECS does not define, is a plain `term`, so it also runs where the index maps an address, number or date. Schema id unchanged. |

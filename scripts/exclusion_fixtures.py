@@ -522,6 +522,10 @@ def _esql_query(base: str, entries: list[dict[str, Any]]) -> str:
     return "\n".join([base.rstrip(), *stages])
 
 
+# How the goldens name a field that ECS does not define: this model has no catalogue of ECS.
+NO_ECS_FIELD = "custom."
+
+
 def _elastic_filters(filters: list[Any], entries: list[dict[str, Any]]) -> list[Any]:
     should = []
     for entry in entries:
@@ -533,6 +537,9 @@ def _elastic_filters(filters: list[Any], entries: list[dict[str, Any]]) -> list[
             clauses: list[dict[str, Any]] = []
             for value in _values(condition[op]):
                 if op == "cidr" or (op == "is" and not isinstance(value, str)):
+                    clauses.append({"term": {field: {"value": value}}})
+                elif op == "is" and field.startswith(NO_ECS_FIELD) and value.lower() == value.upper():
+                    # The index may map it as `ip`, number or date, which refuse `case_insensitive`.
                     clauses.append({"term": {field: {"value": value}}})
                 elif op == "is":
                     clauses.append({"term": {field: {"value": value, "case_insensitive": True}}})
